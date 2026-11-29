@@ -8,8 +8,9 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
 Uso: scripts/calidad/verificar-todo.sh
 
 Comprueba las versiones de Java (21) y Node.js (24), y ejecuta:
-  1. mvn -B verify      (backend: Checkstyle, compilación, pruebas y formato con Spotless)
-  2. npm ci; ng lint; ng build --configuration production; ng test --watch=false   (panel)
+  1. mvn -B verify      (backend: Checkstyle, compilación, pruebas, cobertura con JaCoCo y formato con Spotless)
+  2. npm ci; ng lint; ng build --configuration production; ng test --watch=false --coverage   (panel)
+Informes de cobertura: <módulo>/target/site/jacoco/index.html y angular-workspace/coverage/panel/index.html.
 No se conecta a ningún ambiente compartido ni usa secretos.
 AYUDA
   exit 0
@@ -36,6 +37,6 @@ echo "== Panel: npm ci, ng lint, ng build, ng test"
   && npm ci --no-fund --no-audit \
   && npx ng lint \
   && npx ng build --configuration production \
-  && npx ng test --watch=false)
+  && npx ng test --watch=false --coverage)
 
 echo "== Verificación completa: correcta"

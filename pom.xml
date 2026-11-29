@@ -48,6 +48,9 @@
     <checkstyle.version>14.4.0</checkstyle.version>
     <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
     <palantir-java-format.version>2.103.0</palantir-java-format.version>
+    <jacoco.version>0.8.16</jacoco.version>
+    <!-- Umbral bloqueante de DEC-033: instrucciones y ramas en cálculo, cruce y ecuación de control -->
+    <cobertura.minima>0.90</cobertura.minima>
   </properties>
 
   <dependencyManagement>
@@ -105,10 +108,40 @@
             </execution>
           </executions>
         </plugin>
+        <plugin>
+          <groupId>org.jacoco</groupId>
+          <artifactId>jacoco-maven-plugin</artifactId>
+          <version>${jacoco.version}</version>
+        </plugin>
       </plugins>
     </pluginManagement>
 
     <plugins>
+      <!-- Cobertura con JaCoCo (DEC-032; TSK-007, AP-171): cada módulo mide y deja su informe en
+           target/site/jacoco/, sin bloquear. La comprobación bloqueante de DEC-033 está en el núcleo. -->
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>medir-cobertura</id>
+            <goals>
+              <goal>prepare-agent</goal>
+            </goals>
+            <configuration>
+              <!-- Cada ejecución mide de cero: los datos de una ejecución anterior no cuentan para el umbral -->
+              <append>false</append>
+            </configuration>
+          </execution>
+          <execution>
+            <id>informe-cobertura</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>report</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
       <!-- Formato del Java con palantir-java-format (TSK-006, AP-168). mvn -B verify falla si un archivo
            no está formateado; mvn spotless:apply lo formatea. -->
       <plugin>

@@ -57,9 +57,23 @@ mvn -pl conciliacion-api spring-boot:run            # arranca la aplicación (si
 
 `mvn -B verify` falla:
 - en `validate`, si Checkstyle encuentra algo prohibido por R-09: `double` o `float`, `Date` o `Calendar`, o `System.out`;
+- en el núcleo, si la cobertura de `calculation`, `matching` o `control` queda por debajo del 90 % de instrucciones o de ramas en alguno de esos paquetes (DEC-033);
 - al final, si algún archivo no está formateado.
 
 Las reglas y cómo pedir una excepción están en [../arquitectura/reglas.md](../arquitectura/reglas.md).
+
+### Cobertura (DEC-032, DEC-033)
+
+| Qué | Dónde se ve | ¿Bloquea? |
+|---|---|---|
+| Paquetes `calculation`, `matching` y `control` del núcleo, y sus subpaquetes | `conciliacion-core/target/site/jacoco/index.html`; el mensaje de `mvn` dice el paquete, el contador y el valor | Sí: 90 % de instrucciones y de ramas en cada paquete |
+| Resto del backend | `<módulo>/target/site/jacoco/index.html` | No, hasta el cierre del Hito 2 |
+| Panel | `angular-workspace/coverage/panel/index.html`, tras `npx ng test --watch=false --coverage` | No, hasta el cierre del Hito 2 |
+
+- No hay exclusiones; cualquier exclusión la aprueba el líder técnico.
+- Cada ejecución mide de cero, así que no hace falta `mvn clean` para que el resultado sea fiable.
+- `CoberturaDelNucleoTest` existe para que el núcleo siempre tenga datos de cobertura: sin ninguna prueba, JaCoCo se saltaría la comprobación sin fallar. No se borra.
+- Un módulo sin pruebas, como hoy `conciliacion-batch`, no genera informe.
 
 ## Panel
 
@@ -69,7 +83,7 @@ npm ci                                  # instala exactamente lo del archivo de 
 npx ng serve                            # servidor de desarrollo
 npx ng lint                             # reglas del panel (R-10, prefijo conc, accesibilidad de plantillas)
 npx ng build --configuration production
-npx ng test --watch=false               # pruebas unitarias (Vitest)
+npx ng test --watch=false --coverage    # pruebas unitarias (Vitest) con su informe de cobertura
 ```
 
 Cuatro dependencias de la construcción (`esbuild`, `lmdb`, `@parcel/watcher`, `msgpackr-extract`) piden ejecutar scripts de instalación. No están aprobados y no hacen falta: la construcción y las pruebas pasan sin ellos.
