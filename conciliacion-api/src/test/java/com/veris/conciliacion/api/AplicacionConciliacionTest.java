@@ -1,15 +1,21 @@
 package com.veris.conciliacion.api;
 
 import com.veris.conciliacion.api.integracion.BaseDeDatosDePrueba;
+import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-// Las pruebas no usan perfil y declaran lo que necesitan (P-04, ENVIRONMENT_CONFIGURATION.md §2): aquí, la ruta del
-// almacén y la base de datos de prueba.
-@SpringBootTest(properties = "conciliacion.almacen.ruta=target/almacen-prueba")
+// Las pruebas no usan perfil y declaran lo que necesitan (P-04, ENVIRONMENT_CONFIGURATION.md §2): aquí, el almacén,
+// los packs y la base de datos de prueba.
+@SpringBootTest(
+        properties = {
+            ConfiguracionDePrueba.ALMACEN,
+            ConfiguracionDePrueba.PACKS_RUTA,
+            ConfiguracionDePrueba.PACKS_COMMIT
+        })
 class AplicacionConciliacionTest {
 
     @DynamicPropertySource

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.veris.conciliacion.api.integracion.BaseDeDatosDePrueba;
+import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -24,7 +25,12 @@ import org.springframework.test.context.DynamicPropertySource;
  * el número de DATA_MODEL_VALIDATION §2 (DEC-035); el resto de esos casos los porta TSK-023.
  */
 @Tag("integracion")
-@SpringBootTest(properties = "conciliacion.almacen.ruta=target/almacen-prueba")
+@SpringBootTest(
+        properties = {
+            ConfiguracionDePrueba.ALMACEN,
+            ConfiguracionDePrueba.PACKS_RUTA,
+            ConfiguracionDePrueba.PACKS_COMMIT
+        })
 @DisplayName("Migraciones del modelo (TSK-021)")
 class MigracionesTest {
 

@@ -13,6 +13,8 @@ Se mantiene en el mismo cambio que [`.env.example`](../../.env.example). Ninguna
 | `SPRING_FLYWAY_USER` | No | **Sí**: sin ella Flyway usaría el rol de la aplicación, que no puede crear objetos, y la aplicación se detiene (sin prueba propia) | Rol dueño del esquema (`conciliacion_owner`), solo para las migraciones |
 | `SPRING_FLYWAY_PASSWORD` | Sí | **Sí**, igual que la anterior | Su contraseña |
 | `CONCILIACION_ALMACEN_RUTA` | No | **Sí** (SEC-072) | Ruta del almacén de archivos (DEC-023) |
+| `CONCILIACION_PACKS_RUTA` | No | **Sí** (CP-SEC072-4) | Carpeta `config/` con los esquemas, el pack común y los de los liquidadores (AP-186) |
+| `CONCILIACION_PACKS_COMMIT` | No | **Sí** (CP-SEC072-5) | Commit de Git del que viene esa carpeta; se sella en cada pack desplegado. En local: `git rev-parse HEAD` |
 
 Las del SFTP, los portales, el ERP y la identidad se añaden con las tareas que las usan.
 

@@ -37,6 +37,12 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-batch-jdbc</artifactId>
     </dependency>
+    <!-- JPA en lo interactivo y en las filas que se escriben de una en una, como bank_packs (DEC-031; AP-184).
+         Versión del BOM -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-jpa</artifactId>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>

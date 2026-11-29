@@ -54,8 +54,19 @@ mvn -B verify                                       # Checkstyle, compila, prueb
 mvn spotless:apply                                  # formatea el Java (palantir-java-format); hazlo antes de cada commit
 mvn -B package -DskipTests                          # construye el .jar ejecutable de conciliacion-api
 set -a; . ./.env; set +a                            # carga .env en la terminal: Spring no lo lee solo
+export CONCILIACION_PACKS_COMMIT=$(git rev-parse HEAD)   # el commit de config/, que se sella en cada pack
 java -jar conciliacion-api/target/conciliacion-api-0.1.0-SNAPSHOT.jar   # arranca; necesita la base de datos (abajo)
 ```
+
+### Packs al arrancar (AP-186)
+
+Después de las migraciones, la aplicación lee `config/` (`CONCILIACION_PACKS_RUTA`). Valida el pack común y el de cada liquidador, y registra cada pack en `bank_packs` con su commit y su huella. Lo audita como `PACK_DESPLEGADO`.
+
+- **Si el pack no cambió, no se escribe nada:** la huella ya está y se reutiliza su fila.
+- **Un pack inválido deshabilita solo su banco**, y la aplicación arranca igual (RNF-014). El registro dice el motivo con la regla, el archivo y la ubicación, con un aviso por cada error.
+- **También se deshabilita** un pack que repite una versión ya desplegada con otro contenido, porque un cambio del pack sube `pack_version`, y el pack de un banco que no está en el catálogo.
+- **Sin la carpeta, un esquema o el pack común, la aplicación no arranca.**
+- Cómo se escribe un pack y qué comprueba cada validación: [../packs/como-escribir-un-pack.md](../packs/como-escribir-un-pack.md).
 
 ### Base de datos (DEC-013)
 

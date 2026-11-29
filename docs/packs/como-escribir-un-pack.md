@@ -36,7 +36,7 @@ Se ejecutan en la construcción, sobre el `config/` real, y al arrancar la aplic
 | V5 | Las vigencias de cada impuesto no se solapan ni dejan huecos, y solo la última queda abierta. Con una fecha por confirmar no se comprueban | Activa |
 | V6 | Los `POR_CONFIRMAR`. Son críticos los de las llaves de cruce, las fórmulas, las cuentas, el canal del archivo para BC y el origen de una llave, también en el layout de la contraparte. En `borrador` todos son avisos; en `produccion`, un crítico deshabilita el pack | Activa |
 | V7 | Todo nivel débil tiene `requiere_validacion_manual: true` (D-3) | Activa |
-| V8 | Cada `parser_plugin` declarado existe | Al desplegar, en `conciliacion-batch` |
+| V8 | Cada `parser_plugin` declarado existe | Al desplegar, en `conciliacion-batch`. Todavía no hay plugins (llegan con TSK-013), así que un layout que declara uno deshabilita su pack |
 | V9 | `matching.yaml` no declara `ecuacion_control` ni `estados`, que son del núcleo (D-6) | Activa |
 | V10 | Cada expresión compila en el evaluador propio (DEC-009) | **Pendiente de TSK-014.** Hasta entonces, cada expresión es un aviso en `borrador` y un error en `produccion` (AP-186) |
 | V11 | Todo estado de cuenta es inmutable, y todo complemento declara `union.llaves` | Activa |
@@ -50,4 +50,4 @@ mvn -B -pl conciliacion-core test -Dtest=PacksDelRepositorioTest   # los packs d
 mvn -B verify                                                       # lo mismo dentro de la construcción completa
 ```
 
-Los avisos (qué queda por confirmar y qué expresiones faltan por compilar) son la lista que hay que resolver con VERIS antes de pasar un pack a `produccion`. La herramienta que los lista llega con el despliegue de los packs. Pasar a `produccion` es un cambio de `modo` en una solicitud de cambio que aprueba el líder técnico.
+Los avisos son la lista que hay que resolver con VERIS antes de pasar un pack a `produccion`: lo que queda por confirmar y las expresiones que faltan por compilar. Al arrancar, el registro dice cuántos quedan. Con el nivel `DEBUG` de `DespliegueDePacks`, da la lista completa. Pasar a `produccion` es un cambio de `modo` en una solicitud de cambio que aprueba el líder técnico.

@@ -47,6 +47,11 @@ class ReglasArquitecturaTest {
     private static final String API_WEB = RAIZ + ".api.web..";
     private static final String APLICACION = RAIZ + ".batch.aplicacion..";
     private static final String PERSISTENCIA = RAIZ + ".batch.persistencia..";
+    private static final String PAQUETE_PERSISTENCIA = RAIZ + ".batch.persistencia.";
+    private static final String PAQUETE_APLICACION = RAIZ + ".batch.aplicacion.";
+    /** Subpaquete de la persistencia para lo que no tiene un único dueño (DEC-057). */
+    private static final String COMPARTIDO = "compartido";
+
     private static final String PLUGINS = RAIZ + ".batch.plugins..";
     private static final String[] ADAPTADORES = {
         RAIZ + ".batch.ingestion..",
@@ -163,9 +168,33 @@ class ReglasArquitecturaTest {
                 .dependOnClassesThat()
                 .resideInAPackage(PERSISTENCIA)
                 .because("el repositorio de una tabla lo usa el servicio de su componente dueño (DEC-008);"
-                        + " el dueño de cada tabla se comprobará cuando existan los repositorios")
+                        + " el dueño de cada subpaquete lo comprueba la regla siguiente")
                 .allowEmptyShould(true)
                 .check(clases);
+    }
+
+    @Test
+    @DisplayName(
+            "R-06 Cada subpaquete de la persistencia lo usa solo el área de aplicación de su mismo nombre (DEC-057)")
+    void r06PersistenciaPorDueno() {
+        Set<String> areas = clases.stream()
+                .map(JavaClass::getPackageName)
+                .filter(paquete -> paquete.startsWith(PAQUETE_PERSISTENCIA))
+                .map(paquete -> paquete.substring(PAQUETE_PERSISTENCIA.length()).split("\\.")[0])
+                .filter(area -> !COMPARTIDO.equals(area))
+                .collect(Collectors.toCollection(TreeSet::new));
+        assertThat(areas).as("subpaquetes de batch.persistencia").isNotEmpty();
+        for (String area : areas) {
+            noClasses()
+                    .that()
+                    .resideOutsideOfPackages(PAQUETE_APLICACION + area + "..", PAQUETE_PERSISTENCIA + area + "..")
+                    .should()
+                    .dependOnClassesThat()
+                    .resideInAPackage(PAQUETE_PERSISTENCIA + area + "..")
+                    .because("las tablas de «" + area + "» las escribe y las lee solo su componente dueño"
+                            + " (DEC-057 p. 5); los demás pasan por su servicio")
+                    .check(clases);
+        }
     }
 
     @Test

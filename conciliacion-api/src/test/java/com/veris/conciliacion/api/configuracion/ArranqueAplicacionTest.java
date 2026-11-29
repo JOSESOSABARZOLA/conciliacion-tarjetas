@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.veris.conciliacion.api.AplicacionConciliacion;
 import com.veris.conciliacion.api.integracion.BaseDeDatosDePrueba;
+import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
 import com.veris.conciliacion.batch.configuracion.PropiedadesAlmacen;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -25,6 +26,8 @@ class ArranqueAplicacionTest {
     private static final String RUTA_DE_PRUEBA = "target/almacen-prueba";
     private static final String CON_RUTA = "--conciliacion.almacen.ruta=" + RUTA_DE_PRUEBA;
     private static final String PERFIL_LOCAL = "--spring.profiles.active=local";
+    private static final String CON_PACKS_RUTA = "--" + ConfiguracionDePrueba.PACKS_RUTA;
+    private static final String CON_PACKS_COMMIT = "--" + ConfiguracionDePrueba.PACKS_COMMIT;
 
     @Test
     @DisplayName("P-01 Con el perfil local y la ruta del almacén, la aplicación arranca")
@@ -64,16 +67,38 @@ class ArranqueAplicacionTest {
     }
 
     @Test
+    @DisplayName("CP-SEC072-4 Sin la ruta de los packs, la aplicación no arranca")
+    void noArrancaSinRutaDePacks() {
+        assertThatThrownBy(() -> arrancarSinPacks(PERFIL_LOCAL, CON_RUTA, CON_PACKS_COMMIT))
+                .hasStackTraceContaining("conciliacion.packs")
+                .hasStackTraceContaining("CONCILIACION_PACKS_RUTA");
+    }
+
+    @Test
+    @DisplayName("CP-SEC072-5 Sin el commit de los packs, la aplicación no arranca")
+    void noArrancaSinCommitDePacks() {
+        assertThatThrownBy(() -> arrancarSinPacks(PERFIL_LOCAL, CON_RUTA, CON_PACKS_RUTA))
+                .hasStackTraceContaining("conciliacion.packs")
+                .hasStackTraceContaining("CONCILIACION_PACKS_COMMIT");
+    }
+
+    @Test
     @DisplayName("CP-SEC072-3 Sin la dirección de la base de datos, la aplicación no arranca")
     void noArrancaSinBaseDeDatos() {
         // Spring no puede crear la conexión: sin dirección no sabe qué controlador usar.
-        assertThatThrownBy(() -> arrancarSinBaseDeDatos(PERFIL_LOCAL, CON_RUTA))
+        assertThatThrownBy(() -> arrancarSinBaseDeDatos(PERFIL_LOCAL, CON_RUTA, CON_PACKS_RUTA, CON_PACKS_COMMIT))
                 .hasStackTraceContaining("dataSource")
                 .hasStackTraceContaining("suitable driver class");
     }
 
-    /** Arranca con la base de datos de prueba. */
+    /** Arranca con la base de datos de prueba y los packs del repositorio. */
     private static ConfigurableApplicationContext arrancar(String... argumentos) {
+        return arrancarSinPacks(Stream.concat(Stream.of(CON_PACKS_RUTA, CON_PACKS_COMMIT), Stream.of(argumentos))
+                .toArray(String[]::new));
+    }
+
+    /** Arranca con la base de datos de prueba; los packs, solo si vienen en los argumentos. */
+    private static ConfigurableApplicationContext arrancarSinPacks(String... argumentos) {
         return arrancarSinBaseDeDatos(
                 Stream.concat(Stream.of(BaseDeDatosDePrueba.comoArgumentos()), Stream.of(argumentos))
                         .toArray(String[]::new));
