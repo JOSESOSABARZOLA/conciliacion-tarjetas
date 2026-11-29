@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE module PUBLIC
+    "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+    "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!--
+  Regla R-09 y higiene de imports (ENGINEERING_PRINCIPLES §3; TSK-006, AP-168).
+  Se aplica al código principal y a las pruebas de los tres módulos. El formato lo pone
+  Spotless, no esta configuración.
+
+  Excepciones: solo explícitas y en el sitio exacto, con @SuppressWarnings("checkstyle:<id>")
+  y su motivo en un comentario; las aprueba el revisor. Los <id> son los de cada módulo.
+-->
+<module name="Checker">
+  <property name="charset" value="UTF-8"/>
+  <property name="severity" value="error"/>
+  <property name="fileExtensions" value="java"/>
+
+  <module name="SuppressWarningsFilter"/>
+
+  <module name="TreeWalker">
+    <module name="SuppressWarningsHolder"/>
+
+    <!-- R-09, dinero: nada de coma flotante. Los importes son BigDecimal (Money). -->
+    <module name="IllegalToken">
+      <property name="id" value="r09-coma-flotante"/>
+      <property name="tokens" value="LITERAL_DOUBLE, LITERAL_FLOAT"/>
+      <message key="illegal.token" value="R-09: double y float están prohibidos; los importes son BigDecimal (Money)."/>
+    </module>
+    <module name="IllegalToken">
+      <property name="id" value="r09-literal-decimal"/>
+      <property name="tokens" value="NUM_DOUBLE, NUM_FLOAT"/>
+      <message key="illegal.token" value="R-09: literal de coma flotante prohibido; usa new BigDecimal(&quot;...&quot;)."/>
+    </module>
+
+    <!-- R-09, dinero y fechas: tipos prohibidos en declaraciones, parámetros y retornos. -->
+    <module name="IllegalType">
+      <property name="id" value="r09-tipo"/>
+      <property name="illegalClassNames"
+                value="Double, Float, java.lang.Double, java.lang.Float,
+                       Date, java.util.Date, Calendar, java.util.Calendar,
+                       GregorianCalendar, java.util.GregorianCalendar,
+                       SimpleDateFormat, java.text.SimpleDateFormat,
+                       java.sql.Date, java.sql.Timestamp, java.sql.Time"/>
+      <message key="illegal.type" value="R-09: tipo prohibido ''{0}''. Importes con BigDecimal; fechas con java.time."/>
+    </module>
+
+    <!-- R-09, fechas: ni importarlas ni crearlas. Se usa java.time con America/Guayaquil. -->
+    <module name="IllegalImport">
+      <property name="id" value="r09-import"/>
+      <property name="illegalClasses"
+                value="java.util.Date, java.util.Calendar, java.util.GregorianCalendar,
+                       java.text.SimpleDateFormat, java.sql.Date, java.sql.Timestamp, java.sql.Time"/>
+      <message key="import.illegal" value="R-09: import prohibido ''{0}''; usa java.time."/>
+    </module>
+    <module name="IllegalInstantiation">
+      <property name="id" value="r09-instancia"/>
+      <property name="classes"
+                value="java.util.Date, java.util.GregorianCalendar, java.text.SimpleDateFormat,
+                       java.sql.Date, java.sql.Timestamp, java.sql.Time,
+                       java.lang.Double, java.lang.Float"/>
+      <message key="instantiation.avoid" value="R-09: no se crea ''{0}''."/>
+    </module>
+
+    <!-- R-09, registros: nada por la salida estándar; se usa SLF4J. -->
+    <module name="RegexpSinglelineJava">
+      <property name="id" value="r09-salida-estandar"/>
+      <property name="format" value="\bSystem\s*\.\s*(out|err)\b"/>
+      <property name="ignoreComments" value="true"/>
+      <property name="message" value="R-09: System.out y System.err están prohibidos; usa el registro (SLF4J)."/>
+    </module>
+    <module name="RegexpSinglelineJava">
+      <property name="id" value="r09-traza"/>
+      <property name="format" value="\.printStackTrace\s*\("/>
+      <property name="ignoreComments" value="true"/>
+      <property name="message" value="R-09: printStackTrace está prohibido; registra la excepción con SLF4J."/>
+    </module>
+
+    <!-- Higiene de imports (el formateador no los quita). -->
+    <module name="UnusedImports"/>
+    <module name="AvoidStarImport"/>
+  </module>
+</module>

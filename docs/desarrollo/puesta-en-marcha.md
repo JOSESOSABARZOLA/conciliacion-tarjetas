@@ -50,9 +50,16 @@ scripts/calidad/verificar-todo.sh              # backend y panel: construye y pr
 ## Backend
 
 ```bash
-mvn -B verify                                       # compila, prueba y empaqueta
+mvn -B verify                                       # Checkstyle, compila, prueba, empaqueta y comprueba el formato
+mvn spotless:apply                                  # formatea el Java (palantir-java-format); hazlo antes de cada commit
 mvn -pl conciliacion-api spring-boot:run            # arranca la aplicación (sin base de datos todavía)
 ```
+
+`mvn -B verify` falla:
+- en `validate`, si Checkstyle encuentra algo prohibido por R-09: `double` o `float`, `Date` o `Calendar`, o `System.out`;
+- al final, si algún archivo no está formateado.
+
+Las reglas y cómo pedir una excepción están en [../arquitectura/reglas.md](../arquitectura/reglas.md).
 
 ## Panel
 
@@ -60,6 +67,7 @@ mvn -pl conciliacion-api spring-boot:run            # arranca la aplicación (si
 cd angular-workspace
 npm ci                                  # instala exactamente lo del archivo de bloqueo
 npx ng serve                            # servidor de desarrollo
+npx ng lint                             # reglas del panel (R-10, prefijo conc, accesibilidad de plantillas)
 npx ng build --configuration production
 npx ng test --watch=false               # pruebas unitarias (Vitest)
 ```

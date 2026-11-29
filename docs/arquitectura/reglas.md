@@ -14,8 +14,8 @@ Las reglas que protegen las capas y el núcleo (DEC-008, DEC-030). Una violació
 | R-06 | `batch.persistencia` solo la usan `batch.aplicacion` y la propia persistencia | ArchUnit | Parcial: falta el dueño de cada tabla (`COMPONENT_CATALOG.md §5`), que se añade con los primeros repositorios |
 | R-07 | Las clases de `batch.plugins` no usan persistencia, servicios de aplicación ni acceso a datos | ArchUnit | Parcial: "solo implementan `ParserPlugin`" se añade cuando exista la interfaz |
 | R-08 | Ninguna clase ni método de `api` lleva `@Transactional` (de Spring o de Jakarta) | ArchUnit | Escrita; se aplica cuando haya clases con transacciones |
-| R-09 | Sin `double` ni `float` en importes; sin `Date`, `Calendar` ni `SimpleDateFormat`; sin `System.out` | Checkstyle | Pendiente (TSK-006) |
-| R-10 | El panel no recalcula cifras ni usa `any` sin justificar | `ng lint` y revisión | Pendiente (TSK-006) |
+| R-09 | Sin `double`, `float`, `Double`, `Float` ni literales decimales en ningún código, porque Checkstyle no distingue qué es un importe. Sin `Date`, `Calendar`, `GregorianCalendar`, `SimpleDateFormat` ni `java.sql.Date`, `Timestamp` o `Time`. Sin `System.out`, `System.err` ni `printStackTrace` | Checkstyle (`build-tools/checkstyle/checkstyle.xml`), en la fase `validate`, sobre el código principal y las pruebas | Activa |
+| R-10 | `any` explícito prohibido y `parseFloat` prohibido en el panel. Que el panel no recalcule cifras se comprueba además en la revisión y en las pruebas de punta a punta | `ng lint` (`angular-workspace/eslint.config.js`) y revisión | Activa en lo que el lint puede ver |
 
 ## Reglas sin clases que comprobar
 
@@ -33,6 +33,13 @@ Method <com.veris.conciliacion.core.ejemplo.Lector.conexion()> has return type <
 ```
 
 Se corrige el código, no la regla. Cambiar o exceptuar una regla es un cambio de arquitectura y lo aprueba el líder técnico.
+
+## Excepciones a R-09 y R-10
+
+Solo en el sitio exacto, con su motivo, y las aprueba el revisor:
+
+- **Java:** `@SuppressWarnings("checkstyle:<id>")` sobre la declaración, con un comentario que diga por qué. Los `<id>` son los de `checkstyle.xml`: `r09-coma-flotante`, `r09-literal-decimal`, `r09-tipo`, `r09-import`, `r09-instancia`, `r09-salida-estandar` y `r09-traza`.
+- **Panel:** `// eslint-disable-next-line <regla> -- <motivo>`. Una excepción que ya no hace falta es error del lint.
 
 ## Para ejecutarlas solas
 

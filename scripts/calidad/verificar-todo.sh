@@ -8,8 +8,8 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
 Uso: scripts/calidad/verificar-todo.sh
 
 Comprueba las versiones de Java (21) y Node.js (24), y ejecuta:
-  1. mvn -B verify                          (backend)
-  2. npm ci; ng build --configuration production; ng test --watch=false   (panel)
+  1. mvn -B verify      (backend: Checkstyle, compilación, pruebas y formato con Spotless)
+  2. npm ci; ng lint; ng build --configuration production; ng test --watch=false   (panel)
 No se conecta a ningún ambiente compartido ni usa secretos.
 AYUDA
   exit 0
@@ -31,9 +31,10 @@ fi
 echo "== Backend: mvn -B verify"
 (cd "$raiz" && mvn -B verify)
 
-echo "== Panel: npm ci, ng build, ng test"
+echo "== Panel: npm ci, ng lint, ng build, ng test"
 (cd "$raiz/angular-workspace" \
   && npm ci --no-fund --no-audit \
+  && npx ng lint \
   && npx ng build --configuration production \
   && npx ng test --watch=false)
 

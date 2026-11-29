@@ -12,4 +12,4 @@
 
 ## Reglas (R-01 a R-10)
 
-Las reglas de arquitectura, cómo se comprueba cada una y su estado están en [reglas.md](reglas.md). R-01 a R-08 se comprueban con ArchUnit en cada construcción; R-09 y R-10 llegan con TSK-006.
+Las reglas de arquitectura, cómo se comprueba cada una y su estado están en [reglas.md](reglas.md). R-01 a R-08 se comprueban con ArchUnit, R-09 con Checkstyle y R-10 con `ng lint`, en cada construcción.

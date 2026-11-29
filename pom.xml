@@ -42,8 +42,12 @@
     <!-- Versiones de las herramientas que exige la construcción (TSK-004); el Enforcer las comprueba -->
     <versiones.java.rango>[21,22)</versiones.java.rango>
     <versiones.maven.rango>[3.9.0,4)</versiones.maven.rango>
-    <!-- Bibliotecas que no gestiona el BOM de Spring Boot -->
+    <!-- Bibliotecas y complementos que no gestiona el BOM de Spring Boot -->
     <archunit.version>1.5.1</archunit.version>
+    <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
+    <checkstyle.version>14.4.0</checkstyle.version>
+    <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
+    <palantir-java-format.version>2.103.0</palantir-java-format.version>
   </properties>
 
   <dependencyManagement>
@@ -68,7 +72,65 @@
   </dependencyManagement>
 
   <build>
+    <pluginManagement>
+      <plugins>
+        <!-- R-09 con Checkstyle (TSK-006, AP-168). Lo declara cada módulo: el POM padre no tiene código.
+             La configuración está en build-tools/checkstyle/checkstyle.xml. -->
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-checkstyle-plugin</artifactId>
+          <version>${maven-checkstyle-plugin.version}</version>
+          <dependencies>
+            <dependency>
+              <groupId>com.puppycrawl.tools</groupId>
+              <artifactId>checkstyle</artifactId>
+              <version>${checkstyle.version}</version>
+            </dependency>
+          </dependencies>
+          <configuration>
+            <configLocation>${project.basedir}/../build-tools/checkstyle/checkstyle.xml</configLocation>
+            <includeTestSourceDirectory>true</includeTestSourceDirectory>
+            <consoleOutput>true</consoleOutput>
+            <failOnViolation>true</failOnViolation>
+            <violationSeverity>warning</violationSeverity>
+            <linkXRef>false</linkXRef>
+          </configuration>
+          <executions>
+            <execution>
+              <id>reglas-de-codigo</id>
+              <phase>validate</phase>
+              <goals>
+                <goal>check</goal>
+              </goals>
+            </execution>
+          </executions>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+
     <plugins>
+      <!-- Formato del Java con palantir-java-format (TSK-006, AP-168). mvn -B verify falla si un archivo
+           no está formateado; mvn spotless:apply lo formatea. -->
+      <plugin>
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <version>${spotless-maven-plugin.version}</version>
+        <configuration>
+          <java>
+            <palantirJavaFormat>
+              <version>${palantir-java-format.version}</version>
+            </palantirJavaFormat>
+          </java>
+        </configuration>
+        <executions>
+          <execution>
+            <id>formato</id>
+            <goals>
+              <goal>check</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
       <!-- La construcción falla si el JDK no es el 21 o Maven no es 3.9 o posterior (DEC-005).
            La versión del complemento la gestiona el BOM de Spring Boot. -->
       <plugin>

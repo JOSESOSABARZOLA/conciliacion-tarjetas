@@ -79,8 +79,11 @@ class ReglasArquitecturaTest {
     @Test
     @DisplayName("R-01 El núcleo no usa Spring, JPA ni JDBC")
     void r01NucleoSinSpringJpaNiJdbc() {
-        noClasses().that().resideInAPackage(CORE)
-                .should().dependOnClassesThat()
+        noClasses()
+                .that()
+                .resideInAPackage(CORE)
+                .should()
+                .dependOnClassesThat()
                 .resideInAnyPackage("org.springframework..", "jakarta.persistence..", "java.sql..")
                 .because("el núcleo es Java puro (DEC-008)")
                 .allowEmptyShould(true)
@@ -90,8 +93,12 @@ class ReglasArquitecturaTest {
     @Test
     @DisplayName("R-02 El núcleo no depende de batch ni de api")
     void r02NucleoNoDependeDeBatchNiDeApi() {
-        noClasses().that().resideInAPackage(CORE)
-                .should().dependOnClassesThat().resideInAnyPackage(BATCH, API)
+        noClasses()
+                .that()
+                .resideInAPackage(CORE)
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(BATCH, API)
                 .because("el núcleo no depende de nadie (DEC-008)")
                 .allowEmptyShould(true)
                 .check(clases);
@@ -103,7 +110,9 @@ class ReglasArquitecturaTest {
         Set<String> bancos = identificadoresDeBancos();
         assertThat(bancos).as("bancos de config/banks/").isNotEmpty();
 
-        classes().that().resideInAPackage(CORE)
+        classes()
+                .that()
+                .resideInAPackage(CORE)
                 .should(noLlevarElNombreDeUnBanco(bancos))
                 .because("lo propio de cada banco va en su pack (DEC-008; NOM-05)")
                 .allowEmptyShould(true)
@@ -113,8 +122,12 @@ class ReglasArquitecturaTest {
     @Test
     @DisplayName("R-04 batch no depende de api")
     void r04BatchNoDependeDeApi() {
-        noClasses().that().resideInAPackage(BATCH)
-                .should().dependOnClassesThat().resideInAPackage(API)
+        noClasses()
+                .that()
+                .resideInAPackage(BATCH)
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage(API)
                 .because("las capas van de api a batch, nunca al revés (DEC-030)")
                 .allowEmptyShould(true)
                 .check(clases);
@@ -123,10 +136,18 @@ class ReglasArquitecturaTest {
     @Test
     @DisplayName("R-05 Los controladores no usan persistencia, adaptadores ni acceso a datos")
     void r05ControladoresSoloUsanServicios() {
-        noClasses().that().resideInAPackage(API_WEB)
-                .should().dependOnClassesThat().resideInAnyPackage(PERSISTENCIA)
-                .orShould().dependOnClassesThat().resideInAnyPackage(ADAPTADORES)
-                .orShould().dependOnClassesThat().resideInAnyPackage(ACCESO_A_DATOS)
+        noClasses()
+                .that()
+                .resideInAPackage(API_WEB)
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(PERSISTENCIA)
+                .orShould()
+                .dependOnClassesThat()
+                .resideInAnyPackage(ADAPTADORES)
+                .orShould()
+                .dependOnClassesThat()
+                .resideInAnyPackage(ACCESO_A_DATOS)
                 .because("los controladores solo usan servicios de aplicación (DEC-030)")
                 .allowEmptyShould(true)
                 .check(clases);
@@ -135,8 +156,12 @@ class ReglasArquitecturaTest {
     @Test
     @DisplayName("R-06 La persistencia solo la usan los servicios de aplicación")
     void r06PersistenciaSoloDesdeServicios() {
-        noClasses().that().resideOutsideOfPackages(APLICACION, PERSISTENCIA)
-                .should().dependOnClassesThat().resideInAPackage(PERSISTENCIA)
+        noClasses()
+                .that()
+                .resideOutsideOfPackages(APLICACION, PERSISTENCIA)
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage(PERSISTENCIA)
                 .because("el repositorio de una tabla lo usa el servicio de su componente dueño (DEC-008);"
                         + " el dueño de cada tabla se comprobará cuando existan los repositorios")
                 .allowEmptyShould(true)
@@ -146,9 +171,15 @@ class ReglasArquitecturaTest {
     @Test
     @DisplayName("R-07 Los plugins de parser no usan persistencia ni servicios")
     void r07PluginsSinPersistenciaNiServicios() {
-        noClasses().that().resideInAPackage(PLUGINS)
-                .should().dependOnClassesThat().resideInAnyPackage(PERSISTENCIA, APLICACION)
-                .orShould().dependOnClassesThat().resideInAnyPackage(ACCESO_A_DATOS)
+        noClasses()
+                .that()
+                .resideInAPackage(PLUGINS)
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(PERSISTENCIA, APLICACION)
+                .orShould()
+                .dependOnClassesThat()
+                .resideInAnyPackage(ACCESO_A_DATOS)
                 .because("un plugin solo lee el archivo; que implemente ParserPlugin se comprobará"
                         + " cuando exista esa interfaz")
                 .allowEmptyShould(true)
@@ -158,23 +189,34 @@ class ReglasArquitecturaTest {
     @Test
     @DisplayName("R-08 Ninguna clase ni método de api abre transacciones")
     void r08SinTransaccionesEnApi() {
-        ArchRule enClases = noClasses().that().resideInAPackage(API)
-                .should().beAnnotatedWith(TRANSACCIONAL_SPRING)
-                .orShould().beAnnotatedWith(TRANSACCIONAL_JAKARTA)
+        ArchRule enClases = noClasses()
+                .that()
+                .resideInAPackage(API)
+                .should()
+                .beAnnotatedWith(TRANSACCIONAL_SPRING)
+                .orShould()
+                .beAnnotatedWith(TRANSACCIONAL_JAKARTA)
                 .allowEmptyShould(true);
-        ArchRule enMetodos = noMethods().that().areDeclaredInClassesThat().resideInAPackage(API)
-                .should().beAnnotatedWith(TRANSACCIONAL_SPRING)
-                .orShould().beAnnotatedWith(TRANSACCIONAL_JAKARTA)
+        ArchRule enMetodos = noMethods()
+                .that()
+                .areDeclaredInClassesThat()
+                .resideInAPackage(API)
+                .should()
+                .beAnnotatedWith(TRANSACCIONAL_SPRING)
+                .orShould()
+                .beAnnotatedWith(TRANSACCIONAL_JAKARTA)
                 .allowEmptyShould(true);
 
-        CompositeArchRule.of(enClases).and(enMetodos)
+        CompositeArchRule.of(enClases)
+                .and(enMetodos)
                 .because("las transacciones se abren en los servicios de aplicación (TECHNICAL_DESIGN §6)")
                 .check(clases);
     }
 
     /** Los identificadores de banco son los nombres de las carpetas de {@code config/banks/}. */
     private static Set<String> identificadoresDeBancos() throws IOException {
-        Path carpeta = Path.of(System.getProperty("basedir", "."), "..", "config", "banks").normalize();
+        Path carpeta = Path.of(System.getProperty("basedir", "."), "..", "config", "banks")
+                .normalize();
         try (Stream<Path> entradas = Files.list(carpeta)) {
             return entradas.filter(Files::isDirectory)
                     .map(ruta -> ruta.getFileName().toString().toLowerCase(Locale.ROOT))
@@ -190,8 +232,8 @@ class ReglasArquitecturaTest {
                 String nombre = clase.getName().toLowerCase(Locale.ROOT);
                 for (String banco : bancos) {
                     if (nombre.contains(banco)) {
-                        eventos.add(SimpleConditionEvent.violated(
-                                clase, clase.getName() + " contiene «" + banco + "»"));
+                        eventos.add(
+                                SimpleConditionEvent.violated(clase, clase.getName() + " contiene «" + banco + "»"));
                     }
                 }
             }
