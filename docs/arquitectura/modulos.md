@@ -12,17 +12,4 @@
 
 ## Reglas (R-01 a R-10)
 
-| Regla | Cómo se verifica |
-|---|---|
-| R-01. El núcleo no importa Spring, JPA ni JDBC | ArchUnit |
-| R-02. El núcleo no depende de `batch` ni de `api` | ArchUnit y el POM |
-| R-03. Ningún paquete ni clase del núcleo lleva el nombre de un banco | ArchUnit y revisión |
-| R-04. `batch` no depende de `api` | ArchUnit y el POM |
-| R-05. Los controladores solo usan servicios de aplicación | ArchUnit |
-| R-06. El repositorio de una tabla solo lo usa el servicio de su componente dueño | ArchUnit |
-| R-07. Los plugins de parser solo implementan `ParserPlugin` | ArchUnit |
-| R-08. Las transacciones se abren en los servicios, nunca en los controladores | ArchUnit |
-| R-09. Sin `double` ni `float` en importes; sin `Date`, `Calendar` ni `SimpleDateFormat`; sin `System.out` | Checkstyle |
-| R-10. El panel no recalcula cifras ni usa `any` sin justificar | Revisión y reglas de estilo |
-
-Las pruebas de ArchUnit y las reglas de Checkstyle llegan con sus tareas; hoy las dependencias entre módulos ya las impone el POM.
+Las reglas de arquitectura, cómo se comprueba cada una y su estado están en [reglas.md](reglas.md). R-01 a R-08 se comprueban con ArchUnit en cada construcción; R-09 y R-10 llegan con TSK-006.

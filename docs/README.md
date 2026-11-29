@@ -8,7 +8,8 @@ La documentación del código: cómo construirlo, probarlo, configurarlo y opera
 | [desarrollo/puesta-en-marcha.md](desarrollo/puesta-en-marcha.md) | Requisitos y pasos para empezar |
 | [desarrollo/flujo-de-trabajo.md](desarrollo/flujo-de-trabajo.md) | Ramas, commits, solicitudes de cambio y revisión |
 | [desarrollo/plantilla-pr.md](desarrollo/plantilla-pr.md) | Lista de comprobación de cada solicitud de cambio |
-| [arquitectura/modulos.md](arquitectura/modulos.md) | Módulos, dependencias y reglas de arquitectura |
+| [arquitectura/modulos.md](arquitectura/modulos.md) | Módulos y dependencias entre ellos |
+| [arquitectura/reglas.md](arquitectura/reglas.md) | Reglas de arquitectura R-01 a R-10: qué comprueba cada una, cómo y su estado |
 | [configuracion/variables.md](configuracion/variables.md) | Variables de entorno |
 | `packs/` | Cómo escribir un pack y sus golden files (por escribir) |
 | `operacion/runbooks/` | Procedimientos de operación (por escribir) |

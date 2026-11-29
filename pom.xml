@@ -42,6 +42,8 @@
     <!-- Versiones de las herramientas que exige la construcción (TSK-004); el Enforcer las comprueba -->
     <versiones.java.rango>[21,22)</versiones.java.rango>
     <versiones.maven.rango>[3.9.0,4)</versiones.maven.rango>
+    <!-- Bibliotecas que no gestiona el BOM de Spring Boot -->
+    <archunit.version>1.5.1</archunit.version>
   </properties>
 
   <dependencyManagement>
@@ -55,6 +57,12 @@
         <groupId>com.veris.conciliacion</groupId>
         <artifactId>conciliacion-batch</artifactId>
         <version>${project.version}</version>
+      </dependency>
+      <!-- Reglas de arquitectura R-01 a R-08 (TSK-005, AP-164). Licencia Apache 2.0; solo depende de slf4j-api -->
+      <dependency>
+        <groupId>com.tngtech.archunit</groupId>
+        <artifactId>archunit</artifactId>
+        <version>${archunit.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
