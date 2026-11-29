@@ -1,0 +1,14 @@
+# Documentación técnica
+
+La documentación del código: cómo construirlo, probarlo, configurarlo y operarlo. Se actualiza en el mismo cambio que modifica el comportamiento que describe.
+
+| Documento | Qué |
+|---|---|
+| [decisiones.md](decisiones.md) | Decisiones del proyecto que gobiernan el código, con la ruta que afecta cada una |
+| [desarrollo/puesta-en-marcha.md](desarrollo/puesta-en-marcha.md) | Requisitos y pasos para empezar |
+| [desarrollo/flujo-de-trabajo.md](desarrollo/flujo-de-trabajo.md) | Ramas, commits, solicitudes de cambio y revisión |
+| [desarrollo/plantilla-pr.md](desarrollo/plantilla-pr.md) | Lista de comprobación de cada solicitud de cambio |
+| [arquitectura/modulos.md](arquitectura/modulos.md) | Módulos, dependencias y reglas de arquitectura |
+| [configuracion/variables.md](configuracion/variables.md) | Variables de entorno |
+| `packs/` | Cómo escribir un pack y sus golden files (por escribir) |
+| `operacion/runbooks/` | Procedimientos de operación (por escribir) |

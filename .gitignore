@@ -1,0 +1,42 @@
+# Secretos y configuración local (ENGINEERING_PRINCIPLES §3; SECRETS_MANAGEMENT §1)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+secrets/
+
+# Datos reales: nunca dentro del repositorio (CONFIDENTIALITY_POLICY §2, §4)
+datos-restringidos/
+LIQUIDADOS_*
+
+# Construcción y resultados de pruebas
+target/
+node_modules/
+dist/
+.angular/
+coverage/
+playwright-report/
+test-results/
+
+# Código generado del contrato: se regenera en cada construcción
+angular-workspace/projects/panel/src/app/core/api/generado/
+
+# Datos locales
+almacen-local/
+*.log
+*.dump
+
+# Editores y sistema operativo
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Claude Code: ajustes y notas personales (DEC-054)
+.claude/settings.local.json
+CLAUDE.local.md

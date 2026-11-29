@@ -1,0 +1,6 @@
+# Configuración común a todos los perfiles (ENVIRONMENT_CONFIGURATION.md §3).
+# Sin secretos ni valores que cambien por ambiente. Los perfiles local, staging y prod,
+# y la validación al arrancar, llegan con TSK-008.
+spring:
+  application:
+    name: conciliacion

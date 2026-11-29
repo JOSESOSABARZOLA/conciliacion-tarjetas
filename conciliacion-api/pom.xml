@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Web (controladores, DTO, errores, avance), seguridad, la aplicación Spring Boot
+  ejecutable (una sola, DEC-004) y las migraciones de Flyway (DEC-013).
+  Depende de conciliacion-batch y del núcleo (DEC-030).
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.veris.conciliacion</groupId>
+    <artifactId>conciliacion-tarjetas</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>conciliacion-api</artifactId>
+  <name>Conciliación de tarjetas — API y aplicación</name>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.veris.conciliacion</groupId>
+      <artifactId>conciliacion-batch</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.veris.conciliacion</groupId>
+      <artifactId>conciliacion-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
+</project>

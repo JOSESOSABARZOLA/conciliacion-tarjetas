@@ -1,0 +1,71 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git push:*)",
+      "Bash(git merge:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git clean:*)",
+      "Bash(git rebase:*)",
+      "Bash(git filter-repo:*)",
+      "Bash(git filter-branch:*)",
+      "Bash(git tag -d:*)",
+      "Bash(aws:*)",
+      "Bash(docker push:*)",
+      "Bash(docker login:*)",
+      "Bash(ssh:*)",
+      "Bash(scp:*)",
+      "Bash(rsync:*)",
+      "Bash(mvn flyway:clean:*)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Edit(./.env)",
+      "Edit(./.env.*)",
+      "Read(./**/secrets/**)",
+      "Read(./**/*.pem)",
+      "Read(./**/*.key)",
+      "mcp__claude_ai_Claude_Docs",
+      "mcp__claude_ai_Gmail",
+      "mcp__claude_ai_Google_Drive",
+      "mcp__claude_ai_Google_Calendar"
+    ],
+    "ask": [
+      "Bash(git commit --amend:*)",
+      "Bash(git branch -D:*)",
+      "Bash(rm:*)",
+      "Bash(psql:*)",
+      "Edit(./conciliacion-api/src/main/resources/db/migration/**)",
+      "Edit(./contrato/**)",
+      "Edit(./config/banks/**/golden/**)",
+      "Edit(./docker/**)",
+      "Edit(./buildspec.yml)",
+      "Edit(./**/pom.xml)",
+      "Edit(./angular-workspace/package.json)",
+      "Edit(./angular-workspace/package-lock.json)",
+      "Edit(./.claude/**)",
+      "Edit(./CLAUDE.md)",
+      "Edit(./angular-workspace/CLAUDE.md)",
+      "Edit(./.gitignore)",
+      "Edit(./.gitattributes)",
+      "Edit(./.gitleaks.toml)",
+      "WebFetch",
+      "WebSearch",
+      "mcp__atlassian"
+    ]
+  },
+  "env": {
+    "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1"
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/bloquear-operaciones-protegidas.sh"
+          }
+        ]
+      }
+    ]
+  }
+}

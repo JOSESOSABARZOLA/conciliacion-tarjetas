@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  POM padre del backend de la conciliación de tarjetas (DEC-049).
+  Módulos y dependencias entre ellos: api -> batch -> core (DEC-030).
+  Versiones exactas del stack (DEC-005): Java 21, Spring Boot 4.2.0.
+  Paquete raíz y grupo: com.veris.conciliacion (DEC-056).
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.2.0</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>com.veris.conciliacion</groupId>
+  <artifactId>conciliacion-tarjetas</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+
+  <name>Conciliación de tarjetas</name>
+  <description>Conciliación automatizada de tarjetas de crédito: backend (núcleo, procesos y API)</description>
+
+  <modules>
+    <module>conciliacion-core</module>
+    <module>conciliacion-batch</module>
+    <module>conciliacion-api</module>
+  </modules>
+
+  <properties>
+    <java.version>21</java.version>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+    <!-- Construcción reproducible: el artefacto no depende de la hora de construcción -->
+    <project.build.outputTimestamp>2026-11-29T00:00:00Z</project.build.outputTimestamp>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>com.veris.conciliacion</groupId>
+        <artifactId>conciliacion-core</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.veris.conciliacion</groupId>
+        <artifactId>conciliacion-batch</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+</project>

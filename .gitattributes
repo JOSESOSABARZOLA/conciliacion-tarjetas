@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.sh text eol=lf
+*.xls binary
+*.xlsx binary
+*.zip binary
+*.pdf binary
+*.png binary
+*.ico binary
+# Muestras y golden files se guardan byte a byte: el formato heredado del ERP se compara exacto
+config/banks/**/samples/** -text
+config/banks/**/golden/** -text

@@ -1,0 +1,25 @@
+# Decisiones que gobiernan el código
+
+Índice de las decisiones del proyecto (`DEC-nnn`) que fijan algo del código. El texto completo de cada una está en la documentación del proyecto; aquí solo se dice qué fija y dónde se nota.
+
+| Decisión | Qué fija | Dónde |
+|---|---|---|
+| DEC-004 | Una sola aplicación de backend con los módulos `core`, `batch` y `api`; RPA en un contenedor aparte; panel estático | `conciliacion-api/` (la aplicación), `docker/` |
+| DEC-005 | Versiones del stack: Java 21, Spring Boot 4.2.x, PostgreSQL 18, Angular 22, Node.js 24 LTS | `pom.xml`, `angular-workspace/package.json` |
+| DEC-008 | Núcleo sin Spring, sin JPA ni JDBC y sin nombres de bancos; siete puertos | `conciliacion-core/` |
+| DEC-009 | Evaluador de expresiones propio del núcleo | `conciliacion-core/` |
+| DEC-011, DEC-012, DEC-013 | Nombres de columnas, modelo de datos, esquema `conciliacion`, roles y migraciones | `conciliacion-api/src/main/resources/db/migration/` |
+| DEC-014 | Todo archivo de entrada es no confiable | Ingesta y lectura |
+| DEC-015 a DEC-019 | Análisis de dependencias, de imágenes y de secretos, y sus herramientas | Integración continua |
+| DEC-020 a DEC-022 | Autenticación, sesión en el servidor y segregación de funciones | `conciliacion-api/…/seguridad/` |
+| DEC-023, DEC-024 | Almacén de archivos en un volumen; una sola instancia y procesos programados | `conciliacion-batch/` |
+| DEC-025 | Bibliotecas aprobadas | `pom.xml` |
+| DEC-026 a DEC-028 | Límites de tiempo, reintentos y correlación en los accesos externos | Adaptadores de `conciliacion-batch/` |
+| DEC-029, DEC-050 | Contrato primero; la referencia está en `contrato/` | `contrato/`, DTO y tipos del panel |
+| DEC-030, DEC-031 | Capas `api` → `batch` → `core`; JPA para lo interactivo y JDBC para lo masivo | Todos los módulos |
+| DEC-032, DEC-033 | Cobertura con JaCoCo; 90 % de instrucciones y ramas en cálculo, cruce y ecuación de control | `conciliacion-core/` |
+| DEC-034 a DEC-038 | Severidad de defectos, identificadores de casos de prueba, regresión de rendimiento, criterios de salida y evidencias | Pruebas |
+| DEC-049 | Un solo repositorio, con áreas de backend y frontend | Este repositorio |
+| DEC-051, DEC-052 | Integración continua con AWS CodeBuild y registro de imágenes en Amazon ECR | `buildspec.yml` (por crear), imágenes |
+| DEC-054, DEC-055 | Configuración de Claude Code, permisos y hook de bloqueo | `CLAUDE.md`, `.claude/` |
+| DEC-056 | Paquete raíz y grupo de Maven: `com.veris.conciliacion` | Todo el código Java |
