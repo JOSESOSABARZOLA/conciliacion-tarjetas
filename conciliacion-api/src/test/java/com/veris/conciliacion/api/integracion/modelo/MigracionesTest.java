@@ -1,0 +1,134 @@
+package com.veris.conciliacion.api.integracion.modelo;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.veris.conciliacion.api.integracion.BaseDeDatosDePrueba;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationInfo;
+import org.flywaydb.core.api.MigrationState;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+/**
+ * Las migraciones del modelo (TSK-021) sobre PostgreSQL 18.7 real, con los roles de DEC-013. Los casos BD-Tnn llevan
+ * el número de DATA_MODEL_VALIDATION §2 (DEC-035); el resto de esos casos los porta TSK-023.
+ */
+@Tag("integracion")
+@SpringBootTest(properties = "conciliacion.almacen.ruta=target/almacen-prueba")
+@DisplayName("Migraciones del modelo (TSK-021)")
+class MigracionesTest {
+
+    @DynamicPropertySource
+    static void baseDeDatos(DynamicPropertyRegistry registro) {
+        BaseDeDatosDePrueba.registrar(registro);
+    }
+
+    @Autowired
+    private Flyway flyway;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Test
+    @DisplayName("TSK-021 V001 a V005 y las semillas están aplicadas, sin fallos ni pendientes")
+    void migracionesAplicadas() {
+        MigrationInfo[] aplicadas = flyway.info().applied();
+        assertThat(aplicadas).hasSize(6);
+        assertThat(aplicadas).allSatisfy(m -> assertThat(m.getState()).isEqualTo(MigrationState.SUCCESS));
+        assertThat(flyway.info().pending()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("TSK-021 Una segunda ejecución de Flyway no aplica nada")
+    void segundaEjecucionSinCambios() {
+        assertThat(flyway.migrate().migrationsExecuted).isZero();
+    }
+
+    @Test
+    @DisplayName("TSK-021 El esquema tiene los objetos validados: 30 tablas, 1 vista, 13 funciones y 35 triggers")
+    void objetosDelModelo() {
+        assertThat(contar("SELECT count(*) FROM pg_tables WHERE schemaname = 'conciliacion'"
+                        + " AND tablename NOT LIKE 'batch\\_%' AND tablename <> 'flyway_schema_history'"))
+                .isEqualTo(30);
+        assertThat(contar("SELECT count(*) FROM pg_views WHERE schemaname = 'conciliacion'"))
+                .isEqualTo(1);
+        assertThat(contar("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace"
+                        + " WHERE n.nspname = 'conciliacion'"))
+                .isEqualTo(13);
+        assertThat(contar("SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid"
+                        + " JOIN pg_namespace n ON n.oid = c.relnamespace"
+                        + " WHERE n.nspname = 'conciliacion' AND NOT t.tgisinternal AND c.relkind IN ('r','p')"))
+                .isEqualTo(35);
+    }
+
+    @Test
+    @DisplayName("TSK-021 Las semillas (AP-184): 7 marcas, 9 motivos, 8 bancos y el usuario SISTEMA")
+    void semillas() {
+        assertThat(contar("SELECT count(*) FROM marcas")).isEqualTo(7);
+        assertThat(contar("SELECT count(*) FROM motivos_error")).isEqualTo(9);
+        assertThat(contar("SELECT count(*) FROM bancos")).isEqualTo(8);
+        assertThat(contar("SELECT count(*) FROM bancos WHERE codigo = 'diners' AND es_adquirente"))
+                .isEqualTo(1);
+        assertThat(contar("SELECT count(*) FROM usuarios WHERE rol = 'SISTEMA'"))
+                .isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("BD-T144 Las 39 acciones de auditoría están sembradas")
+    void accionesDeAuditoria() {
+        assertThat(contar("SELECT count(*) FROM acciones_auditoria")).isEqualTo(39);
+    }
+
+    @Test
+    @DisplayName("BD-T91 La aplicación no puede borrar cruces (DEC-013)")
+    void aplicacionSinBorrado() {
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM matches")).hasStackTraceContaining("permission denied");
+    }
+
+    @Test
+    @DisplayName("TSK-021 Las 6 tablas de Spring Batch existen y la aplicación las lee (DEC-013 §2.6)")
+    void tablasDeSpringBatch() {
+        assertThat(contar("SELECT count(*) FROM pg_tables WHERE schemaname = 'conciliacion'"
+                        + " AND tablename LIKE 'batch\\_%'"))
+                .isEqualTo(6);
+        assertThat(contar("SELECT count(*) FROM batch_job_instance")).isZero();
+    }
+
+    @Test
+    @DisplayName("BD-T101 El rol de lectura consulta")
+    void lecturaConsulta() throws SQLException {
+        try (Connection conexion = BaseDeDatosDePrueba.conexionDeLectura();
+                Statement orden = conexion.createStatement()) {
+            orden.execute("SET search_path = conciliacion");
+            assertThat(orden.executeQuery("SELECT count(*) FROM transacciones_canonicas")
+                            .next())
+                    .isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("BD-T102 El rol de lectura no inserta")
+    void lecturaNoInserta() throws SQLException {
+        try (Connection conexion = BaseDeDatosDePrueba.conexionDeLectura();
+                Statement orden = conexion.createStatement()) {
+            orden.execute("SET search_path = conciliacion");
+            assertThatThrownBy(() ->
+                            orden.execute("INSERT INTO auditoria (usuario_id, accion) VALUES (1, 'ALERTA_PLAZO')"))
+                    .hasMessageContaining("permission denied");
+        }
+    }
+
+    private Integer contar(String consulta) {
+        return jdbc.queryForObject(consulta, Integer.class);
+    }
+}

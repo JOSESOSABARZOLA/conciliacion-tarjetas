@@ -1,6 +1,25 @@
 # Configuración común a todos los perfiles (ENVIRONMENT_CONFIGURATION.md §3).
-# Sin secretos ni valores que cambien por ambiente. Los perfiles local, staging y prod,
-# y la validación al arrancar, llegan con TSK-008.
+# Sin secretos ni valores que cambien por ambiente: las credenciales llegan por variables de entorno
+# (docs/configuracion/variables.md) y sin ellas la aplicación no arranca (SEC-072).
 spring:
   application:
     name: conciliacion
+  datasource:
+    # SPRING_DATASOURCE_URL, _USERNAME (conciliacion_app) y _PASSWORD
+    hikari:
+      schema: conciliacion
+  flyway:
+    # Las migraciones las ejecuta la aplicación al arrancar con el rol dueño: SPRING_FLYWAY_USER (conciliacion_owner)
+    # y SPRING_FLYWAY_PASSWORD (DEC-013 §2.4). El esquema lo crea quien administra la base de datos.
+    default-schema: conciliacion
+    schemas: conciliacion
+    create-schemas: false
+    clean-disabled: true
+    validate-on-migrate: true
+  batch:
+    jdbc:
+      # El esquema de Spring Batch lo crea Flyway (V005; DEC-013 §2.6)
+      initialize-schema: never
+    job:
+      # Los jobs los lanza la aplicación (la corrida, el programador), nunca al arrancar (DEC-024)
+      enabled: false

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.veris.conciliacion.api.AplicacionConciliacion;
+import com.veris.conciliacion.api.integracion.BaseDeDatosDePrueba;
 import com.veris.conciliacion.batch.configuracion.PropiedadesAlmacen;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -62,11 +63,27 @@ class ArranqueAplicacionTest {
                 .hasStackTraceContaining("ruta");
     }
 
+    @Test
+    @DisplayName("CP-SEC072-3 Sin la dirección de la base de datos, la aplicación no arranca")
+    void noArrancaSinBaseDeDatos() {
+        // Spring no puede crear la conexión: sin dirección no sabe qué controlador usar.
+        assertThatThrownBy(() -> arrancarSinBaseDeDatos(PERFIL_LOCAL, CON_RUTA))
+                .hasStackTraceContaining("dataSource")
+                .hasStackTraceContaining("suitable driver class");
+    }
+
+    /** Arranca con la base de datos de prueba. */
+    private static ConfigurableApplicationContext arrancar(String... argumentos) {
+        return arrancarSinBaseDeDatos(
+                Stream.concat(Stream.of(BaseDeDatosDePrueba.comoArgumentos()), Stream.of(argumentos))
+                        .toArray(String[]::new));
+    }
+
     /**
      * Arranca sin servidor web y sin las variables de entorno ni las propiedades de sistema de la máquina,
      * para que el resultado no dependa de un {@code .env} cargado en la terminal.
      */
-    private static ConfigurableApplicationContext arrancar(String... argumentos) {
+    private static ConfigurableApplicationContext arrancarSinBaseDeDatos(String... argumentos) {
         StandardEnvironment entorno = new StandardEnvironment();
         entorno.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
         entorno.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);

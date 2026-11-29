@@ -1,0 +1,69 @@
+-- R__catalogos.sql — semillas repetibles (DEC-013 §2.5): marcas, motivos, acciones de auditoría, el usuario
+-- SISTEMA y los 8 bancos. Insertan o actualizan por código: volver a aplicarlas no duplica nada.
+-- Reversión: volver a la versión anterior de este archivo; Flyway la aplica de nuevo. No borra filas.
+INSERT INTO marcas (codigo, nombre, tipo) VALUES
+  ('VISA','Visa','MARCA'), ('MASTERCARD','Mastercard','MARCA'), ('DINERS','Diners','MARCA'),
+  ('DISCOVER','Discover','MARCA'), ('AMEX','American Express','MARCA'), ('ALIA','Alia','MARCA'),
+  ('PACIFICARD','Pacificard','MARCA')
+ON CONFLICT (codigo) DO UPDATE SET nombre = EXCLUDED.nombre, tipo = EXCLUDED.tipo;
+
+INSERT INTO motivos_error (codigo, nombre, grupo_v4) VALUES
+  ('SIN_REGISTRO','Sin registro contable','SIN_COINCIDENCIA'),
+  ('OTRO_BANCO','Registrado en otro banco','SIN_COINCIDENCIA'),
+  ('VOUCHER_MAL_DIGITADO','Voucher mal digitado','SIN_COINCIDENCIA'),
+  ('COLISION','Varios candidatos','SIN_COINCIDENCIA'),
+  ('DIF_VALOR_CENTAVOS','Diferencia de valor en centavos','DIFERENCIA_VALOR'),
+  ('PARTIDA_EN_VARIAS_LINEAS','Partida en varias líneas','DIFERENCIA_VALOR'),
+  ('RECHAZO_BANCO','Rechazado por el liquidador','RECHAZO'),
+  ('SOBRANTE_CANDIDATO','Candidato a sobrante','SOBRANTE'),
+  ('OTRO','Otro','SIN_COINCIDENCIA')
+ON CONFLICT (codigo) DO UPDATE SET nombre = EXCLUDED.nombre, grupo_v4 = EXCLUDED.grupo_v4;
+
+INSERT INTO acciones_auditoria (codigo, descripcion, evento_minimo) VALUES
+  ('ARCHIVO_INGESTADO','Archivo ingresado',true), ('ARCHIVO_DUPLICADO','Intento de archivo repetido',false),
+  ('ARCHIVO_ANULADO','Archivo anulado',false),
+  ('CORRIDA_INICIADA','Corrida iniciada',true), ('CORRIDA_FINALIZADA','Corrida finalizada',true),
+  ('CORRIDA_CANCELADA','Corrida cancelada',true), ('CORRIDA_ANULADA','Corrida anulada',false),
+  ('MATCH_CONFIRMADO','Cruce confirmado',true), ('MATCH_RECHAZADO','Cruce rechazado',true), ('MATCH_DESHECHO','Cruce deshecho',false),
+  ('CRUCE_BANCARIO_CONFIRMADO','Cruce bancario confirmado',false), ('CRUCE_BANCARIO_RECHAZADO','Cruce bancario rechazado',false),
+  ('CRUCE_BANCARIO_DESHECHO','Cruce bancario deshecho',false),
+  ('ERROR_CORREGIDO','Error corregido',true), ('ERROR_REPROCESADO','Error reprocesado',true), ('ERROR_DESCARTADO','Error descartado',false),
+  ('SOBRANTE_DERIVADO','Sobrante derivado',true), ('SOBRANTE_DEVUELTO_A_ERRORES','Sobrante devuelto a errores',false),
+  ('EXPORT_GENERADA','Archivo al ERP generado',false), ('EXPORT_ANULADA','Archivo al ERP anulado',false),
+  ('CSV_DESCARGADO','Archivo al ERP descargado',true), ('DOCUMENTO_ERP_REGISTRADO','Documento del ERP registrado',true),
+  ('CIERRE_APROBADO','Cierre aprobado',true), ('ALERTA_PLAZO','Alerta de plazo',true),
+  ('DESCARGA_RPA_OK','Descarga correcta',false), ('DESCARGA_RPA_FALLIDA','Descarga fallida',false),
+  ('DESCARGA_RPA_REINTENTADA','Descarga reintentada',false), ('PACK_DESPLEGADO','Pack desplegado',true),
+  ('PARAMETROS_BORRADOR_GUARDADO','Borrador de parámetros guardado',false), ('PARAMETROS_PUBLICADOS','Parámetros publicados',false),
+  ('PARAMETROS_RETIRADOS','Parámetros retirados',false),
+  ('EXPORTABLE_EXCEL_GENERADO','Exportable generado',false), ('EXPORTABLE_DESCARGADO','Exportable descargado',false),
+  -- PDT-03 (AP-061, 28-nov-2026)
+  ('ARCHIVO_REASIGNADO','Archivo revalidado contra otro liquidador',false), ('CORRIDA_REANUDADA','Corrida reanudada',false),
+  ('ERROR_RECLASIFICADO','Error reclasificado a otro banco',false), ('ERROR_AJUSTE_ACEPTADO','Ajuste de valor aceptado',false),
+  ('ERROR_EN_INVESTIGACION','Error marcado para investigación',false), ('DESCARGA_RPA_RESUELTA_MANUAL','Descarga resuelta con una carga manual',false)
+ON CONFLICT (codigo) DO UPDATE SET descripcion = EXCLUDED.descripcion, evento_minimo = EXCLUDED.evento_minimo;
+
+INSERT INTO usuarios (email, nombre, rol) VALUES ('sistema@local', 'SISTEMA', 'SISTEMA')
+ON CONFLICT (email) DO NOTHING;
+
+-- Bancos (DEC-013 §2.5; AP-184). El código es el identificador del pack y de su carpeta (config/banks/<codigo>/;
+-- NAMING_CONVENTIONS §8). Solo lo que confirman las fuentes; lo no confirmado lleva el valor por omisión y la marca
+-- POR_CONFIRMAR, y se corrige aquí cuando VERIS lo confirme (Flyway vuelve a aplicar este archivo).
+--   marcas: BUSINESS_ANALYSIS §3 y GYE-01. Internacional: Visa y Mastercard, y otras POR_CONFIRMAR. Bolivariano y
+--     Produbanco: POR_CONFIRMAR, sin marcas.
+--   es_receptor: Pichincha recibe lo de Diners; Guayaquil, Internacional, Pacífico y Solidario acreditan en el propio
+--     banco; Produbanco recibe lo de Bolivariano. Bolivariano acredita en dos bancos: si es uno de ellos, POR_CONFIRMAR.
+--   registra_factura_comision: Guayaquil sí, Diners no (R24); el resto, POR_CONFIRMAR (DOC-046 §6 n.º 12).
+--   ruc: sin valor hasta que conste.
+INSERT INTO bancos (codigo, nombre, es_adquirente, es_receptor, marcas, registra_factura_comision) VALUES
+  ('diners',        'Diners Club',         true,  false, ARRAY['DINERS','DISCOVER','VISA','MASTERCARD'], false),
+  ('guayaquil',     'Banco de Guayaquil',  true,  true,  ARRAY['AMEX','VISA','MASTERCARD'], true),
+  ('internacional', 'Banco Internacional', true,  true,  ARRAY['VISA','MASTERCARD'], false),
+  ('pacificard',    'Banco del Pacífico',  true,  true,  ARRAY['PACIFICARD'], false),
+  ('solidario',     'Banco Solidario',     true,  true,  ARRAY['ALIA'], false),
+  ('bolivariano',   'Banco Bolivariano',   true,  false, NULL, false),
+  ('produbanco',    'Produbanco',          true,  true,  NULL, false),
+  ('pichincha',     'Banco Pichincha',     false, true,  NULL, false)
+ON CONFLICT (codigo) DO UPDATE SET nombre = EXCLUDED.nombre, es_adquirente = EXCLUDED.es_adquirente,
+  es_receptor = EXCLUDED.es_receptor, marcas = EXCLUDED.marcas,
+  registra_factura_comision = EXCLUDED.registra_factura_comision;

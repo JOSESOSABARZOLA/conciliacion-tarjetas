@@ -7,11 +7,11 @@ Se mantiene en el mismo cambio que [`.env.example`](../../.env.example). Ninguna
 | `SPRING_PROFILES_ACTIVE` | No | **Sí**: exactamente uno de `local`, `staging` o `prod` (P-01) | Perfil de Spring |
 | `LOCAL_POSTGRES_PUERTO` | No | No: solo el compose local | Puerto local de PostgreSQL (solo en `127.0.0.1`) |
 | `LOCAL_POSTGRES_SUPERUSUARIO_CLAVE` | Desechable, solo local | No: solo el compose local | Contraseña del superusuario del contenedor local |
-| `SPRING_DATASOURCE_URL` | No | Lo será con el acceso a datos (TSK-021) | Dirección de la base de datos |
-| `SPRING_DATASOURCE_USERNAME` | No | Lo será con el acceso a datos | Rol de la aplicación (`conciliacion_app`) |
-| `SPRING_DATASOURCE_PASSWORD` | Sí | Lo será con el acceso a datos | Su contraseña |
-| `SPRING_FLYWAY_USER` | No | Lo será con las migraciones | Rol dueño del esquema (`conciliacion_owner`), solo para las migraciones |
-| `SPRING_FLYWAY_PASSWORD` | Sí | Lo será con las migraciones | Su contraseña |
+| `SPRING_DATASOURCE_URL` | No | **Sí** (CP-SEC072-3) | Dirección de la base de datos |
+| `SPRING_DATASOURCE_USERNAME` | No | **Sí**: sin ella no hay conexión y la aplicación se detiene (sin prueba propia) | Rol de la aplicación (`conciliacion_app`) |
+| `SPRING_DATASOURCE_PASSWORD` | Sí | **Sí**, igual que la anterior | Su contraseña |
+| `SPRING_FLYWAY_USER` | No | **Sí**: sin ella Flyway usaría el rol de la aplicación, que no puede crear objetos, y la aplicación se detiene (sin prueba propia) | Rol dueño del esquema (`conciliacion_owner`), solo para las migraciones |
+| `SPRING_FLYWAY_PASSWORD` | Sí | **Sí**, igual que la anterior | Su contraseña |
 | `CONCILIACION_ALMACEN_RUTA` | No | **Sí** (SEC-072) | Ruta del almacén de archivos (DEC-023) |
 
 Las del SFTP, los portales, el ERP y la identidad se añaden con las tareas que las usan.

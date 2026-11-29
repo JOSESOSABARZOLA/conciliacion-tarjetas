@@ -54,8 +54,16 @@ mvn -B verify                                       # Checkstyle, compila, prueb
 mvn spotless:apply                                  # formatea el Java (palantir-java-format); hazlo antes de cada commit
 mvn -B package -DskipTests                          # construye el .jar ejecutable de conciliacion-api
 set -a; . ./.env; set +a                            # carga .env en la terminal: Spring no lo lee solo
-java -jar conciliacion-api/target/conciliacion-api-0.1.0-SNAPSHOT.jar   # arranca (sin base de datos todavía)
+java -jar conciliacion-api/target/conciliacion-api-0.1.0-SNAPSHOT.jar   # arranca; necesita la base de datos (abajo)
 ```
+
+### Base de datos (DEC-013)
+
+- **La aplicación necesita PostgreSQL 18** con la base, los roles `conciliacion_owner`, `conciliacion_app` y `conciliacion_lectura`, y el esquema `conciliacion` del dueño. Eso lo crea quien administra la base de datos, no una migración (DEC-013 §2.2).
+- **Al arrancar, Flyway aplica las migraciones pendientes** de `conciliacion-api/src/main/resources/db/migration/` con el rol dueño (`SPRING_FLYWAY_USER`). Después, la aplicación trabaja con su propio rol, que no borra datos de negocio ni crea objetos.
+- **Migraciones:** `V001` a `V004` son el modelo validado (TSK-022) y `V005`, el script oficial de Spring Batch sin cambios. `R__catalogos.sql` tiene las semillas y se vuelve a aplicar cada vez que cambia. Cada archivo dice cómo se revierte.
+- **Una migración aplicada nunca se edita:** se corrige con otra. Escribir o cambiar una migración necesita la aprobación del líder técnico, y revertirla en un ambiente compartido es N3.
+- **Las pruebas de integración** (`@Tag("integracion")`) levantan su propio PostgreSQL 18.7 con Testcontainers. Necesitan Docker; la primera vez descargan la imagen. Crean los roles con claves aleatorias, que solo viven con el contenedor.
 
 La aplicación no arranca sin `SPRING_PROFILES_ACTIVE` (exactamente uno de `local`, `staging` o `prod`) ni sin sus variables obligatorias, y el mensaje dice cuál falta ([../configuracion/variables.md](../configuracion/variables.md)). Las pruebas no necesitan nada de eso: cada una declara lo que usa.
 
