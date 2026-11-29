@@ -1,0 +1,42 @@
+# Compose local: solo para la máquina de cada desarrollador (REPOSITORY_STRUCTURE §7, regla 6; DEC-059; AP-184).
+# Se arranca desde la raíz del repositorio con el mismo .env que la aplicación (ENV-05):
+#   docker compose -f docker/compose.local.yaml --env-file .env up -d
+# La aplicación corre en la máquina con java -jar (docs/desarrollo/puesta-en-marcha.md). El perfil "app", con el
+# backend y el panel en contenedores, se añade con sus imágenes.
+# Proyecto, servicios y volúmenes con los nombres de NAMING_CONVENTIONS §10.
+name: conciliacion
+
+services:
+  postgres:
+    # PostgreSQL 18.7, fijado por versión y huella (DEC-005, DEC-019). Cambiarlo es N2.
+    image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    environment:
+      TZ: UTC
+      POSTGRES_DB: conciliacion
+      POSTGRES_PASSWORD: ${LOCAL_POSTGRES_SUPERUSUARIO_CLAVE:?falta LOCAL_POSTGRES_SUPERUSUARIO_CLAVE en .env}
+      # Claves desechables de los roles, las mismas que usa la aplicación (ENV-04)
+      CONCILIACION_OWNER_CLAVE: ${SPRING_FLYWAY_PASSWORD:?falta SPRING_FLYWAY_PASSWORD en .env}
+      CONCILIACION_APP_CLAVE: ${SPRING_DATASOURCE_PASSWORD:?falta SPRING_DATASOURCE_PASSWORD en .env}
+    ports:
+      # Solo en esta máquina, nunca en la red
+      - "127.0.0.1:${LOCAL_POSTGRES_PUERTO:-5432}:5432"
+    volumes:
+      - conciliacion-pgdata:/var/lib/postgresql
+      # Roles y esquema (DEC-013 §2.2): se ejecuta solo cuando el volumen de datos está vacío
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - datos
+    healthcheck:
+      # Por TCP: mientras corre el script de inicio, el servidor temporal solo escucha por socket y no cuenta como listo
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d conciliacion"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+networks:
+  datos:
+
+volumes:
+  conciliacion-pgdata:
+    name: conciliacion-pgdata

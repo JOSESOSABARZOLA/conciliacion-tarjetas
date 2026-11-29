@@ -63,6 +63,20 @@ java -jar conciliacion-api/target/conciliacion-api-0.1.0-SNAPSHOT.jar   # arranc
 - **Al arrancar, Flyway aplica las migraciones pendientes** de `conciliacion-api/src/main/resources/db/migration/` con el rol dueño (`SPRING_FLYWAY_USER`). Después, la aplicación trabaja con su propio rol, que no borra datos de negocio ni crea objetos.
 - **Migraciones:** `V001` a `V004` son el modelo validado (TSK-022) y `V005`, el script oficial de Spring Batch sin cambios. `R__catalogos.sql` tiene las semillas y se vuelve a aplicar cada vez que cambia. Cada archivo dice cómo se revierte.
 - **Una migración aplicada nunca se edita:** se corrige con otra. Escribir o cambiar una migración necesita la aprobación del líder técnico, y revertirla en un ambiente compartido es N3.
+### Base de datos local con compose
+
+`docker/compose.local.yaml` levanta PostgreSQL 18.7 con los roles y el esquema, solo en `127.0.0.1` y con los datos en el volumen `conciliacion-pgdata`. Lee el mismo `.env` que la aplicación: las claves de los roles son las de `SPRING_DATASOURCE_PASSWORD` y `SPRING_FLYWAY_PASSWORD`, y el puerto, `LOCAL_POSTGRES_PUERTO`, que debe coincidir con el de `SPRING_DATASOURCE_URL`.
+
+```bash
+docker compose -f docker/compose.local.yaml --env-file .env up -d --wait   # arranca y espera a que esté lista
+docker compose -f docker/compose.local.yaml --env-file .env ps             # estado
+docker compose -f docker/compose.local.yaml --env-file .env stop           # la detiene; los datos se conservan
+```
+
+- La primera vez tarda alrededor de un minuto: crea la base, y después los roles y el esquema. Las tablas las crea la aplicación al arrancar.
+- **Las claves de los roles se fijan al crear el volumen.** Si cambias las del `.env` después, la aplicación ya no entra. Vuelve a poner las anteriores o empieza con una base vacía.
+- **Empezar con una base vacía borra todos los datos locales:** `docker compose -f docker/compose.local.yaml --env-file .env down --volumes`. Solo afecta a esta máquina.
+
 - **Las pruebas de integración** (`@Tag("integracion")`) levantan su propio PostgreSQL 18.7 con Testcontainers. Necesitan Docker; la primera vez descargan la imagen. Crean los roles con claves aleatorias, que solo viven con el contenedor.
 
 La aplicación no arranca sin `SPRING_PROFILES_ACTIVE` (exactamente uno de `local`, `staging` o `prod`) ni sin sus variables obligatorias, y el mensaje dice cuál falta ([../configuracion/variables.md](../configuracion/variables.md)). Las pruebas no necesitan nada de eso: cada una declara lo que usa.
