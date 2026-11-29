@@ -2,7 +2,9 @@
 <!--
   POM padre del backend de la conciliación de tarjetas (DEC-049).
   Módulos y dependencias entre ellos: api -> batch -> core (DEC-030).
-  Versiones exactas del stack (DEC-005): Java 21, Spring Boot 4.2.0.
+  Versiones exactas del stack (DEC-005): Java 21, Spring Boot 4.2.0. Soporte confirmado en las
+  páginas oficiales el 29-nov-2026 (TSK-004): docs/desarrollo/puesta-en-marcha.md.
+  El BOM de Spring Boot 4.2.0 fija el resto: JUnit Jupiter 6, AssertJ, Testcontainers 2 y Flyway 12.
   Paquete raíz y grupo: com.veris.conciliacion (DEC-056).
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
@@ -37,6 +39,9 @@
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <!-- Construcción reproducible: el artefacto no depende de la hora de construcción -->
     <project.build.outputTimestamp>2026-11-29T00:00:00Z</project.build.outputTimestamp>
+    <!-- Versiones de las herramientas que exige la construcción (TSK-004); el Enforcer las comprueba -->
+    <versiones.java.rango>[21,22)</versiones.java.rango>
+    <versiones.maven.rango>[3.9.0,4)</versiones.maven.rango>
   </properties>
 
   <dependencyManagement>
@@ -53,4 +58,35 @@
       </dependency>
     </dependencies>
   </dependencyManagement>
+
+  <build>
+    <plugins>
+      <!-- La construcción falla si el JDK no es el 21 o Maven no es 3.9 o posterior (DEC-005).
+           La versión del complemento la gestiona el BOM de Spring Boot. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>exigir-versiones-del-equipo</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <requireJavaVersion>
+                  <version>${versiones.java.rango}</version>
+                  <message>Se necesita Java 21 (Temurin): docs/desarrollo/puesta-en-marcha.md</message>
+                </requireJavaVersion>
+                <requireMavenVersion>
+                  <version>${versiones.maven.rango}</version>
+                  <message>Se necesita Maven 3.9 o posterior, sin pasar a Maven 4: docs/desarrollo/puesta-en-marcha.md</message>
+                </requireMavenVersion>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

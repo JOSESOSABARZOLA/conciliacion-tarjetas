@@ -2,16 +2,41 @@
 
 ## Requisitos
 
-| Herramienta | Versión | Para qué |
-|---|---|---|
-| Java | 21, distribución Temurin | Backend |
-| Maven | 3.9 | Backend |
-| Node.js | 24 LTS (desde 24.15) | Panel; `package.json` lo exige en `engines` |
-| Docker con compose | Actual | Base de datos local y pruebas con Testcontainers |
-| Git | Actual | — |
-| Gitleaks | La que fije el equipo | Buscar secretos antes de cada commit (recomendado) |
+| Herramienta | Versión del equipo | Qué la exige | Para qué |
+|---|---|---|---|
+| Java | 21, distribución Temurin (21.0.13.1+2) | Maven Enforcer en `pom.xml`: Java `[21,22)` | Backend |
+| Maven | 3.9 (3.9.16) | Maven Enforcer: Maven `[3.9.0,4)` | Backend |
+| Node.js | 24 LTS (24.22.3; mínimo 24.15.0) | `engines` de `package.json`, con `engine-strict=true` en `angular-workspace/.npmrc` | Panel |
+| npm | 11.19.1 | `packageManager` de `package.json` (informativo) | Panel |
+| Docker con compose | Actual | — | Base de datos local y pruebas con Testcontainers |
+| Git | Actual | — | — |
+| Gitleaks | La que fije el equipo | — | Buscar secretos antes de cada commit (recomendado) |
 
 Sistema de trabajo del equipo: Linux. Las versiones exactas de las dependencias están en `pom.xml` y en `angular-workspace/package.json` y `package-lock.json`.
+
+**Con otra versión, la construcción falla a propósito:** `mvn` se detiene en la fase `validate` con un mensaje del Enforcer, y `npm ci` termina con `EBADENGINE`.
+
+### Las mismas versiones con mise (opcional)
+
+`mise.toml`, en la raíz, fija Java, Maven y Node.js en las versiones del equipo. Quien use mise ejecuta `mise install` en la raíz y activa mise en su shell. Quien instale las herramientas de otra forma usa las versiones de la tabla; los controles de la construcción son los mismos.
+
+Si el sistema tiene otro Node.js en `/usr/bin` y aparece antes en el `PATH`, la construcción del panel falla por la versión. En ese caso, pon delante las herramientas del proyecto, por ejemplo `eval "$(mise activate bash)"`, y comprueba el resultado con `node -v`.
+
+### Soporte de las versiones (DEC-005)
+
+Confirmado el 29-nov-2026 en las fuentes oficiales.
+
+| Pieza | Versión | Fin del soporte | Fuente |
+|---|---|---|---|
+| Temurin 21 (LTS) | 21.0.13.1+2 | Al menos septiembre de 2031; siguiente parche, 21.0.14, en enero de 2027 | adoptium.net, hoja de soporte |
+| Spring Boot | 4.2.0, el último parche de la 4.2.x | Código abierto hasta el 31-dic-2027; comercial hasta el 31-dic-2028 | spring.io, generaciones del proyecto |
+| Angular | 22.3.0 | Activo hasta junio de 2027; soporte a largo plazo hasta junio de 2028 | angular.dev, versiones y lanzamientos |
+| Compatibilidad de Angular 22 | Node.js `^24.15.0`, TypeScript `>=6.0.0 <6.1.0`, RxJS `^7.4.0` | — | angular.dev, tabla de compatibilidad |
+| Node.js 24 (LTS) | 24.22.3 | 30-abr-2028; en mantenimiento desde el 20-oct-2026 | nodejs.org, calendario de versiones |
+| PostgreSQL 18 | Último parche 18.7, que se fija con la imagen de Docker | 14-nov-2030 | postgresql.org, política de versiones |
+| Maven 3.9 | 3.9.16 | Una de las dos series con soporte, junto con la 3.10 | maven.apache.org, historial de versiones |
+
+**PrimeNG no está instalado todavía.** Se añade, como dependencia nueva aprobada, con la primera pantalla que lo use. La versión compatible a 29-nov-2026 es la 22.1.6, que pide `@angular/core ^22.1.0`. Cuánto dura su soporte gratuito está por confirmar: la página de soporte de PrimeNG no se pudo leer.
 
 ## Primer día
 

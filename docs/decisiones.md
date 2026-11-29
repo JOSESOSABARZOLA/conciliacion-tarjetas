@@ -5,7 +5,7 @@
 | Decisión | Qué fija | Dónde |
 |---|---|---|
 | DEC-004 | Una sola aplicación de backend con los módulos `core`, `batch` y `api`; RPA en un contenedor aparte; panel estático | `conciliacion-api/` (la aplicación), `docker/` |
-| DEC-005 | Versiones del stack: Java 21, Spring Boot 4.2.x, PostgreSQL 18, Angular 22, Node.js 24 LTS | `pom.xml`, `angular-workspace/package.json` |
+| DEC-005 | Versiones del stack: Java 21, Spring Boot 4.2.x, PostgreSQL 18, Angular 22, Node.js 24 LTS. Exactas y con su soporte: `docs/desarrollo/puesta-en-marcha.md` | `pom.xml` (y su Maven Enforcer), `angular-workspace/package.json` y `.npmrc`, `mise.toml` |
 | DEC-008 | Núcleo sin Spring, sin JPA ni JDBC y sin nombres de bancos; siete puertos | `conciliacion-core/` |
 | DEC-009 | Evaluador de expresiones propio del núcleo | `conciliacion-core/` |
 | DEC-011, DEC-012, DEC-013 | Nombres de columnas, modelo de datos, esquema `conciliacion`, roles y migraciones | `conciliacion-api/src/main/resources/db/migration/` |

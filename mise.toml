@@ -1,0 +1,8 @@
+# Versiones exactas de las herramientas del equipo (DEC-005, TSK-004).
+# Opcional: sirve a quien use mise. Lo obligatorio son los controles de la construcción:
+# el Maven Enforcer del pom.xml y engine-strict en angular-workspace/.npmrc.
+# Si cambia una versión, cambia también docs/desarrollo/puesta-en-marcha.md.
+[tools]
+java = "temurin-21.0.13.1+2.0.LTS"
+maven = "3.9.16"
+node = "24.22.3"
