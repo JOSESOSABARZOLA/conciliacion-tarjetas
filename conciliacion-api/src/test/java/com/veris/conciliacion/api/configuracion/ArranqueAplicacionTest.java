@@ -1,0 +1,79 @@
+package com.veris.conciliacion.api.configuracion;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.veris.conciliacion.api.AplicacionConciliacion;
+import com.veris.conciliacion.batch.configuracion.PropiedadesAlmacen;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.SpringApplication;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.core.env.StandardEnvironment;
+
+/**
+ * Arranca la aplicación real, como lo hace {@code main}, para comprobar que no arranca sin un perfil
+ * válido (P-01) ni sin sus propiedades obligatorias (SEC-072).
+ */
+@DisplayName("Arranque de la aplicación: perfil y propiedades obligatorias")
+class ArranqueAplicacionTest {
+
+    private static final String RUTA_DE_PRUEBA = "target/almacen-prueba";
+    private static final String CON_RUTA = "--conciliacion.almacen.ruta=" + RUTA_DE_PRUEBA;
+    private static final String PERFIL_LOCAL = "--spring.profiles.active=local";
+
+    @Test
+    @DisplayName("P-01 Con el perfil local y la ruta del almacén, la aplicación arranca")
+    void arrancaConPerfilYRuta() {
+        try (ConfigurableApplicationContext contexto = arrancar(PERFIL_LOCAL, CON_RUTA)) {
+            assertThat(contexto.getBean(PropiedadesAlmacen.class).ruta()).isEqualTo(RUTA_DE_PRUEBA);
+        }
+    }
+
+    @Test
+    @DisplayName("P-01 Sin perfil, la aplicación no arranca")
+    void noArrancaSinPerfil() {
+        assertThatThrownBy(() -> arrancar(CON_RUTA)).hasStackTraceContaining("SPRING_PROFILES_ACTIVE");
+    }
+
+    @ParameterizedTest(name = "P-01 Con el perfil «{0}», la aplicación no arranca")
+    @ValueSource(strings = {"dev", "local,prod"})
+    void noArrancaConPerfilNoValido(String perfil) {
+        assertThatThrownBy(() -> arrancar("--spring.profiles.active=" + perfil, CON_RUTA))
+                .hasStackTraceContaining("SPRING_PROFILES_ACTIVE");
+    }
+
+    @Test
+    @DisplayName("CP-SEC072-1 Sin la ruta del almacén, la aplicación no arranca")
+    void noArrancaSinRuta() {
+        assertThatThrownBy(() -> arrancar(PERFIL_LOCAL))
+                .hasStackTraceContaining("conciliacion.almacen")
+                .hasStackTraceContaining("ruta");
+    }
+
+    @Test
+    @DisplayName("CP-SEC072-2 Con la ruta del almacén vacía, la aplicación no arranca")
+    void noArrancaConRutaVacia() {
+        assertThatThrownBy(() -> arrancar(PERFIL_LOCAL, "--conciliacion.almacen.ruta="))
+                .hasStackTraceContaining("conciliacion.almacen")
+                .hasStackTraceContaining("ruta");
+    }
+
+    /**
+     * Arranca sin servidor web y sin las variables de entorno ni las propiedades de sistema de la máquina,
+     * para que el resultado no dependa de un {@code .env} cargado en la terminal.
+     */
+    private static ConfigurableApplicationContext arrancar(String... argumentos) {
+        StandardEnvironment entorno = new StandardEnvironment();
+        entorno.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+        entorno.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
+        SpringApplication aplicacion = AplicacionConciliacion.crear();
+        aplicacion.setEnvironment(entorno);
+        String[] todos = Stream.concat(Stream.of("--spring.main.web-application-type=none"), Stream.of(argumentos))
+                .toArray(String[]::new);
+        return aplicacion.run(todos);
+    }
+}

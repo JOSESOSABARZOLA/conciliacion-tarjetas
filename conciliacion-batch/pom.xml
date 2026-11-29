@@ -23,6 +23,15 @@
       <groupId>com.veris.conciliacion</groupId>
       <artifactId>conciliacion-core</artifactId>
     </dependency>
+    <!-- Propiedades validadas al arrancar (configuracion/; TSK-008, AP-173). Versiones del BOM de Spring Boot -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.validation</groupId>
+      <artifactId>jakarta.validation-api</artifactId>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>

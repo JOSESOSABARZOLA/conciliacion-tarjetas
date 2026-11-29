@@ -4,7 +4,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
+// Las pruebas no usan perfil y declaran lo que necesitan (P-04, ENVIRONMENT_CONFIGURATION.md §2).
+@SpringBootTest(properties = "conciliacion.almacen.ruta=target/almacen-prueba")
 class AplicacionConciliacionTest {
 
     @Test

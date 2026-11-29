@@ -52,8 +52,12 @@ scripts/calidad/verificar-todo.sh              # backend y panel: construye y pr
 ```bash
 mvn -B verify                                       # Checkstyle, compila, prueba, empaqueta y comprueba el formato
 mvn spotless:apply                                  # formatea el Java (palantir-java-format); hazlo antes de cada commit
-mvn -pl conciliacion-api spring-boot:run            # arranca la aplicación (sin base de datos todavía)
+mvn -B package -DskipTests                          # construye el .jar ejecutable de conciliacion-api
+set -a; . ./.env; set +a                            # carga .env en la terminal: Spring no lo lee solo
+java -jar conciliacion-api/target/conciliacion-api-0.1.0-SNAPSHOT.jar   # arranca (sin base de datos todavía)
 ```
+
+La aplicación no arranca sin `SPRING_PROFILES_ACTIVE` (exactamente uno de `local`, `staging` o `prod`) ni sin sus variables obligatorias, y el mensaje dice cuál falta ([../configuracion/variables.md](../configuracion/variables.md)). Las pruebas no necesitan nada de eso: cada una declara lo que usa.
 
 `mvn -B verify` falla:
 - en `validate`, si Checkstyle encuentra algo prohibido por R-09: `double` o `float`, `Date` o `Calendar`, o `System.out`;

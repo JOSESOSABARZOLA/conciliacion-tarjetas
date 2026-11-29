@@ -2,16 +2,30 @@
 
 Se mantiene en el mismo cambio que [`.env.example`](../../.env.example). Ninguna credencial real aparece en el repositorio.
 
-| Variable | ¿Secreto? | Para qué |
-|---|---|---|
-| `SPRING_PROFILES_ACTIVE` | No | Perfil: `local`, `staging` o `prod` |
-| `LOCAL_POSTGRES_PUERTO` | No | Puerto local de PostgreSQL (solo en `127.0.0.1`) |
-| `LOCAL_POSTGRES_SUPERUSUARIO_CLAVE` | Desechable, solo local | Contraseña del superusuario del contenedor local |
-| `SPRING_DATASOURCE_URL` | No | Dirección de la base de datos |
-| `SPRING_DATASOURCE_USERNAME` | No | Rol de la aplicación (`conciliacion_app`) |
-| `SPRING_DATASOURCE_PASSWORD` | Sí | Su contraseña |
-| `SPRING_FLYWAY_USER` | No | Rol dueño del esquema (`conciliacion_owner`), solo para las migraciones |
-| `SPRING_FLYWAY_PASSWORD` | Sí | Su contraseña |
-| `CONCILIACION_ALMACEN_RUTA` | No | Ruta del almacén de archivos |
+| Variable | ¿Secreto? | Obligatoria al arrancar | Para qué |
+|---|---|---|---|
+| `SPRING_PROFILES_ACTIVE` | No | **Sí**: exactamente uno de `local`, `staging` o `prod` (P-01) | Perfil de Spring |
+| `LOCAL_POSTGRES_PUERTO` | No | No: solo el compose local | Puerto local de PostgreSQL (solo en `127.0.0.1`) |
+| `LOCAL_POSTGRES_SUPERUSUARIO_CLAVE` | Desechable, solo local | No: solo el compose local | Contraseña del superusuario del contenedor local |
+| `SPRING_DATASOURCE_URL` | No | Lo será con el acceso a datos (TSK-021) | Dirección de la base de datos |
+| `SPRING_DATASOURCE_USERNAME` | No | Lo será con el acceso a datos | Rol de la aplicación (`conciliacion_app`) |
+| `SPRING_DATASOURCE_PASSWORD` | Sí | Lo será con el acceso a datos | Su contraseña |
+| `SPRING_FLYWAY_USER` | No | Lo será con las migraciones | Rol dueño del esquema (`conciliacion_owner`), solo para las migraciones |
+| `SPRING_FLYWAY_PASSWORD` | Sí | Lo será con las migraciones | Su contraseña |
+| `CONCILIACION_ALMACEN_RUTA` | No | **Sí** (SEC-072) | Ruta del almacén de archivos (DEC-023) |
 
-Las del SFTP, los portales, el ERP y la identidad se añaden con las tareas que las usan. Las propiedades propias van bajo `conciliacion.` y, si una variable las sobrescribe, con segmentos de una sola palabra, porque Spring Boot quita los guiones al pasar de propiedad a variable.
+Las del SFTP, los portales, el ERP y la identidad se añaden con las tareas que las usan.
+
+## Cómo se valida
+
+- **El perfil** lo comprueba `api/configuracion/ValidadorDePerfil` antes de crear nada. Si no hay perfil, hay otro o hay varios, la aplicación se detiene con un mensaje que nombra `SPRING_PROFILES_ACTIVE`. Las pruebas no usan perfil (P-04).
+- **Las propiedades propias** son `record` con `@ConfigurationProperties` y `@Validated`, en `batch/configuracion/` o en `api/configuracion/`, según quién las use. Si falta una obligatoria, Spring se detiene con "APPLICATION FAILED TO START", y dice la propiedad, el valor y el motivo.
+
+## Cómo se añade un grupo de propiedades
+
+1. Un `record` con el prefijo `conciliacion.<grupo>` y sus restricciones (`@NotBlank`, `@NotNull`, `@Positive`…), con un mensaje que nombre la variable.
+2. **Ningún valor inventado.** Lo que depende de VERIS o de una medición no lleva valor por omisión en `staging` ni en `prod`, así que la aplicación no arranca sin él.
+3. En el mismo cambio, la variable va en `.env.example`, en esta tabla y en el perfil que la use.
+4. Una prueba de arranque que demuestre que sin ella la aplicación no arranca (`CP-SEC072-k`).
+
+Las propiedades propias van bajo `conciliacion.`. Si una variable de entorno las sobrescribe, sus segmentos son de una sola palabra, porque Spring Boot quita los guiones al pasar de propiedad a variable.
