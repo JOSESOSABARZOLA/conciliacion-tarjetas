@@ -23,3 +23,4 @@
 | DEC-051, DEC-052 | Integración continua con AWS CodeBuild y registro de imágenes en Amazon ECR | `buildspec.yml` (por crear), imágenes |
 | DEC-054, DEC-055 | Configuración de Claude Code, permisos y hook de bloqueo | `CLAUDE.md`, `.claude/` |
 | DEC-056 | Paquete raíz y grupo de Maven: `com.veris.conciliacion` | Todo el código Java |
+| DEC-057 | Los pasos del job y los procesos programados no usan la persistencia: escriben a través del puerto de resultados y de los servicios dueños, con operaciones por lotes en la transacción del bloque; `persistencia/` en subpaquetes por componente | `conciliacion-batch/` (`corrida/`, `jobs/`, `aplicacion/`, `persistencia/`); regla R-06 |
