@@ -1,0 +1,68 @@
+# Liquidación de Diners que llega por el SFTP: un Excel por grupo de marcas, LIQUIDADOS_DI (Diners y Discover),
+# LIQUIDADOS_ID (Visa) y LIQUIDADOS_IDMC (Mastercard). El líder técnico confirmó el 29-nov-2026 que esos Excel son los
+# que llegan por el SFTP, y AP-186 decidió leer el Excel; el TXT no se ha visto (DIN-03, provisional).
+# Columnas: el análisis de los archivos reales aprobado en AP-009 (DINERS_FILES_COLUMN_ANALYSIS.md §4), que no es el
+# layout oficial (Q-27, P-JUL-01). Canónico, tipo y obligatoriedad: el borrador DOC-056 §6.2 (ANÁLISIS).
+# Lo que la marca de cada archivo implica (DIN-08, provisional; Q-28) se resuelve en la normalización (pieza 4).
+layout:
+  id: sftp-liquidacion
+  descripcion: "Liquidación de Diners por el SFTP: Excel de 32 columnas con registros de cabecera, detalle y total"
+  rol: liquidacion_adquirente
+  inmutable: false
+fuente:
+  canal: sftp
+  detalle: "Carpeta semanal en el SFTP de Diners (DIN-01, DIN-03)"
+  empaquetado: POR_CONFIRMAR               # carpeta de 8 archivos (DIN-03) o ZIP (DOC-013): las fuentes no coinciden
+  patron_nombre: "LIQUIDADOS_*.XLS"
+  retencion: "El SFTP retiene unos 7 archivos (DOC-013 §3.4.1)"
+  frecuencia_llegada: "Semanal: corte el martes; llega el miércoles o, como máximo, el jueves (DIN-01)"
+archivo:
+  formato: xls
+  encoding: "n/a"
+  hoja: POR_CONFIRMAR                      # la hoja del archivo DI empieza por DCDI (AP-009 §3.2); las otras no constan
+  tiene_cabecera: true                     # columnas con nombre EU… (AP-009 §4)
+campos:
+  - { origen: EUN5NU, destino: tipo_registro,      tipo: string,  obligatorio: true }   # 1 cabecera, 2 detalle, 3 total
+  - { origen: EUNUVA, destino: voucher,            tipo: string }                       # confirmado
+  - { origen: EUPHXT, destino: ignorar,            tipo: string }                       # tarjeta enmascarada: solo en raw
+  - { origen: EUOENU, destino: fecha_vale,         tipo: fecha,   formato_origen: "AAAAMMDD",
+      transformaciones: [{ tipo: numero_a_fecha, parametros: { formato: "AAAAMMDD" } }] }   # confirmado
+  - { origen: EUN8NU, destino: ignorar,            tipo: string }                       # plan: corriente o diferido
+  - { origen: EUN9NU, destino: ignorar,            tipo: string }                       # número de cuotas
+  - { origen: EUT7VL, destino: valor_total,        tipo: decimal, obligatorio: true }   # total del vale, confirmado
+  - { origen: EUEJNR, destino: numero_liquidacion, tipo: string,  obligatorio: true }   # 8 dígitos, confirmado
+  - { origen: EUAGN1, destino: ignorar,            tipo: string }                       # secuencial del archivo
+  - { origen: EUT8VL, destino: comision,           tipo: decimal }                      # confirmado
+  - { origen: EUT9VL, destino: valor_pago,         tipo: decimal }                      # valor a pagar, confirmado
+  - { origen: EUUAVL, destino: iva,                tipo: decimal }                      # interpretación, POR_CONFIRMAR
+  - { origen: EURETE, destino: retencion_renta,    tipo: decimal }                      # interpretación, POR_CONFIRMAR
+  - { origen: EUOANU, destino: ignorar,            tipo: string }                       # dato de cuotas
+  - { origen: EUUBVL, destino: ignorar,            tipo: string }                       # total bruto del vale completo (Q-74)
+  - { origen: EUUCVL, destino: ignorar,            tipo: string }                       # sin identificar
+  - { origen: EUCAU1, destino: causal_rechazo,     tipo: string }                       # interpretación, POR_CONFIRMAR
+  - { origen: EUTVAL, destino: ignorar,            tipo: string }                       # 1 procesado, 2 rechazado; sin canónico
+  - { origen: EUNREC, destino: lote,               tipo: string }                       # recap o lote, confirmado
+  - { origen: EUNLOT, destino: ignorar,            tipo: string }                       # cero en las filas de Diners (Q-47)
+  - { origen: EUCOMR, destino: ignorar,            tipo: string }                       # comprobante de retención; sin canónico
+  # Posible nombre del titular (G-61, Q-58): dato personal. Cómo se trata en raw se decide en la normalización (pieza 4)
+  - { origen: EUFKXT, destino: ignorar,            tipo: string }
+  - { origen: EUJ6NB, destino: autorizacion,       tipo: string }                       # confirmado
+  - { origen: EUQLNU, destino: ignorar,            tipo: string }                       # 24 a 32: sin identificar
+  - { origen: EUQMNU, destino: ignorar,            tipo: string }
+  - { origen: EUWYXT, destino: ignorar,            tipo: string }
+  - { origen: EUWZXT, destino: ignorar,            tipo: string }
+  - { origen: EUW5XT, destino: ignorar,            tipo: string }
+  - { origen: EUTHXT, destino: ignorar,            tipo: string }
+  - { origen: EUNOVR, destino: ignorar,            tipo: string }
+  - { origen: EUNPVR, destino: ignorar,            tipo: string }
+  - { origen: EUAA20, destino: ignorar,            tipo: string }
+filtros_exclusion:
+  # DIN-10, confirmada: fuera de las sumas, con conteo auditado. El tipo 4 (ajustes) no se excluye sin decisión (Q-46)
+  - { id: tipo-1-cabecera,     condicion: "tipo_registro == '1'",      motivo: "Cabecera (DIN-10)",          afecta_totales: true }
+  - { id: tipo-3-total,        condicion: "tipo_registro == '3'",      motivo: "Total del bloque (DIN-10)",  afecta_totales: true }
+  # Una cabecera repetida trae en la primera columna su propio nombre
+  - { id: cabeceras-repetidas, condicion: "tipo_registro == 'EUN5NU'", motivo: "Cabecera repetida (DIN-10)", afecta_totales: false }
+derivados:
+  - { destino: numero_liquidacion_corto, expresion: "ultimos_digitos(numero_liquidacion, 5)" }   # DIN-11
+# El cuadre del detalle con el registro de total (AP-009 §4.1) y la comprobación de los archivos de la carpeta se
+# escriben con el evaluador y la ingesta (piezas 3 y 4): qué columnas del registro 3 llevan los totales no consta

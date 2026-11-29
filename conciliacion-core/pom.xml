@@ -18,6 +18,16 @@
   <name>Conciliación de tarjetas — núcleo</name>
 
   <dependencies>
+    <!-- Lectura de los packs en YAML y su validación con JSON Schema (DEC-025; MODULE_RESPONSIBILITIES §1; AP-184).
+         El núcleo recibe el contenido en memoria: no accede a archivos (AP-186) -->
+    <dependency>
+      <groupId>tools.jackson.dataformat</groupId>
+      <artifactId>jackson-dataformat-yaml</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.networknt</groupId>
+      <artifactId>json-schema-validator</artifactId>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>

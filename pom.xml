@@ -44,6 +44,7 @@
     <versiones.maven.rango>[3.9.0,4)</versiones.maven.rango>
     <!-- Bibliotecas y complementos que no gestiona el BOM de Spring Boot -->
     <archunit.version>1.5.1</archunit.version>
+    <json-schema-validator.version>3.0.9</json-schema-validator.version>
     <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
     <checkstyle.version>14.4.0</checkstyle.version>
     <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
@@ -70,6 +71,13 @@
         <groupId>com.tngtech.archunit</groupId>
         <artifactId>archunit</artifactId>
         <version>${archunit.version}</version>
+      </dependency>
+      <!-- Validación de los packs con JSON Schema 2020-12 (DEC-025; TSK-015, AP-184). Licencia Apache 2.0; usa el
+           mismo Jackson 3 del BOM -->
+      <dependency>
+        <groupId>com.networknt</groupId>
+        <artifactId>json-schema-validator</artifactId>
+        <version>${json-schema-validator.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

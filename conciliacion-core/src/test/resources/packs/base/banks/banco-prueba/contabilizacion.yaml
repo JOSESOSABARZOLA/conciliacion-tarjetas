@@ -1,0 +1,12 @@
+contabilizacion:
+  estado_contrato: PROVISIONAL
+  destino: { sistema: BC, canal: carpeta }
+  formato_csv: { delimitador: "|", decimal: ".", campos_vacios: prohibidos, orden_columnas_fijo: true }
+  cuentas: { transitoria: "cuenta-prueba", criterio_cierre: "transitoria_en_cero" }
+  plantillas:
+    - id: cxc
+      tipo: cxc
+      columnas:
+        - { nombre: "Lote", fuente: lote }
+        - { nombre: "Tipo", fuente: "'PAGO'" }
+  detalle_persistente: true

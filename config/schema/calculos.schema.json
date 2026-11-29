@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "calculos.yaml: fórmulas, comisión, impuestos con vigencias y rechazos (DOC-013 §3.1.5)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["calculos"],
+  "properties": {
+    "calculos": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["formulas", "comision", "impuestos"],
+      "properties": {
+        "formulas": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "expresion", "verificar"],
+            "properties": {
+              "id": { "$ref": "#/$defs/identificador" },
+              "expresion": { "$ref": "#/$defs/texto" },
+              "verificar": { "type": "boolean" }
+            }
+          }
+        },
+        "comision": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["modo", "se_cobra_en_rechazo", "desglose_iva"],
+          "properties": {
+            "modo": { "enum": ["viene_en_archivo", "calculada", "debito_separado"] },
+            "se_cobra_en_rechazo": { "type": "boolean" },
+            "desglose_iva": { "type": "boolean" }
+          }
+        },
+        "impuestos": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["iva", "retencion_renta"],
+          "properties": {
+            "iva": { "$ref": "#/$defs/vigencias", "items": { "properties": { "modo": { "enum": ["viene_en_archivo", "tasa"] } } } },
+            "retencion_renta": {
+              "$ref": "#/$defs/vigencias",
+              "items": { "properties": { "modo": { "enum": ["viene_en_archivo", "tasa", "exenta"] } } }
+            }
+          }
+        },
+        "exclusiones_valor": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "campo", "usar_en_su_lugar", "motivo"],
+            "properties": {
+              "id": { "$ref": "#/$defs/identificador" },
+              "campo": { "$ref": "#/$defs/campo" },
+              "usar_en_su_lugar": { "$ref": "#/$defs/campo" },
+              "motivo": { "$ref": "#/$defs/texto" }
+            }
+          }
+        },
+        "rechazos": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["columna_causal", "catalogo_causales", "tratamiento"],
+          "properties": {
+            "columna_causal": { "$ref": "#/$defs/campo" },
+            "catalogo_causales": { "$ref": "#/$defs/texto" },
+            "tratamiento": { "$ref": "#/$defs/texto" }
+          }
+        },
+        "tolerancias": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "comision_vs_factura_sri": { "$ref": "#/$defs/decimal" },
+            "acreditacion": { "$ref": "#/$defs/decimal" }
+          }
+        },
+        "desfase_mes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["aplica", "regla"],
+          "properties": {
+            "aplica": { "type": "boolean" },
+            "regla": { "$ref": "#/$defs/texto" }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "texto": { "type": "string", "minLength": 1 },
+    "identificador": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "campo": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "decimal": { "type": "string", "pattern": "^(-?[0-9]+(\\.[0-9]+)?|POR_CONFIRMAR)$" },
+    "fecha": { "type": "string", "pattern": "^([0-9]{4}-[0-9]{2}-[0-9]{2}|POR_CONFIRMAR)$" },
+    "vigencias": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["effective_from", "effective_to", "modo", "tasa"],
+        "properties": {
+          "effective_from": { "$ref": "#/$defs/fecha" },
+          "effective_to": { "oneOf": [{ "$ref": "#/$defs/fecha" }, { "type": "null" }] },
+          "modo": { "type": "string" },
+          "tasa": { "oneOf": [{ "$ref": "#/$defs/decimal" }, { "type": "null" }] },
+          "nota": { "$ref": "#/$defs/texto" },
+          "motivo": { "$ref": "#/$defs/texto" }
+        },
+        "if": { "properties": { "modo": { "const": "tasa" } } },
+        "then": { "properties": { "tasa": { "$ref": "#/$defs/decimal" } } }
+      }
+    }
+  }
+}

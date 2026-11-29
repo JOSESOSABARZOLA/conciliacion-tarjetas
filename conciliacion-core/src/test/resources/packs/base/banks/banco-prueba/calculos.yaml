@@ -1,0 +1,10 @@
+calculos:
+  formulas:
+    - { id: total, expresion: "valor_total == comision + valor_pago", verificar: true }
+  comision: { modo: viene_en_archivo, se_cobra_en_rechazo: true, desglose_iva: false }
+  impuestos:
+    iva:
+      - { effective_from: "2026-01-01", effective_to: null, modo: tasa, tasa: "10.00" }
+    retencion_renta:
+      - { effective_from: "2026-01-01", effective_to: null, modo: exenta, tasa: null }
+  rechazos: { columna_causal: causal_rechazo, catalogo_causales: "Catálogo de prueba", tratamiento: "Separar" }

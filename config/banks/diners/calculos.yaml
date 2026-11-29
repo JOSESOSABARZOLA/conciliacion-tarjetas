@@ -1,0 +1,24 @@
+# Cálculos de Diners. La comisión, el IVA y la renta vienen en el archivo: el pack no lleva ninguna tasa
+# (DOC-013 §3.3.2). La regla y la vigencia del IVA y la renta están bloqueadas (DIN-17, P-JUL-03).
+calculos:
+  formulas:
+    - { id: total-vale, expresion: "valor_total == comision + valor_pago", verificar: true }   # DIN-14, confirmada
+    # valor_banco y total_banco (DIN-15) esperan a Q-50: total_banco no es un campo canónico
+  comision:
+    modo: viene_en_archivo
+    se_cobra_en_rechazo: true              # DIN-16, provisional
+    desglose_iva: false                    # como DOC-013; POR_CONFIRMAR
+  impuestos:
+    iva:
+      - { effective_from: POR_CONFIRMAR, effective_to: null, modo: viene_en_archivo, tasa: null, nota: "DIN-17; P-JUL-03" }
+    retencion_renta:
+      - { effective_from: POR_CONFIRMAR, effective_to: null, modo: viene_en_archivo, tasa: null, motivo: "DIN-17; P-JUL-03" }
+  rechazos:
+    columna_causal: causal_rechazo
+    catalogo_causales: POR_CONFIRMAR       # P-JUL-02
+    tratamiento: "Se separan del cruce; el banco los debita y la comisión se cobra igual (DIN-16, provisional)"
+  tolerancias:
+    acreditacion: POR_CONFIRMAR            # Q-38, P-JUL-14
+  desfase_mes:
+    aplica: true
+    regla: "Los vales del corte del día 30 se pagan el mes siguiente (DIN-18, provisional; Q-102)"

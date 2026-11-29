@@ -1,0 +1,45 @@
+# Archivo para Business Central. Contrato PROVISIONAL: canal, disparador y retorno por confirmar (P-OCT-01, P-OCT-02).
+# Parte del formato heredado de "Importar pagos" de AX, que BC consumirá con el mismo formato (DOC-013 §3.1.5, ajuste
+# de octubre). Formato según capturas (ANÁLISIS: doc 22 §7.1.1): pipe, decimal con punto y fecha DD/MM/AAAA. La
+# plantilla completa y sus 15 columnas se escriben con el archivo para BC (pieza 7).
+contabilizacion:
+  estado_contrato: PROVISIONAL
+  destino:
+    sistema: BC
+    canal: POR_CONFIRMAR
+    disparador_importacion: POR_CONFIRMAR
+    referencia_retorno: POR_CONFIRMAR
+  formato_base: "heredado_ax_importar_pagos"
+  formato_csv:
+    delimitador: "|"
+    decimal: "."
+    campos_vacios: prohibidos
+    numericos_puros: true
+    orden_columnas_fijo: true
+    fecha_contable_unica: true
+  cuentas:
+    transitoria: POR_CONFIRMAR             # P-OCT-08: para tarjetas quizá no hay transitoria
+    criterio_cierre: POR_CONFIRMAR
+    departamento: POR_CONFIRMAR            # varía por centro médico (doc 22 §1 ítem 10)
+    perfil_cxc: POR_CONFIRMAR              # llega definido en el reporte; no se homologa aquí
+  plantillas:
+    - id: cxc
+      tipo: cxc
+      # Las únicas columnas pobladas del archivo heredado (según capturas): cuenta, fecha, valor, lote, voucher y asiento
+      columnas:
+        - { nombre: "Cuenta",  fuente: POR_CONFIRMAR }
+        - { nombre: "Fecha",   fuente: POR_CONFIRMAR, formato: "DD/MM/AAAA" }
+        - { nombre: "Valor",   fuente: POR_CONFIRMAR }
+        - { nombre: "Lote",    fuente: lote }
+        - { nombre: "Voucher", fuente: voucher }
+        - { nombre: "Asiento", fuente: asiento }
+  reclasificacion:
+    representacion: POR_CONFIRMAR
+  sobrantes:
+    plantilla: otras_cxp
+    proveedor: banco_liquidador
+    perfil: POR_CONFIRMAR
+    cuenta_destino: POR_CONFIRMAR
+    texto_transaccion:
+      template: "SOBRANTE {numero_liquidacion} {lote} {referencia} {fecha_vale} {autorizacion}"
+  detalle_persistente: true

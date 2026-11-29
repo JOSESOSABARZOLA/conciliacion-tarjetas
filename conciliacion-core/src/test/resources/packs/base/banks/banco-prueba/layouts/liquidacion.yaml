@@ -1,0 +1,12 @@
+layout: { id: liquidacion, descripcion: "Liquidación de prueba", rol: liquidacion_adquirente }
+fuente: { canal: sftp }
+archivo: { formato: csv, encoding: utf-8, delimitador: ";", tiene_cabecera: true }
+campos:
+  - { origen: TIPO,  destino: tipo_registro, tipo: string, obligatorio: true }
+  - { origen: LOTE,  destino: lote,          tipo: string }
+  - { origen: VALE,  destino: voucher,       tipo: string }
+  - { origen: AUT,   destino: autorizacion,  tipo: string }
+  - { origen: TOTAL, destino: valor_total,   tipo: decimal }
+  - { origen: OTRA,  destino: ignorar,       tipo: string }
+filtros_exclusion:
+  - { id: cabecera, condicion: "tipo_registro == '1'", motivo: "Cabecera", afecta_totales: true }

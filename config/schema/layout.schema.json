@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "layouts/<insumo>.yaml: formato de un insumo, sus columnas y sus exclusiones (DOC-013 §3.1.3)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["layout", "fuente", "archivo"],
+  "properties": {
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "descripcion", "rol"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identificador" },
+        "descripcion": { "$ref": "#/$defs/texto" },
+        "rol": {
+          "enum": ["liquidacion_adquirente", "complemento_liquidacion", "estado_cuenta", "partidas_abiertas", "facturas_sri"]
+        },
+        "inmutable": { "type": "boolean" }
+      }
+    },
+    "fuente": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canal"],
+      "properties": {
+        "canal": { "enum": ["sftp", "portal_web", "correo", "carpeta_red", "carga_manual", "POR_CONFIRMAR"] },
+        "detalle": { "$ref": "#/$defs/texto" },
+        "empaquetado": { "enum": ["zip", "ninguno", "POR_CONFIRMAR"] },
+        "patron_nombre": { "$ref": "#/$defs/texto" },
+        "retencion": { "$ref": "#/$defs/texto" },
+        "frecuencia_llegada": { "$ref": "#/$defs/texto" }
+      }
+    },
+    "archivo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["formato", "encoding", "tiene_cabecera"],
+      "properties": {
+        "formato": { "enum": ["txt_delimitado", "txt_posiciones_fijas", "xls", "xlsx", "csv", "POR_CONFIRMAR"] },
+        "encoding": { "$ref": "#/$defs/texto" },
+        "delimitador": { "type": "string", "minLength": 1 },
+        "hoja": { "oneOf": [{ "$ref": "#/$defs/texto" }, { "type": "integer", "minimum": 0 }] },
+        "fila_inicio_datos": { "type": "integer", "minimum": 1 },
+        "tiene_cabecera": { "type": "boolean" },
+        "parser_plugin": { "$ref": "#/$defs/identificador" },
+        "plugin_params": { "type": "object" }
+      },
+      "if": { "properties": { "formato": { "enum": ["txt_delimitado", "csv"] } } },
+      "then": { "required": ["delimitador"] }
+    },
+    "campos": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["origen", "destino", "tipo"],
+        "properties": {
+          "origen": { "oneOf": [{ "$ref": "#/$defs/texto" }, { "type": "integer", "minimum": 1 }] },
+          "destino": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "tipo": { "enum": ["string", "decimal", "entero", "fecha", "enum"] },
+          "formato_origen": { "$ref": "#/$defs/texto" },
+          "obligatorio": { "type": "boolean" },
+          "transformaciones": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["tipo"],
+              "properties": {
+                "tipo": {
+                  "enum": [
+                    "trim", "quitar_prefijo", "quitar_sufijo", "ultimos_n_digitos", "mapear_valores",
+                    "numero_a_fecha", "normalizar_decimal", "regex_extraer"
+                  ]
+                },
+                "parametros": { "type": "object" }
+              }
+            }
+          },
+          "valores_map": { "oneOf": [{ "type": "object" }, { "const": "POR_CONFIRMAR" }] }
+        }
+      }
+    },
+    "filtros_exclusion": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "condicion", "motivo", "afecta_totales"],
+        "properties": {
+          "id": { "$ref": "#/$defs/identificador" },
+          "condicion": { "$ref": "#/$defs/texto" },
+          "motivo": { "$ref": "#/$defs/texto" },
+          "afecta_totales": { "type": "boolean" }
+        }
+      }
+    },
+    "derivados": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["destino", "expresion"],
+        "properties": {
+          "destino": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "expresion": { "$ref": "#/$defs/texto" }
+        }
+      }
+    },
+    "union": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["llaves"],
+      "properties": {
+        "llaves": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" } }
+      }
+    },
+    "validaciones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "regla", "accion"],
+        "properties": {
+          "id": { "$ref": "#/$defs/identificador" },
+          "regla": { "$ref": "#/$defs/texto" },
+          "accion": { "enum": ["rechazar_archivo", "alertar", "marcar"] }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "archivo": { "not": { "required": ["parser_plugin"] } } } },
+      "then": { "required": ["campos"] }
+    }
+  ],
+  "$defs": {
+    "texto": { "type": "string", "minLength": 1 },
+    "identificador": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }
+  }
+}

@@ -1,0 +1,5 @@
+# Pack común sintético para las pruebas del cargador
+schema_version: 1
+pack_version: "1.0.0"
+modo: borrador
+descripcion: "Pack común de prueba"

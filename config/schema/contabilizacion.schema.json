@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "contabilizacion.yaml: mapeo al archivo para Business Central, contrato PROVISIONAL (DOC-013 §3.1.5, ajuste oct-2026)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contabilizacion"],
+  "properties": {
+    "contabilizacion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["estado_contrato", "destino", "formato_csv", "cuentas", "plantillas", "detalle_persistente"],
+      "properties": {
+        "estado_contrato": { "enum": ["PROVISIONAL", "VIGENTE"] },
+        "destino": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sistema", "canal"],
+          "properties": {
+            "sistema": { "enum": ["BC"] },
+            "canal": { "$ref": "#/$defs/texto" },
+            "disparador_importacion": { "$ref": "#/$defs/texto" },
+            "referencia_retorno": { "$ref": "#/$defs/texto" }
+          }
+        },
+        "formato_base": { "$ref": "#/$defs/texto" },
+        "formato_csv": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["delimitador", "decimal", "campos_vacios", "orden_columnas_fijo"],
+          "properties": {
+            "delimitador": { "type": "string", "minLength": 1 },
+            "decimal": { "enum": [".", ","] },
+            "campos_vacios": { "enum": ["prohibidos", "permitidos"] },
+            "numericos_puros": { "type": "boolean" },
+            "orden_columnas_fijo": { "type": "boolean" },
+            "celdas_texto": { "type": "array", "items": { "$ref": "#/$defs/texto" } },
+            "fecha_contable_unica": { "type": "boolean" }
+          }
+        },
+        "cuentas": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["transitoria", "criterio_cierre"],
+          "properties": {
+            "transitoria": { "$ref": "#/$defs/texto" },
+            "criterio_cierre": { "$ref": "#/$defs/texto" },
+            "departamento": { "$ref": "#/$defs/texto" },
+            "perfil_cxc": { "$ref": "#/$defs/texto" }
+          }
+        },
+        "plantillas": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "tipo", "columnas"],
+            "properties": {
+              "id": { "$ref": "#/$defs/identificador" },
+              "tipo": { "enum": ["cxc", "partidas_bancarias", "debitos_comisiones", "combinada", "otras_cxp"] },
+              "columnas": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["nombre", "fuente"],
+                  "properties": {
+                    "nombre": { "type": "string", "minLength": 1 },
+                    "fuente": { "$ref": "#/$defs/texto" },
+                    "formato": { "$ref": "#/$defs/texto" }
+                  }
+                }
+              },
+              "agrupacion": { "$ref": "#/$defs/texto" }
+            }
+          }
+        },
+        "reclasificacion": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["representacion"],
+          "properties": { "representacion": { "$ref": "#/$defs/texto" } }
+        },
+        "sobrantes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["plantilla", "proveedor", "texto_transaccion"],
+          "properties": {
+            "plantilla": { "$ref": "#/$defs/texto" },
+            "proveedor": { "$ref": "#/$defs/texto" },
+            "perfil": { "$ref": "#/$defs/texto" },
+            "cuenta_destino": { "$ref": "#/$defs/texto" },
+            "texto_transaccion": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["template"],
+              "properties": { "template": { "$ref": "#/$defs/texto" } }
+            }
+          }
+        },
+        "detalle_persistente": { "type": "boolean" }
+      }
+    }
+  },
+  "$defs": {
+    "texto": { "type": "string", "minLength": 1 },
+    "identificador": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }
+  }
+}

@@ -1,0 +1,7 @@
+layout: { id: cxc-prueba, descripcion: "Contraparte de prueba", rol: partidas_abiertas }
+fuente: { canal: carga_manual }
+archivo: { formato: csv, encoding: utf-8, delimitador: ",", tiene_cabecera: true }
+campos:
+  - { origen: lote,         destino: lote,         tipo: string }
+  - { origen: voucher,      destino: voucher,      tipo: string }
+  - { origen: autorizacion, destino: autorizacion, tipo: string }

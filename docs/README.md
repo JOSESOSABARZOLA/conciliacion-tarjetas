@@ -11,5 +11,6 @@ La documentación del código: cómo construirlo, probarlo, configurarlo y opera
 | [arquitectura/modulos.md](arquitectura/modulos.md) | Módulos y dependencias entre ellos |
 | [arquitectura/reglas.md](arquitectura/reglas.md) | Reglas de arquitectura R-01 a R-10: qué comprueba cada una, cómo y su estado |
 | [configuracion/variables.md](configuracion/variables.md) | Variables de entorno |
-| `packs/` | Cómo escribir un pack y sus golden files (por escribir) |
+| [packs/como-escribir-un-pack.md](packs/como-escribir-un-pack.md) | Cómo escribir un pack: archivos, convenciones y las validaciones V1 a V12 |
+| `packs/golden-files.md` | Los golden files (por escribir) |
 | `operacion/runbooks/` | Procedimientos de operación (por escribir) |

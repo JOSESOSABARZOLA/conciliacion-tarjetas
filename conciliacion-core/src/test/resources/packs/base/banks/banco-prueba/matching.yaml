@@ -1,0 +1,7 @@
+matching:
+  universo_contraparte: { partidas_abiertas_todos_bancos: true }
+  nivel_conciliacion: voucher
+  niveles:
+    - { id: exacto, tipo: exacto, llaves: [lote, voucher, autorizacion], requiere_validacion_manual: false }
+  catalogo_motivos_error:
+    - { id: SIN_REGISTRO, descripcion: "Sin registro" }

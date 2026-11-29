@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "common/campos-canonicos.yaml: fuente única de los nombres canónicos (DEC-011 p. 3; DOC-013 §3.1.4)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "formato_fecha_canonico", "formato_decimal", "campos"],
+  "properties": {
+    "schema_version": { "type": "integer", "minimum": 1 },
+    "formato_fecha_canonico": { "type": "string", "minLength": 1 },
+    "formato_decimal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["separador", "miles"],
+      "properties": {
+        "separador": { "enum": ["."] },
+        "miles": { "type": "boolean" }
+      }
+    },
+    "campos": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tipo"],
+        "properties": {
+          "tipo": { "enum": ["string", "decimal", "entero", "fecha", "enum"] },
+          "columna_fisica": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "derivado": { "type": "boolean" },
+          "nota": { "type": "string", "minLength": 1 },
+          "valores": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } }
+        },
+        "if": { "properties": { "tipo": { "const": "enum" } } },
+        "then": { "required": ["valores"] }
+      }
+    }
+  }
+}

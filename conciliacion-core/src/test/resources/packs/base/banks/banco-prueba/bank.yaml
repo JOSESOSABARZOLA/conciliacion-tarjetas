@@ -1,0 +1,16 @@
+# Pack de liquidador sintético para las pruebas del cargador
+schema_version: 1
+pack_version: "1.0.0"
+banco:
+  id: banco-prueba
+  nombre: "Banco de prueba"
+  tipo: adquirente
+  marcas: [VISA, MASTERCARD]
+  modo: borrador
+bancos_receptores:
+  - { banco_id: banco-receptor, principal: true }
+calendario:
+  frecuencia_conciliacion: semanal
+  plazo_acreditacion: { regla: "Plazo de prueba" }
+  paga_ultimo_dia_mes: false
+  feriados_ref: "common/feriados-prueba.yaml"

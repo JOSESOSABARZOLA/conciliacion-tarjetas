@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "matching.yaml: niveles de cruce y sus llaves (DOC-013 §3.1.5). Sin ecuacion_control ni estados (D-6, V9)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["matching"],
+  "properties": {
+    "matching": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["universo_contraparte", "nivel_conciliacion", "niveles", "catalogo_motivos_error"],
+      "properties": {
+        "universo_contraparte": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["partidas_abiertas_todos_bancos"],
+          "properties": { "partidas_abiertas_todos_bancos": { "const": true } }
+        },
+        "nivel_conciliacion": { "enum": ["liquidacion", "voucher"] },
+        "reclasificacion_marca": { "type": "boolean" },
+        "niveles": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "tipo", "llaves", "requiere_validacion_manual"],
+            "properties": {
+              "id": { "$ref": "#/$defs/identificador" },
+              "tipo": { "enum": ["exacto", "debil"] },
+              "llaves": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/campo" } },
+              "transformacion_llave": {
+                "type": "object",
+                "propertyNames": { "$ref": "#/$defs/campo" },
+                "additionalProperties": { "$ref": "#/$defs/texto" }
+              },
+              "tolerancias": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "valor_abs": { "$ref": "#/$defs/decimal" },
+                  "fecha_dias": { "type": "integer", "minimum": 0 }
+                }
+              },
+              "requiere_validacion_manual": { "type": "boolean" },
+              "ambito": { "$ref": "#/$defs/texto" },
+              "nota": { "$ref": "#/$defs/texto" }
+            }
+          }
+        },
+        "pendientes_legitimos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "condicion", "motivo"],
+            "properties": {
+              "id": { "$ref": "#/$defs/identificador" },
+              "condicion": { "$ref": "#/$defs/texto" },
+              "motivo": { "$ref": "#/$defs/texto" }
+            }
+          }
+        },
+        "catalogo_motivos_error": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "descripcion"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+              "descripcion": { "$ref": "#/$defs/texto" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "texto": { "type": "string", "minLength": 1 },
+    "identificador": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "campo": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "decimal": { "type": "string", "pattern": "^(-?[0-9]+(\\.[0-9]+)?|POR_CONFIRMAR)$" }
+  }
+}

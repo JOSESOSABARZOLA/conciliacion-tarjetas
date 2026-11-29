@@ -1,0 +1,42 @@
+# Reporte de cuentas por cobrar abiertas de tarjetas, generado por Business Central: la contraparte del cruce de todos
+# los liquidadores. PROVISIONAL: canal, formato y codificación por confirmar (P-OCT-04; P-OCT-01). Hereda el layout
+# del export actual de AX (DOC-013 §3.1.4, ajuste de octubre). Los nombres de columna son los del export de AX vistos
+# en capturas (ANÁLISIS: DOC-013 §3.4.1, doc 22 §2.2.5); los que no constan quedan POR_CONFIRMAR.
+# Campos obligatorios según el acta (VERIS: acta §2 y §4; RF-014). Identidad de cada partida: DEC-006 §3 (Q-68).
+layout:
+  id: erp-cxc-abiertas
+  descripcion: "Cuentas por cobrar abiertas de tarjetas, desde Business Central, con el layout heredado de AX"
+  rol: partidas_abiertas
+  inmutable: false
+fuente:
+  canal: POR_CONFIRMAR
+archivo:
+  formato: POR_CONFIRMAR
+  encoding: POR_CONFIRMAR
+  tiene_cabecera: true
+campos:
+  - { origen: numeroLote,            destino: lote,                  tipo: string,  obligatorio: true }
+  - { origen: numeroVoucher,         destino: voucher,               tipo: string,  obligatorio: true }
+  - { origen: asiento,               destino: asiento,               tipo: string,  obligatorio: true }
+  - { origen: perfilAsientoContable, destino: perfil,                tipo: string,  obligatorio: true }
+  - { origen: POR_CONFIRMAR,         destino: moneda,                tipo: string,  obligatorio: true }
+  # Importe: el export trae importe e importe a liquidar; cuál se usa está por decidir (P-OCT-13)
+  - { origen: POR_CONFIRMAR,         destino: valor_total,           tipo: decimal, obligatorio: true }
+  - { origen: fechaVencimiento,      destino: fecha_registro,        tipo: fecha,   obligatorio: true, formato_origen: "AAAA-MM-DD" }
+  - { origen: departamento,          destino: departamento,          tipo: string,  obligatorio: true }
+  - { origen: POR_CONFIRMAR,         destino: texto_transaccion,     tipo: string,  obligatorio: true }
+  - { origen: POR_CONFIRMAR,         destino: autorizacion,          tipo: string,  obligatorio: true }
+  - { origen: POR_CONFIRMAR,         destino: marca,                 tipo: enum,    obligatorio: true }
+  - { origen: cuenta,                destino: cuenta_liquidador_ruc, tipo: string,  obligatorio: true }
+  - { origen: POR_CONFIRMAR,         destino: forma_pago,            tipo: string }
+  - { origen: POR_CONFIRMAR,         destino: caja_origen,           tipo: string }
+  - { origen: POR_CONFIRMAR,         destino: documento,             tipo: string }
+filtros_exclusion:
+  # El perfil "clientes generales" no es una marca de tarjeta (RB-12, confirmada). La lista será un parámetro editable
+  # (D-9) con ese valor por omisión; la expresión se compila con el evaluador (V10, TSK-014)
+  - { id: perfiles-excluidos, condicion: "perfil in parametro('perfiles_excluidos')",
+      motivo: "No es marca de tarjeta (RB-12)", afecta_totales: true }
+derivados:
+  - { destino: medio_pago, expresion: POR_CONFIRMAR }
+# Las validaciones del reporte (campo obligatorio vacío, perfil ausente, longitud del documento, partidas manuales)
+# están en lenguaje natural en DOC-013: se escriben como expresiones con el evaluador (pieza 5)

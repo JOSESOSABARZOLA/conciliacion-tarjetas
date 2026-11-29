@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "common/common.yaml: manifiesto del pack común, sin banco (DEC-058 p. 4; AP-186)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "pack_version", "modo", "descripcion"],
+  "properties": {
+    "schema_version": { "type": "integer", "minimum": 1 },
+    "pack_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "modo": { "enum": ["borrador", "produccion"] },
+    "descripcion": { "type": "string", "minLength": 1 }
+  }
+}

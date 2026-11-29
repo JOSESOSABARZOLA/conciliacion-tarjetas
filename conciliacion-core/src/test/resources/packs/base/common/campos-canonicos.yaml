@@ -1,0 +1,13 @@
+schema_version: 1
+formato_fecha_canonico: "AAAA-MM-DD"
+formato_decimal: { separador: ".", miles: false }
+campos:
+  lote:           { tipo: string }
+  voucher:        { tipo: string }
+  autorizacion:   { tipo: string }
+  marca:          { tipo: enum, valores: [VISA, MASTERCARD] }
+  tipo_registro:  { tipo: string }
+  valor_total:    { tipo: decimal }
+  valor_pago:     { tipo: decimal }
+  comision:       { tipo: decimal }
+  causal_rechazo: { tipo: string }

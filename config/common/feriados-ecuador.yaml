@@ -1,0 +1,6 @@
+# Calendario de feriados (DOC-013 §3.1.1). La regla de los feriados está confirmada (DIN-13), pero el calendario no:
+# Q-40 sigue abierta. No se escribe ninguna fecha hasta que conste en una fuente.
+schema_version: 1
+estado: POR_CONFIRMAR
+nota: "Calendario pendiente (Q-40)"
+feriados: []

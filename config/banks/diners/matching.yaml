@@ -1,0 +1,27 @@
+# Cruce de Diners contra las cuentas por cobrar abiertas de BC de todos los bancos (PAC-13, GYE-10, INT-08).
+# Para el 04-dic solo hay cruce exacto (AP-186). El débil confirmado de Diners compara los 5 últimos dígitos de la
+# liquidación con el estado de cuenta (DIN-11) y entra con el estado de cuenta, que DEC-059 deja fuera.
+matching:
+  universo_contraparte:
+    partidas_abiertas_todos_bancos: true
+  nivel_conciliacion: liquidacion          # se concilia por liquidación y se detalla por voucher (DIN-12)
+  reclasificacion_marca: true              # la marca nunca valida; se reclasifica (DIN-19, provisional; VF-20)
+  niveles:
+    - id: vale-cxc
+      tipo: exacto
+      # Provisional (G-23; AP-186): lote = EUNREC, voucher = EUNUVA, autorización = EUJ6NB (AP-009). Las tres están
+      # en el archivo y en el reporte de BC; la fecha no, porque en BC es la de vencimiento (RF-014)
+      llaves: [lote, voucher, autorizacion]
+      requiere_validacion_manual: false
+      nota: "Llave provisional hasta los golden files (P-10)"
+  # Los vales del corte del día 30 como pendientes legítimos (DIN-18, provisional) esperan a Q-102
+  catalogo_motivos_error:
+    - { id: SIN_REGISTRO,             descripcion: "Sin registro contable" }
+    - { id: OTRO_BANCO,               descripcion: "Registrado en otro banco" }
+    - { id: VOUCHER_MAL_DIGITADO,     descripcion: "Voucher mal digitado" }
+    - { id: COLISION,                 descripcion: "Varios candidatos" }
+    - { id: DIF_VALOR_CENTAVOS,       descripcion: "Diferencia de valor en centavos" }
+    - { id: PARTIDA_EN_VARIAS_LINEAS, descripcion: "Partida en varias líneas" }
+    - { id: RECHAZO_BANCO,            descripcion: "Rechazado por el liquidador" }
+    - { id: SOBRANTE_CANDIDATO,       descripcion: "Candidato a sobrante" }
+    - { id: OTRO,                     descripcion: "Otro" }

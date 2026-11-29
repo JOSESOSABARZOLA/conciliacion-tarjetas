@@ -1,0 +1,598 @@
+package com.veris.conciliacion.core.pack;
+
+import static com.veris.conciliacion.core.pack.PacksDePrueba.BANCO;
+import static com.veris.conciliacion.core.pack.PacksDePrueba.cambiar;
+import static com.veris.conciliacion.core.pack.PacksDePrueba.comunBase;
+import static com.veris.conciliacion.core.pack.PacksDePrueba.con;
+import static com.veris.conciliacion.core.pack.PacksDePrueba.enCarpeta;
+import static com.veris.conciliacion.core.pack.PacksDePrueba.liquidadorBase;
+import static com.veris.conciliacion.core.pack.PacksDePrueba.sin;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+@DisplayName("Carga y validación de los packs (TSK-015)")
+class BankPackLoaderTest {
+
+    private static final String COMMIT = "0123456789abcdef0123456789abcdef01234567";
+    private static final String MATCHING = "matching.yaml";
+    private static final String BANK = "bank.yaml";
+    private static final String CALCULOS = "calculos.yaml";
+    private static final String LAYOUT = "layouts/liquidacion.yaml";
+
+    private static BankPackLoader cargador;
+
+    @BeforeAll
+    static void crearCargador() {
+        cargador = new BankPackLoader(PacksDePrueba.esquemas());
+    }
+
+    private static PackLoadReport cargar(ContenidoPack liquidador) {
+        return cargador.cargar(comunBase(), List.of(liquidador), COMMIT);
+    }
+
+    /** Los errores de un pack deshabilitado; falla si el pack quedó habilitado. */
+    private static List<PackValidationError> errores(PackLoadReport reporte, String carpeta) {
+        assertThat(reporte.habilitados()).doesNotContainKey(carpeta);
+        assertThat(reporte.deshabilitados()).containsKey(carpeta);
+        return reporte.deshabilitados().get(carpeta);
+    }
+
+    private static List<String> reglas(List<PackValidationError> hallazgos) {
+        return hallazgos.stream().map(PackValidationError::reglaId).toList();
+    }
+
+    @Test
+    @DisplayName("V1 a V12 Un pack válido queda habilitado con su versión, su commit y su huella")
+    void packValido() {
+        PackLoadReport reporte = cargar(liquidadorBase());
+
+        assertThat(reporte.deshabilitados()).isEmpty();
+        assertThat(reporte.comun()).isPresent();
+        assertThat(reporte.comun().get().ref().bancoId()).isNull();
+        assertThat(reporte.comun().get().ambito()).isEqualTo(AmbitoPack.COMUN);
+        BankPack pack = reporte.habilitados().get(BANCO);
+        assertThat(pack.ref().bancoId()).isEqualTo(BANCO);
+        assertThat(pack.ref().packVersion()).isEqualTo("1.0.0");
+        assertThat(pack.ref().gitCommit()).isEqualTo(COMMIT);
+        assertThat(pack.ref().schemaVersion()).isEqualTo(1);
+        assertThat(pack.ref().packHash()).matches("[0-9a-f]{64}");
+        assertThat(pack.modo()).isEqualTo(ModoPack.BORRADOR);
+        assertThat(pack.config()).startsWith("{\"ambito\":\"LIQUIDADOR\",\"archivos\":{");
+    }
+
+    @Nested
+    @DisplayName("V1 Cada archivo se lee y cumple su esquema")
+    class V1 {
+
+        @Test
+        @DisplayName("V1 Un YAML mal escrito deshabilita su pack")
+        void yamlMalEscrito() {
+            List<PackValidationError> errores =
+                    errores(cargar(con(liquidadorBase(), BANK, "banco: [sin cerrar")), BANCO);
+            assertThat(errores).anySatisfy(e -> {
+                assertThat(e.reglaId()).isEqualTo("V1");
+                assertThat(e.archivo()).isEqualTo("banks/banco-prueba/bank.yaml");
+                assertThat(e.mensaje()).startsWith("No se puede leer como YAML");
+            });
+        }
+
+        @Test
+        @DisplayName("V1 Una clave repetida deshabilita el pack")
+        void claveRepetida() {
+            ContenidoPack pack = cambiar(
+                    liquidadorBase(),
+                    BANK,
+                    "pack_version: \"1.0.0\"",
+                    "pack_version: \"1.0.0\"\npack_version: \"1.0.1\"");
+            assertThat(errores(cargar(pack), BANCO))
+                    .anySatisfy(e -> assertThat(e.mensaje()).contains("pack_version"));
+        }
+
+        @Test
+        @DisplayName("V1 Una clave que el esquema no conoce deshabilita el pack")
+        void claveDesconocida() {
+            ContenidoPack pack =
+                    cambiar(liquidadorBase(), BANK, "  modo: borrador", "  modo: borrador\n  habilitado: true");
+            assertThat(errores(cargar(pack), BANCO)).anySatisfy(e -> {
+                assertThat(e.reglaId()).isEqualTo("V1");
+                assertThat(e.jsonPointer()).isEqualTo("/banco");
+                assertThat(e.mensaje()).contains("habilitado");
+            });
+        }
+
+        @Test
+        @DisplayName("V1 Una tasa escrita como número, y no como texto, se rechaza")
+        void tasaComoNumero() {
+            ContenidoPack pack = cambiar(liquidadorBase(), CALCULOS, "tasa: \"10.00\"", "tasa: 10.00");
+            assertThat(errores(cargar(pack), BANCO)).anySatisfy(e -> {
+                assertThat(e.reglaId()).isEqualTo("V1");
+                assertThat(e.jsonPointer()).isEqualTo("/calculos/impuestos/iva/0/tasa");
+            });
+        }
+
+        @Test
+        @DisplayName("V1 Falta un archivo obligatorio")
+        void faltaArchivo() {
+            assertThat(errores(cargar(sin(liquidadorBase(), MATCHING)), BANCO)).anySatisfy(e -> {
+                assertThat(e.reglaId()).isEqualTo("V1");
+                assertThat(e.archivo()).isEqualTo("banks/banco-prueba/matching.yaml");
+                assertThat(e.mensaje()).isEqualTo("Falta el archivo");
+            });
+        }
+
+        @Test
+        @DisplayName("V1 Un pack sin layouts no se habilita")
+        void sinLayouts() {
+            assertThat(errores(cargar(sin(liquidadorBase(), LAYOUT)), BANCO))
+                    .anySatisfy(e -> assertThat(e.mensaje()).isEqualTo("El pack no tiene ningún layout"));
+        }
+
+        @Test
+        @DisplayName("V1 Un archivo que no es de ningún tipo de pack lo deshabilita")
+        void archivoAjeno() {
+            assertThat(errores(cargar(con(liquidadorBase(), "notas.yaml", "nota: algo")), BANCO))
+                    .anySatisfy(e -> assertThat(e.archivo()).isEqualTo("banks/banco-prueba/notas.yaml"));
+        }
+
+        @Test
+        @DisplayName("V1 Dos layouts con el mismo id")
+        void layoutRepetido() {
+            ContenidoPack pack = con(
+                    liquidadorBase(),
+                    "layouts/otra.yaml",
+                    liquidadorBase().archivos().get(LAYOUT));
+            assertThat(errores(cargar(pack), BANCO))
+                    .anySatisfy(e -> assertThat(e.mensaje()).contains("tiene que ser único en el pack"));
+        }
+    }
+
+    @Test
+    @DisplayName("V2 banco.id distinto del nombre de la carpeta")
+    void idDistintoDeLaCarpeta() {
+        List<PackValidationError> errores =
+                errores(cargar(enCarpeta(liquidadorBase(), "otra-carpeta")), "otra-carpeta");
+        assertThat(errores).anySatisfy(e -> {
+            assertThat(e.reglaId()).isEqualTo("V2");
+            assertThat(e.jsonPointer()).isEqualTo("/banco/id");
+        });
+    }
+
+    @Test
+    @DisplayName("V2 Una versión de esquema que el motor no admite")
+    void versionNoAdmitida() {
+        ContenidoPack pack = cambiar(liquidadorBase(), BANK, "schema_version: 1", "schema_version: 2");
+        assertThat(reglas(errores(cargar(pack), BANCO))).contains("V2");
+    }
+
+    @Test
+    @DisplayName("V3 Una llave de cruce que no es un campo canónico")
+    void llaveNoCanonica() {
+        ContenidoPack pack = cambiar(
+                liquidadorBase(),
+                MATCHING,
+                "llaves: [lote, voucher, autorizacion]",
+                "llaves: [lote, voucher, inventado]");
+        assertThat(errores(cargar(pack), BANCO)).anySatisfy(e -> {
+            assertThat(e.reglaId()).isEqualTo("V3");
+            assertThat(e.jsonPointer()).isEqualTo("/matching/niveles/0/llaves/2");
+        });
+    }
+
+    @Test
+    @DisplayName("V3 Un destino de layout que no es un campo canónico")
+    void destinoNoCanonico() {
+        ContenidoPack pack = cambiar(liquidadorBase(), LAYOUT, "destino: valor_total", "destino: valor_inventado");
+        assertThat(errores(cargar(pack), BANCO)).anySatisfy(e -> {
+            assertThat(e.reglaId()).isEqualTo("V3");
+            assertThat(e.jsonPointer()).isEqualTo("/campos/4/destino");
+        });
+    }
+
+    @Test
+    @DisplayName("V4 Una columna de plantilla con un campo que no existe")
+    void columnaDesconocida() {
+        ContenidoPack pack =
+                cambiar(liquidadorBase(), "contabilizacion.yaml", "fuente: lote", "fuente: campo_inexistente");
+        assertThat(reglas(errores(cargar(pack), BANCO))).contains("V4");
+    }
+
+    @Nested
+    @DisplayName("V5 Las vigencias no se solapan ni dejan huecos")
+    class V5 {
+
+        private static final String VIGENCIA =
+                "- { effective_from: \"2026-01-01\", effective_to: null, modo: tasa, tasa: \"10.00\" }";
+
+        private ContenidoPack conVigencias(String primera, String segunda) {
+            return cambiar(liquidadorBase(), CALCULOS, VIGENCIA, primera + "\n      " + segunda);
+        }
+
+        @Test
+        @DisplayName("V5 Dos vigencias contiguas son válidas")
+        void contiguas() {
+            ContenidoPack pack = conVigencias(
+                    "- { effective_from: \"2026-01-01\", effective_to: \"2026-07-01\", modo: tasa, tasa: \"10.00\" }",
+                    "- { effective_from: \"2026-07-01\", effective_to: null, modo: tasa, tasa: \"11.00\" }");
+            assertThat(cargar(pack).habilitados()).containsKey(BANCO);
+        }
+
+        @Test
+        @DisplayName("V5 Dos vigencias que se solapan")
+        void solape() {
+            ContenidoPack pack = conVigencias(
+                    "- { effective_from: \"2026-01-01\", effective_to: \"2026-08-01\", modo: tasa, tasa: \"10.00\" }",
+                    "- { effective_from: \"2026-07-01\", effective_to: null, modo: tasa, tasa: \"11.00\" }");
+            assertThat(errores(cargar(pack), BANCO)).anySatisfy(e -> {
+                assertThat(e.reglaId()).isEqualTo("V5");
+                assertThat(e.mensaje()).startsWith("Solape");
+            });
+        }
+
+        @Test
+        @DisplayName("V5 Un hueco entre dos vigencias")
+        void hueco() {
+            ContenidoPack pack = conVigencias(
+                    "- { effective_from: \"2026-01-01\", effective_to: \"2026-06-01\", modo: tasa, tasa: \"10.00\" }",
+                    "- { effective_from: \"2026-07-01\", effective_to: null, modo: tasa, tasa: \"11.00\" }");
+            assertThat(errores(cargar(pack), BANCO))
+                    .anySatisfy(e -> assertThat(e.mensaje()).startsWith("Hueco"));
+        }
+
+        @Test
+        @DisplayName("V5 Una vigencia abierta que no es la última")
+        void abiertaQueNoEsLaUltima() {
+            ContenidoPack pack = conVigencias(
+                    "- { effective_from: \"2026-01-01\", effective_to: null, modo: tasa, tasa: \"10.00\" }",
+                    "- { effective_from: \"2026-07-01\", effective_to: null, modo: tasa, tasa: \"11.00\" }");
+            assertThat(errores(cargar(pack), BANCO))
+                    .anySatisfy(e -> assertThat(e.mensaje()).startsWith("Solo la última vigencia"));
+        }
+
+        @Test
+        @DisplayName("V5 Una vigencia que termina antes de empezar")
+        void alReves() {
+            ContenidoPack pack = cambiar(
+                    liquidadorBase(),
+                    CALCULOS,
+                    VIGENCIA,
+                    "- { effective_from: \"2026-07-01\", effective_to: \"2026-01-01\", modo: tasa, tasa: \"10.00\" }");
+            assertThat(reglas(errores(cargar(pack), BANCO))).contains("V5");
+        }
+
+        @Test
+        @DisplayName("V5 Con una fecha por confirmar no se comprueban: queda el aviso de V6")
+        void fechaPorConfirmar() {
+            ContenidoPack pack = cambiar(
+                    liquidadorBase(),
+                    CALCULOS,
+                    "effective_from: \"2026-01-01\", effective_to: null, modo: tasa",
+                    "effective_from: POR_CONFIRMAR, effective_to: null, modo: tasa");
+            PackLoadReport reporte = cargar(pack);
+            assertThat(reporte.habilitados()).containsKey(BANCO);
+            assertThat(reporte.advertencias()).anySatisfy(a -> {
+                assertThat(a.reglaId()).isEqualTo("V6");
+                assertThat(a.jsonPointer()).isEqualTo("/calculos/impuestos/iva/0/effective_from");
+            });
+        }
+    }
+
+    @Nested
+    @DisplayName("V6 Lo que queda por confirmar")
+    class V6 {
+
+        private ContenidoPack origenDeLlavePorConfirmar(ContenidoPack pack) {
+            return cambiar(pack, LAYOUT, "origen: LOTE,", "origen: POR_CONFIRMAR,");
+        }
+
+        private ContenidoPack enProduccion(ContenidoPack pack) {
+            return cambiar(pack, BANK, "modo: borrador", "modo: produccion");
+        }
+
+        @Test
+        @DisplayName("V6 En borrador, el origen de una llave por confirmar es un aviso")
+        void avisoEnBorrador() {
+            PackLoadReport reporte = cargar(origenDeLlavePorConfirmar(liquidadorBase()));
+            assertThat(reporte.habilitados()).containsKey(BANCO);
+            assertThat(reporte.advertencias()).anySatisfy(a -> {
+                assertThat(a.reglaId()).isEqualTo("V6");
+                assertThat(a.bloqueante()).isFalse();
+                assertThat(a.jsonPointer()).isEqualTo("/campos/1/origen");
+                assertThat(a.mensaje()).contains("campo crítico");
+            });
+        }
+
+        @Test
+        @DisplayName("V6 En producción, el origen de una llave por confirmar deshabilita el pack")
+        void errorEnProduccion() {
+            List<PackValidationError> errores =
+                    errores(cargar(enProduccion(origenDeLlavePorConfirmar(liquidadorBase()))), BANCO);
+            assertThat(errores).anySatisfy(e -> {
+                assertThat(e.reglaId()).isEqualTo("V6");
+                assertThat(e.jsonPointer()).isEqualTo("/campos/1/origen");
+            });
+        }
+
+        @Test
+        @DisplayName("V6 En producción, una cuenta contable por confirmar deshabilita el pack")
+        void cuentaEnProduccion() {
+            ContenidoPack pack = cambiar(
+                    enProduccion(liquidadorBase()),
+                    "contabilizacion.yaml",
+                    "transitoria: \"cuenta-prueba\"",
+                    "transitoria: POR_CONFIRMAR");
+            assertThat(errores(cargar(pack), BANCO))
+                    .anySatisfy(e -> assertThat(e.jsonPointer()).isEqualTo("/contabilizacion/cuentas/transitoria"));
+        }
+
+        @Test
+        @DisplayName("V6 En producción, la llave por confirmar en la contraparte del pack común también lo deshabilita")
+        void llaveEnLaContraparte() {
+            ContenidoPack comun =
+                    cambiar(comunBase(), "layouts/cxc-prueba.yaml", "origen: autorizacion,", "origen: POR_CONFIRMAR,");
+            PackLoadReport reporte = cargador.cargar(comun, List.of(enProduccion(liquidadorBase())), COMMIT);
+            assertThat(errores(reporte, BANCO)).anySatisfy(e -> {
+                assertThat(e.reglaId()).isEqualTo("V6");
+                assertThat(e.archivo()).isEqualTo("common/layouts/cxc-prueba.yaml");
+            });
+        }
+
+        @Test
+        @DisplayName("V6 En borrador, la llave por confirmar en la contraparte es un aviso crítico de este pack")
+        void llaveEnLaContraparteEnBorrador() {
+            ContenidoPack comun =
+                    cambiar(comunBase(), "layouts/cxc-prueba.yaml", "origen: autorizacion,", "origen: POR_CONFIRMAR,");
+            PackLoadReport reporte = cargador.cargar(comun, List.of(liquidadorBase()), COMMIT);
+            assertThat(reporte.habilitados()).containsKey(BANCO);
+            assertThat(reporte.advertencias()).anySatisfy(a -> {
+                assertThat(a.archivo()).isEqualTo("common/layouts/cxc-prueba.yaml");
+                assertThat(a.mensaje()).contains("'autorizacion', un campo crítico");
+            });
+        }
+
+        @Test
+        @DisplayName("V6 Un texto por confirmar que no es crítico es solo un aviso, también en producción")
+        void noCritico() {
+            ContenidoPack pack = cambiar(
+                    liquidadorBase(),
+                    CALCULOS,
+                    "catalogo_causales: \"Catálogo de prueba\"",
+                    "catalogo_causales: POR_CONFIRMAR");
+            PackLoadReport reporte = cargar(pack);
+            assertThat(reporte.habilitados()).containsKey(BANCO);
+            assertThat(reporte.advertencias())
+                    .anySatisfy(a -> assertThat(a.jsonPointer()).isEqualTo("/calculos/rechazos/catalogo_causales"));
+        }
+    }
+
+    @Test
+    @DisplayName("V7 Un nivel débil sin validación de una persona")
+    void debilSinValidacionManual() {
+        ContenidoPack pack = cambiar(
+                liquidadorBase(),
+                MATCHING,
+                "  catalogo_motivos_error:",
+                "    - { id: debil, tipo: debil, llaves: [valor_total], requiere_validacion_manual: false }\n"
+                        + "  catalogo_motivos_error:");
+        assertThat(errores(cargar(pack), BANCO)).anySatisfy(e -> {
+            assertThat(e.reglaId()).isEqualTo("V7");
+            assertThat(e.jsonPointer()).isEqualTo("/matching/niveles/1/requiere_validacion_manual");
+        });
+    }
+
+    @Test
+    @DisplayName("V9 matching.yaml no puede declarar la ecuación de control")
+    void ecuacionDeControl() {
+        ContenidoPack pack = cambiar(
+                liquidadorBase(),
+                MATCHING,
+                "  nivel_conciliacion: voucher",
+                "  nivel_conciliacion: voucher\n  ecuacion_control: libre");
+        assertThat(errores(cargar(pack), BANCO)).anySatisfy(e -> {
+            assertThat(e.reglaId()).isEqualTo("V9");
+            assertThat(e.jsonPointer()).isEqualTo("/matching/ecuacion_control");
+        });
+    }
+
+    @Nested
+    @DisplayName("V10 Las expresiones, hasta que llegue el evaluador (TSK-014)")
+    class V10 {
+
+        @Test
+        @DisplayName("V10 En borrador, cada expresión es un aviso")
+        void avisoEnBorrador() {
+            PackLoadReport reporte = cargar(liquidadorBase());
+            assertThat(reporte.advertencias())
+                    .filteredOn(a -> a.reglaId().equals("V10"))
+                    .extracting(PackValidationError::jsonPointer)
+                    .containsExactlyInAnyOrder("/filtros_exclusion/0/condicion", "/calculos/formulas/0/expresion");
+        }
+
+        @Test
+        @DisplayName("V10 En producción, una expresión sin compilar deshabilita el pack")
+        void errorEnProduccion() {
+            ContenidoPack pack = cambiar(liquidadorBase(), BANK, "modo: borrador", "modo: produccion");
+            assertThat(reglas(errores(cargar(pack), BANCO))).contains("V10");
+        }
+
+        @Test
+        @DisplayName("V10 Una columna de plantilla que es una expresión también queda pendiente")
+        void expresionEnPlantilla() {
+            ContenidoPack pack = cambiar(
+                    liquidadorBase(),
+                    "contabilizacion.yaml",
+                    "fuente: \"'PAGO'\"",
+                    "fuente: \"ultimos_digitos(lote, 4)\"");
+            assertThat(cargar(pack).advertencias())
+                    .anySatisfy(a ->
+                            assertThat(a.jsonPointer()).isEqualTo("/contabilizacion/plantillas/0/columnas/1/fuente"));
+        }
+    }
+
+    @Nested
+    @DisplayName("V11 Estados de cuenta inmutables y complementos con su unión")
+    class V11 {
+
+        private static final String ESTADO = """
+                layout: { id: estado, descripcion: "Estado de cuenta de prueba", rol: estado_cuenta, inmutable: false }
+                fuente: { canal: carga_manual }
+                archivo: { formato: csv, encoding: utf-8, delimitador: ",", tiene_cabecera: true }
+                campos:
+                  - { origen: VALOR, destino: valor_total, tipo: decimal }
+                """;
+
+        @Test
+        @DisplayName("V11 Un estado de cuenta que no es inmutable")
+        void estadoMutable() {
+            ContenidoPack pack = con(liquidadorBase(), "layouts/estado.yaml", ESTADO);
+            assertThat(errores(cargar(pack), BANCO)).anySatisfy(e -> {
+                assertThat(e.reglaId()).isEqualTo("V11");
+                assertThat(e.jsonPointer()).isEqualTo("/layout/inmutable");
+            });
+        }
+
+        @Test
+        @DisplayName("V11 Un complemento de liquidación sin las llaves de su unión")
+        void complementoSinUnion() {
+            String complemento = ESTADO.replace("id: estado", "id: complemento")
+                    .replace("rol: estado_cuenta, inmutable: false", "rol: complemento_liquidacion");
+            assertThat(errores(cargar(con(liquidadorBase(), "layouts/complemento.yaml", complemento)), BANCO))
+                    .anySatisfy(e -> assertThat(e.jsonPointer()).isEqualTo("/union"));
+        }
+    }
+
+    @Test
+    @DisplayName("V12 Un calendario de feriados que no existe en el pack común")
+    void feriadosInexistentes() {
+        ContenidoPack pack =
+                cambiar(liquidadorBase(), BANK, "common/feriados-prueba.yaml", "common/feriados-otro.yaml");
+        assertThat(errores(cargar(pack), BANCO)).anySatisfy(e -> {
+            assertThat(e.reglaId()).isEqualTo("V12");
+            assertThat(e.jsonPointer()).isEqualTo("/calendario/feriados_ref");
+        });
+    }
+
+    @Test
+    @DisplayName("VF-20 La marca no es llave de cruce")
+    void marcaComoLlave() {
+        ContenidoPack pack = cambiar(
+                liquidadorBase(), MATCHING, "llaves: [lote, voucher, autorizacion]", "llaves: [lote, voucher, marca]");
+        assertThat(errores(cargar(pack), BANCO)).anySatisfy(e -> {
+            assertThat(e.reglaId()).isEqualTo("VF-20");
+            assertThat(e.jsonPointer()).isEqualTo("/matching/niveles/0/llaves/2");
+        });
+    }
+
+    @Test
+    @DisplayName("V3 Si el pack común no es válido, no se habilita ningún liquidador")
+    void comunInvalido() {
+        ContenidoPack comun = cambiar(
+                comunBase(),
+                "campos-canonicos.yaml",
+                "valor_pago:     { tipo: decimal }",
+                "valor_pago:     { tipo: moneda }");
+        PackLoadReport reporte = cargador.cargar(comun, List.of(liquidadorBase()), COMMIT);
+        assertThat(reporte.comun()).isEmpty();
+        assertThat(reporte.deshabilitados()).containsKeys(BankPackLoader.CARPETA_COMUN, BANCO);
+        assertThat(reporte.habilitados()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("RNF-014 Un pack inválido no impide habilitar los demás")
+    void falloAislado() {
+        ContenidoPack roto = enCarpeta(con(liquidadorBase(), BANK, "banco: [sin cerrar"), "otro-banco");
+        PackLoadReport reporte = cargador.cargar(comunBase(), List.of(liquidadorBase(), roto), COMMIT);
+        assertThat(reporte.habilitados()).containsOnlyKeys(BANCO);
+        assertThat(reporte.deshabilitados()).containsOnlyKeys("otro-banco");
+    }
+
+    @Nested
+    @DisplayName("La huella del pack (DOC-013 §3.1.6)")
+    class Huella {
+
+        private String huella(ContenidoPack pack) {
+            return cargar(pack).habilitados().get(BANCO).ref().packHash();
+        }
+
+        @Test
+        @DisplayName("No cambia con el orden de las claves, los comentarios ni el formato del YAML")
+        void estable() {
+            String reordenado = """
+                    # mismo contenido, otro orden y otro formato
+                    matching:
+                      catalogo_motivos_error: [{ descripcion: "Sin registro", id: SIN_REGISTRO }]
+                      niveles:
+                        - requiere_validacion_manual: false
+                          llaves: [lote, voucher, autorizacion]
+                          tipo: exacto
+                          id: exacto
+                      nivel_conciliacion: voucher
+                      universo_contraparte: { partidas_abiertas_todos_bancos: true }
+                    """;
+            assertThat(huella(con(liquidadorBase(), MATCHING, reordenado))).isEqualTo(huella(liquidadorBase()));
+        }
+
+        @Test
+        @DisplayName("Cambia si cambia el contenido")
+        void cambiaConElContenido() {
+            ContenidoPack pack = cambiar(
+                    liquidadorBase(), MATCHING, "nivel_conciliacion: voucher", "nivel_conciliacion: liquidacion");
+            assertThat(huella(pack)).isNotEqualTo(huella(liquidadorBase()));
+        }
+
+        @Test
+        @DisplayName("No depende del commit")
+        void noDependeDelCommit() {
+            PackLoadReport otro = cargador.cargar(comunBase(), List.of(liquidadorBase()), "otro-commit");
+            assertThat(otro.habilitados().get(BANCO).ref().packHash()).isEqualTo(huella(liquidadorBase()));
+        }
+    }
+
+    @Nested
+    @DisplayName("Entradas que son un error de quien llama, no del pack")
+    class Entradas {
+
+        @Test
+        @DisplayName("Sin commit no se carga nada")
+        void sinCommit() {
+            assertThatThrownBy(() -> cargador.cargar(comunBase(), List.of(), " "))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("Un pack que llega dos veces")
+        void repetido() {
+            assertThatThrownBy(() -> cargador.cargar(comunBase(), List.of(liquidadorBase(), liquidadorBase()), COMMIT))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("llega dos veces");
+        }
+
+        @Test
+        @DisplayName("El común con ámbito de liquidador")
+        void comunEquivocado() {
+            assertThatThrownBy(() -> cargador.cargar(liquidadorBase(), List.of(), COMMIT))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("Una ruta que sale de la carpeta del pack")
+        void rutaFuera() {
+            assertThatThrownBy(() -> ContenidoPack.de(AmbitoPack.LIQUIDADOR, BANCO, Map.of("../bank.yaml", "x: 1")))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("Falta un esquema")
+        void faltaEsquema() {
+            assertThatThrownBy(() -> new EsquemasPack(Map.of("bank.schema.json", "{}")))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("Falta el esquema");
+        }
+    }
+}

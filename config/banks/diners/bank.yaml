@@ -1,0 +1,31 @@
+# Pack de Diners: identidad, marcas, receptor y calendario. En borrador: lo no confirmado queda POR_CONFIRMAR
+# y el pack no pasa a producción (V6). Base: ANÁLISIS, DOC-013 §3.4.1, con lo confirmado en BUSINESS_RULES.md.
+schema_version: 1
+pack_version: "0.9.0"
+banco:
+  id: diners
+  nombre: "Diners Club"
+  tipo: adquirente
+  # Diners, Discover, Visa y Mastercard (BUSINESS_ANALYSIS.md §3; AP-009 §3.2)
+  marcas: [DINERS, DISCOVER, VISA, MASTERCARD]
+  prioridad_desarrollo: 1
+  modo: borrador
+bancos_receptores:
+  - banco_id: pichincha
+    principal: true
+    nota: "Lo de Diners se acredita en Banco Pichincha (BUSINESS_ANALYSIS.md §3)"
+calendario:
+  frecuencia_conciliacion: POR_CONFIRMAR   # hoy semanal o quincenal; la objetivo está pendiente (DIN-26, Q-32)
+  corte:
+    dia: martes                            # DIN-01, confirmada
+    descripcion: "La carpeta llega al SFTP el miércoles o, como máximo, el jueves, sin hora fija (DIN-01)"
+  plazo_acreditacion:
+    regla: "Acuerdos verbales con Diners; plazo POR_CONFIRMAR (DIN-05)"
+  paga_ultimo_dia_mes: false               # los vales del corte del día 30 se pagan el mes siguiente (DIN-18, provisional)
+  feriados_ref: "common/feriados-ecuador.yaml"
+facturacion_comisiones:
+  frecuencia: ninguna
+  canal: POR_CONFIRMAR
+  registra_factura: false                  # Diners no registra factura de comisión (R24)
+# Las alertas de DOC-013 (archivo no llegado el jueves, retención del SFTP) están en lenguaje natural: se escriben
+# como expresiones con el evaluador (V10, TSK-014)

@@ -1,0 +1,43 @@
+# Fuente única de los nombres canónicos (DEC-011 p. 3). Los packs usan siempre estos nombres; columna_fisica es la
+# columna del modelo cuando el nombre difiere (mapa de DOC-012 §2.6, revisado en DATA_DICTIONARY_REVIEW.md §6).
+# Contenido: ANÁLISIS, DOC-013 §3.1.4, con los campos del reporte de cuentas por cobrar de BC (ajuste de octubre). Los
+# nombres de esos campos del reporte son propuesta hasta tener el ejemplo definitivo del reporte (P-OCT-04).
+schema_version: 1
+formato_fecha_canonico: "AAAA-MM-DD"
+formato_decimal: { separador: ".", miles: false }
+campos:
+  numero_liquidacion:       { tipo: string }
+  numero_liquidacion_corto: { tipo: string,  columna_fisica: numero_liquidacion_5d, derivado: true }
+  lote:                     { tipo: string }
+  voucher:                  { tipo: string }
+  autorizacion:             { tipo: string }
+  referencia:               { tipo: string }
+  marca:                    { tipo: enum, valores: [VISA, MASTERCARD, DINERS, DISCOVER, AMEX, ALIA, PACIFICARD] }
+  codigo_establecimiento:   { tipo: string }
+  codigo_comercio:          { tipo: string }
+  sucursal:                 { tipo: string,  columna_fisica: sede }
+  fecha_vale:               { tipo: fecha,   columna_fisica: fecha_transaccion }
+  fecha_proceso:            { tipo: fecha }
+  fecha_pago_teorica:       { tipo: fecha,   nota: "No es la fecha de pago oficial" }
+  fecha_acreditacion:       { tipo: fecha,   nota: "Fecha de pago oficial, la del estado de cuenta" }
+  valor_total:              { tipo: decimal, columna_fisica: valor_bruto }
+  valor_pago:               { tipo: decimal, columna_fisica: valor_neto }
+  comision:                 { tipo: decimal }
+  iva:                      { tipo: decimal }
+  retencion_renta:          { tipo: decimal }
+  valor_banco:              { tipo: decimal }
+  valor_financiamiento:     { tipo: decimal }
+  causal_rechazo:           { tipo: string }
+  tipo_registro:            { tipo: string }
+  asiento:                  { tipo: string }
+  perfil:                   { tipo: string }
+  departamento:             { tipo: string }
+  forma_pago:               { tipo: string }
+  # Campos del reporte de cuentas por cobrar abiertas de BC (ajuste de octubre; P-OCT-04)
+  medio_pago:               { tipo: enum, valores: [PINPAD_POS, BTPG, LINK, POR_CONFIRMAR], nota: "Se deriva del perfil o del texto" }
+  cuenta_liquidador_ruc:    { tipo: string,  nota: "Columna cuenta del reporte: el RUC del liquidador" }
+  moneda:                   { tipo: string }
+  texto_transaccion:        { tipo: string }
+  documento:                { tipo: string,  nota: "Factura asociada, de 13 dígitos" }
+  caja_origen:              { tipo: string,  nota: "Columna aprobado del reporte: la caja de origen" }
+  fecha_registro:           { tipo: fecha,   nota: "En el reporte es igual a la fecha de vencimiento" }
