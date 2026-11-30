@@ -1,8 +1,14 @@
 package com.veris.conciliacion.core.pack;
 
 import com.veris.conciliacion.core.canonical.CamposCanonicos;
+import com.veris.conciliacion.core.expresiones.EvaluadorPropio;
+import com.veris.conciliacion.core.expresiones.ExpresionNoValida;
+import com.veris.conciliacion.core.expresiones.TipoValor;
+import com.veris.conciliacion.core.puertos.EvaluadorExpresiones;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -15,8 +21,9 @@ import tools.jackson.databind.JsonNode;
  *   <li><b>V6:</b> cada {@code POR_CONFIRMAR}. En un campo crítico (llaves, fórmulas, cuentas, y el canal del
  *       archivo para BC) deshabilita el pack en producción; en borrador, y fuera de los campos críticos, es un
  *       aviso del lint (DOC-013 §3.1.1, §3.1.5 y §3.1.7).
- *   <li><b>V10:</b> cada expresión. El evaluador que la compila llega con TSK-014 (pieza 4): hasta entonces es un
- *       aviso en borrador y un error en producción.
+ *   <li><b>V10:</b> cada expresión se compila con el evaluador propio (DEC-009, DEC-061) contra los campos
+ *       canónicos y sus tipos. Una que no compila, o una condición que no da verdadero o falso, deshabilita el pack
+ *       en cualquier modo (DEC-009 p. 5).
  * </ul>
  */
 final class PendientesDelPack {
@@ -30,18 +37,31 @@ final class PendientesDelPack {
                             Pattern.compile("/contabilizacion/cuentas/[^/]+"),
                             Pattern.compile("/contabilizacion/destino/canal")));
 
-    private static final Map<TipoArchivo, List<Pattern>> EXPRESIONES = Map.of(
-            TipoArchivo.BANK, List.of(Pattern.compile("/alertas/\\d+/condicion")),
+    /** Dónde hay una expresión en cada tipo de archivo, y si es una condición, que tiene que dar verdadero o falso. */
+    private record LugarDeExpresion(Pattern ruta, boolean condicion) {
+        static LugarDeExpresion condicion(String ruta) {
+            return new LugarDeExpresion(Pattern.compile(ruta), true);
+        }
+
+        static LugarDeExpresion valor(String ruta) {
+            return new LugarDeExpresion(Pattern.compile(ruta), false);
+        }
+    }
+
+    private static final Map<TipoArchivo, List<LugarDeExpresion>> EXPRESIONES = Map.of(
+            TipoArchivo.BANK, List.of(LugarDeExpresion.condicion("/alertas/\\d+/condicion")),
             TipoArchivo.LAYOUT,
                     List.of(
-                            Pattern.compile("/filtros_exclusion/\\d+/condicion"),
-                            Pattern.compile("/derivados/\\d+/expresion"),
-                            Pattern.compile("/validaciones/\\d+/regla")),
+                            LugarDeExpresion.condicion("/filtros_exclusion/\\d+/condicion"),
+                            LugarDeExpresion.valor("/derivados/\\d+/expresion"),
+                            LugarDeExpresion.condicion("/validaciones/\\d+/regla")),
             TipoArchivo.MATCHING,
                     List.of(
-                            Pattern.compile("/matching/niveles/\\d+/transformacion_llave/.+"),
-                            Pattern.compile("/matching/pendientes_legitimos/\\d+/condicion")),
-            TipoArchivo.CALCULOS, List.of(Pattern.compile("/calculos/formulas/\\d+/expresion")));
+                            LugarDeExpresion.valor("/matching/niveles/\\d+/transformacion_llave/.+"),
+                            LugarDeExpresion.condicion("/matching/pendientes_legitimos/\\d+/condicion")),
+            TipoArchivo.CALCULOS, List.of(LugarDeExpresion.condicion("/calculos/formulas/\\d+/expresion")));
+
+    private static final EvaluadorExpresiones EVALUADOR = new EvaluadorPropio();
 
     private static final Pattern ORIGEN = Pattern.compile("/campos/(\\d+)/origen");
     private static final Pattern FUENTE_PLANTILLA =
@@ -54,6 +74,7 @@ final class PendientesDelPack {
      * llave de cruce por confirmar en la contraparte es un campo crítico de este pack.
      */
     static void revisar(PackLeido pack, PackLeido comun, CamposCanonicos campos, ModoPack modo, Hallazgos hallazgos) {
+        Map<String, TipoValor> tipos = tiposDeCampos(campos);
         Set<String> llaves =
                 pack.contenido().ambito() == AmbitoPack.LIQUIDADOR ? ReglasDelPack.llavesDeCruce(pack) : Set.of();
         for (Map.Entry<String, JsonNode> archivo : pack.arboles().entrySet()) {
@@ -62,8 +83,9 @@ final class PendientesDelPack {
                 if (ReglasDelPack.POR_CONFIRMAR.equals(valor)) {
                     boolean critico = esCritico(tipo, ruta, archivo.getValue(), llaves);
                     porConfirmar(archivo.getKey(), ruta, critico, modo, hallazgos);
-                } else if (esExpresion(tipo, ruta, valor, campos)) {
-                    expresion(archivo.getKey(), ruta, modo, hallazgos);
+                } else {
+                    lugarDeExpresion(tipo, ruta, valor, campos)
+                            .ifPresent(lugar -> compilar(archivo.getKey(), ruta, valor, lugar, tipos, hallazgos));
                 }
             });
         }
@@ -84,13 +106,43 @@ final class PendientesDelPack {
                 .anyMatch(patron -> patron.matcher(ruta).matches());
     }
 
-    private static boolean esExpresion(TipoArchivo tipo, String ruta, String valor, CamposCanonicos campos) {
+    private static Optional<LugarDeExpresion> lugarDeExpresion(
+            TipoArchivo tipo, String ruta, String valor, CamposCanonicos campos) {
         if (tipo == TipoArchivo.CONTABILIZACION
                 && FUENTE_PLANTILLA.matcher(ruta).matches()) {
-            return ReglasDelPack.claseDeFuente(valor, campos) == ReglasDelPack.ClaseFuente.EXPRESION;
+            return ReglasDelPack.claseDeFuente(valor, campos) == ReglasDelPack.ClaseFuente.EXPRESION
+                    ? Optional.of(new LugarDeExpresion(FUENTE_PLANTILLA, false))
+                    : Optional.empty();
         }
         return EXPRESIONES.getOrDefault(tipo, List.of()).stream()
-                .anyMatch(patron -> patron.matcher(ruta).matches());
+                .filter(lugar -> lugar.ruta().matcher(ruta).matches())
+                .findFirst();
+    }
+
+    /** V10: la expresión compila y, si es una condición, da verdadero o falso. */
+    private static void compilar(
+            String archivo,
+            String ruta,
+            String texto,
+            LugarDeExpresion lugar,
+            Map<String, TipoValor> tipos,
+            Hallazgos hallazgos) {
+        try {
+            TipoValor resultado = EVALUADOR.compilar(texto, tipos).tipo();
+            boolean daBooleano = resultado == TipoValor.BOOLEANO || resultado == TipoValor.DESCONOCIDO;
+            if (lugar.condicion() && !daBooleano) {
+                hallazgos.error(
+                        "V10", archivo, ruta, "La condición tiene que dar verdadero o falso, y da " + resultado);
+            }
+        } catch (ExpresionNoValida e) {
+            hallazgos.error("V10", archivo, ruta, "La expresión no compila: " + e.getMessage());
+        }
+    }
+
+    private static Map<String, TipoValor> tiposDeCampos(CamposCanonicos campos) {
+        Map<String, TipoValor> tipos = new HashMap<>();
+        campos.tipos().forEach((nombre, tipo) -> tipos.put(nombre, TipoValor.deCampoCanonico(tipo)));
+        return tipos;
     }
 
     private static void porConfirmar(String archivo, String ruta, boolean critico, ModoPack modo, Hallazgos hallazgos) {
@@ -103,19 +155,6 @@ final class PendientesDelPack {
                     archivo,
                     ruta,
                     critico ? "POR_CONFIRMAR en un campo crítico: impide pasar el pack a producción" : "POR_CONFIRMAR");
-        }
-    }
-
-    private static void expresion(String archivo, String ruta, ModoPack modo, Hallazgos hallazgos) {
-        if (modo == ModoPack.PRODUCCION) {
-            hallazgos.error(
-                    "V10",
-                    archivo,
-                    ruta,
-                    "Expresión sin compilar: el evaluador llega con TSK-014 y, sin él, el pack no puede estar en"
-                            + " producción");
-        } else {
-            hallazgos.aviso("V10", archivo, ruta, "Expresión pendiente de compilar con el evaluador (TSK-014)");
         }
     }
 

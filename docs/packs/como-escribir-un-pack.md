@@ -38,10 +38,29 @@ Se ejecutan en la construcción, sobre el `config/` real, y al arrancar la aplic
 | V7 | Todo nivel débil tiene `requiere_validacion_manual: true` (D-3) | Activa |
 | V8 | Cada `parser_plugin` declarado existe | Al desplegar, en `conciliacion-batch`. Todavía no hay plugins (llegan con TSK-013), así que un layout que declara uno deshabilita su pack |
 | V9 | `matching.yaml` no declara `ecuacion_control` ni `estados`, que son del núcleo (D-6) | Activa |
-| V10 | Cada expresión compila en el evaluador propio (DEC-009) | **Pendiente de TSK-014.** Hasta entonces, cada expresión es un aviso en `borrador` y un error en `produccion` (AP-186) |
+| V10 | Cada expresión compila en el evaluador propio (DEC-009, DEC-061), y cada condición da verdadero o falso | Activa. Una expresión que no compila deshabilita el pack en cualquier modo |
 | V11 | Todo estado de cuenta es inmutable, y todo complemento declara `union.llaves` | Activa |
 | V12 | `calendario.feriados_ref` es un calendario del pack común. Los `layout_ref` hacia el común llegarán con la versión 2 del esquema (D-4) | Activa |
 | VF-20 | La marca no es llave de cruce: se reclasifica | Activa |
+
+## Expresiones
+
+Las condiciones, los derivados, las fórmulas y las columnas calculadas del archivo para BC son expresiones. Las compila el evaluador propio del núcleo, con una gramática cerrada (DEC-009, DEC-061):
+
+| Elemento | Qué se puede escribir |
+|---|---|
+| Campos | Los nombres de `campos-canonicos.yaml`; el tipo de cada uno se comprueba al compilar |
+| Literales | `'texto'`, con `''` para una comilla dentro; cifras como `100.00` (siempre exactas, nunca en coma flotante); `true`, `false` y `null`; listas fijas como `['a', 'b']` |
+| Operadores | `==`, `!=`, `<`, `<=`, `>`, `>=`; `+`, `-` y `*`, sin división; `and`, `or` y `not`; `in` |
+| Funciones | `ultimos_digitos(campo, n)`, `ultimo_dia_habil_mes(fecha)`, `siguiente_dia_habil(fecha)` y `parametro('clave')`. `suma(...)` compila, pero todavía no se evalúa: su ámbito está por definir |
+
+Cómo se comportan:
+- **Las cifras se comparan por su valor:** `1.0 == 1.00` es verdadero.
+- **Comparar con un campo vacío da falso,** salvo con `== null` o `!= null`.
+- **Una operación aritmética con un campo vacío no da resultado:** el registro queda observado.
+- **Una condición que da vacío no se cumple.**
+
+No hay llamadas a métodos, tipos ni constructores. Una regla en lenguaje natural no compila: se reescribe con estos elementos o queda `POR_CONFIRMAR`.
 
 ## Comprobar un pack
 

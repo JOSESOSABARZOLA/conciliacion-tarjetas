@@ -7,7 +7,7 @@
 | DEC-004 | Una sola aplicación de backend con los módulos `core`, `batch` y `api`; RPA en un contenedor aparte; panel estático | `conciliacion-api/` (la aplicación), `docker/` |
 | DEC-005 | Versiones del stack: Java 21, Spring Boot 4.2.x, PostgreSQL 18, Angular 22, Node.js 24 LTS. Exactas y con su soporte: `docs/desarrollo/puesta-en-marcha.md` | `pom.xml` (y su Maven Enforcer), `angular-workspace/package.json` y `.npmrc`, `mise.toml` |
 | DEC-008 | Núcleo sin Spring, sin JPA ni JDBC y sin nombres de bancos; siete puertos | `conciliacion-core/` |
-| DEC-009 | Evaluador de expresiones propio del núcleo | `conciliacion-core/` |
+| DEC-009, DEC-061 | Evaluador de expresiones propio del núcleo: la lista cerrada de funciones y la gramática ampliada con `and`, `or`, `not`, `in` y listas | `conciliacion-core/` (`expresiones/` y el puerto `puertos/EvaluadorExpresiones`); V10 en `pack/` |
 | DEC-011, DEC-012, DEC-013, DEC-058 | Nombres de columnas, modelo de datos y sus ajustes antes de V001, esquema `conciliacion`, roles y migraciones (V005: el esquema de Spring Batch) | `conciliacion-api/src/main/resources/db/migration/`, `application.yml` (Flyway) |
 | DEC-014 | Todo archivo de entrada es no confiable | Ingesta y lectura |
 | DEC-015 a DEC-019 | Análisis de dependencias, de imágenes y de secretos, y sus herramientas | Integración continua |

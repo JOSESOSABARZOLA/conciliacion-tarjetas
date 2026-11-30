@@ -401,37 +401,84 @@ class BankPackLoaderTest {
     }
 
     @Nested
-    @DisplayName("V10 Las expresiones, hasta que llegue el evaluador (TSK-014)")
+    @DisplayName("V10 Cada expresión compila en el evaluador propio (DEC-009, DEC-061)")
     class V10 {
 
+        private static final String FILTRO = "condicion: \"tipo_registro == '1'\"";
+
         @Test
-        @DisplayName("V10 En borrador, cada expresión es un aviso")
-        void avisoEnBorrador() {
+        @DisplayName("V10 Las expresiones válidas compilan sin avisos")
+        void compilan() {
             PackLoadReport reporte = cargar(liquidadorBase());
+            assertThat(reporte.habilitados()).containsKey(BANCO);
             assertThat(reporte.advertencias())
-                    .filteredOn(a -> a.reglaId().equals("V10"))
-                    .extracting(PackValidationError::jsonPointer)
-                    .containsExactlyInAnyOrder("/filtros_exclusion/0/condicion", "/calculos/formulas/0/expresion");
+                    .noneSatisfy(a -> assertThat(a.reglaId()).isEqualTo("V10"));
         }
 
         @Test
-        @DisplayName("V10 En producción, una expresión sin compilar deshabilita el pack")
-        void errorEnProduccion() {
+        @DisplayName("V10 En producción, un pack con sus expresiones compiladas se habilita")
+        void produccionConExpresionesValidas() {
             ContenidoPack pack = cambiar(liquidadorBase(), BANK, "modo: borrador", "modo: produccion");
-            assertThat(reglas(errores(cargar(pack), BANCO))).contains("V10");
+            BankPack desplegado = cargar(pack).habilitados().get(BANCO);
+            assertThat(desplegado.modo()).isEqualTo(ModoPack.PRODUCCION);
         }
 
         @Test
-        @DisplayName("V10 Una columna de plantilla que es una expresión también queda pendiente")
-        void expresionEnPlantilla() {
+        @DisplayName("V10 Una expresión que no compila deshabilita el pack, también en borrador")
+        void noCompila() {
+            ContenidoPack pack = cambiar(liquidadorBase(), LAYOUT, FILTRO, "condicion: \"tipo_registro = '1'\"");
+            assertThat(errores(cargar(pack), BANCO)).anySatisfy(e -> {
+                assertThat(e.reglaId()).isEqualTo("V10");
+                assertThat(e.jsonPointer()).isEqualTo("/filtros_exclusion/0/condicion");
+                assertThat(e.mensaje()).startsWith("La expresión no compila");
+            });
+        }
+
+        @Test
+        @DisplayName("V10 Una expresión con un campo que no es canónico")
+        void campoNoCanonico() {
+            ContenidoPack pack = cambiar(liquidadorBase(), LAYOUT, FILTRO, "condicion: \"inventado == '1'\"");
+            assertThat(errores(cargar(pack), BANCO))
+                    .anySatisfy(e -> assertThat(e.mensaje()).contains("'inventado' no es un campo canónico"));
+        }
+
+        @Test
+        @DisplayName("V10 Una condición que no da verdadero o falso")
+        void condicionNoBooleana() {
+            ContenidoPack pack = cambiar(liquidadorBase(), LAYOUT, FILTRO, "condicion: \"tipo_registro\"");
+            assertThat(errores(cargar(pack), BANCO))
+                    .anySatisfy(e -> assertThat(e.mensaje()).contains("tiene que dar verdadero o falso"));
+        }
+
+        @Test
+        @DisplayName("V10 Una fórmula con una función fuera de la lista cerrada")
+        void funcionFueraDeLaLista() {
             ContenidoPack pack = cambiar(
+                    liquidadorBase(),
+                    CALCULOS,
+                    "expresion: \"valor_total == comision + valor_pago\"",
+                    "expresion: \"dia_semana(valor_total) == 1\"");
+            assertThat(errores(cargar(pack), BANCO)).anySatisfy(e -> {
+                assertThat(e.jsonPointer()).isEqualTo("/calculos/formulas/0/expresion");
+                assertThat(e.mensaje()).contains("lista de funciones");
+            });
+        }
+
+        @Test
+        @DisplayName("V10 Una columna de plantilla que es una expresión se compila")
+        void expresionEnPlantilla() {
+            ContenidoPack valida = cambiar(
                     liquidadorBase(),
                     "contabilizacion.yaml",
                     "fuente: \"'PAGO'\"",
                     "fuente: \"ultimos_digitos(lote, 4)\"");
-            assertThat(cargar(pack).advertencias())
-                    .anySatisfy(a ->
-                            assertThat(a.jsonPointer()).isEqualTo("/contabilizacion/plantillas/0/columnas/1/fuente"));
+            assertThat(cargar(valida).habilitados()).containsKey(BANCO);
+            ContenidoPack invalida =
+                    cambiar(liquidadorBase(), "contabilizacion.yaml", "fuente: \"'PAGO'\"", "fuente: \"lote + 1\"");
+            assertThat(errores(cargar(invalida), BANCO)).anySatisfy(e -> {
+                assertThat(e.reglaId()).isEqualTo("V10");
+                assertThat(e.jsonPointer()).isEqualTo("/contabilizacion/plantillas/0/columnas/1/fuente");
+            });
         }
     }
 
