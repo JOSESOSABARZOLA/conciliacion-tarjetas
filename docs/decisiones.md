@@ -12,7 +12,7 @@
 | DEC-014 | Todo archivo de entrada es no confiable | Ingesta y lectura |
 | DEC-015 a DEC-019 | Análisis de dependencias, de imágenes y de secretos, y sus herramientas | Integración continua |
 | DEC-020 a DEC-022 | Autenticación, sesión en el servidor y segregación de funciones | `conciliacion-api/…/seguridad/` |
-| DEC-023, DEC-024 | Almacén de archivos en un volumen; una sola instancia y procesos programados | `conciliacion-batch/` |
+| DEC-023, DEC-024 | Almacén de archivos en un volumen, direccionado por huella (`aa/bb/<sha256>`) y de solo lectura; una sola instancia y procesos programados | Puerto `AlmacenArchivos` en `conciliacion-core/puertos/`; adaptador `conciliacion-batch/almacen/AlmacenArchivosVolumen` |
 | DEC-025 | Bibliotecas aprobadas | `pom.xml` |
 | DEC-026 a DEC-028 | Límites de tiempo, reintentos y correlación en los accesos externos | Adaptadores de `conciliacion-batch/` |
 | DEC-029, DEC-050 | Contrato primero; la referencia está en `contrato/` | `contrato/`, DTO y tipos del panel |
