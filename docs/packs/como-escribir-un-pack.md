@@ -12,7 +12,7 @@ Un pack es la configuración de un liquidador en YAML: qué archivos llegan, con
 | `calculos.yaml` | Fórmulas que se verifican, comisión, impuestos con vigencias y rechazos | `calculos.schema.json` |
 | `contabilizacion.yaml` | El archivo para Business Central. Su contrato es provisional | `contabilizacion.schema.json` |
 
-El pack común (`config/common/`) lleva `common.yaml`, `campos-canonicos.yaml`, `feriados-<país>.yaml` y sus `layouts/`.
+El pack común (`config/common/`) lleva `common.yaml`, `campos-canonicos.yaml`, `feriados-<país>.yaml` y sus `layouts/`. En `common.yaml`, `parametros` da el valor por omisión de los parámetros que usan sus layouts con `parametro('clave')`, con su fuente: hoy, `perfiles_excluidos` del reporte de BC (RB-12). Es un texto, `true` o `false`, o una lista de textos; nunca un número, por R-09. Serán editables con HU-054 (D-9); mientras tanto, cambiar uno es una versión nueva del pack (AP-190).
 
 ## Convenciones
 
@@ -20,6 +20,7 @@ El pack común (`config/common/`) lleva `common.yaml`, `campos-canonicos.yaml`, 
 - **Importes y tasas, como texto:** `tasa: "10.00"`, nunca `tasa: 10.00`. El esquema rechaza los números con decimales y el lector nunca usa coma flotante (R-09).
 - **Fechas, como texto**, en formato `AAAA-MM-DD`.
 - **Lo que no consta: `POR_CONFIRMAR`.** Se admite en cualquier campo de texto y en los valores de las listas cerradas que lo incluyen. No se inventa ningún valor.
+- **Valores provisionales, solo para leer datos sintéticos.** Junto a un `origen` o un `formato` `POR_CONFIRMAR`, `origen_provisional` y `formato_provisional` dicen con qué nombre de columna o con qué formato se lee mientras tanto (AP-188, decisión 2). Cada uno lleva su fuente o la marca de inventado. V6 avisa de ellos y no deja pasar el pack a producción.
 - **Cada dato con su fuente**, en un comentario: la regla (`DIN-10`), la pregunta abierta (`Q-46`) o el documento.
 - **`pack_version`** es una versión semántica y sube en cada cambio. Un pack empieza en `0.9.0`, en `modo: borrador`.
 
@@ -34,7 +35,7 @@ Se ejecutan en la construcción, sobre el `config/` real, y al arrancar la aplic
 | V3 | Las llaves de cruce, los destinos y derivados de los layouts, las llaves de unión, los campos del cuadre por bloque y los de los cálculos existen en `campos-canonicos.yaml`. La marca por archivo es un valor del campo canónico `marca` y una de las de `banco.marcas` | Activa |
 | V4 | Cada columna de una plantilla del archivo para BC es un campo canónico, una constante (`'TEXTO'` o un número) o una expresión | Activa |
 | V5 | Las vigencias de cada impuesto no se solapan ni dejan huecos, y solo la última queda abierta. Con una fecha por confirmar no se comprueban | Activa |
-| V6 | Los `POR_CONFIRMAR`. Son críticos los de las llaves de cruce, las fórmulas, las cuentas, el canal del archivo para BC y el origen de una llave, también en el layout de la contraparte. En `borrador` todos son avisos; en `produccion`, un crítico deshabilita el pack | Activa |
+| V6 | Los `POR_CONFIRMAR`. Son críticos los de las llaves de cruce, las fórmulas, las cuentas, el canal del archivo para BC y el origen de una llave, también en el layout de la contraparte. En `borrador` todos son avisos; en `produccion`, un crítico deshabilita el pack. Un `origen_provisional` o `formato_provisional` solo vale junto a un `POR_CONFIRMAR`, y en `produccion` deshabilita el pack | Activa |
 | V7 | Todo nivel débil tiene `requiere_validacion_manual: true` (D-3) | Activa |
 | V8 | Cada `parser_plugin` declarado existe | Al desplegar, en `conciliacion-batch`. Todavía no hay plugins (llegan con TSK-013), así que un layout que declara uno deshabilita su pack |
 | V9 | `matching.yaml` no declara `ecuacion_control` ni `estados`, que son del núcleo (D-6) | Activa |
@@ -53,8 +54,11 @@ El núcleo lee el archivo con su layout (`core/parsing`; HU-015 a HU-017), sin c
 | `campos[].tipo` | `decimal`, con 2 decimales como máximo: si llega uno con más, la fila queda observada. `fecha`, con el formato de `numero_a_fecha` o de `formato_origen`. Los números del Excel se toman como texto, nunca en coma flotante |
 | `campos[].obligatorio` | Una fila con el campo vacío queda observada |
 | `campos[].dato_personal` | La columna no entra en el registro original (`raw`) ni en su huella (AP-188, decisión 3) |
-| Llaves del cruce | Las de los niveles exactos de `matching.yaml`. Si son de solo dígitos, pierden los ceros a la izquierda, y el valor original queda en `valores_originales` (AP-188) |
-| `filtros_exclusion` | La fila que cumple una condición no es un voucher: se cuenta por el `id` del filtro |
+| `campos[].origen_provisional`, `archivo.formato_provisional` | Con un `origen` o un `formato` `POR_CONFIRMAR`, la columna o el formato con que se lee el archivo sintético. Sin ellos, la columna no se lee y un layout sin formato no se puede leer |
+| `campos[].tipo: enum` | El valor tiene que ser uno de los del campo canónico: si no, la fila queda observada |
+| Llaves del cruce | Las de los niveles exactos de `matching.yaml`. Si son de solo dígitos, pierden los ceros a la izquierda, y el valor original queda en `valores_originales` (AP-188). En el reporte de BC, las de todos los liquidadores habilitados |
+| `filtros_exclusion` | La fila que cumple una condición no es un voucher: se cuenta por el `id` del filtro. Si la condición no se puede evaluar, por ejemplo porque falta un parámetro, la fila queda observada |
+| `derivados` | Se calculan con el evaluador. Uno `POR_CONFIRMAR` no se calcula y el campo queda vacío |
 | `archivo.marca_por_archivo` | La marca de todos los registros según el nombre del archivo, cuando el archivo no la trae por fila (AP-188 a) |
 | `cuadre_por_bloque` | Bloques con registro de inicio, detalle y total. El total tiene que ser la suma del detalle en cada campo de `importes`: si no cuadra, se rechaza el archivo (AP-188 b). Un tipo de registro que no es ninguno de los tres se aparta con un aviso (CA-016-04) |
 

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.expresiones.EvaluadorPropio;
+import com.veris.conciliacion.core.expresiones.Valor;
 import com.veris.conciliacion.core.pack.LayoutDelPack;
 import com.veris.conciliacion.core.pack.LayoutDelPack.CuadrePorBloque;
 import com.veris.conciliacion.core.parsing.ResultadoNormalizacion.LiquidacionNormalizada;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -323,5 +325,154 @@ class NormalizerTest {
                 BigDecimal.ZERO,
                 "retencion_renta",
                 BigDecimal.ZERO);
+    }
+
+    /**
+     * El reporte de cuentas por cobrar abiertas de BC con el layout del pack común (HU-011 a HU-013), leído con sus
+     * nombres de columna provisionales (AP-188, decisión 2). Valores inventados; pendiente de validar con real.
+     */
+    @Nested
+    @DisplayName("Reporte de BC con el layout del pack común (HU-011, HU-012, HU-013)")
+    class ReporteDeBc {
+
+        private static final String PERFIL_DE_TARJETA = "TARJETAS SINTETICO";
+
+        private final LayoutDelPack reporte = ExcelDePrueba.layoutDelReporte();
+
+        @Test
+        @DisplayName("CP-011-01-1 Cada partida queda en campos canónicos, con las llaves sin ceros a la izquierda")
+        void partidasEnCamposCanonicos() {
+            ResultadoNormalizacion resultado = leer(List.of(partida(Map.of())), parametrosDelPack());
+
+            assertThat(resultado.observadas()).isEmpty();
+            VoucherNormalizado partida = resultado.vouchers().getFirst();
+            assertThat(partida.texto("lote")).contains("777");
+            assertThat(partida.texto("voucher")).contains("4521");
+            assertThat(partida.texto("autorizacion")).contains("99881");
+            assertThat(partida.valoresOriginales()).containsEntry("lote", "000777");
+            assertThat(partida.importe("valor_total")).contains(Money.de("125.50"));
+            assertThat(partida.fecha("fecha_registro")).contains(LocalDate.of(2026, 11, 24));
+            assertThat(partida.texto("marca")).contains("DINERS");
+            assertThat(partida.texto("caja_origen")).contains("CAJA-SINT-01");
+            assertThat(partida.raw()).containsKeys("importeLiquidar", "numeroLote");
+        }
+
+        @Test
+        @DisplayName("CP-013-01-1 Las partidas de perfil \"clientes generales\" no entran, y se cuentan (CP-013-02-1)")
+        void perfilExcluido() {
+            ResultadoNormalizacion resultado = leer(
+                    List.of(partida(Map.of()), partida(Map.of("perfil", "clientes generales"))), parametrosDelPack());
+
+            assertThat(resultado.vouchers()).hasSize(1);
+            assertThat(resultado.excluidos()).containsEntry("perfiles-excluidos", 1);
+            assertThat(resultado.totalExcluidos()).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("CP-012-01-1 Una partida sin un campo obligatorio queda observada con el campo que falta")
+        void campoObligatorioVacio() {
+            ResultadoNormalizacion resultado = leer(List.of(partida(Map.of("lote", ""))), parametrosDelPack());
+
+            assertThat(resultado.vouchers()).isEmpty();
+            assertThat(resultado.observadas()).singleElement().satisfies(anotacion -> {
+                assertThat(anotacion.linea()).isEqualTo(2);
+                assertThat(anotacion.motivo()).contains("lote es obligatorio");
+            });
+        }
+
+        @Test
+        @DisplayName("CP-012-03-1 Una partida de tarjeta sin perfil contable queda observada y no se usa")
+        void sinPerfil() {
+            ResultadoNormalizacion resultado = leer(List.of(partida(Map.of("perfil", ""))), parametrosDelPack());
+
+            assertThat(resultado.vouchers()).isEmpty();
+            assertThat(resultado.observadas())
+                    .singleElement()
+                    .satisfies(anotacion -> assertThat(anotacion.motivo()).contains("perfil es obligatorio"));
+        }
+
+        @Test
+        @DisplayName("CP-011-02-1 Una marca que no es canónica o un importe con 3 decimales dejan la partida observada")
+        void valoresNoAdmitidos() {
+            ResultadoNormalizacion resultado = leer(
+                    List.of(partida(Map.of("marca", "MARCA-INVENTADA")), partida(Map.of("valor_total", "125.505"))),
+                    parametrosDelPack());
+
+            assertThat(resultado.vouchers()).isEmpty();
+            assertThat(resultado.observadas())
+                    .extracting(ResultadoNormalizacion.Anotacion::motivo)
+                    .satisfiesExactly(
+                            motivo -> assertThat(motivo).contains("marca").contains("no es un valor admitido"),
+                            motivo -> assertThat(motivo).contains("valor_total"));
+        }
+
+        @Test
+        @DisplayName(
+                "AP-190 Sin el parámetro de perfiles excluidos, el filtro no se puede evaluar y la partida no entra")
+        void sinParametro() {
+            ResultadoNormalizacion resultado = leer(List.of(partida(Map.of())), Map.of());
+
+            assertThat(resultado.vouchers()).isEmpty();
+            assertThat(resultado.observadas())
+                    .singleElement()
+                    .satisfies(anotacion -> assertThat(anotacion.motivo()).contains("perfiles_excluidos"));
+        }
+
+        @Test
+        @DisplayName("CA-015-03 Un reporte con otra cabecera no se lee")
+        void otraCabecera() {
+            List<Object> cabecera = ExcelDePrueba.cabecera(reporte);
+            cabecera.set(cabecera.indexOf("importeLiquidar"), "importe");
+            List<List<Object>> filas = List.of(cabecera, partida(Map.of()));
+
+            assertThatThrownBy(() -> normalizarReporte(filas, parametrosDelPack()))
+                    .isInstanceOf(LecturaNoValida.class)
+                    .hasMessageContaining("importeLiquidar");
+        }
+
+        private ResultadoNormalizacion leer(List<List<Object>> partidas, Map<String, Valor> parametros) {
+            List<List<Object>> filas = new ArrayList<>();
+            filas.add(ExcelDePrueba.cabecera(reporte));
+            filas.addAll(partidas);
+            return normalizarReporte(filas, parametros);
+        }
+
+        private ResultadoNormalizacion normalizarReporte(List<List<Object>> filas, Map<String, Valor> parametros) {
+            HojaLeida hoja = LectorXls.leer(
+                    new ByteArrayInputStream(ExcelDePrueba.libro(filas)), reporte.archivo(), FILAS_MAXIMAS);
+            return normalizer.normalizar(new Normalizer.Entrada(
+                    reporte,
+                    ExcelDePrueba.campos(),
+                    List.of("lote", "voucher", "autorizacion"),
+                    parametros,
+                    "reporte-sintetico.xls",
+                    hoja));
+        }
+
+        private static Map<String, Valor> parametrosDelPack() {
+            return ExcelDePrueba.packs().comun().orElseThrow().parametros();
+        }
+
+        /** Una partida inventada, con estos cambios por campo canónico. */
+        private List<Object> partida(Map<String, Object> cambios) {
+            Map<String, Object> valores = new HashMap<>(Map.ofEntries(
+                    Map.entry("lote", "000777"),
+                    Map.entry("voucher", "4521"),
+                    Map.entry("asiento", "AS-SINT-1"),
+                    Map.entry("perfil", PERFIL_DE_TARJETA),
+                    Map.entry("moneda", "USD"),
+                    Map.entry("valor_total", new BigDecimal("125.50")),
+                    Map.entry("fecha_registro", "2026-11-24"),
+                    Map.entry("departamento", "DEP-SINT-01"),
+                    Map.entry("texto_transaccion", "Vale sintético"),
+                    Map.entry("autorizacion", "099881"),
+                    Map.entry("marca", "DINERS"),
+                    Map.entry("cuenta_liquidador_ruc", "RUC-SINT-01"),
+                    Map.entry("forma_pago", "TARJETA"),
+                    Map.entry("caja_origen", "CAJA-SINT-01"),
+                    Map.entry("documento", "0000000000001")));
+            valores.putAll(cambios);
+            return ExcelDePrueba.fila(reporte, valores);
+        }
     }
 }

@@ -3,7 +3,7 @@ package com.veris.conciliacion.batch.corrida;
 import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.ArchivoParaNormalizar;
-import com.veris.conciliacion.batch.aplicacion.ingesta.LecturaDeLiquidacion;
+import com.veris.conciliacion.batch.aplicacion.ingesta.LecturaDeExcel;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherService;
@@ -40,7 +40,7 @@ public class NormalizacionJob {
     Step normalizar(
             JobRepository repositorio,
             IngestaQueryService ingesta,
-            LecturaDeLiquidacion lectura,
+            LecturaDeExcel lectura,
             VoucherService vouchers,
             CatalogoQueryService catalogos,
             BankPackQueryService packs) {
@@ -58,7 +58,7 @@ public class NormalizacionJob {
                             for (ArchivoParaNormalizar archivo : ingesta.paraNormalizar(archivoId)) {
                                 PackDesplegado pack = packSellado(archivo, catalogos, packs);
                                 ResultadoNormalizacion resultado =
-                                        lectura.leer(archivo.rutaAlmacen(), archivo.nombre(), pack);
+                                        lectura.liquidacion(archivo.rutaAlmacen(), archivo.nombre(), pack);
                                 registrados += vouchers.registrarNormalizacion(archivo, resultado)
                                         .vouchers();
                                 archivos++;

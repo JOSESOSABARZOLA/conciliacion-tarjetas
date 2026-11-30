@@ -70,6 +70,9 @@ public class ArchivoIngestado {
     @Column(name = "recibido_at", insertable = false, updatable = false)
     private OffsetDateTime recibidoAt;
 
+    @Column(name = "procesado_at")
+    private OffsetDateTime procesadoAt;
+
     @Column(name = "created_by", nullable = false, updatable = false)
     private long createdBy;
 
@@ -117,7 +120,6 @@ public class ArchivoIngestado {
         this.errorDetalle = errorDetalle;
     }
 
-    /** Lo que se sabe de su contenido, en JSON, como los archivos que trae un ZIP. */
     /**
      * Lo que dejó la normalización: los vouchers útiles tras las exclusiones, base de la ecuación de control, y su
      * importe total.
@@ -127,8 +129,14 @@ public class ArchivoIngestado {
         this.totalMonto = totalMonto;
     }
 
+    /** Lo que se sabe de su contenido, en JSON, como los archivos que trae un ZIP. */
     public void anotarMetadatos(String metadatos) {
         this.metadatos = metadatos;
+    }
+
+    /** Cuándo terminó de procesarse (TRX-12). */
+    public void anotarProcesado(OffsetDateTime procesadoAt) {
+        this.procesadoAt = procesadoAt;
     }
 
     public Procedencia procedencia() {
@@ -193,6 +201,10 @@ public class ArchivoIngestado {
 
     public String getMetadatos() {
         return metadatos;
+    }
+
+    public OffsetDateTime getProcesadoAt() {
+        return procesadoAt;
     }
 
     public OffsetDateTime getRecibidoAt() {

@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 class LectorXlsTest {
 
     private static final ArchivoDelLayout CON_CABECERA =
-            new ArchivoDelLayout("xls", Optional.of(0), 2, true, List.of());
+            new ArchivoDelLayout("xls", Optional.empty(), Optional.of(0), 2, true, List.of());
     private static final int FILAS_MAXIMAS = 100;
 
     @Test
@@ -78,7 +78,7 @@ class LectorXlsTest {
     @Test
     @DisplayName("CP-015-03-2 Un layout que pide una hoja que el archivo no tiene rechaza el archivo")
     void hojaQueNoExiste() {
-        ArchivoDelLayout segunda = new ArchivoDelLayout("xls", Optional.of(1), 2, true, List.of());
+        ArchivoDelLayout segunda = new ArchivoDelLayout("xls", Optional.empty(), Optional.of(1), 2, true, List.of());
         byte[] libro = ExcelDePrueba.libro(List.of(List.of("A"), List.of(1)));
 
         assertThatThrownBy(() -> LectorXls.leer(new ByteArrayInputStream(libro), segunda, FILAS_MAXIMAS))

@@ -92,6 +92,52 @@ final class PendientesDelPack {
         if (comun != null) {
             llavesPorConfirmarEnElComun(comun, llaves, modo, hallazgos);
         }
+        provisionales(pack, modo, hallazgos);
+    }
+
+    /**
+     * V6 sobre los valores provisionales (AP-188, decisión 2): un nombre de columna o un formato provisional solo vale
+     * junto a un {@code POR_CONFIRMAR} y en borrador, para leer datos sintéticos. En producción deshabilita el pack.
+     */
+    private static void provisionales(PackLeido pack, ModoPack modo, Hallazgos hallazgos) {
+        for (Map.Entry<String, JsonNode> layout : pack.de(TipoArchivo.LAYOUT)) {
+            JsonNode columnas = layout.getValue().path("campos");
+            for (int i = 0; i < columnas.size(); i++) {
+                provisional(layout.getKey(), "/campos/" + i, "origen", columnas.get(i), modo, hallazgos);
+            }
+            provisional(
+                    layout.getKey(), "/archivo", "formato", layout.getValue().path("archivo"), modo, hallazgos);
+        }
+    }
+
+    private static void provisional(
+            String archivo, String ruta, String campo, JsonNode nodo, ModoPack modo, Hallazgos hallazgos) {
+        String provisional = Recorrido.texto(nodo.path(campo + "_provisional"));
+        if (provisional == null) {
+            return;
+        }
+        String donde = ruta + "/" + campo + "_provisional";
+        if (!ReglasDelPack.POR_CONFIRMAR.equals(Recorrido.texto(nodo.path(campo)))) {
+            hallazgos.error(
+                    "V6",
+                    archivo,
+                    donde,
+                    "Un " + campo + " provisional solo vale junto a un " + campo + " POR_CONFIRMAR");
+        } else if (modo == ModoPack.PRODUCCION) {
+            hallazgos.error(
+                    "V6",
+                    archivo,
+                    donde,
+                    "El " + campo + " provisional '" + provisional
+                            + "' es solo para datos sintéticos: el pack no puede estar en producción");
+        } else {
+            hallazgos.aviso(
+                    "V6",
+                    archivo,
+                    donde,
+                    "Se lee con el " + campo + " provisional '" + provisional
+                            + "' hasta que la fuente lo confirme (AP-188, decisión 2)");
+        }
     }
 
     private static boolean esCritico(TipoArchivo tipo, String ruta, JsonNode arbol, Set<String> llaves) {

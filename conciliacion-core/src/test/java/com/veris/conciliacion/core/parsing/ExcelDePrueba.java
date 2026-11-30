@@ -75,10 +75,18 @@ final class ExcelDePrueba {
                 .orElseThrow();
     }
 
-    /** La cabecera del layout: sus columnas en orden. */
+    /** El layout del reporte de cuentas por cobrar abiertas del pack común. */
+    static LayoutDelPack layoutDelReporte() {
+        return packs().comun().orElseThrow().layouts().stream()
+                .filter(layout -> layout.rol() == RolLayout.PARTIDAS_ABIERTAS)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    /** La cabecera del layout: las columnas que se leen, en orden, con su nombre provisional si lo tienen. */
     static List<Object> cabecera(LayoutDelPack layout) {
         return new ArrayList<>(layout.campos().stream()
-                .map(LayoutDelPack.CampoDelLayout::origen)
+                .flatMap(campo -> campo.columna().stream())
                 .toList());
     }
 
@@ -86,7 +94,9 @@ final class ExcelDePrueba {
     static List<Object> fila(LayoutDelPack layout, Map<String, Object> porDestino) {
         List<Object> fila = new ArrayList<>();
         for (LayoutDelPack.CampoDelLayout campo : layout.campos()) {
-            fila.add(porDestino.getOrDefault(campo.destino(), ""));
+            if (campo.columna().isPresent()) {
+                fila.add(porDestino.getOrDefault(campo.destino(), ""));
+            }
         }
         return fila;
     }

@@ -1,6 +1,7 @@
 package com.veris.conciliacion.core.pack;
 
 import com.veris.conciliacion.core.canonical.CamposCanonicos;
+import com.veris.conciliacion.core.expresiones.Valor;
 import com.veris.conciliacion.core.pack.LayoutDelPack.ArchivoDelLayout;
 import com.veris.conciliacion.core.pack.LayoutDelPack.CampoDelLayout;
 import com.veris.conciliacion.core.pack.LayoutDelPack.CuadrePorBloque;
@@ -38,6 +39,7 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
     private static final String CAMPOS_CANONICOS = "campos-canonicos.yaml";
     private static final String MATCHING = "matching.yaml";
     private static final String BANK = "bank.yaml";
+    private static final String COMMON = "common.yaml";
     private static final String NIVEL_EXACTO = "exacto";
     private static final int FILA_DE_DATOS_CON_CABECERA = 2;
     private static final Map<String, DayOfWeek> DIAS = Map.of(
@@ -86,6 +88,21 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
         return Optional.ofNullable(dia).map(DIAS::get);
     }
 
+    /**
+     * El valor por omisión de los parámetros del pack común ({@code parametros} de {@code common.yaml}), que usan sus
+     * layouts con {@code parametro('nombre')} hasta que sean editables (D-9; HU-054; AP-190). Vacío en un liquidador.
+     */
+    public Map<String, Valor> parametros() {
+        Map<String, Valor> parametros = new TreeMap<>();
+        archivos()
+                .path(COMMON)
+                .path("parametros")
+                .properties()
+                .forEach(parametro -> parametros.put(
+                        parametro.getKey(), valor(parametro.getValue().path("valor"))));
+        return Map.copyOf(parametros);
+    }
+
     /** Las marcas del liquidador ({@code banco.marcas}). */
     public List<String> marcas() {
         List<String> marcas = new ArrayList<>();
@@ -128,6 +145,7 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
             }
             lista.add(new CampoDelLayout(
                     campo.path("origen").asString(""),
+                    texto(campo.path("origen_provisional")),
                     Recorrido.texto(campo.path("destino")),
                     Recorrido.texto(campo.path("tipo")),
                     texto(campo.path("formato_origen")),
@@ -150,6 +168,7 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
         int filaPorOmision = tieneCabecera ? FILA_DE_DATOS_CON_CABECERA : 1;
         return new ArchivoDelLayout(
                 archivo.path("formato").asString(""),
+                texto(archivo.path("formato_provisional")),
                 hoja.isInt() ? Optional.of(hoja.intValue()) : Optional.empty(),
                 fila.isInt() ? fila.intValue() : filaPorOmision,
                 tieneCabecera,
@@ -189,6 +208,19 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
                 Recorrido.texto(cuadre.path("tipo_detalle")),
                 Recorrido.texto(cuadre.path("tipo_total")),
                 importes));
+    }
+
+    /** Un valor de parámetro ya validado por el esquema: texto, verdadero o falso, o una lista de textos. */
+    private static Valor valor(JsonNode nodo) {
+        if (nodo.isBoolean()) {
+            return Valor.booleano(nodo.booleanValue());
+        }
+        if (nodo.isArray()) {
+            List<Valor> elementos = new ArrayList<>();
+            nodo.forEach(elemento -> elementos.add(Valor.texto(elemento.stringValue())));
+            return Valor.lista(elementos);
+        }
+        return Valor.texto(nodo.stringValue());
     }
 
     private static Optional<String> texto(JsonNode nodo) {

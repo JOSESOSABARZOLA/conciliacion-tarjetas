@@ -1,0 +1,140 @@
+package com.veris.conciliacion.batch.persistencia.ingesta;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/**
+ * {@code partidas_abiertas_erp}, con JDBC y por lotes (DEC-031; BACKEND_COMPONENT_DESIGN §5): inserta la carga del
+ * reporte de BC y cambia qué carga es la vigente. Lo usa solo el servicio de ingesta, su dueño (R-06).
+ */
+@Repository
+public class PartidaAbiertaErpRepository {
+
+    /**
+     * La columna del modelo de cada campo canónico del reporte (DATA_DICTIONARY_REVIEW §6). La fecha de vencimiento es
+     * la misma fecha de registro: el reporte trae una sola (VERIS: acta §2). {@code medio_pago} sigue
+     * {@code POR_CONFIRMAR} y no se calcula.
+     */
+    public static final Map<String, String> COLUMNAS = Map.ofEntries(
+            Map.entry("lote", "lote"),
+            Map.entry("voucher", "voucher"),
+            Map.entry("autorizacion", "autorizacion"),
+            Map.entry("asiento", "asiento_erp"),
+            Map.entry("perfil", "perfil_contable"),
+            Map.entry("moneda", "moneda"),
+            Map.entry("valor_total", "valor"),
+            Map.entry("fecha_registro", "fecha"),
+            Map.entry("departamento", "departamento"),
+            Map.entry("texto_transaccion", "texto_transaccion"),
+            Map.entry("marca", "marca"),
+            Map.entry("cuenta_liquidador_ruc", "cuenta_ruc_liquidador"),
+            Map.entry("forma_pago", "forma_pago"),
+            Map.entry("caja_origen", "aprobado_caja"),
+            Map.entry("documento", "documento_factura"));
+
+    /**
+     * Una partida lista para insertar.
+     *
+     * @param columnas los valores por columna del modelo ({@link #COLUMNAS})
+     * @param identidadUnica si su identidad no se repite en la carga: solo esas entran en el cruce (DEC-006 p. 2)
+     */
+    public record PartidaNueva(
+            long archivoId,
+            int nroLinea,
+            Map<String, Object> columnas,
+            String identidadHash,
+            String identidadRegla,
+            boolean identidadUnica,
+            String raw,
+            String valoresOriginales) {}
+
+    /** Lo que quedó de una carga en la base. */
+    public record ResumenDeCarga(int partidas, int noUnicas, BigDecimal monto) {}
+
+    private static final String INSERTAR = """
+            INSERT INTO partidas_abiertas_erp (
+                archivo_id, nro_linea, lote, autorizacion, voucher, fecha, valor, asiento_erp, perfil_contable, moneda,
+                fecha_vencimiento, departamento, texto_transaccion, marca, cuenta_ruc_liquidador, forma_pago,
+                aprobado_caja, documento_factura, valores_originales, identidad_hash, identidad_regla, identidad_unica,
+                vigente, raw)
+            VALUES (
+                :archivo_id, :nro_linea, :lote, :autorizacion, :voucher, :fecha, :valor, :asiento_erp, :perfil_contable,
+                :moneda, :fecha, :departamento, :texto_transaccion, :marca, :cuenta_ruc_liquidador, :forma_pago,
+                :aprobado_caja, :documento_factura, CAST(:valores_originales AS jsonb), :identidad_hash,
+                :identidad_regla, :identidad_unica, false, CAST(:raw AS jsonb))
+            ON CONFLICT (archivo_id, nro_linea) DO NOTHING
+            """;
+
+    private final NamedParameterJdbcTemplate plantilla;
+    private final JdbcClient jdbc;
+
+    public PartidaAbiertaErpRepository(NamedParameterJdbcTemplate plantilla, JdbcClient jdbc) {
+        this.plantilla = plantilla;
+        this.jdbc = jdbc;
+    }
+
+    /**
+     * Inserta un bloque de partidas, todavía no vigentes (TRX-12). Una línea ya insertada no se duplica
+     * ({@code ux_pax_linea}): reintentar la carga no cambia lo que ya entró.
+     *
+     * @return cuántas se insertaron
+     */
+    public int insertar(List<PartidaNueva> partidas) {
+        SqlParameterSource[] lote =
+                partidas.stream().map(PartidaAbiertaErpRepository::parametros).toArray(SqlParameterSource[]::new);
+        int insertadas = 0;
+        for (int filas : plantilla.batchUpdate(INSERTAR, lote)) {
+            insertadas += Math.max(filas, 0);
+        }
+        return insertadas;
+    }
+
+    /**
+     * Esta carga pasa a ser la vigente y las demás dejan de serlo, en la transacción que la cierra (TRX-12).
+     *
+     * @return cuántas partidas de otras cargas se retiraron
+     */
+    public int hacerVigente(long archivoId) {
+        int retiradas = jdbc.sql(
+                        "UPDATE partidas_abiertas_erp SET vigente = false WHERE vigente AND archivo_id <> :archivo")
+                .param("archivo", archivoId)
+                .update();
+        jdbc.sql("UPDATE partidas_abiertas_erp SET vigente = true WHERE archivo_id = :archivo AND NOT vigente")
+                .param("archivo", archivoId)
+                .update();
+        return retiradas;
+    }
+
+    public ResumenDeCarga resumen(long archivoId) {
+        return jdbc.sql("""
+                        SELECT count(*) AS partidas, count(*) FILTER (WHERE NOT identidad_unica) AS no_unicas,
+                               coalesce(sum(valor), 0) AS monto
+                        FROM partidas_abiertas_erp WHERE archivo_id = :archivo
+                        """)
+                .param("archivo", archivoId)
+                .query((fila, n) -> new ResumenDeCarga(
+                        fila.getInt("partidas"), fila.getInt("no_unicas"), fila.getBigDecimal("monto")))
+                .single();
+    }
+
+    private static SqlParameterSource parametros(PartidaNueva partida) {
+        Map<String, Object> valores = new TreeMap<>();
+        COLUMNAS.values()
+                .forEach(columna -> valores.put(columna, partida.columnas().get(columna)));
+        valores.put("archivo_id", partida.archivoId());
+        valores.put("nro_linea", partida.nroLinea());
+        valores.put("identidad_hash", partida.identidadHash());
+        valores.put("identidad_regla", partida.identidadRegla());
+        valores.put("identidad_unica", partida.identidadUnica());
+        valores.put("raw", partida.raw());
+        valores.put("valores_originales", partida.valoresOriginales());
+        return new MapSqlParameterSource(valores);
+    }
+}

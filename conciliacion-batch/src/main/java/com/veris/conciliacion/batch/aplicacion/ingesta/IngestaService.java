@@ -10,7 +10,11 @@ import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestado;
 import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestado.Copia;
 import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestado.Procedencia;
 import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestadoRepository;
+import com.veris.conciliacion.batch.persistencia.ingesta.PartidaAbiertaErpRepository;
+import com.veris.conciliacion.batch.persistencia.ingesta.PartidaAbiertaErpRepository.PartidaNueva;
+import com.veris.conciliacion.batch.persistencia.ingesta.PartidaAbiertaErpRepository.ResumenDeCarga;
 import com.veris.conciliacion.core.calendar.SemanaDeCorte;
+import com.veris.conciliacion.core.canonical.IdentidadDePartida;
 import com.veris.conciliacion.core.pack.LayoutDelPack;
 import com.veris.conciliacion.core.pack.RolLayout;
 import com.veris.conciliacion.core.parsing.LecturaNoValida;
@@ -19,30 +23,36 @@ import com.veris.conciliacion.core.puertos.AlmacenArchivos;
 import com.veris.conciliacion.core.puertos.AlmacenArchivos.AlmacenNoDisponible;
 import com.veris.conciliacion.core.puertos.AlmacenArchivos.ArchivoAlmacenado;
 import com.veris.conciliacion.core.puertos.AlmacenArchivos.ArchivoDemasiadoGrande;
+import com.veris.conciliacion.core.puertos.Reloj;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
  * La ingesta de archivos (CMP-ING; BACKEND_COMPONENT_DESIGN §3.1): recibir (TRX-01) y validar (TRX-02), en dos
- * transacciones. Todo archivo es no confiable (DEC-014): su copia se guarda antes de nada, su formato se comprueba por
- * el contenido y su nombre es solo un dato.
+ * transacciones, y cargar el reporte de BC (TRX-12). Todo archivo es no confiable (DEC-014): su copia se guarda antes
+ * de nada, su formato se comprueba por el contenido y su nombre es solo un dato.
  */
 @Service
 public class IngestaService {
@@ -56,6 +66,10 @@ public class IngestaService {
     private static final String FECHA_DEL_VALE = "fecha_vale";
 
     private static final String NORMALIZACION = "normalizacion";
+    private static final String CARGA = "carga";
+    private static final String REGISTROS = "registros";
+    /** Partidas del reporte de BC por transacción: provisional hasta medirlo (TSK-020; BDT-19; AP-190). */
+    private static final int PARTIDAS_POR_BLOQUE = 1_000;
 
     private final AlmacenArchivos almacen;
     private final ArchivoIngestadoRepository archivos;
@@ -63,8 +77,22 @@ public class IngestaService {
     private final BankPackQueryService packs;
     private final AuditoriaService auditoria;
     private final PropiedadesEntrada limites;
-    private final LecturaDeLiquidacion lectura;
+    private final LecturaDeExcel lectura;
     private final CorteService cortes;
+    private final PartidaAbiertaErpRepository partidasErp;
+    private final Reloj reloj;
+    private final TransactionTemplate transaccion;
+    /** Una carga del reporte a la vez (TRX-12): basta en memoria porque hay una sola instancia (DEC-024). */
+    private final ReentrantLock cargaDelReporte = new ReentrantLock();
+
+    /** Otra carga del reporte de BC está en curso: esta no empieza (TRX-12). */
+    public static final class CargaEnCurso extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        CargaEnCurso() {
+            super("Hay otra carga del reporte de BC en curso: espere a que termine y vuelva a intentarlo");
+        }
+    }
 
     public IngestaService(
             AlmacenArchivos almacen,
@@ -73,8 +101,11 @@ public class IngestaService {
             BankPackQueryService packs,
             AuditoriaService auditoria,
             PropiedadesEntrada limites,
-            LecturaDeLiquidacion lectura,
-            CorteService cortes) {
+            LecturaDeExcel lectura,
+            CorteService cortes,
+            PartidaAbiertaErpRepository partidasErp,
+            Reloj reloj,
+            PlatformTransactionManager transacciones) {
         this.almacen = almacen;
         this.archivos = archivos;
         this.catalogos = catalogos;
@@ -83,6 +114,9 @@ public class IngestaService {
         this.limites = limites;
         this.lectura = lectura;
         this.cortes = cortes;
+        this.partidasErp = partidasErp;
+        this.reloj = reloj;
+        this.transaccion = new TransactionTemplate(transacciones);
     }
 
     /**
@@ -231,19 +265,24 @@ public class IngestaService {
         return archivo;
     }
 
-    /**
-     * Un Excel: si es una liquidación, se lee con el layout de su pack. Se rechaza si no se puede leer con él
-     * (CA-015-03) o si un bloque no cuadra (AP-188 b); si no, se le asegura el corte de la semana de su vale más
-     * reciente (AP-188). Las filas apartadas u observadas quedan en {@code metadatos}, con línea y motivo y sin su
-     * contenido (BDD-39; AP-189).
-     */
+    /** Un Excel: la liquidación y el reporte de BC se leen con su layout; los demás insumos, todavía no. */
     private EstadoArchivo validarExcel(ArchivoIngestado archivo, PackDesplegado pack) {
-        if (TipoInsumo.valueOf(archivo.getTipo()) != TipoInsumo.LIQUIDACION) {
-            return aceptar(archivo, pack, Map.of());
-        }
+        return switch (TipoInsumo.valueOf(archivo.getTipo())) {
+            case LIQUIDACION -> validarLiquidacion(archivo, pack);
+            case PARTIDAS_ABIERTAS_ERP -> validarReporteErp(archivo, pack);
+            default -> aceptar(archivo, pack, Map.of());
+        };
+    }
+
+    /**
+     * Una liquidación se lee con el layout de su pack. Se rechaza si no se puede leer con él (CA-015-03) o si un bloque
+     * no cuadra (AP-188 b); si no, se le asegura el corte de la semana de su vale más reciente (AP-188). Las filas
+     * apartadas u observadas quedan en {@code metadatos}, con línea y motivo y sin su contenido (BDD-39; AP-189).
+     */
+    private EstadoArchivo validarLiquidacion(ArchivoIngestado archivo, PackDesplegado pack) {
         ResultadoNormalizacion resultado;
         try {
-            resultado = lectura.leer(archivo.getRutaAlmacen(), archivo.getNombreOriginal(), pack);
+            resultado = lectura.liquidacion(archivo.getRutaAlmacen(), archivo.getNombreOriginal(), pack);
         } catch (LecturaNoValida e) {
             return rechazar(archivo, e.getMessage());
         }
@@ -281,9 +320,18 @@ public class IngestaService {
                 .putObject("corte")
                 .put("desde", semana.desde().toString())
                 .put("hasta", semana.hasta().toString());
-        ObjectNode registros = metadatos.putObject("registros");
+        anotarRegistros(metadatos, resultado, "vouchers");
+        return metadatos;
+    }
+
+    /**
+     * Cuántos registros se leyeron y qué fue de ellos: los útiles (vouchers o partidas), los excluidos por filtro, y los
+     * apartados y observados con línea y motivo, sin su contenido (BDD-39).
+     */
+    private static void anotarRegistros(ObjectNode metadatos, ResultadoNormalizacion resultado, String utiles) {
+        ObjectNode registros = metadatos.putObject(REGISTROS);
         registros.put("leidos", resultado.registrosLeidos());
-        registros.put("vouchers", resultado.vouchers().size());
+        registros.put(utiles, resultado.vouchers().size());
         ObjectNode excluidos = registros.putObject("excluidos");
         resultado.excluidos().forEach(excluidos::put);
         ArrayNode apartados = registros.putArray("apartados");
@@ -294,7 +342,140 @@ public class IngestaService {
         resultado
                 .observadas()
                 .forEach(o -> observadas.addObject().put("linea", o.linea()).put("motivo", o.motivo()));
-        return metadatos;
+    }
+
+    /**
+     * El reporte de BC se lee con el layout del pack común (AP-190). Se rechaza si no se puede leer con él o si no trae
+     * ninguna partida que se pueda cargar, porque retiraría la carga vigente sin sustituirla. Las excluidas por perfil
+     * (CA-013-02) y las observadas, con línea y campo (CA-011-02, CA-012-01, CA-012-03), quedan en {@code metadatos}.
+     */
+    private EstadoArchivo validarReporteErp(ArchivoIngestado archivo, PackDesplegado comun) {
+        ResultadoNormalizacion resultado;
+        try {
+            resultado = lectura.reporteErp(archivo.getRutaAlmacen(), archivo.getNombreOriginal(), comun);
+        } catch (LecturaNoValida e) {
+            return rechazar(archivo, e.getMessage());
+        }
+        if (resultado.vouchers().isEmpty()) {
+            return rechazar(
+                    archivo,
+                    "El reporte no trae ninguna partida que se pueda cargar: " + resultado.totalExcluidos()
+                            + " excluidas y " + resultado.observadas().size() + " observadas, en sus metadatos");
+        }
+        ObjectNode metadatos = JSON.createObjectNode();
+        anotarRegistros(metadatos, resultado, "partidas");
+        archivo.anotarMetadatos(metadatos.toString());
+        return aceptar(archivo, comun, Map.of());
+    }
+
+    /**
+     * TRX-12 (FLN-04; AP-190): carga las partidas de un reporte de BC validado en {@code partidas_abiertas_erp}. Las
+     * inserta por bloques, cada uno en su transacción y todavía no vigentes, con su identidad de negocio (DEC-006 §3);
+     * al terminar, en una transacción, la carga pasa a vigente, las anteriores dejan de serlo y el archivo queda
+     * {@code PROCESADO}. Si algo falla, el archivo queda {@code ERROR_PROCESO} y la carga puede reintentarse: lo ya
+     * insertado no se duplica.
+     *
+     * @return {@code PROCESADO} o {@code ERROR_PROCESO}
+     * @throws com.veris.conciliacion.core.comun.TransicionInvalida si el archivo no está {@code VALIDADO} ni
+     *     {@code ERROR_PROCESO}
+     * @throws CargaEnCurso si otra carga del reporte no ha terminado
+     */
+    @Transactional(propagation = Propagation.NEVER)
+    public EstadoArchivo cargarReporteErp(long archivoId) {
+        if (!cargaDelReporte.tryLock()) {
+            throw new CargaEnCurso();
+        }
+        try {
+            ReporteEnCarga reporte = Objects.requireNonNull(transaccion.execute(estado -> empezarCarga(archivoId)));
+            try {
+                return cargar(reporte);
+            } catch (RuntimeException e) {
+                LOG.error(
+                        "ALERTA: falló la carga del reporte de BC {}; queda ERROR_PROCESO y puede reintentarse",
+                        archivoId,
+                        e);
+                transaccion.executeWithoutResult(estado -> fallarCarga(archivoId, e));
+                return EstadoArchivo.ERROR_PROCESO;
+            }
+        } finally {
+            cargaDelReporte.unlock();
+        }
+    }
+
+    /** Lo que la carga necesita del archivo, leído en la transacción que la empieza. */
+    private record ReporteEnCarga(long archivoId, String ruta, String nombre, Long bankPackId) {}
+
+    private ReporteEnCarga empezarCarga(long archivoId) {
+        ArchivoIngestado archivo = archivos.findById(archivoId)
+                .orElseThrow(() -> new IllegalArgumentException("No existe el archivo " + archivoId));
+        if (TipoInsumo.valueOf(archivo.getTipo()) != TipoInsumo.PARTIDAS_ABIERTAS_ERP) {
+            throw new IllegalArgumentException("El archivo " + archivoId + " no es un reporte de BC");
+        }
+        archivo.cambiarEstado(EstadoArchivo.valueOf(archivo.getEstado())
+                .pasarA(EstadoArchivo.PROCESANDO)
+                .name());
+        return new ReporteEnCarga(
+                archivo.getId(), archivo.getRutaAlmacen(), archivo.getNombreOriginal(), archivo.getBankPackId());
+    }
+
+    private EstadoArchivo cargar(ReporteEnCarga reporte) {
+        PackDesplegado comun = packs.comun()
+                .filter(desplegado -> Objects.equals(desplegado.bankPackId(), reporte.bankPackId()))
+                .orElseThrow(() -> new IllegalStateException("El reporte " + reporte.archivoId()
+                        + " se validó con el pack común " + reporte.bankPackId()
+                        + ", que no es el desplegado: se carga solo con el pack con que se validó"));
+        ResultadoNormalizacion resultado = lectura.reporteErp(reporte.ruta(), reporte.nombre(), comun);
+        List<PartidaNueva> partidas = PartidasDelReporte.de(reporte.archivoId(), resultado);
+        for (int desde = 0; desde < partidas.size(); desde += PARTIDAS_POR_BLOQUE) {
+            List<PartidaNueva> bloque = partidas.subList(desde, Math.min(desde + PARTIDAS_POR_BLOQUE, partidas.size()));
+            transaccion.executeWithoutResult(estado -> partidasErp.insertar(bloque));
+        }
+        return Objects.requireNonNull(transaccion.execute(estado -> cerrarCarga(reporte.archivoId(), resultado)));
+    }
+
+    private EstadoArchivo cerrarCarga(long archivoId, ResultadoNormalizacion resultado) {
+        ArchivoIngestado archivo = archivos.findById(archivoId).orElseThrow();
+        int retiradas = partidasErp.hacerVigente(archivoId);
+        ResumenDeCarga resumen = partidasErp.resumen(archivoId);
+        archivo.anotarNormalizacion(resumen.partidas(), resumen.monto());
+        ObjectNode metadatos = archivo.getMetadatos() == null
+                ? JSON.createObjectNode()
+                : (ObjectNode) JSON.readTree(archivo.getMetadatos());
+        metadatos
+                .putObject(CARGA)
+                .put("partidas", resumen.partidas())
+                .put("no_unicas", resumen.noUnicas())
+                .put("retiradas", retiradas)
+                .put("identidad_regla", IdentidadDePartida.REGLA);
+        archivo.anotarMetadatos(metadatos.toString());
+        archivo.cambiarEstado(
+                EstadoArchivo.PROCESANDO.pasarA(EstadoArchivo.PROCESADO).name());
+        archivo.anotarProcesado(reloj.ahora().atOffset(ZoneOffset.UTC));
+        if (resumen.noUnicas() > 0) {
+            LOG.warn(
+                    "El reporte de BC {} tiene {} partidas con la identidad repetida: no entran en el cruce (DEC-006)",
+                    archivoId,
+                    resumen.noUnicas());
+        }
+        auditar(
+                archivo,
+                "REPORTE_ERP_CARGADO",
+                Map.of(
+                        "partidas", Integer.toString(resumen.partidas()),
+                        "no_unicas", Integer.toString(resumen.noUnicas()),
+                        "excluidas", Integer.toString(resultado.totalExcluidos()),
+                        "observadas", Integer.toString(resultado.observadas().size()),
+                        "retiradas", Integer.toString(retiradas)));
+        return EstadoArchivo.PROCESADO;
+    }
+
+    private void fallarCarga(long archivoId, RuntimeException causa) {
+        ArchivoIngestado archivo = archivos.findById(archivoId).orElseThrow();
+        archivo.anotarError(
+                "La carga del reporte de BC falló (" + causa.getClass().getSimpleName()
+                        + "): puede reintentarse; el detalle está en el registro de la aplicación");
+        archivo.cambiarEstado(
+                EstadoArchivo.PROCESANDO.pasarA(EstadoArchivo.ERROR_PROCESO).name());
     }
 
     /**

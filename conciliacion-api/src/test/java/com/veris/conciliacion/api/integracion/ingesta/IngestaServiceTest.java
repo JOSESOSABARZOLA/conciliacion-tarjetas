@@ -16,6 +16,8 @@ import com.veris.conciliacion.batch.aplicacion.ingesta.ResultadoRecepcion;
 import com.veris.conciliacion.batch.aplicacion.ingesta.TipoInsumo;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
+import com.veris.conciliacion.core.canonical.IdentidadDePartida;
+import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.comun.TransicionInvalida;
 import com.veris.conciliacion.core.puertos.AlmacenArchivos;
 import java.io.ByteArrayInputStream;
@@ -32,8 +34,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.Row;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -96,6 +101,7 @@ class IngestaServiceTest {
     @AfterEach
     void almacenDisponible() {
         almacenQuePuedeFallar.fallar.set(false);
+        almacenQuePuedeFallar.fallarAlAbrir.set(false);
     }
 
     @Test
@@ -359,7 +365,7 @@ class IngestaServiceTest {
     @Test
     @DisplayName("DEC-058 p. 4 El reporte de BC se valida con el pack común, sin banco")
     void reporteDeBcConPackComun() {
-        long id = recibido(manual("reporte-bc.xls", ArchivosSinteticos.excel(), TipoInsumo.PARTIDAS_ABIERTAS_ERP));
+        long id = recibido(reporteBc(ArchivosSinteticos.reporteBc()));
 
         assertThat(ingesta.validar(id)).isEqualTo(EstadoArchivo.VALIDADO);
         assertThat(fila(id).get("banco_id")).isNull();
@@ -479,6 +485,10 @@ class IngestaServiceTest {
                 new ByteArrayInputStream(contenido));
     }
 
+    private EntradaArchivo reporteBc(byte[] contenido) {
+        return manual("reporte-bc-sintetico.xls", contenido, TipoInsumo.PARTIDAS_ABIERTAS_ERP);
+    }
+
     /** Un analista sintético, con un correo de un dominio reservado que no existe. */
     private long analista() {
         jdbc.update("INSERT INTO usuarios (email, nombre, rol) VALUES ('analista@prueba.invalid', 'Analista de prueba',"
@@ -517,11 +527,247 @@ class IngestaServiceTest {
         }
     }
 
+    /**
+     * La carga del reporte de BC (HU-011 a HU-013; FLN-04; TRX-12; AP-190) con el reporte sintético del generador: 20
+     * partidas, de las que una es de "clientes generales" y otra de otro banco (TSK-040).
+     */
+    @Nested
+    @DisplayName("Carga del reporte de BC (HU-011, HU-012, HU-013)")
+    class CargaDelReporteDeBc {
+
+        /** Las partidas del reporte sintético que se cargan: las 20 menos la de "clientes generales". */
+        private static final int PARTIDAS_CARGADAS = 19;
+
+        private long validado(byte[] contenido) {
+            long id = recibido(reporteBc(contenido));
+            assertThat(ingesta.validar(id)).isEqualTo(EstadoArchivo.VALIDADO);
+            return id;
+        }
+
+        private int partidas(long archivoId, String condicion) {
+            return jdbc.queryForObject(
+                    "SELECT count(*) FROM partidas_abiertas_erp WHERE archivo_id = ? AND " + condicion,
+                    Integer.class,
+                    archivoId);
+        }
+
+        private String metadato(long archivoId, String ruta) {
+            return jdbc.queryForObject(
+                    "SELECT metadatos #>> CAST(? AS text[]) FROM archivos_ingestados WHERE id = ?",
+                    String.class,
+                    "{" + ruta + "}",
+                    archivoId);
+        }
+
+        @Test
+        @DisplayName("CP-011-01-2 Las partidas de todos los bancos quedan cargadas y vigentes, y el archivo PROCESADO")
+        void cargaVigente() {
+            long id = validado(ArchivosSinteticos.reporteBc());
+
+            assertThat(ingesta.cargarReporteErp(id)).isEqualTo(EstadoArchivo.PROCESADO);
+
+            Map<String, Object> archivo = fila(id);
+            assertThat(archivo.get("estado")).isEqualTo("PROCESADO");
+            assertThat(archivo.get("total_registros")).isEqualTo(PARTIDAS_CARGADAS);
+            assertThat(archivo.get("procesado_at")).isNotNull();
+            assertThat(partidas(id, "vigente AND banco_id IS NULL")).isEqualTo(PARTIDAS_CARGADAS);
+            assertThat(jdbc.queryForObject(
+                            "SELECT sum(valor) = (SELECT total_monto FROM archivos_ingestados WHERE id = ?)"
+                                    + " FROM partidas_abiertas_erp WHERE archivo_id = ?",
+                            Boolean.class,
+                            id,
+                            id))
+                    .isTrue();
+            assertThat(jdbc.queryForList(
+                            "SELECT DISTINCT marca FROM partidas_abiertas_erp WHERE archivo_id = ?", String.class, id))
+                    .as("también la del otro banco: el cruce es contra todos (RB-17)")
+                    .contains("PACIFICARD", "DINERS", "VISA");
+            assertThat(auditorias("REPORTE_ERP_CARGADO", id)).isOne();
+        }
+
+        @Test
+        @DisplayName(
+                "CP-013-01-2 Ninguna partida de \"clientes generales\" se carga, y se informa cuántas (CP-013-02-2)")
+        void perfilExcluido() {
+            long id = validado(ArchivosSinteticos.reporteBc());
+
+            ingesta.cargarReporteErp(id);
+
+            assertThat(partidas(id, "perfil_contable = 'clientes generales'")).isZero();
+            assertThat(metadato(id, "registros,excluidos,perfiles-excluidos")).isEqualTo("1");
+            assertThat(jdbc.queryForObject(
+                            "SELECT contexto->>'excluidas' FROM auditoria WHERE accion = 'REPORTE_ERP_CARGADO'"
+                                    + " AND registro_id = ?",
+                            String.class,
+                            id))
+                    .isEqualTo("1");
+        }
+
+        @Test
+        @DisplayName(
+                "DEC-006 §3 Cada partida lleva su identidad PROVISIONAL-1, con las llaves sin ceros a la izquierda")
+        void identidadYLlaves() {
+            long id = validado(ArchivosSinteticos.reporteBc());
+
+            ingesta.cargarReporteErp(id);
+
+            Map<String, Object> conCeros = jdbc.queryForMap(
+                    "SELECT voucher, lote, valores_originales->>'voucher' AS voucher_original,"
+                            + " valores_originales->>'lote' AS lote_original FROM partidas_abiertas_erp"
+                            + " WHERE archivo_id = ? AND valores_originales->>'voucher' LIKE '00%'",
+                    id);
+            assertThat(conCeros.get("voucher_original")).isEqualTo("00" + conCeros.get("voucher"));
+            assertThat(conCeros.get("lote_original")).isEqualTo("00" + conCeros.get("lote"));
+            jdbc.query(
+                    "SELECT lote, voucher, autorizacion, asiento_erp, valor, identidad_hash, identidad_regla"
+                            + " FROM partidas_abiertas_erp WHERE archivo_id = ?",
+                    fila -> {
+                        assertThat(fila.getString("identidad_regla")).isEqualTo(IdentidadDePartida.REGLA);
+                        assertThat(fila.getString("identidad_hash"))
+                                .isEqualTo(IdentidadDePartida.huella(
+                                        fila.getString("lote"),
+                                        fila.getString("voucher"),
+                                        fila.getString("autorizacion"),
+                                        fila.getString("asiento_erp"),
+                                        Money.exacto(fila.getBigDecimal("valor"))));
+                    },
+                    id);
+            assertThat(partidas(id, "identidad_unica")).isEqualTo(PARTIDAS_CARGADAS);
+        }
+
+        @Test
+        @DisplayName("CP-012-01-2 Una partida sin un campo obligatorio no se carga y queda con su línea y el campo")
+        void partidasObservadas() {
+            long id = validado(ArchivosSinteticos.reporteBc(hoja -> {
+                hoja.getRow(1)
+                        .getCell(ArchivosSinteticos.columna(hoja, "numeroLote"))
+                        .setBlank();
+                hoja.getRow(2)
+                        .getCell(ArchivosSinteticos.columna(hoja, "perfilAsientoContable"))
+                        .setBlank();
+                hoja.getRow(3)
+                        .getCell(ArchivosSinteticos.columna(hoja, "marca"))
+                        .setCellValue("MARCA-INVENTADA");
+            }));
+
+            assertThat(ingesta.cargarReporteErp(id)).isEqualTo(EstadoArchivo.PROCESADO);
+
+            assertThat(partidas(id, "true")).isEqualTo(PARTIDAS_CARGADAS - 3);
+            assertThat(jdbc.queryForList(
+                            "SELECT (o->>'linea') || ': ' || (o->>'motivo') FROM archivos_ingestados a,"
+                                    + " jsonb_array_elements(a.metadatos->'registros'->'observadas') o WHERE a.id = ?",
+                            String.class,
+                            id))
+                    .satisfiesExactly(
+                            linea -> assertThat(linea).startsWith("2: ").contains("lote es obligatorio"),
+                            linea -> assertThat(linea).startsWith("3: ").contains("perfil es obligatorio"),
+                            linea -> assertThat(linea).startsWith("4: ").contains("marca"));
+        }
+
+        @Test
+        @DisplayName("DEC-006 p. 2 Si una identidad se repite en la carga, ninguna de esas partidas entra en el cruce")
+        void identidadRepetida() {
+            long id = validado(ArchivosSinteticos.reporteBc(hoja -> {
+                Row copia = hoja.createRow(hoja.getLastRowNum() + 1);
+                hoja.getRow(1).forEach(celda -> {
+                    if (celda.getCellType() == CellType.NUMERIC) {
+                        copia.createCell(celda.getColumnIndex()).setCellValue(celda.getNumericCellValue());
+                    } else {
+                        copia.createCell(celda.getColumnIndex()).setCellValue(celda.getStringCellValue());
+                    }
+                });
+            }));
+
+            ingesta.cargarReporteErp(id);
+
+            assertThat(partidas(id, "NOT identidad_unica")).isEqualTo(2);
+            assertThat(metadato(id, "carga,no_unicas")).isEqualTo("2");
+        }
+
+        @Test
+        @DisplayName("CA-011-01 Una carga nueva retira la anterior: solo hay una carga vigente")
+        void cargaNuevaRetiraLaAnterior() {
+            long anterior = validado(ArchivosSinteticos.reporteBc());
+            ingesta.cargarReporteErp(anterior);
+            long nueva = validado(ArchivosSinteticos.reporteBc());
+
+            ingesta.cargarReporteErp(nueva);
+
+            assertThat(partidas(anterior, "vigente")).isZero();
+            assertThat(partidas(nueva, "vigente")).isEqualTo(PARTIDAS_CARGADAS);
+            assertThat(jdbc.queryForObject(
+                            "SELECT count(DISTINCT archivo_id) FROM partidas_abiertas_erp WHERE vigente",
+                            Integer.class))
+                    .isOne();
+            assertThat(Integer.parseInt(metadato(nueva, "carga,retiradas"))).isGreaterThanOrEqualTo(PARTIDAS_CARGADAS);
+        }
+
+        @Test
+        @DisplayName("TRX-12 Si la carga falla, el archivo queda ERROR_PROCESO y se puede reintentar sin duplicar")
+        void reintento() {
+            long id = validado(ArchivosSinteticos.reporteBc());
+            almacenQuePuedeFallar.fallarAlAbrir.set(true);
+
+            assertThat(ingesta.cargarReporteErp(id)).isEqualTo(EstadoArchivo.ERROR_PROCESO);
+
+            assertThat(fila(id).get("estado")).isEqualTo("ERROR_PROCESO");
+            assertThat((String) fila(id).get("error_detalle")).contains("puede reintentarse");
+            assertThat(partidas(id, "true")).isZero();
+            almacenQuePuedeFallar.fallarAlAbrir.set(false);
+
+            assertThat(ingesta.cargarReporteErp(id)).isEqualTo(EstadoArchivo.PROCESADO);
+
+            assertThat(partidas(id, "vigente")).isEqualTo(PARTIDAS_CARGADAS);
+            assertThatThrownBy(() -> ingesta.cargarReporteErp(id))
+                    .as("una carga ya PROCESADO no se vuelve a cargar")
+                    .isInstanceOf(TransicionInvalida.class);
+        }
+
+        @Test
+        @DisplayName("EST-01 Solo se carga un reporte de BC VALIDADO o con ERROR_PROCESO")
+        void soloReportesValidados() {
+            long recibido = recibido(reporteBc(ArchivosSinteticos.reporteBc()));
+            assertThatThrownBy(() -> ingesta.cargarReporteErp(recibido)).isInstanceOf(TransicionInvalida.class);
+
+            long liquidacion = recibido(liquidacion("liquidacion-sintetica.xls", ArchivosSinteticos.liquidacion()));
+            assertThat(ingesta.validar(liquidacion)).isEqualTo(EstadoArchivo.VALIDADO);
+            assertThatThrownBy(() -> ingesta.cargarReporteErp(liquidacion))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("no es un reporte de BC");
+        }
+
+        @Test
+        @DisplayName("CA-015-03 Un reporte con otra cabecera se rechaza al validar, con su motivo")
+        void otraCabecera() {
+            long id = recibido(reporteBc(ArchivosSinteticos.reporteBc(hoja -> hoja.getRow(0)
+                    .getCell(ArchivosSinteticos.columna(hoja, "importeLiquidar"))
+                    .setCellValue("importe"))));
+
+            assertThat(ingesta.validar(id)).isEqualTo(EstadoArchivo.RECHAZADO);
+            assertThat((String) fila(id).get("error_detalle")).contains("importeLiquidar");
+        }
+
+        @Test
+        @DisplayName("AP-190 Un reporte sin ninguna partida que cargar se rechaza: no retira la carga vigente")
+        void sinPartidas() {
+            long id = recibido(reporteBc(ArchivosSinteticos.reporteBc(hoja -> {
+                int perfil = ArchivosSinteticos.columna(hoja, "perfilAsientoContable");
+                for (int fila = 1; fila <= hoja.getLastRowNum(); fila++) {
+                    hoja.getRow(fila).getCell(perfil).setCellValue("clientes generales");
+                }
+            })));
+
+            assertThat(ingesta.validar(id)).isEqualTo(EstadoArchivo.RECHAZADO);
+            assertThat((String) fila(id).get("error_detalle")).contains("ninguna partida");
+        }
+    }
+
     /** El almacén real, que en una prueba puede fingir que no está disponible (CA-002-04). */
     static final class AlmacenQuePuedeFallar implements AlmacenArchivos {
 
         private final AlmacenArchivosVolumen real;
         private final AtomicBoolean fallar = new AtomicBoolean();
+        private final AtomicBoolean fallarAlAbrir = new AtomicBoolean();
 
         AlmacenQuePuedeFallar(AlmacenArchivosVolumen real) {
             this.real = real;
@@ -537,6 +783,9 @@ class IngestaServiceTest {
 
         @Override
         public InputStream abrir(String ruta) {
+            if (fallarAlAbrir.get()) {
+                throw new AlmacenNoDisponible("Almacén no disponible en la prueba", new IOException("sin acceso"));
+            }
             return real.abrir(ruta);
         }
     }

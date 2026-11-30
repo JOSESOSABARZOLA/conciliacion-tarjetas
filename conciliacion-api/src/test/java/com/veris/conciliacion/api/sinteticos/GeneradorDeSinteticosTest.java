@@ -157,7 +157,8 @@ class GeneradorDeSinteticosTest {
     }
 
     @Test
-    @DisplayName("TSK-040 El reporte de BC usa las columnas del layout común y los nombres provisionales de AP-188")
+    @DisplayName(
+            "TSK-040 El reporte de BC usa las columnas del layout común, con los nombres provisionales del layout (AP-190)")
     void reporteDeBc() throws IOException {
         try (InputStream contenido = Files.newInputStream(resultado.reporteBc());
                 HSSFWorkbook libro = new HSSFWorkbook(contenido)) {
@@ -178,6 +179,7 @@ class GeneradorDeSinteticosTest {
                             "marca",
                             "cuenta",
                             "formaPago",
+                            "aprobado",
                             "documento");
             EscenarioDiners escenario = EscenarioDiners.crear(CORTE, SEMILLA);
             assertThat(hoja.getLastRowNum()).isEqualTo(escenario.partidas().size());

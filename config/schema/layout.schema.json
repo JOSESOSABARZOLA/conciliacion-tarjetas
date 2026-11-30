@@ -37,6 +37,10 @@
       "required": ["formato", "encoding", "tiene_cabecera"],
       "properties": {
         "formato": { "enum": ["txt_delimitado", "txt_posiciones_fijas", "xls", "xlsx", "csv", "POR_CONFIRMAR"] },
+        "formato_provisional": {
+          "description": "Con qué formato se lee un archivo cuyo formato está POR_CONFIRMAR, solo en borrador y con datos sintéticos (AP-188, decisión 2; V6)",
+          "enum": ["txt_delimitado", "txt_posiciones_fijas", "xls", "xlsx", "csv"]
+        },
         "encoding": { "$ref": "#/$defs/texto" },
         "delimitador": { "type": "string", "minLength": 1 },
         "hoja": { "oneOf": [{ "$ref": "#/$defs/texto" }, { "type": "integer", "minimum": 0 }] },
@@ -70,6 +74,10 @@
         "required": ["origen", "destino", "tipo"],
         "properties": {
           "origen": { "oneOf": [{ "$ref": "#/$defs/texto" }, { "type": "integer", "minimum": 1 }] },
+          "origen_provisional": {
+            "description": "Con qué nombre de columna se lee un origen POR_CONFIRMAR, solo en borrador y con datos sintéticos (AP-188, decisión 2; V6)",
+            "$ref": "#/$defs/texto"
+          },
           "destino": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
           "tipo": { "enum": ["string", "decimal", "entero", "fecha", "enum"] },
           "formato_origen": { "$ref": "#/$defs/texto" },

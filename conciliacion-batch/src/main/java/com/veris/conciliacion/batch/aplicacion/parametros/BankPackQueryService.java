@@ -1,6 +1,9 @@
 package com.veris.conciliacion.batch.aplicacion.parametros;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.stereotype.Service;
 
@@ -25,6 +28,19 @@ public class BankPackQueryService {
     /** El pack común, si quedó habilitado. */
     public Optional<PackDesplegado> comun() {
         return actual.get().comun();
+    }
+
+    /**
+     * Las llaves de los niveles exactos de todos los liquidadores habilitados, sin repetir: en la contraparte común se
+     * normalizan igual que en la liquidación, sin ceros a la izquierda (AP-188).
+     */
+    public List<String> llavesDeLosLiquidadores() {
+        Set<String> llaves = new TreeSet<>();
+        actual.get()
+                .habilitados()
+                .values()
+                .forEach(pack -> llaves.addAll(pack.pack().llavesExactas()));
+        return List.copyOf(llaves);
     }
 
     void reemplazar(ResultadoDespliegue resultado) {

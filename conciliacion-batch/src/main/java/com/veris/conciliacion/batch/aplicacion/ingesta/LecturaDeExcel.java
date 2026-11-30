@@ -4,6 +4,7 @@ import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
 import com.veris.conciliacion.batch.configuracion.PropiedadesEntrada;
 import com.veris.conciliacion.core.canonical.CamposCanonicos;
+import com.veris.conciliacion.core.expresiones.Valor;
 import com.veris.conciliacion.core.pack.LayoutDelPack;
 import com.veris.conciliacion.core.pack.RolLayout;
 import com.veris.conciliacion.core.parsing.HojaLeida;
@@ -20,11 +21,11 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 
 /**
- * Lee y normaliza un Excel de liquidación guardado en el almacén, con el layout de su pack: lo usan la validación
- * (TRX-02) y el paso {@code NORMALIZAR}, así que los dos leen igual. Solo lee.
+ * Lee y normaliza un Excel guardado en el almacén con el layout de su pack. La liquidación la leen igual la validación
+ * (TRX-02) y el paso {@code NORMALIZAR}; el reporte de BC, la validación y la carga (TRX-12). Solo lee.
  */
 @Component
-public class LecturaDeLiquidacion {
+public class LecturaDeExcel {
 
     private static final String FORMATO_XLS = "xls";
 
@@ -33,7 +34,7 @@ public class LecturaDeLiquidacion {
     private final Normalizer normalizer;
     private final PropiedadesEntrada limites;
 
-    public LecturaDeLiquidacion(
+    public LecturaDeExcel(
             AlmacenArchivos almacen, BankPackQueryService packs, Normalizer normalizer, PropiedadesEntrada limites) {
         this.almacen = almacen;
         this.packs = packs;
@@ -42,12 +43,41 @@ public class LecturaDeLiquidacion {
     }
 
     /**
+     * Una liquidación, con el layout de liquidación en Excel del pack de su banco.
+     *
      * @param ruta dónde está el archivo en el almacén
      * @param nombre con qué nombre llegó: elige el layout y la marca por archivo, nunca una ruta
      * @throws LecturaNoValida si el pack no tiene layout para el archivo o el archivo no se puede leer con él
      */
-    public ResultadoNormalizacion leer(String ruta, String nombre, PackDesplegado pack) {
-        LayoutDelPack layout = layout(pack, nombre);
+    public ResultadoNormalizacion liquidacion(String ruta, String nombre, PackDesplegado pack) {
+        return leer(ruta, nombre, layoutDeLiquidacion(pack, nombre), pack.pack().llavesExactas(), Map.of());
+    }
+
+    /**
+     * El reporte de cuentas por cobrar abiertas de BC, con el layout del pack común y sus parámetros (AP-190). Sus
+     * llaves se normalizan como las de los liquidadores habilitados (AP-188).
+     *
+     * @throws LecturaNoValida si el pack común no tiene un único layout del reporte en Excel, o el archivo no se puede
+     *     leer con él
+     */
+    public ResultadoNormalizacion reporteErp(String ruta, String nombre, PackDesplegado comun) {
+        List<LayoutDelPack> layouts = comun.pack().layouts().stream()
+                .filter(layout -> layout.rol() == RolLayout.PARTIDAS_ABIERTAS)
+                .filter(LecturaDeExcel::enExcel)
+                .toList();
+        if (layouts.size() != 1) {
+            throw new LecturaNoValida("El pack común no tiene un único layout del reporte de BC en Excel 97-2003");
+        }
+        return leer(
+                ruta,
+                nombre,
+                layouts.getFirst(),
+                packs.llavesDeLosLiquidadores(),
+                comun.pack().parametros());
+    }
+
+    private ResultadoNormalizacion leer(
+            String ruta, String nombre, LayoutDelPack layout, List<String> llaves, Map<String, Valor> parametros) {
         CamposCanonicos campos = packs.comun()
                 .flatMap(comun -> comun.pack().camposCanonicos())
                 .orElseThrow(() -> new LecturaNoValida("El pack común no está habilitado"));
@@ -57,15 +87,14 @@ public class LecturaDeLiquidacion {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        return normalizer.normalizar(
-                new Normalizer.Entrada(layout, campos, pack.pack().llavesExactas(), Map.of(), nombre, hoja));
+        return normalizer.normalizar(new Normalizer.Entrada(layout, campos, llaves, parametros, nombre, hoja));
     }
 
     /** El layout de liquidación en Excel del pack: el que admite el nombre del archivo o, si hay uno solo, ese. */
-    private static LayoutDelPack layout(PackDesplegado pack, String nombre) {
+    private static LayoutDelPack layoutDeLiquidacion(PackDesplegado pack, String nombre) {
         List<LayoutDelPack> candidatos = pack.pack().layouts().stream()
                 .filter(layout -> layout.rol() == RolLayout.LIQUIDACION_ADQUIRENTE)
-                .filter(layout -> FORMATO_XLS.equals(layout.archivo().formato()))
+                .filter(LecturaDeExcel::enExcel)
                 .toList();
         List<LayoutDelPack> porNombre = candidatos.stream()
                 .filter(layout -> layout.admiteNombre(nombre))
@@ -77,5 +106,9 @@ public class LecturaDeLiquidacion {
             return candidatos.getFirst();
         }
         throw new LecturaNoValida("El pack no tiene un único layout de liquidación en Excel 97-2003 para el archivo");
+    }
+
+    private static boolean enExcel(LayoutDelPack layout) {
+        return layout.archivo().formatoDeLectura().filter(FORMATO_XLS::equals).isPresent();
     }
 }

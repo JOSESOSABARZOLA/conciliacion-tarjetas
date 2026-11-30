@@ -10,6 +10,7 @@ import static com.veris.conciliacion.core.pack.PacksDePrueba.sin;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.veris.conciliacion.core.expresiones.Valor;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
@@ -411,6 +412,115 @@ class BankPackLoaderTest {
             assertThat(reporte.advertencias())
                     .anySatisfy(a -> assertThat(a.jsonPointer()).isEqualTo("/calculos/rechazos/catalogo_causales"));
         }
+
+        private static final String CXC = "layouts/cxc-prueba.yaml";
+        private static final String VOUCHER = "origen: voucher,      destino: voucher,";
+
+        @Test
+        @DisplayName("V6 En borrador, un nombre de columna provisional junto a un POR_CONFIRMAR es un aviso (AP-188)")
+        void origenProvisionalEnBorrador() {
+            ContenidoPack comun = cambiar(
+                    comunBase(), CXC, VOUCHER, "origen: POR_CONFIRMAR, origen_provisional: vale, destino: voucher,");
+
+            PackLoadReport reporte = cargador.cargar(comun, List.of(liquidadorBase()), COMMIT);
+
+            assertThat(reporte.comun()).isPresent();
+            assertThat(reporte.advertencias()).anySatisfy(a -> {
+                assertThat(a.reglaId()).isEqualTo("V6");
+                assertThat(a.bloqueante()).isFalse();
+                assertThat(a.jsonPointer()).isEqualTo("/campos/1/origen_provisional");
+                assertThat(a.mensaje()).contains("'vale'");
+            });
+            assertThat(reporte.comun()
+                            .get()
+                            .layouts()
+                            .getFirst()
+                            .campos()
+                            .get(1)
+                            .columna())
+                    .contains("vale");
+        }
+
+        @Test
+        @DisplayName("V6 Un nombre de columna provisional junto a un origen conocido deshabilita el pack")
+        void origenProvisionalConOrigenConocido() {
+            ContenidoPack comun =
+                    cambiar(comunBase(), CXC, VOUCHER, "origen: voucher, origen_provisional: vale, destino: voucher,");
+
+            PackLoadReport reporte = cargador.cargar(comun, List.of(), COMMIT);
+
+            assertThat(reporte.comun()).isEmpty();
+            assertThat(reporte.deshabilitados().get(BankPackLoader.CARPETA_COMUN))
+                    .anySatisfy(e -> {
+                        assertThat(e.reglaId()).isEqualTo("V6");
+                        assertThat(e.jsonPointer()).isEqualTo("/campos/1/origen_provisional");
+                    });
+        }
+
+        @Test
+        @DisplayName("V6 En producción, un formato provisional deshabilita el pack: es solo para datos sintéticos")
+        void formatoProvisionalEnProduccion() {
+            ContenidoPack comun = cambiar(
+                    cambiar(
+                            comunBase(),
+                            CXC,
+                            "formato: csv, encoding",
+                            "formato: POR_CONFIRMAR, formato_provisional: csv, encoding"),
+                    "common.yaml",
+                    "modo: borrador",
+                    "modo: produccion");
+
+            PackLoadReport reporte = cargador.cargar(comun, List.of(), COMMIT);
+
+            assertThat(reporte.comun()).isEmpty();
+            assertThat(reporte.deshabilitados().get(BankPackLoader.CARPETA_COMUN))
+                    .anySatisfy(e -> {
+                        assertThat(e.reglaId()).isEqualTo("V6");
+                        assertThat(e.jsonPointer()).isEqualTo("/archivo/formato_provisional");
+                        assertThat(e.mensaje()).contains("producción");
+                    });
+        }
+    }
+
+    @Test
+    @DisplayName("AP-190 El pack común da el valor por omisión de sus parámetros: textos, listas y verdadero o falso")
+    void parametrosDelComun() {
+        ContenidoPack comun = cambiar(comunBase(), "common.yaml", "descripcion: \"Pack común de prueba\"", """
+                descripcion: "Pack común de prueba"
+                parametros:
+                  perfiles_excluidos: { valor: ["perfil uno", "perfil dos"], fuente: "prueba" }
+                  moneda: { valor: "USD", fuente: "prueba" }
+                  activo: { valor: true, fuente: "prueba" }""");
+
+        BankPack pack = cargador.cargar(comun, List.of(), COMMIT).comun().orElseThrow();
+
+        assertThat(pack.parametros())
+                .containsEntry(
+                        "perfiles_excluidos",
+                        Valor.lista(List.of(Valor.texto("perfil uno"), Valor.texto("perfil dos"))))
+                .containsEntry("moneda", Valor.texto("USD"))
+                .containsEntry("activo", Valor.booleano(true));
+        assertThat(cargador.cargar(comunBase(), List.of(), COMMIT)
+                        .comun()
+                        .orElseThrow()
+                        .parametros())
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("AP-190 Un parámetro con un número se rechaza: los importes nunca van en coma flotante (R-09)")
+    void parametroNumerico() {
+        ContenidoPack comun = cambiar(
+                comunBase(),
+                "common.yaml",
+                "descripcion: \"Pack común de prueba\"",
+                "descripcion: \"Pack común de prueba\"\nparametros: { tope: { valor: 10.5, fuente: \"prueba\" } }");
+
+        PackLoadReport reporte = cargador.cargar(comun, List.of(), COMMIT);
+
+        assertThat(reporte.comun()).isEmpty();
+        assertThat(reglas(reporte.deshabilitados().get(BankPackLoader.CARPETA_COMUN)))
+                .contains("V1");
     }
 
     @Test

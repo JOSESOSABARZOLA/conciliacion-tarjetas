@@ -17,7 +17,7 @@ class LayoutDelPackTest {
                 RolLayout.LIQUIDACION_ADQUIRENTE,
                 Optional.ofNullable(patron),
                 List.of(),
-                new LayoutDelPack.ArchivoDelLayout("xls", Optional.empty(), 2, true, List.of()),
+                new LayoutDelPack.ArchivoDelLayout("xls", Optional.empty(), Optional.empty(), 2, true, List.of()),
                 List.of(),
                 List.of(),
                 Optional.empty());
@@ -70,11 +70,28 @@ class LayoutDelPackTest {
             assertThat(layout.patronNombre()).isEmpty();
             assertThat(layout.campos().getFirst())
                     .isEqualTo(new LayoutDelPack.CampoDelLayout(
-                            "numeroLote", "lote", "string", Optional.empty(), true, false, List.of()));
+                            "numeroLote",
+                            Optional.empty(),
+                            "lote",
+                            "string",
+                            Optional.empty(),
+                            true,
+                            false,
+                            List.of()));
             assertThat(layout.campos())
                     .filteredOn(campo -> !campo.origenConocido())
                     .extracting(LayoutDelPack.CampoDelLayout::destino)
                     .contains("valor_total", "autorizacion");
+            assertThat(layout.campos())
+                    .filteredOn(campo -> "valor_total".equals(campo.destino()))
+                    .singleElement()
+                    .as("se lee con el nombre provisional de AP-188 mientras el origen siga por confirmar")
+                    .extracting(LayoutDelPack.CampoDelLayout::columna)
+                    .isEqualTo(Optional.of("importeLiquidar"));
+            assertThat(layout.archivo().formatoDeLectura()).contains("xls");
+            assertThat(layout.derivados())
+                    .as("medio_pago sigue POR_CONFIRMAR y no se calcula")
+                    .isEmpty();
         });
     }
 }

@@ -89,6 +89,21 @@ La ingesta guarda la copia del archivo en el almacén antes de nada, lo registra
 - **Después se normaliza** con el job `normalizacion`, de un solo paso `NORMALIZAR`, en una transacción por Excel (AP-189). Quedan los vouchers en `transacciones_canonicas` y las liquidaciones de cada bloque en `liquidaciones`, y el archivo anota `total_registros` y `total_monto`. El archivo sigue `VALIDADO` hasta la corrida (pieza 6). Volver a normalizarlo no duplica nada.
 - **Solo datos sintéticos:** ningún archivo real de los bancos entra en esa carpeta ni en el repositorio.
 
+### Reporte de cuentas por cobrar abiertas de BC (HU-011 a HU-013; AP-190)
+
+El reporte llega por carga manual: la subida desde el panel llega con la pieza 8. El canal real sigue por confirmar (P-OCT-02), así que la carpeta de recepción no lo recoge.
+
+- **Validarlo es leerlo** con el layout del pack común (`config/common/layouts/erp-cxc-abiertas.yaml`), con los nombres de columna provisionales de AP-188. Se rechaza si no se puede leer, si su cabecera no es la del layout o si no trae ninguna partida que cargar.
+- **Lo que no se carga queda en `metadatos`:**
+  - las partidas de perfil `clientes generales`, contadas por el filtro (RB-12). La lista es el parámetro `perfiles_excluidos` de `common.yaml`;
+  - las partidas observadas, con su línea y el campo que falla: un campo obligatorio vacío, también el perfil contable, o un valor que no se puede transformar, como una marca que no es canónica.
+- **`IngestaService.cargarReporteErp` lo carga** en `partidas_abiertas_erp` (FLN-04; TRX-12), sin job:
+  - por bloques de 1.000 partidas, cada uno en su transacción y todavía no vigentes;
+  - con la identidad de negocio `PROVISIONAL-1` de DEC-006 §3 y las llaves sin ceros a la izquierda. Si una identidad se repite en la carga, ninguna de esas partidas entra en el cruce;
+  - al terminar, en una transacción: la carga pasa a vigente, las anteriores dejan de serlo y el archivo queda `PROCESADO`. Se audita como `REPORTE_ERP_CARGADO`.
+- **Si la carga falla,** el archivo queda `ERROR_PROCESO` y se puede reintentar: lo ya insertado no se duplica. Solo hay una carga a la vez.
+- **`banco_id` queda vacío:** el reporte es de todos los bancos, y no está definido cómo se relaciona su cuenta con el banco.
+
 ### Datos sintéticos (TSK-040)
 
 `scripts/datos/generar-sinteticos.sh` genera una semana sintética de Diners para las pruebas funcionales. Toma las columnas de los layouts de `config/` y no escribe nada si un pack no es válido.
@@ -100,7 +115,7 @@ scripts/datos/generar-sinteticos.sh --help                                      
 
 - **La entrega**, en `recepcion/diners/`: un ZIP con los tres Excel, como llegan por el SFTP, sin las copias en TXT. Con `CONCILIACION_RECEPCION_CARPETA=./sinteticos-local/recepcion`, la recepción automática la recoge.
 - **La variante descuadrada**, en `variantes/diners/`: otra semana con un bloque descuadrado en un centavo. Para probarla, se copia a mano a la carpeta de recepción.
-- **El reporte de BC**, en `reporte-bc/`. Usa las columnas del layout común y, donde el layout dice `POR_CONFIRMAR`, los nombres provisionales de AP-188.
+- **El reporte de BC**, en `reporte-bc/`. Usa las columnas del layout común y, donde el layout dice `POR_CONFIRMAR`, su `origen_provisional`, con los nombres de AP-188.
 - **El manifiesto `casos-<corte>.md`:** cada vale y cada partida, con su caso y su resultado esperado. Los resultados esperados son provisionales hasta la corrida.
 - **Con los mismos argumentos salen los mismos bytes**, y lo que ya está igual no se reescribe. Volver a dejar la misma entrega en la carpeta sirve para probar los repetidos.
 - **Todo es inventado:** el nombre del titular va vacío, las tarjetas usan el BIN 999999 y la comisión del 4,50 % no es la de ningún contrato. Lo probado con estos datos queda `pendiente-validar-con-real`.

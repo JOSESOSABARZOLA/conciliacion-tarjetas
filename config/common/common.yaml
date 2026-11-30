@@ -1,6 +1,12 @@
 # Pack común: lo que comparten todos los liquidadores y no pertenece a ningún banco (DEC-058 p. 4; AP-186).
 # Se despliega como una fila de bank_packs con ámbito COMUN y sin banco.
 schema_version: 1
-pack_version: "0.9.1"
+pack_version: "0.10.0"
 modo: borrador
 descripcion: "Campos canónicos, feriados y el reporte de cuentas por cobrar abiertas de Business Central (provisional)"
+# Valor por omisión de los parámetros que usan los layouts comunes con parametro('nombre'). Serán editables (D-9;
+# HU-054): mientras tanto, cambiarlos es una versión nueva del pack (AP-190)
+parametros:
+  perfiles_excluidos:
+    valor: ["clientes generales"]
+    fuente: "VERIS: RB-12, confirmada; el texto exacto del perfil en BC está por confirmar (P-OCT-04)"

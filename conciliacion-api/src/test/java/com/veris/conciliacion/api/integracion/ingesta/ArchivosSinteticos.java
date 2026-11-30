@@ -2,6 +2,7 @@ package com.veris.conciliacion.api.integracion.ingesta;
 
 import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
 import com.veris.conciliacion.api.sinteticos.GeneradorDeSinteticos;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -10,8 +11,12 @@ import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import org.apache.poi.hssf.usermodel.HSSFWorkbook;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.Sheet;
 
 /**
  * Archivos sintéticos para las pruebas de la ingesta, generados al vuelo y nunca versionados. {@link #excel()} es solo
@@ -48,6 +53,36 @@ final class ArchivosSinteticos {
     /** Un Excel de liquidación que se puede leer con su layout: el primero de una entrega nueva. */
     static byte[] liquidacion() {
         return entregaDeLiquidacion().values().iterator().next();
+    }
+
+    /** Un reporte de BC sintético de una entrega nueva, que se lee con el layout del pack común (AP-190). */
+    static byte[] reporteBc() {
+        return GeneradorDeSinteticos.reporteBcDeLaEntrega(
+                Path.of(ConfiguracionDePrueba.RUTA_PACKS), CORTE, SEMILLAS.incrementAndGet());
+    }
+
+    /**
+     * Un reporte de BC sintético con cambios: cada cambio recibe la hoja, con la cabecera en la fila 0, y la modifica.
+     */
+    static byte[] reporteBc(Consumer<Sheet> cambio) {
+        try (HSSFWorkbook libro = new HSSFWorkbook(new ByteArrayInputStream(reporteBc()));
+                ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
+            cambio.accept(libro.getSheetAt(0));
+            libro.write(salida);
+            return salida.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** La columna de un nombre en la cabecera de la hoja. */
+    static int columna(Sheet hoja, String nombre) {
+        for (Cell celda : hoja.getRow(0)) {
+            if (nombre.equals(celda.getStringCellValue())) {
+                return celda.getColumnIndex();
+            }
+        }
+        throw new IllegalArgumentException("La hoja no tiene la columna " + nombre);
     }
 
     /** Un Excel 97-2003 sintético, distinto cada vez: su huella nunca coincide con la de otra prueba. */

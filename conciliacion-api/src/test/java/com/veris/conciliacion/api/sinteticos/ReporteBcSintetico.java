@@ -6,33 +6,23 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 
 /**
  * Escribe el reporte sintético de cuentas por cobrar abiertas de BC en Excel 97-2003 (AP-188, decisión 2). Las columnas
- * salen del layout del pack común, en su orden. Las que el layout deja {@code POR_CONFIRMAR} llevan los nombres
- * provisionales de AP-188: los de DOC-056 §3.1 y los inventados, marcados como tales. Un campo sin nombre provisional
- * no se escribe. El formato real de BC sigue por confirmar (P-OCT-04): pendiente de validar con real.
+ * salen del layout del pack común, en su orden: las que el layout deja {@code POR_CONFIRMAR}, con su
+ * {@code origen_provisional} (AP-190), que es la única fuente de esos nombres. Un campo sin nombre provisional no se
+ * escribe. El formato real de BC sigue por confirmar (P-OCT-04): pendiente de validar con real.
  */
 final class ReporteBcSintetico {
-
-    /** Nombres provisionales por campo canónico (AP-188, decisión 2). */
-    static final Map<String, String> NOMBRES_PROVISIONALES = Map.of(
-            "valor_total", "importeLiquidar", // DOC-056 §3.1
-            "texto_transaccion", "textoTransaccion2", // DOC-056 §3.1
-            "forma_pago", "formaPago", // DOC-056 §3.1
-            "moneda", "moneda", // inventado
-            "autorizacion", "numeroAutorizacion", // inventado
-            "marca", "marca", // inventado
-            "documento", "documento"); // inventado
 
     private static final String HOJA = "CXC-ABIERTAS-SINTETICO";
     private static final String MONEDA = "USD";
     private static final String DEPARTAMENTO = "DEP-SINT-01";
     private static final String FORMA_PAGO = "TARJETA";
+    private static final String CAJA = "CAJA-SINT-01";
 
     private ReporteBcSintetico() {}
 
@@ -40,11 +30,10 @@ final class ReporteBcSintetico {
         List<CampoDelLayout> escritos = new ArrayList<>();
         List<String> cabecera = new ArrayList<>();
         for (CampoDelLayout campo : campos) {
-            String nombre = campo.origenConocido() ? campo.origen() : NOMBRES_PROVISIONALES.get(campo.destino());
-            if (nombre != null) {
+            campo.columna().ifPresent(nombre -> {
                 escritos.add(campo);
                 cabecera.add(nombre);
-            }
+            });
         }
         try (HSSFWorkbook libro = LibroSintetico.nuevo();
                 ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
@@ -86,6 +75,7 @@ final class ReporteBcSintetico {
             case "marca" -> partida.marca();
             case "cuenta_liquidador_ruc" -> partida.cuenta();
             case "forma_pago" -> FORMA_PAGO;
+            case "caja_origen" -> CAJA;
             case "documento" -> partida.documento();
             default ->
                 throw new IllegalStateException(

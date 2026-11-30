@@ -67,6 +67,7 @@ public final class Normalizer {
 
     private static final String TIPO_DECIMAL = "decimal";
     private static final String TIPO_FECHA = "fecha";
+    private static final String TIPO_ENUM = "enum";
     private static final Pattern SOLO_DIGITOS = Pattern.compile("[0-9]+");
     private static final Pattern CEROS_A_LA_IZQUIERDA = Pattern.compile("^0+(?=[0-9])");
 
@@ -129,12 +130,13 @@ public final class Normalizer {
         Map<String, String> originales = new TreeMap<>();
         List<String> motivos = new ArrayList<>();
         for (CampoDelLayout campo : entrada.layout().campos()) {
-            if (CamposCanonicos.IGNORAR.equals(campo.destino()) || !posiciones.containsKey(campo.origen())) {
+            if (CamposCanonicos.IGNORAR.equals(campo.destino())
+                    || campo.columna().filter(posiciones::containsKey).isEmpty()) {
                 continue;
             }
             String texto = textos.get(campo.destino());
             try {
-                Valor valor = convertir(campo, texto, entrada.llavesDeCruce(), originales);
+                Valor valor = convertir(campo, texto, entrada, originales);
                 if (valor == Valor.Nulo.VALOR && campo.obligatorio()) {
                     motivos.add(campo.destino() + " es obligatorio y viene vacío");
                 }
@@ -164,7 +166,7 @@ public final class Normalizer {
 
     /** El valor canónico de un campo; anota el original si una transformación lo cambió. */
     private static Valor convertir(
-            CampoDelLayout campo, String texto, List<String> llaves, Map<String, String> originales) {
+            CampoDelLayout campo, String texto, Entrada entrada, Map<String, String> originales) {
         String limpio = texto == null ? "" : texto.strip();
         for (Transformacion transformacion : campo.transformaciones()) {
             limpio = transformar(transformacion, limpio);
@@ -175,8 +177,9 @@ public final class Normalizer {
         return switch (campo.tipo()) {
             case TIPO_DECIMAL -> Valor.numero(importe(limpio).valor());
             case TIPO_FECHA -> Valor.fecha(fecha(limpio, campo));
+            case TIPO_ENUM -> Valor.texto(admitido(limpio, campo, entrada.campos()));
             default -> {
-                String valor = llaves.contains(campo.destino())
+                String valor = entrada.llavesDeCruce().contains(campo.destino())
                                 && SOLO_DIGITOS.matcher(limpio).matches()
                         ? CEROS_A_LA_IZQUIERDA.matcher(limpio).replaceFirst("")
                         : limpio;
@@ -186,6 +189,14 @@ public final class Normalizer {
                 yield Valor.texto(valor);
             }
         };
+    }
+
+    /** Un valor de un campo {@code enum} tiene que ser uno de los admitidos por su campo canónico. */
+    private static String admitido(String valor, CampoDelLayout campo, CamposCanonicos campos) {
+        if (!campos.admite(campo.destino(), valor)) {
+            throw new IllegalArgumentException("'" + valor + "' no es un valor admitido");
+        }
+        return valor;
     }
 
     private static String transformar(Transformacion transformacion, String texto) {
@@ -233,7 +244,8 @@ public final class Normalizer {
             List<Map.Entry<FiltroDeExclusion, Expresion>> filtros, Map<String, String> textos, Entrada entrada) {
         Map<String, CampoDelLayout> porDestino = new HashMap<>();
         entrada.layout().campos().forEach(campo -> porDestino.putIfAbsent(campo.destino(), campo));
-        Contexto contexto = contexto(nombre -> paraFiltro(porDestino.get(nombre), textos.get(nombre)), entrada);
+        Contexto contexto =
+                contexto(nombre -> paraFiltro(porDestino.get(nombre), textos.get(nombre), entrada), entrada);
         for (Map.Entry<FiltroDeExclusion, Expresion> filtro : filtros) {
             if (filtro.getValue().cumple(contexto)) {
                 return Optional.of(filtro.getKey());
@@ -242,12 +254,12 @@ public final class Normalizer {
         return Optional.empty();
     }
 
-    private static Valor paraFiltro(CampoDelLayout campo, String texto) {
+    private static Valor paraFiltro(CampoDelLayout campo, String texto, Entrada entrada) {
         if (campo == null || texto == null) {
             return Valor.Nulo.VALOR;
         }
         try {
-            return convertir(campo, texto, List.of(), new HashMap<>());
+            return convertir(campo, texto, entrada, new HashMap<>());
         } catch (IllegalArgumentException | DateTimeException e) {
             return Valor.Nulo.VALOR;
         }
@@ -298,8 +310,7 @@ public final class Normalizer {
     private static Map<String, Integer> posiciones(LayoutDelPack layout, HojaLeida hoja) {
         Map<String, Integer> posiciones = new HashMap<>();
         List<String> esperadas = layout.campos().stream()
-                .filter(CampoDelLayout::origenConocido)
-                .map(CampoDelLayout::origen)
+                .flatMap(campo -> campo.columna().stream())
                 .toList();
         if (!layout.archivo().tieneCabecera()) {
             for (String origen : esperadas) {
@@ -326,7 +337,7 @@ public final class Normalizer {
             LayoutDelPack layout, Map<String, Integer> posiciones, HojaLeida.Fila fila) {
         Map<String, String> textos = new HashMap<>();
         for (CampoDelLayout campo : layout.campos()) {
-            Integer posicion = posiciones.get(campo.origen());
+            Integer posicion = campo.columna().map(posiciones::get).orElse(null);
             if (posicion != null && !CamposCanonicos.IGNORAR.equals(campo.destino())) {
                 textos.put(campo.destino(), fila.celda(posicion));
             }
@@ -337,7 +348,9 @@ public final class Normalizer {
     /** El registro original por nombre de columna, sin las columnas con datos personales (AP-188, decisión 3). */
     private static Map<String, String> raw(LayoutDelPack layout, HojaLeida hoja, HojaLeida.Fila fila) {
         Set<String> personales = new LinkedHashSet<>();
-        layout.campos().stream().filter(CampoDelLayout::datoPersonal).forEach(campo -> personales.add(campo.origen()));
+        layout.campos().stream()
+                .filter(CampoDelLayout::datoPersonal)
+                .forEach(campo -> campo.columna().ifPresent(personales::add));
         Map<String, String> raw = new TreeMap<>();
         for (int i = 0; i < Math.max(hoja.cabecera().size(), fila.celdas().size()); i++) {
             String nombre = i < hoja.cabecera().size() ? hoja.cabecera().get(i).strip() : Integer.toString(i + 1);

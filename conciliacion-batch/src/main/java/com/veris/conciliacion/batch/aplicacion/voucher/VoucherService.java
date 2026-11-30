@@ -1,12 +1,12 @@
 package com.veris.conciliacion.batch.aplicacion.voucher;
 
+import com.veris.conciliacion.batch.aplicacion.ingesta.ColumnasNormalizadas;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.ArchivoParaNormalizar;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.persistencia.voucher.VoucherRepository;
 import com.veris.conciliacion.batch.persistencia.voucher.VoucherRepository.VoucherNuevo;
 import com.veris.conciliacion.core.canonical.CamposCanonicos;
-import com.veris.conciliacion.core.expresiones.Valor;
 import com.veris.conciliacion.core.parsing.ResultadoNormalizacion;
 import com.veris.conciliacion.core.parsing.ResultadoNormalizacion.VoucherNormalizado;
 import java.time.LocalDate;
@@ -18,7 +18,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * El dueño de la creación de {@code transacciones_canonicas} (CMP-NOR): escribe lo normalizado de un archivo, con sus
@@ -30,11 +29,9 @@ public class VoucherService {
     /** Lo que dejó la normalización de un archivo. */
     public record Normalizado(int vouchers, int liquidaciones, int sinColumnasObligatorias) {}
 
-    private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String FECHA = "fecha_transaccion";
     private static final String VALOR = "valor_bruto";
     private static final String CAMPO_VALOR = "valor_total";
-    private static final char NULO = '\u0000';
 
     private final VoucherRepository vouchers;
     private final LiquidacionService liquidaciones;
@@ -84,8 +81,8 @@ public class VoucherService {
                     voucher.linea(),
                     columnas,
                     voucher.hashLinea(),
-                    json(voucher.raw()),
-                    voucher.valoresOriginales().isEmpty() ? null : json(voucher.valoresOriginales())));
+                    ColumnasNormalizadas.json(voucher.raw()),
+                    ColumnasNormalizadas.json(voucher.valoresOriginales())));
         }
         Set<LocalDate> meses = new TreeSet<>();
         nuevos.forEach(nuevo -> meses.add(((LocalDate) nuevo.columnas().get(FECHA)).withDayOfMonth(1)));
@@ -107,27 +104,9 @@ public class VoucherService {
         voucher.campos().forEach((campo, valor) -> {
             String columna = campos.columnaFisica(campo);
             if (VoucherRepository.COLUMNAS_CANONICAS.contains(columna)) {
-                columnas.put(columna, comoColumna(valor));
+                columnas.put(columna, ColumnasNormalizadas.comoColumna(valor));
             }
         });
         return columnas;
-    }
-
-    private static Object comoColumna(Valor valor) {
-        return switch (valor) {
-            case Valor.Texto texto -> texto.valor();
-            case Valor.Numero numero -> numero.valor();
-            case Valor.Fecha fecha -> fecha.valor();
-            case Valor.Booleano booleano -> Boolean.toString(booleano.valor());
-            case Valor.Lista lista -> lista.toString();
-            case Valor.Nulo nulo -> null;
-        };
-    }
-
-    /** JSON para una columna JSONB, que no admite el carácter nulo (HMD-18). */
-    private static String json(Map<String, String> valores) {
-        Map<String, String> limpios = new LinkedHashMap<>();
-        valores.forEach((clave, valor) -> limpios.put(clave, valor.replace(Character.toString(NULO), "")));
-        return JSON.writeValueAsString(limpios);
     }
 }

@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
  * @param campos las columnas del archivo, en el orden del layout
  * @param archivo cómo es el archivo: formato, hoja, filas y marca por archivo
  * @param filtros las exclusiones, en su orden
- * @param derivados los campos que se calculan con una expresión
+ * @param derivados los campos que se calculan con una expresión; los que están {@code POR_CONFIRMAR} no se calculan
  * @param cuadre los bloques de cabecera, detalle y total, si el archivo los tiene
  */
 public record LayoutDelPack(
@@ -37,6 +37,8 @@ public record LayoutDelPack(
      * Una columna del archivo.
      *
      * @param origen nombre de la columna en el archivo; {@code POR_CONFIRMAR} si la fuente no lo da
+     * @param origenProvisional con qué nombre se lee un origen {@code POR_CONFIRMAR} en un pack en borrador (AP-188,
+     *     decisión 2); V6 no lo admite junto a un origen conocido ni en producción
      * @param destino campo canónico, o {@code ignorar}
      * @param tipo tipo del campo en el layout ({@code string}, {@code decimal}, {@code fecha}…)
      * @param formatoOrigen el formato de una fecha en el archivo, como {@code AAAAMMDD}, si el layout lo da
@@ -46,6 +48,7 @@ public record LayoutDelPack(
      */
     public record CampoDelLayout(
             String origen,
+            Optional<String> origenProvisional,
             String destino,
             String tipo,
             Optional<String> formatoOrigen,
@@ -57,14 +60,19 @@ public record LayoutDelPack(
             transformaciones = List.copyOf(transformaciones);
         }
 
-        /** Una columna sin obligatoriedad, sin dato personal y sin transformaciones. */
+        /** Una columna sin nombre provisional, sin obligatoriedad, sin dato personal y sin transformaciones. */
         public CampoDelLayout(String origen, String destino, String tipo) {
-            this(origen, destino, tipo, Optional.empty(), false, false, List.of());
+            this(origen, Optional.empty(), destino, tipo, Optional.empty(), false, false, List.of());
         }
 
         /** Si la fuente da el nombre de la columna. */
         public boolean origenConocido() {
             return !POR_CONFIRMAR.equals(origen);
+        }
+
+        /** El nombre con el que se lee la columna: el de la fuente o, si está por confirmar, el provisional. */
+        public Optional<String> columna() {
+            return origenConocido() ? Optional.of(origen) : origenProvisional;
         }
     }
 
@@ -79,7 +87,9 @@ public record LayoutDelPack(
     /**
      * Cómo es el archivo.
      *
-     * @param formato el del layout, como {@code xls}
+     * @param formato el del layout, como {@code xls}; {@code POR_CONFIRMAR} si la fuente no lo da
+     * @param formatoProvisional con qué formato se lee un formato {@code POR_CONFIRMAR} en un pack en borrador (AP-188,
+     *     decisión 2)
      * @param hojaIndice la hoja por su posición, desde 0; vacía si el layout no la da
      * @param filaInicioDatos la primera fila de datos, desde 1
      * @param tieneCabecera si la fila anterior a los datos trae los nombres de las columnas
@@ -87,6 +97,7 @@ public record LayoutDelPack(
      */
     public record ArchivoDelLayout(
             String formato,
+            Optional<String> formatoProvisional,
             Optional<Integer> hojaIndice,
             int filaInicioDatos,
             boolean tieneCabecera,
@@ -94,6 +105,11 @@ public record LayoutDelPack(
 
         public ArchivoDelLayout {
             marcaPorArchivo = List.copyOf(marcaPorArchivo);
+        }
+
+        /** El formato con el que se lee el archivo: el de la fuente o, si está por confirmar, el provisional. */
+        public Optional<String> formatoDeLectura() {
+            return confirmado(formato) ? Optional.of(formato) : formatoProvisional;
         }
 
         /** La marca que fija el nombre del archivo, si alguna regla lo admite. */
@@ -136,7 +152,9 @@ public record LayoutDelPack(
         patronNombre = patronNombre.filter(LayoutDelPack::confirmado);
         campos = List.copyOf(campos);
         filtros = List.copyOf(filtros);
-        derivados = List.copyOf(derivados);
+        derivados = derivados.stream()
+                .filter(derivado -> confirmado(derivado.expresion()))
+                .toList();
     }
 
     /**

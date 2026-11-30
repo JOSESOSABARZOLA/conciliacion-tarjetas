@@ -8,6 +8,26 @@
     "schema_version": { "type": "integer", "minimum": 1 },
     "pack_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
     "modo": { "enum": ["borrador", "produccion"] },
-    "descripcion": { "type": "string", "minLength": 1 }
+    "descripcion": { "type": "string", "minLength": 1 },
+    "parametros": {
+      "description": "Valor por omisión de los parámetros que usan las expresiones de los layouts comunes con parametro('nombre'), hasta que sean editables (D-9; HU-054; AP-190)",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["valor", "fuente"],
+        "properties": {
+          "valor": {
+            "oneOf": [
+              { "type": "string" },
+              { "type": "boolean" },
+              { "type": "array", "items": { "type": "string" } }
+            ]
+          },
+          "fuente": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
   }
 }

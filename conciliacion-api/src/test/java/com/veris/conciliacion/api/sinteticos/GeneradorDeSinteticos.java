@@ -117,6 +117,13 @@ public final class GeneradorDeSinteticos {
                 ExcelDinersSintetico.Variante.NORMAL);
     }
 
+    /** El reporte de BC de la entrega de un corte y una semilla, sin escribir nada en disco: para las pruebas. */
+    public static byte[] reporteBcDeLaEntrega(Path config, LocalDate corte, long semilla) {
+        return ReporteBcSintetico.escribir(
+                LayoutsDelRepositorio.leer(config).reporteBc().campos(),
+                EscenarioDiners.crear(corte, semilla).partidas());
+    }
+
     private static Map<String, byte[]> exceles(
             LayoutsDelRepositorio layouts, EscenarioDiners escenario, ExcelDinersSintetico.Variante variante) {
         Map<String, byte[]> exceles = new LinkedHashMap<>();
