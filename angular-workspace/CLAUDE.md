@@ -15,7 +15,7 @@ Panel web para cuatro roles: analista de conciliación, contadora, auditor y adm
 
 ## Tecnologías
 
-Angular 22 con componentes independientes, PrimeNG en la versión compatible, RxJS, TypeScript estricto, Vitest para las pruebas unitarias y Playwright para las de punta a punta. Node.js 24 LTS.
+Angular 22 con componentes independientes, Angular Material y Angular CDK en la misma versión que Angular (DEC-062), RxJS, TypeScript estricto, Vitest para las pruebas unitarias y Playwright para las de punta a punta. Node.js 24 LTS.
 
 ## Convenciones
 

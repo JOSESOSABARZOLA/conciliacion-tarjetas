@@ -19,7 +19,7 @@ Contexto de las sesiones de **desarrollo**: código, pruebas, packs, Docker e in
 
 ## Tecnologías
 
-Java 21 (Temurin), Spring Boot 4.2 (Spring MVC, Spring Batch, Spring Data JPA en lo interactivo y Spring JDBC en lo masivo), PostgreSQL 18, Flyway en SQL plano, Angular 22 con PrimeNG y RxJS, Node.js 24, Docker y compose, Maven multimódulo. Calidad: JUnit 6 (la del BOM de Spring Boot), AssertJ, Testcontainers, Playwright, ArchUnit, Checkstyle, Spotless, JaCoCo; Grype, Syft y Gitleaks. **Cualquier otra dependencia es nueva y necesita aprobación**: no se añade sin ella.
+Java 21 (Temurin), Spring Boot 4.2 (Spring MVC, Spring Batch, Spring Data JPA en lo interactivo y Spring JDBC en lo masivo), PostgreSQL 18, Flyway en SQL plano, Angular 22 con Angular Material y Angular CDK (DEC-062) y RxJS, Node.js 24, Docker y compose, Maven multimódulo. Calidad: JUnit 6 (la del BOM de Spring Boot), AssertJ, Testcontainers, Playwright, ArchUnit, Checkstyle, Spotless, JaCoCo; Grype, Syft y Gitleaks. **Cualquier otra dependencia es nueva y necesita aprobación**: no se añade sin ella.
 
 ## Convenciones
 
