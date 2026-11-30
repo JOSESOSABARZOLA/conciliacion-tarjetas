@@ -1,0 +1,174 @@
+package com.veris.conciliacion.api.sinteticos;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * El generador de datos sintéticos de Diners (TSK-040; DEC-059) para las pruebas funcionales. Lo lanza
+ * {@code scripts/datos/generar-sinteticos.sh}; nunca corre en la integración continua (SH-05). Todo lo que escribe es
+ * inventado: ningún dato real, ningún dato personal.
+ *
+ * <p>Escribe en la carpeta de salida:
+ *
+ * <ul>
+ *   <li>{@code recepcion/diners/entrega-sintetica-<corte>.zip}: los tres Excel de la semana, como llegan por el SFTP,
+ *       sin las copias en TXT, cuyo formato no se ha visto. Sirve de carpeta de recepción
+ *       ({@code CONCILIACION_RECEPCION_CARPETA}).
+ *   <li>{@code variantes/diners/entrega-sintetica-descuadrada-<corte>.zip}: otra semana con el total de un bloque
+ *       descuadrado en un centavo, que se rechaza con el cuadre por bloque (AP-188, añadido b). Está fuera de la
+ *       carpeta de recepción: se copia a mano cuando se quiere probar.
+ *   <li>{@code reporte-bc/reporte-bc-sintetico-<corte>.xls}: las partidas abiertas de BC de esa semana.
+ *   <li>{@code casos-<corte>.md}: cada vale y cada partida con su caso y su resultado esperado.
+ * </ul>
+ *
+ * <p>Con los mismos argumentos escribe exactamente los mismos bytes, y un archivo que ya está igual no se vuelve a
+ * escribir (SH-02).
+ */
+public final class GeneradorDeSinteticos {
+
+    /** Lo escrito por el generador. */
+    public record Resultado(Path entrega, Path variante, Path reporteBc, Path casos) {}
+
+    private static final Logger LOG = LoggerFactory.getLogger(GeneradorDeSinteticos.class);
+    private static final ZoneId ZONA_NEGOCIO = ZoneId.of("America/Guayaquil");
+    private static final DateTimeFormatter AAAAMMDD = DateTimeFormatter.BASIC_ISO_DATE;
+    /** La entrega llega al SFTP el miércoles siguiente al corte (DIN-01). */
+    private static final LocalTime HORA_DE_LLEGADA = LocalTime.of(6, 0);
+
+    private static final long SEMILLA_POR_OMISION = 1L;
+    private static final long DESPLAZAMIENTO_VARIANTE = 1_000L;
+
+    private GeneradorDeSinteticos() {}
+
+    /**
+     * {@code --config <carpeta>} (por omisión {@code config}), {@code --salida <carpeta>} (obligatoria),
+     * {@code --corte <AAAA-MM-DD>} (un martes; por omisión, el último martes en Ecuador) y {@code --semilla <número>}
+     * (por omisión 1).
+     */
+    public static void main(String[] argumentos) {
+        Map<String, String> opciones = opciones(argumentos);
+        Path salida = Path.of(requerida(opciones, "--salida"));
+        LocalDate corte = opciones.containsKey("--corte")
+                ? LocalDate.parse(opciones.get("--corte"))
+                : LocalDate.now(ZONA_NEGOCIO).with(TemporalAdjusters.previousOrSame(DayOfWeek.TUESDAY));
+        long semilla = Long.parseLong(opciones.getOrDefault("--semilla", Long.toString(SEMILLA_POR_OMISION)));
+        Resultado resultado = generar(Path.of(opciones.getOrDefault("--config", "config")), salida, corte, semilla);
+        LOG.info(
+                "Sintéticos de Diners del corte {} (semilla {}): {}, {}, {} y {}",
+                corte,
+                semilla,
+                resultado.entrega(),
+                resultado.variante(),
+                resultado.reporteBc(),
+                resultado.casos());
+    }
+
+    public static Resultado generar(Path config, Path salida, LocalDate corte, long semilla) {
+        LayoutsDelRepositorio layouts = LayoutsDelRepositorio.leer(config);
+        EscenarioDiners escenario = EscenarioDiners.crear(corte, semilla);
+        EscenarioDiners otraSemana = EscenarioDiners.crear(corte, semilla + DESPLAZAMIENTO_VARIANTE);
+        String fecha = corte.format(AAAAMMDD);
+
+        Path entrega = escribir(
+                salida.resolve("recepcion").resolve("diners").resolve("entrega-sintetica-" + fecha + ".zip"),
+                zip(layouts, escenario, ExcelDinersSintetico.Variante.NORMAL, corte));
+        Path variante = escribir(
+                salida.resolve("variantes")
+                        .resolve("diners")
+                        .resolve("entrega-sintetica-descuadrada-" + fecha + ".zip"),
+                zip(layouts, otraSemana, new ExcelDinersSintetico.Variante(false, true), corte));
+        Path reporte = escribir(
+                salida.resolve("reporte-bc").resolve("reporte-bc-sintetico-" + fecha + ".xls"),
+                ReporteBcSintetico.escribir(layouts.reporteBc().campos(), escenario.partidas()));
+        Path casos = escribir(
+                salida.resolve("casos-" + fecha + ".md"),
+                ManifiestoDeCasos.escribir(escenario, semilla).getBytes(StandardCharsets.UTF_8));
+        return new Resultado(entrega, variante, reporte, casos);
+    }
+
+    /** Los tres Excel en un ZIP, con la fecha de llegada fija para que el ZIP no cambie entre ejecuciones. */
+    private static byte[] zip(
+            LayoutsDelRepositorio layouts,
+            EscenarioDiners escenario,
+            ExcelDinersSintetico.Variante variante,
+            LocalDate corte) {
+        ByteArrayOutputStream salida = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(salida)) {
+            for (GrupoDiners grupo : GrupoDiners.values()) {
+                // La cabecera repetida va en el de Visa, que tiene dos bloques (DIN-10)
+                ExcelDinersSintetico.Variante delGrupo =
+                        grupo == GrupoDiners.ID ? new ExcelDinersSintetico.Variante(true, false) : variante;
+                ZipEntry miembro = new ZipEntry(grupo.archivo());
+                miembro.setTimeLocal(corte.plusDays(1).atTime(HORA_DE_LLEGADA));
+                zip.putNextEntry(miembro);
+                zip.write(ExcelDinersSintetico.escribir(
+                        grupo, layouts.liquidacionDiners().campos(), escenario.vales(), delGrupo));
+                zip.closeEntry();
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return salida.toByteArray();
+    }
+
+    /**
+     * Escribe con un nombre oculto y lo renombra al final, para que la recepción nunca lea un archivo a medias. Si ya
+     * está igual, no lo toca.
+     */
+    private static Path escribir(Path destino, byte[] contenido) {
+        try {
+            Files.createDirectories(destino.getParent());
+            if (Files.isRegularFile(destino) && Arrays.equals(Files.readAllBytes(destino), contenido)) {
+                return destino;
+            }
+            Path temporal = destino.resolveSibling("." + destino.getFileName() + ".escribiendo");
+            Files.write(temporal, contenido);
+            Files.move(temporal, destino, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return destino;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static Map<String, String> opciones(String[] argumentos) {
+        if (argumentos.length % 2 != 0) {
+            throw new IllegalArgumentException("Cada opción lleva su valor: --opcion valor");
+        }
+        Map<String, String> opciones = new LinkedHashMap<>();
+        List<String> validas = List.of("--config", "--salida", "--corte", "--semilla");
+        for (int i = 0; i < argumentos.length; i += 2) {
+            if (!validas.contains(argumentos[i])) {
+                throw new IllegalArgumentException("Opción desconocida: " + argumentos[i] + "; válidas: " + validas);
+            }
+            opciones.put(argumentos[i], argumentos[i + 1]);
+        }
+        return opciones;
+    }
+
+    private static String requerida(Map<String, String> opciones, String nombre) {
+        String valor = opciones.get(nombre);
+        if (valor == null || valor.isBlank()) {
+            throw new IllegalArgumentException("Falta " + nombre);
+        }
+        return valor;
+    }
+}

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.veris.conciliacion.api.integracion.BaseDeDatosDePrueba;
 import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
+import com.veris.conciliacion.api.sinteticos.GeneradorDeSinteticos;
 import com.veris.conciliacion.batch.almacen.AlmacenArchivosVolumen;
 import com.veris.conciliacion.batch.aplicacion.ingesta.EntradaArchivo;
 import com.veris.conciliacion.batch.aplicacion.ingesta.EstadoArchivo;
@@ -21,8 +22,11 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.LocalDate;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,6 +36,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -61,6 +66,8 @@ class IngestaServiceTest {
 
     private static final String DINERS = "diners";
     private static final String SIN_PACK = "guayaquil";
+    /** Una semilla que no usa ninguna otra prueba: la base de datos se comparte y las huellas no se repiten. */
+    private static final long SEMILLA_PROPIA = 4242L;
 
     @DynamicPropertySource
     static void baseDeDatos(DynamicPropertyRegistry registro) {
@@ -357,6 +364,23 @@ class IngestaServiceTest {
         assertThat(fila(id).get("banco_id")).isNull();
         assertThat(fila(id).get("bank_pack_id"))
                 .isEqualTo(packs.comun().orElseThrow().bankPackId());
+    }
+
+    @Test
+    @DisplayName("TSK-040 La entrega sintética de Diners se valida, con sus tres Excel como archivos hijos")
+    void entregaSinteticaDeDiners(@TempDir Path salida) throws IOException {
+        GeneradorDeSinteticos.Resultado sinteticos = GeneradorDeSinteticos.generar(
+                Path.of(ConfiguracionDePrueba.RUTA_PACKS), salida, LocalDate.of(2026, 11, 24), SEMILLA_PROPIA);
+        long zip = recibido(
+                liquidacion(sinteticos.entrega().getFileName().toString(), Files.readAllBytes(sinteticos.entrega())));
+
+        assertThat(ingesta.validar(zip)).isEqualTo(EstadoArchivo.VALIDADO);
+
+        assertThat(jdbc.queryForList(
+                        "SELECT estado FROM archivos_ingestados WHERE archivo_padre_id = ? ORDER BY nombre_original",
+                        String.class,
+                        zip))
+                .containsExactly("VALIDADO", "VALIDADO", "VALIDADO");
     }
 
     private long recibido(EntradaArchivo entrada) {

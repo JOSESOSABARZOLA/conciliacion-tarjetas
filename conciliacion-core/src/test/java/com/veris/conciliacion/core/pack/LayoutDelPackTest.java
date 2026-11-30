@@ -12,7 +12,11 @@ class LayoutDelPackTest {
 
     private static LayoutDelPack conPatron(String patron) {
         return new LayoutDelPack(
-                "layouts/prueba.yaml", "prueba", RolLayout.LIQUIDACION_ADQUIRENTE, Optional.ofNullable(patron));
+                "layouts/prueba.yaml",
+                "prueba",
+                RolLayout.LIQUIDACION_ADQUIRENTE,
+                Optional.ofNullable(patron),
+                List.of());
     }
 
     @Test
@@ -45,7 +49,8 @@ class LayoutDelPackTest {
     }
 
     @Test
-    @DisplayName("CP-015-02-5 El pack común expone su layout del reporte de BC con su rol, sin patrón de nombre")
+    @DisplayName(
+            "CP-015-02-5 El pack común expone su layout del reporte de BC con su rol y sus campos en orden, sin patrón de nombre")
     void layoutsDelPackComun() {
         ContenidoPack comun = PacksDePrueba.leer(
                 AmbitoPack.COMUN, BankPackLoader.CARPETA_COMUN, PacksDePrueba.CONFIG.resolve("common"));
@@ -59,6 +64,12 @@ class LayoutDelPackTest {
             assertThat(layout.ruta()).isEqualTo("layouts/erp-cxc-abiertas.yaml");
             assertThat(layout.rol()).isEqualTo(RolLayout.PARTIDAS_ABIERTAS);
             assertThat(layout.patronNombre()).isEmpty();
+            assertThat(layout.campos().getFirst())
+                    .isEqualTo(new LayoutDelPack.CampoDelLayout("numeroLote", "lote", "string"));
+            assertThat(layout.campos())
+                    .filteredOn(campo -> !campo.origenConocido())
+                    .extracting(LayoutDelPack.CampoDelLayout::destino)
+                    .contains("valor_total", "autorizacion");
         });
     }
 }

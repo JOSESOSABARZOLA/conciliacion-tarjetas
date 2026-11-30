@@ -87,6 +87,22 @@ La ingesta guarda la copia del archivo en el almacén antes de nada, lo registra
 - **Nada se borra ni se mueve en la carpeta.** Lo ya entregado se recuerda en memoria. Tras un reinicio se vuelve a entregar, y la ingesta lo reconoce como repetido.
 - **Solo datos sintéticos:** ningún archivo real de los bancos entra en esa carpeta ni en el repositorio.
 
+### Datos sintéticos (TSK-040)
+
+`scripts/datos/generar-sinteticos.sh` genera una semana sintética de Diners para las pruebas funcionales. Toma las columnas de los layouts de `config/` y no escribe nada si un pack no es válido.
+
+```bash
+scripts/datos/generar-sinteticos.sh --salida ./sinteticos-local --corte 2026-11-24   # un martes (DIN-01)
+scripts/datos/generar-sinteticos.sh --help                                          # qué escribe cada archivo
+```
+
+- **La entrega**, en `recepcion/diners/`: un ZIP con los tres Excel, como llegan por el SFTP, sin las copias en TXT. Con `CONCILIACION_RECEPCION_CARPETA=./sinteticos-local/recepcion`, la recepción automática la recoge.
+- **La variante descuadrada**, en `variantes/diners/`: otra semana con un bloque descuadrado en un centavo. Para probarla, se copia a mano a la carpeta de recepción.
+- **El reporte de BC**, en `reporte-bc/`. Usa las columnas del layout común y, donde el layout dice `POR_CONFIRMAR`, los nombres provisionales de AP-188.
+- **El manifiesto `casos-<corte>.md`:** cada vale y cada partida, con su caso y su resultado esperado. Los resultados esperados son provisionales hasta la corrida.
+- **Con los mismos argumentos salen los mismos bytes**, y lo que ya está igual no se reescribe. Volver a dejar la misma entrega en la carpeta sirve para probar los repetidos.
+- **Todo es inventado:** el nombre del titular va vacío, las tarjetas usan el BIN 999999 y la comisión del 4,50 % no es la de ningún contrato. Lo probado con estos datos queda `pendiente-validar-con-real`.
+
 ### Base de datos (DEC-013)
 
 - **La aplicación necesita PostgreSQL 18** con la base, los roles `conciliacion_owner`, `conciliacion_app` y `conciliacion_lectura`, y el esquema `conciliacion` del dueño. Eso lo crea quien administra la base de datos, no una migración (DEC-013 §2.2).
