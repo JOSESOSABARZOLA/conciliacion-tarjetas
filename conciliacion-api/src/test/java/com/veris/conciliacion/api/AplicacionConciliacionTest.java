@@ -19,7 +19,8 @@ import org.springframework.test.context.DynamicPropertySource;
             ConfiguracionDePrueba.ENTRADA_FILAS,
             ConfiguracionDePrueba.ENTRADA_MIEMBROS,
             ConfiguracionDePrueba.ENTRADA_DESCOMPRIMIDO,
-            ConfiguracionDePrueba.ENTRADA_RELACION
+            ConfiguracionDePrueba.ENTRADA_RELACION,
+            ConfiguracionDePrueba.CORRIDA_BLOQUE
         })
 class AplicacionConciliacionTest {
 

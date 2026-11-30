@@ -43,6 +43,7 @@ import org.springframework.test.context.DynamicPropertySource;
             ConfiguracionDePrueba.ENTRADA_MIEMBROS,
             ConfiguracionDePrueba.ENTRADA_DESCOMPRIMIDO,
             ConfiguracionDePrueba.ENTRADA_RELACION,
+            ConfiguracionDePrueba.CORRIDA_BLOQUE,
             "conciliacion.recepcion.intervalo=PT1H"
         })
 @DisplayName("Recepción automática por SFTP (HU-001)")
@@ -72,8 +73,7 @@ class RecepcionSftpServiceTest {
     private JdbcTemplate jdbc;
 
     @Test
-    @DisplayName(
-            "CP-001-01-1 Un archivo nuevo en el SFTP queda recibido, validado y normalizado sin acción de una persona")
+    @DisplayName("CP-001-01-1 Un archivo nuevo en el SFTP queda recibido y validado sin acción de una persona")
     void archivoNuevo() throws IOException {
         byte[] contenido = ArchivosSinteticos.liquidacion();
         Files.write(DINERS.resolve("LIQUIDADOS_NUEVO.XLS"), contenido);
@@ -93,9 +93,8 @@ class RecepcionSftpServiceTest {
                         "SELECT count(*) FROM transacciones_canonicas WHERE archivo_id = ?",
                         Integer.class,
                         fila.get("id")))
-                .as("normalizado al validarse (AP-189)")
-                .isPositive()
-                .isEqualTo(fila.get("total_registros"));
+                .as("se normaliza en su corrida, no al recibirse (AP-191, decisión 1)")
+                .isZero();
     }
 
     @Test

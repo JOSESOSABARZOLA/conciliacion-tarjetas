@@ -55,6 +55,12 @@ public class PartidaAbiertaErpRepository {
             String raw,
             String valoresOriginales) {}
 
+    /** Una cuenta por cobrar que puede cruzarse; {@code llaves} van por nombre de columna. */
+    public record PartidaFila(long id, String identidadHash, Map<String, String> llaves, BigDecimal valor) {}
+
+    /** Las columnas de llaves de cruce que se leen de una partida. */
+    public static final List<String> COLUMNAS_DE_LLAVE = List.of("lote", "voucher", "autorizacion", "referencia");
+
     /** Lo que quedó de una carga en la base. */
     public record ResumenDeCarga(int partidas, int noUnicas, BigDecimal monto) {}
 
@@ -110,6 +116,27 @@ public class PartidaAbiertaErpRepository {
                 .param("archivo", archivoId)
                 .update();
         return retiradas;
+    }
+
+    /**
+     * Las partidas de una carga cuya identidad es única en ella: las que pueden entrar en el cruce de la corrida que la
+     * selló, sea o no la vigente hoy (DEC-006 p. 2 y 4).
+     */
+    public List<PartidaFila> unicasDeLaCarga(long archivoId) {
+        return jdbc.sql("""
+                        SELECT id, identidad_hash, lote, voucher, autorizacion, referencia, valor
+                        FROM partidas_abiertas_erp WHERE archivo_id = :archivo AND identidad_unica ORDER BY id
+                        """)
+                .param("archivo", archivoId)
+                .query((fila, n) -> {
+                    Map<String, String> llaves = new TreeMap<>();
+                    for (String columna : COLUMNAS_DE_LLAVE) {
+                        llaves.put(columna, fila.getString(columna));
+                    }
+                    return new PartidaFila(
+                            fila.getLong("id"), fila.getString("identidad_hash"), llaves, fila.getBigDecimal("valor"));
+                })
+                .list();
     }
 
     public ResumenDeCarga resumen(long archivoId) {

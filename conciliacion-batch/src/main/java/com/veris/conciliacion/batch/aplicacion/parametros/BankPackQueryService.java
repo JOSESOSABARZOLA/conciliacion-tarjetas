@@ -25,6 +25,13 @@ public class BankPackQueryService {
         return Optional.ofNullable(actual.get().habilitados().get(codigoBanco));
     }
 
+    /** El pack de liquidador habilitado con ese id de {@code bank_packs}: el sellado en un archivo o en una corrida. */
+    public Optional<PackDesplegado> porId(long bankPackId) {
+        return actual.get().habilitados().values().stream()
+                .filter(pack -> pack.bankPackId() == bankPackId)
+                .findFirst();
+    }
+
     /** El pack común, si quedó habilitado. */
     public Optional<PackDesplegado> comun() {
         return actual.get().comun();

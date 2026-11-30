@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.zip.ZipEntry;
@@ -23,7 +24,7 @@ import org.apache.poi.ss.usermodel.Sheet;
  * la firma OLE2 seguida de bytes al azar: pasa la comprobación del tipo, pero no se puede leer. {@link #liquidacion()}
  * es un Excel del generador (TSK-040), que se lee con el layout del pack. Pendiente de validar con real.
  */
-final class ArchivosSinteticos {
+public final class ArchivosSinteticos {
 
     private static final byte[] FIRMA_OLE2 = {
         (byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0, (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1
@@ -45,8 +46,21 @@ final class ArchivosSinteticos {
                 Path.of(ConfiguracionDePrueba.RUTA_PACKS), CORTE, SEMILLAS.incrementAndGet());
     }
 
+    /** El primer corte propio de las corridas de prueba: un martes, lejos del de las demás pruebas. */
+    private static final LocalDate PRIMER_CORTE_PROPIO = LocalDate.of(2026, 1, 6);
+
+    private static final AtomicInteger CORTES = new AtomicInteger();
+
+    /**
+     * Un martes que no ha usado ninguna otra prueba de esta ejecución: la base de datos se comparte, y una corrida
+     * concilia todo lo validado de su corte.
+     */
+    public static LocalDate nuevoCorte() {
+        return PRIMER_CORTE_PROPIO.plusWeeks(CORTES.getAndIncrement());
+    }
+
     /** Una semilla que no ha usado ninguna otra prueba de esta ejecución. */
-    static long nuevaSemilla() {
+    public static long nuevaSemilla() {
         return SEMILLAS.incrementAndGet();
     }
 

@@ -15,7 +15,9 @@ enum CasoSintetico {
     RECHAZO_BANCO(
             "Diners rechazó el vale (estado 2 y causal 1, sintéticos); la partida está en BC", "Error RECHAZO_BANCO"),
     COLISION("Dos partidas de BC con las mismas llaves y el mismo valor", "Error COLISION"),
-    OTRO_BANCO("La partida de BC está registrada con el perfil y la cuenta de otro banco", "Error OTRO_BANCO"),
+    OTRO_BANCO(
+            "La partida de BC está registrada con el perfil y la cuenta de otro banco",
+            "Conciliado: el cruce busca en todos los bancos (RB-17; AP-191, decisión 3)"),
     PERFIL_EXCLUIDO("Partida de BC con el perfil «clientes generales», sin vale", "Excluida del cruce (RB-12)"),
     PARTIDA_SIN_VALE("Partida de BC de Diners sin vale en esta entrega", "Sigue abierta en BC");
 

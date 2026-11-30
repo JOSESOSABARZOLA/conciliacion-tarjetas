@@ -65,6 +65,10 @@
           "required": ["columna_causal", "catalogo_causales", "tratamiento"],
           "properties": {
             "columna_causal": { "$ref": "#/$defs/campo" },
+            "condicion": {
+              "description": "Expresión que da verdadero en un vale rechazado por el liquidador: no entra en el cruce (DEC-008 §2.4; AP-191)",
+              "$ref": "#/$defs/texto"
+            },
             "catalogo_causales": { "$ref": "#/$defs/texto" },
             "tratamiento": { "$ref": "#/$defs/texto" }
           }

@@ -1,0 +1,33 @@
+package com.veris.conciliacion.core.puertos;
+
+import com.veris.conciliacion.core.calculation.CalculoDelVoucher;
+import com.veris.conciliacion.core.matching.ErrorDelVoucher;
+import com.veris.conciliacion.core.matching.ResultadoDeCruce.Conciliado;
+import java.util.List;
+
+/**
+ * Persiste los resultados de un bloque de la corrida: cruces, errores y cálculos (COMPONENT_CATALOG §6.2). Su
+ * implementación reparte el bloque entre los servicios dueños de cada tabla, en la transacción del bloque, y no escribe
+ * nada por su cuenta (DEC-057). Cada operación se puede repetir sin duplicar nada: un paso que falla se reanuda.
+ */
+public interface ResultadosCorrida {
+
+    /** Los cálculos de un vale. */
+    record CalculosDeUnVoucher(long voucherId, List<CalculoDelVoucher> calculos) {
+
+        public CalculosDeUnVoucher {
+            calculos = List.copyOf(calculos);
+        }
+    }
+
+    /** Los vales que rechazó el liquidador pasan a rechazados, antes del cruce (DEC-008 §2.4). */
+    void apartarRechazos(long corridaId, List<Long> vouchers);
+
+    /** Los cruces exactos del bloque, y sus vales, conciliados. */
+    void conciliar(long corridaId, List<Conciliado> bloque);
+
+    void registrarCalculos(long corridaId, List<CalculosDeUnVoucher> bloque);
+
+    /** Lo no cruzado del bloque, con su motivo; sus vales quedan sin cuadrar, salvo los rechazados. */
+    void registrarErrores(long corridaId, List<ErrorDelVoucher> bloque);
+}

@@ -1,0 +1,39 @@
+package com.veris.conciliacion.batch.aplicacion.voucher;
+
+import com.veris.conciliacion.batch.persistencia.voucher.VoucherRepository;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * El único que cambia {@code transacciones_canonicas.estado} (COMPONENT_CATALOG §5), con las transiciones de EST-02
+ * que hacen falta para el 04-dic: de normalizado a conciliado, no cuadrado o rechazado por el liquidador. Un voucher
+ * que ya no está normalizado no cambia, así que repetir un paso de la corrida no cambia nada.
+ */
+@Service
+public class EstadoVoucherService {
+
+    private static final String NORMALIZADA = "NORMALIZADA";
+
+    private final VoucherRepository vouchers;
+
+    public EstadoVoucherService(VoucherRepository vouchers) {
+        this.vouchers = vouchers;
+    }
+
+    @Transactional
+    public int conciliar(List<Long> ids) {
+        return vouchers.cambiarEstado(ids, NORMALIZADA, "CONCILIADA");
+    }
+
+    @Transactional
+    public int noCuadrar(List<Long> ids) {
+        return vouchers.cambiarEstado(ids, NORMALIZADA, "NO_CUADRADA");
+    }
+
+    /** Solo los que el liquidador rechazó: el modelo exige {@code es_rechazo} ({@code ck_tc_rechazada}). */
+    @Transactional
+    public int rechazar(List<Long> ids) {
+        return vouchers.cambiarEstado(ids, NORMALIZADA, "RECHAZADA");
+    }
+}

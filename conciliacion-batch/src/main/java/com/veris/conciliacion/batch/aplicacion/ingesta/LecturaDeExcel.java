@@ -90,8 +90,13 @@ public class LecturaDeExcel {
         return normalizer.normalizar(new Normalizer.Entrada(layout, campos, llaves, parametros, nombre, hoja));
     }
 
-    /** El layout de liquidación en Excel del pack: el que admite el nombre del archivo o, si hay uno solo, ese. */
-    private static LayoutDelPack layoutDeLiquidacion(PackDesplegado pack, String nombre) {
+    /**
+     * El layout de liquidación en Excel del pack: el que admite el nombre del archivo o, si hay uno solo, ese. Lo usa
+     * también el cálculo, para leer el registro original de cada voucher (AP-188).
+     *
+     * @throws LecturaNoValida si el pack no tiene un único layout para el archivo
+     */
+    public static LayoutDelPack layoutDeLiquidacion(PackDesplegado pack, String nombre) {
         List<LayoutDelPack> candidatos = pack.pack().layouts().stream()
                 .filter(layout -> layout.rol() == RolLayout.LIQUIDACION_ADQUIRENTE)
                 .filter(LecturaDeExcel::enExcel)

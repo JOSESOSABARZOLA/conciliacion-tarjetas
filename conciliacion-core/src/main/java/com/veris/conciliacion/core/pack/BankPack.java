@@ -1,5 +1,6 @@
 package com.veris.conciliacion.core.pack;
 
+import com.veris.conciliacion.core.calculation.Formula;
 import com.veris.conciliacion.core.canonical.CamposCanonicos;
 import com.veris.conciliacion.core.expresiones.Valor;
 import com.veris.conciliacion.core.pack.LayoutDelPack.ArchivoDelLayout;
@@ -39,6 +40,7 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
     private static final String CAMPOS_CANONICOS = "campos-canonicos.yaml";
     private static final String MATCHING = "matching.yaml";
     private static final String BANK = "bank.yaml";
+    private static final String CALCULOS = "calculos.yaml";
     private static final String COMMON = "common.yaml";
     private static final String NIVEL_EXACTO = "exacto";
     private static final int FILA_DE_DATOS_CON_CABECERA = 2;
@@ -79,6 +81,40 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
             }
         }
         return List.copyOf(llaves);
+    }
+
+    /** El id del primer nivel exacto del cruce: es la regla con que se registra un cruce exacto ({@code matches}). */
+    public Optional<String> nivelExacto() {
+        for (JsonNode nivel : archivos().path(MATCHING).path("matching").path("niveles")) {
+            if (NIVEL_EXACTO.equals(Recorrido.texto(nivel.path("tipo")))) {
+                return Optional.ofNullable(Recorrido.texto(nivel.path("id")));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** La condición que da verdadero en un vale rechazado por el liquidador ({@code calculos.rechazos.condicion}). */
+    public Optional<String> condicionDeRechazo() {
+        return Optional.ofNullable(Recorrido.texto(archivos()
+                        .path(CALCULOS)
+                        .path("calculos")
+                        .path("rechazos")
+                        .path("condicion")))
+                .filter(LayoutDelPack::confirmado);
+    }
+
+    /** Las fórmulas que se verifican en cada voucher ({@code calculos.formulas} con {@code verificar: true}). */
+    public List<Formula> formulasAVerificar() {
+        List<Formula> formulas = new ArrayList<>();
+        for (JsonNode formula : archivos().path(CALCULOS).path("calculos").path("formulas")) {
+            String expresion = Recorrido.texto(formula.path("expresion"));
+            if (formula.path("verificar").asBoolean(false)
+                    && expresion != null
+                    && LayoutDelPack.confirmado(expresion)) {
+                formulas.add(new Formula(Recorrido.texto(formula.path("id")), expresion));
+            }
+        }
+        return List.copyOf(formulas);
     }
 
     /** El día de la semana que cierra el corte ({@code calendario.corte.dia}), si el pack lo da. */

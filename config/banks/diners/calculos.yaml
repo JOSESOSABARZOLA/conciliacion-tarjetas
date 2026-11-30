@@ -15,6 +15,8 @@ calculos:
       - { effective_from: POR_CONFIRMAR, effective_to: null, modo: viene_en_archivo, tasa: null, motivo: "DIN-17; P-JUL-03" }
   rechazos:
     columna_causal: causal_rechazo
+    # EUTVAL: 1 procesado, 2 rechazado (AP-009, columna 18); no verificable en las muestras: provisional (AP-191)
+    condicion: "estado_vale == '2'"
     catalogo_causales: POR_CONFIRMAR       # P-JUL-02
     tratamiento: "Se separan del cruce; el banco los debita y la comisión se cobra igual (DIN-16, provisional)"
   tolerancias:

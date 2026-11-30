@@ -47,7 +47,7 @@ campos:
   - { origen: EUUBVL, destino: ignorar,            tipo: string }                       # total bruto del vale completo (Q-74)
   - { origen: EUUCVL, destino: ignorar,            tipo: string }                       # sin identificar
   - { origen: EUCAU1, destino: causal_rechazo,     tipo: string }                       # interpretación, POR_CONFIRMAR
-  - { origen: EUTVAL, destino: ignorar,            tipo: string }                       # 1 procesado, 2 rechazado; sin canónico
+  - { origen: EUTVAL, destino: estado_vale,        tipo: string }                       # 1 procesado, 2 rechazado (AP-009, columna 18; no verificable: provisional)
   - { origen: EUNREC, destino: lote,               tipo: string }                       # recap o lote, confirmado
   - { origen: EUNLOT, destino: ignorar,            tipo: string }                       # cero en las filas de Diners (Q-47)
   - { origen: EUCOMR, destino: ignorar,            tipo: string }                       # comprobante de retención; sin canónico

@@ -33,7 +33,8 @@ class ArranqueAplicacionTest {
         "--" + ConfiguracionDePrueba.ENTRADA_FILAS,
         "--" + ConfiguracionDePrueba.ENTRADA_MIEMBROS,
         "--" + ConfiguracionDePrueba.ENTRADA_DESCOMPRIMIDO,
-        "--" + ConfiguracionDePrueba.ENTRADA_RELACION
+        "--" + ConfiguracionDePrueba.ENTRADA_RELACION,
+        "--" + ConfiguracionDePrueba.CORRIDA_BLOQUE
     };
 
     @Test
@@ -112,6 +113,20 @@ class ArranqueAplicacionTest {
         assertThatThrownBy(() -> arrancarSinBaseDeDatos(sinLimites))
                 .hasStackTraceContaining("CONCILIACION_ENTRADA_TAMANO")
                 .hasStackTraceContaining("CONCILIACION_ENTRADA_ZIP_*");
+    }
+
+    @Test
+    @DisplayName("CP-SEC072-9 Sin el tamaño del bloque de la corrida, la aplicación no arranca (AP-191)")
+    void noArrancaSinBloqueDeLaCorrida() {
+        String[] sinBloque = Stream.of(
+                        Stream.of(BaseDeDatosDePrueba.comoArgumentos()),
+                        Stream.of(CON_ENTRADA).filter(argumento -> !argumento.contains("conciliacion.corrida.")),
+                        Stream.of(PERFIL_LOCAL, CON_RUTA, CON_PACKS_RUTA, CON_PACKS_COMMIT))
+                .flatMap(argumentos -> argumentos)
+                .toArray(String[]::new);
+
+        assertThatThrownBy(() -> arrancarSinBaseDeDatos(sinBloque))
+                .hasStackTraceContaining("CONCILIACION_CORRIDA_BLOQUE");
     }
 
     @Test

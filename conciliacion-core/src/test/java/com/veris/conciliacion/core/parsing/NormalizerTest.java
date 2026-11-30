@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -94,6 +95,57 @@ class NormalizerTest {
         // Dos cabeceras y dos totales de bloque, y la cabecera repetida
         assertThat(resultado.totalExcluidos()).isEqualTo(5);
         assertThat(resultado.liquidaciones()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("AP-191 Lo que declara el banco en sus totales queda aparte, aunque una fila no llegue a voucher")
+    void totalDeclarado() {
+        List<List<Object>> filas = new ArrayList<>(bloque(LIQUIDACION, vale("4521", "10.10"), vale("4522", "20.20")));
+        filas.addAll(bloque(OTRA_LIQUIDACION, vale("4600", "5.00")));
+        filas.get(2).set(columnaDe("fecha_vale"), "no-es-fecha");
+
+        ResultadoNormalizacion resultado = normalizar(filas);
+
+        assertThat(resultado.vouchers()).hasSize(2);
+        assertThat(resultado.observadas()).hasSize(1);
+        assertThat(resultado.declarado()).hasValueSatisfying(declarado -> {
+            assertThat(declarado.registrosDeDetalle()).isEqualTo(3);
+            assertThat(declarado.importes())
+                    .containsEntry("valor_total", Money.de("35.30"))
+                    .containsKey("comision");
+        });
+    }
+
+    @Test
+    @DisplayName("AP-188 Del registro original salen los mismos campos que al normalizar; uno ilegible queda vacío")
+    void camposDelRegistro() {
+        VoucherNormalizado voucher = normalizar(bloque(LIQUIDACION, vale("4521", "10.10")))
+                .vouchers()
+                .getFirst();
+        Map<String, String> raw = new HashMap<>(voucher.raw());
+
+        Map<String, Valor> campos = Normalizer.camposDelRegistro(
+                layout, ExcelDePrueba.campos(), raw, Set.of("valor_total", "comision", "iva"));
+
+        assertThat(campos)
+                .containsOnlyKeys("valor_total", "comision", "iva")
+                .containsEntry("valor_total", voucher.campos().get("valor_total"))
+                .containsEntry("comision", voucher.campos().get("comision"));
+        raw.put(origenDe("comision"), "no-es-importe");
+        assertThat(Normalizer.camposDelRegistro(layout, ExcelDePrueba.campos(), raw, Set.of("comision")))
+                .containsEntry("comision", Valor.Nulo.VALOR);
+    }
+
+    private String origenDe(String destino) {
+        return layout.campos().stream()
+                .filter(campo -> destino.equals(campo.destino()))
+                .findFirst()
+                .orElseThrow()
+                .origen();
+    }
+
+    private int columnaDe(String destino) {
+        return ExcelDePrueba.cabecera(layout).indexOf(origenDe(destino));
     }
 
     @Test

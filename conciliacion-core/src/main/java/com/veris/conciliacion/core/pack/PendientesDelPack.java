@@ -5,7 +5,6 @@ import com.veris.conciliacion.core.expresiones.EvaluadorPropio;
 import com.veris.conciliacion.core.expresiones.ExpresionNoValida;
 import com.veris.conciliacion.core.expresiones.TipoValor;
 import com.veris.conciliacion.core.puertos.EvaluadorExpresiones;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -59,7 +58,10 @@ final class PendientesDelPack {
                     List.of(
                             LugarDeExpresion.valor("/matching/niveles/\\d+/transformacion_llave/.+"),
                             LugarDeExpresion.condicion("/matching/pendientes_legitimos/\\d+/condicion")),
-            TipoArchivo.CALCULOS, List.of(LugarDeExpresion.condicion("/calculos/formulas/\\d+/expresion")));
+            TipoArchivo.CALCULOS,
+                    List.of(
+                            LugarDeExpresion.condicion("/calculos/formulas/\\d+/expresion"),
+                            LugarDeExpresion.condicion("/calculos/rechazos/condicion")));
 
     private static final EvaluadorExpresiones EVALUADOR = new EvaluadorPropio();
 
@@ -74,7 +76,7 @@ final class PendientesDelPack {
      * llave de cruce por confirmar en la contraparte es un campo crítico de este pack.
      */
     static void revisar(PackLeido pack, PackLeido comun, CamposCanonicos campos, ModoPack modo, Hallazgos hallazgos) {
-        Map<String, TipoValor> tipos = tiposDeCampos(campos);
+        Map<String, TipoValor> tipos = campos.tiposDeExpresion();
         Set<String> llaves =
                 pack.contenido().ambito() == AmbitoPack.LIQUIDADOR ? ReglasDelPack.llavesDeCruce(pack) : Set.of();
         for (Map.Entry<String, JsonNode> archivo : pack.arboles().entrySet()) {
@@ -183,12 +185,6 @@ final class PendientesDelPack {
         } catch (ExpresionNoValida e) {
             hallazgos.error("V10", archivo, ruta, "La expresión no compila: " + e.getMessage());
         }
-    }
-
-    private static Map<String, TipoValor> tiposDeCampos(CamposCanonicos campos) {
-        Map<String, TipoValor> tipos = new HashMap<>();
-        campos.tipos().forEach((nombre, tipo) -> tipos.put(nombre, TipoValor.deCampoCanonico(tipo)));
-        return tipos;
     }
 
     private static void porConfirmar(String archivo, String ruta, boolean critico, ModoPack modo, Hallazgos hallazgos) {

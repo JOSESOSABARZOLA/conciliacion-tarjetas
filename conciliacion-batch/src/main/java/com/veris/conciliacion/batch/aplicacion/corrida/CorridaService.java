@@ -1,0 +1,275 @@
+package com.veris.conciliacion.batch.aplicacion.corrida;
+
+import com.veris.conciliacion.batch.aplicacion.auditoria.AuditoriaService;
+import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
+import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
+import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService.CorteDeBanco;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.CargaDelReporte;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
+import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
+import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
+import com.veris.conciliacion.batch.persistencia.corrida.CorridaRepository;
+import com.veris.conciliacion.batch.persistencia.corrida.CorridaRepository.CorridaFila;
+import com.veris.conciliacion.batch.persistencia.corrida.CorridaRepository.CorridaNueva;
+import com.veris.conciliacion.core.control.Recuento;
+import com.veris.conciliacion.core.control.ResultadoDeControl;
+import com.veris.conciliacion.core.control.TerminoDeControl;
+import com.veris.conciliacion.core.pack.BankPackRef;
+import com.veris.conciliacion.core.puertos.Reloj;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/** El dueño de {@code corridas} y {@code corrida_archivos} (CMP-ORQ; BACKEND_COMPONENT_DESIGN §3.2 y §7.2). */
+@Service
+public class CorridaService {
+
+    private static final Logger LOG = LoggerFactory.getLogger(CorridaService.class);
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final String TABLA = "corridas";
+    private static final String EN_EJECUCION = "EN_EJECUCION";
+    private static final String CORTE_ABIERTO = "ABIERTO";
+    /** La versión del esquema de {@code corridas.resultados} (DATA_MODEL_CHANGE_PROPOSAL §6, PMD-10 c). */
+    private static final int VERSION_DE_RESULTADOS = 1;
+
+    private final CorridaRepository corridas;
+    private final CatalogoQueryService catalogos;
+    private final BankPackQueryService packs;
+    private final CorteQueryService cortes;
+    private final IngestaQueryService ingestaConsultas;
+    private final IngestaService ingesta;
+    private final AuditoriaService auditoria;
+    private final Reloj reloj;
+    private final ApplicationEventPublisher eventos;
+
+    public CorridaService(
+            CorridaRepository corridas,
+            CatalogoQueryService catalogos,
+            BankPackQueryService packs,
+            CorteQueryService cortes,
+            IngestaQueryService ingestaConsultas,
+            IngestaService ingesta,
+            AuditoriaService auditoria,
+            Reloj reloj,
+            ApplicationEventPublisher eventos) {
+        this.corridas = corridas;
+        this.catalogos = catalogos;
+        this.packs = packs;
+        this.cortes = cortes;
+        this.ingestaConsultas = ingestaConsultas;
+        this.ingesta = ingesta;
+        this.auditoria = auditoria;
+        this.reloj = reloj;
+        this.eventos = eventos;
+    }
+
+    /**
+     * Una corrida lanzada.
+     *
+     * @param avisos lo que conviene saber antes de mirar su resultado, sin impedirla (CA-011-04)
+     */
+    public record Lanzamiento(long corridaId, List<String> avisos) {}
+
+    /**
+     * TRX-03: comprueba el corte y los insumos, sella el pack y la última carga del reporte de BC (DEC-006 p. 4), crea
+     * la corrida y, al confirmarse, lanza su job (§7.2).
+     *
+     * @throws LanzamientoNoValido si falta algo para conciliar, con el motivo
+     * @throws CorridaEnCurso si ya hay una del mismo banco y corte (CA-019-04)
+     */
+    @Transactional
+    public Lanzamiento lanzar(String bancoCodigo, long corteId, long usuarioId) {
+        long bancoId = catalogos
+                .idDeBanco(bancoCodigo)
+                .orElseThrow(() -> new LanzamientoNoValido("El banco " + bancoCodigo + " no está en el catálogo"));
+        PackDesplegado pack = packs.packDe(bancoCodigo)
+                .orElseThrow(() -> new LanzamientoNoValido(
+                        "El banco " + bancoCodigo + " no tiene un pack habilitado: revise el despliegue de packs"));
+        CorteDeBanco corte = cortes.porId(corteId)
+                .filter(encontrado -> encontrado.bancoId() == bancoId)
+                .orElseThrow(() -> new LanzamientoNoValido("El corte " + corteId + " no es de " + bancoCodigo));
+        if (!CORTE_ABIERTO.equals(corte.estado())) {
+            throw new LanzamientoNoValido("El corte " + corteId + " está " + corte.estado() + ": solo consulta");
+        }
+        // Antes que los insumos: los de una corrida en curso ya no están validados, y el motivo sería otro
+        if (corridas.hayEnEjecucion(bancoId, corteId)) {
+            throw new CorridaEnCurso(bancoCodigo, corteId);
+        }
+        List<Long> insumos = ingestaConsultas.insumosDelCorte(bancoId, corteId);
+        if (insumos.isEmpty()) {
+            throw new LanzamientoNoValido("El corte " + corteId + " no tiene liquidaciones validadas por conciliar");
+        }
+        CargaDelReporte carga = ingestaConsultas
+                .ultimaCargaDelReporte()
+                .orElseThrow(() -> new LanzamientoNoValido("No hay ningún reporte de BC cargado: cárguelo antes"));
+        BankPackRef ref = pack.pack().ref();
+        long corridaId;
+        try {
+            corridaId = corridas.crear(new CorridaNueva(
+                    bancoId,
+                    pack.bankPackId(),
+                    ref.packVersion(),
+                    ref.gitCommit(),
+                    ref.packHash(),
+                    ref.schemaVersion(),
+                    carga.archivoId(),
+                    corteId,
+                    usuarioId));
+        } catch (DuplicateKeyException e) {
+            throw new CorridaEnCurso(bancoCodigo, corteId);
+        }
+        corridas.anotarArchivos(corridaId, insumos);
+        auditoria.registrar(
+                usuarioId,
+                "CORRIDA_INICIADA",
+                TABLA,
+                corridaId,
+                Map.of(
+                        "banco", bancoCodigo,
+                        "corte_id", Long.toString(corteId),
+                        "carga_reporte_id", Long.toString(carga.archivoId()),
+                        "insumos", Integer.toString(insumos.size())));
+        List<String> avisos = avisosDeLaCarga(carga, corte);
+        avisos.forEach(aviso -> LOG.warn("Corrida {}: {}", corridaId, aviso));
+        eventos.publishEvent(new CorridaLanzada(corridaId));
+        return new Lanzamiento(corridaId, avisos);
+    }
+
+    /** Un reporte cargado antes del fin del corte puede no tener lo último que registró caja (CA-011-04). */
+    public static List<String> avisosDeLaCarga(CargaDelReporte carga, CorteDeBanco corte) {
+        List<String> avisos = new ArrayList<>();
+        LocalDate cargada =
+                carga.procesadaAt().atZoneSameInstant(Reloj.ZONA_NEGOCIO).toLocalDate();
+        if (cargada.isBefore(corte.fechaHasta())) {
+            avisos.add("El último reporte de BC se cargó el " + cargada + ", antes del fin del corte ("
+                    + corte.fechaHasta() + "): puede faltar lo registrado después (CA-011-04)");
+        }
+        return avisos;
+    }
+
+    /**
+     * Paso {@code PREPARAR}: anota el job de la corrida y pasa sus insumos a {@code PROCESANDO}. Se puede repetir.
+     *
+     * @throws IllegalStateException si la corrida ya no está en ejecución
+     */
+    @Transactional
+    public void preparar(long corridaId, long jobInstanceId) {
+        CorridaFila corrida = enEjecucion(corridaId);
+        corridas.anotarJob(corrida.id(), jobInstanceId);
+        ingesta.marcarProcesando(corridas.archivos(corridaId));
+    }
+
+    /**
+     * Paso {@code CONTROLAR}: guarda el resultado de la ecuación de control, la única fuente de la decisión de cierre y
+     * de exportar (DEC-007), deja los insumos {@code PROCESADO} y la corrida {@code COMPLETADA}. Una corrida que no
+     * cuadra también se completa, pero queda marcada y no se podrá exportar (CA-024-02).
+     *
+     * @param avisos lo que conviene saber del resultado
+     */
+    @Transactional
+    public void completar(long corridaId, ResultadoDeControl resultado, List<String> avisos) {
+        CorridaFila corrida = enEjecucion(corridaId);
+        corridas.terminar(
+                corridaId,
+                "COMPLETADA",
+                resultados(resultado, avisos).toString(),
+                reloj.ahora().atOffset(ZoneOffset.UTC));
+        ingesta.marcarProcesados(corridas.archivos(corridaId));
+        auditoria.registrar(
+                corrida.creadaPor(),
+                "CORRIDA_FINALIZADA",
+                TABLA,
+                corridaId,
+                Map.of("estado", "COMPLETADA", "cuadra", Boolean.toString(resultado.cuadra())));
+        if (!resultado.cuadra()) {
+            LOG.error(
+                    "ALERTA: la corrida {} no cuadra: difieren {} vales y {} (CA-024-02)",
+                    corridaId,
+                    resultado.diferencia().conteo(),
+                    resultado.diferencia().monto());
+        }
+    }
+
+    /**
+     * La corrida termina {@code FALLIDA} y sus insumos, {@code ERROR_PROCESO}, para que otra corrida del corte los
+     * retome (EST-01). Una que ya no está en ejecución no cambia.
+     *
+     * @param motivo qué pasó, sin datos de los archivos
+     */
+    @Transactional
+    public void fallar(long corridaId, String motivo) {
+        ObjectNode resultados =
+                JSON.createObjectNode().put("version", VERSION_DE_RESULTADOS).put("motivo_fallo", motivo);
+        boolean fallo = corridas.terminar(
+                corridaId, "FALLIDA", resultados.toString(), reloj.ahora().atOffset(ZoneOffset.UTC));
+        if (!fallo) {
+            return;
+        }
+        ingesta.marcarErrorProceso(corridas.archivos(corridaId));
+        CorridaFila corrida = corridas.porId(corridaId).orElseThrow();
+        auditoria.registrar(
+                corrida.creadaPor(),
+                "CORRIDA_FINALIZADA",
+                TABLA,
+                corridaId,
+                Map.of("estado", "FALLIDA", "motivo", motivo));
+        LOG.error("ALERTA: la corrida {} falló: {}", corridaId, motivo);
+    }
+
+    /**
+     * Al arrancar, una corrida en ejecución no tiene job vivo: hay una sola instancia (DEC-024). Pasa a
+     * {@code FALLIDA}, para que no bloquee su corte (§7.2 p. 4).
+     *
+     * @return cuántas había
+     */
+    @Transactional
+    public int marcarInterrumpidas() {
+        List<Long> interrumpidas = corridas.enEjecucion();
+        interrumpidas.forEach(id -> fallar(id, "La aplicación se reinició durante la corrida: lance otra del corte"));
+        return interrumpidas.size();
+    }
+
+    private CorridaFila enEjecucion(long corridaId) {
+        CorridaFila corrida = corridas.porId(corridaId)
+                .orElseThrow(() -> new IllegalStateException("No existe la corrida " + corridaId));
+        if (!EN_EJECUCION.equals(corrida.estado())) {
+            throw new IllegalStateException("La corrida " + corridaId + " está " + corrida.estado());
+        }
+        return corrida;
+    }
+
+    /** {@code corridas.resultados}, versión 1: cada término por separado, en conteo y en monto (PMD-10 c). */
+    private static ObjectNode resultados(ResultadoDeControl resultado, List<String> avisos) {
+        ObjectNode json = JSON.createObjectNode().put("version", VERSION_DE_RESULTADOS);
+        ObjectNode conteos = json.putObject("conteos");
+        ObjectNode montos = json.putObject("montos");
+        for (TerminoDeControl termino : TerminoDeControl.values()) {
+            poner(conteos, montos, termino.clave(), resultado.termino(termino));
+        }
+        poner(conteos, montos, "excluidas", resultado.excluidas());
+        poner(conteos, montos, "total", resultado.total());
+        json.put("cuadra_conteo", resultado.cuadraConteo());
+        json.put("cuadra_monto", resultado.cuadraMonto());
+        json.putObject("diferencia")
+                .put("conteo", resultado.diferencia().conteo())
+                .put("monto", resultado.diferencia().monto().toString());
+        avisos.forEach(json.putArray("avisos")::add);
+        return json;
+    }
+
+    private static void poner(ObjectNode conteos, ObjectNode montos, String clave, Recuento recuento) {
+        conteos.put(clave, recuento.conteo());
+        montos.put(clave, recuento.monto().toString());
+    }
+}

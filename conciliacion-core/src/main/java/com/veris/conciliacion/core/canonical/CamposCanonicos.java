@@ -1,6 +1,8 @@
 package com.veris.conciliacion.core.canonical;
 
+import com.veris.conciliacion.core.expresiones.TipoValor;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -52,6 +54,13 @@ public record CamposCanonicos(
     /** La columna del modelo donde se guarda el campo: la suya propia si no declara otra. */
     public String columnaFisica(String nombre) {
         return columnasFisicas.getOrDefault(nombre, nombre);
+    }
+
+    /** El tipo de cada campo para el evaluador de expresiones (DEC-009): con él se comprueban al compilar. */
+    public Map<String, TipoValor> tiposDeExpresion() {
+        Map<String, TipoValor> deExpresion = new HashMap<>();
+        tipos.forEach((nombre, tipo) -> deExpresion.put(nombre, TipoValor.deCampoCanonico(tipo)));
+        return Map.copyOf(deExpresion);
     }
 
     /** Si un valor es uno de los admitidos por un campo {@code enum}. */

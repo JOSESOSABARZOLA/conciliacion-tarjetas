@@ -67,7 +67,6 @@ public class IngestaService {
 
     private static final String NORMALIZACION = "normalizacion";
     private static final String CARGA = "carga";
-    private static final String REGISTROS = "registros";
     /** Partidas del reporte de BC por transacción: provisional hasta medirlo (TSK-020; BDT-19; AP-190). */
     private static final int PARTIDAS_POR_BLOQUE = 1_000;
 
@@ -329,7 +328,7 @@ public class IngestaService {
      * apartados y observados con línea y motivo, sin su contenido (BDD-39).
      */
     private static void anotarRegistros(ObjectNode metadatos, ResultadoNormalizacion resultado, String utiles) {
-        ObjectNode registros = metadatos.putObject(REGISTROS);
+        ObjectNode registros = metadatos.putObject(IngestaQueryService.REGISTROS);
         registros.put("leidos", resultado.registrosLeidos());
         registros.put(utiles, resultado.vouchers().size());
         ObjectNode excluidos = registros.putObject("excluidos");
@@ -342,6 +341,51 @@ public class IngestaService {
         resultado
                 .observadas()
                 .forEach(o -> observadas.addObject().put("linea", o.linea()).put("motivo", o.motivo()));
+        resultado.declarado().ifPresent(declarado -> {
+            ObjectNode nodo = registros.putObject(IngestaQueryService.DECLARADO);
+            nodo.put("registros", declarado.registrosDeDetalle());
+            ObjectNode importes = nodo.putObject("importes");
+            declarado.importes().forEach((campo, importe) -> importes.put(campo, importe.toString()));
+        });
+    }
+
+    /**
+     * Los insumos de una corrida pasan a {@code PROCESANDO} (paso {@code PREPARAR}; MODULE_RESPONSIBILITIES §5). Uno que
+     * ya lo está no cambia: el paso se puede repetir.
+     */
+    @Transactional
+    public void marcarProcesando(List<Long> ids) {
+        for (ArchivoIngestado archivo : archivos.findByIdInOrderById(ids)) {
+            EstadoArchivo estado = EstadoArchivo.valueOf(archivo.getEstado());
+            if (estado != EstadoArchivo.PROCESANDO) {
+                archivo.cambiarEstado(estado.pasarA(EstadoArchivo.PROCESANDO).name());
+            }
+        }
+    }
+
+    /**
+     * Los insumos de una corrida que falló quedan {@code ERROR_PROCESO} (EST-01): una corrida nueva del corte los
+     * retoma. Los que no llegaron a {@code PROCESANDO} no cambian.
+     */
+    @Transactional
+    public void marcarErrorProceso(List<Long> ids) {
+        for (ArchivoIngestado archivo : archivos.findByIdInOrderById(ids)) {
+            if (EstadoArchivo.valueOf(archivo.getEstado()) == EstadoArchivo.PROCESANDO) {
+                archivo.cambiarEstado(EstadoArchivo.ERROR_PROCESO.name());
+            }
+        }
+    }
+
+    /** Los insumos de una corrida completada quedan {@code PROCESADO} (paso {@code CONTROLAR}). */
+    @Transactional
+    public void marcarProcesados(List<Long> ids) {
+        for (ArchivoIngestado archivo : archivos.findByIdInOrderById(ids)) {
+            EstadoArchivo estado = EstadoArchivo.valueOf(archivo.getEstado());
+            if (estado != EstadoArchivo.PROCESADO) {
+                archivo.cambiarEstado(estado.pasarA(EstadoArchivo.PROCESADO).name());
+                archivo.anotarProcesado(reloj.ahora().atOffset(ZoneOffset.UTC));
+            }
+        }
     }
 
     /**

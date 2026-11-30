@@ -6,9 +6,11 @@ import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.persistencia.voucher.VoucherRepository;
 import com.veris.conciliacion.batch.persistencia.voucher.VoucherRepository.VoucherNuevo;
+import com.veris.conciliacion.core.calculation.ReglaDeRechazo;
 import com.veris.conciliacion.core.canonical.CamposCanonicos;
 import com.veris.conciliacion.core.parsing.ResultadoNormalizacion;
 import com.veris.conciliacion.core.parsing.ResultadoNormalizacion.VoucherNormalizado;
+import com.veris.conciliacion.core.puertos.EvaluadorExpresiones;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -37,27 +39,32 @@ public class VoucherService {
     private final LiquidacionService liquidaciones;
     private final IngestaService ingesta;
     private final BankPackQueryService packs;
+    private final EvaluadorExpresiones evaluador;
 
     public VoucherService(
             VoucherRepository vouchers,
             LiquidacionService liquidaciones,
             IngestaService ingesta,
-            BankPackQueryService packs) {
+            BankPackQueryService packs,
+            EvaluadorExpresiones evaluador) {
         this.vouchers = vouchers;
         this.liquidaciones = liquidaciones;
         this.ingesta = ingesta;
         this.packs = packs;
+        this.evaluador = evaluador;
     }
 
     /**
      * Registra las liquidaciones y los vouchers de un archivo y anota sus totales. Un voucher sin fecha o sin valor,
-     * que el modelo exige, no se inserta: queda contado en el resumen.
+     * que el modelo exige, no se inserta: queda contado en el resumen. Un voucher que cumple la condición de rechazo
+     * del pack queda marcado como rechazo del liquidador, y el cruce lo aparta (AP-191, decisión 2).
      */
     @Transactional
     public Normalizado registrarNormalizacion(ArchivoParaNormalizar archivo, ResultadoNormalizacion resultado) {
         CamposCanonicos campos = packs.comun()
                 .flatMap(comun -> comun.pack().camposCanonicos())
                 .orElseThrow(() -> new IllegalStateException("El pack común no está habilitado"));
+        ReglaDeRechazo rechazo = reglaDeRechazo(archivo.bankPackId(), campos);
         Map<List<String>, Long> idsDeLiquidacion = liquidaciones.registrar(
                 new LiquidacionService.Destino(
                         archivo.bancoId(), archivo.archivoId(), archivo.corteId(), archivo.finDelCorte()),
@@ -80,6 +87,7 @@ public class VoucherService {
                     archivo.bankPackId(),
                     voucher.linea(),
                     columnas,
+                    rechazo.esRechazo(voucher.campos()),
                     voucher.hashLinea(),
                     ColumnasNormalizadas.json(voucher.raw()),
                     ColumnasNormalizadas.json(voucher.valoresOriginales())));
@@ -96,6 +104,13 @@ public class VoucherService {
         ingesta.anotarNormalizacion(
                 archivo.archivoId(), registrados, resultado.total(CAMPO_VALOR).valor(), resumen);
         return new Normalizado(registrados, idsDeLiquidacion.size(), sinColumnas);
+    }
+
+    private ReglaDeRechazo reglaDeRechazo(long bankPackId, CamposCanonicos campos) {
+        return packs.porId(bankPackId)
+                .flatMap(pack -> pack.pack().condicionDeRechazo())
+                .map(condicion -> ReglaDeRechazo.de(evaluador, condicion, campos.tiposDeExpresion()))
+                .orElse(ReglaDeRechazo.NINGUNO);
     }
 
     /** Los campos canónicos del voucher, en la columna del modelo que les toca (campos-canonicos.yaml). */

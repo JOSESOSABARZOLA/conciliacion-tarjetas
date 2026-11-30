@@ -85,8 +85,8 @@ La ingesta guarda la copia del archivo en el almacén antes de nada, lo registra
   3. Deja ahí un archivo sintético. Cópialo con un nombre que empiece por punto y renómbralo después, para que no se lea a medio copiar.
   4. En cada revisión, cada `CONCILIACION_RECEPCION_INTERVALO`, se entrega lo nuevo a la ingesta como el usuario `SISTEMA`. La primera revisión es al cumplirse el primer intervalo.
 - **Nada se borra ni se mueve en la carpeta.** Lo ya entregado se recuerda en memoria. Tras un reinicio se vuelve a entregar, y la ingesta lo reconoce como repetido.
-- **Validar una liquidación es leerla** con el layout de su pack. Se rechaza si no se puede leer, si su cabecera no es la del layout o si un bloque no cuadra. Si se valida, se le asegura el corte: la semana de miércoles a martes de su vale más reciente (AP-188).
-- **Después se normaliza** con el job `normalizacion`, de un solo paso `NORMALIZAR`, en una transacción por Excel (AP-189). Quedan los vouchers en `transacciones_canonicas` y las liquidaciones de cada bloque en `liquidaciones`, y el archivo anota `total_registros` y `total_monto`. El archivo sigue `VALIDADO` hasta la corrida (pieza 6). Volver a normalizarlo no duplica nada.
+- **Validar una liquidación es leerla** con el layout de su pack. Se rechaza si no se puede leer, si su cabecera no es la del layout o si un bloque no cuadra. Si se valida, se le asegura el corte: la semana de miércoles a martes de su vale más reciente (AP-188). Sus metadatos guardan lo que declara el banco en sus registros de total, para la ecuación de control (AP-191).
+- **El archivo validado espera su corrida**, que lo normaliza (AP-191, decisión 1).
 - **Solo datos sintéticos:** ningún archivo real de los bancos entra en esa carpeta ni en el repositorio.
 
 ### Reporte de cuentas por cobrar abiertas de BC (HU-011 a HU-013; AP-190)
@@ -103,6 +103,22 @@ El reporte llega por carga manual: la subida desde el panel llega con la pieza 8
   - al terminar, en una transacción: la carga pasa a vigente, las anteriores dejan de serlo y el archivo queda `PROCESADO`. Se audita como `REPORTE_ERP_CARGADO`.
 - **Si la carga falla,** el archivo queda `ERROR_PROCESO` y se puede reintentar: lo ya insertado no se duplica. Solo hay una carga a la vez.
 - **`banco_id` queda vacío:** el reporte es de todos los bancos, y no está definido cómo se relaciona su cuenta con el banco.
+
+### Corrida de conciliación (HU-019, HU-021, HU-024, HU-026, HU-036, HU-062; AP-191)
+
+`CorridaService.lanzar(banco, corte, usuario)` lanza la corrida de un corte; la llamada desde el panel llega con la pieza 8.
+
+- **Antes de crearla, comprueba** que el corte sea del banco y esté abierto, que tenga liquidaciones validadas y que haya un reporte de BC cargado. Si el reporte se cargó antes del fin del corte, avisa sin impedirla (CA-011-04).
+- **Sella** el pack del banco, con su versión, commit y huella, y la última carga del reporte de BC (DEC-006 p. 4). Si ya hay una corrida en ejecución del mismo banco y corte, no se lanza otra (CA-019-04).
+- **El job `conciliacion`** se lanza en otro hilo al confirmarse la corrida, con los pasos `PREPARAR`, `NORMALIZAR`, `CRUZAR`, `CALCULAR`, `CLASIFICAR` y `CONTROLAR`. Escribe en bloques de `CONCILIACION_CORRIDA_BLOQUE` vales, cada uno en su transacción, a través de los dueños de cada tabla (DEC-057). Repetir un paso no duplica nada.
+- **Qué hace:**
+  - normaliza los insumos; el pack de Diners marca como rechazo el vale con EUTVAL 2 (provisional);
+  - aparta los rechazos, que quedan `RECHAZADA` con el error `RECHAZO_BANCO`;
+  - cruza por lote, vale y autorización contra las cuentas por cobrar de la carga sellada, de todos los bancos. Un vale con una sola partida de su mismo valor queda `CONCILIADA`. Uno sin partida queda `SIN_REGISTRO`; con varias, o con una compartida con otro vale, `COLISION`; con otro valor, `DIF_VALOR_CENTAVOS`. Esos tres quedan `NO_CUADRADA`;
+  - guarda la comisión, el IVA y la renta que trae el archivo, sin ninguna tasa, y cuenta los vales que no cumplen DIN-14;
+  - calcula la ecuación de control con lo que declara el banco y guarda cada término en `corridas.resultados` (DEC-007). Una corrida que no cuadra se completa, pero queda marcada y no podrá exportarse (CA-024-02).
+- **Si un paso falla,** la corrida queda `FALLIDA` y sus insumos `ERROR_PROCESO`, y otra corrida del corte los retoma con el mismo resultado. Al arrancar, una corrida que quedó en ejecución pasa a `FALLIDA`.
+- **Fuera del 04-dic:** cruces débiles, estado de cuenta, sobrantes, pendientes legítimos, reproceso, cancelación y reanudación.
 
 ### Datos sintéticos (TSK-040)
 

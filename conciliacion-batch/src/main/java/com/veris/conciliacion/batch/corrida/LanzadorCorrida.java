@@ -1,0 +1,56 @@
+package com.veris.conciliacion.batch.corrida;
+
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaLanzada;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.parameters.JobParametersBuilder;
+import org.springframework.batch.core.launch.JobOperator;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.SimpleAsyncTaskExecutor;
+import org.springframework.core.task.TaskExecutor;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+/**
+ * Lanza el job de una corrida cuando su creación se confirma en la base, en otro hilo: quien la lanza no espera a que
+ * termine (BACKEND_COMPONENT_DESIGN §7.2). Si el job no se puede lanzar, la corrida falla y se alerta: nunca queda una
+ * corrida en ejecución sin job.
+ */
+@Component
+public class LanzadorCorrida {
+
+    private static final Logger LOG = LoggerFactory.getLogger(LanzadorCorrida.class);
+
+    private final JobOperator operador;
+    private final Job conciliacion;
+    private final CorridaService corridas;
+    private final TaskExecutor ejecutor = new SimpleAsyncTaskExecutor("corrida-");
+
+    public LanzadorCorrida(
+            JobOperator operador, @Qualifier(ConciliacionJob.NOMBRE) Job conciliacion, CorridaService corridas) {
+        this.operador = operador;
+        this.conciliacion = conciliacion;
+        this.corridas = corridas;
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void alConfirmarse(CorridaLanzada lanzada) {
+        ejecutor.execute(() -> ejecutar(lanzada.corridaId()));
+    }
+
+    private void ejecutar(long corridaId) {
+        try {
+            operador.start(
+                    conciliacion,
+                    new JobParametersBuilder()
+                            .addLong(ConciliacionJob.PARAMETRO_CORRIDA, corridaId)
+                            .toJobParameters());
+        } catch (Exception e) {
+            LOG.error("ALERTA: no se pudo lanzar el job de la corrida {}", corridaId, e);
+            corridas.fallar(corridaId, "No se pudo lanzar el job: " + FalloDeLaCorrida.motivo(e));
+        }
+    }
+}

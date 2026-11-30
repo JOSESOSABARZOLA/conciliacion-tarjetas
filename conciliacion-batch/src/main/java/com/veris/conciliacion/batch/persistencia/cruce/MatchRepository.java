@@ -1,0 +1,72 @@
+package com.veris.conciliacion.batch.persistencia.cruce;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/** {@code matches}, con JDBC y por lotes (DEC-031). Lo usa solo el servicio del cruce (R-06). */
+@Repository
+public class MatchRepository {
+
+    /** Un cruce exacto: queda confirmado, porque el exacto no necesita a una persona (D-3). */
+    public record CruceExactoNuevo(
+            long transaccionId,
+            long partidaErpId,
+            String identidadHash,
+            String regla,
+            long bankPackId,
+            long corridaId) {}
+
+    /**
+     * Un vale ya cruzado no se cruza otra vez ({@code ux_match_tx_vivo}): repetir el paso no duplica nada. Una identidad
+     * ya cruzada con otro vale ({@code ux_match_cxc_vivo}) sí falla: no puede pasar, porque el universo las quita.
+     */
+    private static final String INSERTAR = """
+            INSERT INTO matches (transaccion_id, partida_erp_id, identidad_hash, tipo, regla_aplicada, bank_pack_id,
+                                 corrida_id, diferencia_valor, estado)
+            VALUES (:transaccion, :partida, :identidad, 'EXACTO', :regla, :pack, :corrida, 0, 'CONFIRMADO')
+            ON CONFLICT (transaccion_id) WHERE estado IN ('PROPUESTO','CONFIRMADO') DO NOTHING
+            """;
+
+    private final NamedParameterJdbcTemplate plantilla;
+    private final JdbcClient jdbc;
+
+    public MatchRepository(NamedParameterJdbcTemplate plantilla, JdbcClient jdbc) {
+        this.plantilla = plantilla;
+        this.jdbc = jdbc;
+    }
+
+    public void insertarExactos(List<CruceExactoNuevo> cruces) {
+        SqlParameterSource[] lote = cruces.stream()
+                .map(cruce -> new MapSqlParameterSource()
+                        .addValue("transaccion", cruce.transaccionId())
+                        .addValue("partida", cruce.partidaErpId())
+                        .addValue("identidad", cruce.identidadHash())
+                        .addValue("regla", cruce.regla())
+                        .addValue("pack", cruce.bankPackId())
+                        .addValue("corrida", cruce.corridaId()))
+                .toArray(SqlParameterSource[]::new);
+        plantilla.batchUpdate(INSERTAR, lote);
+    }
+
+    /**
+     * Las identidades con un cruce vivo de un vale de otros archivos: ya no pueden cruzarse (DEC-006 p. 2 y 3). Las de
+     * los vales de estos archivos no cuentan, para que repetir un paso o una corrida que falló dé el mismo resultado.
+     */
+    public Set<String> identidadesVivasFueraDe(List<Long> archivos) {
+        return new HashSet<>(jdbc.sql("""
+                        SELECT m.identidad_hash FROM matches m
+                        WHERE m.estado IN ('PROPUESTO','CONFIRMADO')
+                          AND NOT EXISTS (SELECT 1 FROM transacciones_canonicas t
+                                          WHERE t.id = m.transaccion_id AND t.archivo_id IN (:archivos))
+                        """)
+                .param("archivos", archivos.isEmpty() ? List.of(-1L) : archivos)
+                .query(String.class)
+                .list());
+    }
+}

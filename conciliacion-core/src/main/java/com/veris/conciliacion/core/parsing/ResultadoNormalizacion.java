@@ -19,6 +19,8 @@ import java.util.Optional;
  * @param apartados las filas de un tipo de registro desconocido (CA-016-04)
  * @param observadas las filas con un valor que no se pudo transformar (CA-017-03)
  * @param descuadres los bloques cuyo total no es la suma de su detalle (AP-188 b); con alguno, el archivo se rechaza
+ * @param declarado lo que declara el archivo en sus registros de total, si el layout tiene cuadre por bloque: es el
+ *     total del banco de la ecuación de control (AP-191, decisión 6)
  */
 public record ResultadoNormalizacion(
         int registrosLeidos,
@@ -27,7 +29,8 @@ public record ResultadoNormalizacion(
         Map<String, Integer> excluidos,
         List<Anotacion> apartados,
         List<Anotacion> observadas,
-        List<String> descuadres) {
+        List<String> descuadres,
+        Optional<TotalDeclarado> declarado) {
 
     /** Una fila que no llega a voucher, con su motivo y sin su contenido. */
     public record Anotacion(int linea, String motivo) {}
@@ -83,6 +86,20 @@ public record ResultadoNormalizacion(
             Money totalIva,
             Money totalRenta,
             Money totalNeto) {}
+
+    /**
+     * Lo que declara el archivo del banco, independiente de lo que se pudo normalizar: una fila de detalle que no llega
+     * a voucher sigue contando aquí, y la ecuación de control lo muestra.
+     *
+     * @param registrosDeDetalle las filas del tipo de detalle, se hayan podido normalizar o no
+     * @param importes la suma de cada importe del cuadre en los registros de total
+     */
+    public record TotalDeclarado(int registrosDeDetalle, Map<String, Money> importes) {
+
+        public TotalDeclarado {
+            importes = Map.copyOf(importes);
+        }
+    }
 
     public ResultadoNormalizacion {
         vouchers = List.copyOf(vouchers);

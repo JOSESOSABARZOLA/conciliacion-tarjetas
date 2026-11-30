@@ -2,26 +2,142 @@ package com.veris.conciliacion.batch.aplicacion.ingesta;
 
 import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestado;
 import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestadoRepository;
+import com.veris.conciliacion.batch.persistencia.ingesta.PartidaAbiertaErpRepository;
+import com.veris.conciliacion.core.canonical.Money;
+import com.veris.conciliacion.core.control.Recuento;
+import com.veris.conciliacion.core.matching.LlaveDeCruce;
+import com.veris.conciliacion.core.matching.PartidaCandidata;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Consultas de los archivos ingresados. Solo lee. */
+/** Consultas de los archivos ingresados y de las cuentas por cobrar del reporte de BC. Solo lee. */
 @Service
 public class IngestaQueryService {
 
     static final String CORTE = "corte_id";
+    static final String REGISTROS = "registros";
+    static final String DECLARADO = "declarado";
+    /** El importe del total que declara el banco: el de la ecuación de control (AP-191, decisión 6). */
+    static final String IMPORTE_DECLARADO = "valor_total";
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final ArchivoIngestadoRepository archivos;
+    private final PartidaAbiertaErpRepository partidas;
 
-    public IngestaQueryService(ArchivoIngestadoRepository archivos) {
+    public IngestaQueryService(ArchivoIngestadoRepository archivos, PartidaAbiertaErpRepository partidas) {
         this.archivos = archivos;
+        this.partidas = partidas;
+    }
+
+    /** Una carga terminada del reporte de BC. */
+    public record CargaDelReporte(long archivoId, OffsetDateTime procesadaAt) {}
+
+    /**
+     * Lo que declaran los archivos del banco, para la ecuación de control.
+     *
+     * @param total las filas de detalle y la suma de sus totales declarados
+     * @param excluidas las filas excluidas por los filtros, que no suman (DIN-10)
+     * @param sinDeclarar los archivos validados sin el total declarado: su total no se conoce
+     */
+    public record TotalesDeclarados(Recuento total, Recuento excluidas, List<Long> sinDeclarar) {}
+
+    /**
+     * Los Excel de liquidación de un banco en un corte que esperan su corrida (AP-191): los validados y los de una
+     * corrida que falló, que una nueva retoma.
+     */
+    @Transactional(readOnly = true)
+    public List<Long> insumosDelCorte(long bancoId, long corteId) {
+        return archivos.insumosDelCorte(bancoId, corteId).stream()
+                .map(ArchivoIngestado::getId)
+                .toList();
+    }
+
+    /** Una carga del reporte de BC, si terminó. */
+    @Transactional(readOnly = true)
+    public Optional<CargaDelReporte> cargaDelReporte(long archivoId) {
+        return archivos.findById(archivoId)
+                .filter(carga -> carga.getProcesadoAt() != null)
+                .map(carga -> new CargaDelReporte(carga.getId(), carga.getProcesadoAt()));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<CargaDelReporte> ultimaCargaDelReporte() {
+        return archivos.ultimaCargaDelReporte()
+                .map(carga -> new CargaDelReporte(carga.getId(), carga.getProcesadoAt()));
+    }
+
+    /** El nombre con que llegó cada archivo, por su id. */
+    @Transactional(readOnly = true)
+    public Map<Long, String> nombres(List<Long> ids) {
+        Map<Long, String> nombres = new LinkedHashMap<>();
+        archivos.findByIdInOrderById(ids).forEach(archivo -> nombres.put(archivo.getId(), archivo.getNombreOriginal()));
+        return nombres;
+    }
+
+    /**
+     * Las cuentas por cobrar de identidad única de una carga, con las llaves que pide el liquidador (DEC-006).
+     *
+     * @param llaves los campos canónicos de la llave exacta, en el orden del pack
+     * @throws IllegalArgumentException si una llave no es una columna de las cuentas por cobrar
+     */
+    @Transactional(readOnly = true)
+    public List<PartidaCandidata> partidasDeLaCarga(long cargaId, List<String> llaves) {
+        llaves.stream()
+                .filter(llave -> !PartidaAbiertaErpRepository.COLUMNAS_DE_LLAVE.contains(llave))
+                .findFirst()
+                .ifPresent(llave -> {
+                    throw new IllegalArgumentException(
+                            "La llave " + llave + " no es una columna de la cuenta por cobrar");
+                });
+        return partidas.unicasDeLaCarga(cargaId).stream()
+                .map(partida -> new PartidaCandidata(
+                        partida.id(),
+                        partida.identidadHash(),
+                        LlaveDeCruce.de(
+                                llaves.stream().map(partida.llaves()::get).toList()),
+                        Money.exacto(partida.valor())))
+                .toList();
+    }
+
+    /** Lo que declaran unos archivos, sumado, según lo que anotó su validación (AP-191, decisión 6). */
+    @Transactional(readOnly = true)
+    public TotalesDeclarados declarados(List<Long> ids) {
+        Recuento total = Recuento.CERO;
+        Recuento excluidas = Recuento.CERO;
+        List<Long> sinDeclarar = new ArrayList<>();
+        for (ArchivoIngestado archivo : archivos.findByIdInOrderById(ids)) {
+            JsonNode registros = archivo.getMetadatos() == null
+                    ? JSON.createObjectNode()
+                    : JSON.readTree(archivo.getMetadatos()).path(REGISTROS);
+            JsonNode declarado = registros.path(DECLARADO);
+            if (declarado.isObject()
+                    && declarado.path("importes").path(IMPORTE_DECLARADO).isString()) {
+                total = total.mas(new Recuento(
+                        declarado.path("registros").asLong(),
+                        Money.de(declarado
+                                .path("importes")
+                                .path(IMPORTE_DECLARADO)
+                                .stringValue())));
+            } else {
+                sinDeclarar.add(archivo.getId());
+            }
+            long excluidosDelArchivo = 0;
+            for (JsonNode cuantos : registros.path("excluidos")) {
+                excluidosDelArchivo += cuantos.asLong();
+            }
+            excluidas = excluidas.mas(new Recuento(excluidosDelArchivo, Money.CERO));
+        }
+        return new TotalesDeclarados(total, excluidas, sinDeclarar);
     }
 
     /**
@@ -40,8 +156,8 @@ public class IngestaQueryService {
             String nombre) {}
 
     /**
-     * Los Excel de liquidación de un archivo que esperan su normalización: él mismo o, si es un ZIP, sus archivos hijos.
-     * Uno ya normalizado no vuelve a salir.
+     * Los Excel de liquidación de un archivo que esperan su normalización en la corrida: él mismo o, si es un ZIP, sus
+     * archivos hijos. Uno ya normalizado no vuelve a salir.
      */
     @Transactional(readOnly = true)
     public List<ArchivoParaNormalizar> paraNormalizar(long archivoId) {
@@ -56,7 +172,9 @@ public class IngestaQueryService {
     }
 
     private static Optional<ArchivoParaNormalizar> paraNormalizar(ArchivoIngestado archivo) {
-        boolean pendiente = EstadoArchivo.VALIDADO.name().equals(archivo.getEstado())
+        boolean enEspera = EstadoArchivo.VALIDADO.name().equals(archivo.getEstado())
+                || EstadoArchivo.PROCESANDO.name().equals(archivo.getEstado());
+        boolean pendiente = enEspera
                 && TipoInsumo.LIQUIDACION.name().equals(archivo.getTipo())
                 && archivo.getTotalRegistros() == null
                 && archivo.getMetadatos() != null;

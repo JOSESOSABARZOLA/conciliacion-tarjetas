@@ -83,7 +83,7 @@ public final class Normalizer {
     public ResultadoNormalizacion normalizar(Entrada entrada) {
         LayoutDelPack layout = entrada.layout();
         Map<String, Integer> posiciones = posiciones(layout, entrada.hoja());
-        Map<String, TipoValor> tipos = tipos(entrada.campos());
+        Map<String, TipoValor> tipos = entrada.campos().tiposDeExpresion();
         List<Map.Entry<FiltroDeExclusion, Expresion>> filtros = new ArrayList<>();
         for (FiltroDeExclusion filtro : layout.filtros()) {
             filtros.add(Map.entry(filtro, compilar(filtro.condicion(), tipos)));
@@ -118,6 +118,32 @@ public final class Normalizer {
         return acumulado.resultado(entrada.hoja().filas().size());
     }
 
+    /**
+     * Los campos canónicos pedidos, leídos del registro original de un voucher con las mismas conversiones que al
+     * normalizarlo: lo usa el cálculo, que toma del registro original lo que el modelo no tiene en columnas (AP-188).
+     * Un campo que no se puede convertir queda vacío.
+     *
+     * @param raw el registro original, por nombre de columna
+     * @param destinos los campos canónicos que se quieren
+     */
+    public static Map<String, Valor> camposDelRegistro(
+            LayoutDelPack layout, CamposCanonicos campos, Map<String, String> raw, Set<String> destinos) {
+        Map<String, Valor> valores = new HashMap<>();
+        for (CampoDelLayout campo : layout.campos()) {
+            if (!destinos.contains(campo.destino()) || campo.columna().isEmpty()) {
+                continue;
+            }
+            try {
+                valores.put(
+                        campo.destino(),
+                        convertir(campo, raw.get(campo.columna().get()), campos, List.of(), new HashMap<>()));
+            } catch (IllegalArgumentException | DateTimeException e) {
+                valores.put(campo.destino(), Valor.Nulo.VALOR);
+            }
+        }
+        return valores;
+    }
+
     private void detalle(
             HojaLeida.Fila fila,
             Map<String, String> textos,
@@ -136,7 +162,7 @@ public final class Normalizer {
             }
             String texto = textos.get(campo.destino());
             try {
-                Valor valor = convertir(campo, texto, entrada, originales);
+                Valor valor = convertir(campo, texto, entrada.campos(), entrada.llavesDeCruce(), originales);
                 if (valor == Valor.Nulo.VALOR && campo.obligatorio()) {
                     motivos.add(campo.destino() + " es obligatorio y viene vacío");
                 }
@@ -166,7 +192,11 @@ public final class Normalizer {
 
     /** El valor canónico de un campo; anota el original si una transformación lo cambió. */
     private static Valor convertir(
-            CampoDelLayout campo, String texto, Entrada entrada, Map<String, String> originales) {
+            CampoDelLayout campo,
+            String texto,
+            CamposCanonicos campos,
+            List<String> llaves,
+            Map<String, String> originales) {
         String limpio = texto == null ? "" : texto.strip();
         for (Transformacion transformacion : campo.transformaciones()) {
             limpio = transformar(transformacion, limpio);
@@ -177,9 +207,9 @@ public final class Normalizer {
         return switch (campo.tipo()) {
             case TIPO_DECIMAL -> Valor.numero(importe(limpio).valor());
             case TIPO_FECHA -> Valor.fecha(fecha(limpio, campo));
-            case TIPO_ENUM -> Valor.texto(admitido(limpio, campo, entrada.campos()));
+            case TIPO_ENUM -> Valor.texto(admitido(limpio, campo, campos));
             default -> {
-                String valor = entrada.llavesDeCruce().contains(campo.destino())
+                String valor = llaves.contains(campo.destino())
                                 && SOLO_DIGITOS.matcher(limpio).matches()
                         ? CEROS_A_LA_IZQUIERDA.matcher(limpio).replaceFirst("")
                         : limpio;
@@ -259,7 +289,7 @@ public final class Normalizer {
             return Valor.Nulo.VALOR;
         }
         try {
-            return convertir(campo, texto, entrada, new HashMap<>());
+            return convertir(campo, texto, entrada.campos(), List.of(), new HashMap<>());
         } catch (IllegalArgumentException | DateTimeException e) {
             return Valor.Nulo.VALOR;
         }
@@ -295,12 +325,6 @@ public final class Normalizer {
         } catch (ExpresionNoValida e) {
             throw new LecturaNoValida("Una expresión del layout no compila: " + e.getMessage());
         }
-    }
-
-    private static Map<String, TipoValor> tipos(CamposCanonicos campos) {
-        Map<String, TipoValor> tipos = new HashMap<>();
-        campos.tipos().forEach((nombre, tipo) -> tipos.put(nombre, TipoValor.deCampoCanonico(tipo)));
-        return tipos;
     }
 
     /**
@@ -384,8 +408,10 @@ public final class Normalizer {
         private final List<Anotacion> apartados = new ArrayList<>();
         private final List<Anotacion> observadas = new ArrayList<>();
         private final List<String> descuadres = new ArrayList<>();
+        private final Map<String, Money> declarados = new LinkedHashMap<>();
         private Map<String, Money> sumasDelBloque;
         private int lineaDelBloque;
+        private int registrosDeDetalle;
 
         Acumulado(Optional<CuadrePorBloque> cuadre) {
             this.cuadre = cuadre;
@@ -406,6 +432,9 @@ public final class Normalizer {
                 return;
             }
             String tipo = tipoDe(textos);
+            if (tipo.equals(cuadre.get().tipoDetalle())) {
+                registrosDeDetalle++;
+            }
             if (tipo.equals(cuadre.get().tipoInicio())) {
                 if (sumasDelBloque != null) {
                     descuadres.add("El bloque de la línea " + lineaDelBloque + " no tiene registro de total");
@@ -427,6 +456,7 @@ public final class Normalizer {
                 String declarado = textos.getOrDefault(suma.getKey(), "").strip();
                 try {
                     Money total = Money.de(declarado);
+                    declarados.merge(suma.getKey(), total, Money::mas);
                     if (total.compareTo(suma.getValue()) != 0) {
                         descuadres.add("Bloque de la línea " + lineaDelBloque + ": " + suma.getKey() + " del total es "
                                 + total + " y el detalle suma " + suma.getValue());
@@ -483,7 +513,8 @@ public final class Normalizer {
                     excluidos,
                     apartados,
                     observadas,
-                    List.copyOf(new LinkedHashSet<>(descuadres)));
+                    List.copyOf(new LinkedHashSet<>(descuadres)),
+                    cuadre.map(c -> new ResultadoNormalizacion.TotalDeclarado(registrosDeDetalle, declarados)));
         }
 
         private List<LiquidacionNormalizada> liquidaciones() {

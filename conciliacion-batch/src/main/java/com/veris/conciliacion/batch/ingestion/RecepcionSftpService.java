@@ -10,9 +10,7 @@ import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
 import com.veris.conciliacion.batch.ingestion.CanalRecepcion.ArchivoDisponible;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -22,7 +20,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * La recepción automática (FLN-01; HU-001): revisa el canal, entrega cada archivo nuevo a la ingesta como el usuario
- * SISTEMA con origen {@code SFTP} y lo valida; dice cuáles quedaron validados, para normalizarlos (AP-189). No
+ * SISTEMA con origen {@code SFTP} y lo valida. Lo validado espera su corrida, que lo normaliza (AP-191, decisión 1). No
  * escribe nada propio y no toca el origen.
  *
  * <p>Lo ya entregado se recuerda en memoria por banco, nombre, tamaño y fecha de modificación, para no volver a leerlo
@@ -56,45 +54,31 @@ public class RecepcionSftpService {
     }
 
     /**
-     * Lo que dejó una revisión.
-     *
-     * @param resumen cuántos archivos acabaron de cada manera
-     * @param validados los archivos que quedaron validados, para normalizarlos al terminar la revisión (AP-189)
-     */
-    public record Revision(Map<Desenlace, Integer> resumen, List<Long> validados) {}
-
-    /** Un archivo entregado: cómo acabó y, si se registró, su id. */
-    private record Entrega(Desenlace desenlace, Long archivoId) {}
-
-    /**
      * Una revisión del canal. Un archivo que no se pudo guardar se reintenta en la siguiente (CA-002-04).
      *
+     * @return cuántos archivos acabaron de cada manera
      * @throws CanalRecepcion.CanalNoDisponible si el canal no responde (CA-001-05)
      */
-    public Revision revisar() {
+    public Map<Desenlace, Integer> revisar() {
         Map<Desenlace, Integer> resumen = new EnumMap<>(Desenlace.class);
-        List<Long> validados = new ArrayList<>();
         long sistema = usuarios.idDelSistema();
         for (ArchivoDisponible archivo : canal.listar()) {
             if (entregados.contains(archivo)) {
                 continue;
             }
-            Entrega entrega = entregar(archivo, sistema);
-            if (entrega.desenlace() != Desenlace.NO_GUARDADO) {
+            Desenlace desenlace = entregar(archivo, sistema);
+            if (desenlace != Desenlace.NO_GUARDADO) {
                 entregados.add(archivo);
             }
-            if (entrega.desenlace() == Desenlace.VALIDADO) {
-                validados.add(entrega.archivoId());
-            }
-            resumen.merge(entrega.desenlace(), 1, Integer::sum);
+            resumen.merge(desenlace, 1, Integer::sum);
         }
         if (!resumen.isEmpty()) {
             LOG.info("Recepción por {}: {}", canal.nombre(), resumen);
         }
-        return new Revision(resumen, List.copyOf(validados));
+        return resumen;
     }
 
-    private Entrega entregar(ArchivoDisponible archivo, long sistema) {
+    private Desenlace entregar(ArchivoDisponible archivo, long sistema) {
         ResultadoRecepcion resultado;
         try (InputStream contenido = canal.abrir(archivo)) {
             resultado = ingesta.recibir(new EntradaArchivo(
@@ -109,21 +93,19 @@ public class RecepcionSftpService {
                     "ALERTA: no se pudo leer un archivo de {}; se reintenta en la siguiente revisión",
                     canal.nombre(),
                     e);
-            return new Entrega(Desenlace.NO_GUARDADO, null);
+            return Desenlace.NO_GUARDADO;
         }
         return switch (resultado) {
             case ResultadoRecepcion.Recibido recibido ->
-                new Entrega(
-                        ingesta.validar(recibido.archivoId()) == EstadoArchivo.VALIDADO
-                                ? Desenlace.VALIDADO
-                                : Desenlace.RECHAZADO,
-                        recibido.archivoId());
-            case ResultadoRecepcion.Duplicado duplicado -> new Entrega(Desenlace.REPETIDO, duplicado.originalId());
-            case ResultadoRecepcion.DemasiadoGrande grande -> new Entrega(Desenlace.DEMASIADO_GRANDE, null);
-            case ResultadoRecepcion.NoGuardado noGuardado -> new Entrega(Desenlace.NO_GUARDADO, null);
+                ingesta.validar(recibido.archivoId()) == EstadoArchivo.VALIDADO
+                        ? Desenlace.VALIDADO
+                        : Desenlace.RECHAZADO;
+            case ResultadoRecepcion.Duplicado duplicado -> Desenlace.REPETIDO;
+            case ResultadoRecepcion.DemasiadoGrande grande -> Desenlace.DEMASIADO_GRANDE;
+            case ResultadoRecepcion.NoGuardado noGuardado -> Desenlace.NO_GUARDADO;
             case ResultadoRecepcion.NoRecibido noRecibido -> {
                 LOG.warn("Un archivo de {} no se recibió: {}", canal.nombre(), noRecibido.motivo());
-                yield new Entrega(Desenlace.NO_RECIBIDO, null);
+                yield Desenlace.NO_RECIBIDO;
             }
         };
     }

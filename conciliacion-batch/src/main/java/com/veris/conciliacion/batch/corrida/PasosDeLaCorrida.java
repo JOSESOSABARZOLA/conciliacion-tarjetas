@@ -1,0 +1,287 @@
+package com.veris.conciliacion.batch.corrida;
+
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.CorridaSellada;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
+import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
+import com.veris.conciliacion.batch.aplicacion.cruce.CruceQueryService;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.ArchivoParaNormalizar;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.TotalesDeclarados;
+import com.veris.conciliacion.batch.aplicacion.ingesta.LecturaDeExcel;
+import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.VoucherDeCorrida;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherService;
+import com.veris.conciliacion.batch.configuracion.PropiedadesCorrida;
+import com.veris.conciliacion.core.calculation.CalculosDelArchivo;
+import com.veris.conciliacion.core.calculation.VerificacionDeFormulas;
+import com.veris.conciliacion.core.canonical.CamposCanonicos;
+import com.veris.conciliacion.core.control.EcuacionDeControl;
+import com.veris.conciliacion.core.control.Recuento;
+import com.veris.conciliacion.core.control.TerminoDeControl;
+import com.veris.conciliacion.core.expresiones.Valor;
+import com.veris.conciliacion.core.matching.CruceExacto;
+import com.veris.conciliacion.core.matching.ErrorDelVoucher;
+import com.veris.conciliacion.core.matching.LlaveDeCruce;
+import com.veris.conciliacion.core.matching.PartidaCandidata;
+import com.veris.conciliacion.core.matching.ResultadoDeCruce;
+import com.veris.conciliacion.core.matching.ResultadoDeCruce.Conciliado;
+import com.veris.conciliacion.core.matching.VoucherACruzar;
+import com.veris.conciliacion.core.pack.LayoutDelPack;
+import com.veris.conciliacion.core.parsing.Normalizer;
+import com.veris.conciliacion.core.parsing.ResultadoNormalizacion;
+import com.veris.conciliacion.core.puertos.EvaluadorExpresiones;
+import com.veris.conciliacion.core.puertos.ResultadosCorrida;
+import com.veris.conciliacion.core.puertos.ResultadosCorrida.CalculosDeUnVoucher;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Lo que hace cada paso del job de conciliación (BACKEND_COMPONENT_DESIGN §7.1; AP-191). Los pasos leen con los
+ * servicios de consulta de cada dueño y escriben con el puerto "Resultados de la corrida", en bloques de
+ * {@code CONCILIACION_CORRIDA_BLOQUE} vales, cada uno en su transacción (TRX-04; DEC-057). Cada paso se puede repetir
+ * sin duplicar nada: un paso que falla deja la corrida {@code FALLIDA} y otra corrida del corte la retoma.
+ */
+@Component
+public class PasosDeLaCorrida {
+
+    private static final Logger LOG = LoggerFactory.getLogger(PasosDeLaCorrida.class);
+
+    /** Lo que el cálculo lee del registro original de cada vale (AP-188): el modelo no lo tiene en columnas. */
+    private static final Set<String> CAMPOS_DEL_CALCULO =
+            Set.of("valor_total", "valor_pago", "comision", "iva", "retencion_renta");
+
+    /** El término de la ecuación de cada estado del vale (EST-02). */
+    private static final Map<String, TerminoDeControl> TERMINO_DEL_ESTADO = Map.of(
+            "CONCILIADA", TerminoDeControl.CONCILIADAS,
+            "PENDIENTE_LEGITIMA", TerminoDeControl.PENDIENTES_LEGITIMAS,
+            "PROPUESTA_DEBIL", TerminoDeControl.PROPUESTAS_DEBILES,
+            "NO_CUADRADA", TerminoDeControl.ERRORES_ABIERTOS,
+            "RECHAZADA", TerminoDeControl.RECHAZADAS,
+            "SOBRANTE", TerminoDeControl.SOBRANTES);
+
+    private final CorridaService corridas;
+    private final CorridaQueryService consultas;
+    private final CorteQueryService cortes;
+    private final IngestaQueryService ingesta;
+    private final VoucherQueryService vouchers;
+    private final VoucherService normalizacion;
+    private final LecturaDeExcel lectura;
+    private final CruceQueryService cruces;
+    private final BankPackQueryService packs;
+    private final ResultadosCorrida resultados;
+    private final EvaluadorExpresiones evaluador;
+    private final PropiedadesCorrida propiedades;
+    private final TransactionTemplate transaccion;
+
+    public PasosDeLaCorrida(
+            CorridaService corridas,
+            CorridaQueryService consultas,
+            CorteQueryService cortes,
+            IngestaQueryService ingesta,
+            VoucherQueryService vouchers,
+            VoucherService normalizacion,
+            LecturaDeExcel lectura,
+            CruceQueryService cruces,
+            BankPackQueryService packs,
+            ResultadosCorrida resultados,
+            EvaluadorExpresiones evaluador,
+            PropiedadesCorrida propiedades,
+            PlatformTransactionManager transacciones) {
+        this.corridas = corridas;
+        this.consultas = consultas;
+        this.cortes = cortes;
+        this.ingesta = ingesta;
+        this.vouchers = vouchers;
+        this.normalizacion = normalizacion;
+        this.lectura = lectura;
+        this.cruces = cruces;
+        this.packs = packs;
+        this.resultados = resultados;
+        this.evaluador = evaluador;
+        this.propiedades = propiedades;
+        this.transaccion = new TransactionTemplate(transacciones);
+    }
+
+    /** {@code PREPARAR}: el pack sellado sigue desplegado, se anota el job y los insumos pasan a procesando. */
+    public void preparar(long corridaId, long jobInstanceId) {
+        consultas.sellada(corridaId);
+        corridas.preparar(corridaId, jobInstanceId);
+    }
+
+    /**
+     * {@code NORMALIZAR}: cada insumo que todavía no se normalizó, en una transacción por archivo (AP-189), con el pack
+     * con que se validó.
+     *
+     * @return cuántos vouchers se registraron
+     */
+    public int normalizar(long corridaId) {
+        CorridaSellada corrida = consultas.sellada(corridaId);
+        int registrados = 0;
+        for (long insumo : corrida.insumos()) {
+            for (ArchivoParaNormalizar archivo : ingesta.paraNormalizar(insumo)) {
+                if (archivo.bankPackId() != corrida.pack().bankPackId()) {
+                    throw new IllegalStateException("El archivo " + archivo.archivoId() + " se validó con el pack "
+                            + archivo.bankPackId() + " y la corrida se selló con el "
+                            + corrida.pack().bankPackId());
+                }
+                ResultadoNormalizacion resultado =
+                        lectura.liquidacion(archivo.rutaAlmacen(), archivo.nombre(), corrida.pack());
+                registrados +=
+                        normalizacion.registrarNormalizacion(archivo, resultado).vouchers();
+            }
+        }
+        return registrados;
+    }
+
+    /** {@code CRUZAR}: aparta los rechazos del liquidador (DEC-008 §2.4) y concilia los cruces exactos. */
+    public void cruzar(long corridaId) {
+        DatosDelCruce datos = datosDelCruce(corridaId);
+        enBloques(datos.rechazados(), bloque -> resultados.apartarRechazos(corridaId, bloque));
+        List<Conciliado> conciliados = CruceExacto.cruzar(datos.aCruzar(), datos.universo()).stream()
+                .filter(Conciliado.class::isInstance)
+                .map(Conciliado.class::cast)
+                .toList();
+        enBloques(conciliados, bloque -> resultados.conciliar(corridaId, bloque));
+    }
+
+    /**
+     * {@code CALCULAR}: la comisión, el IVA y la renta que trae el archivo, desde el registro original, y las fórmulas
+     * del pack (AP-191, decisión 5).
+     *
+     * @return cuántos vales no cumplen alguna fórmula
+     */
+    public int calcular(long corridaId) {
+        CorridaSellada corrida = consultas.sellada(corridaId);
+        CamposCanonicos campos = camposCanonicos();
+        VerificacionDeFormulas formulas = new VerificacionDeFormulas(
+                evaluador, corrida.pack().pack().formulasAVerificar(), campos.tiposDeExpresion());
+        Map<Long, LayoutDelPack> layouts = new HashMap<>();
+        ingesta.nombres(corrida.insumos())
+                .forEach((archivo, nombre) ->
+                        layouts.put(archivo, LecturaDeExcel.layoutDeLiquidacion(corrida.pack(), nombre)));
+        List<CalculosDeUnVoucher> calculos = new ArrayList<>();
+        int incumplidas = 0;
+        for (VoucherDeCorrida voucher : vouchers.deLosArchivos(corrida.insumos())) {
+            Map<String, Valor> delRegistro = Normalizer.camposDelRegistro(
+                    layouts.get(voucher.archivoId()), campos, voucher.raw(), CAMPOS_DEL_CALCULO);
+            calculos.add(new CalculosDeUnVoucher(voucher.id(), CalculosDelArchivo.de(delRegistro, voucher.valor())));
+            if (!formulas.incumplidas(delRegistro).isEmpty()) {
+                incumplidas++;
+            }
+        }
+        enBloques(calculos, bloque -> resultados.registrarCalculos(corridaId, bloque));
+        if (incumplidas > 0) {
+            LOG.error(
+                    "ALERTA: en la corrida {}, {} vales no cumplen las fórmulas del pack (DIN-14)",
+                    corridaId,
+                    incumplidas);
+        }
+        return incumplidas;
+    }
+
+    /** {@code CLASIFICAR}: lo no cruzado, con su motivo (HU-036); el cruce se repite igual porque no depende del orden. */
+    public void clasificar(long corridaId) {
+        DatosDelCruce datos = datosDelCruce(corridaId);
+        List<ErrorDelVoucher> errores = new ArrayList<>();
+        datos.rechazados().forEach(voucher -> errores.add(ErrorDelVoucher.rechazo(voucher)));
+        for (ResultadoDeCruce resultado : CruceExacto.cruzar(datos.aCruzar(), datos.universo())) {
+            ErrorDelVoucher.de(resultado).ifPresent(errores::add);
+        }
+        enBloques(errores, bloque -> resultados.registrarErrores(corridaId, bloque));
+    }
+
+    /**
+     * {@code CONTROLAR}: la ecuación de control con lo que declara el archivo del banco (AP-191, decisión 6) y cada
+     * término por el estado de sus vales; la corrida queda completada.
+     *
+     * @param formulasIncumplidas lo que contó {@code CALCULAR}
+     */
+    public void controlar(long corridaId, int formulasIncumplidas) {
+        CorridaSellada corrida = consultas.sellada(corridaId);
+        List<String> avisos = new ArrayList<>();
+        Map<TerminoDeControl, Recuento> terminos = new EnumMap<>(TerminoDeControl.class);
+        vouchers.recuentoPorEstado(corrida.insumos()).forEach((estado, recuento) -> {
+            TerminoDeControl termino = TERMINO_DEL_ESTADO.get(estado);
+            if (termino == null) {
+                avisos.add(recuento.conteo() + " vales quedaron " + estado + " y no suman en ningún término");
+            } else {
+                terminos.merge(termino, recuento, Recuento::mas);
+            }
+        });
+        TotalesDeclarados declarados = ingesta.declarados(corrida.insumos());
+        if (!declarados.sinDeclarar().isEmpty()) {
+            avisos.add("Los archivos " + declarados.sinDeclarar() + " no tienen el total declarado por el banco");
+        }
+        if (formulasIncumplidas > 0) {
+            avisos.add(formulasIncumplidas + " vales no cumplen las fórmulas del pack (DIN-14)");
+        }
+        ingesta.cargaDelReporte(corrida.cargaReporteId())
+                .ifPresent(carga -> cortes.porId(corrida.corteId())
+                        .ifPresent(corte -> avisos.addAll(CorridaService.avisosDeLaCarga(carga, corte))));
+        corridas.completar(
+                corridaId, EcuacionDeControl.calcular(terminos, declarados.excluidas(), declarados.total()), avisos);
+    }
+
+    /**
+     * Lo que necesitan {@code CRUZAR} y {@code CLASIFICAR}, leído igual las dos veces: los vales de la corrida y las
+     * cuentas por cobrar de la carga sellada que no se cruzaron con vales de otros archivos (DEC-006).
+     */
+    private DatosDelCruce datosDelCruce(long corridaId) {
+        CorridaSellada corrida = consultas.sellada(corridaId);
+        List<String> llaves = corrida.pack().pack().llavesExactas();
+        Set<String> cruzadas = cruces.identidadesCruzadasFueraDe(corrida.insumos());
+        List<PartidaCandidata> universo = ingesta.partidasDeLaCarga(corrida.cargaReporteId(), llaves).stream()
+                .filter(partida -> !cruzadas.contains(partida.identidadHash()))
+                .toList();
+        List<Long> rechazados = new ArrayList<>();
+        List<VoucherACruzar> aCruzar = new ArrayList<>();
+        for (VoucherDeCorrida voucher : vouchers.deLosArchivos(corrida.insumos())) {
+            if (voucher.esRechazo()) {
+                rechazados.add(voucher.id());
+            } else {
+                aCruzar.add(new VoucherACruzar(voucher.id(), llave(voucher, llaves), voucher.valor()));
+            }
+        }
+        return new DatosDelCruce(rechazados, aCruzar, universo);
+    }
+
+    private static LlaveDeCruce llave(VoucherDeCorrida voucher, List<String> llaves) {
+        List<String> valores = new ArrayList<>();
+        for (String llave : llaves) {
+            if (!voucher.llaves().containsKey(llave)) {
+                throw new IllegalStateException("La llave " + llave + " no es una columna del voucher");
+            }
+            valores.add(voucher.llaves().get(llave));
+        }
+        return LlaveDeCruce.de(valores);
+    }
+
+    private record DatosDelCruce(
+            List<Long> rechazados, List<VoucherACruzar> aCruzar, List<PartidaCandidata> universo) {}
+
+    private CamposCanonicos camposCanonicos() {
+        return packs.comun()
+                .flatMap(comun -> comun.pack().camposCanonicos())
+                .orElseThrow(() -> new IllegalStateException("El pack común no está habilitado"));
+    }
+
+    /** Cada bloque, en su transacción (TRX-04): los servicios dueños se unen a ella. */
+    private <T> void enBloques(List<T> elementos, Consumer<List<T>> accion) {
+        for (int desde = 0; desde < elementos.size(); desde += propiedades.bloque()) {
+            List<T> bloque = elementos.subList(desde, Math.min(desde + propiedades.bloque(), elementos.size()));
+            transaccion.executeWithoutResult(estado -> accion.accept(bloque));
+        }
+    }
+}

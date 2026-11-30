@@ -1,0 +1,462 @@
+package com.veris.conciliacion.api.integracion.corrida;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.veris.conciliacion.api.integracion.BaseDeDatosDePrueba;
+import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
+import com.veris.conciliacion.api.integracion.ingesta.ArchivosSinteticos;
+import com.veris.conciliacion.api.sinteticos.GeneradorDeSinteticos;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaEnCurso;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
+import com.veris.conciliacion.batch.aplicacion.corrida.LanzamientoNoValido;
+import com.veris.conciliacion.batch.aplicacion.ingesta.EntradaArchivo;
+import com.veris.conciliacion.batch.aplicacion.ingesta.EstadoArchivo;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
+import com.veris.conciliacion.batch.aplicacion.ingesta.OrigenArchivo;
+import com.veris.conciliacion.batch.aplicacion.ingesta.ResultadoRecepcion;
+import com.veris.conciliacion.batch.aplicacion.ingesta.TipoInsumo;
+import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
+import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
+import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
+import com.veris.conciliacion.batch.corrida.PasosDeLaCorrida;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+import java.util.TreeMap;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+/**
+ * La corrida de Diners de punta a punta (HU-019, HU-021, HU-024, HU-026, HU-036, HU-062; AP-191) sobre PostgreSQL 18.7
+ * real, con la entrega y el reporte de BC del generador (TSK-040): 19 vales en 5 bloques y 20 partidas. Cada prueba
+ * usa su propio corte. Datos sintéticos, pendientes de validar con real.
+ */
+@Tag("integracion")
+@SpringBootTest(
+        properties = {
+            ConfiguracionDePrueba.ALMACEN,
+            ConfiguracionDePrueba.PACKS_RUTA,
+            ConfiguracionDePrueba.PACKS_COMMIT,
+            ConfiguracionDePrueba.ENTRADA_TAMANO,
+            ConfiguracionDePrueba.ENTRADA_FILAS,
+            ConfiguracionDePrueba.ENTRADA_MIEMBROS,
+            ConfiguracionDePrueba.ENTRADA_DESCOMPRIMIDO,
+            ConfiguracionDePrueba.ENTRADA_RELACION,
+            ConfiguracionDePrueba.CORRIDA_BLOQUE
+        })
+@DisplayName("Corrida de conciliación de Diners (HU-019, HU-021, HU-024, HU-026, HU-036, HU-062)")
+class CorridaServiceTest {
+
+    private static final String DINERS = "diners";
+    private static final int VALES = 19;
+    private static final int LIQUIDACIONES = 5;
+    /** El resultado esperado de los casos del generador (casos-<corte>.md), con las decisiones de AP-191. */
+    private static final Map<String, Integer> ESTADOS_ESPERADOS =
+            Map.of("CONCILIADA", 14, "NO_CUADRADA", 4, "RECHAZADA", 1);
+
+    private static final Map<String, Integer> MOTIVOS_ESPERADOS =
+            Map.of("SIN_REGISTRO", 2, "COLISION", 1, "DIF_VALOR_CENTAVOS", 1, "RECHAZO_BANCO", 1);
+
+    private static final Duration ESPERA_MAXIMA = Duration.ofSeconds(60);
+
+    @DynamicPropertySource
+    static void baseDeDatos(DynamicPropertyRegistry registro) {
+        BaseDeDatosDePrueba.registrar(registro);
+    }
+
+    @Autowired
+    private IngestaService ingesta;
+
+    @Autowired
+    private CorridaService corridas;
+
+    @Autowired
+    private PasosDeLaCorrida pasos;
+
+    @Autowired
+    private BankPackQueryService packs;
+
+    @Autowired
+    private UsuarioQueryService usuarios;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @TempDir
+    private Path salida;
+
+    /** La entrega de un corte propio, validada, y su reporte de BC, cargado: lo que hay antes de conciliar. */
+    private record Escenario(long zip, long reporte, long corteId) {}
+
+    private Escenario escenario() throws IOException {
+        GeneradorDeSinteticos.Resultado sinteticos = GeneradorDeSinteticos.generar(
+                Path.of(ConfiguracionDePrueba.RUTA_PACKS),
+                salida,
+                ArchivosSinteticos.nuevoCorte(),
+                ArchivosSinteticos.nuevaSemilla());
+        long zip = recibido("entrega.zip", TipoInsumo.LIQUIDACION, Files.readAllBytes(sinteticos.entrega()));
+        assertThat(ingesta.validar(zip)).isEqualTo(EstadoArchivo.VALIDADO);
+        long reporte = recibido(
+                "reporte-bc.xls", TipoInsumo.PARTIDAS_ABIERTAS_ERP, Files.readAllBytes(sinteticos.reporteBc()));
+        assertThat(ingesta.validar(reporte)).isEqualTo(EstadoArchivo.VALIDADO);
+        assertThat(ingesta.cargarReporteErp(reporte)).isEqualTo(EstadoArchivo.PROCESADO);
+        Long corte = jdbc.queryForObject(
+                "SELECT DISTINCT CAST(metadatos->>'corte_id' AS bigint) FROM archivos_ingestados"
+                        + " WHERE archivo_padre_id = ?",
+                Long.class,
+                zip);
+        return new Escenario(zip, reporte, corte);
+    }
+
+    private long recibido(String nombre, TipoInsumo tipo, byte[] contenido) {
+        ResultadoRecepcion resultado = ingesta.recibir(new EntradaArchivo(
+                nombre,
+                OrigenArchivo.CARGA_MANUAL,
+                tipo,
+                tipo.usaPackComun() ? null : DINERS,
+                usuarios.idDelSistema(),
+                new ByteArrayInputStream(contenido)));
+        assertThat(resultado).isInstanceOf(ResultadoRecepcion.Recibido.class);
+        return ((ResultadoRecepcion.Recibido) resultado).archivoId();
+    }
+
+    /** Lanza la corrida y espera a que su job termine, como el panel mira el avance (HU-026). */
+    private long conciliar(Escenario escenario) {
+        long corrida = corridas.lanzar(DINERS, escenario.corteId(), usuarios.idDelSistema())
+                .corridaId();
+        Instant limite = Instant.now().plus(ESPERA_MAXIMA);
+        while (estado(corrida).equals("EN_EJECUCION") && Instant.now().isBefore(limite)) {
+            esperarUnPoco();
+        }
+        return corrida;
+    }
+
+    private static void esperarUnPoco() {
+        try {
+            Thread.sleep(Duration.ofMillis(100));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private String estado(long corrida) {
+        return jdbc.queryForObject("SELECT estado FROM corridas WHERE id = ?", String.class, corrida);
+    }
+
+    private Map<String, Integer> estadosDeLosVales(Escenario escenario) {
+        return contarPor(
+                "SELECT t.estado, count(*) FROM transacciones_canonicas t JOIN archivos_ingestados a"
+                        + " ON a.id = t.archivo_id WHERE a.archivo_padre_id = ? GROUP BY t.estado",
+                escenario.zip());
+    }
+
+    private Map<String, Integer> motivosAbiertos(long corrida) {
+        return contarPor(
+                "SELECT motivo, count(*) FROM errores_conciliacion WHERE corrida_id = ? AND estado = 'ABIERTO'"
+                        + " GROUP BY motivo",
+                corrida);
+    }
+
+    private Map<String, Integer> contarPor(String consulta, long id) {
+        Map<String, Integer> cuentas = new TreeMap<>();
+        jdbc.query(consulta, (RowCallbackHandler) fila -> cuentas.put(fila.getString(1), fila.getInt(2)), id);
+        return cuentas;
+    }
+
+    private int contar(String consulta, Object... parametros) {
+        return jdbc.queryForObject(consulta, Integer.class, parametros);
+    }
+
+    @Test
+    @DisplayName("CP-019-01-2 La corrida concilia la entrega de punta a punta, sella lo que usó y la ecuación cuadra")
+    void deCaboARabo() throws IOException {
+        Escenario escenario = escenario();
+
+        long corrida = conciliar(escenario);
+
+        assertThat(estado(corrida)).isEqualTo("COMPLETADA");
+        assertThat(estadosDeLosVales(escenario)).isEqualTo(ESTADOS_ESPERADOS);
+        Map<String, Object> sello = jdbc.queryForMap(
+                "SELECT bank_pack_id, carga_reporte_id, corte_id, job_instance_id, git_commit FROM corridas WHERE id = ?",
+                corrida);
+        PackDesplegado pack = packs.packDe(DINERS).orElseThrow();
+        assertThat(sello)
+                .containsEntry("bank_pack_id", pack.bankPackId())
+                .containsEntry("carga_reporte_id", escenario.reporte())
+                .containsEntry("corte_id", escenario.corteId())
+                .containsEntry("git_commit", pack.pack().ref().gitCommit());
+        assertThat(sello.get("job_instance_id")).isNotNull();
+        assertThat(contar("SELECT count(*) FROM corrida_archivos WHERE corrida_id = ?", corrida))
+                .isEqualTo(3);
+        assertThat(jdbc.queryForList(
+                        "SELECT DISTINCT estado FROM archivos_ingestados WHERE archivo_padre_id = ?",
+                        String.class,
+                        escenario.zip()))
+                .containsExactly("PROCESADO");
+        assertThat(contar(
+                        "SELECT count(*) FROM auditoria WHERE tabla = 'corridas' AND registro_id = ?"
+                                + " AND accion IN ('CORRIDA_INICIADA','CORRIDA_FINALIZADA')",
+                        corrida))
+                .isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("CP-024-01-2 La ecuación de control de la corrida cuadra en conteo y en monto, con cada término")
+    void ecuacionDeControl() throws IOException {
+        Escenario escenario = escenario();
+
+        long corrida = conciliar(escenario);
+
+        Map<String, Object> resultados = jdbc.queryForMap(
+                "SELECT (resultados->>'cuadra_conteo')::boolean AS cuadra_conteo,"
+                        + " (resultados->>'cuadra_monto')::boolean AS cuadra_monto,"
+                        + " (resultados->'conteos'->>'total')::int AS total,"
+                        + " (resultados->'conteos'->>'conciliadas')::int AS conciliadas,"
+                        + " (resultados->'conteos'->>'errores_abiertos')::int AS errores,"
+                        + " (resultados->'conteos'->>'rechazadas')::int AS rechazadas,"
+                        + " resultados->'montos'->>'total' AS monto_total"
+                        + " FROM corridas WHERE id = ?",
+                corrida);
+        BigDecimal valorDeLosVales = jdbc.queryForObject(
+                "SELECT sum(t.valor_bruto) FROM transacciones_canonicas t JOIN archivos_ingestados a"
+                        + " ON a.id = t.archivo_id WHERE a.archivo_padre_id = ?",
+                BigDecimal.class,
+                escenario.zip());
+        assertThat(resultados)
+                .containsEntry("cuadra_conteo", true)
+                .containsEntry("cuadra_monto", true)
+                .containsEntry("total", VALES)
+                .containsEntry("conciliadas", 14)
+                .containsEntry("errores", 4)
+                .containsEntry("rechazadas", 1);
+        assertThat(new BigDecimal((String) resultados.get("monto_total")))
+                .as("el total es el que declara el banco en sus registros de total (AP-191, decisión 6)")
+                .isEqualByComparingTo(valorDeLosVales);
+    }
+
+    @Test
+    @DisplayName("CP-036-01-3 Todo vale no cruzado queda con su motivo, y los errores se agrupan por motivo")
+    void erroresConMotivo() throws IOException {
+        Escenario escenario = escenario();
+
+        long corrida = conciliar(escenario);
+
+        assertThat(motivosAbiertos(corrida)).isEqualTo(MOTIVOS_ESPERADOS);
+        assertThat(contar(
+                        "SELECT count(*) FROM errores_conciliacion WHERE corrida_id = ? AND motivo = 'COLISION'"
+                                + " AND jsonb_array_length(candidatos) = 2",
+                        corrida))
+                .as("la colisión guarda sus dos candidatas (CA-021-01)")
+                .isOne();
+        assertThat(contar(
+                        "SELECT count(*) FROM errores_conciliacion e JOIN transacciones_canonicas t"
+                                + " ON t.id = e.transaccion_id WHERE e.corrida_id = ? AND t.estado = 'NORMALIZADA'",
+                        corrida))
+                .as("ningún vale con error queda sin clasificar")
+                .isZero();
+    }
+
+    @Test
+    @DisplayName(
+            "CP-019-01-3 Cada cruce guarda su regla, es exacto y no repite cuenta por cobrar; también la de otro banco")
+    void cruces() throws IOException {
+        Escenario escenario = escenario();
+
+        long corrida = conciliar(escenario);
+
+        assertThat(contar(
+                        "SELECT count(*) FROM matches WHERE corrida_id = ? AND tipo = 'EXACTO'"
+                                + " AND estado = 'CONFIRMADO' AND regla_aplicada = 'vale-cxc'",
+                        corrida))
+                .isEqualTo(14);
+        assertThat(contar(
+                        "SELECT count(*) - count(DISTINCT identidad_hash) FROM matches WHERE corrida_id = ?", corrida))
+                .as("ninguna cuenta por cobrar con dos vales (CA-019-03)")
+                .isZero();
+        assertThat(contar(
+                        "SELECT count(*) FROM matches m JOIN partidas_abiertas_erp p ON p.id = m.partida_erp_id"
+                                + " WHERE m.corrida_id = ? AND p.marca = 'PACIFICARD'",
+                        corrida))
+                .as("la partida registrada bajo otro banco se encuentra y se concilia (RB-17; AP-191, decisión 3)")
+                .isOne();
+    }
+
+    @Test
+    @DisplayName("AP-191 Los cálculos de cada vale salen de su archivo, sin tasa, y suman lo de sus liquidaciones")
+    void calculos() throws IOException {
+        Escenario escenario = escenario();
+
+        long corrida = conciliar(escenario);
+
+        assertThat(contar(
+                        "SELECT count(*) FROM calculos WHERE corrida_id = ? AND concepto = 'COMISION'"
+                                + " AND tasa IS NULL AND regla = 'viene_en_archivo' AND vigente",
+                        corrida))
+                .isEqualTo(VALES);
+        BigDecimal comisiones = jdbc.queryForObject(
+                "SELECT sum(valor) FROM calculos WHERE corrida_id = ? AND concepto = 'COMISION'",
+                BigDecimal.class,
+                corrida);
+        BigDecimal deLasLiquidaciones = jdbc.queryForObject(
+                "SELECT sum(l.total_comision) FROM liquidaciones l JOIN archivos_ingestados a ON a.id = l.archivo_id"
+                        + " WHERE a.archivo_padre_id = ?",
+                BigDecimal.class,
+                escenario.zip());
+        assertThat(comisiones).isEqualByComparingTo(deLasLiquidaciones);
+        assertThat(jdbc.queryForObject("SELECT resultados->'avisos' FROM corridas WHERE id = ?", String.class, corrida))
+                .as("todos cumplen DIN-14")
+                .doesNotContain("DIN-14");
+    }
+
+    @Test
+    @DisplayName("CP-015-01-2 La corrida normaliza los tres Excel: vouchers, liquidaciones y marca por archivo")
+    void normalizacion() throws IOException {
+        Escenario escenario = escenario();
+
+        conciliar(escenario);
+
+        assertThat(contar(
+                        "SELECT count(*) FROM transacciones_canonicas t JOIN archivos_ingestados a"
+                                + " ON a.id = t.archivo_id WHERE a.archivo_padre_id = ? AND t.voucher IS NOT NULL"
+                                + " AND t.lote IS NOT NULL AND t.autorizacion IS NOT NULL",
+                        escenario.zip()))
+                .isEqualTo(VALES);
+        assertThat(contar(
+                        "SELECT count(*) FROM liquidaciones l JOIN archivos_ingestados a ON a.id = l.archivo_id"
+                                + " WHERE a.archivo_padre_id = ? AND l.total_bruto = (SELECT sum(t.valor_bruto)"
+                                + " FROM transacciones_canonicas t WHERE t.liquidacion_id = l.id)",
+                        escenario.zip()))
+                .as("cada liquidación suma sus vouchers (CP-016-01-2)")
+                .isEqualTo(LIQUIDACIONES);
+        assertThat(contarPor(
+                        "SELECT coalesce(t.marca, 'SIN_MARCA'), count(*) FROM transacciones_canonicas t"
+                                + " JOIN archivos_ingestados a ON a.id = t.archivo_id WHERE a.archivo_padre_id = ?"
+                                + " GROUP BY 1",
+                        escenario.zip()))
+                .isEqualTo(Map.of("VISA", 5, "MASTERCARD", 4, "SIN_MARCA", 10));
+        assertThat(contar(
+                        "SELECT count(*) FROM transacciones_canonicas t JOIN archivos_ingestados a"
+                                + " ON a.id = t.archivo_id WHERE a.archivo_padre_id = ? AND (t.raw -> 'EUFKXT') IS NOT NULL",
+                        escenario.zip()))
+                .as("el registro original no lleva el nombre del titular (AP-188, decisión 3)")
+                .isZero();
+        assertThat(contar(
+                        "SELECT count(*) FROM transacciones_canonicas t JOIN archivos_ingestados a"
+                                + " ON a.id = t.archivo_id WHERE a.archivo_padre_id = ? AND t.es_rechazo",
+                        escenario.zip()))
+                .as("el rechazo lo marca la condición del pack al normalizar (AP-191, decisión 2)")
+                .isOne();
+    }
+
+    @Test
+    @DisplayName("RNF-050 Repetir los pasos de una corrida no duplica cruces, errores ni cálculos")
+    void pasosRepetibles() throws IOException {
+        Escenario escenario = escenario();
+        long corrida = conciliar(escenario);
+        int cruces = contar("SELECT count(*) FROM matches WHERE corrida_id = ?", corrida);
+        int errores = contar("SELECT count(*) FROM errores_conciliacion WHERE corrida_id = ?", corrida);
+        int calculos = contar("SELECT count(*) FROM calculos WHERE corrida_id = ?", corrida);
+
+        pasos.normalizar(corrida);
+        pasos.cruzar(corrida);
+        pasos.calcular(corrida);
+        pasos.clasificar(corrida);
+
+        assertThat(contar("SELECT count(*) FROM matches WHERE corrida_id = ?", corrida))
+                .isEqualTo(cruces);
+        assertThat(contar("SELECT count(*) FROM errores_conciliacion WHERE corrida_id = ?", corrida))
+                .isEqualTo(errores);
+        assertThat(contar("SELECT count(*) FROM calculos WHERE corrida_id = ?", corrida))
+                .isEqualTo(calculos);
+        assertThat(estadosDeLosVales(escenario)).isEqualTo(ESTADOS_ESPERADOS);
+    }
+
+    @Test
+    @DisplayName(
+            "CP-019-04-1 Con una corrida en ejecución del banco y corte, otra se rechaza; tras un reinicio, se retoma"
+                    + " con el mismo resultado (CP-026-03-1)")
+    void enCursoEInterrumpida() throws IOException {
+        Escenario escenario = escenario();
+        long interrumpida = corridaEnEjecucion(escenario);
+        pasos.preparar(interrumpida, -interrumpida);
+        pasos.normalizar(interrumpida);
+        pasos.cruzar(interrumpida);
+
+        assertThatThrownBy(() -> corridas.lanzar(DINERS, escenario.corteId(), usuarios.idDelSistema()))
+                .isInstanceOf(CorridaEnCurso.class);
+
+        assertThat(corridas.marcarInterrumpidas()).isPositive();
+        assertThat(estado(interrumpida)).isEqualTo("FALLIDA");
+        assertThat(jdbc.queryForList(
+                        "SELECT DISTINCT estado FROM archivos_ingestados WHERE archivo_padre_id = ?",
+                        String.class,
+                        escenario.zip()))
+                .containsExactly("ERROR_PROCESO");
+
+        long retomada = conciliar(escenario);
+
+        assertThat(estado(retomada)).isEqualTo("COMPLETADA");
+        assertThat(estadosDeLosVales(escenario)).isEqualTo(ESTADOS_ESPERADOS);
+        assertThat(jdbc.queryForObject(
+                        "SELECT (resultados->>'cuadra_conteo')::boolean AND (resultados->>'cuadra_monto')::boolean"
+                                + " FROM corridas WHERE id = ?",
+                        Boolean.class,
+                        retomada))
+                .isTrue();
+    }
+
+    /** Una corrida que quedó en ejecución, como si la aplicación se hubiera caído durante el cruce. */
+    private long corridaEnEjecucion(Escenario escenario) {
+        PackDesplegado pack = packs.packDe(DINERS).orElseThrow();
+        Long corrida = jdbc.queryForObject(
+                "INSERT INTO corridas (banco_id, bank_pack_id, pack_version, git_commit, pack_hash, schema_version,"
+                        + " carga_reporte_id, corte_id, tipo, estado, created_by)"
+                        + " SELECT banco_id, ?, ?, ?, ?, ?, ?, id, 'CONCILIACION', 'EN_EJECUCION', ?"
+                        + " FROM cortes WHERE id = ? RETURNING id",
+                Long.class,
+                pack.bankPackId(),
+                pack.pack().ref().packVersion(),
+                pack.pack().ref().gitCommit(),
+                pack.pack().ref().packHash(),
+                pack.pack().ref().schemaVersion(),
+                escenario.reporte(),
+                usuarios.idDelSistema(),
+                escenario.corteId());
+        for (long hijo : jdbc.queryForList(
+                "SELECT id FROM archivos_ingestados WHERE archivo_padre_id = ? AND estado = 'VALIDADO'",
+                Long.class,
+                escenario.zip())) {
+            jdbc.update("INSERT INTO corrida_archivos (corrida_id, archivo_id) VALUES (?, ?)", corrida, hijo);
+        }
+        return corrida;
+    }
+
+    @Test
+    @DisplayName("AP-191 Sin liquidaciones por conciliar, o con un banco que no existe, la corrida no se lanza")
+    void lanzamientosNoValidos() throws IOException {
+        Escenario escenario = escenario();
+        conciliar(escenario);
+
+        assertThatThrownBy(() -> corridas.lanzar(DINERS, escenario.corteId(), usuarios.idDelSistema()))
+                .isInstanceOf(LanzamientoNoValido.class)
+                .hasMessageContaining("no tiene liquidaciones validadas");
+        assertThatThrownBy(() -> corridas.lanzar("inexistente", escenario.corteId(), usuarios.idDelSistema()))
+                .isInstanceOf(LanzamientoNoValido.class)
+                .hasMessageContaining("no está en el catálogo");
+    }
+}

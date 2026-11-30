@@ -28,6 +28,7 @@ campos:
   valor_banco:              { tipo: decimal }
   valor_financiamiento:     { tipo: decimal }
   causal_rechazo:           { tipo: string }
+  estado_vale:              { tipo: string,  nota: "Estado del vale según el liquidador; qué valor es un rechazo lo dice calculos.rechazos.condicion de su pack" }
   tipo_registro:            { tipo: string }
   asiento:                  { tipo: string }
   perfil:                   { tipo: string }

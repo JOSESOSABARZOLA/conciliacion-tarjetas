@@ -31,6 +31,21 @@ public class CorteRepository {
                 .update();
     }
 
+    /** Un corte con su banco y su estado. */
+    public record CorteDeBanco(long id, long bancoId, LocalDate fechaDesde, LocalDate fechaHasta, String estado) {}
+
+    public Optional<CorteDeBanco> porId(long id) {
+        return jdbc.sql("SELECT id, banco_id, fecha_desde, fecha_hasta, estado FROM cortes WHERE id = :id")
+                .param("id", id)
+                .query((fila, n) -> new CorteDeBanco(
+                        fila.getLong("id"),
+                        fila.getLong("banco_id"),
+                        fila.getObject("fecha_desde", LocalDate.class),
+                        fila.getObject("fecha_hasta", LocalDate.class),
+                        fila.getString("estado")))
+                .optional();
+    }
+
     public Optional<CorteFila> porInicio(long bancoId, LocalDate desde) {
         return jdbc.sql(
                         "SELECT id, fecha_desde, fecha_hasta FROM cortes WHERE banco_id = :banco AND fecha_desde = :desde")

@@ -28,5 +28,8 @@ public final class ConfiguracionDePrueba {
     public static final String ENTRADA_DESCOMPRIMIDO = "conciliacion.entrada.zip.descomprimido=" + DESCOMPRIMIDO_MAXIMO;
     public static final String ENTRADA_RELACION = "conciliacion.entrada.zip.relacion=" + RELACION_MAXIMA;
 
+    /** Bloques pequeños, para que la entrega sintética de 19 vales se escriba en varias transacciones (AP-191). */
+    public static final String CORRIDA_BLOQUE = "conciliacion.corrida.bloque=7";
+
     private ConfiguracionDePrueba() {}
 }

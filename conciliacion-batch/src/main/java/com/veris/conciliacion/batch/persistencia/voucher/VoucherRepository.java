@@ -1,5 +1,6 @@
 package com.veris.conciliacion.batch.persistencia.voucher;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -12,8 +13,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * {@code transacciones_canonicas}, con JDBC y por lotes (DEC-031). Solo inserta vouchers {@code NORMALIZADA}: su
- * estado lo cambia después {@code EstadoVoucherService}, el único que puede (COMPONENT_CATALOG §5).
+ * {@code transacciones_canonicas}, con JDBC y por lotes (DEC-031). Inserta vouchers {@code NORMALIZADA}; su estado lo
+ * cambia después {@code EstadoVoucherService}, el único que puede (COMPONENT_CATALOG §5).
  */
 @Repository
 public class VoucherRepository {
@@ -44,9 +45,28 @@ public class VoucherRepository {
             long bankPackId,
             int nroLinea,
             Map<String, Object> columnas,
+            boolean esRechazo,
             String hashLinea,
             String raw,
             String valoresOriginales) {}
+
+    /** Un voucher, con lo que la corrida necesita de él; {@code llaves} van por nombre de columna. */
+    public record VoucherFila(
+            long id,
+            long archivoId,
+            Long liquidacionId,
+            long corteId,
+            Map<String, String> llaves,
+            BigDecimal valorBruto,
+            boolean esRechazo,
+            String estado,
+            String raw) {}
+
+    /** Las columnas de llaves de cruce que se leen de un voucher. */
+    public static final List<String> COLUMNAS_DE_LLAVE = List.of("lote", "voucher", "autorizacion", "referencia");
+
+    /** Cuántos vouchers hay en un estado y cuánto suman. */
+    public record RecuentoFila(String estado, long vouchers, BigDecimal valor) {}
 
     private static final String INSERTAR = """
             INSERT INTO transacciones_canonicas (
@@ -58,7 +78,7 @@ public class VoucherRepository {
                 :archivo_id, :banco_id, :liquidacion_id, :corte_id, :bank_pack_id, :nro_linea,
                 :lote, :referencia, :autorizacion, :voucher, :numero_liquidacion, :fecha_transaccion, :fecha_proceso,
                 :valor_bruto, :valor_neto, :codigo_establecimiento, :codigo_comercio, :sede, :marca, :causal_rechazo,
-                'NORMALIZADA', false, :hash_linea, CAST(:raw AS jsonb), CAST(:valores_originales AS jsonb))
+                'NORMALIZADA', :es_rechazo, :hash_linea, CAST(:raw AS jsonb), CAST(:valores_originales AS jsonb))
             ON CONFLICT (archivo_id, nro_linea, fecha_transaccion) DO NOTHING
             """;
 
@@ -96,6 +116,76 @@ public class VoucherRepository {
         return insertados;
     }
 
+    /** Los vouchers de unos archivos, en orden de id. */
+    public List<VoucherFila> deLosArchivos(List<Long> archivos) {
+        return consultar("archivo_id", archivos);
+    }
+
+    /** Unos vouchers por su id, en orden de id. */
+    public List<VoucherFila> porIds(List<Long> ids) {
+        return consultar("id", ids);
+    }
+
+    private List<VoucherFila> consultar(String filtro, List<Long> valores) {
+        if (valores.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                        SELECT id, archivo_id, liquidacion_id, corte_id, lote, voucher, autorizacion, referencia,
+                               valor_bruto, es_rechazo, estado, CAST(raw AS text) AS raw
+                        FROM transacciones_canonicas WHERE %s IN (:valores) ORDER BY id
+                        """.formatted(filtro))
+                .param("valores", valores)
+                .query((fila, n) -> {
+                    Map<String, String> llaves = new TreeMap<>();
+                    for (String columna : COLUMNAS_DE_LLAVE) {
+                        llaves.put(columna, fila.getString(columna));
+                    }
+                    return new VoucherFila(
+                            fila.getLong("id"),
+                            fila.getLong("archivo_id"),
+                            fila.getObject("liquidacion_id", Long.class),
+                            fila.getLong("corte_id"),
+                            llaves,
+                            fila.getBigDecimal("valor_bruto"),
+                            fila.getBoolean("es_rechazo"),
+                            fila.getString("estado"),
+                            fila.getString("raw"));
+                })
+                .list();
+    }
+
+    /**
+     * Pasa los vouchers de un estado a otro; los que ya no están en el de partida no cambian, así que repetirlo no
+     * cambia nada.
+     *
+     * @return cuántos cambiaron
+     */
+    public int cambiarEstado(List<Long> vouchers, String desde, String hasta) {
+        if (vouchers.isEmpty()) {
+            return 0;
+        }
+        return jdbc.sql("UPDATE transacciones_canonicas SET estado = :hasta WHERE id IN (:ids) AND estado = :desde")
+                .param("hasta", hasta)
+                .param("ids", vouchers)
+                .param("desde", desde)
+                .update();
+    }
+
+    public List<RecuentoFila> recuentoPorEstado(List<Long> archivos) {
+        if (archivos.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                        SELECT estado, count(*) AS vouchers, coalesce(sum(valor_bruto), 0) AS valor
+                        FROM transacciones_canonicas WHERE archivo_id IN (:archivos) GROUP BY estado ORDER BY estado
+                        """)
+                .param("archivos", archivos)
+                .query((fila, n) -> new RecuentoFila(
+                        fila.getString("estado"), fila.getLong("vouchers"), fila.getBigDecimal("valor")))
+                .list();
+    }
+
     public int contarDelArchivo(long archivoId) {
         return jdbc.sql("SELECT count(*) FROM transacciones_canonicas WHERE archivo_id = :archivo")
                 .param("archivo", archivoId)
@@ -113,6 +203,7 @@ public class VoucherRepository {
         valores.put("corte_id", voucher.corteId());
         valores.put("bank_pack_id", voucher.bankPackId());
         valores.put("nro_linea", voucher.nroLinea());
+        valores.put("es_rechazo", voucher.esRechazo());
         valores.put("hash_linea", voucher.hashLinea());
         valores.put("raw", voucher.raw());
         valores.put("valores_originales", voucher.valoresOriginales());

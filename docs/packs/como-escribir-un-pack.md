@@ -9,7 +9,7 @@ Un pack es la configuración de un liquidador en YAML: qué archivos llegan, con
 | `bank.yaml` | Identidad, marcas, bancos receptores, calendario y facturación de comisiones | `config/schema/bank.schema.json` |
 | `layouts/<insumo>.yaml` | Un insumo: canal, formato, columnas y su campo canónico, exclusiones y derivados | `layout.schema.json` |
 | `matching.yaml` | Niveles de cruce, sus llaves y el catálogo de motivos de error | `matching.schema.json` |
-| `calculos.yaml` | Fórmulas que se verifican, comisión, impuestos con vigencias y rechazos | `calculos.schema.json` |
+| `calculos.yaml` | Fórmulas que se verifican, comisión, impuestos con vigencias y rechazos. `rechazos.condicion` es la expresión que dice qué vale rechazó el liquidador: la corrida lo aparta del cruce (DEC-008 §2.4; AP-191) | `calculos.schema.json` |
 | `contabilizacion.yaml` | El archivo para Business Central. Su contrato es provisional | `contabilizacion.schema.json` |
 
 El pack común (`config/common/`) lleva `common.yaml`, `campos-canonicos.yaml`, `feriados-<país>.yaml` y sus `layouts/`. En `common.yaml`, `parametros` da el valor por omisión de los parámetros que usan sus layouts con `parametro('clave')`, con su fuente: hoy, `perfiles_excluidos` del reporte de BC (RB-12). Es un texto, `true` o `false`, o una lista de textos; nunca un número, por R-09. Serán editables con HU-054 (D-9); mientras tanto, cambiar uno es una versión nueva del pack (AP-190).
@@ -68,7 +68,7 @@ Las transformaciones implementadas son `numero_a_fecha` y `trim`. Un layout con 
 
 ## Expresiones
 
-Las condiciones, los derivados, las fórmulas y las columnas calculadas del archivo para BC son expresiones. Las compila el evaluador propio del núcleo, con una gramática cerrada (DEC-009, DEC-061):
+Las condiciones, los derivados, las fórmulas, la condición de rechazo y las columnas calculadas del archivo para BC son expresiones. Las compila el evaluador propio del núcleo, con una gramática cerrada (DEC-009, DEC-061):
 
 | Elemento | Qué se puede escribir |
 |---|---|
