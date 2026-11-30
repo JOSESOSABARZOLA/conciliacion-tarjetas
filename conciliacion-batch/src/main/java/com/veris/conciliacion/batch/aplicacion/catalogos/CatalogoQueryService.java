@@ -21,4 +21,10 @@ public class CatalogoQueryService {
     public Optional<Long> idDeBanco(String codigo) {
         return bancos.findByCodigo(codigo).map(Banco::getId);
     }
+
+    /** El código del banco con ese identificador: el nombre de la carpeta de su pack. */
+    @Transactional(readOnly = true)
+    public Optional<String> codigoDeBanco(long id) {
+        return bancos.findById(id).map(Banco::getCodigo);
+    }
 }

@@ -34,7 +34,11 @@ import org.springframework.test.context.DynamicPropertySource;
         properties = {
             ConfiguracionDePrueba.ALMACEN,
             ConfiguracionDePrueba.PACKS_RUTA,
-            ConfiguracionDePrueba.PACKS_COMMIT
+            ConfiguracionDePrueba.PACKS_COMMIT,
+            ConfiguracionDePrueba.ENTRADA_TAMANO,
+            ConfiguracionDePrueba.ENTRADA_MIEMBROS,
+            ConfiguracionDePrueba.ENTRADA_DESCOMPRIMIDO,
+            ConfiguracionDePrueba.ENTRADA_RELACION
         })
 @DisplayName("Despliegue de los packs al arrancar (HU-060)")
 class DespliegueDePacksTest {

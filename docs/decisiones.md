@@ -9,10 +9,10 @@
 | DEC-008 | Núcleo sin Spring, sin JPA ni JDBC y sin nombres de bancos; siete puertos | `conciliacion-core/` |
 | DEC-009, DEC-061 | Evaluador de expresiones propio del núcleo: la lista cerrada de funciones y la gramática ampliada con `and`, `or`, `not`, `in` y listas | `conciliacion-core/` (`expresiones/` y el puerto `puertos/EvaluadorExpresiones`); V10 en `pack/` |
 | DEC-011, DEC-012, DEC-013, DEC-058 | Nombres de columnas, modelo de datos y sus ajustes antes de V001, esquema `conciliacion`, roles y migraciones (V005: el esquema de Spring Batch) | `conciliacion-api/src/main/resources/db/migration/`, `application.yml` (Flyway) |
-| DEC-014 | Todo archivo de entrada es no confiable | Ingesta y lectura |
+| DEC-014 | Todo archivo de entrada es no confiable: tamaño máximo, ZIP acotado (archivos, descomprimido y relación de compresión; sin ZIP dentro, sin cifrado y sin carpetas), tipo por el contenido y nombre que nunca es una ruta. Límites provisionales (AP-188) | `conciliacion-batch/aplicacion/ingesta/` (`IngestaService`, `ExpansionZip`); lectura del Excel con la normalización |
 | DEC-015 a DEC-019 | Análisis de dependencias, de imágenes y de secretos, y sus herramientas | Integración continua |
 | DEC-020 a DEC-022 | Autenticación, sesión en el servidor y segregación de funciones | `conciliacion-api/…/seguridad/` |
-| DEC-023, DEC-024 | Almacén de archivos en un volumen, direccionado por huella (`aa/bb/<sha256>`) y de solo lectura; una sola instancia y procesos programados | Puerto `AlmacenArchivos` en `conciliacion-core/puertos/`; adaptador `conciliacion-batch/almacen/AlmacenArchivosVolumen` |
+| DEC-023, DEC-024 | Almacén de archivos en un volumen, direccionado por huella (`aa/bb/<sha256>`) y de solo lectura; una sola instancia y procesos programados, cada ejecución un job de Spring Batch | Puerto `AlmacenArchivos` en `conciliacion-core/puertos/`; adaptador `conciliacion-batch/almacen/AlmacenArchivosVolumen`; job de recepción en `conciliacion-batch/jobs/` |
 | DEC-025 | Bibliotecas aprobadas | `pom.xml` |
 | DEC-026 a DEC-028 | Límites de tiempo, reintentos y correlación en los accesos externos | Adaptadores de `conciliacion-batch/` |
 | DEC-029, DEC-050 | Contrato primero; la referencia está en `contrato/` | `contrato/`, DTO y tipos del panel |
@@ -24,5 +24,5 @@
 | DEC-054, DEC-055 | Configuración de Claude Code, permisos y hook de bloqueo | `CLAUDE.md`, `.claude/` |
 | DEC-056 | Paquete raíz y grupo de Maven: `com.veris.conciliacion` | Todo el código Java |
 | DEC-057 | Los pasos del job y los procesos programados no usan la persistencia: escriben a través del puerto de resultados y de los servicios dueños, con operaciones por lotes en la transacción del bloque; `persistencia/` en subpaquetes por componente | `conciliacion-batch/` (`corrida/`, `jobs/`, `aplicacion/`, `persistencia/`); regla R-06 |
-| DEC-059 | Motor para las pruebas funcionales del 04-dic-2026: Diners de punta a punta, simuladores detrás de los puertos, solo datos sintéticos, lo no confirmado marcado como provisional y todo en local. Sin cruce débil para esa fecha (AP-186) | `config/banks/diners/` (en borrador), adaptadores de `conciliacion-batch`, panel |
+| DEC-059 | Motor para las pruebas funcionales del 04-dic-2026: Diners de punta a punta, simuladores detrás de los puertos, solo datos sintéticos, lo no confirmado marcado como provisional y todo en local. Sin cruce débil para esa fecha (AP-186) | `config/banks/diners/` (en borrador), adaptadores de `conciliacion-batch` (el SFTP es la carpeta local `ingestion/CarpetaLocal`), panel |
 | DEC-060 | Remoto: repositorio privado de GitHub del líder técnico, sin GitHub Actions; empuja e integra el líder técnico | Este repositorio |

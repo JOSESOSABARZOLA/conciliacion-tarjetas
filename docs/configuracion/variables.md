@@ -15,8 +15,14 @@ Se mantiene en el mismo cambio que [`.env.example`](../../.env.example). Ninguna
 | `CONCILIACION_ALMACEN_RUTA` | No | **Sí** (SEC-072) | Ruta del almacén de archivos (DEC-023) |
 | `CONCILIACION_PACKS_RUTA` | No | **Sí** (CP-SEC072-4) | Carpeta `config/` con los esquemas, el pack común y los de los liquidadores (AP-186) |
 | `CONCILIACION_PACKS_COMMIT` | No | **Sí** (CP-SEC072-5) | Commit de Git del que viene esa carpeta; se sella en cada pack desplegado. En local: `git rev-parse HEAD` |
+| `CONCILIACION_ENTRADA_TAMANO` | No | **Sí** (CP-SEC072-6) | Tamaño máximo de un archivo de entrada, en bytes (DEC-014). Provisional: 20 MiB hasta medir los reales (AP-188; TSK-020) |
+| `CONCILIACION_ENTRADA_ZIP_MIEMBROS` | No | **Sí** (CP-SEC072-6) | Archivos que puede traer un ZIP. Provisional: 16 |
+| `CONCILIACION_ENTRADA_ZIP_DESCOMPRIMIDO` | No | **Sí** (CP-SEC072-6) | Suma máxima de lo descomprimido de un ZIP, en bytes. Provisional: 64 MiB |
+| `CONCILIACION_ENTRADA_ZIP_RELACION` | No | **Sí** (CP-SEC072-6) | Relación máxima entre lo descomprimido y el ZIP, contra las bombas de descompresión. Provisional: 100 |
+| `CONCILIACION_RECEPCION_CARPETA` | No | No: vacía, no hay recepción automática | Carpeta local que hace de SFTP (DEC-059), con una subcarpeta por banco. Tiene que existir al arrancar (CP-SEC072-8) |
+| `CONCILIACION_RECEPCION_INTERVALO` | No | **Sí si hay carpeta** (CP-SEC072-7) | Cada cuánto se revisa la carpeta, en formato ISO-8601 (`PT1M`), desde que termina la revisión anterior |
 
-Las del SFTP, los portales, el ERP y la identidad se añaden con las tareas que las usan.
+Las del SFTP real, los portales, el ERP y la identidad se añaden con las tareas que las usan.
 
 ## Cómo se valida
 

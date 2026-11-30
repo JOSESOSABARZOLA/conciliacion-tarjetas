@@ -27,6 +27,7 @@ angular-workspace/projects/panel/src/app/core/api/generado/
 
 # Datos locales
 almacen-local/
+recepcion-local/
 *.log
 *.dump
 

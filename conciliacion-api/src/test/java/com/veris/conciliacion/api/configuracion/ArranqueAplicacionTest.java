@@ -28,6 +28,12 @@ class ArranqueAplicacionTest {
     private static final String PERFIL_LOCAL = "--spring.profiles.active=local";
     private static final String CON_PACKS_RUTA = "--" + ConfiguracionDePrueba.PACKS_RUTA;
     private static final String CON_PACKS_COMMIT = "--" + ConfiguracionDePrueba.PACKS_COMMIT;
+    private static final String[] CON_ENTRADA = {
+        "--" + ConfiguracionDePrueba.ENTRADA_TAMANO,
+        "--" + ConfiguracionDePrueba.ENTRADA_MIEMBROS,
+        "--" + ConfiguracionDePrueba.ENTRADA_DESCOMPRIMIDO,
+        "--" + ConfiguracionDePrueba.ENTRADA_RELACION
+    };
 
     @Test
     @DisplayName("P-01 Con el perfil local y la ruta del almacén, la aplicación arranca")
@@ -86,9 +92,32 @@ class ArranqueAplicacionTest {
     @DisplayName("CP-SEC072-3 Sin la dirección de la base de datos, la aplicación no arranca")
     void noArrancaSinBaseDeDatos() {
         // Spring no puede crear la conexión: sin dirección no sabe qué controlador usar.
-        assertThatThrownBy(() -> arrancarSinBaseDeDatos(PERFIL_LOCAL, CON_RUTA, CON_PACKS_RUTA, CON_PACKS_COMMIT))
+        String[] sinBaseDeDatos = Stream.concat(
+                        Stream.of(PERFIL_LOCAL, CON_RUTA, CON_PACKS_RUTA, CON_PACKS_COMMIT), Stream.of(CON_ENTRADA))
+                .toArray(String[]::new);
+        assertThatThrownBy(() -> arrancarSinBaseDeDatos(sinBaseDeDatos))
                 .hasStackTraceContaining("dataSource")
                 .hasStackTraceContaining("suitable driver class");
+    }
+
+    @Test
+    @DisplayName("CP-SEC072-6 Sin los límites de los archivos de entrada, la aplicación no arranca")
+    void noArrancaSinLimitesDeEntrada() {
+        String[] sinLimites = Stream.concat(
+                        Stream.of(BaseDeDatosDePrueba.comoArgumentos()),
+                        Stream.of(PERFIL_LOCAL, CON_RUTA, CON_PACKS_RUTA, CON_PACKS_COMMIT))
+                .toArray(String[]::new);
+
+        assertThatThrownBy(() -> arrancarSinBaseDeDatos(sinLimites))
+                .hasStackTraceContaining("CONCILIACION_ENTRADA_TAMANO")
+                .hasStackTraceContaining("CONCILIACION_ENTRADA_ZIP_*");
+    }
+
+    @Test
+    @DisplayName("CP-SEC072-7 Con carpeta de recepción y sin intervalo, la aplicación no arranca")
+    void noArrancaConCarpetaSinIntervalo() {
+        assertThatThrownBy(() -> arrancar(PERFIL_LOCAL, CON_RUTA, "--conciliacion.recepcion.carpeta=target"))
+                .hasStackTraceContaining("CONCILIACION_RECEPCION_INTERVALO");
     }
 
     /** Arranca con la base de datos de prueba y los packs del repositorio. */
@@ -97,11 +126,12 @@ class ArranqueAplicacionTest {
                 .toArray(String[]::new));
     }
 
-    /** Arranca con la base de datos de prueba; los packs, solo si vienen en los argumentos. */
+    /** Arranca con la base de datos de prueba y los límites de entrada; los packs, solo si vienen en los argumentos. */
     private static ConfigurableApplicationContext arrancarSinPacks(String... argumentos) {
-        return arrancarSinBaseDeDatos(
-                Stream.concat(Stream.of(BaseDeDatosDePrueba.comoArgumentos()), Stream.of(argumentos))
-                        .toArray(String[]::new));
+        return arrancarSinBaseDeDatos(Stream.of(
+                        Stream.of(BaseDeDatosDePrueba.comoArgumentos()), Stream.of(CON_ENTRADA), Stream.of(argumentos))
+                .flatMap(s -> s)
+                .toArray(String[]::new));
     }
 
     /**

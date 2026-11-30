@@ -33,4 +33,22 @@ public class AuditoriaRepository {
             throw new IllegalStateException("Se esperaba un usuario SISTEMA y hay " + filas);
         }
     }
+
+    /**
+     * Un evento firmado por un usuario, que puede ser el SISTEMA, en la transacción en curso. Sin fila, también sin
+     * tabla ({@code ck_aud_objeto}).
+     */
+    public void insertar(long usuarioId, String accion, String tabla, Long registroId, String contextoJson) {
+        jdbc.sql("""
+                        INSERT INTO auditoria (usuario_id, accion, tabla, registro_id, contexto)
+                        VALUES (:usuario, :accion, CAST(:tabla AS TEXT), CAST(:registro AS BIGINT),
+                                CAST(:contexto AS jsonb))
+                        """)
+                .param("usuario", usuarioId)
+                .param("accion", accion)
+                .param("tabla", registroId == null ? null : tabla)
+                .param("registro", registroId)
+                .param("contexto", contextoJson)
+                .update();
+    }
 }

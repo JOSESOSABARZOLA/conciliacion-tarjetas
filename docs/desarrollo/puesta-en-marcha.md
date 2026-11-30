@@ -68,6 +68,25 @@ Después de las migraciones, la aplicación lee `config/` (`CONCILIACION_PACKS_R
 - **Sin la carpeta, un esquema o el pack común, la aplicación no arranca.**
 - Cómo se escribe un pack y qué comprueba cada validación: [../packs/como-escribir-un-pack.md](../packs/como-escribir-un-pack.md).
 
+### Recepción de archivos (HU-001 a HU-003; DEC-014)
+
+La ingesta guarda la copia del archivo en el almacén antes de nada, lo registra como `RECIBIDO` y lo valida. Lo audita con `ARCHIVO_INGESTADO`, y después con `ARCHIVO_VALIDADO` o `ARCHIVO_RECHAZADO`.
+
+- **Un archivo idéntico a otro ya recibido no se registra otra vez**: queda auditado como `ARCHIVO_DUPLICADO` y se informa cuál es el original.
+- **Uno más grande que `CONCILIACION_ENTRADA_TAMANO` no se guarda**, y queda auditado como `ARCHIVO_DEMASIADO_GRANDE`.
+- **El tipo se comprueba por el contenido:** un Excel 97-2003 o un ZIP. Lo demás se rechaza, diga lo que diga su nombre.
+- **Un ZIP de liquidación se expande:**
+  - cada Excel que cumple el patrón de nombre del layout del pack queda como archivo hijo, con su propia huella;
+  - las copias en `.txt` se anotan en `metadatos` sin leerlas.
+- **Se rechaza el ZIP entero** si supera los límites de `CONCILIACION_ENTRADA_ZIP_*`, si trae otro ZIP, carpetas o nombres con `..`, o si está cifrado o dañado.
+- **Para probarla a mano, con la recepción automática:**
+  1. Pon `CONCILIACION_RECEPCION_CARPETA=./recepcion-local` en el `.env`.
+  2. Crea `recepcion-local/diners/`.
+  3. Deja ahí un archivo sintético. Cópialo con un nombre que empiece por punto y renómbralo después, para que no se lea a medio copiar.
+  4. En cada revisión, cada `CONCILIACION_RECEPCION_INTERVALO`, se entrega lo nuevo a la ingesta como el usuario `SISTEMA`. La primera revisión es al cumplirse el primer intervalo.
+- **Nada se borra ni se mueve en la carpeta.** Lo ya entregado se recuerda en memoria. Tras un reinicio se vuelve a entregar, y la ingesta lo reconoce como repetido.
+- **Solo datos sintéticos:** ningún archivo real de los bancos entra en esa carpeta ni en el repositorio.
+
 ### Base de datos (DEC-013)
 
 - **La aplicación necesita PostgreSQL 18** con la base, los roles `conciliacion_owner`, `conciliacion_app` y `conciliacion_lectura`, y el esquema `conciliacion` del dueño. Eso lo crea quien administra la base de datos, no una migración (DEC-013 §2.2).

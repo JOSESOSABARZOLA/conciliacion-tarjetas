@@ -7,4 +7,6 @@ import org.springframework.data.repository.Repository;
 public interface BancoRepository extends Repository<Banco, Long> {
 
     Optional<Banco> findByCodigo(String codigo);
+
+    Optional<Banco> findById(Long id);
 }

@@ -22,6 +22,11 @@ ON CONFLICT (codigo) DO UPDATE SET nombre = EXCLUDED.nombre, grupo_v4 = EXCLUDED
 INSERT INTO acciones_auditoria (codigo, descripcion, evento_minimo) VALUES
   ('ARCHIVO_INGESTADO','Archivo ingresado',true), ('ARCHIVO_DUPLICADO','Intento de archivo repetido',false),
   ('ARCHIVO_ANULADO','Archivo anulado',false),
+  -- AP-188 (decisión 4): validación del archivo, rechazo por tamaño y carga del reporte de BC. No están entre los
+  -- eventos mínimos del diseño (ENTITY_CATALOG), así que evento_minimo queda en false
+  ('ARCHIVO_VALIDADO','Archivo validado',false), ('ARCHIVO_RECHAZADO','Archivo rechazado',false),
+  ('ARCHIVO_DEMASIADO_GRANDE','Archivo que supera el tamaño máximo, no guardado',false),
+  ('REPORTE_ERP_CARGADO','Reporte de cuentas por cobrar de BC cargado',false),
   ('CORRIDA_INICIADA','Corrida iniciada',true), ('CORRIDA_FINALIZADA','Corrida finalizada',true),
   ('CORRIDA_CANCELADA','Corrida cancelada',true), ('CORRIDA_ANULADA','Corrida anulada',false),
   ('MATCH_CONFIRMADO','Cruce confirmado',true), ('MATCH_RECHAZADO','Cruce rechazado',true), ('MATCH_DESHECHO','Cruce deshecho',false),

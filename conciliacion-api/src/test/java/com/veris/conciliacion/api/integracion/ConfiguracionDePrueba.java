@@ -15,5 +15,17 @@ public final class ConfiguracionDePrueba {
     public static final String PACKS_RUTA = "conciliacion.packs.ruta=" + RUTA_PACKS;
     public static final String PACKS_COMMIT = "conciliacion.packs.commit=" + COMMIT_PACKS;
 
+    /** Límites de los archivos de entrada (AP-188, decisión 5), pequeños para que los casos maliciosos sean baratos. */
+    public static final long TAMANO_MAXIMO = 1_048_576L;
+
+    public static final int MIEMBROS_MAXIMOS = 16;
+    public static final long DESCOMPRIMIDO_MAXIMO = 4_194_304L;
+    public static final int RELACION_MAXIMA = 100;
+
+    public static final String ENTRADA_TAMANO = "conciliacion.entrada.tamano=" + TAMANO_MAXIMO;
+    public static final String ENTRADA_MIEMBROS = "conciliacion.entrada.zip.miembros=" + MIEMBROS_MAXIMOS;
+    public static final String ENTRADA_DESCOMPRIMIDO = "conciliacion.entrada.zip.descomprimido=" + DESCOMPRIMIDO_MAXIMO;
+    public static final String ENTRADA_RELACION = "conciliacion.entrada.zip.relacion=" + RELACION_MAXIMA;
+
     private ConfiguracionDePrueba() {}
 }

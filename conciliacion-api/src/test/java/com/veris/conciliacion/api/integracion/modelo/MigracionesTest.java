@@ -29,7 +29,11 @@ import org.springframework.test.context.DynamicPropertySource;
         properties = {
             ConfiguracionDePrueba.ALMACEN,
             ConfiguracionDePrueba.PACKS_RUTA,
-            ConfiguracionDePrueba.PACKS_COMMIT
+            ConfiguracionDePrueba.PACKS_COMMIT,
+            ConfiguracionDePrueba.ENTRADA_TAMANO,
+            ConfiguracionDePrueba.ENTRADA_MIEMBROS,
+            ConfiguracionDePrueba.ENTRADA_DESCOMPRIMIDO,
+            ConfiguracionDePrueba.ENTRADA_RELACION
         })
 @DisplayName("Migraciones del modelo (TSK-021)")
 class MigracionesTest {
@@ -90,9 +94,9 @@ class MigracionesTest {
     }
 
     @Test
-    @DisplayName("BD-T144 Las 39 acciones de auditoría están sembradas")
+    @DisplayName("BD-T144 Las acciones de auditoría están sembradas: las 39 del modelo y las 4 de AP-188")
     void accionesDeAuditoria() {
-        assertThat(contar("SELECT count(*) FROM acciones_auditoria")).isEqualTo(39);
+        assertThat(contar("SELECT count(*) FROM acciones_auditoria")).isEqualTo(43);
     }
 
     @Test
