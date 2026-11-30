@@ -1,10 +1,13 @@
-# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
+# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
 # Generado a partir de DOC-015 §5.4.3 y SCREEN_API_MAPPING.md §4 (PROMPT 11).
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.3.0-borrador
-  description: '**Aprobado por el líder técnico el 28-nov-2026 (AP-052) como transcripción del contrato del diseño, con las propuestas PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. Según DEC-029 (PAP-11,
+  version: 0.4.0-borrador
+  description: '**0.4.0-borrador (AP-192, 30-nov-2026):** cuerpo del acceso de prueba y cierre de sesión, `bancoId` opcional para el reporte de cuentas por cobrar del ERP, consulta de los cortes de un banco y todos los términos de la ecuación en el resultado de la corrida.
+
+
+    **Aprobado por el líder técnico el 28-nov-2026 (AP-052) como transcripción del contrato del diseño, con las propuestas PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. Según DEC-029 (PAP-11,
     AP-054), este archivo es la referencia del contrato: todo cambio se aprueba aquí antes de implementarse. Las propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 siguen pendientes.**
 
 
@@ -49,20 +52,28 @@ paths:
       x-pantallas: SCR-001
       x-historias: HU-057
       x-propuestas: PAP-06
-      description: Petición y respuesta dependen del mecanismo de identidad (Q-21; DEC-020)
+      x-ajustes-aprobados: AP-192 (1)
+      description: 'Acceso de prueba (AP-192): solo con el perfil `local` y datos sintéticos (DEC-020, SEC-012). Abre la sesión del usuario activo con ese correo, sin contraseña. Fuera de `local` la operación no existe y responde `404`. El mecanismo definitivo depende de Q-21'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              description: Estructura no definida en el diseño (DOC-015 §5.4.3)
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+              required:
+              - email
+              additionalProperties: false
       responses:
         '200':
-          description: Correcto
+          description: Correcto. La sesión queda en la cookie `SESION` y el token antifalsificación, en la cookie `XSRF-TOKEN` (PAP-06)
           content:
             application/json:
               schema:
-                description: Estructura no definida en el diseño (DOC-015 §5.4.3)
+                $ref: '#/components/schemas/UsuarioActual'
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -76,7 +87,16 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '401':
-          description: Credenciales no válidas. El código depende del mecanismo de identidad (PAP-06, Q-21)
+          description: 'Credenciales no válidas: `CREDENCIALES_NO_VALIDAS`. En el acceso de prueba, el correo no es de un usuario activo'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '404':
+          description: 'Fuera del perfil `local`, la operación no existe: `RECURSO_NO_ENCONTRADO`'
           content:
             application/problem+json:
               schema:
@@ -94,6 +114,51 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
       security: []
+  /auth/logout:
+    post:
+      operationId: postAuthLogout
+      tags:
+      - Sesión y catálogos
+      summary: Cerrar la sesión
+      x-id: OPA-073
+      x-estado: propuesto
+      x-fuente: AP-192
+      x-roles: AN, CO, AU, AD
+      x-ajustes-aprobados: AP-192 (1)
+      description: Invalida la sesión en el servidor y borra la cookie `SESION`. Exige el token antifalsificación
+      responses:
+        '204':
+          description: Sesión cerrada
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '403':
+          description: 'Falta el token antifalsificación o no es válido: `CSRF_INVALIDO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
   /me:
     get:
       operationId: getMe
@@ -112,28 +177,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  id:
-                    type: integer
-                    format: int64
-                  nombre:
-                    type: string
-                  email:
-                    type: string
-                  rol:
-                    type: string
-                  bancosPreferidos:
-                    type: array
-                    items:
-                      type: integer
-                      format: int64
-                required:
-                - id
-                - nombre
-                - email
-                - rol
-                - bancosPreferidos
+                $ref: '#/components/schemas/UsuarioActual'
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -457,8 +501,9 @@ paths:
       x-historias: HU-001, HU-002, HU-003, HU-008, HU-009, HU-010, HU-011, HU-012, HU-013, HU-014, HU-015, HU-016, HU-018
       x-roles-diseno: AN, CO, AD
       x-propuestas: PAP-03
+      x-ajustes-aprobados: AP-192 (2)
       x-validaciones: Un archivo por petición; tipo de la lista del modelo (API_CONVENTIONS.md §6); tamaño máximo por tipo y tipo por contenido (DEC-014)
-      description: 'Repetido y rechazado responden 200 con su resultado: `{estado: DUPLICADO, archivoOriginalId, cargadoAt}` y `{estado: RECHAZADO, quePaso, porQue, queHacer}`'
+      description: 'Repetido y rechazado responden 200 con su resultado: `{estado: DUPLICADO, archivoOriginalId, cargadoAt}` y `{estado: RECHAZADO, quePaso, porQue, queHacer}`. El archivo se valida en la misma petición; el reporte de cuentas por cobrar del ERP, además, se carga (AP-192)'
       requestBody:
         required: true
         content:
@@ -472,11 +517,11 @@ paths:
                 bancoId:
                   type: integer
                   format: int64
+                  description: Obligatorio, salvo en el reporte de cuentas por cobrar del ERP (`PARTIDAS_ABIERTAS_ERP`), que no es de un banco (AP-192)
                 tipo:
                   type: string
               required:
               - archivo
-              - bancoId
               - tipo
       responses:
         '201':
@@ -1378,10 +1423,32 @@ paths:
                         type: integer
                       excluidos:
                         type: integer
+                      rechazadas:
+                        type: integer
+                        description: Rechazadas por el liquidador (AP-192)
+                      propuestasDebiles:
+                        type: integer
+                        description: Cruces débiles propuestos sin confirmar (AP-192)
                       totalRegistros:
                         type: integer
                       totalMonto:
                         $ref: '#/components/schemas/Dinero'
+                      diferencia:
+                        type: object
+                        description: Lo declarado menos la suma de los términos, en registros y en monto; cero si la ecuación cuadra (AP-192)
+                        properties:
+                          conteo:
+                            type: integer
+                          monto:
+                            $ref: '#/components/schemas/Dinero'
+                        required:
+                        - conteo
+                        - monto
+                      avisos:
+                        type: array
+                        description: Avisos de la corrida, por ejemplo un reporte del ERP cargado antes del fin del corte (AP-192)
+                        items:
+                          type: string
                       ecuacionOk:
                         type: boolean
                     required:
@@ -1390,8 +1457,12 @@ paths:
                     - erroresAbiertos
                     - sobrantes
                     - excluidos
+                    - rechazadas
+                    - propuestasDebiles
                     - totalRegistros
                     - totalMonto
+                    - diferencia
+                    - avisos
                     - ecuacionOk
                   montos:
                     description: Estructura no definida en el diseño (DOC-015 §5.4.3)
@@ -1851,6 +1922,103 @@ paths:
               $ref: '#/components/headers/XRequestId'
         '404':
           description: 'Recurso inexistente: `RECURSO_NO_ENCONTRADO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+  /cortes:
+    get:
+      operationId: getCortes
+      tags:
+      - Corridas y cortes
+      summary: Cortes de un banco
+      x-id: OPA-074
+      x-estado: propuesto
+      x-fuente: AP-192
+      x-roles: AN, CO, AU, AD
+      x-ajustes-aprobados: AP-192 (3)
+      description: Los cortes del banco, del más reciente al más antiguo, con cuántos insumos validados esperan conciliación y su última corrida
+      parameters:
+      - name: bancoId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    corteId:
+                      type: integer
+                      format: int64
+                    bancoId:
+                      type: integer
+                      format: int64
+                    fechaDesde:
+                      type: string
+                      format: date
+                    fechaHasta:
+                      type: string
+                      format: date
+                    estado:
+                      type: string
+                      enum:
+                      - ABIERTO
+                      - CONCILIADO_BANCO
+                      - CERRADO
+                    insumosPorConciliar:
+                      type: integer
+                    ultimaCorridaId:
+                      type:
+                      - integer
+                      - 'null'
+                      format: int64
+                    ultimaCorridaEstado:
+                      type:
+                      - string
+                      - 'null'
+                  required:
+                  - corteId
+                  - bancoId
+                  - fechaDesde
+                  - fechaHasta
+                  - estado
+                  - insumosPorConciliar
+                  - ultimaCorridaId
+                  - ultimaCorridaEstado
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '400':
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
           content:
             application/problem+json:
               schema:
@@ -7117,6 +7285,30 @@ paths:
               $ref: '#/components/headers/XRequestId'
 components:
   schemas:
+    UsuarioActual:
+      description: El usuario de la sesión y su rol (AP-192)
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        nombre:
+          type: string
+        email:
+          type: string
+        rol:
+          type: string
+        bancosPreferidos:
+          type: array
+          items:
+            type: integer
+            format: int64
+      required:
+      - id
+      - nombre
+      - email
+      - rol
+      - bancosPreferidos
     Dinero:
       type: string
       pattern: ^-?\d+\.\d{2}$
