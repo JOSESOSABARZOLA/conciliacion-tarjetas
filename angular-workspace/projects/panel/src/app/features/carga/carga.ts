@@ -1,0 +1,80 @@
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
+import { firstValueFrom } from 'rxjs';
+import { ArchivosApi } from '../../core/api/archivos-api';
+import { BancosApi } from '../../core/api/bancos-api';
+import { ArchivoCargado, ArchivoNoProcesado, Banco, TipoDeArchivo } from '../../core/api/contrato';
+import { mensajeDeError } from '../../core/http/problema';
+
+/** La carga manual de archivos (HU-003): se valida en la misma petición. */
+@Component({
+  selector: 'conc-carga',
+  imports: [ReactiveFormsModule, MatCardModule, MatFormFieldModule, MatSelectModule, MatButtonModule],
+  templateUrl: './carga.html',
+})
+export class Carga implements OnInit {
+  private readonly archivos = inject(ArchivosApi);
+  private readonly bancosApi = inject(BancosApi);
+
+  protected readonly tipos: { valor: TipoDeArchivo; etiqueta: string }[] = [
+    { valor: 'LIQUIDACION', etiqueta: 'Liquidación del liquidador (ZIP o Excel)' },
+    { valor: 'PARTIDAS_ABIERTAS_ERP', etiqueta: 'Reporte de cuentas por cobrar del ERP' },
+  ];
+  protected readonly tipo = new FormControl<TipoDeArchivo>('LIQUIDACION', { nonNullable: true });
+  protected readonly banco = new FormControl<number | null>(null);
+  protected readonly bancos = signal<Banco[]>([]);
+  protected readonly archivo = signal<File | null>(null);
+  protected readonly cargado = signal<ArchivoCargado | null>(null);
+  protected readonly noProcesado = signal<ArchivoNoProcesado | null>(null);
+  protected readonly error = signal<string | null>(null);
+  protected readonly enviando = signal(false);
+
+  async ngOnInit(): Promise<void> {
+    try {
+      const bancos = await firstValueFrom(this.bancosApi.todos());
+      this.bancos.set(bancos);
+      this.banco.setValue(bancos.find((banco) => banco.codigo === 'diners')?.id ?? bancos[0]?.id ?? null);
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    }
+  }
+
+  protected elegir(evento: Event): void {
+    const entrada = evento.target as HTMLInputElement;
+    this.archivo.set(entrada.files?.item(0) ?? null);
+  }
+
+  protected necesitaBanco(): boolean {
+    return this.tipo.value === 'LIQUIDACION';
+  }
+
+  protected async cargar(): Promise<void> {
+    const archivo = this.archivo();
+    if (!archivo) {
+      this.error.set('Elija un archivo.');
+      return;
+    }
+    this.enviando.set(true);
+    this.error.set(null);
+    this.cargado.set(null);
+    this.noProcesado.set(null);
+    try {
+      const resultado = await firstValueFrom(
+        this.archivos.cargar(archivo, this.tipo.value, this.necesitaBanco() ? this.banco.value : null),
+      );
+      if (resultado.estado === 'DUPLICADO' || resultado.estado === 'RECHAZADO') {
+        this.noProcesado.set(resultado as ArchivoNoProcesado);
+      } else {
+        this.cargado.set(resultado as ArchivoCargado);
+      }
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.enviando.set(false);
+    }
+  }
+}

@@ -1,1 +1,126 @@
-/* You can add global styles to this file, and also import other style files */
+// Tema estándar de Angular Material (DEC-062), ajustado solo con sus variables. Sin fuentes ni iconos de Internet:
+// la tipografía es la del sistema.
+@use '@angular/material' as mat;
+
+html {
+  color-scheme: light;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$orange-palette,
+      ),
+      typography: (
+        plain-family: (system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif),
+        brand-family: (system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif),
+      ),
+      density: 0,
+    )
+  );
+}
+
+body {
+  margin: 0;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+}
+
+.encabezado {
+  font: var(--mat-sys-headline-small);
+}
+
+.tarjeta {
+  max-width: 28rem;
+  margin: 2rem auto;
+}
+
+.campo {
+  width: 100%;
+}
+
+.formulario {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.error {
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-body-large);
+}
+
+.resultado {
+  margin-top: 1.5rem;
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+
+  caption {
+    text-align: left;
+    font: var(--mat-sys-title-small);
+    padding-bottom: 0.5rem;
+  }
+
+  th,
+  td {
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    text-align: left;
+  }
+
+  thead th {
+    font: var(--mat-sys-label-large);
+  }
+}
+
+.numero {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.importe {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+.huella {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.8em;
+  overflow-wrap: anywhere;
+}
+
+.datos {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+
+  dt {
+    font: var(--mat-sys-label-large);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.veredicto {
+  font: var(--mat-sys-title-medium);
+}
+
+.cuadra {
+  color: var(--mat-sys-primary);
+}
+
+.no-cuadra {
+  color: var(--mat-sys-error);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}

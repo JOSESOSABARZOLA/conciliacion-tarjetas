@@ -1,0 +1,81 @@
+@let actual = corrida();
+<section class="resultado" aria-live="polite">
+  <h2>Corrida {{ actual.id }} · {{ actual.estado }}</h2>
+  <p class="sello">Pack {{ actual.packVersion }} · commit {{ actual.gitCommit }}</p>
+  @if (actual.resultados; as resultados) {
+    <p class="veredicto" [class.cuadra]="resultados.ecuacionOk" [class.no-cuadra]="!resultados.ecuacionOk">
+      {{ resultados.ecuacionOk ? 'La ecuación de control cuadra' : 'La ecuación de control no cuadra' }}
+    </p>
+    <table class="tabla">
+      <caption>Ecuación de control: lo declarado por el liquidador frente a cada término</caption>
+      <thead>
+        <tr>
+          <th scope="col">Término</th>
+          <th scope="col" class="numero">Registros</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Declarado por el liquidador</th>
+          <td class="numero">{{ resultados.totalRegistros }}</td>
+        </tr>
+        <tr>
+          <th scope="row">Conciliadas</th>
+          <td class="numero">{{ resultados.conciliadas }}</td>
+        </tr>
+        <tr>
+          <th scope="row">Pendientes legítimas</th>
+          <td class="numero">{{ resultados.pendientesLegitimas }}</td>
+        </tr>
+        <tr>
+          <th scope="row">Cruces débiles propuestos</th>
+          <td class="numero">{{ resultados.propuestasDebiles }}</td>
+        </tr>
+        <tr>
+          <th scope="row">Errores abiertos</th>
+          <td class="numero">{{ resultados.erroresAbiertos }}</td>
+        </tr>
+        <tr>
+          <th scope="row">Rechazadas por el liquidador</th>
+          <td class="numero">{{ resultados.rechazadas }}</td>
+        </tr>
+        <tr>
+          <th scope="row">Sobrantes</th>
+          <td class="numero">{{ resultados.sobrantes }}</td>
+        </tr>
+        <tr>
+          <th scope="row">Diferencia</th>
+          <td class="numero">{{ resultados.diferencia.conteo }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <dl class="datos">
+      <dt>Monto declarado</dt>
+      <dd class="importe">{{ resultados.totalMonto }}</dd>
+      <dt>Diferencia de monto</dt>
+      <dd class="importe">{{ resultados.diferencia.monto }}</dd>
+      <dt>Excluidos (informativo)</dt>
+      <dd>{{ resultados.excluidos }}</dd>
+      <dt>Comisión</dt>
+      <dd class="importe">{{ actual.desglose.comision }}</dd>
+      <dt>IVA</dt>
+      <dd class="importe">{{ actual.desglose.iva }}</dd>
+      <dt>Retención de renta</dt>
+      <dd class="importe">{{ actual.desglose.renta }}</dd>
+    </dl>
+    @if (resultados.avisos.length > 0) {
+      <h3>Avisos</h3>
+      <ul>
+        @for (aviso of resultados.avisos; track $index) {
+          <li>{{ aviso }}</li>
+        }
+      </ul>
+    }
+  }
+  <h3>Insumos</h3>
+  <ul class="insumos">
+    @for (insumo of actual.insumos; track insumo.archivoId) {
+      <li>{{ insumo.nombre }} <span class="huella">SHA-256 {{ insumo.hash }}</span></li>
+    }
+  </ul>
+</section>

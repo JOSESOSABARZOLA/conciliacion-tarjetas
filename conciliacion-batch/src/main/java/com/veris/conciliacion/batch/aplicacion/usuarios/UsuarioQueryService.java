@@ -3,6 +3,7 @@ package com.veris.conciliacion.batch.aplicacion.usuarios;
 import com.veris.conciliacion.batch.persistencia.usuarios.Usuario;
 import com.veris.conciliacion.batch.persistencia.usuarios.UsuarioRepository;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +24,31 @@ public class UsuarioQueryService {
      *
      * @throws IllegalStateException si no hay exactamente uno
      */
+    /** Un usuario activo, con lo que se guarda en su sesión. */
+    public record UsuarioActivo(long id, String nombre, String email, String rol) {}
+
+    /**
+     * El usuario activo con ese correo que puede abrir sesión en el panel: el técnico {@code SISTEMA} nunca puede
+     * (SEC-015).
+     */
+    @Transactional(readOnly = true)
+    public Optional<UsuarioActivo> paraIniciarSesion(String email) {
+        return usuarios.findByEmail(UsuarioService.normalizar(email))
+                .filter(Usuario::isActivo)
+                .filter(usuario -> !ROL_SISTEMA.equals(usuario.getRol()))
+                .map(UsuarioQueryService::activo);
+    }
+
+    /** El usuario de una sesión abierta, si sigue activo. */
+    @Transactional(readOnly = true)
+    public Optional<UsuarioActivo> activo(long id) {
+        return usuarios.findById(id).filter(Usuario::isActivo).map(UsuarioQueryService::activo);
+    }
+
+    private static UsuarioActivo activo(Usuario usuario) {
+        return new UsuarioActivo(usuario.getId(), usuario.getNombre(), usuario.getEmail(), usuario.getRol());
+    }
+
     @Transactional(readOnly = true)
     public long idDelSistema() {
         List<Usuario> sistema = usuarios.findByRol(ROL_SISTEMA);

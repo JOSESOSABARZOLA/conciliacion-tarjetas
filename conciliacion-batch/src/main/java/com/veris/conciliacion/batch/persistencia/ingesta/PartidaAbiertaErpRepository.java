@@ -1,6 +1,7 @@
 package com.veris.conciliacion.batch.persistencia.ingesta;
 
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -163,6 +164,20 @@ public class PartidaAbiertaErpRepository {
                         fila.getString("asiento_erp"),
                         fila.getString("cuenta_ruc_liquidador")))
                 .list();
+    }
+
+    /** El valor de unas cuentas por cobrar, por su id. */
+    public Map<Long, BigDecimal> valores(List<Long> ids) {
+        Map<Long, BigDecimal> valores = new HashMap<>();
+        if (ids.isEmpty()) {
+            return valores;
+        }
+        jdbc.sql("SELECT id, valor FROM partidas_abiertas_erp WHERE id IN (:ids)")
+                .param("ids", ids)
+                .query(fila -> {
+                    valores.put(fila.getLong("id"), fila.getBigDecimal("valor"));
+                });
+        return valores;
     }
 
     public ResumenDeCarga resumen(long archivoId) {

@@ -1,0 +1,143 @@
+package com.veris.conciliacion.api.web.comun;
+
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaEnCurso;
+import com.veris.conciliacion.batch.aplicacion.corrida.LanzamientoNoValido;
+import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionNoValida;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.TransientDataAccessException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+/** Traduce cada error al modelo aprobado (RFC 9457; {@code API_ERROR_MODEL.md}), con su código del catálogo. */
+@RestControllerAdvice
+public class ManejadorDeErrores {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ManejadorDeErrores.class);
+    private static final String PETICION_INVALIDA = "PETICION_INVALIDA";
+    private static final String TRANSICION_INVALIDA = "TRANSICION_INVALIDA";
+
+    private final EscritorDeProblemas problemas;
+
+    public ManejadorDeErrores(EscritorDeProblemas problemas) {
+        this.problemas = problemas;
+    }
+
+    @ExceptionHandler(ErrorDeLaApi.class)
+    public ResponseEntity<Problema> deLaApi(ErrorDeLaApi error) {
+        return responder(error.status(), error.codigo(), error.getMessage(), error.detalles());
+    }
+
+    @ExceptionHandler(CorridaEnCurso.class)
+    public ResponseEntity<Problema> corridaEnCurso(CorridaEnCurso error) {
+        return responder(409, "CORRIDA_EN_CURSO", error.getMessage(), List.of());
+    }
+
+    @ExceptionHandler(LanzamientoNoValido.class)
+    public ResponseEntity<Problema> lanzamiento(LanzamientoNoValido error) {
+        return switch (error.motivo()) {
+            case BANCO_DESCONOCIDO, CORTE_DE_OTRO_BANCO ->
+                responder(400, PETICION_INVALIDA, error.getMessage(), List.of());
+            case CORTE_NO_ABIERTO -> responder(409, "PERIODO_CERRADO", error.getMessage(), List.of());
+            case SIN_PACK, SIN_INSUMOS, SIN_REPORTE_ERP ->
+                responder(409, TRANSICION_INVALIDA, error.getMessage(), List.of());
+        };
+    }
+
+    @ExceptionHandler(ExportacionNoValida.class)
+    public ResponseEntity<Problema> exportacion(ExportacionNoValida error) {
+        return switch (error.motivo()) {
+            case CORTE_INEXISTENTE, EXPORTACION_INEXISTENTE ->
+                responder(404, "RECURSO_NO_ENCONTRADO", error.getMessage(), List.of());
+            case PLANTILLA_NO_SOPORTADA -> responder(400, PETICION_INVALIDA, error.getMessage(), List.of());
+            case CORTE_NO_ABIERTO -> responder(409, "PERIODO_CERRADO", error.getMessage(), List.of());
+            case CORRIDA_EN_CURSO -> responder(409, "CORRIDA_EN_CURSO", error.getMessage(), List.of());
+            case SIN_PACK, SIN_CORRIDA_COMPLETADA -> responder(409, TRANSICION_INVALIDA, error.getMessage(), List.of());
+            case ERRORES_ABIERTOS -> responder(409, "ERRORES_ABIERTOS", error.getMessage(), List.of());
+            case NADA_POR_EXPORTAR -> responder(409, "EXPORTACION_VIVA_EXISTENTE", error.getMessage(), List.of());
+            case CORRIDA_NO_CUADRA, ARCHIVO_NO_VALIDO ->
+                responder(422, "VALIDACION_CSV_FALLIDA", error.getMessage(), List.of());
+        };
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Problema> noValida(MethodArgumentNotValidException error) {
+        List<Problema.Detalle> detalles = error.getBindingResult().getFieldErrors().stream()
+                .map(campo -> new Problema.Detalle(campo.getField(), campo.getDefaultMessage()))
+                .toList();
+        return responder(400, PETICION_INVALIDA, "La petición no es válida", detalles);
+    }
+
+    @ExceptionHandler({
+        HttpMessageNotReadableException.class,
+        MissingServletRequestParameterException.class,
+        MissingServletRequestPartException.class,
+        MethodArgumentTypeMismatchException.class,
+        HandlerMethodValidationException.class
+    })
+    public ResponseEntity<Problema> malFormada(Exception error) {
+        return responder(400, PETICION_INVALIDA, "La petición está mal formada o le falta un dato", List.of());
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Problema> demasiadoGrande(MaxUploadSizeExceededException error) {
+        return responder(413, "ARCHIVO_DEMASIADO_GRANDE", "El archivo supera el tamaño máximo admitido", List.of());
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<Problema> multipart(MultipartException error) {
+        return responder(400, PETICION_INVALIDA, "El archivo no llegó completo o la petición no es válida", List.of());
+    }
+
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    public ResponseEntity<Problema> sinRecurso(Exception error) {
+        return responder(404, "RECURSO_NO_ENCONTRADO", "El recurso no existe", List.of());
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Problema> metodo(HttpRequestMethodNotSupportedException error) {
+        return responder(405, PETICION_INVALIDA, "La operación no admite ese método", List.of());
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<Problema> tipoDeContenido(HttpMediaTypeNotSupportedException error) {
+        return responder(415, PETICION_INVALIDA, "La operación no admite ese tipo de contenido", List.of());
+    }
+
+    @ExceptionHandler({DataAccessResourceFailureException.class, TransientDataAccessException.class})
+    public ResponseEntity<Problema> sinServicio(Exception error) {
+        LOG.error("La base de datos no responde", error);
+        return responder(
+                503, "SERVICIO_NO_DISPONIBLE", "El servicio no está disponible: inténtelo más tarde", List.of());
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Problema> inesperado(Exception error) {
+        LOG.error("Error inesperado", error);
+        return responder(500, "ERROR_INTERNO", "Ocurrió un error inesperado", List.of());
+    }
+
+    private ResponseEntity<Problema> responder(
+            int status, String codigo, String quePaso, List<Problema.Detalle> detalles) {
+        return ResponseEntity.status(HttpStatus.valueOf(status))
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problemas.problema(status, codigo, quePaso, null, detalles));
+    }
+}

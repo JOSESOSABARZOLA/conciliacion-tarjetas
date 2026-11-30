@@ -2,6 +2,7 @@ package com.veris.conciliacion.batch.aplicacion.corrida;
 
 import com.veris.conciliacion.batch.aplicacion.auditoria.AuditoriaService;
 import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
+import com.veris.conciliacion.batch.aplicacion.corrida.LanzamientoNoValido.Motivo;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService.CorteDeBanco;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
@@ -92,15 +93,19 @@ public class CorridaService {
     public Lanzamiento lanzar(String bancoCodigo, long corteId, long usuarioId) {
         long bancoId = catalogos
                 .idDeBanco(bancoCodigo)
-                .orElseThrow(() -> new LanzamientoNoValido("El banco " + bancoCodigo + " no está en el catálogo"));
+                .orElseThrow(() -> new LanzamientoNoValido(
+                        Motivo.BANCO_DESCONOCIDO, "El banco " + bancoCodigo + " no está en el catálogo"));
         PackDesplegado pack = packs.packDe(bancoCodigo)
                 .orElseThrow(() -> new LanzamientoNoValido(
+                        Motivo.SIN_PACK,
                         "El banco " + bancoCodigo + " no tiene un pack habilitado: revise el despliegue de packs"));
         CorteDeBanco corte = cortes.porId(corteId)
                 .filter(encontrado -> encontrado.bancoId() == bancoId)
-                .orElseThrow(() -> new LanzamientoNoValido("El corte " + corteId + " no es de " + bancoCodigo));
+                .orElseThrow(() -> new LanzamientoNoValido(
+                        Motivo.CORTE_DE_OTRO_BANCO, "El corte " + corteId + " no es de " + bancoCodigo));
         if (!CORTE_ABIERTO.equals(corte.estado())) {
-            throw new LanzamientoNoValido("El corte " + corteId + " está " + corte.estado() + ": solo consulta");
+            throw new LanzamientoNoValido(
+                    Motivo.CORTE_NO_ABIERTO, "El corte " + corteId + " está " + corte.estado() + ": solo consulta");
         }
         // Antes que los insumos: los de una corrida en curso ya no están validados, y el motivo sería otro
         if (corridas.hayEnEjecucion(bancoId, corteId)) {
@@ -108,11 +113,13 @@ public class CorridaService {
         }
         List<Long> insumos = ingestaConsultas.insumosDelCorte(bancoId, corteId);
         if (insumos.isEmpty()) {
-            throw new LanzamientoNoValido("El corte " + corteId + " no tiene liquidaciones validadas por conciliar");
+            throw new LanzamientoNoValido(
+                    Motivo.SIN_INSUMOS, "El corte " + corteId + " no tiene liquidaciones validadas por conciliar");
         }
         CargaDelReporte carga = ingestaConsultas
                 .ultimaCargaDelReporte()
-                .orElseThrow(() -> new LanzamientoNoValido("No hay ningún reporte de BC cargado: cárguelo antes"));
+                .orElseThrow(() -> new LanzamientoNoValido(
+                        Motivo.SIN_REPORTE_ERP, "No hay ningún reporte de BC cargado: cárguelo antes"));
         BankPackRef ref = pack.pack().ref();
         long corridaId;
         try {

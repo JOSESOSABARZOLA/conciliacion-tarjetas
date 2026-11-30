@@ -1,0 +1,43 @@
+<h1 class="encabezado">Archivo para el ERP · corte {{ corte() }}</h1>
+<a mat-button routerLink="/corridas">Volver a los cortes</a>
+
+<mat-card appearance="outlined">
+  <mat-card-content>
+    <form class="formulario" (ngSubmit)="generar()">
+      <mat-form-field appearance="outline">
+        <mat-label>Fecha contable</mat-label>
+        <input matInput type="date" [formControl]="fechaContable" />
+        @if (fechaContable.touched && fechaContable.invalid) {
+          <mat-error>Elija la fecha contable</mat-error>
+        }
+      </mat-form-field>
+      <mat-checkbox [formControl]="confirmarParcial">
+        Exportar solo lo conciliado aunque queden errores abiertos
+      </mat-checkbox>
+      <button mat-flat-button type="submit" [disabled]="enviando()">Generar el archivo</button>
+    </form>
+  </mat-card-content>
+</mat-card>
+
+@if (error(); as mensaje) {
+  <p class="error" role="alert">{{ mensaje }}</p>
+}
+
+@for (archivo of archivos(); track archivo.id) {
+  <section class="resultado" aria-live="polite">
+    <h2>{{ archivo.nombre }}</h2>
+    <dl class="datos">
+      <dt>Plantilla</dt>
+      <dd>{{ archivo.plantilla }}</dd>
+      <dt>Líneas</dt>
+      <dd>{{ archivo.totalLineas }}</dd>
+      <dt>Total</dt>
+      <dd class="importe">{{ archivo.totalValor }}</dd>
+      <dt>Huella SHA-256</dt>
+      <dd class="huella">{{ archivo.hash }}</dd>
+      <dt>Estado</dt>
+      <dd>{{ archivo.estado }}</dd>
+    </dl>
+    <a mat-stroked-button [href]="rutaDelArchivo(archivo.id)" [attr.download]="archivo.nombre">Descargar</a>
+  </section>
+}

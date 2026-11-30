@@ -1,0 +1,150 @@
+/**
+ * Tipos de las operaciones que usa el panel, transcritos a mano del contrato 0.4.0-borrador
+ * (contrato/openapi/conciliacion-api-v1.yaml). Se sustituyen por los generados cuando se apruebe el generador de tipos.
+ */
+
+/** Importe como texto con punto y dos decimales: se muestra, nunca se calcula (R-10). */
+export type Dinero = string;
+
+export interface UsuarioActual {
+  id: number;
+  nombre: string;
+  email: string;
+  rol: string;
+  bancosPreferidos: number[];
+}
+
+export interface Banco {
+  id: number;
+  codigo: string;
+  nombre: string;
+  esAdquirente: boolean;
+  esReceptor: boolean;
+  marcas: string[];
+}
+
+export type TipoDeArchivo = 'LIQUIDACION' | 'PARTIDAS_ABIERTAS_ERP';
+
+/** 201 de POST /archivos: recibido y validado; el reporte del ERP, además, cargado. */
+export interface ArchivoCargado {
+  id: number;
+  estado: string;
+  totalRegistros: number;
+  totalMonto: Dinero;
+}
+
+/** 200 de POST /archivos: repetido o rechazado. */
+export interface ArchivoNoProcesado {
+  estado: 'DUPLICADO' | 'RECHAZADO';
+  archivoOriginalId?: number;
+  cargadoAt?: string;
+  quePaso?: string;
+  porQue?: string;
+  queHacer?: string;
+}
+
+export interface CorteDeBanco {
+  corteId: number;
+  bancoId: number;
+  fechaDesde: string;
+  fechaHasta: string;
+  estado: 'ABIERTO' | 'CONCILIADO_BANCO' | 'CERRADO';
+  insumosPorConciliar: number;
+  ultimaCorridaId: number | null;
+  ultimaCorridaEstado: string | null;
+}
+
+export interface CorridaLanzada {
+  corridaId: number;
+  estado: string;
+}
+
+export interface ResultadosDeCorrida {
+  conciliadas: number;
+  pendientesLegitimas: number;
+  erroresAbiertos: number;
+  sobrantes: number;
+  excluidos: number;
+  rechazadas: number;
+  propuestasDebiles: number;
+  totalRegistros: number;
+  totalMonto: Dinero;
+  diferencia: { conteo: number; monto: Dinero };
+  avisos: string[];
+  ecuacionOk: boolean;
+}
+
+export interface InsumoDeCorrida {
+  archivoId: number;
+  nombre: string;
+  tipo: string;
+  hash: string;
+  recibidoAt: string;
+}
+
+export interface Corrida {
+  id: number;
+  tipo: string;
+  estado: string;
+  packVersion: string;
+  gitCommit: string;
+  iniciadaAt: string;
+  finalizadaAt: string | null;
+  resultados: ResultadosDeCorrida | null;
+  desglose: { comision: Dinero; iva: Dinero; renta: Dinero };
+  insumos: InsumoDeCorrida[];
+}
+
+export interface ResumenDeErrores {
+  pendientes: number;
+  resueltos: number;
+  porMotivo: { motivo: string; etiqueta: string; cantidad: number; monto: Dinero; accionSugerida: string | null }[];
+}
+
+export interface ErrorDeConciliacion {
+  id: number;
+  transaccionId: number;
+  voucher: string | null;
+  lote: string | null;
+  autorizacion: string | null;
+  valorBanco: Dinero | null;
+  valorAx: Dinero | null;
+  diferencia: Dinero | null;
+  motivo: string;
+  diagnostico: { quePaso: string | null; porQue: string | null; queHacer: string | null };
+  estado: string;
+}
+
+export interface Pagina<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface ArchivoAlErp {
+  id: number;
+  plantilla: string;
+  nombre: string;
+  totalLineas: number;
+  totalValor: Dinero;
+  hash: string;
+  estado: string;
+}
+
+export interface ExportacionGenerada {
+  grupoExport: string;
+  archivos: ArchivoAlErp[];
+}
+
+/** El error de la API (RFC 9457 con los campos del contrato). */
+export interface Problema {
+  status: number;
+  codigo: string;
+  quePaso: string;
+  porQue?: string;
+  queHacer?: string;
+  detalles?: { campo: string; mensaje: string }[];
+  requestId?: string;
+}

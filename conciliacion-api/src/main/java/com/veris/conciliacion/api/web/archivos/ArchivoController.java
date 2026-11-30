@@ -1,0 +1,124 @@
+package com.veris.conciliacion.api.web.archivos;
+
+import com.veris.conciliacion.api.web.comun.ErrorDeLaApi;
+import com.veris.conciliacion.api.web.comun.UsuarioAutenticado;
+import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
+import com.veris.conciliacion.batch.aplicacion.ingesta.EntradaArchivo;
+import com.veris.conciliacion.batch.aplicacion.ingesta.EstadoArchivo;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.ResumenDelArchivo;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
+import com.veris.conciliacion.batch.aplicacion.ingesta.OrigenArchivo;
+import com.veris.conciliacion.batch.aplicacion.ingesta.ResultadoRecepcion;
+import com.veris.conciliacion.batch.aplicacion.ingesta.TipoInsumo;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Arrays;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+/**
+ * La carga manual de un archivo (OPA-006; HU-003): se recibe, se valida en la misma petición y, si es el reporte de
+ * cuentas por cobrar del ERP, se carga (AP-192). Un repetido o un rechazado responden 200 con su resultado.
+ */
+@RestController
+public class ArchivoController {
+
+    private static final String NOMBRE_POR_OMISION = "archivo";
+
+    private final IngestaService ingesta;
+    private final IngestaQueryService consultas;
+    private final CatalogoQueryService catalogos;
+
+    public ArchivoController(IngestaService ingesta, IngestaQueryService consultas, CatalogoQueryService catalogos) {
+        this.ingesta = ingesta;
+        this.consultas = consultas;
+        this.catalogos = catalogos;
+    }
+
+    @PostMapping(path = "/api/v1/archivos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Object> cargar(
+            @RequestPart("archivo") MultipartFile archivo,
+            @RequestParam("tipo") String tipo,
+            @RequestParam(name = "bancoId", required = false) Long bancoId,
+            @AuthenticationPrincipal UsuarioAutenticado usuario)
+            throws IOException {
+        TipoInsumo tipoInsumo = tipo(tipo);
+        String banco = banco(tipoInsumo, bancoId);
+        String nombre = nombre(archivo.getOriginalFilename());
+        ResultadoRecepcion resultado;
+        try (InputStream contenido = archivo.getInputStream()) {
+            resultado = ingesta.recibir(
+                    new EntradaArchivo(nombre, OrigenArchivo.CARGA_MANUAL, tipoInsumo, banco, usuario.id(), contenido));
+        }
+        return switch (resultado) {
+            case ResultadoRecepcion.Recibido recibido -> procesar(recibido.archivoId(), tipoInsumo, nombre);
+            case ResultadoRecepcion.Duplicado duplicado ->
+                ResponseEntity.ok(ArchivoResultadoResponse.duplicado(duplicado.originalId(), duplicado.recibidoAt()));
+            case ResultadoRecepcion.DemasiadoGrande grande ->
+                throw new ErrorDeLaApi(
+                        413,
+                        "ARCHIVO_DEMASIADO_GRANDE",
+                        "El archivo supera el tamaño máximo de " + grande.limiteBytes() + " bytes");
+            case ResultadoRecepcion.NoGuardado noGuardado ->
+                throw new ErrorDeLaApi(
+                        503, "SERVICIO_NO_DISPONIBLE", "No se pudo guardar el archivo: " + noGuardado.motivo());
+            case ResultadoRecepcion.NoRecibido noRecibido ->
+                throw new ErrorDeLaApi(400, "PETICION_INVALIDA", noRecibido.motivo());
+        };
+    }
+
+    private ResponseEntity<Object> procesar(long archivoId, TipoInsumo tipo, String nombre) {
+        EstadoArchivo estado = ingesta.validar(archivoId);
+        if (estado == EstadoArchivo.VALIDADO && tipo == TipoInsumo.PARTIDAS_ABIERTAS_ERP) {
+            ingesta.cargarReporteErp(archivoId);
+        }
+        ResumenDelArchivo resumen = consultas.resumen(archivoId).orElseThrow();
+        if (EstadoArchivo.RECHAZADO.name().equals(resumen.estado())) {
+            return ResponseEntity.ok(ArchivoResultadoResponse.rechazado(nombre, resumen.errorDetalle()));
+        }
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(new ArchivoResponse(
+                        resumen.id(),
+                        resumen.estado(),
+                        resumen.totalRegistros(),
+                        resumen.totalMonto().toString()));
+    }
+
+    private static TipoInsumo tipo(String tipo) {
+        return Arrays.stream(TipoInsumo.values())
+                .filter(valor -> valor.name().equals(tipo))
+                .findFirst()
+                .orElseThrow(() ->
+                        ErrorDeLaApi.campoNoValido("tipo", "debe ser uno de " + Arrays.toString(TipoInsumo.values())));
+    }
+
+    /** El reporte del ERP no es de un banco; el resto necesita su banco (AP-192, cambio 2 del contrato). */
+    private String banco(TipoInsumo tipo, Long bancoId) {
+        if (tipo.usaPackComun()) {
+            return null;
+        }
+        if (bancoId == null) {
+            throw ErrorDeLaApi.campoNoValido("bancoId", "es obligatorio para el tipo " + tipo);
+        }
+        return catalogos
+                .codigoDeBanco(bancoId)
+                .orElseThrow(() -> ErrorDeLaApi.campoNoValido("bancoId", "no existe el banco " + bancoId));
+    }
+
+    /** El nombre sin ruta: el navegador puede mandar la ruta completa, y un nombre nunca es una ruta (DEC-014). */
+    private static String nombre(String original) {
+        if (original == null || original.isBlank()) {
+            return NOMBRE_POR_OMISION;
+        }
+        String nombre = original.substring(Math.max(original.lastIndexOf('/'), original.lastIndexOf('\\')) + 1);
+        return nombre.isBlank() ? NOMBRE_POR_OMISION : nombre;
+    }
+}

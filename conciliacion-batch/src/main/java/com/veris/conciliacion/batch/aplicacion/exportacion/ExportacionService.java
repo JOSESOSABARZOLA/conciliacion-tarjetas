@@ -8,6 +8,7 @@ import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService.CorteDeBanco;
 import com.veris.conciliacion.batch.aplicacion.cruce.CruceQueryService;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionQueryService;
+import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionNoValida.Motivo;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.PartidaParaExportar;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
@@ -139,27 +140,32 @@ public class ExportacionService {
     @Transactional
     public Generada generar(Solicitud solicitud, long usuarioId) {
         CorteDeBanco corte = cortes.porId(solicitud.corteId())
-                .orElseThrow(() -> new ExportacionNoValida("No existe el corte " + solicitud.corteId()));
+                .orElseThrow(() ->
+                        new ExportacionNoValida(Motivo.CORTE_INEXISTENTE, "No existe el corte " + solicitud.corteId()));
         String banco = catalogos.codigoDeBanco(corte.bancoId()).orElseThrow();
         PackDesplegado pack = packs.packDe(banco)
-                .orElseThrow(() -> new ExportacionNoValida("El banco " + banco + " no tiene un pack habilitado"));
+                .orElseThrow(() ->
+                        new ExportacionNoValida(Motivo.SIN_PACK, "El banco " + banco + " no tiene un pack habilitado"));
         comprobarQueSePuedeExportar(solicitud, corte);
         PlantillaContable plantilla = plantillaCxc(pack);
         FormatoCsv formato = pack.pack()
                 .formatoCsv()
-                .orElseThrow(() -> new ExportacionNoValida("El pack de " + banco + " no da el formato del archivo"));
+                .orElseThrow(() -> new ExportacionNoValida(
+                        Motivo.SIN_PACK, "El pack de " + banco + " no da el formato del archivo"));
 
         List<VoucherDeCorrida> conciliados = vouchers.conciliadosDelCorte(corte.id());
         if (conciliados.isEmpty()) {
-            throw new ExportacionNoValida("El corte no tiene vouchers conciliados por exportar: los que había ya se"
-                    + " exportaron (CA-043-04)");
+            throw new ExportacionNoValida(
+                    Motivo.NADA_POR_EXPORTAR,
+                    "El corte no tiene vouchers conciliados por exportar: los que había ya se"
+                            + " exportaron (CA-043-04)");
         }
         List<Map<String, Valor>> lineas = lineas(conciliados, solicitud.fechaContable());
         ArchivoContable.Serializado archivo;
         try {
             archivo = ArchivoContable.serializar(plantilla, formato, lineas, CAMPO_DE_VALOR);
         } catch (ArchivoNoValido e) {
-            throw new ExportacionNoValida(e.getMessage());
+            throw new ExportacionNoValida(Motivo.ARCHIVO_NO_VALIDO, e.getMessage());
         }
         ArchivoAlmacenado guardado = guardarYReleer(archivo, plantilla, formato);
 
@@ -186,7 +192,8 @@ public class ExportacionService {
         try {
             exportaciones.insertarDetalle(id, detalle);
         } catch (DuplicateKeyException e) {
-            throw new ExportacionNoValida("Otro archivo ya incluye alguno de estos vouchers (VF-36)");
+            throw new ExportacionNoValida(
+                    Motivo.NADA_POR_EXPORTAR, "Otro archivo ya incluye alguno de estos vouchers (VF-36)");
         }
         enTrozos(conciliados.stream().map(VoucherDeCorrida::id).toList(), estados::exportar);
         auditoria.registrar(
@@ -223,7 +230,8 @@ public class ExportacionService {
     public Descarga descargar(long exportacionId, long usuarioId) {
         ExportacionFila exportacion = exportaciones
                 .porId(exportacionId)
-                .orElseThrow(() -> new ExportacionNoValida("No existe el archivo al ERP " + exportacionId));
+                .orElseThrow(() -> new ExportacionNoValida(
+                        Motivo.EXPORTACION_INEXISTENTE, "No existe el archivo al ERP " + exportacionId));
         byte[] contenido = leer(exportacion.ruta());
         if (!sha256(contenido).equals(exportacion.hash())) {
             throw new IllegalStateException("El archivo al ERP " + exportacionId + " no coincide con su huella");
@@ -237,24 +245,31 @@ public class ExportacionService {
     private void comprobarQueSePuedeExportar(Solicitud solicitud, CorteDeBanco corte) {
         if (!solicitud.plantillas().equals(List.of(PLANTILLA_CXC))) {
             throw new ExportacionNoValida(
+                    Motivo.PLANTILLA_NO_SOPORTADA,
                     "Para el 04-dic solo se genera la plantilla " + PLANTILLA_CXC + " de cuentas por cobrar (AP-192)");
         }
         if (!CORTE_ABIERTO.equals(corte.estado())) {
-            throw new ExportacionNoValida("El corte " + corte.id() + " está " + corte.estado());
+            throw new ExportacionNoValida(
+                    Motivo.CORTE_NO_ABIERTO, "El corte " + corte.id() + " está " + corte.estado());
         }
         if (corridas.hayEnEjecucion(corte.id())) {
-            throw new ExportacionNoValida("Hay una corrida en ejecución en el corte: espere a que termine");
+            throw new ExportacionNoValida(
+                    Motivo.CORRIDA_EN_CURSO, "Hay una corrida en ejecución en el corte: espere a que termine");
         }
         UltimaCorrida corrida = corridas.ultimaCompletada(corte.id())
-                .orElseThrow(() -> new ExportacionNoValida("El corte no tiene ninguna corrida completada"));
+                .orElseThrow(() -> new ExportacionNoValida(
+                        Motivo.SIN_CORRIDA_COMPLETADA, "El corte no tiene ninguna corrida completada"));
         if (!corrida.cuadra()) {
             throw new ExportacionNoValida(
+                    Motivo.CORRIDA_NO_CUADRA,
                     "La corrida " + corrida.id() + " no cuadra: no se genera el archivo al ERP (CA-024-02)");
         }
         long abiertos = errores.abiertosDelCorte(corte.id());
         if (abiertos > 0 && !solicitud.confirmarParcial()) {
-            throw new ExportacionNoValida("El corte tiene " + abiertos
-                    + " errores abiertos: para exportar solo lo conciliado, confirme la exportación parcial");
+            throw new ExportacionNoValida(
+                    Motivo.ERRORES_ABIERTOS,
+                    "El corte tiene " + abiertos
+                            + " errores abiertos: para exportar solo lo conciliado, confirme la exportación parcial");
         }
     }
 
@@ -262,7 +277,8 @@ public class ExportacionService {
         return pack.pack().plantillasContables().stream()
                 .filter(plantilla -> TIPO_CXC.equals(plantilla.tipo()))
                 .findFirst()
-                .orElseThrow(() -> new ExportacionNoValida("El pack no tiene la plantilla de cuentas por cobrar"));
+                .orElseThrow(() -> new ExportacionNoValida(
+                        Motivo.SIN_PACK, "El pack no tiene la plantilla de cuentas por cobrar"));
     }
 
     /**
@@ -308,7 +324,7 @@ public class ExportacionService {
                     archivo.totalLineas(),
                     archivo.totalValor());
         } catch (ArchivoNoValido e) {
-            throw new ExportacionNoValida(e.getMessage());
+            throw new ExportacionNoValida(Motivo.ARCHIVO_NO_VALIDO, e.getMessage());
         }
         return guardado;
     }

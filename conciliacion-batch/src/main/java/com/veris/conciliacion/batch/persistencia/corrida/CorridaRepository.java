@@ -96,6 +96,57 @@ public class CorridaRepository {
                 .optional();
     }
 
+    /** Una corrida con lo que se muestra de ella: su sello, sus fechas y su resultado en JSON. */
+    public record CorridaDetalleFila(
+            long id,
+            long bancoId,
+            long corteId,
+            String tipo,
+            Long corridaOrigenId,
+            String estado,
+            String packVersion,
+            String gitCommit,
+            Long parametrosVersionId,
+            String parametrosHash,
+            OffsetDateTime iniciadaAt,
+            OffsetDateTime finalizadaAt,
+            String resultados) {}
+
+    public Optional<CorridaDetalleFila> detalle(long id) {
+        return jdbc.sql("""
+                        SELECT id, banco_id, corte_id, tipo, corrida_origen_id, estado, pack_version, git_commit,
+                               parametros_version_id, parametros_hash, iniciada_at, finalizada_at,
+                               CAST(resultados AS text) AS resultados
+                        FROM corridas WHERE id = :id
+                        """)
+                .param("id", id)
+                .query((fila, n) -> new CorridaDetalleFila(
+                        fila.getLong("id"),
+                        fila.getLong("banco_id"),
+                        fila.getLong("corte_id"),
+                        fila.getString("tipo"),
+                        fila.getObject("corrida_origen_id", Long.class),
+                        fila.getString("estado"),
+                        fila.getString("pack_version"),
+                        fila.getString("git_commit"),
+                        fila.getObject("parametros_version_id", Long.class),
+                        fila.getString("parametros_hash"),
+                        fila.getObject("iniciada_at", OffsetDateTime.class),
+                        fila.getObject("finalizada_at", OffsetDateTime.class),
+                        fila.getString("resultados")))
+                .optional();
+    }
+
+    /** La última corrida de un corte, en cualquier estado. */
+    public record CorridaDelCorte(long id, String estado) {}
+
+    public Optional<CorridaDelCorte> ultimaDelCorte(long corteId) {
+        return jdbc.sql("SELECT id, estado FROM corridas WHERE corte_id = :corte ORDER BY id DESC LIMIT 1")
+                .param("corte", corteId)
+                .query((fila, n) -> new CorridaDelCorte(fila.getLong("id"), fila.getString("estado")))
+                .optional();
+    }
+
     public List<Long> archivos(long corridaId) {
         return jdbc.sql("SELECT archivo_id FROM corrida_archivos WHERE corrida_id = :corrida ORDER BY archivo_id")
                 .param("corrida", corridaId)

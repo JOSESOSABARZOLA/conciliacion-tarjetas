@@ -36,7 +36,7 @@ Confirmado el 29-nov-2026 en las fuentes oficiales.
 | PostgreSQL 18 | Último parche 18.7, que se fija con la imagen de Docker | 14-nov-2030 | postgresql.org, política de versiones |
 | Maven 3.9 | 3.9.16 | Una de las dos series con soporte, junto con la 3.10 | maven.apache.org, historial de versiones |
 
-**PrimeNG no está instalado todavía.** Se añade, como dependencia nueva aprobada, con la primera pantalla que lo use. La versión compatible a 29-nov-2026 es la 22.1.6, que pide `@angular/core ^22.1.0`. Cuánto dura su soporte gratuito está por confirmar: la página de soporte de PrimeNG no se pudo leer.
+**Componentes del panel: Angular Material y Angular CDK 22.3.0** (DEC-062, AP-193), con licencia MIT y la misma versión que Angular; se actualizan con él. PrimeNG salió del stack: sus versiones 20 a 22 tienen licencia comercial con clave obligatoria.
 
 ## Primer día
 
@@ -190,15 +190,54 @@ Las reglas y cómo pedir una excepción están en [../arquitectura/reglas.md](..
 - `CoberturaDelNucleoTest` existe para que el núcleo siempre tenga datos de cobertura: sin ninguna prueba, JaCoCo se saltaría la comprobación sin fallar. No se borra.
 - Un módulo sin pruebas, como hoy `conciliacion-batch`, no genera informe.
 
+### API del panel (TSK-055; AP-192)
+
+Contrato `0.4.0-borrador`. Las operaciones que usa el panel mínimo son las siguientes:
+
+| Operación | Qué hace |
+|---|---|
+| `POST /auth/login` y `POST /auth/logout` | Acceso de prueba: **solo con el perfil `local`**, con el correo de un usuario activo y sin contraseña. Fuera de `local` responde 404. Al arrancar en `local` se crea el analista sintético `analista@sintetico.invalid`. `SISTEMA` no abre sesión (SEC-015) |
+| `GET /me`, `GET /bancos` | Usuario de la sesión y catálogo de bancos |
+| `POST /archivos` | Carga manual: recibe, valida en la misma petición y, si es el reporte del ERP (`PARTIDAS_ABIERTAS_ERP`, sin `bancoId`), lo carga. Repetido o rechazado responden 200 con su resultado |
+| `GET /cortes?bancoId=` | Cortes del banco, con sus insumos por conciliar y su última corrida |
+| `POST /corridas`, `GET /corridas/{id}` | Lanzar la corrida (202) y consultar su estado y su ecuación término a término |
+| `GET /cortes/{id}/errores/resumen`, `GET /cortes/{id}/errores` | Errores por motivo y su bandeja, por páginas de hasta 500 |
+| `POST /exportaciones`, `GET /exportaciones/{id}/archivo` | Generar el archivo para el ERP y descargarlo |
+
+**Seguridad (DEC-020 a DEC-022):**
+
+- **Sesión:** en el servidor, en la cookie `SESION` (`HttpOnly`, `Secure` y `SameSite=Strict`). Se renueva al iniciarla y se invalida al cerrarla. El vencimiento por inactividad y total sigue pendiente (Q-82): rige el de Spring Boot.
+- **Token antifalsificación:** el panel lo lee en la cookie `XSRF-TOKEN` y lo manda en la cabecera `X-XSRF-TOKEN` en toda acción que cambia datos.
+- **Permisos:** el auditor consulta; analista, contadora y administrador también operan. Lo demás se niega.
+
+**Errores:** con el modelo aprobado (`application/problem+json`, con `codigo`, `quePaso` y `requestId`). Toda respuesta lleva `X-Request-Id`.
+
+**Pendiente:** springdoc y la prueba de contrato, que compara lo publicado con el YAML.
+
 ## Panel
 
 ```bash
 cd angular-workspace
 npm ci                                  # instala exactamente lo del archivo de bloqueo
-npx ng serve                            # servidor de desarrollo
+npx ng serve                            # servidor de desarrollo, con proxy de /api hacia localhost:8080
 npx ng lint                             # reglas del panel (R-10, prefijo conc, accesibilidad de plantillas)
 npx ng build --configuration production
 npx ng test --watch=false --coverage    # pruebas unitarias (Vitest) con su informe de cobertura
 ```
+
+### Probar el panel en local (AP-192)
+
+1. **Base de datos:** levantarla con compose (arriba).
+2. **Backend:** arrancar el `.jar` con `SPRING_PROFILES_ACTIVE=local` y sus variables. Escucha en `http://localhost:8080`.
+3. **Panel:** en `angular-workspace/`, ejecutar `npx ng serve` y abrir `http://localhost:4200`. El proxy de `proxy.conf.json` lleva `/api` al backend, en el mismo origen. Los navegadores aceptan las cookies `Secure` en `localhost`.
+4. **Entrar** con `analista@sintetico.invalid`.
+5. **Recorrer las cinco pantallas,** con la entrega y el reporte del generador sintético:
+   - acceso;
+   - carga de la liquidación de Diners y del reporte del ERP;
+   - cortes y corrida, con la ecuación;
+   - errores por motivo;
+   - archivo para el ERP.
+
+El aviso fijo "Datos sintéticos y formatos provisionales" está en todas las pantallas (DEC-059 p. 4). Los tipos del contrato están transcritos a mano en `core/api/contrato.ts` hasta que se apruebe un generador de tipos.
 
 Cuatro dependencias de la construcción (`esbuild`, `lmdb`, `@parcel/watcher`, `msgpackr-extract`) piden ejecutar scripts de instalación. No están aprobados y no hacen falta: la construcción y las pruebas pasan sin ellos.

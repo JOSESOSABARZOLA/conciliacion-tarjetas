@@ -1,0 +1,84 @@
+<h1 class="encabezado">Errores del corte {{ corte() }}</h1>
+<a mat-button routerLink="/corridas">Volver a los cortes</a>
+
+@if (error(); as mensaje) {
+  <p class="error" role="alert">{{ mensaje }}</p>
+}
+
+@if (resumen(); as datos) {
+  <p>{{ datos.pendientes }} pendientes · {{ datos.resueltos }} resueltos</p>
+  <table class="tabla">
+    <caption>Errores pendientes por motivo</caption>
+    <thead>
+      <tr>
+        <th scope="col">Motivo</th>
+        <th scope="col" class="numero">Cantidad</th>
+        <th scope="col" class="numero">Monto de los vales</th>
+        <th scope="col">Ver</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (grupo of datos.porMotivo; track grupo.motivo) {
+        <tr>
+          <td>{{ grupo.etiqueta }}</td>
+          <td class="numero">{{ grupo.cantidad }}</td>
+          <td class="numero importe">{{ grupo.monto }}</td>
+          <td><button mat-button type="button" (click)="verPagina(grupo.motivo, 0)">Ver errores</button></td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}
+
+@if (pagina(); as resultado) {
+  <h2>
+    {{ motivo() ? 'Errores del motivo ' + motivo() : 'Todos los errores' }}
+    @if (motivo()) {
+      <button mat-button type="button" (click)="verPagina(null, 0)">Ver todos</button>
+    }
+  </h2>
+  <table class="tabla">
+    <caption>Página {{ resultado.page + 1 }} de {{ resultado.totalPages }} · {{ resultado.totalElements }} errores</caption>
+    <thead>
+      <tr>
+        <th scope="col">Voucher</th>
+        <th scope="col">Lote</th>
+        <th scope="col">Autorización</th>
+        <th scope="col" class="numero">Valor del liquidador</th>
+        <th scope="col" class="numero">Valor en el ERP</th>
+        <th scope="col" class="numero">Diferencia</th>
+        <th scope="col">Motivo</th>
+        <th scope="col">Qué pasó</th>
+        <th scope="col">Estado</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (fila of resultado.content; track fila.id) {
+        <tr>
+          <td>{{ fila.voucher }}</td>
+          <td>{{ fila.lote }}</td>
+          <td>{{ fila.autorizacion }}</td>
+          <td class="numero importe">{{ fila.valorBanco }}</td>
+          <td class="numero importe">{{ fila.valorAx ?? '—' }}</td>
+          <td class="numero importe">{{ fila.diferencia ?? '—' }}</td>
+          <td>{{ fila.diagnostico.porQue }}</td>
+          <td>{{ fila.diagnostico.quePaso }}</td>
+          <td>{{ fila.estado }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  <nav class="paginas" aria-label="Páginas de errores">
+    <button mat-button type="button" [disabled]="resultado.page === 0" (click)="verPagina(motivo(), resultado.page - 1)">
+      Anterior
+    </button>
+    <button
+      mat-button
+      type="button"
+      [disabled]="resultado.page + 1 >= resultado.totalPages"
+      (click)="verPagina(motivo(), resultado.page + 1)"
+    >
+      Siguiente
+    </button>
+  </nav>
+}

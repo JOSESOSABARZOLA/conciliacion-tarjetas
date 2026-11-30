@@ -1,0 +1,57 @@
+<h1 class="encabezado">Carga de archivos</h1>
+<mat-card appearance="outlined">
+  <mat-card-content>
+    <form class="formulario" (ngSubmit)="cargar()">
+      <mat-form-field appearance="outline">
+        <mat-label>Tipo de archivo</mat-label>
+        <mat-select [formControl]="tipo">
+          @for (opcion of tipos; track opcion.valor) {
+            <mat-option [value]="opcion.valor">{{ opcion.etiqueta }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (necesitaBanco()) {
+        <mat-form-field appearance="outline">
+          <mat-label>Liquidador</mat-label>
+          <mat-select [formControl]="banco">
+            @for (opcion of bancos(); track opcion.id) {
+              <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+      <label class="archivo" for="archivo">Archivo</label>
+      <input id="archivo" type="file" (change)="elegir($event)" />
+      <button mat-flat-button type="submit" [disabled]="enviando()">Cargar</button>
+    </form>
+  </mat-card-content>
+</mat-card>
+
+@if (error(); as mensaje) {
+  <p class="error" role="alert">{{ mensaje }}</p>
+}
+@if (cargado(); as archivo) {
+  <section class="resultado" aria-live="polite">
+    <h2>Archivo {{ archivo.estado === 'PROCESADO' ? 'cargado' : 'recibido y validado' }}</h2>
+    <dl class="datos">
+      <dt>Estado</dt>
+      <dd>{{ archivo.estado }}</dd>
+      <dt>Registros</dt>
+      <dd>{{ archivo.totalRegistros }}</dd>
+      <dt>Monto</dt>
+      <dd class="importe">{{ archivo.totalMonto }}</dd>
+    </dl>
+  </section>
+}
+@if (noProcesado(); as archivo) {
+  <section class="resultado" aria-live="polite">
+    @if (archivo.estado === 'DUPLICADO') {
+      <h2>Archivo repetido</h2>
+      <p>Ya se había recibido como archivo {{ archivo.archivoOriginalId }}, el {{ archivo.cargadoAt }}. No se procesa otra vez.</p>
+    } @else {
+      <h2>{{ archivo.quePaso }}</h2>
+      <p>{{ archivo.porQue }}</p>
+      <p>{{ archivo.queHacer }}</p>
+    }
+  </section>
+}

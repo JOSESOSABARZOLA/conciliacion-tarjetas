@@ -2,6 +2,10 @@ package com.veris.conciliacion.batch.aplicacion.catalogos;
 
 import com.veris.conciliacion.batch.persistencia.catalogos.Banco;
 import com.veris.conciliacion.batch.persistencia.catalogos.BancoRepository;
+import com.veris.conciliacion.batch.persistencia.catalogos.CatalogoRepository;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,9 +15,37 @@ import org.springframework.transaction.annotation.Transactional;
 public class CatalogoQueryService {
 
     private final BancoRepository bancos;
+    private final CatalogoRepository catalogo;
 
-    public CatalogoQueryService(BancoRepository bancos) {
+    public CatalogoQueryService(BancoRepository bancos, CatalogoRepository catalogo) {
         this.bancos = bancos;
+        this.catalogo = catalogo;
+    }
+
+    /** Un banco del catálogo, con sus marcas. */
+    public record BancoDelCatalogo(
+            long id, String codigo, String nombre, boolean esAdquirente, boolean esReceptor, List<String> marcas) {}
+
+    /** Los bancos activos, por nombre. */
+    @Transactional(readOnly = true)
+    public List<BancoDelCatalogo> bancos() {
+        return catalogo.bancosActivos().stream()
+                .map(banco -> new BancoDelCatalogo(
+                        banco.id(),
+                        banco.codigo(),
+                        banco.nombre(),
+                        banco.esAdquirente(),
+                        banco.esReceptor(),
+                        banco.marcas()))
+                .toList();
+    }
+
+    /** El nombre de cada motivo de error, por su código. */
+    @Transactional(readOnly = true)
+    public Map<String, String> etiquetasDeMotivos() {
+        Map<String, String> etiquetas = new LinkedHashMap<>();
+        catalogo.motivosDeError().forEach(motivo -> etiquetas.put(motivo.codigo(), motivo.nombre()));
+        return etiquetas;
     }
 
     /** El identificador del banco con ese código, el mismo que el de su pack. */

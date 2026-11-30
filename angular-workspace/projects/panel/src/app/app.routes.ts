@@ -1,3 +1,36 @@
 import { Routes } from '@angular/router';
+import { CONSULTAN, conRol, OPERAN } from './core/sesion/guardas';
 
-export const routes: Routes = [];
+export const routes: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'corridas' },
+  {
+    path: 'acceso',
+    title: 'Acceso de prueba',
+    loadComponent: () => import('./features/acceso/acceso').then((m) => m.Acceso),
+  },
+  {
+    path: 'carga',
+    title: 'Carga de archivos',
+    canActivate: [conRol(OPERAN)],
+    loadComponent: () => import('./features/carga/carga').then((m) => m.Carga),
+  },
+  {
+    path: 'corridas',
+    title: 'Cortes y corridas',
+    canActivate: [conRol(CONSULTAN)],
+    loadComponent: () => import('./features/corridas/corridas').then((m) => m.Corridas),
+  },
+  {
+    path: 'errores/:corteId',
+    title: 'Errores del corte',
+    canActivate: [conRol(CONSULTAN)],
+    loadComponent: () => import('./features/errores/errores').then((m) => m.Errores),
+  },
+  {
+    path: 'exportacion/:corteId',
+    title: 'Archivo para el ERP',
+    canActivate: [conRol(OPERAN)],
+    loadComponent: () => import('./features/exportacion/exportacion').then((m) => m.Exportacion),
+  },
+  { path: '**', redirectTo: 'corridas' },
+];

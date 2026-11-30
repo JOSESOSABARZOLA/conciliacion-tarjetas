@@ -1,6 +1,7 @@
 package com.veris.conciliacion.batch.persistencia.corte;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -44,6 +45,22 @@ public class CorteRepository {
                         fila.getObject("fecha_hasta", LocalDate.class),
                         fila.getString("estado")))
                 .optional();
+    }
+
+    /** Los cortes de un banco, del más reciente al más antiguo. */
+    public List<CorteDeBanco> delBanco(long bancoId) {
+        return jdbc.sql("""
+                        SELECT id, banco_id, fecha_desde, fecha_hasta, estado FROM cortes
+                        WHERE banco_id = :banco ORDER BY fecha_desde DESC
+                        """)
+                .param("banco", bancoId)
+                .query((fila, n) -> new CorteDeBanco(
+                        fila.getLong("id"),
+                        fila.getLong("banco_id"),
+                        fila.getObject("fecha_desde", LocalDate.class),
+                        fila.getObject("fecha_hasta", LocalDate.class),
+                        fila.getString("estado")))
+                .list();
     }
 
     public Optional<CorteFila> porInicio(long bancoId, LocalDate desde) {

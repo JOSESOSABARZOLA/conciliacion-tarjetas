@@ -1,9 +1,28 @@
 # Configuración común a todos los perfiles (ENVIRONMENT_CONFIGURATION.md §3).
 # Sin secretos ni valores que cambien por ambiente: las credenciales llegan por variables de entorno
 # (docs/configuracion/variables.md) y sin ellas la aplicación no arranca (SEC-072).
+server:
+  servlet:
+    session:
+      # Sesión en el servidor (DEC-021; SEC-031): cookie HttpOnly, Secure y SameSite=Strict. El nombre es el del
+      # contrato, provisional. Los vencimientos por inactividad y total están pendientes (Q-82): rige el de Spring Boot.
+      cookie:
+        name: SESION
+        http-only: true
+        secure: true
+        same-site: strict
 spring:
   application:
     name: conciliacion
+  servlet:
+    multipart:
+      # El mismo límite que la ingesta (DEC-014): un archivo más grande no llega a recibirse
+      max-file-size: ${conciliacion.entrada.tamano}
+      max-request-size: ${conciliacion.entrada.tamano}
+  jackson:
+    deserialization:
+      # Los campos desconocidos se rechazan (regla de backend; SEC-040)
+      fail-on-unknown-properties: true
   datasource:
     # SPRING_DATASOURCE_URL, _USERNAME (conciliacion_app) y _PASSWORD
     hikari:

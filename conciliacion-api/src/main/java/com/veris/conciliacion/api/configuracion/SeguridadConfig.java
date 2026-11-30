@@ -1,0 +1,129 @@
+package com.veris.conciliacion.api.configuracion;
+
+import com.veris.conciliacion.api.web.comun.EscritorDeProblemas;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+/**
+ * Seguridad del panel (DEC-020 a DEC-022, AP-185, AP-192):
+ *
+ * <ul>
+ *   <li>Sesión en el servidor; la cookie {@code SESION} es {@code HttpOnly}, {@code Secure} y {@code SameSite=Strict}
+ *       ({@code application.yml}; SEC-031).
+ *   <li>Token antifalsificación en la cookie {@code XSRF-TOKEN} y la cabecera {@code X-XSRF-TOKEN} (PAP-06, opción A
+ *       de AP-192), en toda acción que cambia datos.
+ *   <li>Permisos por rol en el servidor, según {@code x-roles} del contrato; lo que no está permitido se niega
+ *       (SEC-020).
+ * </ul>
+ */
+@Configuration
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+public class SeguridadConfig {
+
+    private static final String BASE = "/api/v1";
+    /** Quienes operan: analista, contadora y administrador (AD¹ del contrato). */
+    private static final String[] OPERAN = {"ANALISTA", "CONTADORA", "ADMIN"};
+    /** Los cuatro roles de persona (SEC-021); {@code SISTEMA} no abre sesión (SEC-015). */
+    private static final String[] CONSULTAN = {"ANALISTA", "CONTADORA", "AUDITOR", "ADMIN"};
+
+    /** El token antifalsificación, legible por el panel para copiarlo en la cabecera. */
+    @Bean
+    public CookieCsrfTokenRepository repositorioCsrf() {
+        CookieCsrfTokenRepository repositorio = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repositorio.setCookieCustomizer(
+                cookie -> cookie.secure(true).sameSite("Strict").path("/"));
+        return repositorio;
+    }
+
+    @Bean
+    public SecurityContextRepository repositorioDeContexto() {
+        return new HttpSessionSecurityContextRepository();
+    }
+
+    @Bean
+    public SecurityFilterChain cadenaDeSeguridad(
+            HttpSecurity http,
+            CookieCsrfTokenRepository csrf,
+            SecurityContextRepository contexto,
+            EscritorDeProblemas problemas)
+            throws Exception {
+        http.authorizeHttpRequests(peticiones -> peticiones
+                        .requestMatchers(HttpMethod.POST, BASE + "/auth/login")
+                        .permitAll()
+                        .requestMatchers(
+                                HttpMethod.POST, BASE + "/archivos", BASE + "/corridas", BASE + "/exportaciones")
+                        .hasAnyRole(OPERAN)
+                        .requestMatchers(HttpMethod.GET, BASE + "/exportaciones/*/archivo")
+                        .hasAnyRole(OPERAN)
+                        .requestMatchers(BASE + "/**")
+                        .hasAnyRole(CONSULTAN)
+                        .anyRequest()
+                        .denyAll())
+                .securityContext(seguridad -> seguridad.securityContextRepository(contexto))
+                .csrf(antifalsificacion -> antifalsificacion
+                        .csrfTokenRepository(csrf)
+                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
+                .addFilterAfter(new FiltroCookieCsrf(), CsrfFilter.class)
+                .exceptionHandling(errores -> errores.authenticationEntryPoint((peticion, respuesta, error) ->
+                                problemas.escribir(respuesta, 401, "SESION_REQUERIDA", "Inicie sesión para continuar"))
+                        .accessDeniedHandler((peticion, respuesta, error) -> {
+                            if (error instanceof CsrfException) {
+                                problemas.escribir(
+                                        respuesta,
+                                        403,
+                                        "CSRF_INVALIDO",
+                                        "La petición no lleva un token antifalsificación válido: recargue la página");
+                            } else {
+                                problemas.escribir(
+                                        respuesta, 403, "ROL_SIN_PERMISO", "Su rol no permite hacer esta acción");
+                            }
+                        }))
+                .logout(salida -> salida.logoutUrl(BASE + "/auth/logout")
+                        .invalidateHttpSession(true)
+                        .clearAuthentication(true)
+                        .deleteCookies("SESION")
+                        .logoutSuccessHandler((peticion, respuesta, autenticacion) -> {
+                            if (autenticacion == null) {
+                                problemas.escribir(respuesta, 401, "SESION_REQUERIDA", "No hay una sesión abierta");
+                            } else {
+                                respuesta.setStatus(HttpServletResponse.SC_NO_CONTENT);
+                            }
+                        }))
+                .formLogin(AbstractHttpConfigurer::disable)
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .requestCache(AbstractHttpConfigurer::disable);
+        return http.build();
+    }
+
+    /** Carga el token en cada petición para que la cookie {@code XSRF-TOKEN} llegue al panel antes de su primer cambio. */
+    static final class FiltroCookieCsrf extends OncePerRequestFilter {
+
+        @Override
+        protected void doFilterInternal(HttpServletRequest peticion, HttpServletResponse respuesta, FilterChain cadena)
+                throws ServletException, IOException {
+            CsrfToken token = (CsrfToken) peticion.getAttribute(CsrfToken.class.getName());
+            if (token != null) {
+                token.getToken();
+            }
+            cadena.doFilter(peticion, respuesta);
+        }
+    }
+}

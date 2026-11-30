@@ -30,6 +30,7 @@ public class IngestaQueryService {
     static final String IMPORTE_DECLARADO = "valor_total";
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final String TIPO_REPORTE_ERP = "PARTIDAS_ABIERTAS_ERP";
 
     private final ArchivoIngestadoRepository archivos;
     private final PartidaAbiertaErpRepository partidas;
@@ -124,6 +125,62 @@ public class IngestaQueryService {
                         new PartidaParaExportar(
                                 partida.lote(), partida.voucher(), partida.asiento(), partida.cuenta())));
         return porId;
+    }
+
+    /**
+     * Cómo quedó un archivo tras recibirlo y validarlo: su estado, el motivo si se rechazó, y sus registros y su monto.
+     * Los de una liquidación son los que declara el liquidador; los del reporte del ERP, los de su carga.
+     */
+    public record ResumenDelArchivo(
+            long id, String tipo, String estado, String errorDetalle, long totalRegistros, Money totalMonto) {}
+
+    @Transactional(readOnly = true)
+    public Optional<ResumenDelArchivo> resumen(long archivoId) {
+        return archivos.findById(archivoId).map(archivo -> {
+            Recuento totales = totales(archivo);
+            return new ResumenDelArchivo(
+                    archivo.getId(),
+                    archivo.getTipo(),
+                    archivo.getEstado(),
+                    archivo.getErrorDetalle(),
+                    totales.conteo(),
+                    totales.monto());
+        });
+    }
+
+    private Recuento totales(ArchivoIngestado archivo) {
+        if (TIPO_REPORTE_ERP.equals(archivo.getTipo())) {
+            PartidaAbiertaErpRepository.ResumenDeCarga carga = partidas.resumen(archivo.getId());
+            return new Recuento(carga.partidas(), Money.exacto(carga.monto()));
+        }
+        List<Long> hijos = archivos.findByArchivoPadreIdOrderById(archivo.getId()).stream()
+                .map(ArchivoIngestado::getId)
+                .toList();
+        return declarados(hijos.isEmpty() ? List.of(archivo.getId()) : hijos).total();
+    }
+
+    /** Lo que se muestra de un archivo recibido. */
+    public record DescripcionDeArchivo(
+            long archivoId, String nombre, String tipo, String hash, OffsetDateTime recibidoAt) {}
+
+    @Transactional(readOnly = true)
+    public List<DescripcionDeArchivo> descripciones(List<Long> ids) {
+        return archivos.findByIdInOrderById(ids).stream()
+                .map(archivo -> new DescripcionDeArchivo(
+                        archivo.getId(),
+                        archivo.getNombreOriginal(),
+                        archivo.getTipo(),
+                        archivo.getHashSha256(),
+                        archivo.getRecibidoAt()))
+                .toList();
+    }
+
+    /** El valor de unas cuentas por cobrar del reporte del ERP, por su id. */
+    @Transactional(readOnly = true)
+    public Map<Long, Money> valoresDePartidas(List<Long> ids) {
+        Map<Long, Money> valores = new LinkedHashMap<>();
+        partidas.valores(ids).forEach((id, valor) -> valores.put(id, Money.exacto(valor)));
+        return valores;
     }
 
     /** Lo que declaran unos archivos, sumado, según lo que anotó su validación (AP-191, decisión 6). */

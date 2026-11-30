@@ -29,7 +29,9 @@
                 "input": "projects/panel/public"
               }
             ],
-            "styles": ["projects/panel/src/styles.scss"]
+            "styles": [
+              "projects/panel/src/styles.scss"
+            ]
           },
           "configurations": {
             "production": {
@@ -65,7 +67,10 @@
               "buildTarget": "panel:build:development"
             }
           },
-          "defaultConfiguration": "development"
+          "defaultConfiguration": "development",
+          "options": {
+            "proxyConfig": "proxy.conf.json"
+          }
         },
         "test": {
           "builder": "@angular/build:unit-test"
@@ -73,7 +78,10 @@
         "lint": {
           "builder": "@angular-eslint/builder:lint",
           "options": {
-            "lintFilePatterns": ["projects/panel/src/**/*.ts", "projects/panel/src/**/*.html"]
+            "lintFilePatterns": [
+              "projects/panel/src/**/*.ts",
+              "projects/panel/src/**/*.html"
+            ]
           }
         }
       }

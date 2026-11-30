@@ -1,7 +1,10 @@
 package com.veris.conciliacion.batch.persistencia.calculo;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
@@ -49,5 +52,16 @@ public class CalculoRepository {
                         .addValue("regla", calculo.regla()))
                 .toArray(SqlParameterSource[]::new);
         plantilla.batchUpdate(INSERTAR, lote);
+    }
+
+    /** La suma vigente de cada concepto en una corrida. */
+    public Map<String, BigDecimal> totalesPorConcepto(long corridaId) {
+        Map<String, BigDecimal> totales = new LinkedHashMap<>();
+        plantilla.query(
+                "SELECT concepto, sum(valor) AS total FROM calculos WHERE corrida_id = :corrida AND vigente"
+                        + " GROUP BY concepto ORDER BY concepto",
+                new MapSqlParameterSource("corrida", corridaId),
+                (RowCallbackHandler) fila -> totales.put(fila.getString("concepto"), fila.getBigDecimal("total")));
+        return totales;
     }
 }
