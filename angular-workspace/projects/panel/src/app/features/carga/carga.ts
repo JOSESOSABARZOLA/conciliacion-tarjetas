@@ -1,5 +1,5 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -26,6 +26,8 @@ export class Carga implements OnInit {
   ];
   protected readonly tipo = new FormControl<TipoDeArchivo>('LIQUIDACION', { nonNullable: true });
   protected readonly banco = new FormControl<number | null>(null);
+  /** El formulario reactivo: sin él, el envío sería el nativo del navegador y recargaría la página. */
+  protected readonly formulario = new FormGroup({ tipo: this.tipo, banco: this.banco });
   protected readonly bancos = signal<Banco[]>([]);
   protected readonly archivo = signal<File | null>(null);
   protected readonly cargado = signal<ArchivoCargado | null>(null);

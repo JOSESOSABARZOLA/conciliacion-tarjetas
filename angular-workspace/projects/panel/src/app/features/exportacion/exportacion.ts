@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -34,6 +34,11 @@ export class Exportacion {
   protected readonly corte = computed(() => Number(this.corteId()));
   protected readonly fechaContable = new FormControl('', { nonNullable: true, validators: [Validators.required] });
   protected readonly confirmarParcial = new FormControl(false, { nonNullable: true });
+  /** El formulario reactivo: sin él, el envío sería el nativo del navegador y recargaría la página. */
+  protected readonly formulario = new FormGroup({
+    fechaContable: this.fechaContable,
+    confirmarParcial: this.confirmarParcial,
+  });
   protected readonly archivos = signal<ArchivoAlErp[]>([]);
   protected readonly error = signal<string | null>(null);
   protected readonly enviando = signal(false);
