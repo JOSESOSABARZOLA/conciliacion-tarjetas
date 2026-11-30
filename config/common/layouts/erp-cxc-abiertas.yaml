@@ -1,5 +1,5 @@
 # Reporte de cuentas por cobrar abiertas de tarjetas, generado por Business Central: la contraparte del cruce de todos
-# los liquidadores. PROVISIONAL: canal, formato y codificación por confirmar (P-OCT-04; P-OCT-01). Hereda el layout
+# los liquidadores. PROVISIONAL: canal, formato y codificación por confirmar (P-OCT-04; P-OCT-02). Hereda el layout
 # del export actual de AX (DOC-013 §3.1.4, ajuste de octubre). Los nombres de columna son los del export de AX vistos
 # en capturas (ANÁLISIS: DOC-013 §3.4.1, doc 22 §2.2.5); los que no constan quedan POR_CONFIRMAR.
 # Campos obligatorios según el acta (VERIS: acta §2 y §4; RF-014). Identidad de cada partida: DEC-006 §3 (Q-68).

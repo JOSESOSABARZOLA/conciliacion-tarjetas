@@ -196,6 +196,48 @@ class BankPackLoaderTest {
     }
 
     @Test
+    @DisplayName("V3 La marca por archivo tiene que ser una marca canónica y una de las del liquidador (AP-188 a)")
+    void marcaPorArchivo() {
+        String archivo = "archivo: { formato: csv, encoding: utf-8, delimitador: \";\", tiene_cabecera: true }";
+        ContenidoPack valida = cambiar(liquidadorBase(), LAYOUT, archivo, conMarca("VISA"));
+        // MASTERCARD es canónica, pero el liquidador de prueba solo declara VISA
+        ContenidoPack ajena = cambiar(
+                cambiar(liquidadorBase(), BANK, "marcas: [VISA, MASTERCARD]", "marcas: [VISA]"),
+                LAYOUT,
+                archivo,
+                conMarca("MASTERCARD"));
+        ContenidoPack inventada = cambiar(liquidadorBase(), LAYOUT, archivo, conMarca("INVENTADA"));
+
+        assertThat(cargar(valida).habilitados()).containsKey(BANCO);
+        assertThat(errores(cargar(ajena), BANCO)).anySatisfy(e -> {
+            assertThat(e.reglaId()).isEqualTo("V3");
+            assertThat(e.jsonPointer()).isEqualTo("/archivo/marca_por_archivo/0/marca");
+            assertThat(e.mensaje()).contains("banco.marcas");
+        });
+        assertThat(errores(cargar(inventada), BANCO))
+                .anySatisfy(e -> assertThat(e.mensaje()).contains("campo canónico marca"));
+    }
+
+    @Test
+    @DisplayName("V3 El cuadre por bloque usa campos canónicos (AP-188 b)")
+    void cuadrePorBloque() {
+        String filtros = "filtros_exclusion:";
+        String cuadre = "cuadre_por_bloque: { campo_tipo: tipo_registro, tipo_inicio: \"1\", tipo_detalle: \"2\","
+                + " tipo_total: \"3\", importes: [valor_total, valor_inventado] }\nfiltros_exclusion:";
+
+        assertThat(errores(cargar(cambiar(liquidadorBase(), LAYOUT, filtros, cuadre)), BANCO))
+                .anySatisfy(e -> {
+                    assertThat(e.reglaId()).isEqualTo("V3");
+                    assertThat(e.jsonPointer()).isEqualTo("/cuadre_por_bloque/importes/1");
+                });
+    }
+
+    private static String conMarca(String marca) {
+        return "archivo: { formato: csv, encoding: utf-8, delimitador: \";\", tiene_cabecera: true,"
+                + " marca_por_archivo: [{ patron_nombre: \"ARCHIVO-*.CSV\", marca: " + marca + " }] }";
+    }
+
+    @Test
     @DisplayName("V4 Una columna de plantilla con un campo que no existe")
     void columnaDesconocida() {
         ContenidoPack pack =

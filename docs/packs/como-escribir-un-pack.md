@@ -31,7 +31,7 @@ Se ejecutan en la construcción, sobre el `config/` real, y al arrancar la aplic
 |---|---|---|
 | V1 | Cada archivo se lee como YAML (sin claves repetidas) y cumple su esquema. Están todos los archivos obligatorios, ninguno ajeno, y cada `layout.id` es único | Activa |
 | V2 | `banco.id` es igual a la carpeta, y `schema_version` es una de las que admite el motor (hoy, la 1) | Activa |
-| V3 | Las llaves de cruce, los destinos y derivados de los layouts, las llaves de unión y los campos de los cálculos existen en `campos-canonicos.yaml` | Activa |
+| V3 | Las llaves de cruce, los destinos y derivados de los layouts, las llaves de unión, los campos del cuadre por bloque y los de los cálculos existen en `campos-canonicos.yaml`. La marca por archivo es un valor del campo canónico `marca` y una de las de `banco.marcas` | Activa |
 | V4 | Cada columna de una plantilla del archivo para BC es un campo canónico, una constante (`'TEXTO'` o un número) o una expresión | Activa |
 | V5 | Las vigencias de cada impuesto no se solapan ni dejan huecos, y solo la última queda abierta. Con una fecha por confirmar no se comprueban | Activa |
 | V6 | Los `POR_CONFIRMAR`. Son críticos los de las llaves de cruce, las fórmulas, las cuentas, el canal del archivo para BC y el origen de una llave, también en el layout de la contraparte. En `borrador` todos son avisos; en `produccion`, un crítico deshabilita el pack | Activa |
@@ -42,6 +42,25 @@ Se ejecutan en la construcción, sobre el `config/` real, y al arrancar la aplic
 | V11 | Todo estado de cuenta es inmutable, y todo complemento declara `union.llaves` | Activa |
 | V12 | `calendario.feriados_ref` es un calendario del pack común. Los `layout_ref` hacia el común llegarán con la versión 2 del esquema (D-4) | Activa |
 | VF-20 | La marca no es llave de cruce: se reclasifica | Activa |
+
+## Cómo lee un layout el parser declarativo
+
+El núcleo lee el archivo con su layout (`core/parsing`; HU-015 a HU-017), sin código propio de ningún banco:
+
+| Elemento del layout | Qué hace |
+|---|---|
+| `archivo.hoja`, `archivo.fila_inicio_datos`, `archivo.tiene_cabecera` | La hoja por posición, desde 0, y la primera fila de datos. Con cabecera, el archivo tiene que traer exactamente las columnas del layout, en cualquier orden. Si falta o sobra una, el archivo se rechaza diciendo cuál (CA-015-03). Sin `hoja`, solo se lee un archivo de una sola hoja |
+| `campos[].tipo` | `decimal`, con 2 decimales como máximo: si llega uno con más, la fila queda observada. `fecha`, con el formato de `numero_a_fecha` o de `formato_origen`. Los números del Excel se toman como texto, nunca en coma flotante |
+| `campos[].obligatorio` | Una fila con el campo vacío queda observada |
+| `campos[].dato_personal` | La columna no entra en el registro original (`raw`) ni en su huella (AP-188, decisión 3) |
+| Llaves del cruce | Las de los niveles exactos de `matching.yaml`. Si son de solo dígitos, pierden los ceros a la izquierda, y el valor original queda en `valores_originales` (AP-188) |
+| `filtros_exclusion` | La fila que cumple una condición no es un voucher: se cuenta por el `id` del filtro |
+| `archivo.marca_por_archivo` | La marca de todos los registros según el nombre del archivo, cuando el archivo no la trae por fila (AP-188 a) |
+| `cuadre_por_bloque` | Bloques con registro de inicio, detalle y total. El total tiene que ser la suma del detalle en cada campo de `importes`: si no cuadra, se rechaza el archivo (AP-188 b). Un tipo de registro que no es ninguno de los tres se aparta con un aviso (CA-016-04) |
+
+**Cada fila leída acaba en un solo sitio:** voucher, excluida, apartada u observada. Así, su suma es el total de registros del archivo (CA-016-02). Las apartadas y las observadas quedan en los metadatos del archivo con su línea y su motivo, sin su contenido (AP-189).
+
+Las transformaciones implementadas son `numero_a_fecha` y `trim`. Un layout con otra rechaza sus archivos hasta que se implemente.
 
 ## Expresiones
 

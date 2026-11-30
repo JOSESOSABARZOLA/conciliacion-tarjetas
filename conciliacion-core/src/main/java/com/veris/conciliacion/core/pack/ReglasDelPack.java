@@ -30,6 +30,7 @@ final class ReglasDelPack {
     private static final Set<String> CLAVES_PROHIBIDAS_EN_CRUCE = Set.of("ecuacion_control", "estados");
     private static final String MARCA = "marca";
     private static final String NIVELES = "/matching/niveles/";
+    private static final String CAMPO_MARCA = "marca";
 
     private ReglasDelPack() {}
 
@@ -177,7 +178,52 @@ final class ReglasDelPack {
             for (int i = 0; i < union.size(); i++) {
                 canonico(Recorrido.texto(union.get(i)), archivo, "/union/llaves/" + i, campos, hallazgos);
             }
+            v3Cuadre(arbol.path("cuadre_por_bloque"), archivo, campos, hallazgos);
+            v3MarcaPorArchivo(pack, arbol.path("archivo").path("marca_por_archivo"), archivo, campos, hallazgos);
         }
+    }
+
+    /** El campo del tipo de registro y los importes del cuadre por bloque son campos canónicos (AP-188 b). */
+    private static void v3Cuadre(JsonNode cuadre, String archivo, CamposCanonicos campos, Hallazgos hallazgos) {
+        if (cuadre.isMissingNode()) {
+            return;
+        }
+        canonico(
+                Recorrido.texto(cuadre.path("campo_tipo")),
+                archivo,
+                "/cuadre_por_bloque/campo_tipo",
+                campos,
+                hallazgos);
+        JsonNode importes = cuadre.path("importes");
+        for (int i = 0; i < importes.size(); i++) {
+            canonico(Recorrido.texto(importes.get(i)), archivo, "/cuadre_por_bloque/importes/" + i, campos, hallazgos);
+        }
+    }
+
+    /**
+     * La marca por archivo (AP-188 a) es un valor del campo canónico {@code marca} y una de las marcas del liquidador.
+     */
+    private static void v3MarcaPorArchivo(
+            PackLeido pack, JsonNode reglas, String archivo, CamposCanonicos campos, Hallazgos hallazgos) {
+        JsonNode marcasDelBanco = pack.arbol(TipoArchivo.BANK).path("banco").path("marcas");
+        for (int i = 0; i < reglas.size(); i++) {
+            String marca = Recorrido.texto(reglas.get(i).path("marca"));
+            String ruta = "/archivo/marca_por_archivo/" + i + "/marca";
+            if (!campos.admite(CAMPO_MARCA, marca)) {
+                hallazgos.error("V3", archivo, ruta, "'" + marca + "' no es un valor del campo canónico marca");
+            } else if (!contiene(marcasDelBanco, marca)) {
+                hallazgos.error("V3", archivo, ruta, "'" + marca + "' no es una de las marcas de banco.marcas");
+            }
+        }
+    }
+
+    private static boolean contiene(JsonNode lista, String valor) {
+        for (JsonNode elemento : lista) {
+            if (valor.equals(Recorrido.texto(elemento))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void v3Cruce(PackLeido pack, CamposCanonicos campos, Hallazgos hallazgos) {

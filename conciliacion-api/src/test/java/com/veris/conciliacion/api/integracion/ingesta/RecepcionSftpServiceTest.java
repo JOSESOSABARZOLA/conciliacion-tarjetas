@@ -39,6 +39,7 @@ import org.springframework.test.context.DynamicPropertySource;
             ConfiguracionDePrueba.PACKS_RUTA,
             ConfiguracionDePrueba.PACKS_COMMIT,
             ConfiguracionDePrueba.ENTRADA_TAMANO,
+            ConfiguracionDePrueba.ENTRADA_FILAS,
             ConfiguracionDePrueba.ENTRADA_MIEMBROS,
             ConfiguracionDePrueba.ENTRADA_DESCOMPRIMIDO,
             ConfiguracionDePrueba.ENTRADA_RELACION,
@@ -71,9 +72,10 @@ class RecepcionSftpServiceTest {
     private JdbcTemplate jdbc;
 
     @Test
-    @DisplayName("CP-001-01-1 Un archivo nuevo en el SFTP queda recibido y validado sin acción de una persona")
+    @DisplayName(
+            "CP-001-01-1 Un archivo nuevo en el SFTP queda recibido, validado y normalizado sin acción de una persona")
     void archivoNuevo() throws IOException {
-        byte[] contenido = ArchivosSinteticos.excel();
+        byte[] contenido = ArchivosSinteticos.liquidacion();
         Files.write(DINERS.resolve("LIQUIDADOS_NUEVO.XLS"), contenido);
 
         JobExecution ejecucion = programacion.lanzar();
@@ -81,11 +83,19 @@ class RecepcionSftpServiceTest {
         assertThat(ejecucion.getStatus()).isEqualTo(BatchStatus.COMPLETED);
         assertThat(resumen(ejecucion)).containsEntry("VALIDADO", 1);
         Map<String, Object> fila = jdbc.queryForMap(
-                "SELECT origen, estado, created_by FROM archivos_ingestados WHERE nombre_original = ?",
+                "SELECT id, origen, estado, created_by, total_registros FROM archivos_ingestados"
+                        + " WHERE nombre_original = ?",
                 "LIQUIDADOS_NUEVO.XLS");
         assertThat(fila.get("origen")).isEqualTo("SFTP");
         assertThat(fila.get("estado")).isEqualTo("VALIDADO");
         assertThat(fila.get("created_by")).isEqualTo(usuarios.idDelSistema());
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM transacciones_canonicas WHERE archivo_id = ?",
+                        Integer.class,
+                        fila.get("id")))
+                .as("normalizado al validarse (AP-189)")
+                .isPositive()
+                .isEqualTo(fila.get("total_registros"));
     }
 
     @Test

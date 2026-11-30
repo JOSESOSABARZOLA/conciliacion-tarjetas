@@ -30,6 +30,7 @@ class ArranqueAplicacionTest {
     private static final String CON_PACKS_COMMIT = "--" + ConfiguracionDePrueba.PACKS_COMMIT;
     private static final String[] CON_ENTRADA = {
         "--" + ConfiguracionDePrueba.ENTRADA_TAMANO,
+        "--" + ConfiguracionDePrueba.ENTRADA_FILAS,
         "--" + ConfiguracionDePrueba.ENTRADA_MIEMBROS,
         "--" + ConfiguracionDePrueba.ENTRADA_DESCOMPRIMIDO,
         "--" + ConfiguracionDePrueba.ENTRADA_RELACION

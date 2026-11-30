@@ -33,7 +33,7 @@ import org.junit.jupiter.api.Test;
 class ExpansionZipTest {
 
     private static final PropiedadesEntrada LIMITES =
-            new PropiedadesEntrada(1024L * 1024, new PropiedadesEntrada.Zip(4, 4L * 1024 * 1024, 100));
+            new PropiedadesEntrada(1024L * 1024, 65_536, new PropiedadesEntrada.Zip(4, 4L * 1024 * 1024, 100));
     private static final byte[] FIRMA_OLE2 = {
         (byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0, (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1
     };

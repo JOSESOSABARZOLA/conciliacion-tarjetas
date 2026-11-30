@@ -85,6 +85,8 @@ La ingesta guarda la copia del archivo en el almacén antes de nada, lo registra
   3. Deja ahí un archivo sintético. Cópialo con un nombre que empiece por punto y renómbralo después, para que no se lea a medio copiar.
   4. En cada revisión, cada `CONCILIACION_RECEPCION_INTERVALO`, se entrega lo nuevo a la ingesta como el usuario `SISTEMA`. La primera revisión es al cumplirse el primer intervalo.
 - **Nada se borra ni se mueve en la carpeta.** Lo ya entregado se recuerda en memoria. Tras un reinicio se vuelve a entregar, y la ingesta lo reconoce como repetido.
+- **Validar una liquidación es leerla** con el layout de su pack. Se rechaza si no se puede leer, si su cabecera no es la del layout o si un bloque no cuadra. Si se valida, se le asegura el corte: la semana de miércoles a martes de su vale más reciente (AP-188).
+- **Después se normaliza** con el job `normalizacion`, de un solo paso `NORMALIZAR`, en una transacción por Excel (AP-189). Quedan los vouchers en `transacciones_canonicas` y las liquidaciones de cada bloque en `liquidaciones`, y el archivo anota `total_registros` y `total_monto`. El archivo sigue `VALIDADO` hasta la corrida (pieza 6). Volver a normalizarlo no duplica nada.
 - **Solo datos sintéticos:** ningún archivo real de los bancos entra en esa carpeta ni en el repositorio.
 
 ### Datos sintéticos (TSK-040)

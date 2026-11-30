@@ -2,6 +2,7 @@ package com.veris.conciliacion.batch.aplicacion.ingesta;
 
 import com.veris.conciliacion.batch.aplicacion.auditoria.AuditoriaService;
 import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
+import com.veris.conciliacion.batch.aplicacion.corte.CorteService;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
 import com.veris.conciliacion.batch.configuracion.PropiedadesEntrada;
@@ -9,8 +10,11 @@ import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestado;
 import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestado.Copia;
 import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestado.Procedencia;
 import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestadoRepository;
+import com.veris.conciliacion.core.calendar.SemanaDeCorte;
 import com.veris.conciliacion.core.pack.LayoutDelPack;
 import com.veris.conciliacion.core.pack.RolLayout;
+import com.veris.conciliacion.core.parsing.LecturaNoValida;
+import com.veris.conciliacion.core.parsing.ResultadoNormalizacion;
 import com.veris.conciliacion.core.puertos.AlmacenArchivos;
 import com.veris.conciliacion.core.puertos.AlmacenArchivos.AlmacenNoDisponible;
 import com.veris.conciliacion.core.puertos.AlmacenArchivos.ArchivoAlmacenado;
@@ -18,6 +22,9 @@ import com.veris.conciliacion.core.puertos.AlmacenArchivos.ArchivoDemasiadoGrand
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +33,7 @@ import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -44,6 +52,10 @@ public class IngestaService {
     private static final String TABLA = "archivos_ingestados";
     private static final String SIN_NOMBRE = "sin-nombre";
     private static final int LARGO_MAXIMO_NOMBRE = 255;
+    /** El campo canónico de la fecha del vale: el corte es la semana de la más reciente (AP-188). */
+    private static final String FECHA_DEL_VALE = "fecha_vale";
+
+    private static final String NORMALIZACION = "normalizacion";
 
     private final AlmacenArchivos almacen;
     private final ArchivoIngestadoRepository archivos;
@@ -51,6 +63,8 @@ public class IngestaService {
     private final BankPackQueryService packs;
     private final AuditoriaService auditoria;
     private final PropiedadesEntrada limites;
+    private final LecturaDeLiquidacion lectura;
+    private final CorteService cortes;
 
     public IngestaService(
             AlmacenArchivos almacen,
@@ -58,13 +72,17 @@ public class IngestaService {
             CatalogoQueryService catalogos,
             BankPackQueryService packs,
             AuditoriaService auditoria,
-            PropiedadesEntrada limites) {
+            PropiedadesEntrada limites,
+            LecturaDeLiquidacion lectura,
+            CorteService cortes) {
         this.almacen = almacen;
         this.archivos = archivos;
         this.catalogos = catalogos;
         this.packs = packs;
         this.auditoria = auditoria;
         this.limites = limites;
+        this.lectura = lectura;
+        this.cortes = cortes;
     }
 
     /**
@@ -140,7 +158,7 @@ public class IngestaService {
             return rechazar(archivo, "El banco del archivo no tiene un pack habilitado: revise el despliegue de packs");
         }
         return switch (formatoDe(archivo.getRutaAlmacen())) {
-            case EXCEL_97 -> aceptar(archivo, pack.get());
+            case EXCEL_97 -> validarExcel(archivo, pack.get());
             case ZIP -> expandir(archivo, pack.get());
             case OTRO ->
                 rechazar(
@@ -198,7 +216,7 @@ public class IngestaService {
                 zip.procedencia(),
                 Map.of("zip_id", Long.toString(zip.getId())));
         EstadoArchivo estado = formatoDe(hijo.getRutaAlmacen()) == FormatoArchivo.EXCEL_97
-                ? aceptar(hijo, pack)
+                ? validarExcel(hijo, pack)
                 : rechazar(hijo, "El contenido no es un Excel 97-2003, diga lo que diga su nombre (SEC-053)");
         fila.put("estado", estado.name()).put("archivo_id", hijo.getId());
         return estado == EstadoArchivo.VALIDADO;
@@ -213,10 +231,100 @@ public class IngestaService {
         return archivo;
     }
 
+    /**
+     * Un Excel: si es una liquidación, se lee con el layout de su pack. Se rechaza si no se puede leer con él
+     * (CA-015-03) o si un bloque no cuadra (AP-188 b); si no, se le asegura el corte de la semana de su vale más
+     * reciente (AP-188). Las filas apartadas u observadas quedan en {@code metadatos}, con línea y motivo y sin su
+     * contenido (BDD-39; AP-189).
+     */
+    private EstadoArchivo validarExcel(ArchivoIngestado archivo, PackDesplegado pack) {
+        if (TipoInsumo.valueOf(archivo.getTipo()) != TipoInsumo.LIQUIDACION) {
+            return aceptar(archivo, pack, Map.of());
+        }
+        ResultadoNormalizacion resultado;
+        try {
+            resultado = lectura.leer(archivo.getRutaAlmacen(), archivo.getNombreOriginal(), pack);
+        } catch (LecturaNoValida e) {
+            return rechazar(archivo, e.getMessage());
+        }
+        if (!resultado.cuadra()) {
+            return rechazar(
+                    archivo,
+                    "El total de un bloque no cuadra con su detalle (AP-188 b): "
+                            + String.join("; ", resultado.descuadres()));
+        }
+        Optional<LocalDate> fecha = resultado.fechaMasReciente(FECHA_DEL_VALE);
+        if (fecha.isEmpty()) {
+            return rechazar(archivo, "El archivo no trae ningún voucher con fecha del vale que se pueda normalizar");
+        }
+        Optional<DayOfWeek> dia = pack.pack().diaDeCorte();
+        if (dia.isEmpty()) {
+            return rechazar(archivo, "El pack del banco no declara su día de corte (calendario.corte.dia)");
+        }
+        SemanaDeCorte semana = SemanaDeCorte.que(fecha.get(), dia.get());
+        long corteId = cortes.asegurarCorte(archivo.getBancoId(), semana);
+        archivo.anotarMetadatos(metadatosDeLectura(resultado, corteId, semana).toString());
+        if (!resultado.apartados().isEmpty() || !resultado.observadas().isEmpty()) {
+            LOG.warn(
+                    "El archivo {} tiene {} filas apartadas y {} observadas: constan en sus metadatos",
+                    archivo.getId(),
+                    resultado.apartados().size(),
+                    resultado.observadas().size());
+        }
+        return aceptar(archivo, pack, Map.of(IngestaQueryService.CORTE, Long.toString(corteId)));
+    }
+
+    private static ObjectNode metadatosDeLectura(ResultadoNormalizacion resultado, long corteId, SemanaDeCorte semana) {
+        ObjectNode metadatos = JSON.createObjectNode();
+        metadatos.put(IngestaQueryService.CORTE, corteId);
+        metadatos
+                .putObject("corte")
+                .put("desde", semana.desde().toString())
+                .put("hasta", semana.hasta().toString());
+        ObjectNode registros = metadatos.putObject("registros");
+        registros.put("leidos", resultado.registrosLeidos());
+        registros.put("vouchers", resultado.vouchers().size());
+        ObjectNode excluidos = registros.putObject("excluidos");
+        resultado.excluidos().forEach(excluidos::put);
+        ArrayNode apartados = registros.putArray("apartados");
+        resultado
+                .apartados()
+                .forEach(a -> apartados.addObject().put("linea", a.linea()).put("motivo", a.motivo()));
+        ArrayNode observadas = registros.putArray("observadas");
+        resultado
+                .observadas()
+                .forEach(o -> observadas.addObject().put("linea", o.linea()).put("motivo", o.motivo()));
+        return metadatos;
+    }
+
+    /**
+     * Lo que dejó la normalización de un archivo, en la transacción del paso {@code NORMALIZAR}. El archivo sigue
+     * {@code VALIDADO}: pasa a {@code PROCESADO} con la corrida (pieza 6; AP-189).
+     *
+     * @param resumen lo que se añade a sus metadatos bajo {@code normalizacion}
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void anotarNormalizacion(long archivoId, int vouchers, BigDecimal monto, Map<String, Object> resumen) {
+        ArchivoIngestado archivo = archivos.findById(archivoId)
+                .orElseThrow(() -> new IllegalArgumentException("No existe el archivo " + archivoId));
+        ObjectNode metadatos = archivo.getMetadatos() == null
+                ? JSON.createObjectNode()
+                : (ObjectNode) JSON.readTree(archivo.getMetadatos());
+        metadatos.set(NORMALIZACION, JSON.valueToTree(resumen));
+        archivo.anotarMetadatos(metadatos.toString());
+        archivo.anotarNormalizacion(vouchers, monto);
+    }
+
     private EstadoArchivo aceptar(ArchivoIngestado archivo, PackDesplegado pack) {
+        return aceptar(archivo, pack, Map.of());
+    }
+
+    private EstadoArchivo aceptar(ArchivoIngestado archivo, PackDesplegado pack, Map<String, String> contexto) {
         archivo.sellarConPack(pack.bankPackId());
         archivo.cambiarEstado(EstadoArchivo.VALIDADO.name());
-        auditar(archivo, "ARCHIVO_VALIDADO", Map.of("bank_pack_id", Long.toString(pack.bankPackId())));
+        Map<String, String> completo = new LinkedHashMap<>(contexto);
+        completo.put("bank_pack_id", Long.toString(pack.bankPackId()));
+        auditar(archivo, "ARCHIVO_VALIDADO", completo);
         return EstadoArchivo.VALIDADO;
     }
 

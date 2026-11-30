@@ -80,9 +80,9 @@
         <artifactId>json-schema-validator</artifactId>
         <version>${json-schema-validator.version}</version>
       </dependency>
-      <!-- Excel 97-2003 (HSSF): el generador sintético (TSK-040) y el lector de la liquidación de Diners (AP-186,
-           AP-188). Licencia Apache 2.0; sin vulnerabilidades conocidas en OSV al aprobarse. Solo el módulo poi, sin
-           poi-ooxml: los archivos son .xls -->
+      <!-- Excel 97-2003 (HSSF): el lector del núcleo y, a través de él, el generador sintético de las pruebas (AP-186,
+           AP-188; TSK-040). Licencia Apache 2.0; sin vulnerabilidades conocidas en OSV al aprobarse. Solo el módulo
+           poi, sin poi-ooxml: los archivos son .xls -->
       <dependency>
         <groupId>org.apache.poi</groupId>
         <artifactId>poi</artifactId>

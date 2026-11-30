@@ -1,6 +1,7 @@
 package com.veris.conciliacion.batch.jobs;
 
 import com.veris.conciliacion.batch.ingestion.RecepcionSftpService;
+import java.util.stream.Collectors;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.JobBuilder;
 import org.springframework.batch.core.repository.JobRepository;
@@ -22,6 +23,9 @@ public class RecepcionSftpJob {
 
     public static final String NOMBRE = "recepcionSftp";
 
+    /** En el contexto del paso: los archivos que quedaron validados, separados por comas. */
+    public static final String VALIDADOS = "validados";
+
     @Bean
     Job recepcionSftp(JobRepository repositorio, Step revisarCanal) {
         return new JobBuilder(NOMBRE, repositorio).start(revisarCanal).build();
@@ -34,9 +38,14 @@ public class RecepcionSftpJob {
                         (contribucion, contexto) -> {
                             ExecutionContext resumen =
                                     contexto.getStepContext().getStepExecution().getExecutionContext();
-                            recepcion
-                                    .revisar()
+                            RecepcionSftpService.Revision revision = recepcion.revisar();
+                            revision.resumen()
                                     .forEach((desenlace, cuantos) -> resumen.putInt(desenlace.name(), cuantos));
+                            resumen.putString(
+                                    VALIDADOS,
+                                    revision.validados().stream()
+                                            .map(String::valueOf)
+                                            .collect(Collectors.joining(",")));
                             return RepeatStatus.FINISHED;
                         },
                         new ResourcelessTransactionManager())

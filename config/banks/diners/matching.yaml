@@ -14,7 +14,8 @@ matching:
       llaves: [lote, voucher, autorizacion]
       requiere_validacion_manual: false
       nota: "Llave provisional hasta los golden files (P-10)"
-  # Los vales del corte del día 30 como pendientes legítimos (DIN-18, provisional) esperan a Q-102
+  # Los vales del corte del día 30 como pendientes legítimos (DIN-18, provisional) esperan la respuesta de VERIS, en
+  # una pregunta que falta registrar en OPEN_ISSUES_REGISTER
   catalogo_motivos_error:
     - { id: SIN_REGISTRO,             descripcion: "Sin registro contable" }
     - { id: OTRO_BANCO,               descripcion: "Registrado en otro banco" }

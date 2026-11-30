@@ -16,7 +16,11 @@ class LayoutDelPackTest {
                 "prueba",
                 RolLayout.LIQUIDACION_ADQUIRENTE,
                 Optional.ofNullable(patron),
-                List.of());
+                List.of(),
+                new LayoutDelPack.ArchivoDelLayout("xls", Optional.empty(), 2, true, List.of()),
+                List.of(),
+                List.of(),
+                Optional.empty());
     }
 
     @Test
@@ -65,7 +69,8 @@ class LayoutDelPackTest {
             assertThat(layout.rol()).isEqualTo(RolLayout.PARTIDAS_ABIERTAS);
             assertThat(layout.patronNombre()).isEmpty();
             assertThat(layout.campos().getFirst())
-                    .isEqualTo(new LayoutDelPack.CampoDelLayout("numeroLote", "lote", "string"));
+                    .isEqualTo(new LayoutDelPack.CampoDelLayout(
+                            "numeroLote", "lote", "string", Optional.empty(), true, false, List.of()));
             assertThat(layout.campos())
                     .filteredOn(campo -> !campo.origenConocido())
                     .extracting(LayoutDelPack.CampoDelLayout::destino)

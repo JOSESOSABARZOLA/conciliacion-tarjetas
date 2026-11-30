@@ -23,6 +23,7 @@ public final class ConfiguracionDePrueba {
     public static final int RELACION_MAXIMA = 100;
 
     public static final String ENTRADA_TAMANO = "conciliacion.entrada.tamano=" + TAMANO_MAXIMO;
+    public static final String ENTRADA_FILAS = "conciliacion.entrada.filas=65536";
     public static final String ENTRADA_MIEMBROS = "conciliacion.entrada.zip.miembros=" + MIEMBROS_MAXIMOS;
     public static final String ENTRADA_DESCOMPRIMIDO = "conciliacion.entrada.zip.descomprimido=" + DESCOMPRIMIDO_MAXIMO;
     public static final String ENTRADA_RELACION = "conciliacion.entrada.zip.relacion=" + RELACION_MAXIMA;

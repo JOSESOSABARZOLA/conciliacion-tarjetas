@@ -1,10 +1,21 @@
 package com.veris.conciliacion.core.pack;
 
+import com.veris.conciliacion.core.canonical.CamposCanonicos;
+import com.veris.conciliacion.core.pack.LayoutDelPack.ArchivoDelLayout;
 import com.veris.conciliacion.core.pack.LayoutDelPack.CampoDelLayout;
+import com.veris.conciliacion.core.pack.LayoutDelPack.CuadrePorBloque;
+import com.veris.conciliacion.core.pack.LayoutDelPack.Derivado;
+import com.veris.conciliacion.core.pack.LayoutDelPack.FiltroDeExclusion;
+import com.veris.conciliacion.core.pack.LayoutDelPack.MarcaPorArchivo;
+import com.veris.conciliacion.core.pack.LayoutDelPack.Transformacion;
+import java.time.DayOfWeek;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -13,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>{@code config} es la serialización canónica de todo el pack: JSON con las claves ordenadas y sin comentarios.
  * Sobre ella se calcula la huella, y es lo que se guarda en {@code bank_packs.config}. Las vistas tipadas de cada
- * archivo (layouts, cruce, cálculos y contabilización) se añaden con las piezas que las usan.
+ * archivo se añaden con las piezas que las usan.
  *
  * @param ref identidad del pack desplegado
  * @param ambito liquidador o común
@@ -24,12 +35,26 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String CARPETA_LAYOUTS = "layouts/";
+    private static final String CAMPOS_CANONICOS = "campos-canonicos.yaml";
+    private static final String MATCHING = "matching.yaml";
+    private static final String BANK = "bank.yaml";
+    private static final String NIVEL_EXACTO = "exacto";
+    private static final int FILA_DE_DATOS_CON_CABECERA = 2;
+    private static final Map<String, DayOfWeek> DIAS = Map.of(
+            "lunes", DayOfWeek.MONDAY,
+            "martes", DayOfWeek.TUESDAY,
+            "miercoles", DayOfWeek.WEDNESDAY,
+            "miércoles", DayOfWeek.WEDNESDAY,
+            "jueves", DayOfWeek.THURSDAY,
+            "viernes", DayOfWeek.FRIDAY,
+            "sabado", DayOfWeek.SATURDAY,
+            "sábado", DayOfWeek.SATURDAY,
+            "domingo", DayOfWeek.SUNDAY);
 
     /** Los layouts del pack, en orden de ruta. El pack ya pasó el esquema: cada uno tiene su id, su rol y sus campos. */
     public List<LayoutDelPack> layouts() {
         List<LayoutDelPack> layouts = new ArrayList<>();
-        for (Map.Entry<String, JsonNode> archivo :
-                JSON.readTree(config).path("archivos").properties()) {
+        for (Map.Entry<String, JsonNode> archivo : archivos().properties()) {
             if (archivo.getKey().startsWith(CARPETA_LAYOUTS)) {
                 layouts.add(layout(archivo.getKey(), archivo.getValue()));
             }
@@ -37,23 +62,136 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
         return List.copyOf(layouts);
     }
 
+    /** Los campos canónicos, solo en el pack común. */
+    public Optional<CamposCanonicos> camposCanonicos() {
+        JsonNode arbol = archivos().path(CAMPOS_CANONICOS);
+        return arbol.isMissingNode() ? Optional.empty() : Optional.of(CamposCanonicos.desde(arbol));
+    }
+
+    /** Los campos de las llaves de los niveles exactos del cruce, en su orden y sin repetir. */
+    public List<String> llavesExactas() {
+        Set<String> llaves = new LinkedHashSet<>();
+        for (JsonNode nivel : archivos().path(MATCHING).path("matching").path("niveles")) {
+            if (NIVEL_EXACTO.equals(Recorrido.texto(nivel.path("tipo")))) {
+                nivel.path("llaves").forEach(llave -> llaves.add(Recorrido.texto(llave)));
+            }
+        }
+        return List.copyOf(llaves);
+    }
+
+    /** El día de la semana que cierra el corte ({@code calendario.corte.dia}), si el pack lo da. */
+    public Optional<DayOfWeek> diaDeCorte() {
+        String dia = Recorrido.texto(
+                archivos().path(BANK).path("calendario").path("corte").path("dia"));
+        return Optional.ofNullable(dia).map(DIAS::get);
+    }
+
+    /** Las marcas del liquidador ({@code banco.marcas}). */
+    public List<String> marcas() {
+        List<String> marcas = new ArrayList<>();
+        archivos().path(BANK).path("banco").path("marcas").forEach(marca -> marcas.add(Recorrido.texto(marca)));
+        return List.copyOf(marcas);
+    }
+
+    private JsonNode archivos() {
+        return JSON.readTree(config).path("archivos");
+    }
+
     private static LayoutDelPack layout(String ruta, JsonNode arbol) {
         JsonNode layout = arbol.path("layout");
         RolLayout rol = RolLayout.de(Recorrido.texto(layout.path("rol")))
                 .orElseThrow(() -> new IllegalStateException("El layout " + ruta + " no tiene un rol válido"));
-        JsonNode patron = arbol.path("fuente").path("patron_nombre");
-        List<CampoDelLayout> campos = new ArrayList<>();
-        for (JsonNode campo : arbol.path("campos")) {
-            campos.add(new CampoDelLayout(
-                    Recorrido.texto(campo.path("origen")),
-                    Recorrido.texto(campo.path("destino")),
-                    Recorrido.texto(campo.path("tipo"))));
-        }
         return new LayoutDelPack(
                 ruta,
                 Recorrido.texto(layout.path("id")),
                 rol,
-                patron.isString() ? Optional.of(patron.stringValue()) : Optional.empty(),
-                campos);
+                texto(arbol.path("fuente").path("patron_nombre")),
+                campos(arbol.path("campos")),
+                archivo(arbol.path("archivo")),
+                filtros(arbol.path("filtros_exclusion")),
+                derivados(arbol.path("derivados")),
+                cuadre(arbol.path("cuadre_por_bloque")));
+    }
+
+    private static List<CampoDelLayout> campos(JsonNode campos) {
+        List<CampoDelLayout> lista = new ArrayList<>();
+        for (JsonNode campo : campos) {
+            List<Transformacion> transformaciones = new ArrayList<>();
+            for (JsonNode transformacion : campo.path("transformaciones")) {
+                Map<String, String> parametros = new TreeMap<>();
+                transformacion
+                        .path("parametros")
+                        .properties()
+                        .forEach(parametro -> parametros.put(
+                                parametro.getKey(), parametro.getValue().asString("")));
+                transformaciones.add(new Transformacion(Recorrido.texto(transformacion.path("tipo")), parametros));
+            }
+            lista.add(new CampoDelLayout(
+                    campo.path("origen").asString(""),
+                    Recorrido.texto(campo.path("destino")),
+                    Recorrido.texto(campo.path("tipo")),
+                    texto(campo.path("formato_origen")),
+                    campo.path("obligatorio").asBoolean(false),
+                    campo.path("dato_personal").asBoolean(false),
+                    transformaciones));
+        }
+        return lista;
+    }
+
+    private static ArchivoDelLayout archivo(JsonNode archivo) {
+        boolean tieneCabecera = archivo.path("tiene_cabecera").asBoolean(false);
+        JsonNode hoja = archivo.path("hoja");
+        JsonNode fila = archivo.path("fila_inicio_datos");
+        List<MarcaPorArchivo> marcas = new ArrayList<>();
+        for (JsonNode regla : archivo.path("marca_por_archivo")) {
+            marcas.add(new MarcaPorArchivo(
+                    Recorrido.texto(regla.path("patron_nombre")), Recorrido.texto(regla.path("marca"))));
+        }
+        int filaPorOmision = tieneCabecera ? FILA_DE_DATOS_CON_CABECERA : 1;
+        return new ArchivoDelLayout(
+                archivo.path("formato").asString(""),
+                hoja.isInt() ? Optional.of(hoja.intValue()) : Optional.empty(),
+                fila.isInt() ? fila.intValue() : filaPorOmision,
+                tieneCabecera,
+                marcas);
+    }
+
+    private static List<FiltroDeExclusion> filtros(JsonNode filtros) {
+        List<FiltroDeExclusion> lista = new ArrayList<>();
+        for (JsonNode filtro : filtros) {
+            lista.add(new FiltroDeExclusion(
+                    Recorrido.texto(filtro.path("id")),
+                    Recorrido.texto(filtro.path("condicion")),
+                    Recorrido.texto(filtro.path("motivo")),
+                    filtro.path("afecta_totales").asBoolean(false)));
+        }
+        return lista;
+    }
+
+    private static List<Derivado> derivados(JsonNode derivados) {
+        List<Derivado> lista = new ArrayList<>();
+        for (JsonNode derivado : derivados) {
+            lista.add(new Derivado(
+                    Recorrido.texto(derivado.path("destino")), Recorrido.texto(derivado.path("expresion"))));
+        }
+        return lista;
+    }
+
+    private static Optional<CuadrePorBloque> cuadre(JsonNode cuadre) {
+        if (cuadre.isMissingNode()) {
+            return Optional.empty();
+        }
+        List<String> importes = new ArrayList<>();
+        cuadre.path("importes").forEach(importe -> importes.add(Recorrido.texto(importe)));
+        return Optional.of(new CuadrePorBloque(
+                Recorrido.texto(cuadre.path("campo_tipo")),
+                Recorrido.texto(cuadre.path("tipo_inicio")),
+                Recorrido.texto(cuadre.path("tipo_detalle")),
+                Recorrido.texto(cuadre.path("tipo_total")),
+                importes));
+    }
+
+    private static Optional<String> texto(JsonNode nodo) {
+        return nodo.isString() ? Optional.of(nodo.stringValue()) : Optional.empty();
     }
 }

@@ -106,6 +106,32 @@ public final class GeneradorDeSinteticos {
     }
 
     /** Los tres Excel en un ZIP, con la fecha de llegada fija para que el ZIP no cambie entre ejecuciones. */
+    /**
+     * Los tres Excel de una entrega, por su nombre, sin escribir nada en disco: para las pruebas que necesitan una
+     * liquidación que se pueda leer. Con otra semilla, otro contenido y otra huella.
+     */
+    public static Map<String, byte[]> excelesDeLaEntrega(Path config, LocalDate corte, long semilla) {
+        return exceles(
+                LayoutsDelRepositorio.leer(config),
+                EscenarioDiners.crear(corte, semilla),
+                ExcelDinersSintetico.Variante.NORMAL);
+    }
+
+    private static Map<String, byte[]> exceles(
+            LayoutsDelRepositorio layouts, EscenarioDiners escenario, ExcelDinersSintetico.Variante variante) {
+        Map<String, byte[]> exceles = new LinkedHashMap<>();
+        for (GrupoDiners grupo : GrupoDiners.values()) {
+            // La cabecera repetida va en el de Visa, que tiene dos bloques (DIN-10)
+            ExcelDinersSintetico.Variante delGrupo =
+                    grupo == GrupoDiners.ID ? new ExcelDinersSintetico.Variante(true, false) : variante;
+            exceles.put(
+                    grupo.archivo(),
+                    ExcelDinersSintetico.escribir(
+                            grupo, layouts.liquidacionDiners().campos(), escenario.vales(), delGrupo));
+        }
+        return exceles;
+    }
+
     private static byte[] zip(
             LayoutsDelRepositorio layouts,
             EscenarioDiners escenario,
@@ -113,15 +139,12 @@ public final class GeneradorDeSinteticos {
             LocalDate corte) {
         ByteArrayOutputStream salida = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(salida)) {
-            for (GrupoDiners grupo : GrupoDiners.values()) {
-                // La cabecera repetida va en el de Visa, que tiene dos bloques (DIN-10)
-                ExcelDinersSintetico.Variante delGrupo =
-                        grupo == GrupoDiners.ID ? new ExcelDinersSintetico.Variante(true, false) : variante;
-                ZipEntry miembro = new ZipEntry(grupo.archivo());
+            for (Map.Entry<String, byte[]> excel :
+                    exceles(layouts, escenario, variante).entrySet()) {
+                ZipEntry miembro = new ZipEntry(excel.getKey());
                 miembro.setTimeLocal(corte.plusDays(1).atTime(HORA_DE_LLEGADA));
                 zip.putNextEntry(miembro);
-                zip.write(ExcelDinersSintetico.escribir(
-                        grupo, layouts.liquidacionDiners().campos(), escenario.vales(), delGrupo));
+                zip.write(excel.getValue());
                 zip.closeEntry();
             }
         } catch (IOException e) {

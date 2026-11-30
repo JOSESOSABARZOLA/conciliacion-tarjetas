@@ -43,7 +43,20 @@
         "fila_inicio_datos": { "type": "integer", "minimum": 1 },
         "tiene_cabecera": { "type": "boolean" },
         "parser_plugin": { "$ref": "#/$defs/identificador" },
-        "plugin_params": { "type": "object" }
+        "plugin_params": { "type": "object" },
+        "marca_por_archivo": {
+          "description": "La marca de todos los registros de un archivo, según su nombre, cuando el archivo no la trae por fila (AP-188 a)",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["patron_nombre", "marca"],
+            "properties": {
+              "patron_nombre": { "$ref": "#/$defs/texto" },
+              "marca": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" }
+            }
+          }
+        }
       },
       "if": { "properties": { "formato": { "enum": ["txt_delimitado", "csv"] } } },
       "then": { "required": ["delimitador"] }
@@ -61,6 +74,10 @@
           "tipo": { "enum": ["string", "decimal", "entero", "fecha", "enum"] },
           "formato_origen": { "$ref": "#/$defs/texto" },
           "obligatorio": { "type": "boolean" },
+          "dato_personal": {
+            "description": "La columna trae datos personales: no se guarda en el registro original (AP-188, decisión 3)",
+            "type": "boolean"
+          },
           "transformaciones": {
             "type": "array",
             "items": {
@@ -114,6 +131,19 @@
       "required": ["llaves"],
       "properties": {
         "llaves": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" } }
+      }
+    },
+    "cuadre_por_bloque": {
+      "description": "Bloques de cabecera, detalle y total: el total tiene que ser la suma del detalle, o se rechaza el archivo (AP-188 b)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["campo_tipo", "tipo_inicio", "tipo_detalle", "tipo_total", "importes"],
+      "properties": {
+        "campo_tipo": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "tipo_inicio": { "$ref": "#/$defs/texto" },
+        "tipo_detalle": { "$ref": "#/$defs/texto" },
+        "tipo_total": { "$ref": "#/$defs/texto" },
+        "importes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" } }
       }
     },
     "validaciones": {

@@ -28,6 +28,12 @@
       <groupId>com.networknt</groupId>
       <artifactId>json-schema-validator</artifactId>
     </dependency>
+    <!-- Lectura de los Excel 97-2003 de los liquidadores con el parser declarativo (AP-186, AP-188; MODULE_RESPONSIBILITIES).
+         Java puro: el núcleo recibe el contenido como flujo, no accede a archivos -->
+    <dependency>
+      <groupId>org.apache.poi</groupId>
+      <artifactId>poi</artifactId>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>

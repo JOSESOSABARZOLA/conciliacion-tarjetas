@@ -57,6 +57,7 @@ import org.springframework.test.context.DynamicPropertySource;
             ConfiguracionDePrueba.PACKS_RUTA,
             ConfiguracionDePrueba.PACKS_COMMIT,
             ConfiguracionDePrueba.ENTRADA_TAMANO,
+            ConfiguracionDePrueba.ENTRADA_FILAS,
             ConfiguracionDePrueba.ENTRADA_MIEMBROS,
             ConfiguracionDePrueba.ENTRADA_DESCOMPRIMIDO,
             ConfiguracionDePrueba.ENTRADA_RELACION
@@ -148,8 +149,8 @@ class IngestaServiceTest {
     @Test
     @DisplayName("CP-003-01-1 Un archivo cargado a mano se valida igual que uno automático, con el mismo pack")
     void cargaManualComoAutomatica() {
-        long automatico = recibido(liquidacion("LIQUIDADOS_A.XLS", ArchivosSinteticos.excel()));
-        long manual = recibido(manual("LIQUIDADOS_A.XLS", ArchivosSinteticos.excel(), TipoInsumo.LIQUIDACION));
+        long automatico = recibido(liquidacion("LIQUIDADOS_A.XLS", ArchivosSinteticos.liquidacion()));
+        long manual = recibido(manual("LIQUIDADOS_A.XLS", ArchivosSinteticos.liquidacion(), TipoInsumo.LIQUIDACION));
 
         assertThat(ingesta.validar(automatico)).isEqualTo(EstadoArchivo.VALIDADO);
         assertThat(ingesta.validar(manual)).isEqualTo(EstadoArchivo.VALIDADO);
@@ -241,7 +242,7 @@ class IngestaServiceTest {
     void zipConExcelYTexto() {
         Map<String, byte[]> miembros = new LinkedHashMap<>();
         for (String grupo : List.of("A", "B", "C")) {
-            miembros.put("LIQUIDADOS_" + grupo + ".XLS", ArchivosSinteticos.excel());
+            miembros.put("LIQUIDADOS_" + grupo + ".XLS", ArchivosSinteticos.liquidacion());
             miembros.put("LIQUIDADOS_" + grupo + ".TXT", ArchivosSinteticos.azar(512));
         }
         long zip = recibido(liquidacion("entrega.zip", ArchivosSinteticos.zip(miembros)));
@@ -267,12 +268,12 @@ class IngestaServiceTest {
     @Test
     @DisplayName("CP-002-03-2 Un Excel del ZIP que ya se había recibido no se registra otra vez")
     void zipConUnExcelRepetido() {
-        byte[] yaRecibido = ArchivosSinteticos.excel();
+        byte[] yaRecibido = ArchivosSinteticos.liquidacion();
         long original = recibido(liquidacion("LIQUIDADOS_A.XLS", yaRecibido));
         long zip = recibido(liquidacion(
                 "entrega.zip",
                 ArchivosSinteticos.zip(
-                        Map.of("LIQUIDADOS_A.XLS", yaRecibido, "LIQUIDADOS_B.XLS", ArchivosSinteticos.excel()))));
+                        Map.of("LIQUIDADOS_A.XLS", yaRecibido, "LIQUIDADOS_B.XLS", ArchivosSinteticos.liquidacion()))));
 
         assertThat(ingesta.validar(zip)).isEqualTo(EstadoArchivo.VALIDADO);
 
@@ -349,8 +350,8 @@ class IngestaServiceTest {
     @Test
     @DisplayName("EST-01 Un archivo ya validado no se vuelve a validar")
     void validarDosVeces() {
-        long id = recibido(liquidacion("LIQUIDADOS_A.XLS", ArchivosSinteticos.excel()));
-        ingesta.validar(id);
+        long id = recibido(liquidacion("LIQUIDADOS_A.XLS", ArchivosSinteticos.liquidacion()));
+        assertThat(ingesta.validar(id)).isEqualTo(EstadoArchivo.VALIDADO);
 
         assertThatThrownBy(() -> ingesta.validar(id)).isInstanceOf(TransicionInvalida.class);
     }
@@ -381,6 +382,75 @@ class IngestaServiceTest {
                         String.class,
                         zip))
                 .containsExactly("VALIDADO", "VALIDADO", "VALIDADO");
+    }
+
+    @Test
+    @DisplayName(
+            "AP-188 Al validar una liquidación se le asegura el corte de miércoles a martes de su vale más reciente")
+    void corteAlValidar() {
+        long uno = recibido(liquidacion("LIQUIDADOS_A.XLS", ArchivosSinteticos.liquidacion()));
+        long otro = recibido(liquidacion("LIQUIDADOS_B.XLS", ArchivosSinteticos.liquidacion()));
+
+        assertThat(ingesta.validar(uno)).isEqualTo(EstadoArchivo.VALIDADO);
+        assertThat(ingesta.validar(otro)).isEqualTo(EstadoArchivo.VALIDADO);
+
+        Map<String, Object> corte = jdbc.queryForMap(
+                "SELECT c.id, c.fecha_desde::text AS desde, c.fecha_hasta::text AS hasta, c.estado FROM cortes c"
+                        + " JOIN archivos_ingestados a ON a.id = ? AND (a.metadatos->>'corte_id')::bigint = c.id",
+                uno);
+        assertThat(corte.get("desde")).isEqualTo("2026-11-18");
+        assertThat(corte.get("hasta")).isEqualTo(ArchivosSinteticos.CORTE.toString());
+        assertThat(corte.get("estado")).isEqualTo("ABIERTO");
+        assertThat(jdbc.queryForObject(
+                        "SELECT (metadatos->>'corte_id')::bigint FROM archivos_ingestados WHERE id = ?",
+                        Long.class,
+                        otro))
+                .as("la misma semana, el mismo corte")
+                .isEqualTo(corte.get("id"));
+        assertThat(jdbc.queryForObject(
+                        "SELECT (metadatos->'registros'->>'leidos')::int FROM archivos_ingestados WHERE id = ?",
+                        Integer.class,
+                        uno))
+                .isPositive();
+    }
+
+    @Test
+    @DisplayName(
+            "CP-015-03-3 Un archivo con la firma de Excel que no se puede leer con su layout se rechaza con el motivo")
+    void excelQueNoSeLee() {
+        long id = recibido(liquidacion("LIQUIDADOS_A.XLS", ArchivosSinteticos.excel()));
+
+        assertThat(ingesta.validar(id)).isEqualTo(EstadoArchivo.RECHAZADO);
+        assertThat(fila(id).get("error_detalle").toString()).contains("No es un Excel 97-2003 que se pueda leer");
+    }
+
+    @Test
+    @DisplayName("CP-016-03-2 En la entrega descuadrada se rechazan los Excel con un bloque descuadrado, con el motivo")
+    void entregaDescuadrada(@TempDir Path salida) throws IOException {
+        GeneradorDeSinteticos.Resultado sinteticos = GeneradorDeSinteticos.generar(
+                Path.of(ConfiguracionDePrueba.RUTA_PACKS),
+                salida,
+                ArchivosSinteticos.CORTE,
+                ArchivosSinteticos.nuevaSemilla());
+        long zip = recibido(liquidacion("entrega.zip", Files.readAllBytes(sinteticos.variante())));
+
+        assertThat(ingesta.validar(zip)).isEqualTo(EstadoArchivo.VALIDADO);
+
+        Map<String, String> estados = new LinkedHashMap<>();
+        Map<String, String> motivos = new LinkedHashMap<>();
+        jdbc.query(
+                "SELECT nombre_original, estado, coalesce(error_detalle, '') AS motivo FROM archivos_ingestados"
+                        + " WHERE archivo_padre_id = ?",
+                fila -> {
+                    estados.put(fila.getString("nombre_original"), fila.getString("estado"));
+                    motivos.put(fila.getString("nombre_original"), fila.getString("motivo"));
+                },
+                zip);
+        assertThat(estados)
+                .containsEntry("LIQUIDADOS_DI.XLS", "RECHAZADO")
+                .containsEntry("LIQUIDADOS_ID.XLS", "VALIDADO")
+                .containsEntry("LIQUIDADOS_IDMC.XLS", "RECHAZADO");
+        assertThat(motivos.get("LIQUIDADOS_DI.XLS")).contains("no cuadra").contains("valor_total");
     }
 
     private long recibido(EntradaArchivo entrada) {

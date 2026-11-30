@@ -11,6 +11,7 @@ import org.springframework.validation.annotation.Validated;
  * medirlos (AP-188, decisión 5; TSK-020): sin ellos la aplicación no arranca.
  *
  * @param tamano tamaño máximo de un archivo, en bytes
+ * @param filas número máximo de filas de una hoja de Excel, cabecera incluida (DEC-014; SEC-052)
  * @param zip límites de un ZIP
  */
 @Validated
@@ -18,6 +19,9 @@ import org.springframework.validation.annotation.Validated;
 public record PropiedadesEntrada(
         @NotNull(message = "es obligatorio; se da con CONCILIACION_ENTRADA_TAMANO") @Positive
         Long tamano,
+
+        @NotNull(message = "es obligatorio; se da con CONCILIACION_ENTRADA_FILAS") @Positive
+        Integer filas,
 
         @NotNull(message = "son obligatorios; se dan con CONCILIACION_ENTRADA_ZIP_*") @Valid
         Zip zip) {

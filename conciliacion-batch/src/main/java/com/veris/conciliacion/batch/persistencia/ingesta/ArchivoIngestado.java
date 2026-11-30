@@ -7,6 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import org.hibernate.annotations.ColumnTransformer;
 
@@ -55,6 +56,12 @@ public class ArchivoIngestado {
 
     @Column(name = "error_detalle")
     private String errorDetalle;
+
+    @Column(name = "total_registros")
+    private Integer totalRegistros;
+
+    @Column(name = "total_monto", precision = 14, scale = 2)
+    private BigDecimal totalMonto;
 
     @ColumnTransformer(write = "?::jsonb")
     @Column(columnDefinition = "jsonb")
@@ -111,6 +118,15 @@ public class ArchivoIngestado {
     }
 
     /** Lo que se sabe de su contenido, en JSON, como los archivos que trae un ZIP. */
+    /**
+     * Lo que dejó la normalización: los vouchers útiles tras las exclusiones, base de la ecuación de control, y su
+     * importe total.
+     */
+    public void anotarNormalizacion(int totalRegistros, BigDecimal totalMonto) {
+        this.totalRegistros = totalRegistros;
+        this.totalMonto = totalMonto;
+    }
+
     public void anotarMetadatos(String metadatos) {
         this.metadatos = metadatos;
     }
@@ -165,6 +181,14 @@ public class ArchivoIngestado {
 
     public String getErrorDetalle() {
         return errorDetalle;
+    }
+
+    public Integer getTotalRegistros() {
+        return totalRegistros;
+    }
+
+    public BigDecimal getTotalMonto() {
+        return totalMonto;
     }
 
     public String getMetadatos() {

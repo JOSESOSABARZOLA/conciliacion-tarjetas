@@ -1,0 +1,504 @@
+package com.veris.conciliacion.core.parsing;
+
+import com.veris.conciliacion.core.canonical.CamposCanonicos;
+import com.veris.conciliacion.core.canonical.Money;
+import com.veris.conciliacion.core.expresiones.Contexto;
+import com.veris.conciliacion.core.expresiones.EvaluacionFallida;
+import com.veris.conciliacion.core.expresiones.Expresion;
+import com.veris.conciliacion.core.expresiones.ExpresionNoValida;
+import com.veris.conciliacion.core.expresiones.TipoValor;
+import com.veris.conciliacion.core.expresiones.Valor;
+import com.veris.conciliacion.core.pack.LayoutDelPack;
+import com.veris.conciliacion.core.pack.LayoutDelPack.CampoDelLayout;
+import com.veris.conciliacion.core.pack.LayoutDelPack.CuadrePorBloque;
+import com.veris.conciliacion.core.pack.LayoutDelPack.FiltroDeExclusion;
+import com.veris.conciliacion.core.pack.LayoutDelPack.Transformacion;
+import com.veris.conciliacion.core.parsing.ResultadoNormalizacion.Anotacion;
+import com.veris.conciliacion.core.parsing.ResultadoNormalizacion.LiquidacionNormalizada;
+import com.veris.conciliacion.core.parsing.ResultadoNormalizacion.VoucherNormalizado;
+import com.veris.conciliacion.core.puertos.EvaluadorExpresiones;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.ResolverStyle;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.Function;
+import java.util.regex.Pattern;
+
+/**
+ * El parser declarativo (DOC-013 §3.1.3): aplica un layout a una hoja ya leída y da sus vouchers en campos canónicos,
+ * con el registro original y el valor original de lo transformado (HU-015 a HU-017). No conoce bancos: todo lo que
+ * hace sale del layout y de los campos canónicos del pack común.
+ *
+ * <p>Por cada fila, en este orden: sigue los bloques del cuadre, aplica los filtros de exclusión, aparta los tipos de
+ * registro desconocidos y transforma el detalle. Un valor que no se puede transformar deja la fila observada, con su
+ * motivo y sin su contenido.
+ */
+public final class Normalizer {
+
+    /** Lo que se normaliza. */
+    public record Entrada(
+            LayoutDelPack layout,
+            CamposCanonicos campos,
+            List<String> llavesDeCruce,
+            Map<String, Valor> parametros,
+            String nombreArchivo,
+            HojaLeida hoja) {}
+
+    static final String CAMPO_MARCA = "marca";
+    static final String CAMPO_LIQUIDACION = "numero_liquidacion";
+    static final String CAMPO_BRUTO = "valor_total";
+    static final String CAMPO_COMISION = "comision";
+    static final String CAMPO_IVA = "iva";
+    static final String CAMPO_RENTA = "retencion_renta";
+    static final String CAMPO_NETO = "valor_pago";
+
+    private static final String TIPO_DECIMAL = "decimal";
+    private static final String TIPO_FECHA = "fecha";
+    private static final Pattern SOLO_DIGITOS = Pattern.compile("[0-9]+");
+    private static final Pattern CEROS_A_LA_IZQUIERDA = Pattern.compile("^0+(?=[0-9])");
+
+    private final EvaluadorExpresiones evaluador;
+
+    public Normalizer(EvaluadorExpresiones evaluador) {
+        this.evaluador = evaluador;
+    }
+
+    /**
+     * @throws LecturaNoValida si la estructura del archivo no es la del layout, o una expresión del layout no compila
+     */
+    public ResultadoNormalizacion normalizar(Entrada entrada) {
+        LayoutDelPack layout = entrada.layout();
+        Map<String, Integer> posiciones = posiciones(layout, entrada.hoja());
+        Map<String, TipoValor> tipos = tipos(entrada.campos());
+        List<Map.Entry<FiltroDeExclusion, Expresion>> filtros = new ArrayList<>();
+        for (FiltroDeExclusion filtro : layout.filtros()) {
+            filtros.add(Map.entry(filtro, compilar(filtro.condicion(), tipos)));
+        }
+        Map<String, Expresion> derivados = new LinkedHashMap<>();
+        layout.derivados()
+                .forEach(derivado -> derivados.put(derivado.destino(), compilar(derivado.expresion(), tipos)));
+        Optional<String> marcaDelArchivo = layout.archivo().marcaDe(entrada.nombreArchivo());
+
+        Acumulado acumulado = new Acumulado(layout.cuadre());
+        for (HojaLeida.Fila fila : entrada.hoja().filas()) {
+            Map<String, String> textos = textosPorDestino(layout, posiciones, fila);
+            acumulado.seguirBloques(fila.linea(), textos);
+            Optional<FiltroDeExclusion> filtro;
+            try {
+                filtro = excluye(filtros, textos, entrada);
+            } catch (EvaluacionFallida e) {
+                acumulado.observar(new Anotacion(fila.linea(), "Un filtro no se pudo evaluar: " + e.getMessage()));
+                continue;
+            }
+            if (filtro.isPresent()) {
+                acumulado.excluir(filtro.get().id());
+            } else if (!acumulado.esDetalle(textos)) {
+                acumulado.apartar(new Anotacion(
+                        fila.linea(),
+                        "Tipo de registro '" + acumulado.tipoDe(textos) + "' desconocido: se aparta (CA-016-04)"));
+            } else {
+                detalle(fila, textos, entrada, derivados, marcaDelArchivo, posiciones, acumulado);
+            }
+        }
+        acumulado.cerrar();
+        return acumulado.resultado(entrada.hoja().filas().size());
+    }
+
+    private void detalle(
+            HojaLeida.Fila fila,
+            Map<String, String> textos,
+            Entrada entrada,
+            Map<String, Expresion> derivados,
+            Optional<String> marcaDelArchivo,
+            Map<String, Integer> posiciones,
+            Acumulado acumulado) {
+        Map<String, Valor> campos = new LinkedHashMap<>();
+        Map<String, String> originales = new TreeMap<>();
+        List<String> motivos = new ArrayList<>();
+        for (CampoDelLayout campo : entrada.layout().campos()) {
+            if (CamposCanonicos.IGNORAR.equals(campo.destino()) || !posiciones.containsKey(campo.origen())) {
+                continue;
+            }
+            String texto = textos.get(campo.destino());
+            try {
+                Valor valor = convertir(campo, texto, entrada.llavesDeCruce(), originales);
+                if (valor == Valor.Nulo.VALOR && campo.obligatorio()) {
+                    motivos.add(campo.destino() + " es obligatorio y viene vacío");
+                }
+                campos.put(campo.destino(), valor);
+            } catch (IllegalArgumentException | DateTimeException e) {
+                motivos.add(campo.destino() + ": " + e.getMessage());
+            }
+        }
+        if (!campos.containsKey(CAMPO_MARCA) || campos.get(CAMPO_MARCA) == Valor.Nulo.VALOR) {
+            campos.put(CAMPO_MARCA, marcaDelArchivo.map(Valor::texto).orElse(Valor.Nulo.VALOR));
+        }
+        for (Map.Entry<String, Expresion> derivado : derivados.entrySet()) {
+            try {
+                campos.put(derivado.getKey(), derivado.getValue().evaluar(contexto(campos::get, entrada)));
+            } catch (EvaluacionFallida e) {
+                motivos.add(derivado.getKey() + ": " + e.getMessage());
+            }
+        }
+        acumulado.sumarAlBloque(campos);
+        if (!motivos.isEmpty()) {
+            acumulado.observar(new Anotacion(fila.linea(), String.join("; ", motivos)));
+            return;
+        }
+        Map<String, String> raw = raw(entrada.layout(), entrada.hoja(), fila);
+        acumulado.agregar(new VoucherNormalizado(fila.linea(), campos, raw, originales, huella(raw)));
+    }
+
+    /** El valor canónico de un campo; anota el original si una transformación lo cambió. */
+    private static Valor convertir(
+            CampoDelLayout campo, String texto, List<String> llaves, Map<String, String> originales) {
+        String limpio = texto == null ? "" : texto.strip();
+        for (Transformacion transformacion : campo.transformaciones()) {
+            limpio = transformar(transformacion, limpio);
+        }
+        if (limpio.isEmpty()) {
+            return Valor.Nulo.VALOR;
+        }
+        return switch (campo.tipo()) {
+            case TIPO_DECIMAL -> Valor.numero(importe(limpio).valor());
+            case TIPO_FECHA -> Valor.fecha(fecha(limpio, campo));
+            default -> {
+                String valor = llaves.contains(campo.destino())
+                                && SOLO_DIGITOS.matcher(limpio).matches()
+                        ? CEROS_A_LA_IZQUIERDA.matcher(limpio).replaceFirst("")
+                        : limpio;
+                if (!valor.equals(texto)) {
+                    originales.put(campo.destino(), texto);
+                }
+                yield Valor.texto(valor);
+            }
+        };
+    }
+
+    private static String transformar(Transformacion transformacion, String texto) {
+        return switch (transformacion.tipo()) {
+            case "trim" -> texto.strip();
+            // La fecha llega como número AAAAMMDD; la conversión la hace el tipo fecha con ese formato
+            case "numero_a_fecha" -> texto;
+            default ->
+                throw new LecturaNoValida(
+                        "La transformación '" + transformacion.tipo() + "' del layout todavía no está implementada");
+        };
+    }
+
+    private static Money importe(String texto) {
+        try {
+            return Money.de(texto);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("'" + texto + "' no es un importe con 2 decimales como máximo");
+        }
+    }
+
+    private static LocalDate fecha(String texto, CampoDelLayout campo) {
+        String formato = campo.transformaciones().stream()
+                .filter(transformacion -> "numero_a_fecha".equals(transformacion.tipo()))
+                .map(transformacion -> transformacion.parametros().get("formato"))
+                .findFirst()
+                .or(campo::formatoOrigen)
+                .orElse("AAAA-MM-DD");
+        DateTimeFormatter formateador = DateTimeFormatter.ofPattern(
+                        formato.replace("AAAA", "uuuu").replace("DD", "dd"))
+                .withResolverStyle(ResolverStyle.STRICT);
+        try {
+            return LocalDate.parse(texto, formateador);
+        } catch (DateTimeException e) {
+            throw new IllegalArgumentException("'" + texto + "' no es una fecha " + formato);
+        }
+    }
+
+    /**
+     * El primer filtro que cumple la fila. Cada campo llega con su tipo; uno que no se puede convertir llega vacío.
+     *
+     * @throws EvaluacionFallida si un filtro no se puede evaluar en esta fila
+     */
+    private Optional<FiltroDeExclusion> excluye(
+            List<Map.Entry<FiltroDeExclusion, Expresion>> filtros, Map<String, String> textos, Entrada entrada) {
+        Map<String, CampoDelLayout> porDestino = new HashMap<>();
+        entrada.layout().campos().forEach(campo -> porDestino.putIfAbsent(campo.destino(), campo));
+        Contexto contexto = contexto(nombre -> paraFiltro(porDestino.get(nombre), textos.get(nombre)), entrada);
+        for (Map.Entry<FiltroDeExclusion, Expresion> filtro : filtros) {
+            if (filtro.getValue().cumple(contexto)) {
+                return Optional.of(filtro.getKey());
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static Valor paraFiltro(CampoDelLayout campo, String texto) {
+        if (campo == null || texto == null) {
+            return Valor.Nulo.VALOR;
+        }
+        try {
+            return convertir(campo, texto, List.of(), new HashMap<>());
+        } catch (IllegalArgumentException | DateTimeException e) {
+            return Valor.Nulo.VALOR;
+        }
+    }
+
+    private static Contexto contexto(Function<String, Valor> campos, Entrada entrada) {
+        return new Contexto() {
+            @Override
+            public Valor campo(String nombre) {
+                Valor valor = campos.apply(nombre);
+                return valor == null ? Valor.Nulo.VALOR : valor;
+            }
+
+            @Override
+            public Valor parametro(String clave) {
+                Valor valor = entrada.parametros().get(clave);
+                if (valor == null) {
+                    throw new EvaluacionFallida("No existe el parámetro '" + clave + "'");
+                }
+                return valor;
+            }
+
+            @Override
+            public boolean esDiaHabil(LocalDate fecha) {
+                throw new EvaluacionFallida("La normalización no usa el calendario hábil");
+            }
+        };
+    }
+
+    private Expresion compilar(String texto, Map<String, TipoValor> tipos) {
+        try {
+            return evaluador.compilar(texto, tipos);
+        } catch (ExpresionNoValida e) {
+            throw new LecturaNoValida("Una expresión del layout no compila: " + e.getMessage());
+        }
+    }
+
+    private static Map<String, TipoValor> tipos(CamposCanonicos campos) {
+        Map<String, TipoValor> tipos = new HashMap<>();
+        campos.tipos().forEach((nombre, tipo) -> tipos.put(nombre, TipoValor.deCampoCanonico(tipo)));
+        return tipos;
+    }
+
+    /**
+     * La posición de cada columna del layout. Con cabecera, el archivo tiene que traer exactamente las columnas del
+     * layout, sin que importe el orden (CA-015-03).
+     */
+    private static Map<String, Integer> posiciones(LayoutDelPack layout, HojaLeida hoja) {
+        Map<String, Integer> posiciones = new HashMap<>();
+        List<String> esperadas = layout.campos().stream()
+                .filter(CampoDelLayout::origenConocido)
+                .map(CampoDelLayout::origen)
+                .toList();
+        if (!layout.archivo().tieneCabecera()) {
+            for (String origen : esperadas) {
+                posiciones.put(origen, Integer.parseInt(origen) - 1);
+            }
+            return posiciones;
+        }
+        List<String> cabecera = hoja.cabecera().stream().map(String::strip).toList();
+        Set<String> faltan = new LinkedHashSet<>(esperadas);
+        cabecera.forEach(faltan::remove);
+        Set<String> sobran = new LinkedHashSet<>(cabecera);
+        sobran.removeIf(nombre -> nombre.isEmpty() || esperadas.contains(nombre));
+        if (!faltan.isEmpty() || !sobran.isEmpty()) {
+            throw new LecturaNoValida("La cabecera no es la del layout " + layout.id() + ": faltan " + faltan
+                    + " y sobran " + sobran + " (CA-015-03)");
+        }
+        for (String origen : esperadas) {
+            posiciones.put(origen, cabecera.indexOf(origen));
+        }
+        return posiciones;
+    }
+
+    private static Map<String, String> textosPorDestino(
+            LayoutDelPack layout, Map<String, Integer> posiciones, HojaLeida.Fila fila) {
+        Map<String, String> textos = new HashMap<>();
+        for (CampoDelLayout campo : layout.campos()) {
+            Integer posicion = posiciones.get(campo.origen());
+            if (posicion != null && !CamposCanonicos.IGNORAR.equals(campo.destino())) {
+                textos.put(campo.destino(), fila.celda(posicion));
+            }
+        }
+        return textos;
+    }
+
+    /** El registro original por nombre de columna, sin las columnas con datos personales (AP-188, decisión 3). */
+    private static Map<String, String> raw(LayoutDelPack layout, HojaLeida hoja, HojaLeida.Fila fila) {
+        Set<String> personales = new LinkedHashSet<>();
+        layout.campos().stream().filter(CampoDelLayout::datoPersonal).forEach(campo -> personales.add(campo.origen()));
+        Map<String, String> raw = new TreeMap<>();
+        for (int i = 0; i < Math.max(hoja.cabecera().size(), fila.celdas().size()); i++) {
+            String nombre = i < hoja.cabecera().size() ? hoja.cabecera().get(i).strip() : Integer.toString(i + 1);
+            if (!personales.contains(nombre)) {
+                raw.put(nombre, fila.celda(i));
+            }
+        }
+        return raw;
+    }
+
+    /** SHA-256 del registro original en orden de columna; sin datos personales, así que no los revela. */
+    private static String huella(Map<String, String> raw) {
+        StringBuilder texto = new StringBuilder();
+        raw.forEach((nombre, valor) ->
+                texto.append(nombre).append('=').append(valor).append('\u001f'));
+        try {
+            return HexFormat.of()
+                    .formatHex(MessageDigest.getInstance("SHA-256")
+                            .digest(texto.toString().getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("La JVM no tiene SHA-256", e);
+        }
+    }
+
+    /** Lo que se va juntando al recorrer las filas: vouchers, exclusiones, anotaciones y el estado del bloque. */
+    private static final class Acumulado {
+
+        private final Optional<CuadrePorBloque> cuadre;
+        private final List<VoucherNormalizado> vouchers = new ArrayList<>();
+        private final Map<String, Integer> excluidos = new TreeMap<>();
+        private final List<Anotacion> apartados = new ArrayList<>();
+        private final List<Anotacion> observadas = new ArrayList<>();
+        private final List<String> descuadres = new ArrayList<>();
+        private Map<String, Money> sumasDelBloque;
+        private int lineaDelBloque;
+
+        Acumulado(Optional<CuadrePorBloque> cuadre) {
+            this.cuadre = cuadre;
+        }
+
+        String tipoDe(Map<String, String> textos) {
+            return cuadre.map(c -> textos.getOrDefault(c.campoTipo(), "").strip())
+                    .orElse("");
+        }
+
+        boolean esDetalle(Map<String, String> textos) {
+            return cuadre.map(c -> c.tipoDetalle().equals(tipoDe(textos))).orElse(true);
+        }
+
+        /** Abre un bloque en su registro de inicio y lo comprueba en su registro de total. */
+        void seguirBloques(int linea, Map<String, String> textos) {
+            if (cuadre.isEmpty()) {
+                return;
+            }
+            String tipo = tipoDe(textos);
+            if (tipo.equals(cuadre.get().tipoInicio())) {
+                if (sumasDelBloque != null) {
+                    descuadres.add("El bloque de la línea " + lineaDelBloque + " no tiene registro de total");
+                }
+                sumasDelBloque = new LinkedHashMap<>();
+                cuadre.get().importes().forEach(importe -> sumasDelBloque.put(importe, Money.CERO));
+                lineaDelBloque = linea;
+            } else if (tipo.equals(cuadre.get().tipoTotal())) {
+                comprobarTotal(linea, textos);
+            }
+        }
+
+        private void comprobarTotal(int linea, Map<String, String> textos) {
+            if (sumasDelBloque == null) {
+                descuadres.add("El total de la línea " + linea + " no tiene registro de inicio");
+                return;
+            }
+            for (Map.Entry<String, Money> suma : sumasDelBloque.entrySet()) {
+                String declarado = textos.getOrDefault(suma.getKey(), "").strip();
+                try {
+                    Money total = Money.de(declarado);
+                    if (total.compareTo(suma.getValue()) != 0) {
+                        descuadres.add("Bloque de la línea " + lineaDelBloque + ": " + suma.getKey() + " del total es "
+                                + total + " y el detalle suma " + suma.getValue());
+                    }
+                } catch (IllegalArgumentException e) {
+                    descuadres.add("Bloque de la línea " + lineaDelBloque + ": el total de " + suma.getKey()
+                            + " no es un importe");
+                }
+            }
+            sumasDelBloque = null;
+        }
+
+        void sumarAlBloque(Map<String, Valor> campos) {
+            if (sumasDelBloque == null) {
+                if (cuadre.isPresent()) {
+                    descuadres.add("Hay registros de detalle fuera de un bloque");
+                }
+                return;
+            }
+            for (Map.Entry<String, Money> suma : sumasDelBloque.entrySet()) {
+                if (campos.get(suma.getKey()) instanceof Valor.Numero numero) {
+                    suma.setValue(suma.getValue().mas(Money.exacto(numero.valor())));
+                }
+            }
+        }
+
+        void cerrar() {
+            if (sumasDelBloque != null) {
+                descuadres.add("El bloque de la línea " + lineaDelBloque + " no tiene registro de total");
+            }
+        }
+
+        void excluir(String filtro) {
+            excluidos.merge(filtro, 1, Integer::sum);
+        }
+
+        void apartar(Anotacion anotacion) {
+            apartados.add(anotacion);
+        }
+
+        void observar(Anotacion anotacion) {
+            observadas.add(anotacion);
+        }
+
+        void agregar(VoucherNormalizado voucher) {
+            vouchers.add(voucher);
+        }
+
+        ResultadoNormalizacion resultado(int leidos) {
+            return new ResultadoNormalizacion(
+                    leidos,
+                    vouchers,
+                    liquidaciones(),
+                    excluidos,
+                    apartados,
+                    observadas,
+                    List.copyOf(new LinkedHashSet<>(descuadres)));
+        }
+
+        private List<LiquidacionNormalizada> liquidaciones() {
+            Map<List<String>, List<VoucherNormalizado>> grupos = new LinkedHashMap<>();
+            for (VoucherNormalizado voucher : vouchers) {
+                List<String> clave = List.of(
+                        voucher.texto(CAMPO_LIQUIDACION).orElse(""),
+                        voucher.texto(CAMPO_MARCA).orElse(""));
+                grupos.computeIfAbsent(clave, c -> new ArrayList<>()).add(voucher);
+            }
+            List<LiquidacionNormalizada> liquidaciones = new ArrayList<>();
+            grupos.forEach((clave, delGrupo) -> liquidaciones.add(new LiquidacionNormalizada(
+                    clave.get(0),
+                    clave.get(1).isEmpty() ? Optional.empty() : Optional.of(clave.get(1)),
+                    delGrupo.size(),
+                    suma(delGrupo, CAMPO_BRUTO),
+                    suma(delGrupo, CAMPO_COMISION),
+                    suma(delGrupo, CAMPO_IVA),
+                    suma(delGrupo, CAMPO_RENTA),
+                    suma(delGrupo, CAMPO_NETO))));
+            return liquidaciones;
+        }
+
+        private static Money suma(List<VoucherNormalizado> vouchers, String campo) {
+            return vouchers.stream()
+                    .map(voucher -> voucher.importe(campo))
+                    .flatMap(Optional::stream)
+                    .reduce(Money.CERO, Money::mas);
+        }
+    }
+}

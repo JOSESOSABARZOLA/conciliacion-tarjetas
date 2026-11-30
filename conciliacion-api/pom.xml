@@ -71,12 +71,6 @@
       <artifactId>testcontainers-postgresql</artifactId>
       <scope>test</scope>
     </dependency>
-    <!-- El generador de datos sintéticos escribe los Excel (TSK-040, AP-188). Pasa al núcleo con el lector (rama 5) -->
-    <dependency>
-      <groupId>org.apache.poi</groupId>
-      <artifactId>poi</artifactId>
-      <scope>test</scope>
-    </dependency>
   </dependencies>
 
   <build>

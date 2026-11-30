@@ -36,6 +36,7 @@ import org.springframework.test.context.DynamicPropertySource;
             ConfiguracionDePrueba.PACKS_RUTA,
             ConfiguracionDePrueba.PACKS_COMMIT,
             ConfiguracionDePrueba.ENTRADA_TAMANO,
+            ConfiguracionDePrueba.ENTRADA_FILAS,
             ConfiguracionDePrueba.ENTRADA_MIEMBROS,
             ConfiguracionDePrueba.ENTRADA_DESCOMPRIMIDO,
             ConfiguracionDePrueba.ENTRADA_RELACION
@@ -82,7 +83,10 @@ class DespliegueDePacksTest {
         assertThat(fila(diners, "ambito")).isEqualTo("LIQUIDADOR");
         assertThat(fila(diners, "banco_id"))
                 .isEqualTo(jdbc.queryForObject("SELECT id::text FROM bancos WHERE codigo = 'diners'", String.class));
-        assertThat(fila(diners, "pack_version")).isEqualTo("0.9.0");
+        // La versión de config/banks/diners/bank.yaml: sube con cada cambio del pack
+        assertThat(fila(diners, "pack_version"))
+                .isEqualTo(diners.pack().ref().packVersion())
+                .matches("\\d+\\.\\d+\\.\\d+");
         assertThat(fila(diners, "git_commit")).isEqualTo(COMMIT);
         assertThat(fila(diners, "pack_hash")).isEqualTo(diners.pack().ref().packHash());
         assertThat(jdbc.queryForObject(

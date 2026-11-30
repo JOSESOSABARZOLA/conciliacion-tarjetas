@@ -1,0 +1,327 @@
+package com.veris.conciliacion.core.parsing;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.veris.conciliacion.core.canonical.Money;
+import com.veris.conciliacion.core.expresiones.EvaluadorPropio;
+import com.veris.conciliacion.core.pack.LayoutDelPack;
+import com.veris.conciliacion.core.pack.LayoutDelPack.CuadrePorBloque;
+import com.veris.conciliacion.core.parsing.ResultadoNormalizacion.LiquidacionNormalizada;
+import com.veris.conciliacion.core.parsing.ResultadoNormalizacion.VoucherNormalizado;
+import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * El parser declarativo con el layout real del pack de liquidación en Excel (HU-015 a HU-017). Los Excel los escribe
+ * la prueba, con valores inventados; pendiente de validar con real.
+ */
+@DisplayName("Normalización con el layout del pack (HU-015, HU-016, HU-017)")
+class NormalizerTest {
+
+    private static final int FILAS_MAXIMAS = 65_536;
+    private static final String LIQUIDACION = "12345678";
+    private static final String OTRA_LIQUIDACION = "87654321";
+    private static final int FECHA = 20261124;
+
+    private final LayoutDelPack layout = ExcelDePrueba.layoutDeLiquidacion();
+    private final CuadrePorBloque cuadre = layout.cuadre().orElseThrow();
+    private final Normalizer normalizer = new Normalizer(new EvaluadorPropio());
+
+    @Test
+    @DisplayName("CP-015-01-1 Un Excel del liquidador queda en campos canónicos, sin edición manual")
+    void camposCanonicos() {
+        ResultadoNormalizacion resultado =
+                normalizar(bloque(LIQUIDACION, vale("4521", "10.10"), vale("4522", "20.20")));
+
+        assertThat(resultado.cuadra()).isTrue();
+        assertThat(resultado.vouchers()).hasSize(2);
+        VoucherNormalizado primero = resultado.vouchers().getFirst();
+        assertThat(primero.texto("voucher")).contains("4521");
+        assertThat(primero.texto("lote")).contains("777");
+        assertThat(primero.texto("autorizacion")).contains("4521");
+        assertThat(primero.texto("numero_liquidacion")).contains(LIQUIDACION);
+        assertThat(primero.fecha("fecha_vale")).contains(LocalDate.of(2026, 11, 24));
+        assertThat(primero.importe("valor_total")).contains(Money.de("10.10"));
+        assertThat(primero.texto("numero_liquidacion_corto")).contains("45678");
+        assertThat(primero.hashLinea()).matches("[0-9a-f]{64}");
+    }
+
+    @Test
+    @DisplayName("CP-016-01-1 Ningún registro de cabecera ni de total suma en los vouchers ni en la liquidación")
+    void cabeceraYTotalNoSuman() {
+        ResultadoNormalizacion resultado =
+                normalizar(bloque(LIQUIDACION, vale("4521", "10.10"), vale("4522", "20.20")));
+
+        assertThat(resultado.vouchers()).extracting(VoucherNormalizado::linea).containsExactly(3, 4);
+        assertThat(resultado.total("valor_total")).isEqualTo(Money.de("30.30"));
+        assertThat(resultado.liquidaciones()).singleElement().satisfies(liquidacion -> {
+            assertThat(liquidacion.numeroLiquidacion()).isEqualTo(LIQUIDACION);
+            assertThat(liquidacion.vouchers()).isEqualTo(2);
+            assertThat(liquidacion.totalBruto()).isEqualTo(Money.de("30.30"));
+            // 3 % de 10.10 es 0.303 y de 20.20 es 0.606: redondeados al centavo, 0.30 y 0.61
+            assertThat(liquidacion.totalComision()).isEqualTo(Money.de("0.91"));
+            assertThat(liquidacion.totalNeto()).isEqualTo(Money.de("29.39"));
+        });
+    }
+
+    @Test
+    @DisplayName("CP-016-02-1 Vouchers más excluidos más apartados más observados es el total de registros leídos")
+    void ecuacionDeRegistros() {
+        List<List<Object>> filas = new ArrayList<>(bloque(LIQUIDACION, vale("4521", "10.10"), vale("4522", "20.20")));
+        filas.add(ExcelDePrueba.cabecera(layout));
+        filas.addAll(bloque(OTRA_LIQUIDACION, vale("4600", "5.00")));
+
+        ResultadoNormalizacion resultado = normalizar(filas);
+
+        assertThat(resultado.registrosLeidos()).isEqualTo(filas.size());
+        assertThat(resultado.vouchers().size()
+                        + resultado.totalExcluidos()
+                        + resultado.apartados().size()
+                        + resultado.observadas().size())
+                .isEqualTo(resultado.registrosLeidos());
+        // Dos cabeceras y dos totales de bloque, y la cabecera repetida
+        assertThat(resultado.totalExcluidos()).isEqualTo(5);
+        assertThat(resultado.liquidaciones()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("CP-016-03-1 Si al bloque le falta un voucher, su total no cuadra y se dice cuánto difiere")
+    void faltaUnVoucher() {
+        List<List<Object>> filas = new ArrayList<>(bloque(LIQUIDACION, vale("4521", "10.10"), vale("4522", "20.20")));
+        filas.remove(2);
+
+        ResultadoNormalizacion resultado = normalizar(filas);
+
+        assertThat(resultado.cuadra()).isFalse();
+        assertThat(resultado.descuadres())
+                .anySatisfy(descuadre -> assertThat(descuadre)
+                        .contains("valor_total")
+                        .contains("30.30")
+                        .contains("10.10"));
+    }
+
+    @Test
+    @DisplayName("CP-016-04-1 Un tipo de registro desconocido se aparta y se advierte, sin sumar")
+    void tipoDesconocido() {
+        List<List<Object>> filas = new ArrayList<>(bloque(LIQUIDACION, vale("4521", "10.10")));
+        Map<String, Object> ajuste = new HashMap<>(vale("4999", "99.99"));
+        ajuste.put("tipo_registro", 4);
+        filas.add(2, ExcelDePrueba.fila(layout, ajuste));
+
+        ResultadoNormalizacion resultado = normalizar(filas);
+
+        assertThat(resultado.apartados())
+                .singleElement()
+                .satisfies(apartado ->
+                        assertThat(apartado.motivo()).contains("'4'").contains("CA-016-04"));
+        assertThat(resultado.vouchers()).hasSize(1);
+        assertThat(resultado.cuadra()).isTrue();
+    }
+
+    @Test
+    @DisplayName("CP-017-02-1 Una llave de dígitos pierde los ceros a la izquierda y conserva el valor original")
+    void cerosALaIzquierda() {
+        Map<String, Object> vale = new HashMap<>(vale("4521", "10.10"));
+        vale.put("voucher", "004521");
+
+        ResultadoNormalizacion resultado = normalizar(bloque(LIQUIDACION, vale));
+
+        VoucherNormalizado voucher = resultado.vouchers().getFirst();
+        assertThat(voucher.texto("voucher")).contains("4521");
+        assertThat(voucher.valoresOriginales()).containsEntry("voucher", "004521");
+        assertThat(voucher.raw()).containsValue("004521");
+    }
+
+    @Test
+    @DisplayName(
+            "CP-017-03-1 Un valor que no se puede transformar deja la fila observada con su motivo, sin su contenido")
+    void valorQueNoSeTransforma() {
+        Map<String, Object> fechaMala = new HashMap<>(vale("4521", "10.10"));
+        fechaMala.put("fecha_vale", 20261340);
+        Map<String, Object> tresDecimales = new HashMap<>(vale("4522", "0.00"));
+        tresDecimales.put("valor_total", new BigDecimal("20.205"));
+
+        ResultadoNormalizacion resultado = normalizar(List.of(
+                inicio(LIQUIDACION),
+                ExcelDePrueba.fila(layout, fechaMala),
+                ExcelDePrueba.fila(layout, tresDecimales),
+                total(LIQUIDACION, "30.31", "0.30", "0.00")));
+
+        assertThat(resultado.vouchers()).isEmpty();
+        assertThat(resultado.observadas()).hasSize(2);
+        assertThat(resultado.observadas().get(0).motivo())
+                .contains("fecha_vale")
+                .contains("20261340");
+        assertThat(resultado.observadas().get(1).motivo())
+                .contains("valor_total")
+                .contains("2 decimales");
+    }
+
+    @Test
+    @DisplayName("CP-015-02-7 La marca sale del nombre del archivo cuando el archivo no la trae por fila")
+    void marcaPorArchivo() {
+        LayoutDelPack.MarcaPorArchivo regla = layout.archivo().marcaPorArchivo().getFirst();
+
+        ResultadoNormalizacion conMarca = normalizar(regla.patronNombre(), bloque(LIQUIDACION, vale("4521", "10.10")));
+        ResultadoNormalizacion sinMarca = normalizar("OTRO.XLS", bloque(LIQUIDACION, vale("4521", "10.10")));
+
+        assertThat(conMarca.vouchers().getFirst().texto("marca")).contains(regla.marca());
+        assertThat(conMarca.liquidaciones().getFirst().marca()).contains(regla.marca());
+        assertThat(sinMarca.vouchers().getFirst().texto("marca")).isEmpty();
+        assertThat(sinMarca.liquidaciones().getFirst().marca()).isEqualTo(Optional.empty());
+    }
+
+    @Test
+    @DisplayName("AP-188 La columna con datos personales no entra en el registro original ni en su huella")
+    void datoPersonalFueraDeRaw() {
+        String personal = layout.campos().stream()
+                .filter(LayoutDelPack.CampoDelLayout::datoPersonal)
+                .findFirst()
+                .orElseThrow()
+                .origen();
+        List<List<Object>> conTexto = bloque(LIQUIDACION, vale("4521", "10.10"));
+        List<List<Object>> otroTexto = bloque(LIQUIDACION, vale("4521", "10.10"));
+        int columna = ExcelDePrueba.cabecera(layout).indexOf(personal);
+        conTexto.get(1).set(columna, "TEXTO SINTETICO UNO");
+        otroTexto.get(1).set(columna, "TEXTO SINTETICO DOS");
+
+        VoucherNormalizado uno = normalizar(conTexto).vouchers().getFirst();
+        VoucherNormalizado dos = normalizar(otroTexto).vouchers().getFirst();
+
+        assertThat(uno.raw()).doesNotContainKey(personal).doesNotContainValue("TEXTO SINTETICO UNO");
+        assertThat(uno.hashLinea()).isEqualTo(dos.hashLinea());
+    }
+
+    @Test
+    @DisplayName("CP-015-03-1 Un archivo sin una columna del layout, o con una de más, se rechaza diciendo cuál")
+    void estructuraDistinta() {
+        List<Object> sinUna = ExcelDePrueba.cabecera(layout);
+        String quitada = sinUna.remove(1).toString();
+        List<Object> conOtra = ExcelDePrueba.cabecera(layout);
+        conOtra.add("COLUMNA_NUEVA");
+
+        assertThatThrownBy(() -> normalizarConCabecera(sinUna))
+                .isInstanceOf(LecturaNoValida.class)
+                .hasMessageContaining("faltan [" + quitada + "]");
+        assertThatThrownBy(() -> normalizarConCabecera(conOtra))
+                .isInstanceOf(LecturaNoValida.class)
+                .hasMessageContaining("sobran [COLUMNA_NUEVA]");
+    }
+
+    @Test
+    @DisplayName("RNF-040 Los importes se suman exactos, al centavo: 0.10 + 0.20 es 0.30")
+    void sumasExactas() {
+        ResultadoNormalizacion resultado = normalizar(bloque(LIQUIDACION, vale("4521", "0.10"), vale("4522", "0.20")));
+
+        LiquidacionNormalizada liquidacion = resultado.liquidaciones().getFirst();
+        assertThat(resultado.cuadra()).isTrue();
+        assertThat(liquidacion.totalBruto()).isEqualTo(Money.de("0.30"));
+        assertThat(liquidacion.totalBruto().valor().scale()).isEqualTo(2);
+    }
+
+    private ResultadoNormalizacion normalizar(List<List<Object>> filas) {
+        return normalizar("ARCHIVO.XLS", filas);
+    }
+
+    private ResultadoNormalizacion normalizar(String nombre, List<List<Object>> filas) {
+        List<List<Object>> todas = new ArrayList<>();
+        todas.add(ExcelDePrueba.cabecera(layout));
+        todas.addAll(filas);
+        return normalizarFilas(nombre, todas);
+    }
+
+    private ResultadoNormalizacion normalizarConCabecera(List<Object> cabecera) {
+        List<List<Object>> todas = new ArrayList<>();
+        todas.add(cabecera);
+        todas.addAll(bloque(LIQUIDACION, vale("4521", "10.10")));
+        return normalizarFilas("ARCHIVO.XLS", todas);
+    }
+
+    private ResultadoNormalizacion normalizarFilas(String nombre, List<List<Object>> filas) {
+        HojaLeida hoja =
+                LectorXls.leer(new ByteArrayInputStream(ExcelDePrueba.libro(filas)), layout.archivo(), FILAS_MAXIMAS);
+        return normalizer.normalizar(new Normalizer.Entrada(
+                layout,
+                ExcelDePrueba.campos(),
+                ExcelDePrueba.packDelLiquidador().llavesExactas(),
+                Map.of(),
+                nombre,
+                hoja));
+    }
+
+    /** Un bloque completo: inicio, los vales y su total con la suma exacta. */
+    @SafeVarargs
+    private List<List<Object>> bloque(String liquidacion, Map<String, Object>... vales) {
+        List<List<Object>> filas = new ArrayList<>();
+        filas.add(inicio(liquidacion));
+        BigDecimal total = BigDecimal.ZERO;
+        BigDecimal comision = BigDecimal.ZERO;
+        BigDecimal pago = BigDecimal.ZERO;
+        for (Map<String, Object> vale : vales) {
+            Map<String, Object> conLiquidacion = new HashMap<>(vale);
+            conLiquidacion.put("numero_liquidacion", Integer.valueOf(liquidacion));
+            filas.add(ExcelDePrueba.fila(layout, conLiquidacion));
+            total = total.add((BigDecimal) vale.get("valor_total"));
+            comision = comision.add((BigDecimal) vale.get("comision"));
+            pago = pago.add((BigDecimal) vale.get("valor_pago"));
+        }
+        filas.add(total(liquidacion, total.toPlainString(), comision.toPlainString(), pago.toPlainString()));
+        return filas;
+    }
+
+    private List<Object> inicio(String liquidacion) {
+        return ExcelDePrueba.fila(
+                layout,
+                Map.of(
+                        "tipo_registro", Integer.valueOf(cuadre.tipoInicio()),
+                        "numero_liquidacion", Integer.valueOf(liquidacion)));
+    }
+
+    private List<Object> total(String liquidacion, String total, String comision, String pago) {
+        return ExcelDePrueba.fila(
+                layout,
+                Map.of(
+                        "tipo_registro", Integer.valueOf(cuadre.tipoTotal()),
+                        "numero_liquidacion", Integer.valueOf(liquidacion),
+                        "valor_total", new BigDecimal(total),
+                        "comision", new BigDecimal(comision),
+                        "valor_pago", new BigDecimal(pago)));
+    }
+
+    /** Un vale con una comisión del 3 % redondeada al centavo, inventada: el total es comisión más pago. */
+    private Map<String, Object> vale(String voucher, String total) {
+        BigDecimal valor = new BigDecimal(total);
+        BigDecimal comision = valor.multiply(new BigDecimal("0.03")).setScale(2, RoundingMode.HALF_UP);
+        return Map.of(
+                "tipo_registro",
+                Integer.valueOf(cuadre.tipoDetalle()),
+                "voucher",
+                Integer.valueOf(voucher),
+                "lote",
+                777,
+                "autorizacion",
+                Integer.valueOf(voucher),
+                "fecha_vale",
+                FECHA,
+                "valor_total",
+                valor,
+                "comision",
+                comision,
+                "valor_pago",
+                valor.subtract(comision),
+                "iva",
+                BigDecimal.ZERO,
+                "retencion_renta",
+                BigDecimal.ZERO);
+    }
+}

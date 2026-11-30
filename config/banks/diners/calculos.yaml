@@ -21,4 +21,4 @@ calculos:
     acreditacion: POR_CONFIRMAR            # Q-38, P-JUL-14
   desfase_mes:
     aplica: true
-    regla: "Los vales del corte del día 30 se pagan el mes siguiente (DIN-18, provisional; Q-102)"
+    regla: "Los vales del corte del día 30 se pagan el mes siguiente (DIN-18, provisional; pregunta a VERIS por registrar)"

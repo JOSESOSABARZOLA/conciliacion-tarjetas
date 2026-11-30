@@ -3,7 +3,8 @@
 # que llegan por el SFTP, y AP-186 decidió leer el Excel; el TXT no se ha visto (DIN-03, provisional).
 # Columnas: el análisis de los archivos reales aprobado en AP-009 (DINERS_FILES_COLUMN_ANALYSIS.md §4), que no es el
 # layout oficial (Q-27, P-JUL-01). Canónico, tipo y obligatoriedad: el borrador DOC-056 §6.2 (ANÁLISIS).
-# Lo que la marca de cada archivo implica (DIN-08, provisional; Q-28) se resuelve en la normalización (pieza 4).
+# La marca va por archivo en Visa y Mastercard (AP-188 a; DIN-08, confirmado por los datos de AP-009 §3.2). El de
+# Diners y Discover queda sin marca hasta el portal (HU-018). Estructura de las celdas: AP-187.
 layout:
   id: sftp-liquidacion
   descripcion: "Liquidación de Diners por el SFTP: Excel de 32 columnas con registros de cabecera, detalle y total"
@@ -12,15 +13,21 @@ layout:
 fuente:
   canal: sftp
   detalle: "Carpeta semanal en el SFTP de Diners (DIN-01, DIN-03)"
-  empaquetado: POR_CONFIRMAR               # carpeta de 8 archivos (DIN-03) o ZIP (DOC-013): las fuentes no coinciden
+  # El líder técnico confirmó el 29-nov-2026 que llega un ZIP con los tres Excel y una copia en TXT de cada uno, que
+  # no se lee (AP-188). DIN-03 hablaba de una carpeta de 8 archivos: qué archivos se esperan sigue abierto (CA-001-04)
+  empaquetado: zip
   patron_nombre: "LIQUIDADOS_*.XLS"
   retencion: "El SFTP retiene unos 7 archivos (DOC-013 §3.4.1)"
   frecuencia_llegada: "Semanal: corte el martes; llega el miércoles o, como máximo, el jueves (DIN-01)"
 archivo:
   formato: xls
   encoding: "n/a"
-  hoja: POR_CONFIRMAR                      # la hoja del archivo DI empieza por DCDI (AP-009 §3.2); las otras no constan
-  tiene_cabecera: true                     # columnas con nombre EU… (AP-009 §4)
+  hoja: 0                                  # la primera: su nombre cambia en cada archivo (AP-187)
+  tiene_cabecera: true                     # columnas con nombre EU… (AP-009 §4), en la fila 1 (AP-187)
+  fila_inicio_datos: 2                     # AP-187
+  marca_por_archivo:                       # AP-188 a; DIN-08
+    - { patron_nombre: "LIQUIDADOS_ID.XLS",   marca: VISA }
+    - { patron_nombre: "LIQUIDADOS_IDMC.XLS", marca: MASTERCARD }
 campos:
   - { origen: EUN5NU, destino: tipo_registro,      tipo: string,  obligatorio: true }   # 1 cabecera, 2 detalle, 3 total
   - { origen: EUNUVA, destino: voucher,            tipo: string }                       # confirmado
@@ -44,8 +51,9 @@ campos:
   - { origen: EUNREC, destino: lote,               tipo: string }                       # recap o lote, confirmado
   - { origen: EUNLOT, destino: ignorar,            tipo: string }                       # cero en las filas de Diners (Q-47)
   - { origen: EUCOMR, destino: ignorar,            tipo: string }                       # comprobante de retención; sin canónico
-  # Posible nombre del titular (G-61, Q-58): dato personal. Cómo se trata en raw se decide en la normalización (pieza 4)
-  - { origen: EUFKXT, destino: ignorar,            tipo: string }
+  # Posible nombre del titular (G-61, Q-58): dato personal. No se guarda en raw; el archivo completo sigue en el
+  # almacén (AP-188, decisión 3; PDA-12)
+  - { origen: EUFKXT, destino: ignorar,            tipo: string,  dato_personal: true }
   - { origen: EUJ6NB, destino: autorizacion,       tipo: string }                       # confirmado
   - { origen: EUQLNU, destino: ignorar,            tipo: string }                       # 24 a 32: sin identificar
   - { origen: EUQMNU, destino: ignorar,            tipo: string }
@@ -64,5 +72,12 @@ filtros_exclusion:
   - { id: cabeceras-repetidas, condicion: "tipo_registro == 'EUN5NU'", motivo: "Cabecera repetida (DIN-10)", afecta_totales: false }
 derivados:
   - { destino: numero_liquidacion_corto, expresion: "ultimos_digitos(numero_liquidacion, 5)" }   # DIN-11
-# El cuadre del detalle con el registro de total (AP-009 §4.1) y la comprobación de los archivos de la carpeta se
-# escriben con el evaluador y la ingesta (piezas 3 y 4): qué columnas del registro 3 llevan los totales no consta
+# El registro de total de cada bloque trae la suma del detalle en las tres columnas de importe (AP-009 §4.1, en los 21
+# bloques de la muestra). Si no cuadra, se rechaza el archivo (AP-188 b). Un tipo que no es 1, 2 ni 3, como el 4 de
+# ajustes, se aparta con un aviso (CA-016-04; Q-46)
+cuadre_por_bloque:
+  campo_tipo: tipo_registro
+  tipo_inicio: "1"
+  tipo_detalle: "2"
+  tipo_total: "3"
+  importes: [valor_total, comision, valor_pago]

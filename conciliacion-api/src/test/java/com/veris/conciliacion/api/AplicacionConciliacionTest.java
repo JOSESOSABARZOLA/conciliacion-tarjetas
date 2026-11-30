@@ -16,6 +16,7 @@ import org.springframework.test.context.DynamicPropertySource;
             ConfiguracionDePrueba.PACKS_RUTA,
             ConfiguracionDePrueba.PACKS_COMMIT,
             ConfiguracionDePrueba.ENTRADA_TAMANO,
+            ConfiguracionDePrueba.ENTRADA_FILAS,
             ConfiguracionDePrueba.ENTRADA_MIEMBROS,
             ConfiguracionDePrueba.ENTRADA_DESCOMPRIMIDO,
             ConfiguracionDePrueba.ENTRADA_RELACION
