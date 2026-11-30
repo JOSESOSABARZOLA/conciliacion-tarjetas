@@ -110,6 +110,17 @@ final class PendientesDelPack {
             provisional(
                     layout.getKey(), "/archivo", "formato", layout.getValue().path("archivo"), modo, hallazgos);
         }
+        for (Map.Entry<String, JsonNode> contabilizacion : pack.de(TipoArchivo.CONTABILIZACION)) {
+            JsonNode plantillas =
+                    contabilizacion.getValue().path("contabilizacion").path("plantillas");
+            for (int i = 0; i < plantillas.size(); i++) {
+                JsonNode columnas = plantillas.get(i).path("columnas");
+                for (int j = 0; j < columnas.size(); j++) {
+                    String ruta = "/contabilizacion/plantillas/" + i + "/columnas/" + j;
+                    provisional(contabilizacion.getKey(), ruta, "fuente", columnas.get(j), modo, hallazgos);
+                }
+            }
+        }
     }
 
     private static void provisional(

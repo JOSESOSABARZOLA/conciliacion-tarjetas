@@ -20,7 +20,7 @@ El pack común (`config/common/`) lleva `common.yaml`, `campos-canonicos.yaml`, 
 - **Importes y tasas, como texto:** `tasa: "10.00"`, nunca `tasa: 10.00`. El esquema rechaza los números con decimales y el lector nunca usa coma flotante (R-09).
 - **Fechas, como texto**, en formato `AAAA-MM-DD`.
 - **Lo que no consta: `POR_CONFIRMAR`.** Se admite en cualquier campo de texto y en los valores de las listas cerradas que lo incluyen. No se inventa ningún valor.
-- **Valores provisionales, solo para leer datos sintéticos.** Junto a un `origen` o un `formato` `POR_CONFIRMAR`, `origen_provisional` y `formato_provisional` dicen con qué nombre de columna o con qué formato se lee mientras tanto (AP-188, decisión 2). Cada uno lleva su fuente o la marca de inventado. V6 avisa de ellos y no deja pasar el pack a producción.
+- **Valores provisionales, solo para datos sintéticos.** Junto a un `origen` o un `formato` `POR_CONFIRMAR`, `origen_provisional` y `formato_provisional` dicen con qué nombre de columna o con qué formato se lee mientras tanto (AP-188, decisión 2). Junto a la `fuente` `POR_CONFIRMAR` de una columna de plantilla, `fuente_provisional` dice con qué se llena (AP-192). Cada uno lleva su fuente o la marca de inventado. V4 comprueba que la fuente provisional sea un campo canónico o una constante; V6 avisa de todos y no deja pasar el pack a producción.
 - **Cada dato con su fuente**, en un comentario: la regla (`DIN-10`), la pregunta abierta (`Q-46`) o el documento.
 - **`pack_version`** es una versión semántica y sube en cada cambio. Un pack empieza en `0.9.0`, en `modo: borrador`.
 
@@ -35,7 +35,7 @@ Se ejecutan en la construcción, sobre el `config/` real, y al arrancar la aplic
 | V3 | Las llaves de cruce, los destinos y derivados de los layouts, las llaves de unión, los campos del cuadre por bloque y los de los cálculos existen en `campos-canonicos.yaml`. La marca por archivo es un valor del campo canónico `marca` y una de las de `banco.marcas` | Activa |
 | V4 | Cada columna de una plantilla del archivo para BC es un campo canónico, una constante (`'TEXTO'` o un número) o una expresión | Activa |
 | V5 | Las vigencias de cada impuesto no se solapan ni dejan huecos, y solo la última queda abierta. Con una fecha por confirmar no se comprueban | Activa |
-| V6 | Los `POR_CONFIRMAR`. Son críticos los de las llaves de cruce, las fórmulas, las cuentas, el canal del archivo para BC y el origen de una llave, también en el layout de la contraparte. En `borrador` todos son avisos; en `produccion`, un crítico deshabilita el pack. Un `origen_provisional` o `formato_provisional` solo vale junto a un `POR_CONFIRMAR`, y en `produccion` deshabilita el pack | Activa |
+| V6 | Los `POR_CONFIRMAR`. Son críticos los de las llaves de cruce, las fórmulas, las cuentas, el canal del archivo para BC y el origen de una llave, también en el layout de la contraparte. En `borrador` todos son avisos; en `produccion`, un crítico deshabilita el pack. Un `origen_provisional`, `formato_provisional` o `fuente_provisional` solo vale junto a un `POR_CONFIRMAR`, y en `produccion` deshabilita el pack | Activa |
 | V7 | Todo nivel débil tiene `requiere_validacion_manual: true` (D-3) | Activa |
 | V8 | Cada `parser_plugin` declarado existe | Al desplegar, en `conciliacion-batch`. Todavía no hay plugins (llegan con TSK-013), así que un layout que declara uno deshabilita su pack |
 | V9 | `matching.yaml` no declara `ecuacion_control` ni `estados`, que son del núcleo (D-6) | Activa |

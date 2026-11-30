@@ -1,0 +1,226 @@
+package com.veris.conciliacion.api.integracion.exportacion;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.veris.conciliacion.api.integracion.BaseDeDatosDePrueba;
+import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
+import com.veris.conciliacion.api.integracion.corrida.EscenarioDeConciliacion;
+import com.veris.conciliacion.api.integracion.corrida.EscenarioDeConciliacion.Escenario;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
+import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionNoValida;
+import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionService;
+import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionService.ArchivoGenerado;
+import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionService.Descarga;
+import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionService.Solicitud;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
+import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDate;
+import java.util.HexFormat;
+import java.util.List;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+/**
+ * El archivo de cuentas por cobrar para BC (HU-043; FLN-10; AP-192) sobre PostgreSQL 18.7 real, después de conciliar la
+ * entrega sintética de Diners: 14 vales conciliados y 5 errores abiertos. Formato provisional (G-16), datos sintéticos.
+ */
+@Tag("integracion")
+@SpringBootTest(
+        properties = {
+            ConfiguracionDePrueba.ALMACEN,
+            ConfiguracionDePrueba.PACKS_RUTA,
+            ConfiguracionDePrueba.PACKS_COMMIT,
+            ConfiguracionDePrueba.ENTRADA_TAMANO,
+            ConfiguracionDePrueba.ENTRADA_FILAS,
+            ConfiguracionDePrueba.ENTRADA_MIEMBROS,
+            ConfiguracionDePrueba.ENTRADA_DESCOMPRIMIDO,
+            ConfiguracionDePrueba.ENTRADA_RELACION,
+            ConfiguracionDePrueba.CORRIDA_BLOQUE
+        })
+@DisplayName("Archivo de cuentas por cobrar para BC (HU-043)")
+class ExportacionServiceTest {
+
+    private static final int CONCILIADOS = 14;
+    private static final LocalDate FECHA_CONTABLE = LocalDate.of(2026, 12, 3);
+    private static final List<String> CXC = List.of(ExportacionService.PLANTILLA_CXC);
+
+    @DynamicPropertySource
+    static void baseDeDatos(DynamicPropertyRegistry registro) {
+        BaseDeDatosDePrueba.registrar(registro);
+    }
+
+    @Autowired
+    private ExportacionService exportaciones;
+
+    @Autowired
+    private IngestaService ingesta;
+
+    @Autowired
+    private CorridaService corridas;
+
+    @Autowired
+    private UsuarioQueryService usuarios;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @TempDir
+    private Path salida;
+
+    private EscenarioDeConciliacion escenarios() {
+        return new EscenarioDeConciliacion(ingesta, corridas, usuarios, jdbc);
+    }
+
+    /** Una entrega conciliada, con su corrida completada y cuadrada. */
+    private Escenario conciliado() throws IOException {
+        Escenario escenario = escenarios().preparar(salida);
+        escenarios().conciliar(escenario);
+        return escenario;
+    }
+
+    private ArchivoGenerado generar(Escenario escenario) {
+        return exportaciones
+                .generar(new Solicitud(escenario.corteId(), FECHA_CONTABLE, CXC, true), usuarios.idDelSistema())
+                .archivos()
+                .getFirst();
+    }
+
+    private int contar(String consulta, Object... parametros) {
+        return jdbc.queryForObject(consulta, Integer.class, parametros);
+    }
+
+    @Test
+    @DisplayName(
+            "CP-043-01-2 Del corte conciliado sale el archivo, sin edición manual, y sus vouchers quedan exportados")
+    void generar() throws IOException {
+        Escenario escenario = conciliado();
+        BigDecimal conciliado = jdbc.queryForObject(
+                "SELECT sum(valor_bruto) FROM transacciones_canonicas WHERE corte_id = ? AND estado = 'CONCILIADA'",
+                BigDecimal.class,
+                escenario.corteId());
+
+        ArchivoGenerado archivo = generar(escenario);
+
+        assertThat(archivo.totalLineas()).isEqualTo(CONCILIADOS);
+        assertThat(archivo.totalValor().valor()).isEqualByComparingTo(conciliado);
+        assertThat(archivo.estado()).isEqualTo("GENERADA");
+        assertThat(archivo.nombre()).startsWith("cxc-diners-").endsWith("-2026-12-03.csv");
+        assertThat(contar(
+                        "SELECT count(*) FROM transacciones_canonicas WHERE corte_id = ? AND estado = 'EXPORTADA'",
+                        escenario.corteId()))
+                .isEqualTo(CONCILIADOS);
+        assertThat(contar("SELECT count(*) FROM exportacion_detalle WHERE exportacion_id = ?", archivo.id()))
+                .isEqualTo(CONCILIADOS);
+        assertThat(contar(
+                        "SELECT count(*) FROM auditoria WHERE accion = 'EXPORT_GENERADA' AND registro_id = ?",
+                        archivo.id()))
+                .isOne();
+    }
+
+    @Test
+    @DisplayName("CP-043-03-2 La descarga es el archivo exacto, con su huella: una línea por voucher y una sola fecha")
+    void descargar() throws IOException {
+        ArchivoGenerado archivo = generar(conciliado());
+
+        Descarga descarga = exportaciones.descargar(archivo.id(), usuarios.idDelSistema());
+
+        assertThat(sha256(descarga.contenido())).isEqualTo(archivo.hash()).isEqualTo(descarga.hash());
+        List<String> lineas =
+                new String(descarga.contenido(), StandardCharsets.UTF_8).lines().toList();
+        assertThat(lineas).hasSize(CONCILIADOS);
+        assertThat(lineas).allSatisfy(linea -> {
+            String[] columnas = linea.split("\\|", -1);
+            assertThat(columnas).hasSize(6).doesNotContain("");
+            assertThat(columnas[1]).as("la fecha contable, DD/MM/AAAA").isEqualTo("03/12/2026");
+            assertThat(columnas[2]).as("importe con punto y 2 decimales").matches("[0-9]+\\.[0-9]{2}");
+        });
+        assertThat(lineas)
+                .as("las llaves van como están en BC, con sus ceros a la izquierda (AP-188)")
+                .anySatisfy(linea -> assertThat(linea.split("\\|")[3]).startsWith("00"));
+        assertThat(contar(
+                        "SELECT count(*) FROM auditoria WHERE accion = 'CSV_DESCARGADO' AND registro_id = ?",
+                        archivo.id()))
+                .isOne();
+    }
+
+    @Test
+    @DisplayName("CP-043-04-1 Generarlo otra vez no se admite y ningún voucher queda en dos archivos")
+    void sinRepetir() throws IOException {
+        Escenario escenario = conciliado();
+        ArchivoGenerado primero = generar(escenario);
+
+        assertThatThrownBy(() -> generar(escenario))
+                .isInstanceOf(ExportacionNoValida.class)
+                .hasMessageContaining("ya se exportaron");
+        assertThat(contar(
+                        "SELECT count(*) FROM exportacion_detalle d JOIN exportaciones_erp e ON e.id = d.exportacion_id"
+                                + " WHERE e.corte_id = ?",
+                        escenario.corteId()))
+                .isEqualTo(primero.totalLineas());
+    }
+
+    @Test
+    @DisplayName("AP-192 Con errores abiertos, solo se genera si se confirma la exportación parcial")
+    void erroresAbiertos() throws IOException {
+        Escenario escenario = conciliado();
+
+        assertThatThrownBy(() -> exportaciones.generar(
+                        new Solicitud(escenario.corteId(), FECHA_CONTABLE, CXC, false), usuarios.idDelSistema()))
+                .isInstanceOf(ExportacionNoValida.class)
+                .hasMessageContaining("5 errores abiertos");
+    }
+
+    @Test
+    @DisplayName("CP-024-02-2 Si la corrida del corte no cuadra, no se genera el archivo")
+    void corridaQueNoCuadra() throws IOException {
+        Escenario escenario = escenarios().preparar(salida);
+        jdbc.update(
+                "UPDATE archivos_ingestados SET metadatos = jsonb_set(metadatos,"
+                        + " '{registros,declarado,importes,valor_total}', '\"0.01\"') WHERE id = (SELECT min(id)"
+                        + " FROM archivos_ingestados WHERE archivo_padre_id = ?)",
+                escenario.zip());
+        long corrida = escenarios().conciliar(escenario);
+        assertThat(escenarios().estado(corrida)).isEqualTo("COMPLETADA");
+
+        assertThatThrownBy(() -> generar(escenario))
+                .isInstanceOf(ExportacionNoValida.class)
+                .hasMessageContaining("no cuadra");
+    }
+
+    @Test
+    @DisplayName("AP-192 Sin corrida completada, o con otra plantilla que la de cuentas por cobrar, no se genera")
+    void sinCorridaOConOtraPlantilla() throws IOException {
+        Escenario escenario = escenarios().preparar(salida);
+
+        assertThatThrownBy(() -> generar(escenario))
+                .isInstanceOf(ExportacionNoValida.class)
+                .hasMessageContaining("ninguna corrida completada");
+        assertThatThrownBy(() -> exportaciones.generar(
+                        new Solicitud(escenario.corteId(), FECHA_CONTABLE, List.of("OTRAS_CXP"), true),
+                        usuarios.idDelSistema()))
+                .isInstanceOf(ExportacionNoValida.class)
+                .hasMessageContaining("solo se genera la plantilla");
+    }
+
+    private static String sha256(byte[] contenido) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(contenido));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

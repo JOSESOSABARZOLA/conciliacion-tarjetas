@@ -1,7 +1,9 @@
 package com.veris.conciliacion.batch.persistencia.cruce;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -39,6 +41,21 @@ public class MatchRepository {
     public MatchRepository(NamedParameterJdbcTemplate plantilla, JdbcClient jdbc) {
         this.plantilla = plantilla;
         this.jdbc = jdbc;
+    }
+
+    /** La cuenta por cobrar del cruce vivo de cada voucher, por voucher. */
+    public Map<Long, Long> partidasVivas(List<Long> vouchers) {
+        Map<Long, Long> partidas = new HashMap<>();
+        if (vouchers.isEmpty()) {
+            return partidas;
+        }
+        jdbc.sql("""
+                        SELECT transaccion_id, partida_erp_id FROM matches
+                        WHERE estado IN ('PROPUESTO','CONFIRMADO') AND transaccion_id IN (:vouchers)
+                        """).param("vouchers", vouchers).query(fila -> {
+            partidas.put(fila.getLong("transaccion_id"), fila.getLong("partida_erp_id"));
+        });
+        return partidas;
     }
 
     public void insertarExactos(List<CruceExactoNuevo> cruces) {

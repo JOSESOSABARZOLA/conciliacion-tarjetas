@@ -1,6 +1,8 @@
 package com.veris.conciliacion.batch.persistencia.voucher;
 
 import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -121,6 +123,19 @@ public class VoucherRepository {
         return consultar("archivo_id", archivos);
     }
 
+    /** Los vouchers de un corte en un estado, en orden de id. */
+    public List<VoucherFila> deCorteYEstado(long corteId, String estado) {
+        return jdbc.sql("""
+                        SELECT id, archivo_id, liquidacion_id, corte_id, lote, voucher, autorizacion, referencia,
+                               valor_bruto, es_rechazo, estado, CAST(raw AS text) AS raw
+                        FROM transacciones_canonicas WHERE corte_id = :corte AND estado = :estado ORDER BY id
+                        """)
+                .param("corte", corteId)
+                .param("estado", estado)
+                .query(VoucherRepository::fila)
+                .list();
+    }
+
     /** Unos vouchers por su id, en orden de id. */
     public List<VoucherFila> porIds(List<Long> ids) {
         return consultar("id", ids);
@@ -136,22 +151,7 @@ public class VoucherRepository {
                         FROM transacciones_canonicas WHERE %s IN (:valores) ORDER BY id
                         """.formatted(filtro))
                 .param("valores", valores)
-                .query((fila, n) -> {
-                    Map<String, String> llaves = new TreeMap<>();
-                    for (String columna : COLUMNAS_DE_LLAVE) {
-                        llaves.put(columna, fila.getString(columna));
-                    }
-                    return new VoucherFila(
-                            fila.getLong("id"),
-                            fila.getLong("archivo_id"),
-                            fila.getObject("liquidacion_id", Long.class),
-                            fila.getLong("corte_id"),
-                            llaves,
-                            fila.getBigDecimal("valor_bruto"),
-                            fila.getBoolean("es_rechazo"),
-                            fila.getString("estado"),
-                            fila.getString("raw"));
-                })
+                .query(VoucherRepository::fila)
                 .list();
     }
 
@@ -184,6 +184,23 @@ public class VoucherRepository {
                 .query((fila, n) -> new RecuentoFila(
                         fila.getString("estado"), fila.getLong("vouchers"), fila.getBigDecimal("valor")))
                 .list();
+    }
+
+    private static VoucherFila fila(ResultSet fila, int numero) throws SQLException {
+        Map<String, String> llaves = new TreeMap<>();
+        for (String columna : COLUMNAS_DE_LLAVE) {
+            llaves.put(columna, fila.getString(columna));
+        }
+        return new VoucherFila(
+                fila.getLong("id"),
+                fila.getLong("archivo_id"),
+                fila.getObject("liquidacion_id", Long.class),
+                fila.getLong("corte_id"),
+                llaves,
+                fila.getBigDecimal("valor_bruto"),
+                fila.getBoolean("es_rechazo"),
+                fila.getString("estado"),
+                fila.getString("raw"));
     }
 
     public int contarDelArchivo(long archivoId) {

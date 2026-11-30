@@ -31,6 +31,12 @@ public class EstadoVoucherService {
         return vouchers.cambiarEstado(ids, NORMALIZADA, "NO_CUADRADA");
     }
 
+    /** Los conciliados que entran en un archivo al ERP (EST-02). */
+    @Transactional
+    public int exportar(List<Long> ids) {
+        return vouchers.cambiarEstado(ids, "CONCILIADA", "EXPORTADA");
+    }
+
     /** Solo los que el liquidador rechazó: el modelo exige {@code es_rechazo} ({@code ck_tc_rechazada}). */
     @Transactional
     public int rechazar(List<Long> ids) {

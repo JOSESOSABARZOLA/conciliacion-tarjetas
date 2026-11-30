@@ -1,7 +1,7 @@
 # Pack de Diners: identidad, marcas, receptor y calendario. En borrador: lo no confirmado queda POR_CONFIRMAR
 # y el pack no pasa a producción (V6). Base: ANÁLISIS, DOC-013 §3.4.1, con lo confirmado en BUSINESS_RULES.md.
 schema_version: 1
-pack_version: "0.11.0"
+pack_version: "0.12.0"
 banco:
   id: diners
   nombre: "Diners Club"

@@ -1,7 +1,8 @@
 # Archivo para Business Central. Contrato PROVISIONAL: canal, disparador y retorno por confirmar (P-OCT-01, P-OCT-02).
 # Parte del formato heredado de "Importar pagos" de AX, que BC consumirá con el mismo formato (DOC-013 §3.1.5, ajuste
-# de octubre). Formato según capturas (ANÁLISIS: doc 22 §7.1.1): pipe, decimal con punto y fecha DD/MM/AAAA. La
-# plantilla completa y sus 15 columnas se escriben con el archivo para BC (pieza 7).
+# de octubre). Formato según capturas (ANÁLISIS: doc 22 §7.1.1): pipe, decimal con punto y fecha DD/MM/AAAA. Las
+# 15 columnas del archivo heredado y si lleva cabecera siguen por confirmar (G-16): se escriben las 6 que las capturas
+# muestran pobladas, sin cabecera.
 contabilizacion:
   estado_contrato: PROVISIONAL
   destino:
@@ -25,11 +26,13 @@ contabilizacion:
   plantillas:
     - id: cxc
       tipo: cxc
-      # Las únicas columnas pobladas del archivo heredado (según capturas): cuenta, fecha, valor, lote, voucher y asiento
+      # Las únicas columnas pobladas del archivo heredado (según capturas): cuenta, fecha, valor, lote, voucher y asiento.
+      # Fuentes provisionales (AP-192), solo en borrador y con datos sintéticos: la cuenta del liquidador de la partida
+      # de BC, la fecha contable que elige quien genera el archivo y el valor del vale. V6 avisa de cada una
       columnas:
-        - { nombre: "Cuenta",  fuente: POR_CONFIRMAR }
-        - { nombre: "Fecha",   fuente: POR_CONFIRMAR, formato: "DD/MM/AAAA" }
-        - { nombre: "Valor",   fuente: POR_CONFIRMAR }
+        - { nombre: "Cuenta",  fuente: POR_CONFIRMAR, fuente_provisional: cuenta_liquidador_ruc }
+        - { nombre: "Fecha",   fuente: POR_CONFIRMAR, fuente_provisional: fecha_contable, formato: "DD/MM/AAAA" }
+        - { nombre: "Valor",   fuente: POR_CONFIRMAR, fuente_provisional: valor_total }
         - { nombre: "Lote",    fuente: lote }
         - { nombre: "Voucher", fuente: voucher }
         - { nombre: "Asiento", fuente: asiento }

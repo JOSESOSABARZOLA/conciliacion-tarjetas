@@ -132,6 +132,31 @@ public class CorridaRepository {
                 == 1;
     }
 
+    /** La última corrida completada de un corte y si cuadra, según su resultado (DEC-007). */
+    public record CorridaCompletada(long id, boolean cuadra) {}
+
+    public Optional<CorridaCompletada> ultimaCompletada(long corteId) {
+        return jdbc.sql("""
+                        SELECT id, coalesce((resultados->>'cuadra_conteo')::boolean, false)
+                                   AND coalesce((resultados->>'cuadra_monto')::boolean, false) AS cuadra
+                        FROM corridas WHERE corte_id = :corte AND estado = 'COMPLETADA'
+                        ORDER BY id DESC LIMIT 1
+                        """)
+                .param("corte", corteId)
+                .query((fila, n) -> new CorridaCompletada(fila.getLong("id"), fila.getBoolean("cuadra")))
+                .optional();
+    }
+
+    /** Si hay una corrida en ejecución de ese corte, de cualquier banco. */
+    public boolean hayEnEjecucion(long corteId) {
+        return jdbc.sql("SELECT count(*) FROM corridas WHERE corte_id = :corte AND estado = :estado")
+                        .param("corte", corteId)
+                        .param("estado", EN_EJECUCION)
+                        .query(Long.class)
+                        .single()
+                > 0;
+    }
+
     /** Si hay una corrida en ejecución de ese banco y corte. */
     public boolean hayEnEjecucion(long bancoId, long corteId) {
         return jdbc.sql("SELECT count(*) FROM corridas WHERE banco_id = :banco AND corte_id = :corte"

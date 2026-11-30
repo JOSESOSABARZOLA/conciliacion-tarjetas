@@ -5,28 +5,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.veris.conciliacion.api.integracion.BaseDeDatosDePrueba;
 import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
-import com.veris.conciliacion.api.integracion.ingesta.ArchivosSinteticos;
-import com.veris.conciliacion.api.sinteticos.GeneradorDeSinteticos;
+import com.veris.conciliacion.api.integracion.corrida.EscenarioDeConciliacion.Escenario;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaEnCurso;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
 import com.veris.conciliacion.batch.aplicacion.corrida.LanzamientoNoValido;
-import com.veris.conciliacion.batch.aplicacion.ingesta.EntradaArchivo;
-import com.veris.conciliacion.batch.aplicacion.ingesta.EstadoArchivo;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
-import com.veris.conciliacion.batch.aplicacion.ingesta.OrigenArchivo;
-import com.veris.conciliacion.batch.aplicacion.ingesta.ResultadoRecepcion;
-import com.veris.conciliacion.batch.aplicacion.ingesta.TipoInsumo;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
 import com.veris.conciliacion.batch.corrida.PasosDeLaCorrida;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.DisplayName;
@@ -61,7 +51,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @DisplayName("Corrida de conciliación de Diners (HU-019, HU-021, HU-024, HU-026, HU-036, HU-062)")
 class CorridaServiceTest {
 
-    private static final String DINERS = "diners";
+    private static final String DINERS = EscenarioDeConciliacion.DINERS;
     private static final int VALES = 19;
     private static final int LIQUIDACIONES = 5;
     /** El resultado esperado de los casos del generador (casos-<corte>.md), con las decisiones de AP-191. */
@@ -70,8 +60,6 @@ class CorridaServiceTest {
 
     private static final Map<String, Integer> MOTIVOS_ESPERADOS =
             Map.of("SIN_REGISTRO", 2, "COLISION", 1, "DIF_VALOR_CENTAVOS", 1, "RECHAZO_BANCO", 1);
-
-    private static final Duration ESPERA_MAXIMA = Duration.ofSeconds(60);
 
     @DynamicPropertySource
     static void baseDeDatos(DynamicPropertyRegistry registro) {
@@ -99,63 +87,20 @@ class CorridaServiceTest {
     @TempDir
     private Path salida;
 
-    /** La entrega de un corte propio, validada, y su reporte de BC, cargado: lo que hay antes de conciliar. */
-    private record Escenario(long zip, long reporte, long corteId) {}
+    private EscenarioDeConciliacion escenarios() {
+        return new EscenarioDeConciliacion(ingesta, corridas, usuarios, jdbc);
+    }
 
     private Escenario escenario() throws IOException {
-        GeneradorDeSinteticos.Resultado sinteticos = GeneradorDeSinteticos.generar(
-                Path.of(ConfiguracionDePrueba.RUTA_PACKS),
-                salida,
-                ArchivosSinteticos.nuevoCorte(),
-                ArchivosSinteticos.nuevaSemilla());
-        long zip = recibido("entrega.zip", TipoInsumo.LIQUIDACION, Files.readAllBytes(sinteticos.entrega()));
-        assertThat(ingesta.validar(zip)).isEqualTo(EstadoArchivo.VALIDADO);
-        long reporte = recibido(
-                "reporte-bc.xls", TipoInsumo.PARTIDAS_ABIERTAS_ERP, Files.readAllBytes(sinteticos.reporteBc()));
-        assertThat(ingesta.validar(reporte)).isEqualTo(EstadoArchivo.VALIDADO);
-        assertThat(ingesta.cargarReporteErp(reporte)).isEqualTo(EstadoArchivo.PROCESADO);
-        Long corte = jdbc.queryForObject(
-                "SELECT DISTINCT CAST(metadatos->>'corte_id' AS bigint) FROM archivos_ingestados"
-                        + " WHERE archivo_padre_id = ?",
-                Long.class,
-                zip);
-        return new Escenario(zip, reporte, corte);
+        return escenarios().preparar(salida);
     }
 
-    private long recibido(String nombre, TipoInsumo tipo, byte[] contenido) {
-        ResultadoRecepcion resultado = ingesta.recibir(new EntradaArchivo(
-                nombre,
-                OrigenArchivo.CARGA_MANUAL,
-                tipo,
-                tipo.usaPackComun() ? null : DINERS,
-                usuarios.idDelSistema(),
-                new ByteArrayInputStream(contenido)));
-        assertThat(resultado).isInstanceOf(ResultadoRecepcion.Recibido.class);
-        return ((ResultadoRecepcion.Recibido) resultado).archivoId();
-    }
-
-    /** Lanza la corrida y espera a que su job termine, como el panel mira el avance (HU-026). */
     private long conciliar(Escenario escenario) {
-        long corrida = corridas.lanzar(DINERS, escenario.corteId(), usuarios.idDelSistema())
-                .corridaId();
-        Instant limite = Instant.now().plus(ESPERA_MAXIMA);
-        while (estado(corrida).equals("EN_EJECUCION") && Instant.now().isBefore(limite)) {
-            esperarUnPoco();
-        }
-        return corrida;
-    }
-
-    private static void esperarUnPoco() {
-        try {
-            Thread.sleep(Duration.ofMillis(100));
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
-        }
+        return escenarios().conciliar(escenario);
     }
 
     private String estado(long corrida) {
-        return jdbc.queryForObject("SELECT estado FROM corridas WHERE id = ?", String.class, corrida);
+        return escenarios().estado(corrida);
     }
 
     private Map<String, Integer> estadosDeLosVales(Escenario escenario) {

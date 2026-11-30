@@ -2,6 +2,7 @@ package com.veris.conciliacion.batch.aplicacion.cruce;
 
 import com.veris.conciliacion.batch.persistencia.cruce.MatchRepository;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +15,12 @@ public class CruceQueryService {
 
     public CruceQueryService(MatchRepository matches) {
         this.matches = matches;
+    }
+
+    /** La cuenta por cobrar de cada voucher cruzado, por voucher. */
+    @Transactional(readOnly = true)
+    public Map<Long, Long> partidaDeCadaVoucher(List<Long> vouchers) {
+        return matches.partidasVivas(vouchers);
     }
 
     /**

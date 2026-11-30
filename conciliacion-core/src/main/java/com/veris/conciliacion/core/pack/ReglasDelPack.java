@@ -293,13 +293,16 @@ final class ReglasDelPack {
             for (int i = 0; i < plantillas.size(); i++) {
                 JsonNode columnas = plantillas.get(i).path("columnas");
                 for (int j = 0; j < columnas.size(); j++) {
-                    String fuente = Recorrido.texto(columnas.get(j).path("fuente"));
-                    if (claseDeFuente(fuente, campos) == ClaseFuente.DESCONOCIDO) {
-                        hallazgos.error(
-                                "V4",
-                                contabilizacion.getKey(),
-                                "/contabilizacion/plantillas/" + i + "/columnas/" + j + "/fuente",
-                                "'" + fuente + "' no es un campo canónico, una constante ni una expresión");
+                    String ruta = "/contabilizacion/plantillas/" + i + "/columnas/" + j;
+                    for (String campo : List.of("fuente", "fuente_provisional")) {
+                        String fuente = Recorrido.texto(columnas.get(j).path(campo));
+                        if (fuente != null && claseDeFuente(fuente, campos) == ClaseFuente.DESCONOCIDO) {
+                            hallazgos.error(
+                                    "V4",
+                                    contabilizacion.getKey(),
+                                    ruta + "/" + campo,
+                                    "'" + fuente + "' no es un campo canónico, una constante ni una expresión");
+                        }
                     }
                 }
             }

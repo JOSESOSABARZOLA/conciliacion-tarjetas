@@ -139,6 +139,32 @@ public class PartidaAbiertaErpRepository {
                 .list();
     }
 
+    /**
+     * Lo que el archivo al ERP necesita de una cuenta por cobrar: sus llaves como están en BC, con los ceros a la
+     * izquierda que traía (AP-188), su asiento y su cuenta.
+     */
+    public record PartidaExportable(long id, String lote, String voucher, String asiento, String cuenta) {}
+
+    public List<PartidaExportable> paraExportar(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                        SELECT id, coalesce(valores_originales->>'lote', lote) AS lote,
+                               coalesce(valores_originales->>'voucher', voucher) AS voucher,
+                               asiento_erp, cuenta_ruc_liquidador
+                        FROM partidas_abiertas_erp WHERE id IN (:ids) ORDER BY id
+                        """)
+                .param("ids", ids)
+                .query((fila, n) -> new PartidaExportable(
+                        fila.getLong("id"),
+                        fila.getString("lote"),
+                        fila.getString("voucher"),
+                        fila.getString("asiento_erp"),
+                        fila.getString("cuenta_ruc_liquidador")))
+                .list();
+    }
+
     public ResumenDeCarga resumen(long archivoId) {
         return jdbc.sql("""
                         SELECT count(*) AS partidas, count(*) FILTER (WHERE NOT identidad_unica) AS no_unicas,

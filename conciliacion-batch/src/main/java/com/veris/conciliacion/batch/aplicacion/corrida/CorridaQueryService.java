@@ -57,6 +57,20 @@ public class CorridaQueryService {
                 corridas.archivos(corridaId));
     }
 
+    /** La última corrida completada de un corte y si cuadra su ecuación de control (DEC-007). */
+    public record UltimaCorrida(long id, boolean cuadra) {}
+
+    /** De ella depende poder exportar el corte (CA-024-02). */
+    @Transactional(readOnly = true)
+    public Optional<UltimaCorrida> ultimaCompletada(long corteId) {
+        return corridas.ultimaCompletada(corteId).map(corrida -> new UltimaCorrida(corrida.id(), corrida.cuadra()));
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hayEnEjecucion(long corteId) {
+        return corridas.hayEnEjecucion(corteId);
+    }
+
     @Transactional(readOnly = true)
     public Optional<String> estado(long corridaId) {
         return corridas.porId(corridaId).map(CorridaFila::estado);

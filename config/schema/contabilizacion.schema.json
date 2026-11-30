@@ -68,6 +68,10 @@
                   "properties": {
                     "nombre": { "type": "string", "minLength": 1 },
                     "fuente": { "$ref": "#/$defs/texto" },
+                    "fuente_provisional": {
+                      "description": "Con qué se llena una columna de fuente POR_CONFIRMAR, solo en borrador y con datos sintéticos (AP-192; V6)",
+                      "$ref": "#/$defs/texto"
+                    },
                     "formato": { "$ref": "#/$defs/texto" }
                   }
                 }

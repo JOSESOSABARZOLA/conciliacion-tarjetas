@@ -41,4 +41,5 @@ campos:
   texto_transaccion:        { tipo: string }
   documento:                { tipo: string,  nota: "Factura asociada, de 13 dígitos" }
   caja_origen:              { tipo: string,  nota: "Columna aprobado del reporte: la caja de origen" }
+  fecha_contable:           { tipo: fecha,   nota: "La fecha contable de un archivo al ERP: la elige quien lo genera, una sola por archivo (CA-043-03)" }
   fecha_registro:           { tipo: fecha,   nota: "En el reporte es igual a la fecha de vencimiento" }

@@ -246,6 +246,62 @@ class BankPackLoaderTest {
         assertThat(reglas(errores(cargar(pack), BANCO))).contains("V4");
     }
 
+    @Test
+    @DisplayName("V4 Una fuente provisional de plantilla que no es un campo canónico (AP-192)")
+    void fuenteProvisionalDesconocida() {
+        ContenidoPack pack = cambiar(
+                liquidadorBase(),
+                "contabilizacion.yaml",
+                "fuente: lote",
+                "fuente: POR_CONFIRMAR, fuente_provisional: campo_inexistente");
+        assertThat(errores(cargar(pack), BANCO)).anySatisfy(error -> {
+            assertThat(error.reglaId()).isEqualTo("V4");
+            assertThat(error.jsonPointer()).isEqualTo("/contabilizacion/plantillas/0/columnas/0/fuente_provisional");
+        });
+    }
+
+    @Test
+    @DisplayName("V6 Una fuente provisional de plantilla avisa en borrador y la plantilla la usa (AP-192)")
+    void fuenteProvisionalEnBorrador() {
+        ContenidoPack pack = cambiar(
+                liquidadorBase(),
+                "contabilizacion.yaml",
+                "fuente: lote",
+                "fuente: POR_CONFIRMAR, fuente_provisional: lote");
+
+        PackLoadReport reporte = cargar(pack);
+
+        assertThat(reporte.advertencias()).anySatisfy(aviso -> {
+            assertThat(aviso.reglaId()).isEqualTo("V6");
+            assertThat(aviso.jsonPointer()).isEqualTo("/contabilizacion/plantillas/0/columnas/0/fuente_provisional");
+        });
+        BankPack banco = reporte.habilitados().get(BANCO);
+        assertThat(banco.plantillasContables()).singleElement().satisfies(plantilla -> {
+            assertThat(plantilla.columnas().getFirst().fuente()).contains("lote");
+            assertThat(plantilla.columnas().get(1).fuente()).contains("'PAGO'");
+        });
+        assertThat(banco.formatoCsv()).hasValueSatisfying(formato -> {
+            assertThat(formato.delimitador()).isEqualTo("|");
+            assertThat(formato.decimal()).isEqualTo(".");
+        });
+    }
+
+    @Test
+    @DisplayName("V6 En producción, una fuente provisional de plantilla deshabilita el pack (AP-192)")
+    void fuenteProvisionalEnProduccion() {
+        ContenidoPack pack = cambiar(
+                cambiar(
+                        liquidadorBase(),
+                        "contabilizacion.yaml",
+                        "fuente: lote",
+                        "fuente: POR_CONFIRMAR, fuente_provisional: lote"),
+                BANK,
+                "modo: borrador",
+                "modo: produccion");
+        assertThat(errores(cargar(pack), BANCO))
+                .anySatisfy(error -> assertThat(error.jsonPointer()).endsWith("/fuente_provisional"));
+    }
+
     @Nested
     @DisplayName("V5 Las vigencias no se solapan ni dejan huecos")
     class V5 {

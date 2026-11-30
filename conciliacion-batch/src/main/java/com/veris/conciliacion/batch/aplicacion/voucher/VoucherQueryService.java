@@ -49,6 +49,14 @@ public class VoucherQueryService {
                 .toList();
     }
 
+    /** Los vouchers conciliados de un corte que todavía no se exportaron (RB-32). */
+    @Transactional(readOnly = true)
+    public List<VoucherDeCorrida> conciliadosDelCorte(long corteId) {
+        return vouchers.deCorteYEstado(corteId, "CONCILIADA").stream()
+                .map(VoucherQueryService::deCorrida)
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public List<VoucherDeCorrida> porIds(List<Long> ids) {
         return vouchers.porIds(ids).stream().map(VoucherQueryService::deCorrida).toList();

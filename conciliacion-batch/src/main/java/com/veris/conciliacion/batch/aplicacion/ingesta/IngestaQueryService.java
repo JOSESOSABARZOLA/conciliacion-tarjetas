@@ -109,6 +109,23 @@ public class IngestaQueryService {
                 .toList();
     }
 
+    /**
+     * Lo que el archivo al ERP necesita de una cuenta por cobrar: sus llaves como están en BC, su asiento y su cuenta.
+     */
+    public record PartidaParaExportar(String lote, String voucher, String asiento, String cuenta) {}
+
+    /** Lo que el archivo al ERP necesita de unas cuentas por cobrar, por su id. */
+    @Transactional(readOnly = true)
+    public Map<Long, PartidaParaExportar> partidasParaExportar(List<Long> ids) {
+        Map<Long, PartidaParaExportar> porId = new LinkedHashMap<>();
+        partidas.paraExportar(ids)
+                .forEach(partida -> porId.put(
+                        partida.id(),
+                        new PartidaParaExportar(
+                                partida.lote(), partida.voucher(), partida.asiento(), partida.cuenta())));
+        return porId;
+    }
+
     /** Lo que declaran unos archivos, sumado, según lo que anotó su validación (AP-191, decisión 6). */
     @Transactional(readOnly = true)
     public TotalesDeclarados declarados(List<Long> ids) {

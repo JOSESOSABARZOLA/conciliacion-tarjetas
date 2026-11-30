@@ -41,6 +41,15 @@ public class ErrorConciliacionRepository {
         this.plantilla = plantilla;
     }
 
+    /** Cuántos errores siguen abiertos en un corte: ni resueltos ni descartados. */
+    public long abiertosDelCorte(long corteId) {
+        return plantilla.queryForObject(
+                "SELECT count(*) FROM errores_conciliacion WHERE corte_id = :corte"
+                        + " AND estado NOT IN ('RESUELTO_MATCH','RESUELTO_SOBRANTE','DESCARTADO')",
+                new MapSqlParameterSource("corte", corteId),
+                Long.class);
+    }
+
     public void insertar(List<ErrorNuevo> errores) {
         SqlParameterSource[] lote = errores.stream()
                 .map(error -> new MapSqlParameterSource()

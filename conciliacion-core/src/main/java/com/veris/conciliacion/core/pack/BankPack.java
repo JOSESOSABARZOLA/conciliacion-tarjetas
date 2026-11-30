@@ -2,6 +2,9 @@ package com.veris.conciliacion.core.pack;
 
 import com.veris.conciliacion.core.calculation.Formula;
 import com.veris.conciliacion.core.canonical.CamposCanonicos;
+import com.veris.conciliacion.core.exporterp.ColumnaContable;
+import com.veris.conciliacion.core.exporterp.FormatoCsv;
+import com.veris.conciliacion.core.exporterp.PlantillaContable;
 import com.veris.conciliacion.core.expresiones.Valor;
 import com.veris.conciliacion.core.pack.LayoutDelPack.ArchivoDelLayout;
 import com.veris.conciliacion.core.pack.LayoutDelPack.CampoDelLayout;
@@ -41,6 +44,7 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
     private static final String MATCHING = "matching.yaml";
     private static final String BANK = "bank.yaml";
     private static final String CALCULOS = "calculos.yaml";
+    private static final String CONTABILIZACION = "contabilizacion.yaml";
     private static final String COMMON = "common.yaml";
     private static final String NIVEL_EXACTO = "exacto";
     private static final int FILA_DE_DATOS_CON_CABECERA = 2;
@@ -115,6 +119,37 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
             }
         }
         return List.copyOf(formulas);
+    }
+
+    /**
+     * Las plantillas del archivo al ERP ({@code contabilizacion.plantillas}). Una columna con la fuente
+     * {@code POR_CONFIRMAR} toma su {@code fuente_provisional}, que V6 solo admite en borrador (AP-192).
+     */
+    public List<PlantillaContable> plantillasContables() {
+        List<PlantillaContable> plantillas = new ArrayList<>();
+        for (JsonNode plantilla :
+                archivos().path(CONTABILIZACION).path("contabilizacion").path("plantillas")) {
+            List<ColumnaContable> columnas = new ArrayList<>();
+            for (JsonNode columna : plantilla.path("columnas")) {
+                Optional<String> fuente = texto(columna.path("fuente")).filter(LayoutDelPack::confirmado);
+                columnas.add(new ColumnaContable(
+                        Recorrido.texto(columna.path("nombre")),
+                        fuente.isPresent() ? fuente : texto(columna.path("fuente_provisional")),
+                        texto(columna.path("formato"))));
+            }
+            plantillas.add(new PlantillaContable(
+                    Recorrido.texto(plantilla.path("id")), Recorrido.texto(plantilla.path("tipo")), columnas));
+        }
+        return List.copyOf(plantillas);
+    }
+
+    /** Cómo se escribe el archivo al ERP ({@code contabilizacion.formato_csv}), si el pack lo da. */
+    public Optional<FormatoCsv> formatoCsv() {
+        JsonNode formato =
+                archivos().path(CONTABILIZACION).path("contabilizacion").path("formato_csv");
+        return texto(formato.path("delimitador"))
+                .flatMap(delimitador ->
+                        texto(formato.path("decimal")).map(decimal -> new FormatoCsv(delimitador, decimal)));
     }
 
     /** El día de la semana que cierra el corte ({@code calendario.corte.dia}), si el pack lo da. */

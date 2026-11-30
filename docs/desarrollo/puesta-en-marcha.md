@@ -120,6 +120,16 @@ El reporte llega por carga manual: la subida desde el panel llega con la pieza 8
 - **Si un paso falla,** la corrida queda `FALLIDA` y sus insumos `ERROR_PROCESO`, y otra corrida del corte los retoma con el mismo resultado. Al arrancar, una corrida que quedó en ejecución pasa a `FALLIDA`.
 - **Fuera del 04-dic:** cruces débiles, estado de cuenta, sobrantes, pendientes legítimos, reproceso, cancelación y reanudación.
 
+### Archivo de cuentas por cobrar para BC (HU-043; AP-192)
+
+`ExportacionService.generar` genera el archivo de un corte; la llamada desde el panel llega con la pieza 8. `ExportacionService.descargar` lo entrega: la descarga es el canal interino hacia BC (PDA-11).
+
+- **Antes de generarlo, comprueba** que el corte esté abierto, que no haya una corrida en ejecución y que la última completada cuadre (CA-024-02). Si quedan errores abiertos, hay que confirmar la exportación parcial.
+- **Entran los vouchers conciliados que todavía no se exportaron** (RB-32), una línea por voucher, con la plantilla `cxc` del pack: cuenta, fecha, valor, lote, voucher y asiento, separados por `|`, con punto decimal y la fecha en DD/MM/AAAA. Sin cabecera, en UTF-8 y con salto de línea `\n`: el contrato con BC sigue siendo provisional (G-16).
+- **De dónde sale cada columna:** lote, voucher y asiento, de la cuenta por cobrar del cruce, como están en BC, con sus ceros a la izquierda. La cuenta, de la cuenta del liquidador de esa partida, y el valor, del vale; las dos son fuentes provisionales del pack. La fecha es la contable que se elige, la misma en todas las líneas (CA-043-03).
+- **Se relee antes de registrarlo** (VF-37): mismas líneas y mismo total. Después se guarda en el almacén con su huella, se registran la exportación y cada línea, los vouchers pasan a `EXPORTADA` y se audita `EXPORT_GENERADA`. Un voucher no puede estar en dos archivos (CA-043-04).
+- **La descarga** comprueba que el archivo guardado sigue teniendo su huella y audita `CSV_DESCARGADO` antes de entregarlo.
+
 ### Datos sintéticos (TSK-040)
 
 `scripts/datos/generar-sinteticos.sh` genera una semana sintética de Diners para las pruebas funcionales. Toma las columnas de los layouts de `config/` y no escribe nada si un pack no es válido.
