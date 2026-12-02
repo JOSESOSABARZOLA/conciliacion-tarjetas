@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { CorteDeBanco, ErrorDeConciliacion, Pagina, ResumenDeErrores } from './contrato';
+import { CorteDeBanco, CorteDetalle, ErrorDeConciliacion, Pagina, ResumenDeErrores } from './contrato';
 import { API } from './ruta';
 
 @Injectable({ providedIn: 'root' })
@@ -10,6 +10,11 @@ export class CortesApi {
 
   delBanco(bancoId: number): Observable<CorteDeBanco[]> {
     return this.http.get<CorteDeBanco[]>(`${API}/cortes`, { params: { bancoId } });
+  }
+
+  /** Un corte con sus liquidaciones, su lista para el cierre y sus corridas (OPA-073). */
+  detalle(corteId: number): Observable<CorteDetalle> {
+    return this.http.get<CorteDetalle>(`${API}/cortes/${corteId}`);
   }
 
   resumenDeErrores(corteId: number): Observable<ResumenDeErrores> {

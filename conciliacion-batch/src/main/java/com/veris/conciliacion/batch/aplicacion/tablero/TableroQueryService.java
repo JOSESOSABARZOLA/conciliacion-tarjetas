@@ -110,8 +110,7 @@ public class TableroQueryService {
                 corte.estado(),
                 corte.fechaDesde(),
                 corte.fechaHasta(),
-                resultados.flatMap(r -> PorcentajeDeCruce.de(
-                        r.conteo(TerminoDeControl.CONCILIADAS.clave()), r.conteo(ResultadosDeCorrida.TOTAL))),
+                resultados.flatMap(CorridaQueryService::pctCruce),
                 abiertos,
                 resultados
                         .map(r -> r.conteo(TerminoDeControl.PROPUESTAS_DEBILES.clave()))

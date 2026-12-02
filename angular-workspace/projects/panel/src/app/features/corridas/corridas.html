@@ -33,6 +33,7 @@
         <td class="numero">{{ corte.insumosPorConciliar }}</td>
         <td>{{ corte.ultimaCorridaEstado ?? 'Ninguna' }}</td>
         <td class="acciones">
+          <a mat-button [routerLink]="['/cortes', corte.corteId]">Ver corte</a>
           @if (sePuedeConciliar(corte)) {
             <button mat-flat-button type="button" (click)="conciliar(corte)">Conciliar</button>
           }

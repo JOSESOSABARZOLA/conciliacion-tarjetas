@@ -68,7 +68,7 @@
             </dl>
           </mat-card-content>
           <mat-card-actions>
-            <a mat-button routerLink="/corridas">Ver detalle</a>
+            <a mat-button [routerLink]="['/cortes', tarjeta.corteId]">Ver detalle</a>
             @if (tarjeta.errores > 0) {
               <a mat-button [routerLink]="['/errores', tarjeta.corteId]">Ver errores</a>
             }

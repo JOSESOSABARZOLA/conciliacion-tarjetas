@@ -1,4 +1,4 @@
-package com.veris.conciliacion.batch.aplicacion.tablero;
+package com.veris.conciliacion.batch.aplicacion.corrida;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

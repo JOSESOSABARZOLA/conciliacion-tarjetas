@@ -2,6 +2,7 @@ package com.veris.conciliacion.batch.persistencia.voucher;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -60,6 +61,18 @@ public class LiquidacionRepository {
                 .param("neto", liquidacion.totalNeto())
                 .query(Long.class)
                 .optional();
+    }
+
+    /** Una liquidación de un corte, con su número y su fecha de corte. */
+    public record LiquidacionDelCorte(String numeroLiquidacion, LocalDate fechaCorte) {}
+
+    public List<LiquidacionDelCorte> delCorte(long corteId) {
+        return jdbc.sql("SELECT numero_liquidacion, fecha_corte FROM liquidaciones WHERE corte_id = :corte"
+                        + " ORDER BY fecha_corte, numero_liquidacion")
+                .param("corte", corteId)
+                .query((fila, n) -> new LiquidacionDelCorte(
+                        fila.getString("numero_liquidacion"), fila.getObject("fecha_corte", LocalDate.class)))
+                .list();
     }
 
     public Optional<LiquidacionExistente> buscar(long bancoId, String numeroLiquidacion, String marca) {

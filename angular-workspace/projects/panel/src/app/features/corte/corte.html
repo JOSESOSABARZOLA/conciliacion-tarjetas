@@ -1,0 +1,98 @@
+@if (error(); as mensaje) {
+  <p class="error" role="alert">{{ mensaje }}</p>
+}
+
+@if (corte(); as datos) {
+  <div class="titulo">
+    <h1 class="encabezado">{{ liquidador(datos.bancoId) }} · corte del {{ datos.fechaDesde }} al {{ datos.fechaHasta }}</h1>
+    <div class="acciones">
+      @if (puedeOperar() && datos.estado === 'ABIERTO') {
+        <button mat-flat-button type="button" [disabled]="lanzando() || enEjecucion()" (click)="conciliar(datos)">
+          Conciliar
+        </button>
+        <a mat-stroked-button [routerLink]="['/exportacion', datos.corteId]">Archivo para el ERP</a>
+      }
+      <a mat-button [routerLink]="['/errores', datos.corteId]">Ver errores</a>
+      @if (enEjecucion()) {
+        <button mat-button type="button" (click)="cargar()">Actualizar</button>
+      }
+    </div>
+  </div>
+  <p>Estado del corte: {{ datos.estado }}</p>
+
+  <h2>Para cerrar el corte</h2>
+  <dl class="ficha">
+    <dt>Errores abiertos</dt>
+    <dd class="numero">{{ datos.checklistCierre.erroresAbiertos }}</dd>
+    <dt>Cruces débiles por confirmar</dt>
+    <dd class="numero">{{ datos.checklistCierre.debilesPendientes }}</dd>
+    <dt>Sobrantes sin exportar</dt>
+    <dd class="numero">{{ datos.checklistCierre.sobrantesSinExportar }}</dd>
+    <dt>Exportaciones contabilizadas</dt>
+    <dd>{{ datos.checklistCierre.exportacionesContabilizadas ? 'Sí' : 'No' }}</dd>
+    <dt>Cuenta transitoria en cero</dt>
+    <dd>
+      {{
+        datos.checklistCierre.transitoriaCero === null
+          ? 'Sin calcular'
+          : datos.checklistCierre.transitoriaCero
+            ? 'Sí'
+            : 'No'
+      }}
+    </dd>
+  </dl>
+
+  <h2>Historial de conciliaciones</h2>
+  @if (datos.corridas.length === 0) {
+    <p>El corte aún no tiene conciliaciones.</p>
+  } @else {
+    <table class="tabla">
+      <caption>Corridas del corte, de la más reciente a la más antigua</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="numero">Número</th>
+          <th scope="col">Tipo</th>
+          <th scope="col">Inicio</th>
+          <th scope="col">Fin</th>
+          <th scope="col">Estado</th>
+          <th scope="col">Resultado</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (corrida of datos.corridas; track corrida.id) {
+          <tr>
+            <td class="numero">{{ corrida.id }}</td>
+            <td>{{ tipo(corrida) }}</td>
+            <td>{{ corrida.iniciadaAt }}</td>
+            <td>{{ corrida.finalizadaAt ?? 'En curso' }}</td>
+            <td>{{ corrida.estado }}</td>
+            <td>{{ resultado(corrida) }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+
+  <h2>Liquidaciones</h2>
+  @if (datos.liquidaciones.length === 0) {
+    <p>El corte aún no tiene liquidaciones leídas.</p>
+  } @else {
+    <table class="tabla">
+      <caption>Liquidaciones del corte, por fecha de corte</caption>
+      <thead>
+        <tr>
+          <th scope="col">Liquidación</th>
+          <th scope="col">Fecha de corte</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (liquidacion of datos.liquidaciones; track $index) {
+          <tr>
+            <td>{{ liquidacion.numeroLiquidacion ?? '—' }}</td>
+            <td>{{ liquidacion.fechaCorte ?? '—' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+}

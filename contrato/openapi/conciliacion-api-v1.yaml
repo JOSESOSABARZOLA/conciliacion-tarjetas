@@ -1,10 +1,13 @@
-# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
+# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
 # Generado a partir de DOC-015 §5.4.3 y SCREEN_API_MAPPING.md §4 (PROMPT 11).
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.6.0-borrador
-  description: '**0.6.0-borrador (D-01 y AP-219, 01-dic-2026):** en `Archivo`, `bancoId`, `bankPackId`, `descargaRpaId`, `archivoPadreId`, `errorDetalle`, `totalRegistros`, `totalMonto` y `procesadoAt` admiten nulo; anular un archivo lo pueden hacer AN, CO y AD, provisional hasta Q-65.
+  version: 0.7.0-borrador
+  description: '**0.7.0-borrador (AP-220 y D-01, 01-dic-2026):** esquema común `CorridaResumen` para las corridas del corte (`getCortesX`) y la lista de corridas (`getCorridas`); `montos` de la corrida con los términos de la ecuación en importe; admiten nulo `transitoria` y `checklistCierre.transitoriaCero` del corte, y `corridaOrigenId`, `versionParametrosId`, `parametrosHash`, `finalizadaAt`, `resultados` y `transitoriaProyectada` de la corrida.
+
+
+    **0.6.0-borrador (D-01 y AP-219, 01-dic-2026):** en `Archivo`, `bancoId`, `bankPackId`, `descargaRpaId`, `archivoPadreId`, `errorDetalle`, `totalRegistros`, `totalMonto` y `procesadoAt` admiten nulo; anular un archivo lo pueden hacer AN, CO y AD, provisional hasta Q-65.
 
 
     **0.5.0-borrador (AP-216 y AP-217, 01-dic-2026):** `pctCruce` se define como porcentaje en texto con dos decimales o nulo en el tablero y en el detalle de la corrida; `numeroDiarioAx` admite nulo en el tablero, las transacciones del corte y los sobrantes, y en el corte, que es una lista, va vacía mientras no se registre ninguno.
@@ -1339,7 +1342,7 @@ paths:
                     content:
                       type: array
                       items:
-                        description: Estructura no definida en el diseño (DOC-015 §5.4.3)
+                        $ref: '#/components/schemas/CorridaResumen'
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -1404,7 +1407,10 @@ paths:
                   tipo:
                     type: string
                   corridaOrigenId:
-                    type: integer
+                    type:
+                    - integer
+                    - 'null'
+                    description: Solo lo tiene un reproceso de errores (D-01)
                     format: int64
                   estado:
                     type: string
@@ -1413,18 +1419,30 @@ paths:
                   gitCommit:
                     type: string
                   versionParametrosId:
-                    type: integer
+                    type:
+                    - integer
+                    - 'null'
+                    description: Nulo si la corrida no usó parámetros de negocio versionados (D-01)
                     format: int64
                   parametrosHash:
-                    type: string
+                    type:
+                    - string
+                    - 'null'
+                    description: Nulo si la corrida no usó parámetros de negocio versionados (D-01)
                   iniciadaAt:
                     type: string
                     format: date-time
                   finalizadaAt:
-                    type: string
+                    type:
+                    - string
+                    - 'null'
+                    description: Nulo mientras la corrida está en ejecución (D-01)
                     format: date-time
                   resultados:
-                    type: object
+                    type:
+                    - object
+                    - 'null'
+                    description: Nulo si la corrida no terminó (D-01)
                     properties:
                       conciliadas:
                         type: integer
@@ -1478,7 +1496,33 @@ paths:
                     - avisos
                     - ecuacionOk
                   montos:
-                    description: Estructura no definida en el diseño (DOC-015 §5.4.3)
+                    type:
+                    - object
+                    - 'null'
+                    description: Los términos de la ecuación de control en importe; nulo si la corrida no terminó (AP-220)
+                    properties:
+                      conciliadas:
+                        $ref: '#/components/schemas/Dinero'
+                      pendientesLegitimas:
+                        $ref: '#/components/schemas/Dinero'
+                      erroresAbiertos:
+                        $ref: '#/components/schemas/Dinero'
+                      sobrantes:
+                        $ref: '#/components/schemas/Dinero'
+                      excluidos:
+                        $ref: '#/components/schemas/Dinero'
+                      rechazadas:
+                        $ref: '#/components/schemas/Dinero'
+                      propuestasDebiles:
+                        $ref: '#/components/schemas/Dinero'
+                    required:
+                    - conciliadas
+                    - pendientesLegitimas
+                    - erroresAbiertos
+                    - sobrantes
+                    - excluidos
+                    - rechazadas
+                    - propuestasDebiles
                   pctCruce:
                     type:
                     - string
@@ -1486,7 +1530,10 @@ paths:
                     pattern: '^\d{1,3}\.\d{2}$'
                     description: Vales conciliados sobre el total de la corrida, en porcentaje con dos decimales y redondeo a la mitad; nulo si la corrida no terminó o no tiene vales (SCR-006)
                   transitoriaProyectada:
-                    $ref: '#/components/schemas/Dinero'
+                    anyOf:
+                    - $ref: '#/components/schemas/Dinero'
+                    - type: 'null'
+                    description: Nulo mientras la cuenta transitoria no se calcule (D-01)
                   desglose:
                     type: object
                     properties:
@@ -2103,7 +2150,10 @@ paths:
                   estadoCorte:
                     type: string
                   transitoria:
-                    $ref: '#/components/schemas/Dinero'
+                    anyOf:
+                    - $ref: '#/components/schemas/Dinero'
+                    - type: 'null'
+                    description: Nulo mientras la cuenta transitoria no se calcule (D-01)
                   numeroDiarioAx:
                     type: array
                     description: Números de documento del ERP de las exportaciones del corte; vacía mientras no se registre ninguno (SCR-013)
@@ -2131,7 +2181,10 @@ paths:
                       exportacionesContabilizadas:
                         type: boolean
                       transitoriaCero:
-                        type: boolean
+                        type:
+                        - boolean
+                        - 'null'
+                        description: Nulo mientras la cuenta transitoria no se calcule (D-01)
                     required:
                     - erroresAbiertos
                     - debilesPendientes
@@ -2140,8 +2193,9 @@ paths:
                     - transitoriaCero
                   corridas:
                     type: array
+                    description: Las corridas del corte, de la más reciente a la más antigua (AP-220)
                     items:
-                      description: Estructura no definida en el diseño (DOC-015 §5.4.3)
+                      $ref: '#/components/schemas/CorridaResumen'
                 required:
                 - corteId
                 - bancoId
@@ -7403,6 +7457,62 @@ components:
       - status
       - codigo
       - quePaso
+    CorridaResumen:
+      type: object
+      description: Una corrida en una lista, con su resultado si terminó (AP-220; historial de SCR-006)
+      properties:
+        id:
+          type: integer
+          format: int64
+        bancoId:
+          type: integer
+          format: int64
+        corteId:
+          type: integer
+          format: int64
+        tipo:
+          type: string
+          enum:
+          - CONCILIACION
+          - REPROCESO_ERRORES
+        estado:
+          type: string
+          enum:
+          - EN_EJECUCION
+          - COMPLETADA
+          - FALLIDA
+          - CANCELADA
+          - ANULADA
+        iniciadaAt:
+          type: string
+          format: date-time
+        finalizadaAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Nulo mientras la corrida está en ejecución
+        cuadra:
+          type:
+          - boolean
+          - 'null'
+          description: Si cuadra la ecuación de control; nulo si la corrida no terminó
+        pctCruce:
+          type:
+          - string
+          - 'null'
+          pattern: '^\d{1,3}\.\d{2}$'
+          description: Vales conciliados sobre el total de la corrida, en porcentaje con dos decimales y redondeo a la mitad; nulo si no terminó o no tiene vales
+      required:
+      - id
+      - bancoId
+      - corteId
+      - tipo
+      - estado
+      - iniciadaAt
+      - finalizadaAt
+      - cuadra
+      - pctCruce
     Archivo:
       type: object
       properties:

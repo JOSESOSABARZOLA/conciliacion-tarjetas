@@ -1,8 +1,11 @@
 package com.veris.conciliacion.batch.persistencia.corrida;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -136,6 +139,70 @@ public class CorridaRepository {
                         fila.getObject("finalizada_at", OffsetDateTime.class),
                         fila.getString("resultados")))
                 .optional();
+    }
+
+    /** Una corrida en una lista, con su resultado guardado tal cual. */
+    public record CorridaListada(
+            long id,
+            long bancoId,
+            long corteId,
+            String tipo,
+            String estado,
+            OffsetDateTime iniciadaAt,
+            OffsetDateTime finalizadaAt,
+            String resultados) {}
+
+    /** Los filtros de la lista; un nulo es «sin filtro». */
+    public record FiltrosDeCorridas(
+            Long bancoId, Long corteId, String tipo, String estado, OffsetDateTime desde, OffsetDateTime antesDe) {}
+
+    public long contar(FiltrosDeCorridas filtros) {
+        Map<String, Object> parametros = new HashMap<>();
+        return jdbc.sql("SELECT count(*) FROM corridas" + donde(filtros, parametros))
+                .params(parametros)
+                .query(Long.class)
+                .single();
+    }
+
+    /** Las corridas de la más reciente a la más antigua, o al revés; el orden es fijo, nunca texto del usuario. */
+    public List<CorridaListada> lista(FiltrosDeCorridas filtros, boolean recientesPrimero, int desde, int cuantos) {
+        Map<String, Object> parametros = new HashMap<>();
+        parametros.put("desde", desde);
+        parametros.put("cuantos", cuantos);
+        String orden = recientesPrimero ? "iniciada_at DESC, id DESC" : "iniciada_at ASC, id ASC";
+        return jdbc.sql("SELECT id, banco_id, corte_id, tipo, estado, iniciada_at, finalizada_at,"
+                        + " CAST(resultados AS text) AS resultados FROM corridas" + donde(filtros, parametros)
+                        + " ORDER BY " + orden + " OFFSET :desde LIMIT :cuantos")
+                .params(parametros)
+                .query((fila, n) -> new CorridaListada(
+                        fila.getLong("id"),
+                        fila.getLong("banco_id"),
+                        fila.getLong("corte_id"),
+                        fila.getString("tipo"),
+                        fila.getString("estado"),
+                        fila.getObject("iniciada_at", OffsetDateTime.class),
+                        fila.getObject("finalizada_at", OffsetDateTime.class),
+                        fila.getString("resultados")))
+                .list();
+    }
+
+    private static String donde(FiltrosDeCorridas filtros, Map<String, Object> parametros) {
+        List<String> condiciones = new ArrayList<>();
+        condicion(condiciones, parametros, "banco_id = :banco", "banco", filtros.bancoId());
+        condicion(condiciones, parametros, "corte_id = :corte", "corte", filtros.corteId());
+        condicion(condiciones, parametros, "tipo = :tipo", "tipo", filtros.tipo());
+        condicion(condiciones, parametros, "estado = :estado", "estado", filtros.estado());
+        condicion(condiciones, parametros, "iniciada_at >= :inicio", "inicio", filtros.desde());
+        condicion(condiciones, parametros, "iniciada_at < :fin", "fin", filtros.antesDe());
+        return condiciones.isEmpty() ? "" : " WHERE " + String.join(" AND ", condiciones);
+    }
+
+    private static void condicion(
+            List<String> condiciones, Map<String, Object> parametros, String sql, String nombre, Object valor) {
+        if (valor != null) {
+            condiciones.add(sql);
+            parametros.put(nombre, valor);
+        }
     }
 
     /** La última corrida de un corte, en cualquier estado. */

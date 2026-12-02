@@ -210,3 +210,37 @@ export interface FiltrosDeArchivos {
   tipo: string | null;
   estado: string | null;
 }
+
+/** Una corrida en una lista (`CorridaResumen`, contrato 0.7.0-borrador). */
+export interface CorridaResumen {
+  id: number;
+  bancoId: number;
+  corteId: number;
+  tipo: 'CONCILIACION' | 'REPROCESO_ERRORES';
+  estado: string;
+  iniciadaAt: string;
+  finalizadaAt: string | null;
+  cuadra: boolean | null;
+  pctCruce: string | null;
+}
+
+/** 200 de GET /cortes/{id}. */
+export interface CorteDetalle {
+  corteId: number;
+  bancoId: number;
+  fechaDesde: string;
+  fechaHasta: string;
+  estado: 'ABIERTO' | 'CONCILIADO_BANCO' | 'CERRADO';
+  estadoCorte: string;
+  transitoria: Dinero | null;
+  numeroDiarioAx: string[];
+  liquidaciones: { numeroLiquidacion: string | null; fechaCorte: string | null }[];
+  checklistCierre: {
+    erroresAbiertos: number;
+    debilesPendientes: number;
+    sobrantesSinExportar: number;
+    exportacionesContabilizadas: boolean;
+    transitoriaCero: boolean | null;
+  };
+  corridas: CorridaResumen[];
+}

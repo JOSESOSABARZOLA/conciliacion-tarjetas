@@ -33,6 +33,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/corridas/corridas').then((m) => m.Corridas),
   },
   {
+    path: 'cortes/:corteId',
+    title: 'Corte',
+    canActivate: [conRol(CONSULTAN)],
+    loadComponent: () => import('./features/corte/corte').then((m) => m.Corte),
+  },
+  {
     path: 'errores/:corteId',
     title: 'Errores del corte',
     canActivate: [conRol(CONSULTAN)],

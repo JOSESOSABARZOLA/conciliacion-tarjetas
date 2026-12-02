@@ -8,7 +8,11 @@ import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
 import com.veris.conciliacion.batch.persistencia.corrida.CorridaRepository;
 import com.veris.conciliacion.batch.persistencia.corrida.CorridaRepository.CorridaFila;
 import com.veris.conciliacion.core.canonical.Money;
+import com.veris.conciliacion.core.control.TerminoDeControl;
+import com.veris.conciliacion.core.puertos.Reloj;
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -166,6 +170,94 @@ public class CorridaQueryService {
                         resultados(corrida.resultados()),
                         calculos.totalesPorConcepto(corrida.id()),
                         ingesta.descripciones(corridas.archivos(corrida.id()))));
+    }
+
+    /** Una corrida en una lista (CorridaResumen, AP-220): si cuadra y su cruce, solo si terminó. */
+    public record CorridaResumida(
+            long id,
+            long bancoId,
+            long corteId,
+            String tipo,
+            String estado,
+            OffsetDateTime iniciadaAt,
+            Optional<OffsetDateTime> finalizadaAt,
+            Optional<Boolean> cuadra,
+            Optional<BigDecimal> pctCruce) {}
+
+    /** Los filtros de la lista; el período es un mes de inicio en el huso de Ecuador. */
+    public record FiltrosDeCorridas(
+            Optional<Long> bancoId,
+            Optional<Long> corteId,
+            Optional<String> tipo,
+            Optional<String> estado,
+            Optional<YearMonth> periodo) {}
+
+    public record PaginaDeCorridas(
+            List<CorridaResumida> contenido, int pagina, int tamano, long totalElementos, int totalPaginas) {}
+
+    /** Las corridas de un corte, de la más reciente a la más antigua (historial de SCR-006). */
+    @Transactional(readOnly = true)
+    public List<CorridaResumida> delCorte(long corteId) {
+        return lista(
+                        new FiltrosDeCorridas(
+                                Optional.empty(),
+                                Optional.of(corteId),
+                                Optional.empty(),
+                                Optional.empty(),
+                                Optional.empty()),
+                        true,
+                        0,
+                        Integer.MAX_VALUE)
+                .contenido();
+    }
+
+    @Transactional(readOnly = true)
+    public PaginaDeCorridas lista(FiltrosDeCorridas filtros, boolean recientesPrimero, int pagina, int tamano) {
+        CorridaRepository.FiltrosDeCorridas sql = new CorridaRepository.FiltrosDeCorridas(
+                filtros.bancoId().orElse(null),
+                filtros.corteId().orElse(null),
+                filtros.tipo().orElse(null),
+                filtros.estado().orElse(null),
+                filtros.periodo()
+                        .map(mes ->
+                                mes.atDay(1).atStartOfDay(Reloj.ZONA_NEGOCIO).toOffsetDateTime())
+                        .orElse(null),
+                filtros.periodo()
+                        .map(mes -> mes.plusMonths(1)
+                                .atDay(1)
+                                .atStartOfDay(Reloj.ZONA_NEGOCIO)
+                                .toOffsetDateTime())
+                        .orElse(null));
+        long total = corridas.contar(sql);
+        long desde = (long) pagina * tamano;
+        List<CorridaResumida> contenido = desde >= total
+                ? List.of()
+                : corridas.lista(sql, recientesPrimero, (int) desde, tamano).stream()
+                        .map(CorridaQueryService::resumida)
+                        .toList();
+        int paginas = tamano == Integer.MAX_VALUE ? 1 : (int) ((total + tamano - 1) / tamano);
+        return new PaginaDeCorridas(contenido, pagina, tamano, total, paginas);
+    }
+
+    /** El porcentaje de vales conciliados sobre el total de la corrida, si tiene vales. */
+    public static Optional<BigDecimal> pctCruce(ResultadosDeCorrida resultados) {
+        return PorcentajeDeCruce.de(
+                resultados.conteo(TerminoDeControl.CONCILIADAS.clave()), resultados.conteo(ResultadosDeCorrida.TOTAL));
+    }
+
+    private static CorridaResumida resumida(CorridaRepository.CorridaListada fila) {
+        Optional<ResultadosDeCorrida> resultados =
+                COMPLETADA.equals(fila.estado()) ? resultados(fila.resultados()) : Optional.empty();
+        return new CorridaResumida(
+                fila.id(),
+                fila.bancoId(),
+                fila.corteId(),
+                fila.tipo(),
+                fila.estado(),
+                fila.iniciadaAt(),
+                Optional.ofNullable(fila.finalizadaAt()),
+                resultados.map(ResultadosDeCorrida::cuadra),
+                resultados.flatMap(CorridaQueryService::pctCruce));
     }
 
     /** Las corridas que usó cada archivo, como insumo o como carga del reporte del ERP, en orden. */

@@ -1,10 +1,10 @@
-package com.veris.conciliacion.batch.aplicacion.tablero;
+package com.veris.conciliacion.batch.aplicacion.corrida;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Optional;
 
-/** El porcentaje de vales conciliados de una corrida, como lo muestra el tablero (SCR-002). */
+/** El porcentaje de vales conciliados de una corrida, como lo muestran el tablero y el corte (SCR-002, SCR-006). */
 public final class PorcentajeDeCruce {
 
     private static final int ESCALA = 2;
