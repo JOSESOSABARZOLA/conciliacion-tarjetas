@@ -37,7 +37,7 @@ describe('ResultadoDeCorrida (HU-024)', () => {
     const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
 
     expect(texto).toContain('La ecuación de control cuadra');
-    for (const valor of ['19', '14', '4', '1', '9876.54', '0.00', '123.45', '18.52', '2.00']) {
+    for (const valor of ['19', '14', '4', '1', 'USD 9.876,54', 'USD 0,00', 'USD 123,45', 'USD 18,52', 'USD 2,00']) {
       expect(texto).toContain(valor);
     }
     expect(texto).toContain('El reporte del ERP es anterior al fin del corte');

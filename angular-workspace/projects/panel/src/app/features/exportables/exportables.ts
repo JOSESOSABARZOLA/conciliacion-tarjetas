@@ -1,3 +1,7 @@
+import { formatearFecha, formatearPeriodo } from '../../shared/formato/formatos';
+import { Cargando } from '../../shared/cargando/cargando';
+import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
+import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
@@ -5,7 +9,8 @@ import { firstValueFrom } from 'rxjs';
 import { Exportable, Pagina, TipoDeExportable } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
 import { ExportablesApi } from '../../core/api/exportables-api';
-import { mensajeDeError } from '../../core/http/problema';
+import { diagnosticoDe } from '../../core/http/problema';
+import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 
 const NOMBRE_DEL_TIPO: Record<TipoDeExportable, string> = {
   CONCILIADO_PERIODO: 'Lo conciliado',
@@ -21,7 +26,14 @@ const TAMANO = 50;
  */
 @Component({
   selector: 'conc-exportables',
-  imports: [RouterLink, MatButtonModule],
+  imports: [
+    TarjetaDeDiagnostico,
+    Cargando,
+    EstadoVacio,
+    FechaHoraPipe,
+    RouterLink,
+    MatButtonModule,
+  ],
   templateUrl: './exportables.html',
 })
 export class Exportables implements OnInit {
@@ -35,15 +47,15 @@ export class Exportables implements OnInit {
   protected readonly bancoId = signal<number | null>(null);
   protected readonly periodo = signal<string | null>(null);
   protected readonly historial = signal<Pagina<Exportable> | null>(null);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<Diagnostico | null>(null);
 
   async ngOnInit(): Promise<void> {
     try {
       const corte = await firstValueFrom(this.cortes.detalle(this.corte()));
       this.bancoId.set(corte.bancoId);
-      this.periodo.set(`${corte.fechaDesde} a ${corte.fechaHasta}`);
+      this.periodo.set(`${formatearFecha(corte.fechaDesde)} a ${formatearFecha(corte.fechaHasta)}`);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
       return;
     }
     await this.verPagina(0);
@@ -57,6 +69,10 @@ export class Exportables implements OnInit {
     return this.api.rutaDeLosErrores(this.corte());
   }
 
+  protected periodoLegible(periodo: string | null): string {
+    return formatearPeriodo(periodo);
+  }
+
   protected nombreDelTipo(tipo: TipoDeExportable): string {
     return NOMBRE_DEL_TIPO[tipo];
   }
@@ -66,7 +82,7 @@ export class Exportables implements OnInit {
       this.historial.set(await firstValueFrom(this.api.historial(this.bancoId(), null, pagina, TAMANO)));
       this.error.set(null);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
   }
 }

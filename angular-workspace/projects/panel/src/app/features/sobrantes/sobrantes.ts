@@ -1,3 +1,10 @@
+import { Cargando } from '../../shared/cargando/cargando';
+import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
+import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
+import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
+import { FechaPipe } from '../../shared/formato/fecha-pipe';
+import { ImportePipe } from '../../shared/formato/importe-pipe';
+import { Avisos } from '../../core/avisos/avisos';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,21 +16,16 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Pagina, Sobrante } from '../../core/api/contrato';
 import { SobrantesApi } from '../../core/api/sobrantes-api';
-import { mensajeDeError } from '../../core/http/problema';
+import { diagnosticoDe } from '../../core/http/problema';
+import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { DevolverSobrante } from './devolver-sobrante';
 
 const TAMANO_DE_PAGINA = 50;
 
-const NOMBRE_DEL_ESTADO: Record<string, string> = {
-  REGISTRADO: 'Registrado',
-  EXPORTADO: 'Exportado',
-  CONTABILIZADO: 'Contabilizado',
-  RECLAMADO: 'Reclamado',
-  DEVUELTO: 'Devuelto',
-  ANULADO: 'Anulado (devuelto a errores)',
-};
+/** Los estados del sobrante en el orden del filtro; el nombre sale del catálogo único (CUI-22). */
+const ESTADOS_DEL_SOBRANTE = ['REGISTRADO', 'EXPORTADO', 'CONTABILIZADO', 'RECLAMADO', 'DEVUELTO', 'ANULADO'];
 
 /**
  * SCR-010: los sobrantes, activos e histórico, con su verificación (VF-28) y su texto contable; derivar los
@@ -31,11 +33,25 @@ const NOMBRE_DEL_ESTADO: Record<string, string> = {
  */
 @Component({
   selector: 'conc-sobrantes',
-  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatSelectModule],
+  imports: [
+    TarjetaDeDiagnostico,
+    Cargando,
+    EstadoVacio,
+    EtiquetaDeEstado,
+    FechaPipe,
+    ImportePipe,
+    ReactiveFormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatCheckboxModule,
+    MatFormFieldModule,
+    MatSelectModule,
+  ],
   templateUrl: './sobrantes.html',
 })
 export class Sobrantes implements OnInit {
   private readonly sobrantes = inject(SobrantesApi);
+  private readonly avisos = inject(Avisos);
   private readonly sesion = inject(Sesion);
   private readonly dialogo = inject(MatDialog);
 
@@ -44,10 +60,12 @@ export class Sobrantes implements OnInit {
 
   protected readonly corte = computed(() => (this.corteId() ? Number(this.corteId()) : null));
   protected readonly estado = new FormControl<string | null>(null);
-  protected readonly estados = Object.entries(NOMBRE_DEL_ESTADO).map(([valor, nombre]) => ({ valor, nombre }));
+  protected readonly estados = ESTADOS_DEL_SOBRANTE.map((valor) => ({
+    valor,
+    nombre: estadoLegible('sobrante', valor).etiqueta,
+  }));
   protected readonly pagina = signal<Pagina<Sobrante> | null>(null);
-  protected readonly error = signal<string | null>(null);
-  protected readonly aviso = signal<string | null>(null);
+  protected readonly error = signal<Diagnostico | null>(null);
   protected readonly puedeOperar = signal(false);
   protected readonly trabajando = signal(false);
   protected readonly seleccion = signal<ReadonlySet<number>>(new Set());
@@ -61,9 +79,6 @@ export class Sobrantes implements OnInit {
     await this.verPagina(0);
   }
 
-  protected nombreDelEstado(estado: string): string {
-    return NOMBRE_DEL_ESTADO[estado] ?? estado;
-  }
 
   protected verificacion(sobrante: Sobrante): string {
     const { sinCruce, sinCuentaPorCobrar, sinPropuestaDebil } = sobrante.verificacion;
@@ -86,7 +101,7 @@ export class Sobrantes implements OnInit {
       );
       this.error.set(null);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
   }
 
@@ -104,14 +119,14 @@ export class Sobrantes implements OnInit {
     this.trabajando.set(true);
     try {
       const resultado = await firstValueFrom(this.sobrantes.derivar([...this.seleccion()]));
-      this.aviso.set(
+      this.avisos.exito(
         `${resultado.derivados.length} ${resultado.derivados.length === 1 ? 'sobrante derivado' : 'sobrantes derivados'}` +
           ' a otras cuentas por pagar; se exportan con el archivo para el ERP.',
       );
       this.error.set(null);
       await this.verPagina(this.pagina()?.page ?? 0);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     } finally {
       this.trabajando.set(false);
     }
@@ -127,11 +142,11 @@ export class Sobrantes implements OnInit {
     this.trabajando.set(true);
     try {
       const error = await firstValueFrom(this.sobrantes.devolver(sobrante.id, motivo));
-      this.aviso.set(`El sobrante volvió a errores como el error ${error.id}.`);
+      this.avisos.exito(`El sobrante volvió a errores como el error ${error.id}.`);
       this.error.set(null);
       await this.verPagina(this.pagina()?.page ?? 0);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     } finally {
       this.trabajando.set(false);
     }

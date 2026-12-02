@@ -1,3 +1,9 @@
+import { Cargando } from '../../shared/cargando/cargando';
+import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
+import { DominioDeEstado } from '../../shared/estado/catalogo-de-estados';
+import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
+import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
+import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -12,7 +18,8 @@ import { Banco, ElementoDelHistorico, Pagina, TipoDelHistorico } from '../../cor
 import { ExportablesApi } from '../../core/api/exportables-api';
 import { ExportacionesApi } from '../../core/api/exportaciones-api';
 import { FiltrosDelHistorico, HistoricoApi } from '../../core/api/historico-api';
-import { mensajeDeError } from '../../core/http/problema';
+import { diagnosticoDe } from '../../core/http/problema';
+import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 
@@ -25,6 +32,14 @@ const NOMBRE_DEL_TIPO: Record<TipoDelHistorico, string> = {
 };
 
 const TAMANO = 50;
+
+const DOMINIO_DEL_TIPO: Record<TipoDelHistorico, DominioDeEstado> = {
+  CORRIDA: 'corrida',
+  ARCHIVO: 'archivo',
+  DESCARGA_RPA: 'descarga',
+  EXPORTACION: 'exportacion',
+  EXPORTABLE: 'exportable',
+};
 
 /** Adónde lleva «Abrir» y qué original se descarga, según el tipo. */
 interface Destino {
@@ -39,7 +54,20 @@ interface Destino {
  */
 @Component({
   selector: 'conc-historico',
-  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule],
+  imports: [
+    TarjetaDeDiagnostico,
+    Cargando,
+    EstadoVacio,
+    EtiquetaDeEstado,
+    FechaHoraPipe,
+    FechaPipe,
+    ReactiveFormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatSelectModule,
+  ],
   templateUrl: './historico.html',
 })
 export class Historico implements OnInit {
@@ -53,7 +81,7 @@ export class Historico implements OnInit {
   protected readonly tipos = Object.entries(NOMBRE_DEL_TIPO) as [TipoDelHistorico, string][];
   protected readonly bancos = signal<Banco[]>([]);
   protected readonly pagina = signal<Pagina<ElementoDelHistorico> | null>(null);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<Diagnostico | null>(null);
   protected readonly filtros = new FormGroup({
     bancoId: new FormControl<number | null>(null),
     desde: new FormControl('', { nonNullable: true }),
@@ -69,13 +97,18 @@ export class Historico implements OnInit {
     try {
       this.bancos.set(await firstValueFrom(this.bancosApi.todos()));
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
     await this.verPagina(0);
   }
 
   protected nombreDelTipo(tipo: TipoDelHistorico): string {
     return NOMBRE_DEL_TIPO[tipo];
+  }
+
+  /** El estado de cada elemento se lee en el dominio de su tipo (CUI-22). */
+  protected dominioDelEstado(tipo: TipoDelHistorico): DominioDeEstado {
+    return DOMINIO_DEL_TIPO[tipo];
   }
 
   protected nombreDelBanco(id: number | null): string {
@@ -122,7 +155,7 @@ export class Historico implements OnInit {
       this.pagina.set(await firstValueFrom(this.api.buscar(this.aplicados(), numero, TAMANO)));
       this.error.set(null);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
   }
 }

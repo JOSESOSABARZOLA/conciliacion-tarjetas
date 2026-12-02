@@ -1,16 +1,21 @@
+import { AccionDeFila, AccionesDeFila } from '../../shared/acciones-de-fila/acciones-de-fila';
+import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
+import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
+import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { BancosApi } from '../../core/api/bancos-api';
 import { Banco, Corrida, CorteDeBanco } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
 import { CorridasApi } from '../../core/api/corridas-api';
-import { mensajeDeError } from '../../core/http/problema';
+import { diagnosticoDe } from '../../core/http/problema';
+import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { ResultadoDeCorrida } from './resultado-de-corrida';
@@ -23,8 +28,12 @@ const SONDEO_OCULTO_MS = 10_000;
 @Component({
   selector: 'conc-corridas',
   imports: [
+    TarjetaDeDiagnostico,
+    AccionesDeFila,
+    EstadoVacio,
+    EtiquetaDeEstado,
+    FechaPipe,
     ReactiveFormsModule,
-    RouterLink,
     MatFormFieldModule,
     MatSelectModule,
     MatButtonModule,
@@ -38,13 +47,14 @@ export class Corridas implements OnInit {
   private readonly cortesApi = inject(CortesApi);
   private readonly corridasApi = inject(CorridasApi);
   private readonly sesion = inject(Sesion);
+  private readonly router = inject(Router);
   private sondeo: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly banco = new FormControl<number | null>(null);
   protected readonly bancos = signal<Banco[]>([]);
   protected readonly cortes = signal<CorteDeBanco[]>([]);
   protected readonly corrida = signal<Corrida | null>(null);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<Diagnostico | null>(null);
   protected readonly puedeOperar = signal(false);
 
   constructor() {
@@ -59,7 +69,7 @@ export class Corridas implements OnInit {
       this.bancos.set(bancos);
       this.banco.setValue(bancos.find((banco) => banco.codigo === 'diners')?.id ?? bancos[0]?.id ?? null);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
   }
 
@@ -71,8 +81,29 @@ export class Corridas implements OnInit {
     try {
       this.cortes.set(await firstValueFrom(this.cortesApi.delBanco(banco)));
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
+  }
+
+  /** Adónde se puede ir desde cada corte (CUI-09): en un menú si son más de dos. */
+  protected acciones(corte: CorteDeBanco): AccionDeFila[] {
+    const acciones: AccionDeFila[] = [
+      { texto: 'Ver corte', ejecutar: () => void this.router.navigate(['/cortes', corte.corteId]) },
+    ];
+    const ultima = corte.ultimaCorridaId;
+    if (ultima !== null) {
+      acciones.push(
+        { texto: 'Ver resultado', ejecutar: () => void this.ver(ultima) },
+        { texto: 'Ver errores', ejecutar: () => void this.router.navigate(['/errores', corte.corteId]) },
+      );
+      if (this.puedeOperar()) {
+        acciones.push({
+          texto: 'Archivo para el ERP',
+          ejecutar: () => void this.router.navigate(['/exportacion', corte.corteId]),
+        });
+      }
+    }
+    return acciones;
   }
 
   protected sePuedeConciliar(corte: CorteDeBanco): boolean {
@@ -94,7 +125,7 @@ export class Corridas implements OnInit {
       const lanzada = await firstValueFrom(this.corridasApi.lanzar(banco, corte.corteId));
       await this.ver(lanzada.corridaId);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
   }
 
@@ -110,7 +141,7 @@ export class Corridas implements OnInit {
         await this.cargarCortes();
       }
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
   }
 

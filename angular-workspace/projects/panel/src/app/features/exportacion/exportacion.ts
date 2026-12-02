@@ -1,3 +1,12 @@
+import { AccionDeFila, AccionesDeFila } from '../../shared/acciones-de-fila/acciones-de-fila';
+import { confirmar } from '../../shared/confirmacion/confirmacion';
+import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
+import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
+import { FechaPipe } from '../../shared/formato/fecha-pipe';
+import { ImportePipe } from '../../shared/formato/importe-pipe';
+import { Icono } from '../../shared/icono/icono';
+import { Avisos } from '../../core/avisos/avisos';
+import { formatearImporte } from '../../shared/formato/formatos';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -15,18 +24,11 @@ import {
   VistaPreviaDeExportacion,
 } from '../../core/api/contrato';
 import { ExportacionesApi } from '../../core/api/exportaciones-api';
-import { mensajeDeError } from '../../core/http/problema';
+import { diagnosticoDe } from '../../core/http/problema';
+import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { AnularExportacion } from './anular-exportacion';
 import { DocumentoDelErp, RegistrarDocumento } from './registrar-documento';
 import { RegistrarRechazo } from './registrar-rechazo';
-
-const NOMBRE_DEL_ESTADO: Record<EstadoDeExportacion, string> = {
-  GENERADA: 'Generado',
-  DEPOSITADA: 'Entregado al ERP',
-  CONTABILIZADA: 'Contabilizado',
-  FALLIDA: 'Rechazado por el ERP',
-  ANULADA: 'Anulado',
-};
 
 /** Qué estados admiten cada acción (EST-07; AP-228). */
 const SE_ENTREGA: EstadoDeExportacion[] = ['GENERADA'];
@@ -41,6 +43,13 @@ const SE_ANULA: EstadoDeExportacion[] = ['GENERADA', 'DEPOSITADA', 'FALLIDA'];
 @Component({
   selector: 'conc-exportacion',
   imports: [
+    TarjetaDeDiagnostico,
+    AccionesDeFila,
+    EstadoVacio,
+    EtiquetaDeEstado,
+    FechaPipe,
+    ImportePipe,
+    Icono,
     ReactiveFormsModule,
     RouterLink,
     MatCardModule,
@@ -53,6 +62,7 @@ const SE_ANULA: EstadoDeExportacion[] = ['GENERADA', 'DEPOSITADA', 'FALLIDA'];
 })
 export class Exportacion implements OnInit {
   private readonly exportaciones = inject(ExportacionesApi);
+  private readonly avisos = inject(Avisos);
   private readonly dialogo = inject(MatDialog);
 
   /** El corte de la ruta {@code exportacion/:corteId}. */
@@ -69,8 +79,7 @@ export class Exportacion implements OnInit {
   protected readonly opciones = signal<OpcionesDeExportacion | null>(null);
   protected readonly vistaPrevia = signal<VistaPreviaDeExportacion | null>(null);
   protected readonly lista = signal<ExportacionDeLaApi[]>([]);
-  protected readonly error = signal<string | null>(null);
-  protected readonly aviso = signal<string | null>(null);
+  protected readonly error = signal<Diagnostico | null>(null);
   protected readonly enviando = signal(false);
 
   /** Las columnas de la vista previa, en el orden del archivo. */
@@ -83,8 +92,28 @@ export class Exportacion implements OnInit {
     await this.cargar();
   }
 
-  protected nombreDelEstado(estado: EstadoDeExportacion): string {
-    return NOMBRE_DEL_ESTADO[estado];
+  /** Las transiciones que admite el estado del archivo (EST-07), como acciones de su fila (CUI-09). */
+  protected acciones(exportacion: ExportacionDeLaApi): AccionDeFila[] {
+    const acciones: AccionDeFila[] = [];
+    const ocupado = this.enviando();
+    if (this.seEntrega(exportacion)) {
+      acciones.push({ texto: 'Marcar entregado', deshabilitada: ocupado, ejecutar: () => void this.entregar(exportacion) });
+    }
+    if (this.seContabilizaORechaza(exportacion)) {
+      acciones.push(
+        { texto: 'Registrar documento', deshabilitada: ocupado, ejecutar: () => void this.registrarDocumento(exportacion) },
+        { texto: 'Registrar rechazo', deshabilitada: ocupado, ejecutar: () => void this.registrarRechazo(exportacion) },
+      );
+    }
+    if (this.seAnula(exportacion)) {
+      acciones.push({
+        texto: 'Anular',
+        destructiva: true,
+        deshabilitada: ocupado,
+        ejecutar: () => void this.anular(exportacion),
+      });
+    }
+    return acciones;
   }
 
   protected seEntrega(exportacion: ExportacionDeLaApi): boolean {
@@ -125,18 +154,30 @@ export class Exportacion implements OnInit {
         this.exportaciones.generar(this.corte(), this.fechaContable.value, this.confirmarParcial.value),
       );
       this.vistaPrevia.set(null);
-      this.aviso.set(
+      this.avisos.exito(
         generada.archivos
-          .map((archivo) => `${archivo.nombre} generado: ${archivo.totalLineas} líneas por ${archivo.totalValor}.`)
+          .map(
+            (archivo) =>
+              `${archivo.nombre} generado: ${archivo.totalLineas} líneas por ${formatearImporte(archivo.totalValor)}.`,
+          )
           .join(' '),
       );
     });
   }
 
+  /** Entregado no tiene vuelta atrás: se confirma (CUI-29). */
   protected async entregar(exportacion: ExportacionDeLaApi): Promise<void> {
+    const confirmada = await confirmar(this.dialogo, {
+      titulo: 'Marcar el archivo como entregado',
+      consecuencia: `${exportacion.nombre} queda entregado al ERP. Después solo se puede registrar su documento o su rechazo.`,
+      accion: 'Marcar entregado',
+    });
+    if (!confirmada) {
+      return;
+    }
     await this.hacer(async () => {
       await firstValueFrom(this.exportaciones.entregada(exportacion.id));
-      this.aviso.set(`${exportacion.nombre} marcado como entregado al ERP.`);
+      this.avisos.exito(`${exportacion.nombre} marcado como entregado al ERP.`);
     });
   }
 
@@ -153,7 +194,7 @@ export class Exportacion implements OnInit {
       await firstValueFrom(
         this.exportaciones.documento(exportacion.id, documento.numeroDocumentoErp, documento.fechaImportacion),
       );
-      this.aviso.set(`${exportacion.nombre} contabilizado con el documento ${documento.numeroDocumentoErp}.`);
+      this.avisos.exito(`${exportacion.nombre} contabilizado con el documento ${documento.numeroDocumentoErp}.`);
     });
   }
 
@@ -166,7 +207,7 @@ export class Exportacion implements OnInit {
     }
     await this.hacer(async () => {
       await firstValueFrom(this.exportaciones.rechazada(exportacion.id, detalle));
-      this.aviso.set(`${exportacion.nombre} rechazado por el ERP. Anúlelo para volver a exportar sus vouchers.`);
+      this.avisos.exito(`${exportacion.nombre} rechazado por el ERP. Anúlelo para volver a exportar sus vouchers.`);
     });
   }
 
@@ -179,7 +220,7 @@ export class Exportacion implements OnInit {
     }
     await this.hacer(async () => {
       await firstValueFrom(this.exportaciones.anular(exportacion.id, motivo));
-      this.aviso.set(`${exportacion.nombre} anulado: sus vouchers se pueden exportar otra vez.`);
+      this.avisos.exito(`${exportacion.nombre} anulado: sus vouchers se pueden exportar otra vez.`);
     });
   }
 
@@ -198,7 +239,7 @@ export class Exportacion implements OnInit {
       this.error.set(null);
       await this.cargar();
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     } finally {
       this.enviando.set(false);
     }
@@ -213,7 +254,7 @@ export class Exportacion implements OnInit {
       this.opciones.set(opciones);
       this.lista.set(lista);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
   }
 }

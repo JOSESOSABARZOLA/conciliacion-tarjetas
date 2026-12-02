@@ -14,7 +14,8 @@
     @for (plantilla of datos.plantillas; track plantilla.plantilla) {
       <dt>Por exportar en {{ plantilla.plantilla }}</dt>
       <dd>
-        <span class="numero">{{ plantilla.lineas }}</span> líneas por <span class="importe">{{ plantilla.total }}</span>
+        <span class="numero">{{ plantilla.lineas }}</span> líneas por
+        <span class="importe">{{ plantilla.total | importe }}</span>
       </dd>
     }
     <dt>Errores abiertos</dt>
@@ -45,11 +46,8 @@
   </mat-card-content>
 </mat-card>
 
-@if (error(); as mensaje) {
-  <p class="error" role="alert">{{ mensaje }}</p>
-}
-@if (aviso(); as texto) {
-  <p class="resultado" aria-live="polite">{{ texto }}</p>
+@if (error(); as diagnostico) {
+  <conc-diagnostico [diagnostico]="diagnostico" />
 }
 
 @if (vistaPrevia(); as vista) {
@@ -58,6 +56,7 @@
     <ul class="validaciones">
       @for (validacion of vista.validaciones; track validacion.regla) {
         <li [class.cuadra]="validacion.ok" [class.no-cuadra]="!validacion.ok">
+          <conc-icono [nombre]="validacion.ok ? 'verificacion' : 'cruz'" />
           {{ validacion.ok ? 'Cumple' : 'No cumple' }}: {{ validacion.regla }}
           @if (!validacion.ok) {
             — {{ validacion.detalle }}
@@ -67,13 +66,14 @@
     </ul>
     <dl class="datos">
       <dt>Total del liquidador</dt>
-      <dd class="importe">{{ vista.control.banco }}</dd>
+      <dd class="importe">{{ vista.control.banco | importe }}</dd>
       <dt>Cuentas por cobrar del archivo</dt>
-      <dd class="importe">{{ vista.control.cxc }}</dd>
+      <dd class="importe">{{ vista.control.cxc | importe }}</dd>
       <dt>Resto (vouchers que no se exportan ahora)</dt>
-      <dd class="importe">{{ vista.control.erroresMasSobrantes }}</dd>
+      <dd class="importe">{{ vista.control.erroresMasSobrantes | importe }}</dd>
       <dt>Control contable</dt>
       <dd class="veredicto" [class.cuadra]="vista.control.cuadra" [class.no-cuadra]="!vista.control.cuadra">
+        <conc-icono [nombre]="vista.control.cuadra ? 'verificacion' : 'exclamacion'" />
         {{ vista.control.cuadra ? 'Cuadra al centavo' : 'No cuadra' }}
       </dd>
     </dl>
@@ -110,7 +110,7 @@
 <section aria-labelledby="titulo-exportaciones">
   <h2 id="titulo-exportaciones">Exportaciones del corte</h2>
   @if (lista().length === 0) {
-    <p>El corte aún no tiene archivos generados.</p>
+    <conc-estado-vacio mensaje="El corte aún no tiene archivos generados." />
   } @else {
     <table class="tabla">
       <caption>Archivos al ERP del corte, del más reciente al más antiguo</caption>
@@ -132,11 +132,11 @@
               {{ exportacion.nombre }}
               <div class="huella">{{ exportacion.hash }}</div>
             </td>
-            <td>{{ exportacion.fechaContable }}</td>
+            <td>{{ exportacion.fechaContable | fecha }}</td>
             <td class="numero">{{ exportacion.totalLineas }}</td>
-            <td class="importe">{{ exportacion.totalValor }}</td>
+            <td class="numero importe">{{ exportacion.totalValor | importe }}</td>
             <td>
-              {{ nombreDelEstado(exportacion.estado) }}
+              <conc-estado dominio="exportacion" [codigo]="exportacion.estado" />
               @if (exportacion.errorDetalle) {
                 <div>{{ exportacion.errorDetalle }}</div>
               }
@@ -146,22 +146,7 @@
               @if (exportacion.estado !== 'ANULADA') {
                 <a mat-button [href]="rutaDelArchivo(exportacion.id)" [attr.download]="exportacion.nombre">Descargar</a>
               }
-              @if (seEntrega(exportacion)) {
-                <button mat-button type="button" [disabled]="enviando()" (click)="entregar(exportacion)">
-                  Marcar entregado
-                </button>
-              }
-              @if (seContabilizaORechaza(exportacion)) {
-                <button mat-button type="button" [disabled]="enviando()" (click)="registrarDocumento(exportacion)">
-                  Registrar documento
-                </button>
-                <button mat-button type="button" [disabled]="enviando()" (click)="registrarRechazo(exportacion)">
-                  Registrar rechazo
-                </button>
-              }
-              @if (seAnula(exportacion)) {
-                <button mat-button type="button" [disabled]="enviando()" (click)="anular(exportacion)">Anular</button>
-              }
+              <conc-acciones-de-fila [acciones]="acciones(exportacion)" [fila]="exportacion.nombre" />
             </td>
           </tr>
         }

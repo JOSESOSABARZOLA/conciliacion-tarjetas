@@ -2,7 +2,7 @@
 <mat-dialog-content>
   <dl class="datos">
     <dt>Estado</dt>
-    <dd>{{ estado }}</dd>
+    <dd><conc-estado dominio="voucher" [codigo]="voucher.estado" /></dd>
     <dt>Liquidación</dt>
     <dd>{{ voucher.liquidacion ?? '—' }}</dd>
     <dt>Lote</dt>
@@ -12,9 +12,9 @@
     <dt>Marca</dt>
     <dd>{{ voucher.marca ?? '—' }}</dd>
     <dt>Valor</dt>
-    <dd class="numero importe">{{ voucher.valorBruto }}</dd>
+    <dd class="numero importe">{{ voucher.valorBruto | importe }}</dd>
     <dt>Comisión</dt>
-    <dd class="numero importe">{{ voucher.comision ?? 'Sin calcular' }}</dd>
+    <dd class="numero importe">{{ voucher.comision ? (voucher.comision | importe) : 'Sin calcular' }}</dd>
     <dt>Documento del ERP</dt>
     <dd>{{ voucher.numeroDiarioAx ?? 'Sin contabilizar' }}</dd>
   </dl>

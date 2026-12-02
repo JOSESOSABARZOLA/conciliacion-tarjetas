@@ -37,15 +37,20 @@
   <a mat-stroked-button [href]="rutaDelExcel()" download>Exportar a Excel</a>
 </form>
 
-@if (error(); as mensaje) {
-  <p class="error" role="alert">{{ mensaje }}</p>
+@if (error(); as diagnostico) {
+  <conc-diagnostico [diagnostico]="diagnostico" />
 }
 
 <div class="con-detalle">
+  @if (!pagina() && !error()) {
+    <conc-cargando [lineas]="5" texto="Cargando la auditoría" />
+  }
   @if (pagina(); as resultado) {
     <section>
       @if (resultado.content.length === 0) {
-        <p>Sin eventos para estos filtros.</p>
+        <conc-estado-vacio tipo="sin-resultados" mensaje="Sin eventos para estos filtros.">
+          <button mat-button type="button" (click)="limpiar()">Limpiar filtros</button>
+        </conc-estado-vacio>
       } @else {
         <table class="tabla">
           <caption>Eventos, del más reciente al más antiguo ({{ resultado.totalElements }})</caption>
@@ -62,7 +67,7 @@
           <tbody>
             @for (evento of resultado.content; track evento.id) {
               <tr [class.elegida]="detalle()?.id === evento.id">
-                <td>{{ evento.createdAt }}</td>
+                <td>{{ evento.createdAt | fechaHora }}</td>
                 <td>{{ evento.usuario }}</td>
                 <td>{{ nombreDelBanco(evento.bancoId) }}</td>
                 <td>
@@ -100,7 +105,7 @@
       <h2 id="titulo-detalle">Evento {{ evento.id }}</h2>
       <dl class="datos">
         <dt>Cuándo</dt>
-        <dd>{{ evento.createdAt }}</dd>
+        <dd>{{ evento.createdAt | fechaHora }}</dd>
         <dt>Quién</dt>
         <dd>{{ evento.usuario }}</dd>
         <dt>Qué</dt>

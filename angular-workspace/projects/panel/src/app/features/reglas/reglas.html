@@ -14,14 +14,14 @@
   </mat-select>
 </mat-form-field>
 
-@if (error(); as mensaje) {
-  <p class="error" role="alert">{{ mensaje }}</p>
+@if (error(); as diagnostico) {
+  <conc-diagnostico [diagnostico]="diagnostico" />
 }
 
 @if (elegido() === null) {
-  <p>Elija un liquidador para ver sus reglas.</p>
+  <conc-estado-vacio mensaje="Elija un liquidador para ver sus reglas." />
 } @else if (versiones().length === 0) {
-  <p>No hay versiones desplegadas.</p>
+  <conc-estado-vacio mensaje="No hay versiones desplegadas." />
 }
 
 @if (reglas(); as version) {
@@ -31,14 +31,14 @@
     </h2>
     <dl class="datos">
       <dt>Desplegada</dt>
-      <dd>{{ version.desplegadoAt }}</dd>
+      <dd>{{ version.desplegadoAt | fechaHora }}</dd>
       <dt>Commit</dt>
       <dd class="huella">{{ version.gitCommit }}</dd>
     </dl>
 
     <h3>Parámetros efectivos</h3>
     @if (version.parametrosEfectivos.length === 0) {
-      <p>Sin parámetros.</p>
+      <conc-estado-vacio mensaje="Sin parámetros." />
     } @else {
       <table class="tabla">
         <caption>Valor que manda y de dónde sale</caption>
@@ -91,7 +91,7 @@
         @for (version of versiones(); track version.id) {
           <tr [class.elegida]="reglas()?.id === version.id">
             <td>{{ version.packVersion }}</td>
-            <td>{{ version.desplegadoAt }}</td>
+            <td>{{ version.desplegadoAt | fechaHora }}</td>
             <td class="huella">{{ version.gitCommit }}</td>
             <td>{{ version.vigente ? 'Vigente' : 'Anterior' }}</td>
             <td class="acciones">
@@ -113,7 +113,7 @@
       Diferencias de {{ comparacion.contra.packVersion }} a {{ reglas()?.packVersion }}
     </h2>
     @if (comparacion.cambios.length === 0) {
-      <p>Sin diferencias.</p>
+      <conc-estado-vacio tipo="exito" mensaje="Sin diferencias entre las dos versiones." />
     } @else {
       <table class="tabla">
         <caption>Cada cambio, por archivo y ruta</caption>

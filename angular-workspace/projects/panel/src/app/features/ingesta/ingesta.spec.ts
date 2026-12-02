@@ -55,7 +55,7 @@ describe('Ingesta', () => {
     const fila = (fixture.nativeElement as HTMLElement).querySelector('tbody tr') as HTMLElement;
     expect(fila.textContent).toContain('reporte-bc.xlsx');
     expect(fila.textContent).toContain('ERP (pack común)');
-    expect(fila.textContent).toContain('3456.70');
+    expect(fila.textContent).toContain('USD 3.456,70');
 
     (fixture.componentInstance as unknown as { filtros: FormGroup }).filtros.patchValue({ tipo: 'LIQUIDACION' });
     const filtrada = http.expectOne((peticion) => peticion.url === '/api/v1/archivos');

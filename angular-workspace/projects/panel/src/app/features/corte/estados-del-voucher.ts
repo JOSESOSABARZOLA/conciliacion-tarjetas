@@ -1,17 +1,24 @@
-/** El nombre de cada estado del voucher (EST-02), para mostrarlo; el filtro manda el código. */
-export const ESTADOS_DEL_VOUCHER: { codigo: string; nombre: string }[] = [
-  { codigo: 'CONCILIADA', nombre: 'Conciliado' },
-  { codigo: 'PENDIENTE_LEGITIMA', nombre: 'Pendiente legítimo' },
-  { codigo: 'NO_CUADRADA', nombre: 'Error' },
-  { codigo: 'PROPUESTA_DEBIL', nombre: 'Débil por confirmar' },
-  { codigo: 'SOBRANTE', nombre: 'Sobrante' },
-  { codigo: 'RECHAZADA', nombre: 'Rechazado por el liquidador' },
-  { codigo: 'NORMALIZADA', nombre: 'Leído, sin conciliar' },
-  { codigo: 'EXPORTADA', nombre: 'Exportado' },
-  { codigo: 'CONTABILIZADA', nombre: 'Contabilizado' },
-  { codigo: 'ANULADA', nombre: 'Anulado' },
+import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
+
+/** Los estados del voucher (EST-02) en el orden del filtro; el nombre sale del catálogo único (CUI-22). */
+const CODIGOS = [
+  'CONCILIADA',
+  'PENDIENTE_LEGITIMA',
+  'NO_CUADRADA',
+  'PROPUESTA_DEBIL',
+  'SOBRANTE',
+  'RECHAZADA',
+  'NORMALIZADA',
+  'EXPORTADA',
+  'CONTABILIZADA',
+  'ANULADA',
 ];
 
+export const ESTADOS_DEL_VOUCHER: { codigo: string; nombre: string }[] = CODIGOS.map((codigo) => ({
+  codigo,
+  nombre: estadoLegible('voucher', codigo).etiqueta,
+}));
+
 export function nombreDelEstado(codigo: string): string {
-  return ESTADOS_DEL_VOUCHER.find((estado) => estado.codigo === codigo)?.nombre ?? codigo;
+  return estadoLegible('voucher', codigo).etiqueta;
 }

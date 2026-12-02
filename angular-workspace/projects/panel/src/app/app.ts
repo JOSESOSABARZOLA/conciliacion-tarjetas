@@ -1,25 +1,13 @@
-import { Component, inject } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatToolbarModule } from '@angular/material/toolbar';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { AUDITAN, OPERAN } from './core/sesion/guardas';
-import { Sesion } from './core/sesion/sesion';
+import { Component } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
+import { Marco } from './core/marco/marco';
 import { AvisoProvisional } from './shared/aviso-provisional/aviso-provisional';
 
+/** La aplicación: el marco (CUI-01) con el aviso fijo de la prueba funcional y la pantalla de la ruta. */
 @Component({
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatToolbarModule, MatButtonModule, AvisoProvisional],
+  imports: [RouterOutlet, Marco, AvisoProvisional],
   selector: 'conc-root',
   styleUrl: './app.scss',
   templateUrl: './app.html',
 })
-export class App {
-  protected readonly sesion = inject(Sesion);
-  protected readonly operan = OPERAN;
-  protected readonly auditan = AUDITAN;
-  private readonly router = inject(Router);
-
-  protected async salir(): Promise<void> {
-    await this.sesion.cerrar();
-    await this.router.navigateByUrl('/acceso');
-  }
-}
+export class App {}

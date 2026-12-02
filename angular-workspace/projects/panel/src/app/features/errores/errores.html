@@ -16,8 +16,8 @@
   </div>
 </div>
 
-@if (error(); as mensaje) {
-  <p class="error" role="alert">{{ mensaje }}</p>
+@if (error(); as diagnostico) {
+  <conc-diagnostico [diagnostico]="diagnostico" />
 }
 
 @if (reproceso(); as avance) {
@@ -58,9 +58,16 @@
   </section>
 }
 
+@if (!resumen() && !error()) {
+  <conc-cargando [lineas]="4" texto="Cargando los errores del corte" />
+}
+
 @if (resumen(); as datos) {
   @if (datos.pendientes === 0 && datos.resueltos > 0) {
-    <p class="resultado">Bandeja vacía. Los {{ datos.resueltos }} errores del corte se resolvieron.</p>
+    <conc-estado-vacio
+      tipo="exito"
+      [mensaje]="'Bandeja vacía. Los ' + datos.resueltos + ' errores del corte se resolvieron.'"
+    />
   } @else {
     <p>{{ datos.pendientes }} pendientes · {{ datos.resueltos }} resueltos</p>
   }
@@ -81,7 +88,7 @@
           <tr>
             <td>{{ grupo.etiqueta }}</td>
             <td class="numero">{{ grupo.cantidad }}</td>
-            <td class="numero importe">{{ grupo.monto }}</td>
+            <td class="numero importe">{{ grupo.monto | importe }}</td>
             <td>{{ grupo.accionSugerida ?? '—' }}</td>
             <td><button mat-button type="button" (click)="verPagina(grupo.motivo, 0)">Ver errores</button></td>
           </tr>
@@ -126,7 +133,7 @@
   }
 
   @if (resultadoDePagina.content.length === 0) {
-    <p>Ningún error con estos filtros.</p>
+    <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún error con estos filtros." />
   } @else {
     <table class="tabla">
       <caption>
@@ -177,9 +184,9 @@
             <td>{{ fila.voucher ?? '—' }}</td>
             <td>{{ fila.lote ?? '—' }}</td>
             <td>{{ fila.autorizacion ?? '—' }}</td>
-            <td class="numero importe">{{ fila.valorBanco ?? '—' }}</td>
-            <td class="numero importe">{{ fila.valorAx ?? '—' }}</td>
-            <td class="numero importe">{{ fila.diferencia ?? '—' }}</td>
+            <td class="numero importe">{{ fila.valorBanco | importe }}</td>
+            <td class="numero importe">{{ fila.valorAx | importe }}</td>
+            <td class="numero importe">{{ fila.diferencia | importe }}</td>
             <td>{{ fila.diagnostico.porQue }}</td>
             <td>
               {{ fila.diagnostico.quePaso }}
@@ -188,7 +195,7 @@
                 <strong>Qué hacer:</strong> {{ queHacer }}
               }
             </td>
-            <td>{{ nombreDelEstado(fila.estado) }}</td>
+            <td><conc-estado dominio="error" [codigo]="fila.estado" /></td>
             <td>{{ fila.asignadoA?.nombre ?? '—' }}</td>
             <td>{{ fila.corridaResolucionId === null ? '—' : 'Corrida ' + fila.corridaResolucionId }}</td>
             @if (puedeOperar()) {

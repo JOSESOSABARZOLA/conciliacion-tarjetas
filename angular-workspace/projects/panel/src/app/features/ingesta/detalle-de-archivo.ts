@@ -1,3 +1,6 @@
+import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
+import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
+import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -7,7 +10,8 @@ import { MatInputModule } from '@angular/material/input';
 import { firstValueFrom } from 'rxjs';
 import { ArchivosApi } from '../../core/api/archivos-api';
 import { ArchivoRecibido } from '../../core/api/contrato';
-import { mensajeDeError } from '../../core/http/problema';
+import { diagnosticoDe } from '../../core/http/problema';
+import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 
 /** Lo que recibe el diálogo: el archivo de la fila y si quien mira puede anular. */
 export interface DatosDelDetalle {
@@ -19,7 +23,17 @@ export interface DatosDelDetalle {
 /** SCR-004: el detalle de un archivo recibido, su descarga y su anulación (provisional hasta Q-65). */
 @Component({
   selector: 'conc-detalle-de-archivo',
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    TarjetaDeDiagnostico,
+    EtiquetaDeEstado,
+    FechaHoraPipe,
+    ImportePipe,
+    ReactiveFormsModule,
+    MatDialogModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+  ],
   templateUrl: './detalle-de-archivo.html',
 })
 export class DetalleDeArchivo {
@@ -34,7 +48,7 @@ export class DetalleDeArchivo {
   /** Con su grupo: un formulario sin [formGroup] se enviaría de forma nativa y recargaría la página. */
   protected readonly formulario = new FormGroup({ motivo: this.motivo });
   protected readonly anulando = signal(false);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<Diagnostico | null>(null);
   protected readonly descarga = this.archivos.contenido(this.datos.archivo.id);
 
   protected sePuedeAnular(): boolean {
@@ -52,7 +66,7 @@ export class DetalleDeArchivo {
       await firstValueFrom(this.archivos.anular(this.datos.archivo.id, this.motivo.value.trim()));
       this.dialogo.close(true);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     } finally {
       this.anulando.set(false);
     }

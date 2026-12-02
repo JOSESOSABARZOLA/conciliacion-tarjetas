@@ -12,13 +12,7 @@
 }
 
 @if (fallo()) {
-  <p class="error" role="alert">
-    No se pudo actualizar el estado.
-    @if (tablero()) {
-      Se muestran los últimos datos obtenidos.
-    }
-    <button mat-button type="button" (click)="cargar()">Reintentar</button>
-  </p>
+  <conc-diagnostico [diagnostico]="diagnosticoDelFallo()" [reintentable]="true" (reintentar)="cargar()" />
 }
 
 <p class="nota" role="note">
@@ -27,18 +21,20 @@
   verde si cuadra y no quedan errores.
 </p>
 
+@if (!tablero() && cargando()) {
+  <conc-cargando [lineas]="4" texto="Cargando el tablero" />
+}
+
 @if (tablero(); as datos) {
   @if (sinTarjetas()) {
     @if (masReciente()) {
-      <section class="vacio">
-        <p>Aún no hay cortes. Carga tu primer archivo.</p>
+      <conc-estado-vacio mensaje="Aún no hay cortes. Carga tu primer archivo.">
         <a mat-flat-button routerLink="/carga">Cargar archivos</a>
-      </section>
+      </conc-estado-vacio>
     } @else {
-      <section class="vacio">
-        <p>Ningún resultado con estos filtros.</p>
+      <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún resultado con estos filtros.">
         <button mat-stroked-button type="button" (click)="verMasRecientes()">Limpiar filtros</button>
-      </section>
+      </conc-estado-vacio>
     }
   } @else {
     <section class="tarjetas" aria-label="Liquidadores">
@@ -47,13 +43,12 @@
           <mat-card-header>
             <mat-card-title>{{ nombreDelBanco(tarjeta.bancoId) }}</mat-card-title>
             <mat-card-subtitle>
-              Corte del {{ tarjeta.fechaDesde }} al {{ tarjeta.fechaHasta }} · {{ tarjeta.estadoCorte }}
+              Corte del {{ tarjeta.fechaDesde | fecha }} al {{ tarjeta.fechaHasta | fecha }}
+              <conc-estado dominio="corte" [codigo]="tarjeta.estadoCorte" />
             </mat-card-subtitle>
           </mat-card-header>
           <mat-card-content>
-            <p class="semaforo" [class]="'semaforo semaforo-' + tarjeta.semaforo.toLowerCase()">
-              Semáforo: {{ nombreDelSemaforo[tarjeta.semaforo] }}
-            </p>
+            <p class="semaforo">Semáforo: <conc-estado dominio="semaforo" [codigo]="tarjeta.semaforo" /></p>
             <dl class="cifras">
               <dt>Cruce</dt>
               <dd class="numero">{{ tarjeta.pctCruce === null ? '—' : tarjeta.pctCruce + ' %' }}</dd>
@@ -80,7 +75,7 @@
 
   <h2>Mi trabajo pendiente</h2>
   @if (datos.trabajoPendiente.length === 0) {
-    <p>No tienes trabajo pendiente.</p>
+    <conc-estado-vacio tipo="exito" mensaje="No tienes trabajo pendiente." />
   } @else {
     <table class="tabla">
       <caption>Lo que queda por hacer en los cortes de la semana</caption>
@@ -98,7 +93,7 @@
           <tr>
             <td>{{ nombreDelPendiente[pendiente.tipo] ?? pendiente.tipo }}</td>
             <td>{{ nombreDelBanco(pendiente.bancoId) }}</td>
-            <td>{{ pendiente.corteId }}</td>
+            <td>Corte {{ pendiente.corteId }}</td>
             <td class="numero">{{ pendiente.cantidad }}</td>
             <td class="acciones">
               @if (pendiente.tipo === 'ERRORES') {

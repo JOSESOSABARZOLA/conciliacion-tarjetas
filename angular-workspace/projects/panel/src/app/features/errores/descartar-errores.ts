@@ -8,7 +8,13 @@ import { MatInputModule } from '@angular/material/input';
 /** DLG-03: descartar uno o varios errores con su justificación, obligatoria (VF-27). Devuelve la justificación. */
 @Component({
   selector: 'conc-descartar-errores',
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    ReactiveFormsModule,
+    MatDialogModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+  ],
   template: `
     <h2 mat-dialog-title>Descartar {{ cantidad }} {{ cantidad === 1 ? 'error' : 'errores' }}</h2>
     <form [formGroup]="formulario" (ngSubmit)="confirmar()">

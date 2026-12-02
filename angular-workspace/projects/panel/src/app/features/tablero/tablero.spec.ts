@@ -62,7 +62,7 @@ describe('Tablero', () => {
 
     const tarjeta = elemento.querySelector('mat-card') as HTMLElement;
     expect(tarjeta.textContent).toContain('Diners Club');
-    expect(tarjeta.textContent).toContain('Semáforo: Amarillo');
+    expect(tarjeta.textContent).toContain('Semáforo: Con pendientes');
     expect(tarjeta.textContent).toContain('73.68 %');
     expect(tarjeta.textContent).toContain('Sin registrar');
     const bandeja = elemento.querySelector('table a') as HTMLAnchorElement;

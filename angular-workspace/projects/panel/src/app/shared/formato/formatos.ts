@@ -1,0 +1,81 @@
+/**
+ * Los formatos de Ecuador (CUI-23; UI_DESIGN_GUIDELINES §5): dinero «USD 748.917,92», fechas dd-mmm-aaaa y horas en
+ * America/Guayaquil. El importe se formatea sobre el texto que manda el backend, sin convertirlo a número: el panel no
+ * recalcula cifras.
+ */
+
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const ZONA = 'America/Guayaquil';
+const SIN_VALOR = '—';
+
+/** «1520.30» → «USD 1.520,30»; «-15.3» → «USD -15,30». Un texto que no es un importe se devuelve tal cual. */
+export function formatearImporte(importe: string | null | undefined): string {
+  if (importe === null || importe === undefined || importe.trim() === '') {
+    return SIN_VALOR;
+  }
+  const partes = /^(-?)(\d+)(?:\.(\d+))?$/.exec(importe.trim());
+  if (!partes) {
+    return importe;
+  }
+  const [, signo, entero, decimales = ''] = partes;
+  const miles = entero.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const centavos = (decimales + '00').slice(0, Math.max(2, decimales.length));
+  return `USD ${signo}${miles},${centavos}`;
+}
+
+/** «2026-11-17» → «17-nov-2026». Una marca de tiempo se lleva antes a su fecha en Ecuador. */
+export function formatearFecha(valor: string | null | undefined): string {
+  if (!valor) {
+    return SIN_VALOR;
+  }
+  const soloFecha = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
+  if (soloFecha) {
+    return `${soloFecha[3]}-${MESES[Number(soloFecha[2]) - 1]}-${soloFecha[1]}`;
+  }
+  const partes = partesEnEcuador(valor);
+  return partes ? `${partes.dia}-${MESES[partes.mes - 1]}-${partes.anio}` : valor;
+}
+
+/** «2026-11-16 a 2026-11-30» → «16-nov-2026 a 30-nov-2026»; otro texto se devuelve tal cual. */
+export function formatearPeriodo(periodo: string | null | undefined): string {
+  if (!periodo) {
+    return SIN_VALOR;
+  }
+  const rango = /^(\d{4}-\d{2}-\d{2}) a (\d{4}-\d{2}-\d{2})$/.exec(periodo);
+  return rango ? `${formatearFecha(rango[1])} a ${formatearFecha(rango[2])}` : periodo;
+}
+
+/** «2026-12-02T01:38:04Z» → «01-dic-2026 20:38», la hora de Ecuador. */
+export function formatearFechaHora(valor: string | null | undefined): string {
+  if (!valor) {
+    return SIN_VALOR;
+  }
+  const partes = partesEnEcuador(valor);
+  return partes ? `${partes.dia}-${MESES[partes.mes - 1]}-${partes.anio} ${partes.hora}:${partes.minuto}` : valor;
+}
+
+interface PartesDeFecha {
+  dia: string;
+  mes: number;
+  anio: string;
+  hora: string;
+  minuto: string;
+}
+
+function partesEnEcuador(valor: string): PartesDeFecha | null {
+  const momento = new Date(valor);
+  if (Number.isNaN(momento.getTime())) {
+    return null;
+  }
+  const partes = new Intl.DateTimeFormat('en-GB', {
+    timeZone: ZONA,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(momento);
+  const de = (tipo: Intl.DateTimeFormatPartTypes) => partes.find((parte) => parte.type === tipo)?.value ?? '';
+  return { dia: de('day'), mes: Number(de('month')), anio: de('year'), hora: de('hour'), minuto: de('minute') };
+}

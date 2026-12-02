@@ -8,7 +8,13 @@ import { MatInputModule } from '@angular/material/input';
 /** Registrar que el ERP rechazó un archivo entregado, con lo que dijo. Devuelve el detalle. */
 @Component({
   selector: 'conc-registrar-rechazo',
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    ReactiveFormsModule,
+    MatDialogModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+  ],
   template: `
     <h2 mat-dialog-title>Registrar el rechazo del ERP</h2>
     <form [formGroup]="formulario" (ngSubmit)="confirmar()">

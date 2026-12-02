@@ -1,3 +1,6 @@
+import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
+import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
+import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -8,12 +11,23 @@ import { firstValueFrom } from 'rxjs';
 import { ArchivosApi } from '../../core/api/archivos-api';
 import { BancosApi } from '../../core/api/bancos-api';
 import { ArchivoCargado, ArchivoNoProcesado, Banco, TipoDeArchivo } from '../../core/api/contrato';
-import { mensajeDeError } from '../../core/http/problema';
+import { diagnosticoDe } from '../../core/http/problema';
+import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 
 /** La carga manual de archivos (HU-003): se valida en la misma petición. */
 @Component({
   selector: 'conc-carga',
-  imports: [ReactiveFormsModule, MatCardModule, MatFormFieldModule, MatSelectModule, MatButtonModule],
+  imports: [
+    TarjetaDeDiagnostico,
+    EtiquetaDeEstado,
+    FechaHoraPipe,
+    ImportePipe,
+    ReactiveFormsModule,
+    MatCardModule,
+    MatFormFieldModule,
+    MatSelectModule,
+    MatButtonModule,
+  ],
   templateUrl: './carga.html',
 })
 export class Carga implements OnInit {
@@ -33,7 +47,7 @@ export class Carga implements OnInit {
   protected readonly archivo = signal<File | null>(null);
   protected readonly cargado = signal<ArchivoCargado | null>(null);
   protected readonly noProcesado = signal<ArchivoNoProcesado | null>(null);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<Diagnostico | null>(null);
   protected readonly enviando = signal(false);
 
   async ngOnInit(): Promise<void> {
@@ -42,7 +56,7 @@ export class Carga implements OnInit {
       this.bancos.set(bancos);
       this.banco.setValue(bancos.find((banco) => banco.codigo === 'diners')?.id ?? bancos[0]?.id ?? null);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
   }
 
@@ -75,7 +89,7 @@ export class Carga implements OnInit {
   protected async cargar(): Promise<void> {
     const archivo = this.archivo();
     if (!archivo) {
-      this.error.set('Elija un archivo.');
+      this.error.set({ quePaso: 'Elija un archivo.', porQue: null, queHacer: null, detalles: [] });
       return;
     }
     this.enviando.set(true);
@@ -92,7 +106,7 @@ export class Carga implements OnInit {
         this.cargado.set(resultado as ArchivoCargado);
       }
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     } finally {
       this.enviando.set(false);
     }

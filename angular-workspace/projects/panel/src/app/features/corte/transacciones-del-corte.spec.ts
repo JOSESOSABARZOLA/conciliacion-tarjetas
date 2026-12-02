@@ -59,9 +59,9 @@ describe('TransaccionesDelCorte', () => {
     const filas = elemento.querySelectorAll('tbody tr');
     expect(filas.length).toBe(2);
     expect(filas[0].textContent).toContain('004512');
-    expect(filas[0].textContent).toContain('125.40');
+    expect(filas[0].textContent).toContain('USD 125,40');
     expect(filas[0].textContent).toContain('Conciliado');
-    expect(filas[1].textContent).toContain('Error');
+    expect(filas[1].textContent).toContain('Con error');
     expect(elemento.querySelector('caption')?.textContent).toContain('(2)');
   });
 
@@ -103,7 +103,7 @@ describe('TransaccionesDelCorte', () => {
     const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
     expect(dialogo.textContent).toContain('Voucher 004512');
     expect(dialogo.textContent).toContain('A1B2C3');
-    expect(dialogo.textContent).toContain('5.02');
+    expect(dialogo.textContent).toContain('USD 5,02');
     expect(dialogo.textContent).toContain('Sin contabilizar');
     expect(dialogo.textContent).toContain('RIP-02');
   });

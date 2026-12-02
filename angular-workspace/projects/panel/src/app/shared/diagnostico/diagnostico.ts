@@ -1,0 +1,68 @@
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { Icono } from '../icono/icono';
+
+/** Un error explicado en lenguaje contable: qué pasó, por qué y qué hacer, con lo técnico aparte (CUI-11). */
+export interface Diagnostico {
+  quePaso: string;
+  porQue: string | null;
+  queHacer: string | null;
+  /** Lo que pide soporte: código, estado HTTP, campos e identificador de la petición. Va plegado. */
+  detalles: string[];
+}
+
+/** CUI-11: la tarjeta de diagnóstico. Con {@code reintentable}, ofrece «Reintentar». */
+@Component({
+  selector: 'conc-diagnostico',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatButtonModule, Icono],
+  template: `
+    <section class="diagnostico" role="alert">
+      <h2 class="que-paso"><conc-icono nombre="exclamacion" /> {{ diagnostico().quePaso }}</h2>
+      @if (diagnostico().porQue; as porQue) {
+        <p><strong>Por qué:</strong> {{ porQue }}</p>
+      }
+      @if (diagnostico().queHacer; as queHacer) {
+        <p><strong>Qué hacer:</strong> {{ queHacer }}</p>
+      }
+      @if (diagnostico().detalles.length > 0) {
+        <details>
+          <summary>Detalles técnicos</summary>
+          <ul>
+            @for (detalle of diagnostico().detalles; track $index) {
+              <li class="huella">{{ detalle }}</li>
+            }
+          </ul>
+        </details>
+      }
+      @if (reintentable()) {
+        <button mat-stroked-button type="button" (click)="reintentar.emit()">Reintentar</button>
+      }
+    </section>
+  `,
+  styles: `
+    .diagnostico {
+      margin: 1rem 0;
+      padding: 1rem;
+      border-left: 4px solid var(--mat-sys-error);
+      border-radius: 0.25rem;
+      background: var(--mat-sys-error-container);
+      color: var(--mat-sys-on-error-container);
+    }
+    .que-paso {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      margin: 0 0 0.5rem;
+      font: var(--mat-sys-title-medium);
+    }
+    p {
+      margin: 0.25rem 0;
+    }
+  `,
+})
+export class TarjetaDeDiagnostico {
+  readonly diagnostico = input.required<Diagnostico>();
+  readonly reintentable = input(false);
+  readonly reintentar = output<void>();
+}

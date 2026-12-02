@@ -1,0 +1,87 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.barra {
+  gap: 0.5rem;
+}
+
+.aplicacion {
+  font: var(--mat-sys-title-large);
+}
+
+.espacio {
+  flex: 1;
+}
+
+.usuario {
+  font: var(--mat-sys-body-medium);
+}
+
+// El contenido se desplaza dentro del marco: la barra y el aviso quedan siempre a la vista y el encabezado de las
+// tablas se fija dentro del contenido (CUI-09).
+.contenedor {
+  flex: 1;
+  min-height: 0;
+}
+
+.menu {
+  width: 15rem;
+  padding: 0.5rem 0;
+  border-right: 1px solid var(--mat-sys-outline-variant);
+}
+
+.grupo {
+  margin: 1rem 1rem 0.25rem;
+  font: var(--mat-sys-label-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu a {
+  display: block;
+  padding: 0.5rem 1rem;
+  margin: 0 0.5rem;
+  border-radius: 2rem;
+  color: var(--mat-sys-on-surface);
+  text-decoration: none;
+  font: var(--mat-sys-label-large);
+}
+
+.menu a:hover {
+  background: var(--mat-sys-surface-container-high);
+}
+
+.menu a:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+}
+
+.menu a.activo {
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+
+.contenido {
+  padding: 1.5rem;
+  max-width: 80rem;
+  margin: 0 auto;
+}
+
+@media (max-width: 40rem) {
+  .usuario {
+    display: none;
+  }
+  .contenido {
+    padding: 1rem;
+  }
+}

@@ -8,8 +8,8 @@
   </mat-select>
 </mat-form-field>
 
-@if (error(); as mensaje) {
-  <p class="error" role="alert">{{ mensaje }}</p>
+@if (error(); as diagnostico) {
+  <conc-diagnostico [diagnostico]="diagnostico" />
 }
 
 <table class="tabla">
@@ -27,28 +27,29 @@
   <tbody>
     @for (corte of cortes(); track corte.corteId) {
       <tr>
-        <td>{{ corte.fechaDesde }}</td>
-        <td>{{ corte.fechaHasta }}</td>
-        <td>{{ corte.estado }}</td>
+        <td>{{ corte.fechaDesde | fecha }}</td>
+        <td>{{ corte.fechaHasta | fecha }}</td>
+        <td><conc-estado dominio="corte" [codigo]="corte.estado" /></td>
         <td class="numero">{{ corte.insumosPorConciliar }}</td>
-        <td>{{ corte.ultimaCorridaEstado ?? 'Ninguna' }}</td>
+        <td>
+          @if (corte.ultimaCorridaEstado; as estado) {
+            <conc-estado dominio="corrida" [codigo]="estado" />
+          } @else {
+            Ninguna
+          }
+        </td>
         <td class="acciones">
-          <a mat-button [routerLink]="['/cortes', corte.corteId]">Ver corte</a>
           @if (sePuedeConciliar(corte)) {
             <button mat-flat-button type="button" (click)="conciliar(corte)">Conciliar</button>
           }
-          @if (corte.ultimaCorridaId !== null) {
-            <button mat-button type="button" (click)="ver(corte.ultimaCorridaId)">Ver resultado</button>
-            <a mat-button [routerLink]="['/errores', corte.corteId]">Errores</a>
-            @if (puedeOperar()) {
-              <a mat-button [routerLink]="['/exportacion', corte.corteId]">Archivo para el ERP</a>
-            }
-          }
+          <conc-acciones-de-fila [acciones]="acciones(corte)" [fila]="'el corte del ' + (corte.fechaHasta | fecha)" />
         </td>
       </tr>
     } @empty {
       <tr>
-        <td colspan="6">Este liquidador todavía no tiene cortes: cargue una liquidación.</td>
+        <td colspan="6">
+          <conc-estado-vacio mensaje="Este liquidador todavía no tiene cortes: cargue una liquidación." />
+        </td>
       </tr>
     }
   </tbody>

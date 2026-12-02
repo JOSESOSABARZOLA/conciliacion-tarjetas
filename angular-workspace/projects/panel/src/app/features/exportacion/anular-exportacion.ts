@@ -12,7 +12,14 @@ import { MatInputModule } from '@angular/material/input';
  */
 @Component({
   selector: 'conc-anular-exportacion',
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    ReactiveFormsModule,
+    MatDialogModule,
+    MatButtonModule,
+    MatCheckboxModule,
+    MatFormFieldModule,
+    MatInputModule,
+  ],
   template: `
     <h2 mat-dialog-title>Anular el archivo</h2>
     <form [formGroup]="formulario" (ngSubmit)="confirmar()">

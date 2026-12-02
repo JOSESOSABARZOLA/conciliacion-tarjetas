@@ -1,3 +1,6 @@
+import { Cargando } from '../../shared/cargando/cargando';
+import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
+import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { JsonPipe } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -16,7 +19,8 @@ import {
   UsuarioNombre,
 } from '../../core/api/contrato';
 import { UsuariosApi } from '../../core/api/usuarios-api';
-import { mensajeDeError } from '../../core/http/problema';
+import { diagnosticoDe } from '../../core/http/problema';
+import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 
 const TAMANO = 50;
 
@@ -27,7 +31,18 @@ const TAMANO = 50;
  */
 @Component({
   selector: 'conc-auditoria',
-  imports: [JsonPipe, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule],
+  imports: [
+    TarjetaDeDiagnostico,
+    Cargando,
+    EstadoVacio,
+    FechaHoraPipe,
+    JsonPipe,
+    ReactiveFormsModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatSelectModule,
+  ],
   templateUrl: './auditoria.html',
 })
 export class Auditoria implements OnInit {
@@ -39,7 +54,7 @@ export class Auditoria implements OnInit {
   protected readonly usuarios = signal<UsuarioNombre[]>([]);
   protected readonly pagina = signal<Pagina<EventoDeAuditoria> | null>(null);
   protected readonly detalle = signal<DetalleDeEventoDeAuditoria | null>(null);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<Diagnostico | null>(null);
   protected readonly filtros = new FormGroup({
     desde: new FormControl('', { nonNullable: true }),
     hasta: new FormControl('', { nonNullable: true }),
@@ -58,7 +73,7 @@ export class Auditoria implements OnInit {
       this.bancos.set(bancos);
       this.usuarios.set(usuarios);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
     await this.verPagina(0);
   }
@@ -100,7 +115,7 @@ export class Auditoria implements OnInit {
       this.detalle.set(await firstValueFrom(this.api.detalle(evento.id)));
       this.error.set(null);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
   }
 
@@ -109,7 +124,7 @@ export class Auditoria implements OnInit {
       this.pagina.set(await firstValueFrom(this.api.buscar(this.aplicados(), numero, TAMANO)));
       this.error.set(null);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
   }
 

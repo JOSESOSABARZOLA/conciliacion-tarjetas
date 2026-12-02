@@ -2,7 +2,7 @@
 <mat-dialog-content>
   <dl class="ficha">
     <dt>Estado</dt>
-    <dd>{{ datos.archivo.estado }}</dd>
+    <dd><conc-estado dominio="archivo" [codigo]="datos.archivo.estado" /></dd>
     <dt>Tipo</dt>
     <dd>{{ datos.archivo.tipo }}</dd>
     <dt>Liquidador</dt>
@@ -10,13 +10,13 @@
     <dt>Origen</dt>
     <dd>{{ datos.archivo.origen }}</dd>
     <dt>Recibido</dt>
-    <dd>{{ datos.archivo.recibidoAt }} por {{ datos.archivo.cargadoPor }}</dd>
+    <dd>{{ datos.archivo.recibidoAt | fechaHora }} por {{ datos.archivo.cargadoPor }}</dd>
     <dt>Procesado</dt>
-    <dd>{{ datos.archivo.procesadoAt ?? 'Sin procesar' }}</dd>
+    <dd>{{ datos.archivo.procesadoAt ? (datos.archivo.procesadoAt | fechaHora) : 'Sin procesar' }}</dd>
     <dt>Registros</dt>
     <dd class="numero">{{ datos.archivo.totalRegistros ?? '—' }}</dd>
     <dt>Monto</dt>
-    <dd class="numero importe">{{ datos.archivo.totalMonto ?? '—' }}</dd>
+    <dd class="numero importe">{{ datos.archivo.totalMonto | importe }}</dd>
     <dt>Tamaño</dt>
     <dd class="numero">{{ datos.archivo.tamanoBytes }} bytes</dd>
     <dt>Huella SHA-256</dt>
@@ -49,8 +49,8 @@
       <button mat-stroked-button color="warn" type="submit" [disabled]="anulando()">Anular archivo</button>
     </form>
   }
-  @if (error(); as mensaje) {
-    <p class="error" role="alert">{{ mensaje }}</p>
+  @if (error(); as diagnostico) {
+    <conc-diagnostico [diagnostico]="diagnostico" />
   }
 </mat-dialog-content>
 <mat-dialog-actions align="end">

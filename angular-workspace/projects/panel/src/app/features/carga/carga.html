@@ -27,19 +27,19 @@
   </mat-card-content>
 </mat-card>
 
-@if (error(); as mensaje) {
-  <p class="error" role="alert">{{ mensaje }}</p>
+@if (error(); as diagnostico) {
+  <conc-diagnostico [diagnostico]="diagnostico" />
 }
 @if (cargado(); as archivo) {
   <section class="resultado" aria-live="polite">
     <h2>Archivo {{ archivo.estado === 'PROCESADO' ? 'cargado' : 'recibido y validado' }}</h2>
     <dl class="datos">
       <dt>Estado</dt>
-      <dd>{{ archivo.estado }}</dd>
+      <dd><conc-estado dominio="archivo" [codigo]="archivo.estado" /></dd>
       <dt>Registros</dt>
-      <dd>{{ archivo.totalRegistros }}</dd>
+      <dd>{{ archivo.totalRegistros ?? '—' }}</dd>
       <dt>Monto</dt>
-      <dd class="importe">{{ archivo.totalMonto }}</dd>
+      <dd class="importe">{{ archivo.totalMonto | importe }}</dd>
     </dl>
   </section>
 }
@@ -47,7 +47,10 @@
   <section class="resultado" aria-live="polite">
     @if (archivo.estado === 'DUPLICADO') {
       <h2>Archivo repetido</h2>
-      <p>Ya se había recibido como archivo {{ archivo.archivoOriginalId }}, el {{ archivo.cargadoAt }}. No se procesa otra vez.</p>
+      <p>
+        Ya se había recibido como archivo {{ archivo.archivoOriginalId }}, el {{ archivo.cargadoAt | fechaHora }}. No se
+        procesa otra vez.
+      </p>
     } @else {
       <h2>{{ archivo.quePaso }}</h2>
       <p>{{ archivo.porQue }}</p>

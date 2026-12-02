@@ -19,6 +19,15 @@ html {
   );
 }
 
+// Los dos papeles de estado que el tema de Material no trae (AP-234, decisión 3). Contraste AA sobre su contenedor
+// y sobre la superficie; se reemplazan cuando VERIS entregue su guía (Q-61).
+html {
+  --conc-exito: #1b5e20;
+  --conc-exito-contenedor: #dcedc8;
+  --conc-advertencia: #6d4c00;
+  --conc-advertencia-contenedor: #ffecb3;
+}
+
 body {
   margin: 0;
   background: var(--mat-sys-surface);
@@ -55,9 +64,12 @@ body {
   margin-top: 1.5rem;
 }
 
+// CUI-09: la tabla base. Encabezado fijo al desplazarse, importes a la derecha (.numero) y filas que se distinguen
+// al pasar el cursor (UI_DESIGN_GUIDELINES §5).
 .tabla {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   margin: 1rem 0;
 
   caption {
@@ -74,8 +86,26 @@ body {
   }
 
   thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     font: var(--mat-sys-label-large);
+    background: var(--mat-sys-surface-container);
   }
+
+  tbody tr:hover {
+    background: var(--mat-sys-surface-container-low);
+  }
+}
+
+// Visible solo para el lector de pantalla.
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .numero {

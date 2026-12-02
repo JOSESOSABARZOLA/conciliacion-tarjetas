@@ -11,7 +11,13 @@ import { Sesion } from '../../core/sesion/sesion';
 /** El acceso de prueba: solo en el ambiente local y con datos sintéticos (AP-192). */
 @Component({
   selector: 'conc-acceso',
-  imports: [ReactiveFormsModule, MatCardModule, MatFormFieldModule, MatInputModule, MatButtonModule],
+  imports: [
+    ReactiveFormsModule,
+    MatCardModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatButtonModule,
+  ],
   templateUrl: './acceso.html',
 })
 export class Acceso {

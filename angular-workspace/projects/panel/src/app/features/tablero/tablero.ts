@@ -1,3 +1,8 @@
+import { Cargando } from '../../shared/cargando/cargando';
+import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
+import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
+import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
+import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -8,10 +13,9 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { BancosApi } from '../../core/api/bancos-api';
-import { Banco, Semaforo, Tablero as TableroDeLaApi } from '../../core/api/contrato';
+import { Banco, Tablero as TableroDeLaApi } from '../../core/api/contrato';
 import { TableroApi } from '../../core/api/tablero-api';
 
-const NOMBRE_DEL_SEMAFORO: Record<Semaforo, string> = { VERDE: 'Verde', AMARILLO: 'Amarillo', ROJO: 'Rojo' };
 const NOMBRE_DEL_PENDIENTE: Record<string, string> = {
   ERRORES: 'Errores por corregir',
   DEBILES: 'Cruces débiles por confirmar',
@@ -36,6 +40,11 @@ function hoy(): string {
     MatFormFieldModule,
     MatInputModule,
     MatProgressBarModule,
+    EtiquetaDeEstado,
+    EstadoVacio,
+    Cargando,
+    TarjetaDeDiagnostico,
+    FechaPipe,
   ],
   templateUrl: './tablero.html',
   styleUrl: './tablero.scss',
@@ -51,9 +60,15 @@ export class Tablero implements OnInit {
   protected readonly fallo = signal(false);
   /** Sin día: el corte más reciente de cada liquidador, tras «Limpiar filtros». */
   protected readonly masReciente = signal(false);
-  protected readonly nombreDelSemaforo = NOMBRE_DEL_SEMAFORO;
   protected readonly nombreDelPendiente = NOMBRE_DEL_PENDIENTE;
   protected readonly sinTarjetas = computed(() => this.tablero()?.tarjetas.length === 0);
+  /** Si falla, se conservan los últimos datos buenos (SCR-002 §5.7). */
+  protected readonly diagnosticoDelFallo = computed<Diagnostico>(() => ({
+    quePaso: 'No se pudo actualizar el estado.',
+    porQue: null,
+    queHacer: this.tablero() ? 'Se muestran los últimos datos obtenidos. Reintente en un momento.' : 'Reintente en un momento.',
+    detalles: [],
+  }));
 
   constructor() {
     this.semana.valueChanges.subscribe(() => {

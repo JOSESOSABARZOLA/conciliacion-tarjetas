@@ -65,7 +65,7 @@ function ponerFecha(elemento: HTMLElement): void {
 describe('Exportacion', () => {
   it('al enviar el formulario pide el archivo de cuentas por cobrar del corte, sin recargar la página', async () => {
     const { http, elemento } = await abrir();
-    expect(elemento.textContent).toContain('1520.30');
+    expect(elemento.textContent).toContain('USD 1.520,30');
     ponerFecha(elemento);
 
     const envio = new Event('submit', { cancelable: true });
@@ -105,7 +105,7 @@ describe('Exportacion', () => {
     const texto = elemento.textContent ?? '';
     expect(texto).toContain('No cumple: ERRORES_ABIERTOS');
     expect(texto).toContain('El corte tiene 4 errores abiertos');
-    expect(texto).toContain('479.70');
+    expect(texto).toContain('USD 479,70');
     expect(texto).toContain('Cuadra al centavo');
     const encabezados = Array.from(elemento.querySelectorAll('th')).map((th) => th.textContent?.trim());
     expect(encabezados).toEqual(expect.arrayContaining(['Línea', 'Cuenta', 'Valor']));

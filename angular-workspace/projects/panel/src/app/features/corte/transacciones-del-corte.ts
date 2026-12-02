@@ -1,3 +1,6 @@
+import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
+import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
+import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -8,9 +11,10 @@ import { MatSelectModule } from '@angular/material/select';
 import { debounceTime, firstValueFrom } from 'rxjs';
 import { FiltrosDeTransacciones, Pagina, TransaccionDelCorte } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
-import { mensajeDeError } from '../../core/http/problema';
+import { diagnosticoDe } from '../../core/http/problema';
+import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { DetalleDeVoucher } from './detalle-de-voucher';
-import { ESTADOS_DEL_VOUCHER, nombreDelEstado } from './estados-del-voucher';
+import { ESTADOS_DEL_VOUCHER } from './estados-del-voucher';
 
 /** Espera tras la última tecla de la búsqueda, para no pedir una página por letra. */
 const ESPERA_DE_BUSQUEDA_MS = 300;
@@ -21,7 +25,17 @@ const ESPERA_DE_BUSQUEDA_MS = 300;
  */
 @Component({
   selector: 'conc-transacciones-del-corte',
-  imports: [ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule],
+  imports: [
+    TarjetaDeDiagnostico,
+    EstadoVacio,
+    EtiquetaDeEstado,
+    ImportePipe,
+    ReactiveFormsModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatSelectModule,
+  ],
   templateUrl: './transacciones-del-corte.html',
 })
 export class TransaccionesDelCorte {
@@ -52,10 +66,9 @@ export class TransaccionesDelCorte {
     tamano: new FormControl(50, { nonNullable: true }),
   });
   protected readonly pagina = signal<Pagina<TransaccionDelCorte> | null>(null);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<Diagnostico | null>(null);
   private readonly elegidos = signal<FiltrosDeTransacciones>({ estados: [], marca: null, texto: null });
   protected readonly exportacion = computed(() => this.cortes.rutaDeLaExportacion(this.corteId(), this.elegidos()));
-  protected readonly nombreDelEstado = nombreDelEstado;
 
   constructor() {
     this.filtros.valueChanges.pipe(debounceTime(ESPERA_DE_BUSQUEDA_MS)).subscribe(() => void this.verPagina(0));
@@ -81,7 +94,7 @@ export class TransaccionesDelCorte {
       );
       this.error.set(null);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
   }
 

@@ -29,19 +29,19 @@
     <mat-select formControlName="estado">
       <mat-option [value]="null">Todos</mat-option>
       @for (estado of estados; track estado) {
-        <mat-option [value]="estado">{{ estado }}</mat-option>
+        <mat-option [value]="estado">{{ nombreDelEstado(estado) }}</mat-option>
       }
     </mat-select>
   </mat-form-field>
 </form>
 
-@if (error(); as mensaje) {
-  <p class="error" role="alert">{{ mensaje }}</p>
+@if (error(); as diagnostico) {
+  <conc-diagnostico [diagnostico]="diagnostico" />
 }
 
 @if (pagina(); as resultado) {
   @if (resultado.content.length === 0) {
-    <p>Ningún archivo con estos filtros.</p>
+    <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún archivo con estos filtros." />
   } @else {
     <table class="tabla">
       <caption>Archivos recibidos, del más reciente al más antiguo ({{ resultado.totalElements }})</caption>
@@ -60,13 +60,13 @@
       <tbody>
         @for (archivo of resultado.content; track archivo.id) {
           <tr>
-            <td>{{ archivo.recibidoAt }}</td>
+            <td>{{ archivo.recibidoAt | fechaHora }}</td>
             <td>{{ archivo.nombreOriginal }}</td>
-            <td>{{ archivo.tipo }}</td>
+            <td>{{ nombreDelTipo(archivo.tipo) }}</td>
             <td>{{ liquidador(archivo) }}</td>
-            <td>{{ archivo.estado }}</td>
+            <td><conc-estado dominio="archivo" [codigo]="archivo.estado" /></td>
             <td class="numero">{{ archivo.totalRegistros ?? '—' }}</td>
-            <td class="numero importe">{{ archivo.totalMonto ?? '—' }}</td>
+            <td class="numero importe">{{ archivo.totalMonto | importe }}</td>
             <td class="acciones">
               <button mat-button type="button" (click)="verDetalle(archivo)">Ver detalle</button>
             </td>
@@ -88,4 +88,6 @@
       </button>
     </nav>
   }
+} @else if (!error()) {
+  <conc-cargando [lineas]="5" texto="Cargando los archivos recibidos" />
 }

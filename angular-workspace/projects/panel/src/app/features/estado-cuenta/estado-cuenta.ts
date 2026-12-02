@@ -1,3 +1,9 @@
+import { Cargando } from '../../shared/cargando/cargando';
+import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
+import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
+import { FechaPipe } from '../../shared/formato/fecha-pipe';
+import { ImportePipe } from '../../shared/formato/importe-pipe';
+import { Avisos } from '../../core/avisos/avisos';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -6,24 +12,13 @@ import { firstValueFrom } from 'rxjs';
 import {
   EstadoDeCuenta as EstadoDeCuentaDeLaApi,
   LiquidacionContraEstadoDeCuenta,
-  ResultadoContraEstadoDeCuenta,
 } from '../../core/api/contrato';
 import { EstadoDeCuentaApi } from '../../core/api/estado-de-cuenta-api';
-import { mensajeDeError } from '../../core/http/problema';
+import { diagnosticoDe } from '../../core/http/problema';
+import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { RechazarCruce } from './rechazar-cruce';
-
-const NOMBRE_DEL_RESULTADO: Record<ResultadoContraEstadoDeCuenta, string> = {
-  PROPUESTA: 'Propuesta: confirme o rechace',
-  CONFIRMADA: 'Conciliada con el banco',
-  RECHAZADA: 'Cruce rechazado',
-  POR_CRUZAR: 'Por cruzar',
-  CON_DIFERENCIA: 'Acreditación con otro monto',
-  COLISION: 'Varias acreditaciones posibles',
-  SIN_ACREDITACION: 'Sin acreditación',
-  PENDIENTE_LEGITIMO: 'Pendiente legítimo: se paga el mes siguiente',
-};
 
 /**
  * SCR-011: las liquidaciones del corte frente al estado de cuenta del banco receptor (HU-041; RIP-03; AP-226).
@@ -31,11 +26,21 @@ const NOMBRE_DEL_RESULTADO: Record<ResultadoContraEstadoDeCuenta, string> = {
  */
 @Component({
   selector: 'conc-estado-cuenta',
-  imports: [RouterLink, MatButtonModule],
+  imports: [
+    TarjetaDeDiagnostico,
+    Cargando,
+    EstadoVacio,
+    EtiquetaDeEstado,
+    FechaPipe,
+    ImportePipe,
+    RouterLink,
+    MatButtonModule,
+  ],
   templateUrl: './estado-cuenta.html',
 })
 export class EstadoCuenta implements OnInit {
   private readonly api = inject(EstadoDeCuentaApi);
+  private readonly avisos = inject(Avisos);
   private readonly sesion = inject(Sesion);
   private readonly dialogo = inject(MatDialog);
 
@@ -44,8 +49,7 @@ export class EstadoCuenta implements OnInit {
 
   protected readonly corte = computed(() => Number(this.corteId()));
   protected readonly vista = signal<EstadoDeCuentaDeLaApi | null>(null);
-  protected readonly error = signal<string | null>(null);
-  protected readonly aviso = signal<string | null>(null);
+  protected readonly error = signal<Diagnostico | null>(null);
   protected readonly puedeOperar = signal(false);
   protected readonly trabajando = signal(false);
 
@@ -54,14 +58,10 @@ export class EstadoCuenta implements OnInit {
     await this.cargar();
   }
 
-  protected nombreDelResultado(resultado: ResultadoContraEstadoDeCuenta): string {
-    return NOMBRE_DEL_RESULTADO[resultado];
-  }
-
   protected async cruzar(): Promise<void> {
     await this.hacer(async () => {
       const resumen = await firstValueFrom(this.api.cruzar(this.corte()));
-      this.aviso.set(
+      this.avisos.exito(
         `${resumen.propuestas} ${resumen.propuestas === 1 ? 'cruce propuesto' : 'cruces propuestos'} por confirmar.`,
       );
     });
@@ -70,7 +70,7 @@ export class EstadoCuenta implements OnInit {
   protected async confirmar(linea: LiquidacionContraEstadoDeCuenta): Promise<void> {
     await this.hacer(async () => {
       const tratada = await firstValueFrom(this.api.confirmar(linea.cruceBancarioId as number));
-      this.aviso.set(`Liquidación ${tratada.numeroLiquidacion ?? tratada.liquidacionId} conciliada con el banco.`);
+      this.avisos.exito(`Liquidación ${tratada.numeroLiquidacion ?? tratada.liquidacionId} conciliada con el banco.`);
     });
   }
 
@@ -83,7 +83,7 @@ export class EstadoCuenta implements OnInit {
     }
     await this.hacer(async () => {
       await firstValueFrom(this.api.rechazar(linea.cruceBancarioId as number, motivo));
-      this.aviso.set(`Cruce de la liquidación ${linea.numeroLiquidacion ?? linea.liquidacionId} rechazado.`);
+      this.avisos.exito(`Cruce de la liquidación ${linea.numeroLiquidacion ?? linea.liquidacionId} rechazado.`);
     });
   }
 
@@ -94,7 +94,7 @@ export class EstadoCuenta implements OnInit {
       this.error.set(null);
       await this.cargar();
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     } finally {
       this.trabajando.set(false);
     }
@@ -104,7 +104,7 @@ export class EstadoCuenta implements OnInit {
     try {
       this.vista.set(await firstValueFrom(this.api.vista(this.corte())));
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
   }
 }

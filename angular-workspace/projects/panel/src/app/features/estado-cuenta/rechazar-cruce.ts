@@ -8,7 +8,13 @@ import { MatInputModule } from '@angular/material/input';
 /** Rechazar un cruce con el estado de cuenta, con su motivo. Devuelve el motivo. */
 @Component({
   selector: 'conc-rechazar-cruce',
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    ReactiveFormsModule,
+    MatDialogModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+  ],
   template: `
     <h2 mat-dialog-title>Rechazar el cruce</h2>
     <form [formGroup]="formulario" (ngSubmit)="confirmar()">

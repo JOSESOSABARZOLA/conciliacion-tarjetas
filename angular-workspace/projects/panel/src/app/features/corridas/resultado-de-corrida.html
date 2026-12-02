@@ -1,6 +1,6 @@
 @let actual = corrida();
 <section class="resultado" aria-live="polite">
-  <h2>Corrida {{ actual.id }} · {{ actual.estado }}</h2>
+  <h2>Corrida {{ actual.id }} <conc-estado dominio="corrida" [codigo]="actual.estado" /></h2>
   <p class="sello">Pack {{ actual.packVersion }} · commit {{ actual.gitCommit }}</p>
   @if (actual.resultados; as resultados) {
     <p class="veredicto" [class.cuadra]="resultados.ecuacionOk" [class.no-cuadra]="!resultados.ecuacionOk">
@@ -51,17 +51,17 @@
     </table>
     <dl class="datos">
       <dt>Monto declarado</dt>
-      <dd class="importe">{{ resultados.totalMonto }}</dd>
+      <dd class="importe">{{ resultados.totalMonto | importe }}</dd>
       <dt>Diferencia de monto</dt>
-      <dd class="importe">{{ resultados.diferencia.monto }}</dd>
+      <dd class="importe">{{ resultados.diferencia.monto | importe }}</dd>
       <dt>Excluidos (informativo)</dt>
       <dd>{{ resultados.excluidos }}</dd>
       <dt>Comisión</dt>
-      <dd class="importe">{{ actual.desglose.comision }}</dd>
+      <dd class="importe">{{ actual.desglose.comision | importe }}</dd>
       <dt>IVA</dt>
-      <dd class="importe">{{ actual.desglose.iva }}</dd>
+      <dd class="importe">{{ actual.desglose.iva | importe }}</dd>
       <dt>Retención de renta</dt>
-      <dd class="importe">{{ actual.desglose.renta }}</dd>
+      <dd class="importe">{{ actual.desglose.renta | importe }}</dd>
     </dl>
     @if (resultados.avisos.length > 0) {
       <h3>Avisos</h3>

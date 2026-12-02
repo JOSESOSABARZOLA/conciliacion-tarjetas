@@ -1,3 +1,5 @@
+import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
+import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Component, input } from '@angular/core';
 import { Corrida } from '../../core/api/contrato';
 
@@ -7,6 +9,7 @@ import { Corrida } from '../../core/api/contrato';
  */
 @Component({
   selector: 'conc-resultado-de-corrida',
+  imports: [EtiquetaDeEstado, ImportePipe],
   templateUrl: './resultado-de-corrida.html',
 })
 export class ResultadoDeCorrida {

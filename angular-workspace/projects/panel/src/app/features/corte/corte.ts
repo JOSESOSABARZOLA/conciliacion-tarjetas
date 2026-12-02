@@ -1,3 +1,8 @@
+import { Cargando } from '../../shared/cargando/cargando';
+import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
+import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
+import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
+import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -7,7 +12,8 @@ import { BancosApi } from '../../core/api/bancos-api';
 import { Banco, CorridaResumen, CorteDetalle, Progreso } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
 import { CorridasApi } from '../../core/api/corridas-api';
-import { mensajeDeError } from '../../core/http/problema';
+import { diagnosticoDe } from '../../core/http/problema';
+import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { TransaccionesDelCorte } from './transacciones-del-corte';
@@ -22,7 +28,18 @@ const SONDEO_OCULTA_MS = 10000;
  */
 @Component({
   selector: 'conc-corte',
-  imports: [RouterLink, MatButtonModule, MatProgressBarModule, TransaccionesDelCorte],
+  imports: [
+    TarjetaDeDiagnostico,
+    Cargando,
+    EstadoVacio,
+    EtiquetaDeEstado,
+    FechaHoraPipe,
+    FechaPipe,
+    RouterLink,
+    MatButtonModule,
+    MatProgressBarModule,
+    TransaccionesDelCorte,
+  ],
   templateUrl: './corte.html',
 })
 export class Corte implements OnInit {
@@ -36,7 +53,7 @@ export class Corte implements OnInit {
 
   protected readonly corte = signal<CorteDetalle | null>(null);
   protected readonly bancos = signal<Banco[]>([]);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<Diagnostico | null>(null);
   protected readonly lanzando = signal(false);
   protected readonly puedeOperar = signal(false);
   protected readonly enEjecucion = computed(() =>
@@ -61,7 +78,7 @@ export class Corte implements OnInit {
     try {
       this.bancos.set(await firstValueFrom(this.bancosApi.todos()));
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
     await this.cargar();
   }
@@ -93,7 +110,7 @@ export class Corte implements OnInit {
       this.error.set(null);
       await this.seguirLaUltima(corte.corridas[0]);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
   }
 
@@ -147,7 +164,7 @@ export class Corte implements OnInit {
       await firstValueFrom(this.corridas.lanzar(corte.bancoId, corte.corteId));
       await this.cargar();
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     } finally {
       this.lanzando.set(false);
     }

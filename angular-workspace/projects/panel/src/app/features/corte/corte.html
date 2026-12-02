@@ -1,10 +1,12 @@
-@if (error(); as mensaje) {
-  <p class="error" role="alert">{{ mensaje }}</p>
+@if (error(); as diagnostico) {
+  <conc-diagnostico [diagnostico]="diagnostico" />
 }
 
 @if (corte(); as datos) {
   <div class="titulo">
-    <h1 class="encabezado">{{ liquidador(datos.bancoId) }} · corte del {{ datos.fechaDesde }} al {{ datos.fechaHasta }}</h1>
+    <h1 class="encabezado">
+      {{ liquidador(datos.bancoId) }} · corte del {{ datos.fechaDesde | fecha }} al {{ datos.fechaHasta | fecha }}
+    </h1>
     <div class="acciones">
       @if (puedeOperar() && datos.estado === 'ABIERTO') {
         <button mat-flat-button type="button" [disabled]="lanzando() || enEjecucion()" (click)="conciliar(datos)">
@@ -21,7 +23,7 @@
       <a mat-button [routerLink]="['/cortes', datos.corteId, 'exportables']">Exportables</a>
     </div>
   </div>
-  <p>Estado del corte: {{ datos.estado }}</p>
+  <p>Estado del corte: <conc-estado dominio="corte" [codigo]="datos.estado" /></p>
 
   @if (progreso(); as avance) {
     @if (avance.estado === 'EN_EJECUCION') {
@@ -74,7 +76,7 @@
 
   <h2>Historial de conciliaciones</h2>
   @if (datos.corridas.length === 0) {
-    <p>El corte aún no tiene conciliaciones.</p>
+    <conc-estado-vacio mensaje="El corte aún no tiene conciliaciones." />
   } @else {
     <table class="tabla">
       <caption>Corridas del corte, de la más reciente a la más antigua</caption>
@@ -93,9 +95,9 @@
           <tr>
             <td class="numero">{{ corrida.id }}</td>
             <td>{{ tipo(corrida) }}</td>
-            <td>{{ corrida.iniciadaAt }}</td>
-            <td>{{ corrida.finalizadaAt ?? 'En curso' }}</td>
-            <td>{{ corrida.estado }}</td>
+            <td>{{ corrida.iniciadaAt | fechaHora }}</td>
+            <td>{{ corrida.finalizadaAt ? (corrida.finalizadaAt | fechaHora) : 'En curso' }}</td>
+            <td><conc-estado dominio="corrida" [codigo]="corrida.estado" /></td>
             <td>{{ resultado(corrida) }}</td>
           </tr>
         }
@@ -108,7 +110,7 @@
 
   <h2>Liquidaciones</h2>
   @if (datos.liquidaciones.length === 0) {
-    <p>El corte aún no tiene liquidaciones leídas.</p>
+    <conc-estado-vacio mensaje="El corte aún no tiene liquidaciones leídas." />
   } @else {
     <table class="tabla">
       <caption>Liquidaciones del corte, por fecha de corte</caption>
@@ -122,10 +124,12 @@
         @for (liquidacion of datos.liquidaciones; track $index) {
           <tr>
             <td>{{ liquidacion.numeroLiquidacion ?? '—' }}</td>
-            <td>{{ liquidacion.fechaCorte ?? '—' }}</td>
+            <td>{{ liquidacion.fechaCorte | fecha }}</td>
           </tr>
         }
       </tbody>
     </table>
   }
+} @else if (!error()) {
+  <conc-cargando [lineas]="6" texto="Cargando el corte" />
 }

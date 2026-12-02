@@ -1,0 +1,54 @@
+<mat-toolbar class="barra">
+  @if (sesion.usuario()) {
+    <button
+      mat-icon-button
+      type="button"
+      (click)="alternar()"
+      [attr.aria-expanded]="abierto()"
+      aria-controls="menu-principal"
+      aria-label="Mostrar u ocultar el menú"
+    >
+      <conc-icono nombre="menu" />
+    </button>
+  }
+  <span class="aplicacion">Conciliación de tarjetas</span>
+  <span class="espacio"></span>
+  @if (sesion.usuario(); as usuario) {
+    <span class="usuario">{{ usuario.nombre }} · {{ nombreDelRol(usuario.rol) }}</span>
+    <button mat-stroked-button type="button" (click)="salir()">Salir</button>
+  }
+</mat-toolbar>
+<ng-content select="[conc-aviso]" />
+
+<mat-sidenav-container class="contenedor">
+  @if (sesion.usuario()) {
+    <mat-sidenav
+      id="menu-principal"
+      class="menu"
+      [mode]="estrecha() ? 'over' : 'side'"
+      [opened]="abierto()"
+      (openedChange)="sincronizar($event)"
+    >
+      <nav aria-label="Principal">
+        @for (grupo of grupos(); track grupo.nombre) {
+          <h2 class="grupo">{{ grupo.nombre }}</h2>
+          <ul>
+            @for (enlace of grupo.enlaces; track enlace.ruta) {
+              <li>
+                <a [routerLink]="enlace.ruta" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="alElegir()">
+                  {{ enlace.texto }}
+                </a>
+              </li>
+            }
+          </ul>
+        }
+      </nav>
+    </mat-sidenav>
+  }
+  <mat-sidenav-content>
+    <main class="contenido">
+      <conc-migas />
+      <ng-content />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

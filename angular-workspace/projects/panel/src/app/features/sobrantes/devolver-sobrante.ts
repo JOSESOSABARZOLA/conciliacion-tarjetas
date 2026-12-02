@@ -8,7 +8,13 @@ import { MatInputModule } from '@angular/material/input';
 /** DLG-09: devolver un sobrante a errores, con su motivo. Devuelve el motivo. */
 @Component({
   selector: 'conc-devolver-sobrante',
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    ReactiveFormsModule,
+    MatDialogModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+  ],
   template: `
     <h2 mat-dialog-title>Devolver el sobrante a errores</h2>
     <form [formGroup]="formulario" (ngSubmit)="confirmar()">

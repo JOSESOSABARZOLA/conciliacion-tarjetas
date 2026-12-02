@@ -106,7 +106,7 @@ describe('Errores', () => {
     const filas = elemento.querySelectorAll('table')[1].querySelectorAll('tbody tr');
     expect(filas[0].textContent).toContain('No hay cuenta por cobrar con esas llaves');
     expect(filas[0].textContent).toContain('Abierto');
-    expect(filas[1].textContent).toContain('Resuelto por cruce');
+    expect(filas[1].textContent).toContain('Resuelto: conciliado');
     expect(filas[1].textContent).toContain('Analista Sintética');
     expect(filas[1].textContent).toContain('Corrida 20');
     expect(elemento.querySelector('details')?.textContent).toContain('Q-37');

@@ -20,11 +20,8 @@
   </mat-form-field>
 </div>
 
-@if (error(); as mensaje) {
-  <p class="error" role="alert">{{ mensaje }}</p>
-}
-@if (aviso(); as texto) {
-  <p class="resultado" aria-live="polite">{{ texto }}</p>
+@if (error(); as diagnostico) {
+  <conc-diagnostico [diagnostico]="diagnostico" />
 }
 
 @if (puedeOperar() && seleccion().size > 0) {
@@ -38,7 +35,7 @@
 
 @if (pagina(); as resultado) {
   @if (resultado.content.length === 0) {
-    <p>{{ corte() === null ? 'Sin sobrantes.' : 'Sin sobrantes en este corte.' }}</p>
+    <conc-estado-vacio [mensaje]="corte() === null ? 'Sin sobrantes.' : 'Sin sobrantes en este corte.'" />
   } @else {
     <table class="tabla">
       <caption>Sobrantes, del más reciente al más antiguo ({{ resultado.totalElements }})</caption>
@@ -72,12 +69,12 @@
                 />
               </td>
             }
-            <td>{{ sobrante.fecha }}</td>
-            <td class="numero importe">{{ sobrante.valor }}</td>
+            <td>{{ sobrante.fecha | fecha }}</td>
+            <td class="numero importe">{{ sobrante.valor | importe }}</td>
             <td>{{ sobrante.bancoLiquidador }}</td>
             <td>{{ verificacion(sobrante) }}</td>
             <td class="huella">{{ sobrante.textoTransaccion }}</td>
-            <td>{{ nombreDelEstado(sobrante.estado) }}</td>
+            <td><conc-estado dominio="sobrante" [codigo]="sobrante.estado" /></td>
             <td>{{ sobrante.numeroDiarioAx ?? '—' }}</td>
             @if (puedeOperar()) {
               <td class="acciones">
@@ -106,4 +103,6 @@
       </button>
     </nav>
   }
+} @else if (!error()) {
+  <conc-cargando [lineas]="4" texto="Cargando los sobrantes" />
 }

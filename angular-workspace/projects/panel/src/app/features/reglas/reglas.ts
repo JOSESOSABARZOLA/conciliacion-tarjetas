@@ -1,3 +1,5 @@
+import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
+import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { JsonPipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -8,7 +10,8 @@ import { firstValueFrom } from 'rxjs';
 import { BancosApi } from '../../core/api/bancos-api';
 import { Banco, DiferenciaDeReglas, ReglasDelLiquidador, VersionDeReglas } from '../../core/api/contrato';
 import { ReglasApi } from '../../core/api/reglas-api';
-import { mensajeDeError } from '../../core/http/problema';
+import { diagnosticoDe } from '../../core/http/problema';
+import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 
 /** El valor de la ruta para el pack común, que no tiene banco. */
 export const PACK_COMUN = 'comun';
@@ -31,7 +34,15 @@ const TITULO_DEL_ARCHIVO: Record<string, string> = {
  */
 @Component({
   selector: 'conc-reglas',
-  imports: [JsonPipe, MatButtonModule, MatFormFieldModule, MatSelectModule],
+  imports: [
+    TarjetaDeDiagnostico,
+    EstadoVacio,
+    FechaHoraPipe,
+    JsonPipe,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatSelectModule,
+  ],
   templateUrl: './reglas.html',
 })
 export class Reglas {
@@ -48,7 +59,7 @@ export class Reglas {
   protected readonly versiones = signal<VersionDeReglas[]>([]);
   protected readonly reglas = signal<ReglasDelLiquidador | null>(null);
   protected readonly diferencias = signal<{ contra: VersionDeReglas; cambios: DiferenciaDeReglas[] } | null>(null);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<Diagnostico | null>(null);
   protected readonly archivos = computed(() =>
     Object.entries(this.reglas()?.config.archivos ?? {}).map(([ruta, contenido]) => ({
       ruta,
@@ -91,7 +102,7 @@ export class Reglas {
     try {
       this.bancos.set((await firstValueFrom(this.bancosApi.todos())).filter((banco) => banco.esAdquirente));
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
   }
 
@@ -120,7 +131,7 @@ export class Reglas {
       await accion();
       this.error.set(null);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
   }
 }

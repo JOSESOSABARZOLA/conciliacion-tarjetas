@@ -14,11 +14,8 @@
   del corte de fin de mes (Q-113) están por confirmar con VERIS. Cada cruce lo confirma una persona.
 </p>
 
-@if (error(); as mensaje) {
-  <p class="error" role="alert">{{ mensaje }}</p>
-}
-@if (aviso(); as texto) {
-  <p class="resultado" aria-live="polite">{{ texto }}</p>
+@if (error(); as diagnostico) {
+  <conc-diagnostico [diagnostico]="diagnostico" />
 }
 
 @if (vista(); as datos) {
@@ -42,7 +39,7 @@
   </dl>
 
   @if (datos.liquidaciones.length === 0) {
-    <p>El corte aún no tiene liquidaciones leídas.</p>
+    <conc-estado-vacio mensaje="El corte aún no tiene liquidaciones leídas." />
   } @else {
     <table class="tabla">
       <caption>Liquidaciones del corte frente al estado de cuenta</caption>
@@ -65,19 +62,19 @@
         @for (linea of datos.liquidaciones; track linea.liquidacionId) {
           <tr>
             <td>{{ linea.numeroLiquidacion ?? '—' }}</td>
-            <td>{{ linea.fechaCorte ?? '—' }}</td>
-            <td class="numero importe">{{ linea.valorEsperado }}</td>
+            <td>{{ linea.fechaCorte | fecha }}</td>
+            <td class="numero importe">{{ linea.valorEsperado | importe }}</td>
             <td>
               @if (linea.acreditacion; as acreditacion) {
-                {{ acreditacion.fecha }} · {{ acreditacion.documento ?? 'sin documento' }}
+                {{ acreditacion.fecha | fecha }} · {{ acreditacion.documento ?? 'sin documento' }}
               } @else {
                 —
               }
             </td>
-            <td class="numero importe">{{ linea.acreditacion?.monto ?? '—' }}</td>
-            <td class="numero importe">{{ linea.diferencia ?? '—' }}</td>
-            <td>{{ nombreDelResultado(linea.resultado) }}</td>
-            <td>{{ linea.fechaPagoReal ?? '—' }}</td>
+            <td class="numero importe">{{ linea.acreditacion?.monto | importe }}</td>
+            <td class="numero importe">{{ linea.diferencia | importe }}</td>
+            <td><conc-estado dominio="estado-cuenta" [codigo]="linea.resultado" /></td>
+            <td>{{ linea.fechaPagoReal | fecha }}</td>
             @if (puedeOperar()) {
               <td class="acciones">
                 @if (linea.resultado === 'PROPUESTA') {
@@ -94,7 +91,7 @@
 
   <h2>Créditos sin liquidación de este corte</h2>
   @if (datos.creditosSinLiquidacion.length === 0) {
-    <p>Ningún crédito del periodo queda sin liquidación.</p>
+    <conc-estado-vacio tipo="exito" mensaje="Ningún crédito del periodo queda sin liquidación." />
   } @else {
     <table class="tabla">
       <caption>Créditos del estado de cuenta en las fechas del corte que no corresponden a sus liquidaciones</caption>
@@ -109,13 +106,15 @@
       <tbody>
         @for (credito of datos.creditosSinLiquidacion; track credito.partidaId) {
           <tr>
-            <td>{{ credito.fecha }}</td>
+            <td>{{ credito.fecha | fecha }}</td>
             <td>{{ credito.concepto ?? '—' }}</td>
             <td>{{ credito.documento ?? '—' }}</td>
-            <td class="numero importe">{{ credito.monto }}</td>
+            <td class="numero importe">{{ credito.monto | importe }}</td>
           </tr>
         }
       </tbody>
     </table>
   }
+} @else if (!error()) {
+  <conc-cargando [lineas]="5" texto="Cargando el estado de cuenta del corte" />
 }

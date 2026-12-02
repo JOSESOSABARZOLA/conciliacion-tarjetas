@@ -1,3 +1,10 @@
+import { Avisos } from '../../core/avisos/avisos';
+import { Cargando } from '../../shared/cargando/cargando';
+import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
+import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
+import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
+import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
+import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,7 +16,8 @@ import { firstValueFrom } from 'rxjs';
 import { ArchivosApi } from '../../core/api/archivos-api';
 import { BancosApi } from '../../core/api/bancos-api';
 import { ArchivoRecibido, Banco, Pagina } from '../../core/api/contrato';
-import { mensajeDeError } from '../../core/http/problema';
+import { diagnosticoDe } from '../../core/http/problema';
+import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { DatosDelDetalle, DetalleDeArchivo } from './detalle-de-archivo';
@@ -19,7 +27,19 @@ const TAMANO_DE_PAGINA = 25;
 /** SCR-003: los archivos recibidos, con filtros, su detalle, su descarga y su anulación (HU-002, HU-003). */
 @Component({
   selector: 'conc-ingesta',
-  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatSelectModule],
+  imports: [
+    TarjetaDeDiagnostico,
+    EtiquetaDeEstado,
+    EstadoVacio,
+    Cargando,
+    FechaHoraPipe,
+    ImportePipe,
+    ReactiveFormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatSelectModule,
+  ],
   templateUrl: './ingesta.html',
 })
 export class Ingesta implements OnInit {
@@ -27,10 +47,12 @@ export class Ingesta implements OnInit {
   private readonly bancosApi = inject(BancosApi);
   private readonly sesion = inject(Sesion);
   private readonly dialogo = inject(MatDialog);
+  private readonly avisos = inject(Avisos);
 
   protected readonly tipos = [
     { valor: 'LIQUIDACION', etiqueta: 'Liquidación del liquidador' },
     { valor: 'PARTIDAS_ABIERTAS_ERP', etiqueta: 'Cuentas por cobrar del ERP' },
+    { valor: 'ESTADO_CUENTA', etiqueta: 'Estado de cuenta del banco receptor' },
   ];
   protected readonly estados = ['RECIBIDO', 'VALIDADO', 'RECHAZADO', 'PROCESANDO', 'PROCESADO', 'ERROR_PROCESO', 'ANULADO'];
   protected readonly filtros = new FormGroup({
@@ -40,7 +62,7 @@ export class Ingesta implements OnInit {
   });
   protected readonly bancos = signal<Banco[]>([]);
   protected readonly pagina = signal<Pagina<ArchivoRecibido> | null>(null);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<Diagnostico | null>(null);
   protected readonly puedeOperar = signal(false);
 
   constructor() {
@@ -52,9 +74,17 @@ export class Ingesta implements OnInit {
     try {
       this.bancos.set(await firstValueFrom(this.bancosApi.todos()));
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
     await this.verPagina(0);
+  }
+
+  protected nombreDelTipo(tipo: string): string {
+    return this.tipos.find((opcion) => opcion.valor === tipo)?.etiqueta ?? tipo;
+  }
+
+  protected nombreDelEstado(estado: string): string {
+    return estadoLegible('archivo', estado).etiqueta;
   }
 
   protected liquidador(archivo: ArchivoRecibido): string {
@@ -78,7 +108,7 @@ export class Ingesta implements OnInit {
       );
       this.error.set(null);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
   }
 
@@ -93,6 +123,7 @@ export class Ingesta implements OnInit {
         .afterClosed(),
     );
     if (anulado) {
+      this.avisos.exito(`${archivo.nombreOriginal} anulado.`);
       await this.verPagina(this.pagina()?.page ?? 0);
     }
   }

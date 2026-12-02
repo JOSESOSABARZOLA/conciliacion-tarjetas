@@ -93,6 +93,6 @@ describe('Sobrantes', () => {
     await estable();
     http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush(PAGINA);
     await estable();
-    expect(elemento.textContent).toContain('El sobrante volvió a errores como el error 44.');
+    expect(document.body.textContent).toContain('El sobrante volvió a errores como el error 44.');
   });
 });

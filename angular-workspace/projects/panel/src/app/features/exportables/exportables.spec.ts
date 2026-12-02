@@ -50,7 +50,7 @@ describe('Exportables', () => {
       '/api/v1/cortes/7/exportables/errores.xlsx',
     ]);
     const texto = elemento.textContent ?? '';
-    expect(texto).toContain('Periodo: 2026-11-16 a 2026-11-30');
+    expect(texto).toContain('Periodo: 16-nov-2026 a 30-nov-2026');
     expect(texto).toContain('Errores y no cruzados');
     expect(texto).toContain('b'.repeat(64));
   });

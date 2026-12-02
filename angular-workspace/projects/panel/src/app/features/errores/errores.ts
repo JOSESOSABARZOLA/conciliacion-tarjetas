@@ -1,3 +1,8 @@
+import { Cargando } from '../../shared/cargando/cargando';
+import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
+import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
+import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
+import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -19,7 +24,8 @@ import {
 import { CorridasApi } from '../../core/api/corridas-api';
 import { CortesApi } from '../../core/api/cortes-api';
 import { ErroresApi } from '../../core/api/errores-api';
-import { mensajeDeError } from '../../core/http/problema';
+import { diagnosticoDe } from '../../core/http/problema';
+import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { ConfirmarDerivacion } from './confirmar-derivacion';
@@ -31,14 +37,8 @@ const TAMANO_DE_PAGINA = 50;
 const SONDEO_MS = 2000;
 const SONDEO_OCULTA_MS = 10000;
 
-const NOMBRE_DEL_ESTADO: Record<string, string> = {
-  ABIERTO: 'Abierto',
-  EN_INVESTIGACION: 'En investigación',
-  EN_REPROCESO: 'En reproceso',
-  RESUELTO_MATCH: 'Resuelto por cruce',
-  RESUELTO_SOBRANTE: 'Resuelto como sobrante',
-  DESCARTADO: 'Descartado',
-};
+/** Los estados del error en el orden del filtro; el nombre sale del catálogo único (CUI-22). */
+const ESTADOS_DEL_ERROR = ['ABIERTO', 'EN_INVESTIGACION', 'EN_REPROCESO', 'RESUELTO_MATCH', 'RESUELTO_SOBRANTE', 'DESCARTADO'];
 
 /** Las acciones del diseño que aún no se pueden aplicar, y por qué (AP-223). */
 const NO_DISPONIBLES = [
@@ -54,6 +54,11 @@ const NO_DISPONIBLES = [
 @Component({
   selector: 'conc-errores',
   imports: [
+    TarjetaDeDiagnostico,
+    Cargando,
+    EstadoVacio,
+    EtiquetaDeEstado,
+    ImportePipe,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
@@ -79,9 +84,9 @@ export class Errores implements OnInit {
   protected readonly resumen = signal<ResumenDeErrores | null>(null);
   protected readonly motivo = signal<string | null>(null);
   protected readonly estado = new FormControl<string | null>(null);
-  protected readonly estados = Object.entries(NOMBRE_DEL_ESTADO).map(([valor, nombre]) => ({ valor, nombre }));
+  protected readonly estados = ESTADOS_DEL_ERROR.map((valor) => ({ valor, nombre: estadoLegible('error', valor).etiqueta }));
   protected readonly pagina = signal<Pagina<ErrorDeConciliacion> | null>(null);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<Diagnostico | null>(null);
   protected readonly puedeOperar = signal(false);
   protected readonly seleccion = signal<ReadonlySet<number>>(new Set());
   protected readonly resultado = signal<ResultadoDeAcciones | null>(null);
@@ -106,9 +111,6 @@ export class Errores implements OnInit {
     await this.recargar();
   }
 
-  protected nombreDelEstado(estado: string): string {
-    return NOMBRE_DEL_ESTADO[estado] ?? estado;
-  }
 
   protected async verPagina(motivo: string | null, numero: number): Promise<void> {
     this.motivo.set(motivo);
@@ -118,7 +120,7 @@ export class Errores implements OnInit {
         await firstValueFrom(this.cortes.errores(this.corte(), motivo, numero, TAMANO_DE_PAGINA, this.estado.value)),
       );
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
   }
 
@@ -185,7 +187,7 @@ export class Errores implements OnInit {
       this.error.set(null);
       await this.recargar();
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     } finally {
       this.trabajando.set(false);
     }
@@ -208,7 +210,7 @@ export class Errores implements OnInit {
       const lanzado = await firstValueFrom(this.cortes.reprocesar(this.corte()));
       await this.seguirReproceso(lanzado.corridaId);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
       this.trabajando.set(false);
     }
   }
@@ -220,7 +222,7 @@ export class Errores implements OnInit {
       this.error.set(null);
       await this.recargar();
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     } finally {
       this.trabajando.set(false);
     }
@@ -237,7 +239,7 @@ export class Errores implements OnInit {
       }
       this.reproceso.set(avance);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
     const espera = document.visibilityState === 'hidden' ? SONDEO_OCULTA_MS : SONDEO_MS;
     this.sondeo = setTimeout(() => void this.seguirReproceso(corridaId), espera);
@@ -255,7 +257,7 @@ export class Errores implements OnInit {
       this.resumen.set(await firstValueFrom(this.cortes.resumenDeErrores(this.corte())));
       await this.verPagina(this.motivo(), this.pagina()?.page ?? 0);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     }
   }
 }

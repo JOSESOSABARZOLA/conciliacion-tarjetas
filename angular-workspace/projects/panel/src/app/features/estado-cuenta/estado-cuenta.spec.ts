@@ -96,7 +96,7 @@ describe('EstadoCuenta', () => {
     const { elemento } = await abrir(true);
 
     const filas = elemento.querySelectorAll('table')[0].querySelectorAll('tbody tr');
-    expect(filas[0].textContent).toContain('Propuesta: confirme o rechace');
+    expect(filas[0].textContent).toContain('Por confirmar');
     expect(filas[0].textContent).toContain('DOC-SINT-0');
     expect(boton(filas[0], 'Confirmar')).toBeDefined();
     expect(filas[1].textContent).toContain('Varias acreditaciones posibles');
@@ -115,7 +115,7 @@ describe('EstadoCuenta', () => {
     http.expectOne('/api/v1/cortes/7/estado-cuenta').flush(VISTA);
     await estable();
 
-    expect(elemento.textContent).toContain('Liquidación 12387170 conciliada con el banco.');
+    expect(document.body.textContent).toContain('Liquidación 12387170 conciliada con el banco.');
   });
 
   it('CP-041-03-4 cruzar propone y rechazar pide el motivo', async () => {
@@ -127,7 +127,7 @@ describe('EstadoCuenta', () => {
     await estable();
     http.expectOne('/api/v1/cortes/7/estado-cuenta').flush(VISTA);
     await estable();
-    expect(elemento.textContent).toContain('1 cruce propuesto por confirmar.');
+    expect(document.body.textContent).toContain('1 cruce propuesto por confirmar.');
     // El botón se habilita cuando termina de leer otra vez el estado de cuenta
     await estable();
     expect(boton(elemento, 'Rechazar').disabled).toBe(false);

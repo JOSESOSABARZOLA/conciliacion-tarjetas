@@ -30,27 +30,6 @@
 }
 
 .semaforo {
-  display: inline-block;
-  padding: 0.125rem 0.75rem;
-  border-radius: 1rem;
+  margin: 0 0 0.5rem;
   font: var(--mat-sys-label-large);
-}
-
-.semaforo-verde {
-  background: #d8f3dc;
-  color: #1b4332;
-}
-
-.semaforo-amarillo {
-  background: #fff3bf;
-  color: #5c4400;
-}
-
-.semaforo-rojo {
-  background: var(--mat-sys-error-container);
-  color: var(--mat-sys-on-error-container);
-}
-
-.vacio {
-  margin-block: 1rem;
 }

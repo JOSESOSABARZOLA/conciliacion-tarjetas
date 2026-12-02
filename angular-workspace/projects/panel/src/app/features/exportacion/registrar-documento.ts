@@ -14,7 +14,13 @@ export interface DocumentoDelErp {
 /** Registrar el documento del ERP de un archivo entregado: queda contabilizado, y sus vales también (EST-07). */
 @Component({
   selector: 'conc-registrar-documento',
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    ReactiveFormsModule,
+    MatDialogModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+  ],
   template: `
     <h2 mat-dialog-title>Registrar el documento del ERP</h2>
     <form [formGroup]="formulario" (ngSubmit)="confirmar()">
