@@ -55,6 +55,18 @@ public class EstadoVoucherService {
         return vouchers.cambiarEstado(ids, "CONCILIADA", "EXPORTADA");
     }
 
+    /** Los vales de un archivo que el ERP contabilizó (EST-02; AP-228). */
+    @Transactional
+    public int contabilizar(List<Long> ids) {
+        return vouchers.cambiarEstado(ids, "EXPORTADA", "CONTABILIZADA");
+    }
+
+    /** Los vales de un archivo anulado vuelven a estar por exportar (AP-228). */
+    @Transactional
+    public int devolverAConciliados(List<Long> ids) {
+        return vouchers.cambiarEstado(ids, "EXPORTADA", "CONCILIADA");
+    }
+
     /** Solo los que el liquidador rechazó: el modelo exige {@code es_rechazo} ({@code ck_tc_rechazada}). */
     @Transactional
     public int rechazar(List<Long> ids) {

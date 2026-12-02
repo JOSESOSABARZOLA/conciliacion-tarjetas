@@ -3,6 +3,8 @@ package com.veris.conciliacion.batch.aplicacion.exportacion;
 import com.veris.conciliacion.batch.aplicacion.auditoria.AuditoriaService;
 import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.DetalleDeCorrida;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.ResultadosDeCorrida;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.UltimaCorrida;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService.CorteDeBanco;
@@ -15,12 +17,15 @@ import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
 import com.veris.conciliacion.batch.aplicacion.voucher.EstadoVoucherService;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.FiltrosDeTransacciones;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.OrdenDeTransacciones;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.VoucherDeCorrida;
 import com.veris.conciliacion.batch.persistencia.exportacion.ExportacionRepository;
 import com.veris.conciliacion.batch.persistencia.exportacion.ExportacionRepository.ExportacionFila;
 import com.veris.conciliacion.batch.persistencia.exportacion.ExportacionRepository.ExportacionNueva;
 import com.veris.conciliacion.batch.persistencia.exportacion.ExportacionRepository.LineaNueva;
 import com.veris.conciliacion.core.canonical.Money;
+import com.veris.conciliacion.core.control.Recuento;
 import com.veris.conciliacion.core.exporterp.ArchivoContable;
 import com.veris.conciliacion.core.exporterp.ArchivoNoValido;
 import com.veris.conciliacion.core.exporterp.FormatoCsv;
@@ -28,6 +33,7 @@ import com.veris.conciliacion.core.exporterp.PlantillaContable;
 import com.veris.conciliacion.core.expresiones.Valor;
 import com.veris.conciliacion.core.puertos.AlmacenArchivos;
 import com.veris.conciliacion.core.puertos.AlmacenArchivos.ArchivoAlmacenado;
+import com.veris.conciliacion.core.puertos.Reloj;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -36,12 +42,16 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.springframework.dao.DuplicateKeyException;
@@ -63,6 +73,7 @@ public class ExportacionService {
     private static final String TIPO_CXC = "cxc";
     private static final String TABLA = "exportaciones_erp";
     private static final String CORTE_ABIERTO = "ABIERTO";
+    private static final String CONCILIADA = "CONCILIADA";
     /** El campo cuyo total se controla al releer (VF-37): el valor de cada vale. */
     private static final String CAMPO_DE_VALOR = "valor_total";
     /** Cuántos ids van en cada consulta: el controlador de PostgreSQL admite 32.767 parámetros por sentencia. */
@@ -82,6 +93,7 @@ public class ExportacionService {
     private final EstadoVoucherService estados;
     private final AlmacenArchivos almacen;
     private final AuditoriaService auditoria;
+    private final Reloj reloj;
 
     public ExportacionService(
             ExportacionRepository exportaciones,
@@ -95,7 +107,8 @@ public class ExportacionService {
             IngestaQueryService ingesta,
             EstadoVoucherService estados,
             AlmacenArchivos almacen,
-            AuditoriaService auditoria) {
+            AuditoriaService auditoria,
+            Reloj reloj) {
         this.exportaciones = exportaciones;
         this.cortes = cortes;
         this.catalogos = catalogos;
@@ -108,6 +121,7 @@ public class ExportacionService {
         this.estados = estados;
         this.almacen = almacen;
         this.auditoria = auditoria;
+        this.reloj = reloj;
     }
 
     /**
@@ -219,6 +233,234 @@ public class ExportacionService {
                         "GENERADA")));
     }
 
+    /** Una plantilla que se puede generar: cuántas líneas y por cuánto (OPA-038). */
+    public record PlantillaDisponible(String plantilla, int lineas, Money total) {}
+
+    /** Lo que se puede exportar del corte y lo que queda pendiente (OPA-038). */
+    public record Opciones(List<PlantillaDisponible> plantillas, long erroresPendientes, long debilesPendientes) {}
+
+    @Transactional(readOnly = true)
+    public Opciones opciones(long corteId) {
+        CorteDeBanco corte = cortes.porId(corteId)
+                .orElseThrow(() -> new ExportacionNoValida(Motivo.CORTE_INEXISTENTE, "No existe el corte " + corteId));
+        List<VoucherDeCorrida> conciliados = vouchers.conciliadosDelCorte(corte.id());
+        Money total = conciliados.stream().map(VoucherDeCorrida::valor).reduce(Money.CERO, Money::mas);
+        long debiles = vouchers.delCorte(
+                        corte.id(),
+                        new FiltrosDeTransacciones(Set.of("PROPUESTA_DEBIL"), Optional.empty(), Optional.empty()),
+                        OrdenDeTransacciones.VOUCHER_ASC,
+                        0,
+                        1)
+                .totalElementos();
+        return new Opciones(
+                List.of(new PlantillaDisponible(PLANTILLA_CXC, conciliados.size(), total)),
+                errores.abiertosDelCorte(corte.id()),
+                debiles);
+    }
+
+    /** Una regla de la validación previa, para mostrarla (OPA-039). */
+    public record Validacion(String regla, boolean ok, String detalle) {}
+
+    /**
+     * El control contable de la vista previa (DIN-23; AP-228): el total que declara el archivo del liquidador, el de la
+     * plantilla y el resto (los vales que no se exportan ahora, por su estado); cuadra si el total es la plantilla más el
+     * resto. Los registros excluidos no cuentan, igual que en la ecuación de control de la corrida.
+     */
+    public record Control(Money banco, Money cxc, Money resto, boolean cuadra) {}
+
+    /** Una línea de la vista previa, tal como irá al archivo, por nombre de columna. */
+    public record LineaPrevia(int nroLinea, Map<String, String> campos) {}
+
+    /** La vista previa: nada se guarda (OPA-039; FLN-10 p. 1). */
+    public record VistaPrevia(
+            List<Validacion> validaciones, Control control, String plantilla, List<LineaPrevia> lineas) {}
+
+    /** Cuántas líneas muestra la vista previa (FLN-10 p. 1). */
+    private static final int LINEAS_DE_VISTA_PREVIA = 50;
+
+    @Transactional(readOnly = true)
+    public VistaPrevia previsualizar(Solicitud solicitud) {
+        CorteDeBanco corte = cortes.porId(solicitud.corteId())
+                .orElseThrow(() ->
+                        new ExportacionNoValida(Motivo.CORTE_INEXISTENTE, "No existe el corte " + solicitud.corteId()));
+        String banco = catalogos.codigoDeBanco(corte.bancoId()).orElseThrow();
+        PackDesplegado pack = packs.packDe(banco)
+                .orElseThrow(() ->
+                        new ExportacionNoValida(Motivo.SIN_PACK, "El banco " + banco + " no tiene un pack habilitado"));
+        List<Validacion> validaciones = new ArrayList<>(comprobaciones(solicitud, corte).stream()
+                .map(comprobacion -> new Validacion(comprobacion.regla(), comprobacion.ok(), comprobacion.detalle()))
+                .toList());
+        List<VoucherDeCorrida> conciliados = vouchers.conciliadosDelCorte(corte.id());
+        validaciones.add(new Validacion(
+                "HAY_QUE_EXPORTAR",
+                !conciliados.isEmpty(),
+                "El corte no tiene vouchers conciliados por exportar: los que había ya se exportaron (CA-043-04)"));
+        Money cxc = conciliados.stream().map(VoucherDeCorrida::valor).reduce(Money.CERO, Money::mas);
+        List<LineaPrevia> previas = new ArrayList<>();
+        if (!conciliados.isEmpty()) {
+            try {
+                PlantillaContable plantilla = plantillaCxc(pack);
+                FormatoCsv formato = pack.pack().formatoCsv().orElseThrow();
+                ArchivoContable.Serializado archivo = ArchivoContable.serializar(
+                        plantilla, formato, lineas(conciliados, solicitud.fechaContable()), CAMPO_DE_VALOR);
+                cxc = archivo.totalValor();
+                for (int i = 0;
+                        i < Math.min(LINEAS_DE_VISTA_PREVIA, archivo.lineas().size());
+                        i++) {
+                    previas.add(new LineaPrevia(i + 1, archivo.lineas().get(i)));
+                }
+                validaciones.add(new Validacion("ARCHIVO_VALIDO", true, "El archivo se escribe según el pack (VF-37)"));
+            } catch (ArchivoNoValido e) {
+                validaciones.add(new Validacion("ARCHIVO_VALIDO", false, e.getMessage()));
+            }
+        }
+        return new VistaPrevia(validaciones, control(corte, cxc), PLANTILLA_CXC, previas);
+    }
+
+    private Control control(CorteDeBanco corte, Money cxc) {
+        Optional<DetalleDeCorrida> corrida =
+                corridas.ultimaCompletada(corte.id()).map(UltimaCorrida::id).flatMap(corridas::detalle);
+        if (corrida.isEmpty() || corrida.get().resultados().isEmpty()) {
+            return new Control(Money.CERO, cxc, Money.CERO, false);
+        }
+        ResultadosDeCorrida resultados = corrida.get().resultados().get();
+        Money banco = resultados.monto(ResultadosDeCorrida.TOTAL);
+        Money resto = Money.CERO;
+        List<Long> insumos = corrida.get().insumos().stream()
+                .map(insumo -> insumo.archivoId())
+                .toList();
+        for (Map.Entry<String, Recuento> estado :
+                vouchers.recuentoPorEstado(insumos).entrySet()) {
+            if (!CONCILIADA.equals(estado.getKey())) {
+                resto = resto.mas(estado.getValue().monto());
+            }
+        }
+        return new Control(banco, cxc, resto, banco.compareTo(cxc.mas(resto)) == 0);
+    }
+
+    /** Un archivo al ERP del corte, con su estado (EST-07; AP-228). */
+    public record ExportacionDelCorte(
+            long id,
+            UUID grupo,
+            long corteId,
+            String plantilla,
+            String nombre,
+            LocalDate fechaContable,
+            int totalLineas,
+            Money totalValor,
+            String hash,
+            String estado,
+            OffsetDateTime generadaAt,
+            Optional<String> numeroDocumentoErp,
+            Optional<OffsetDateTime> contabilizadoAt,
+            Optional<String> errorDetalle) {}
+
+    @Transactional(readOnly = true)
+    public List<ExportacionDelCorte> lista(Optional<Long> corteId, Optional<Long> bancoId, Optional<String> estado) {
+        return exportaciones.lista(corteId.orElse(null), bancoId.orElse(null), estado.orElse(null)).stream()
+                .map(this::delCorte)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<ExportacionDelCorte> porId(long id) {
+        return exportaciones.listadaPorId(id).map(this::delCorte);
+    }
+
+    /** EST-07: generado pasa a entregado (OPA-043). */
+    @Transactional
+    public String marcarEntregada(long id) {
+        existente(id);
+        if (!exportaciones.cambiarEstado(id, List.of("GENERADA"), "DEPOSITADA")) {
+            throw transicion(id, "entregado");
+        }
+        return "DEPOSITADA";
+    }
+
+    /** EST-07: entregado pasa a contabilizado con su documento; sus vales quedan contabilizados (OPA-044; AP-228). */
+    @Transactional
+    public String registrarDocumento(long id, String numeroDocumento, LocalDate fechaImportacion, long usuarioId) {
+        existente(id);
+        if (!exportaciones.contabilizar(id, numeroDocumento, reloj.ahora().atOffset(ZoneOffset.UTC))) {
+            throw transicion(id, "contabilizado");
+        }
+        enTrozos(exportaciones.valesDe(id), estados::contabilizar);
+        auditoria.registrar(
+                usuarioId,
+                "DOCUMENTO_ERP_REGISTRADO",
+                TABLA,
+                id,
+                Map.of("numero_documento_erp", numeroDocumento, "fecha_importacion", fechaImportacion.toString()));
+        return "CONTABILIZADA";
+    }
+
+    /** EST-07: entregado pasa a rechazado por el ERP, con su motivo (OPA-045). */
+    @Transactional
+    public String marcarRechazada(long id, String errorDetalle) {
+        existente(id);
+        if (!exportaciones.rechazar(id, errorDetalle)) {
+            throw transicion(id, "rechazado");
+        }
+        return "FALLIDA";
+    }
+
+    /**
+     * EST-07: generado, entregado o rechazado pasa a anulado (OPA-046; AP-228): sus líneas dejan de contar y sus vales
+     * vuelven a estar por exportar. Uno contabilizado no se anula.
+     */
+    @Transactional
+    public String anular(long id, String motivo, long usuarioId) {
+        ExportacionDelCorte exportacion = existente(id);
+        CorteDeBanco corte = cortes.porId(exportacion.corteId()).orElseThrow();
+        if (!CORTE_ABIERTO.equals(corte.estado())) {
+            throw new ExportacionNoValida(
+                    Motivo.CORTE_NO_ABIERTO, "El corte " + corte.id() + " está " + corte.estado());
+        }
+        List<Long> vales = exportaciones.valesDe(id);
+        if (!exportaciones.cambiarEstado(id, List.of("GENERADA", "DEPOSITADA", "FALLIDA"), "ANULADA")) {
+            throw transicion(id, "anulado");
+        }
+        exportaciones.anularDetalle(id);
+        enTrozos(vales, estados::devolverAConciliados);
+        auditoria.registrar(usuarioId, "EXPORT_ANULADA", TABLA, id, Map.of("motivo", motivo));
+        return "ANULADA";
+    }
+
+    private ExportacionDelCorte existente(long id) {
+        return porId(id)
+                .orElseThrow(() ->
+                        new ExportacionNoValida(Motivo.EXPORTACION_INEXISTENTE, "No existe la exportación " + id));
+    }
+
+    private ExportacionNoValida transicion(long id, String hacia) {
+        String estado = porId(id).map(ExportacionDelCorte::estado).orElse("desconocido");
+        return new ExportacionNoValida(
+                Motivo.TRANSICION_NO_PERMITIDA,
+                "La exportación " + id + " está " + estado + ": no puede pasar a " + hacia + " (EST-07)");
+    }
+
+    private ExportacionDelCorte delCorte(ExportacionRepository.ExportacionListada fila) {
+        String banco = catalogos.codigoDeBanco(fila.bancoId()).orElse("banco-" + fila.bancoId());
+        String nombre = cortes.porId(fila.corteId())
+                .map(corte -> nombre(banco, corte, fila.fechaContable()))
+                .orElse(PLANTILLA_CXC.toLowerCase(Locale.ROOT) + "-" + fila.id() + ".csv");
+        return new ExportacionDelCorte(
+                fila.id(),
+                fila.grupo(),
+                fila.corteId(),
+                fila.plantilla(),
+                nombre,
+                fila.fechaContable(),
+                fila.totalLineas(),
+                Money.exacto(fila.totalValor()),
+                fila.hash(),
+                fila.estado(),
+                fila.generadaAt(),
+                Optional.ofNullable(fila.numeroDocumentoErp()),
+                Optional.ofNullable(fila.contabilizadoAt()),
+                Optional.ofNullable(fila.errorDetalle()));
+    }
+
     /**
      * TRX-16: los bytes exactos del archivo generado, si su huella sigue siendo la que se registró, y la auditoría de la
      * descarga antes de entregarlos.
@@ -242,35 +484,59 @@ public class ExportacionService {
         return new Descarga(nombre(banco, corte, exportacion.fechaContable()), contenido, exportacion.hash());
     }
 
+    /** Una regla de la validación previa (VF-31 a VF-38) y si se cumple; con su motivo, para no generar. */
+    record Comprobacion(String regla, Motivo motivo, boolean ok, String detalle) {}
+
+    /** La primera regla que no se cumple impide generar (FLN-10 p. 2). */
     private void comprobarQueSePuedeExportar(Solicitud solicitud, CorteDeBanco corte) {
-        if (!solicitud.plantillas().equals(List.of(PLANTILLA_CXC))) {
-            throw new ExportacionNoValida(
-                    Motivo.PLANTILLA_NO_SOPORTADA,
-                    "Para el 04-dic solo se genera la plantilla " + PLANTILLA_CXC + " de cuentas por cobrar (AP-192)");
-        }
-        if (!CORTE_ABIERTO.equals(corte.estado())) {
-            throw new ExportacionNoValida(
-                    Motivo.CORTE_NO_ABIERTO, "El corte " + corte.id() + " está " + corte.estado());
-        }
-        if (corridas.hayEnEjecucion(corte.id())) {
-            throw new ExportacionNoValida(
-                    Motivo.CORRIDA_EN_CURSO, "Hay una corrida en ejecución en el corte: espere a que termine");
-        }
-        UltimaCorrida corrida = corridas.ultimaCompletada(corte.id())
-                .orElseThrow(() -> new ExportacionNoValida(
-                        Motivo.SIN_CORRIDA_COMPLETADA, "El corte no tiene ninguna corrida completada"));
-        if (!corrida.cuadra()) {
-            throw new ExportacionNoValida(
-                    Motivo.CORRIDA_NO_CUADRA,
-                    "La corrida " + corrida.id() + " no cuadra: no se genera el archivo al ERP (CA-024-02)");
-        }
+        comprobaciones(solicitud, corte).stream()
+                .filter(comprobacion -> !comprobacion.ok())
+                .findFirst()
+                .ifPresent(comprobacion -> {
+                    throw new ExportacionNoValida(comprobacion.motivo(), comprobacion.detalle());
+                });
+    }
+
+    /** Las reglas de la validación previa, en el orden en que se comprueban al generar. */
+    private List<Comprobacion> comprobaciones(Solicitud solicitud, CorteDeBanco corte) {
+        List<Comprobacion> comprobaciones = new ArrayList<>();
+        comprobaciones.add(new Comprobacion(
+                "PLANTILLA",
+                Motivo.PLANTILLA_NO_SOPORTADA,
+                solicitud.plantillas().equals(List.of(PLANTILLA_CXC)),
+                "Por ahora solo se genera la plantilla " + PLANTILLA_CXC + " de cuentas por cobrar; la de otras"
+                        + " cuentas por pagar espera su formato en BC (AP-228)"));
+        comprobaciones.add(new Comprobacion(
+                "CORTE_ABIERTO",
+                Motivo.CORTE_NO_ABIERTO,
+                CORTE_ABIERTO.equals(corte.estado()),
+                "El corte " + corte.id() + " está " + corte.estado()));
+        comprobaciones.add(new Comprobacion(
+                "SIN_CORRIDA_EN_CURSO",
+                Motivo.CORRIDA_EN_CURSO,
+                !corridas.hayEnEjecucion(corte.id()),
+                "Hay una corrida en ejecución en el corte: espere a que termine"));
+        Optional<UltimaCorrida> corrida = corridas.ultimaCompletada(corte.id());
+        comprobaciones.add(new Comprobacion(
+                "CORRIDA_COMPLETADA",
+                Motivo.SIN_CORRIDA_COMPLETADA,
+                corrida.isPresent(),
+                "El corte no tiene ninguna corrida completada"));
+        comprobaciones.add(new Comprobacion(
+                "CORRIDA_CUADRA",
+                Motivo.CORRIDA_NO_CUADRA,
+                corrida.map(UltimaCorrida::cuadra).orElse(false),
+                corrida.map(ultima -> "La corrida " + ultima.id() + " no cuadra: no se genera el archivo al ERP"
+                                + " (CA-024-02)")
+                        .orElse("Sin corrida completada no se sabe si cuadra")));
         long abiertos = errores.abiertosDelCorte(corte.id());
-        if (abiertos > 0 && !solicitud.confirmarParcial()) {
-            throw new ExportacionNoValida(
-                    Motivo.ERRORES_ABIERTOS,
-                    "El corte tiene " + abiertos
-                            + " errores abiertos: para exportar solo lo conciliado, confirme la exportación parcial");
-        }
+        comprobaciones.add(new Comprobacion(
+                "ERRORES_ABIERTOS",
+                Motivo.ERRORES_ABIERTOS,
+                abiertos == 0 || solicitud.confirmarParcial(),
+                "El corte tiene " + abiertos
+                        + " errores abiertos: para exportar solo lo conciliado, confirme la exportación parcial"));
+        return comprobaciones;
     }
 
     private static PlantillaContable plantillaCxc(PackDesplegado pack) {

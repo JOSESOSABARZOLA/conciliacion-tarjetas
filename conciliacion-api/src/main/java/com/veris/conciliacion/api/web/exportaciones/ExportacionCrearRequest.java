@@ -7,8 +7,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Generar los archivos al ERP de un corte (OPA-040). {@code modo} se admite porque está en el contrato, pero todavía no
- * cambia nada: el modo piloto no está diseñado.
+ * Generar los archivos al ERP de un corte (OPA-040). {@code modo} se admite porque está en el contrato; el piloto se
+ * rechaza mientras no haya Business Central (HU-047; AP-228).
  */
 public record ExportacionCrearRequest(
         @NotNull Long corteId,

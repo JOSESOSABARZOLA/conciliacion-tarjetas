@@ -1,7 +1,10 @@
 package com.veris.conciliacion.batch.persistencia.exportacion;
 
 import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -167,5 +170,114 @@ public class ExportacionRepository {
                 """, new MapSqlParameterSource("sobrantes", sobrantes), (RowCallbackHandler)
                 fila -> documentos.put(fila.getLong("sobrante_id"), fila.getString("numero_documento_erp")));
         return documentos;
+    }
+
+    /** Un archivo al ERP con su estado, para la lista del corte (SCR-013; AP-228). */
+    public record ExportacionListada(
+            long id,
+            UUID grupo,
+            long corteId,
+            long bancoId,
+            String plantilla,
+            LocalDate fechaContable,
+            int totalLineas,
+            BigDecimal totalValor,
+            String hash,
+            String estado,
+            OffsetDateTime generadaAt,
+            String numeroDocumentoErp,
+            OffsetDateTime contabilizadoAt,
+            String errorDetalle) {}
+
+    private static final String COLUMNAS_LISTADA = "id, grupo_export, corte_id, banco_id, plantilla, fecha_contable,"
+            + " total_lineas, total_valor, hash_sha256, estado, created_at, numero_documento_erp, contabilizado_at,"
+            + " error_detalle";
+
+    /** Las exportaciones, de la más reciente a la más antigua; un filtro nulo no filtra. */
+    public List<ExportacionListada> lista(Long corteId, Long bancoId, String estado) {
+        return plantilla.query(
+                "SELECT " + COLUMNAS_LISTADA + " FROM exportaciones_erp"
+                        + " WHERE (CAST(:corte AS bigint) IS NULL OR corte_id = CAST(:corte AS bigint))"
+                        + " AND (CAST(:banco AS bigint) IS NULL OR banco_id = CAST(:banco AS bigint))"
+                        + " AND (CAST(:estado AS text) IS NULL OR estado = CAST(:estado AS text))"
+                        + " ORDER BY created_at DESC, id DESC",
+                new MapSqlParameterSource("corte", corteId)
+                        .addValue("banco", bancoId)
+                        .addValue("estado", estado),
+                (fila, n) -> listada(fila));
+    }
+
+    public Optional<ExportacionListada> listadaPorId(long id) {
+        return plantilla
+                .query(
+                        "SELECT " + COLUMNAS_LISTADA + " FROM exportaciones_erp WHERE id = :id",
+                        new MapSqlParameterSource("id", id),
+                        (fila, n) -> listada(fila))
+                .stream()
+                .findFirst();
+    }
+
+    /** @return si pasó de uno de los estados de partida al de llegada (EST-07) */
+    public boolean cambiarEstado(long id, Collection<String> desde, String hasta) {
+        return plantilla.update(
+                        "UPDATE exportaciones_erp SET estado = :hasta WHERE id = :id AND estado IN (:desde)",
+                        new MapSqlParameterSource("id", id)
+                                .addValue("desde", desde)
+                                .addValue("hasta", hasta))
+                == 1;
+    }
+
+    /** @return si quedó contabilizado con su documento (EST-07: solo desde entregado) */
+    public boolean contabilizar(long id, String numeroDocumento, OffsetDateTime ahora) {
+        return plantilla.update(
+                        "UPDATE exportaciones_erp SET estado = 'CONTABILIZADA', numero_documento_erp = :numero,"
+                                + " contabilizado_at = :ahora WHERE id = :id AND estado = 'DEPOSITADA'",
+                        new MapSqlParameterSource("id", id)
+                                .addValue("numero", numeroDocumento)
+                                .addValue("ahora", ahora))
+                == 1;
+    }
+
+    /** @return si quedó rechazado por el ERP con su motivo (EST-07: solo desde entregado) */
+    public boolean rechazar(long id, String errorDetalle) {
+        return plantilla.update(
+                        "UPDATE exportaciones_erp SET estado = 'FALLIDA', error_detalle = :detalle"
+                                + " WHERE id = :id AND estado = 'DEPOSITADA'",
+                        new MapSqlParameterSource("id", id).addValue("detalle", errorDetalle))
+                == 1;
+    }
+
+    /** Los vales de las líneas vivas de una exportación. */
+    public List<Long> valesDe(long exportacionId) {
+        return plantilla.queryForList(
+                "SELECT transaccion_id FROM exportacion_detalle WHERE exportacion_id = :id AND NOT anulada"
+                        + " AND transaccion_id IS NOT NULL ORDER BY nro_linea",
+                new MapSqlParameterSource("id", exportacionId),
+                Long.class);
+    }
+
+    /** Las líneas de una exportación anulada dejan de contar: sus vales se pueden exportar otra vez (VF-36). */
+    public int anularDetalle(long exportacionId) {
+        return plantilla.update(
+                "UPDATE exportacion_detalle SET anulada = true WHERE exportacion_id = :id AND NOT anulada",
+                new MapSqlParameterSource("id", exportacionId));
+    }
+
+    private static ExportacionListada listada(ResultSet fila) throws SQLException {
+        return new ExportacionListada(
+                fila.getLong("id"),
+                fila.getObject("grupo_export", UUID.class),
+                fila.getLong("corte_id"),
+                fila.getLong("banco_id"),
+                fila.getString("plantilla"),
+                fila.getObject("fecha_contable", LocalDate.class),
+                fila.getInt("total_lineas"),
+                fila.getBigDecimal("total_valor"),
+                fila.getString("hash_sha256"),
+                fila.getString("estado"),
+                fila.getObject("created_at", OffsetDateTime.class),
+                fila.getString("numero_documento_erp"),
+                fila.getObject("contabilizado_at", OffsetDateTime.class),
+                fila.getString("error_detalle"));
     }
 }

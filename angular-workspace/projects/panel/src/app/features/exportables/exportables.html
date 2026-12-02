@@ -1,0 +1,68 @@
+<div class="titulo">
+  <h1 class="encabezado">Exportables del corte {{ corte() }}</h1>
+  <div class="acciones">
+    <a mat-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
+  </div>
+</div>
+<p role="note">
+  Cada descarga genera el Excel en el servidor, lo archiva con su huella y queda registrada. Las columnas son
+  provisionales hasta que VERIS las defina.
+</p>
+
+@if (periodo(); as rango) {
+  <p>Periodo: {{ rango }}</p>
+}
+<div class="acciones">
+  <a mat-stroked-button [href]="rutaDeLoConciliado()" download>Descargar lo conciliado</a>
+  <a mat-stroked-button [href]="rutaDeLosErrores()" download>Descargar los errores</a>
+  <button mat-button type="button" (click)="verPagina(0)">Actualizar el historial</button>
+</div>
+
+@if (error(); as mensaje) {
+  <p class="error" role="alert">{{ mensaje }}</p>
+}
+
+@if (historial(); as resultado) {
+  @if (resultado.content.length === 0) {
+    <p>El liquidador aún no tiene exportables generados.</p>
+  } @else {
+    <table class="tabla">
+      <caption>Exportables del liquidador, del más reciente al más antiguo ({{ resultado.totalElements }})</caption>
+      <thead>
+        <tr>
+          <th scope="col">Generado</th>
+          <th scope="col">Tipo</th>
+          <th scope="col">Periodo</th>
+          <th scope="col" class="numero">Filas</th>
+          <th scope="col">Por</th>
+          <th scope="col">Huella SHA-256</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (exportable of resultado.content; track exportable.id) {
+          <tr>
+            <td>{{ exportable.generadoAt }}</td>
+            <td>{{ nombreDelTipo(exportable.tipo) }}</td>
+            <td>{{ exportable.periodo ?? '—' }}</td>
+            <td class="numero">{{ exportable.totalFilas }}</td>
+            <td>{{ exportable.generadoPor }}</td>
+            <td class="huella">{{ exportable.hash }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <nav class="acciones" aria-label="Páginas de exportables">
+      <button mat-button type="button" [disabled]="resultado.page === 0" (click)="verPagina(resultado.page - 1)">
+        Anterior
+      </button>
+      <button
+        mat-button
+        type="button"
+        [disabled]="resultado.page + 1 >= resultado.totalPages"
+        (click)="verPagina(resultado.page + 1)"
+      >
+        Siguiente
+      </button>
+    </nav>
+  }
+}

@@ -1,0 +1,72 @@
+import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { Exportable, Pagina, TipoDeExportable } from '../../core/api/contrato';
+import { CortesApi } from '../../core/api/cortes-api';
+import { ExportablesApi } from '../../core/api/exportables-api';
+import { mensajeDeError } from '../../core/http/problema';
+
+const NOMBRE_DEL_TIPO: Record<TipoDeExportable, string> = {
+  CONCILIADO_PERIODO: 'Lo conciliado',
+  ERRORES_NO_CRUZADOS: 'Errores y no cruzados',
+};
+
+const TAMANO = 50;
+
+/**
+ * SCR-015: los exportables del periodo (HU-052). El Excel de lo conciliado y el de los errores del corte se generan en
+ * el servidor, que los archiva con su huella y audita la descarga; debajo, el historial del liquidador. Las columnas son
+ * provisionales hasta que VERIS las defina (G-33; AP-228).
+ */
+@Component({
+  selector: 'conc-exportables',
+  imports: [RouterLink, MatButtonModule],
+  templateUrl: './exportables.html',
+})
+export class Exportables implements OnInit {
+  private readonly api = inject(ExportablesApi);
+  private readonly cortes = inject(CortesApi);
+
+  /** El corte de la ruta {@code cortes/:corteId/exportables}. */
+  readonly corteId = input.required<string>();
+
+  protected readonly corte = computed(() => Number(this.corteId()));
+  protected readonly bancoId = signal<number | null>(null);
+  protected readonly periodo = signal<string | null>(null);
+  protected readonly historial = signal<Pagina<Exportable> | null>(null);
+  protected readonly error = signal<string | null>(null);
+
+  async ngOnInit(): Promise<void> {
+    try {
+      const corte = await firstValueFrom(this.cortes.detalle(this.corte()));
+      this.bancoId.set(corte.bancoId);
+      this.periodo.set(`${corte.fechaDesde} a ${corte.fechaHasta}`);
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+      return;
+    }
+    await this.verPagina(0);
+  }
+
+  protected rutaDeLoConciliado(): string {
+    return this.api.rutaDeLoConciliado(this.corte());
+  }
+
+  protected rutaDeLosErrores(): string {
+    return this.api.rutaDeLosErrores(this.corte());
+  }
+
+  protected nombreDelTipo(tipo: TipoDeExportable): string {
+    return NOMBRE_DEL_TIPO[tipo];
+  }
+
+  protected async verPagina(pagina: number): Promise<void> {
+    try {
+      this.historial.set(await firstValueFrom(this.api.historial(this.bancoId(), null, pagina, TAMANO)));
+      this.error.set(null);
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    }
+  }
+}

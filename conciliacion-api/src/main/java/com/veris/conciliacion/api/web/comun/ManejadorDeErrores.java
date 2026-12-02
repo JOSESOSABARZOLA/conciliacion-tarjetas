@@ -99,6 +99,7 @@ public class ManejadorDeErrores {
             case NADA_POR_EXPORTAR -> responder(409, "EXPORTACION_VIVA_EXISTENTE", error.getMessage(), List.of());
             case CORRIDA_NO_CUADRA, ARCHIVO_NO_VALIDO ->
                 responder(422, "VALIDACION_CSV_FALLIDA", error.getMessage(), List.of());
+            case TRANSICION_NO_PERMITIDA -> responder(409, TRANSICION_INVALIDA, error.getMessage(), List.of());
         };
     }
 

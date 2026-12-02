@@ -17,7 +17,8 @@ public class ExportacionNoValida extends RuntimeException {
         CORRIDA_NO_CUADRA,
         ERRORES_ABIERTOS,
         NADA_POR_EXPORTAR,
-        ARCHIVO_NO_VALIDO
+        ARCHIVO_NO_VALIDO,
+        TRANSICION_NO_PERMITIDA
     }
 
     private final Motivo motivo;

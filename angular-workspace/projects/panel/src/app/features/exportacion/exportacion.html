@@ -1,5 +1,28 @@
-<h1 class="encabezado">Archivo para el ERP · corte {{ corte() }}</h1>
-<a mat-button routerLink="/corridas">Volver a los cortes</a>
+<div class="titulo">
+  <h1 class="encabezado">Archivo para el ERP · corte {{ corte() }}</h1>
+  <div class="acciones">
+    <a mat-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
+  </div>
+</div>
+<p role="note">
+  Solo se genera la plantilla de cuentas por cobrar: la de otras cuentas por pagar espera su formato en Business Central
+  (Q-110). El modo piloto no está disponible.
+</p>
+
+@if (opciones(); as datos) {
+  <dl class="datos">
+    @for (plantilla of datos.plantillas; track plantilla.plantilla) {
+      <dt>Por exportar en {{ plantilla.plantilla }}</dt>
+      <dd>
+        <span class="numero">{{ plantilla.lineas }}</span> líneas por <span class="importe">{{ plantilla.total }}</span>
+      </dd>
+    }
+    <dt>Errores abiertos</dt>
+    <dd class="numero">{{ datos.erroresPendientes }}</dd>
+    <dt>Cruces débiles por confirmar</dt>
+    <dd class="numero">{{ datos.debilesPendientes }}</dd>
+  </dl>
+}
 
 <mat-card appearance="outlined">
   <mat-card-content>
@@ -14,6 +37,9 @@
       <mat-checkbox formControlName="confirmarParcial">
         Exportar solo lo conciliado aunque queden errores abiertos
       </mat-checkbox>
+      <button mat-stroked-button type="button" [disabled]="enviando()" (click)="previsualizar()">
+        Ver la vista previa
+      </button>
       <button mat-flat-button type="submit" [disabled]="enviando()">Generar el archivo</button>
     </form>
   </mat-card-content>
@@ -22,22 +48,124 @@
 @if (error(); as mensaje) {
   <p class="error" role="alert">{{ mensaje }}</p>
 }
+@if (aviso(); as texto) {
+  <p class="resultado" aria-live="polite">{{ texto }}</p>
+}
 
-@for (archivo of archivos(); track archivo.id) {
-  <section class="resultado" aria-live="polite">
-    <h2>{{ archivo.nombre }}</h2>
+@if (vistaPrevia(); as vista) {
+  <section aria-labelledby="titulo-vista-previa">
+    <h2 id="titulo-vista-previa">Vista previa (no se guarda nada)</h2>
+    <ul class="validaciones">
+      @for (validacion of vista.validaciones; track validacion.regla) {
+        <li [class.cuadra]="validacion.ok" [class.no-cuadra]="!validacion.ok">
+          {{ validacion.ok ? 'Cumple' : 'No cumple' }}: {{ validacion.regla }}
+          @if (!validacion.ok) {
+            — {{ validacion.detalle }}
+          }
+        </li>
+      }
+    </ul>
     <dl class="datos">
-      <dt>Plantilla</dt>
-      <dd>{{ archivo.plantilla }}</dd>
-      <dt>Líneas</dt>
-      <dd>{{ archivo.totalLineas }}</dd>
-      <dt>Total</dt>
-      <dd class="importe">{{ archivo.totalValor }}</dd>
-      <dt>Huella SHA-256</dt>
-      <dd class="huella">{{ archivo.hash }}</dd>
-      <dt>Estado</dt>
-      <dd>{{ archivo.estado }}</dd>
+      <dt>Total del liquidador</dt>
+      <dd class="importe">{{ vista.control.banco }}</dd>
+      <dt>Cuentas por cobrar del archivo</dt>
+      <dd class="importe">{{ vista.control.cxc }}</dd>
+      <dt>Resto (vouchers que no se exportan ahora)</dt>
+      <dd class="importe">{{ vista.control.erroresMasSobrantes }}</dd>
+      <dt>Control contable</dt>
+      <dd class="veredicto" [class.cuadra]="vista.control.cuadra" [class.no-cuadra]="!vista.control.cuadra">
+        {{ vista.control.cuadra ? 'Cuadra al centavo' : 'No cuadra' }}
+      </dd>
     </dl>
-    <a mat-stroked-button [href]="rutaDelArchivo(archivo.id)" [attr.download]="archivo.nombre">Descargar</a>
+    @for (plantilla of vista.preview; track plantilla.plantilla) {
+      @if (plantilla.lineas.length > 0) {
+        <table class="tabla">
+          <caption>
+            Primeras {{ plantilla.lineas.length }} líneas de {{ plantilla.plantilla }}, tal como irán al archivo
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col" class="numero">Línea</th>
+              @for (columna of columnas(); track columna) {
+                <th scope="col">{{ columna }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (linea of plantilla.lineas; track linea.nroLinea) {
+              <tr>
+                <td class="numero">{{ linea.nroLinea }}</td>
+                @for (columna of columnas(); track columna) {
+                  <td class="huella">{{ linea.campos[columna] }}</td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    }
   </section>
 }
+
+<section aria-labelledby="titulo-exportaciones">
+  <h2 id="titulo-exportaciones">Exportaciones del corte</h2>
+  @if (lista().length === 0) {
+    <p>El corte aún no tiene archivos generados.</p>
+  } @else {
+    <table class="tabla">
+      <caption>Archivos al ERP del corte, del más reciente al más antiguo</caption>
+      <thead>
+        <tr>
+          <th scope="col">Archivo</th>
+          <th scope="col">Fecha contable</th>
+          <th scope="col" class="numero">Líneas</th>
+          <th scope="col" class="numero">Total</th>
+          <th scope="col">Estado</th>
+          <th scope="col">Documento del ERP</th>
+          <th scope="col">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (exportacion of lista(); track exportacion.id) {
+          <tr>
+            <td>
+              {{ exportacion.nombre }}
+              <div class="huella">{{ exportacion.hash }}</div>
+            </td>
+            <td>{{ exportacion.fechaContable }}</td>
+            <td class="numero">{{ exportacion.totalLineas }}</td>
+            <td class="importe">{{ exportacion.totalValor }}</td>
+            <td>
+              {{ nombreDelEstado(exportacion.estado) }}
+              @if (exportacion.errorDetalle) {
+                <div>{{ exportacion.errorDetalle }}</div>
+              }
+            </td>
+            <td>{{ exportacion.numeroDocumentoErp ?? '—' }}</td>
+            <td class="acciones">
+              @if (exportacion.estado !== 'ANULADA') {
+                <a mat-button [href]="rutaDelArchivo(exportacion.id)" [attr.download]="exportacion.nombre">Descargar</a>
+              }
+              @if (seEntrega(exportacion)) {
+                <button mat-button type="button" [disabled]="enviando()" (click)="entregar(exportacion)">
+                  Marcar entregado
+                </button>
+              }
+              @if (seContabilizaORechaza(exportacion)) {
+                <button mat-button type="button" [disabled]="enviando()" (click)="registrarDocumento(exportacion)">
+                  Registrar documento
+                </button>
+                <button mat-button type="button" [disabled]="enviando()" (click)="registrarRechazo(exportacion)">
+                  Registrar rechazo
+                </button>
+              }
+              @if (seAnula(exportacion)) {
+                <button mat-button type="button" [disabled]="enviando()" (click)="anular(exportacion)">Anular</button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</section>

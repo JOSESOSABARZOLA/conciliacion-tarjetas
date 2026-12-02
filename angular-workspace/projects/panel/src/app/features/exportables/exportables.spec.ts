@@ -1,0 +1,57 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { Exportable, Pagina } from '../../core/api/contrato';
+import { Exportables } from './exportables';
+
+const PAGINA: Pagina<Exportable> = {
+  content: [
+    {
+      id: 3,
+      tipo: 'ERRORES_NO_CRUZADOS',
+      bancoId: 1,
+      periodo: '2026-11-16 a 2026-11-30',
+      corridaId: 12,
+      totalFilas: 4,
+      hash: 'b'.repeat(64),
+      generadoAt: '2026-12-03T15:00:00Z',
+      generadoPor: 'Analista de pruebas',
+    },
+  ],
+  page: 0,
+  size: 50,
+  totalElements: 1,
+  totalPages: 1,
+};
+
+describe('Exportables', () => {
+  it('CP-052-01-2 ofrece las dos descargas del corte y muestra el historial del liquidador con su huella', async () => {
+    await TestBed.configureTestingModule({
+      imports: [Exportables],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(Exportables);
+    fixture.componentRef.setInput('corteId', '7');
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/cortes/7').flush({ corteId: 7, bancoId: 1, fechaDesde: '2026-11-16', fechaHasta: '2026-11-30' });
+    await fixture.whenStable();
+    const historial = http.expectOne((peticion) => peticion.url === '/api/v1/exportables');
+    expect(historial.request.params.get('bancoId')).toBe('1');
+    historial.flush(PAGINA);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const elemento = fixture.nativeElement as HTMLElement;
+    const enlaces = Array.from(elemento.querySelectorAll('a[download]')).map((a) => a.getAttribute('href'));
+    expect(enlaces).toEqual([
+      '/api/v1/cortes/7/exportables/conciliado.xlsx',
+      '/api/v1/cortes/7/exportables/errores.xlsx',
+    ]);
+    const texto = elemento.textContent ?? '';
+    expect(texto).toContain('Periodo: 2026-11-16 a 2026-11-30');
+    expect(texto).toContain('Errores y no cruzados');
+    expect(texto).toContain('b'.repeat(64));
+  });
+});

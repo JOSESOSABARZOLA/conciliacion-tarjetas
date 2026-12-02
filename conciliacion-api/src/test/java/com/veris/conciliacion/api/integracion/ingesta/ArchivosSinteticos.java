@@ -53,10 +53,12 @@ public final class ArchivosSinteticos {
 
     /**
      * Un martes que no ha usado ninguna otra prueba de esta ejecución: la base de datos se comparte, y una corrida
-     * concilia todo lo validado de su corte.
+     * concilia todo lo validado de su corte. Salta {@link #CORTE}, que es la semana 46 desde el primero y la comparten
+     * las pruebas de ingesta.
      */
     public static LocalDate nuevoCorte() {
-        return PRIMER_CORTE_PROPIO.plusWeeks(CORTES.getAndIncrement());
+        LocalDate corte = PRIMER_CORTE_PROPIO.plusWeeks(CORTES.getAndIncrement());
+        return corte.equals(CORTE) ? nuevoCorte() : corte;
     }
 
     /** Una semilla que no ha usado ninguna otra prueba de esta ejecución. */

@@ -1,10 +1,13 @@
-# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). 0.8.0-borrador: porcentaje y error del avance de la corrida (AP-221), nulos del avance y de las transacciones del corte (D-01). 0.9.0-borrador: aplicados y asignadoA de la bandeja de errores (AP-223), nulos del error (D-01). 0.10.0-borrador: verificacion de los sobrantes y derivados (AP-225). 0.11.0-borrador: conciliación contra el estado de cuenta (AP-226). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
+# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). 0.8.0-borrador: porcentaje y error del avance de la corrida (AP-221), nulos del avance y de las transacciones del corte (D-01). 0.9.0-borrador: aplicados y asignadoA de la bandeja de errores (AP-223), nulos del error (D-01). 0.10.0-borrador: verificacion de los sobrantes y derivados (AP-225). 0.11.0-borrador: conciliación contra el estado de cuenta (AP-226). 0.12.0-borrador: líneas de la vista previa, Exportacion y Exportable (AP-228). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
 # Generado a partir de DOC-015 §5.4.3 y SCREEN_API_MAPPING.md §4 (PROMPT 11).
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.11.0-borrador
-  description: '**0.11.0-borrador (AP-226, 01-dic-2026):** operaciones nuevas de la conciliación contra el estado de cuenta (SCR-011, RIP-03): cruzar las liquidaciones del corte (`postCortesXEstadoCuentaCruzar`), consultarlas (`getCortesXEstadoCuenta`) y confirmar o rechazar un cruce (`postCrucesBancariosXConfirmar`, `postCrucesBancariosXRechazar`); esquemas `ResumenEstadoDeCuenta`, `MovimientoDeEstadoDeCuenta` y `LiquidacionContraEstadoDeCuenta`. Reglas provisionales hasta Q-98, Q-38 y Q-113.
+  version: 0.12.0-borrador
+  description: '**0.12.0-borrador (AP-228, 01-dic-2026):** las líneas de la vista previa de la exportación son `{nroLinea, campos}`; `GET /exportaciones` devuelve el esquema `Exportacion` y el historial de exportables, el esquema `Exportable`.
+
+
+    **0.11.0-borrador (AP-226, 01-dic-2026):** operaciones nuevas de la conciliación contra el estado de cuenta (SCR-011, RIP-03): cruzar las liquidaciones del corte (`postCortesXEstadoCuentaCruzar`), consultarlas (`getCortesXEstadoCuenta`) y confirmar o rechazar un cruce (`postCrucesBancariosXConfirmar`, `postCrucesBancariosXRechazar`); esquemas `ResumenEstadoDeCuenta`, `MovimientoDeEstadoDeCuenta` y `LiquidacionContraEstadoDeCuenta`. Reglas provisionales hasta Q-98, Q-38 y Q-113.
 
 
     **0.10.0-borrador (AP-225, 01-dic-2026):** en `getSobrantes`, `verificacion` es `{sinCruce, sinCuentaPorCobrar, sinPropuestaDebil}`, las comprobaciones de VF-28; en `postSobrantesDerivar`, `derivados` es la lista de `{sobranteId, estado}`.
@@ -4595,8 +4598,20 @@ paths:
                           type: string
                         lineas:
                           type: array
+                          description: Las primeras líneas tal como irán al archivo (AP-228)
                           items:
-                            description: Estructura no definida en el diseño (DOC-015 §5.4.3)
+                            type: object
+                            properties:
+                              nroLinea:
+                                type: integer
+                              campos:
+                                type: object
+                                description: El texto de cada columna de la plantilla, por su nombre
+                                additionalProperties:
+                                  type: string
+                            required:
+                            - nroLinea
+                            - campos
                       required:
                       - plantilla
                       - lineas
@@ -4842,7 +4857,7 @@ paths:
               schema:
                 type: array
                 items:
-                  description: Estructura no definida en el diseño (DOC-015 §5.4.3)
+                  $ref: '#/components/schemas/Exportacion'
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -5552,7 +5567,7 @@ paths:
                     content:
                       type: array
                       items:
-                        description: Estructura no definida en el diseño (DOC-015 §5.4.3)
+                        $ref: '#/components/schemas/Exportable'
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -8269,6 +8284,118 @@ components:
       - resultado
       - cruceBancarioId
       - fechaPagoReal
+    Exportacion:
+      type: object
+      description: Un archivo al ERP con su estado (EST-07; AP-228)
+      properties:
+        id:
+          type: integer
+          format: int64
+        grupoExport:
+          type: string
+          format: uuid
+        corteId:
+          type: integer
+          format: int64
+        plantilla:
+          type: string
+        nombre:
+          type: string
+        fechaContable:
+          type: string
+          format: date
+        totalLineas:
+          type: integer
+        totalValor:
+          $ref: '#/components/schemas/Dinero'
+        hash:
+          type: string
+        estado:
+          type: string
+          enum:
+          - GENERADA
+          - DEPOSITADA
+          - CONTABILIZADA
+          - FALLIDA
+          - ANULADA
+        generadaAt:
+          type: string
+          format: date-time
+        numeroDocumentoErp:
+          type:
+          - string
+          - 'null'
+          description: El documento con que el ERP contabilizó el archivo; nulo hasta registrarlo
+        contabilizadoAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        errorDetalle:
+          type:
+          - string
+          - 'null'
+          description: Por qué el ERP lo rechazó; nulo si no lo rechazó
+      required:
+      - id
+      - grupoExport
+      - corteId
+      - plantilla
+      - nombre
+      - fechaContable
+      - totalLineas
+      - totalValor
+      - hash
+      - estado
+      - generadaAt
+      - numeroDocumentoErp
+      - contabilizadoAt
+      - errorDetalle
+    Exportable:
+      type: object
+      description: Un Excel de lo conciliado o de los errores del periodo, con su huella (HU-052; AP-228)
+      properties:
+        id:
+          type: integer
+          format: int64
+        tipo:
+          type: string
+          enum:
+          - CONCILIADO_PERIODO
+          - ERRORES_NO_CRUZADOS
+        bancoId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+        periodo:
+          type:
+          - string
+          - 'null'
+        corridaId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+        totalFilas:
+          type: integer
+        hash:
+          type: string
+        generadoAt:
+          type: string
+          format: date-time
+        generadoPor:
+          type: string
+      required:
+      - id
+      - tipo
+      - bancoId
+      - periodo
+      - corridaId
+      - totalFilas
+      - hash
+      - generadoAt
+      - generadoPor
     Progreso:
       type: object
       properties:

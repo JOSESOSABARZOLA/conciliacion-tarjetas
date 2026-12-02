@@ -375,3 +375,52 @@ export interface EstadoDeCuenta {
   liquidaciones: LiquidacionContraEstadoDeCuenta[];
   creditosSinLiquidacion: MovimientoDeEstadoDeCuenta[];
 }
+
+/** 200 de GET /cortes/{id}/exportacion/opciones. */
+export interface OpcionesDeExportacion {
+  plantillas: { plantilla: string; lineas: number; total: Dinero }[];
+  erroresPendientes: number;
+  debilesPendientes: number;
+}
+
+/** 200 de POST /exportaciones/previsualizar: nada se guarda. */
+export interface VistaPreviaDeExportacion {
+  validaciones: { regla: string; ok: boolean; detalle: string; lineasInvalidas: { nroLinea: number; causa: string }[] }[];
+  control: { banco: Dinero; cxc: Dinero; erroresMasSobrantes: Dinero; cuadra: boolean };
+  preview: { plantilla: string; lineas: { nroLinea: number; campos: Record<string, string> }[] }[];
+}
+
+export type EstadoDeExportacion = 'GENERADA' | 'DEPOSITADA' | 'CONTABILIZADA' | 'FALLIDA' | 'ANULADA';
+
+/** `Exportacion`: un archivo al ERP con su estado (EST-07). */
+export interface Exportacion {
+  id: number;
+  grupoExport: string;
+  corteId: number;
+  plantilla: string;
+  nombre: string;
+  fechaContable: string;
+  totalLineas: number;
+  totalValor: Dinero;
+  hash: string;
+  estado: EstadoDeExportacion;
+  generadaAt: string;
+  numeroDocumentoErp: string | null;
+  contabilizadoAt: string | null;
+  errorDetalle: string | null;
+}
+
+export type TipoDeExportable = 'CONCILIADO_PERIODO' | 'ERRORES_NO_CRUZADOS';
+
+/** `Exportable`: un Excel del periodo generado y archivado con su huella. */
+export interface Exportable {
+  id: number;
+  tipo: TipoDeExportable;
+  bancoId: number | null;
+  periodo: string | null;
+  corridaId: number | null;
+  totalFilas: number;
+  hash: string;
+  generadoAt: string;
+  generadoPor: string;
+}

@@ -1,33 +1,146 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
+import { Exportacion as ExportacionDeLaApi, OpcionesDeExportacion, VistaPreviaDeExportacion } from '../../core/api/contrato';
 import { Exportacion } from './exportacion';
+
+const OPCIONES: OpcionesDeExportacion = {
+  plantillas: [{ plantilla: 'CXC', lineas: 14, total: '1520.30' }],
+  erroresPendientes: 4,
+  debilesPendientes: 0,
+};
+
+const GENERADA: ExportacionDeLaApi = {
+  id: 21,
+  grupoExport: '5b0e8b52-6f1e-4c55-9d5c-0d6f1e2b3a40',
+  corteId: 7,
+  plantilla: 'CXC',
+  nombre: 'cxc-diners-2026-11-16-2026-12-03.csv',
+  fechaContable: '2026-12-03',
+  totalLineas: 14,
+  totalValor: '1520.30',
+  hash: 'a'.repeat(64),
+  estado: 'GENERADA',
+  generadaAt: '2026-12-03T15:00:00Z',
+  numeroDocumentoErp: null,
+  contabilizadoAt: null,
+  errorDetalle: null,
+};
+
+async function abrir(lista: ExportacionDeLaApi[] = []) {
+  await TestBed.configureTestingModule({
+    imports: [Exportacion],
+    providers: [
+      provideRouter([]),
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+    ],
+  }).compileComponents();
+  const fixture = TestBed.createComponent(Exportacion);
+  fixture.componentRef.setInput('corteId', '7');
+  fixture.detectChanges();
+  const http = TestBed.inject(HttpTestingController);
+  http.expectOne('/api/v1/cortes/7/exportacion/opciones').flush(OPCIONES);
+  http.expectOne('/api/v1/exportaciones?corteId=7').flush(lista);
+  // Las dos respuestas se esperan juntas: hace falta una vuelta más para que la pantalla las pinte.
+  await fixture.whenStable();
+  await fixture.whenStable();
+  fixture.detectChanges();
+  return { fixture, http, elemento: fixture.nativeElement as HTMLElement };
+}
+
+function boton(elemento: HTMLElement, texto: string): HTMLButtonElement | undefined {
+  return Array.from(elemento.querySelectorAll('button')).find((b) => b.textContent?.trim() === texto);
+}
+
+function ponerFecha(elemento: HTMLElement): void {
+  const fecha = elemento.querySelector('input[type="date"]') as HTMLInputElement;
+  fecha.value = '2026-12-03';
+  fecha.dispatchEvent(new Event('input'));
+}
 
 describe('Exportacion', () => {
   it('al enviar el formulario pide el archivo de cuentas por cobrar del corte, sin recargar la página', async () => {
-    await TestBed.configureTestingModule({
-      imports: [Exportacion],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
-    }).compileComponents();
-    const fixture = TestBed.createComponent(Exportacion);
-    fixture.componentRef.setInput('corteId', '7');
-    await fixture.whenStable();
-    const elemento = fixture.nativeElement as HTMLElement;
-    const fecha = elemento.querySelector('input[type="date"]') as HTMLInputElement;
-    fecha.value = '2026-12-03';
-    fecha.dispatchEvent(new Event('input'));
+    const { http, elemento } = await abrir();
+    expect(elemento.textContent).toContain('1520.30');
+    ponerFecha(elemento);
 
     const envio = new Event('submit', { cancelable: true });
     elemento.querySelector('form')?.dispatchEvent(envio);
 
     expect(envio.defaultPrevented).toBe(true);
-    const generar = TestBed.inject(HttpTestingController).expectOne('/api/v1/exportaciones');
+    const generar = http.expectOne('/api/v1/exportaciones');
     expect(generar.request.body).toEqual({
       corteId: 7,
       fechaContable: '2026-12-03',
       plantillas: ['CXC'],
       confirmarParcial: false,
+    });
+  });
+
+  it('CP-044-03-2 la vista previa muestra las reglas, el control contable del backend y las líneas del archivo', async () => {
+    const { fixture, http, elemento } = await abrir();
+    ponerFecha(elemento);
+    boton(elemento, 'Ver la vista previa')?.click();
+    const vista: VistaPreviaDeExportacion = {
+      validaciones: [
+        { regla: 'CORRIDA_CUADRA', ok: true, detalle: 'cuadra', lineasInvalidas: [] },
+        { regla: 'ERRORES_ABIERTOS', ok: false, detalle: 'El corte tiene 4 errores abiertos', lineasInvalidas: [] },
+      ],
+      control: { banco: '2000.00', cxc: '1520.30', erroresMasSobrantes: '479.70', cuadra: true },
+      preview: [{ plantilla: 'CXC', lineas: [{ nroLinea: 1, campos: { Cuenta: '1101', Valor: '100.00' } }] }],
+    };
+    const pedida = http.expectOne('/api/v1/exportaciones/previsualizar');
+    expect(pedida.request.body.confirmarParcial).toBe(false);
+    pedida.flush(vista);
+    await fixture.whenStable();
+    http.expectOne('/api/v1/cortes/7/exportacion/opciones').flush(OPCIONES);
+    http.expectOne('/api/v1/exportaciones?corteId=7').flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const texto = elemento.textContent ?? '';
+    expect(texto).toContain('No cumple: ERRORES_ABIERTOS');
+    expect(texto).toContain('El corte tiene 4 errores abiertos');
+    expect(texto).toContain('479.70');
+    expect(texto).toContain('Cuadra al centavo');
+    const encabezados = Array.from(elemento.querySelectorAll('th')).map((th) => th.textContent?.trim());
+    expect(encabezados).toEqual(expect.arrayContaining(['Línea', 'Cuenta', 'Valor']));
+  });
+
+  it('CP-046-01-2 las acciones siguen EST-07 y anular manda la confirmación de que el ERP no lo importó', async () => {
+    const contabilizada: ExportacionDeLaApi = {
+      ...GENERADA,
+      id: 20,
+      estado: 'CONTABILIZADA',
+      numeroDocumentoErp: 'BC-0001',
+    };
+    const { fixture, http, elemento } = await abrir([GENERADA, contabilizada]);
+    const filas = elemento.querySelectorAll('tbody tr');
+    expect(filas[0].textContent).toContain('Marcar entregado');
+    expect(filas[0].textContent).toContain('Anular');
+    expect(filas[0].textContent).not.toContain('Registrar documento');
+    expect(filas[1].textContent).toContain('BC-0001');
+    expect(filas[1].textContent).not.toContain('Anular');
+    expect(filas[1].textContent).not.toContain('Marcar entregado');
+
+    boton(filas[0] as HTMLElement, 'Anular')?.click();
+    await fixture.whenStable();
+    const dialogo = document.querySelector('conc-anular-exportacion') as HTMLElement;
+    const motivo = dialogo.querySelector('textarea') as HTMLTextAreaElement;
+    motivo.value = 'Se generó con la fecha equivocada';
+    motivo.dispatchEvent(new Event('input'));
+    (dialogo.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+    boton(dialogo, 'Anular')?.click();
+    await fixture.whenStable();
+
+    const anular = http.expectOne('/api/v1/exportaciones/21/anular');
+    expect(anular.request.body).toEqual({
+      motivo: 'Se generó con la fecha equivocada',
+      confirmaNoImportadaEnErp: true,
     });
   });
 });

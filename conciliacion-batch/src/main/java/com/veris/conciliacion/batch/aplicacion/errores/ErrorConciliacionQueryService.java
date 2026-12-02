@@ -155,6 +155,19 @@ public class ErrorConciliacionQueryService {
         return new PaginaDeErrores(contenido, pagina, tamano, total, totalPaginas);
     }
 
+    /** Todos los errores de un corte, en orden de id, por páginas de la bandeja (para el exportable de errores). */
+    @Transactional(readOnly = true)
+    public List<ErrorDeLaBandeja> todosDelCorte(long corteId) {
+        List<ErrorDeLaBandeja> todos = new ArrayList<>();
+        int pagina = 0;
+        PaginaDeErrores actual;
+        do {
+            actual = bandeja(corteId, null, null, pagina++, IDS_POR_CONSULTA);
+            todos.addAll(actual.contenido());
+        } while (pagina < actual.totalPaginas());
+        return todos;
+    }
+
     /** Lo de otros dueños se pide una vez por página: vales, cuentas por cobrar, usuarios y cruces. */
     private List<ErrorDeLaBandeja> deLaBandeja(List<ErrorFila> filas) {
         Map<Long, VoucherDeCorrida> delVoucher = new HashMap<>();

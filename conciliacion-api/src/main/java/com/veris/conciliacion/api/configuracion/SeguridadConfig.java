@@ -73,6 +73,9 @@ public class SeguridadConfig {
                         .hasAnyRole(OPERAN)
                         .requestMatchers(HttpMethod.GET, BASE + "/exportaciones/*/archivo")
                         .hasAnyRole(OPERAN)
+                        // La exportación (AP-228): vista previa y transiciones del archivo
+                        .requestMatchers(HttpMethod.POST, BASE + "/exportaciones/**")
+                        .hasAnyRole(OPERAN)
                         // Provisional hasta Q-65 (AP-219)
                         .requestMatchers(HttpMethod.POST, BASE + "/archivos/*/anular")
                         .hasAnyRole(OPERAN)
