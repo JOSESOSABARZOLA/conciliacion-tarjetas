@@ -1,0 +1,122 @@
+<h1 class="encabezado">Auditoría</h1>
+<p role="note">Solo lectura: los eventos no se modifican ni se borran.</p>
+
+<form class="formulario" [formGroup]="filtros" (ngSubmit)="buscar()">
+  <mat-form-field appearance="outline">
+    <mat-label>Desde</mat-label>
+    <input matInput type="date" formControlName="desde" />
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Hasta</mat-label>
+    <input matInput type="date" formControlName="hasta" />
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Usuario</mat-label>
+    <mat-select formControlName="usuarioId">
+      <mat-option [value]="null">Todos</mat-option>
+      @for (usuario of usuarios(); track usuario.id) {
+        <mat-option [value]="usuario.id">{{ usuario.nombre }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Liquidador</mat-label>
+    <mat-select formControlName="bancoId">
+      <mat-option [value]="null">Todos</mat-option>
+      @for (banco of bancos(); track banco.id) {
+        <mat-option [value]="banco.id">{{ banco.nombre }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Eventos (códigos, separados por coma)</mat-label>
+    <input matInput formControlName="acciones" />
+  </mat-form-field>
+  <button mat-flat-button type="submit">Buscar</button>
+  <button mat-button type="button" (click)="limpiar()">Limpiar filtros</button>
+  <a mat-stroked-button [href]="rutaDelExcel()" download>Exportar a Excel</a>
+</form>
+
+@if (error(); as mensaje) {
+  <p class="error" role="alert">{{ mensaje }}</p>
+}
+
+<div class="con-detalle">
+  @if (pagina(); as resultado) {
+    <section>
+      @if (resultado.content.length === 0) {
+        <p>Sin eventos para estos filtros.</p>
+      } @else {
+        <table class="tabla">
+          <caption>Eventos, del más reciente al más antiguo ({{ resultado.totalElements }})</caption>
+          <thead>
+            <tr>
+              <th scope="col">Fecha y hora</th>
+              <th scope="col">Usuario</th>
+              <th scope="col">Liquidador</th>
+              <th scope="col">Evento</th>
+              <th scope="col">Objeto</th>
+              <th scope="col">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (evento of resultado.content; track evento.id) {
+              <tr [class.elegida]="detalle()?.id === evento.id">
+                <td>{{ evento.createdAt }}</td>
+                <td>{{ evento.usuario }}</td>
+                <td>{{ nombreDelBanco(evento.bancoId) }}</td>
+                <td>
+                  {{ evento.accionDescripcion }}
+                  <div class="huella">{{ evento.accion }}</div>
+                </td>
+                <td>{{ evento.tabla ? evento.tabla + ' #' + evento.registroId : '—' }}</td>
+                <td class="acciones">
+                  <button mat-button type="button" (click)="verDetalle(evento)">Ver detalle</button>
+                  <button mat-button type="button" (click)="filtrarPorEvento(evento)">Filtrar por este evento</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <nav class="acciones" aria-label="Páginas de la auditoría">
+          <button mat-button type="button" [disabled]="resultado.page === 0" (click)="verPagina(resultado.page - 1)">
+            Anterior
+          </button>
+          <button
+            mat-button
+            type="button"
+            [disabled]="resultado.page + 1 >= resultado.totalPages"
+            (click)="verPagina(resultado.page + 1)"
+          >
+            Siguiente
+          </button>
+        </nav>
+      }
+    </section>
+  }
+
+  @if (detalle(); as evento) {
+    <aside class="detalle" aria-labelledby="titulo-detalle">
+      <h2 id="titulo-detalle">Evento {{ evento.id }}</h2>
+      <dl class="datos">
+        <dt>Cuándo</dt>
+        <dd>{{ evento.createdAt }}</dd>
+        <dt>Quién</dt>
+        <dd>{{ evento.usuario }}</dd>
+        <dt>Qué</dt>
+        <dd>{{ evento.accionDescripcion }} ({{ evento.accion }})</dd>
+        <dt>Liquidador</dt>
+        <dd>{{ nombreDelBanco(evento.bancoId) }}</dd>
+        @for (entrada of entradas(evento.contexto); track entrada[0]) {
+          <dt>{{ entrada[0] }}</dt>
+          <dd class="huella">{{ entrada[1] }}</dd>
+        }
+      </dl>
+      <h3>Antes</h3>
+      <pre class="huella">{{ evento.antes === null ? 'No se guardó' : (evento.antes | json) }}</pre>
+      <h3>Después</h3>
+      <pre class="huella">{{ evento.despues === null ? 'No se guardó' : (evento.despues | json) }}</pre>
+      <button mat-button type="button" (click)="detalle.set(null)">Cerrar el detalle</button>
+    </aside>
+  }
+</div>

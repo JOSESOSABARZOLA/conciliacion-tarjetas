@@ -43,6 +43,8 @@ public class SeguridadConfig {
     private static final String[] OPERAN = {"ANALISTA", "CONTADORA", "ADMIN"};
     /** Los cuatro roles de persona (SEC-021); {@code SISTEMA} no abre sesión (SEC-015). */
     private static final String[] CONSULTAN = {"ANALISTA", "CONTADORA", "AUDITOR", "ADMIN"};
+    /** Quienes ven la auditoría: contadora, auditor y administrador; el analista no (SCR-017). */
+    private static final String[] AUDITAN = {"CONTADORA", "AUDITOR", "ADMIN"};
 
     /** El token antifalsificación, legible por el panel para copiarlo en la cabecera. */
     @Bean
@@ -91,6 +93,9 @@ public class SeguridadConfig {
                         .requestMatchers(
                                 HttpMethod.POST, BASE + "/cortes/*/estado-cuenta/cruzar", BASE + "/cruces-bancarios/**")
                         .hasAnyRole(OPERAN)
+                        // La auditoría (AP-231): sin el analista
+                        .requestMatchers(HttpMethod.GET, BASE + "/auditoria", BASE + "/auditoria/**")
+                        .hasAnyRole(AUDITAN)
                         .requestMatchers(BASE + "/**")
                         .hasAnyRole(CONSULTAN)
                         .anyRequest()

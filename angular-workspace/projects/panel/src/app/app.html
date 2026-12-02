@@ -10,6 +10,9 @@
       <a mat-button routerLink="/corridas" routerLinkActive="activo">Cortes y corridas</a>
       <a mat-button routerLink="/sobrantes" routerLinkActive="activo">Sobrantes</a>
       <a mat-button routerLink="/historico" routerLinkActive="activo">Histórico</a>
+      @if (sesion.tieneRol(auditan)) {
+        <a mat-button routerLink="/auditoria" routerLinkActive="activo">Auditoría</a>
+      }
     </nav>
     <span class="usuario">{{ usuario.nombre }} · {{ usuario.rol }}</span>
     <button mat-stroked-button type="button" (click)="salir()">Salir</button>

@@ -438,3 +438,28 @@ export interface ElementoDelHistorico {
   resumen: string;
   depuradoAt: string | null;
 }
+
+/** `EventoDeAuditoria` (SCR-017). */
+export interface EventoDeAuditoria {
+  id: number;
+  createdAt: string;
+  usuario: string;
+  bancoId: number | null;
+  accion: string;
+  accionDescripcion: string;
+  tabla: string | null;
+  registroId: number | null;
+}
+
+/** `DetalleDeEventoDeAuditoria`: lo que se guardó del evento. */
+export interface DetalleDeEventoDeAuditoria extends EventoDeAuditoria {
+  antes: unknown;
+  despues: unknown;
+  contexto: Record<string, string> | null;
+}
+
+/** `UsuarioNombre`. */
+export interface UsuarioNombre {
+  id: number;
+  nombre: string;
+}

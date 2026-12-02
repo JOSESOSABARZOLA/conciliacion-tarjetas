@@ -6,6 +6,8 @@ import { Sesion } from './sesion';
 export const OPERAN = ['ANALISTA', 'CONTADORA', 'ADMIN'] as const;
 /** Los cuatro roles de persona. */
 export const CONSULTAN = ['ANALISTA', 'CONTADORA', 'AUDITOR', 'ADMIN'] as const;
+/** Quienes ven la auditoría: contadora, auditor y administrador (SCR-017). */
+export const AUDITAN = ['CONTADORA', 'AUDITOR', 'ADMIN'] as const;
 
 /** Sin sesión, al acceso; con un rol sin permiso, a «Acceso denegado» (SCR-021). No sustituye a los permisos del servidor. */
 export function conRol(roles: readonly string[]): CanActivateFn {

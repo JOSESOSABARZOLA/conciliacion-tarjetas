@@ -2,7 +2,7 @@ import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { OPERAN } from './core/sesion/guardas';
+import { AUDITAN, OPERAN } from './core/sesion/guardas';
 import { Sesion } from './core/sesion/sesion';
 import { AvisoProvisional } from './shared/aviso-provisional/aviso-provisional';
 
@@ -15,6 +15,7 @@ import { AvisoProvisional } from './shared/aviso-provisional/aviso-provisional';
 export class App {
   protected readonly sesion = inject(Sesion);
   protected readonly operan = OPERAN;
+  protected readonly auditan = AUDITAN;
   private readonly router = inject(Router);
 
   protected async salir(): Promise<void> {

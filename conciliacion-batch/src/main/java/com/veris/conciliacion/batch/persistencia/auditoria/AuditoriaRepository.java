@@ -1,9 +1,21 @@
 package com.veris.conciliacion.batch.persistencia.auditoria;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** {@code auditoria}: solo inserción (V004), con JDBC (BACKEND_COMPONENT_DESIGN §4). La usa solo el servicio de auditoría. */
+/**
+ * {@code auditoria}: solo inserción (V004), con JDBC (BACKEND_COMPONENT_DESIGN §4). La consulta lee {@code v_auditoria},
+ * con el liquidador de la fila auditada (V006; AP-231). La usan solo los servicios de auditoría.
+ */
 @Repository
 public class AuditoriaRepository {
 
@@ -50,5 +62,113 @@ public class AuditoriaRepository {
                 .param("registro", registroId)
                 .param("contexto", contextoJson)
                 .update();
+    }
+
+    /** Un evento con el nombre de quien lo hizo y la descripción de la acción. */
+    public record EventoFila(
+            long id,
+            OffsetDateTime createdAt,
+            String usuario,
+            Long bancoId,
+            String accion,
+            String accionDescripcion,
+            String tabla,
+            Long registroId) {}
+
+    /** Un evento con lo que se guardó de él, en JSON. */
+    public record DetalleFila(EventoFila evento, String antes, String despues, String contexto) {}
+
+    /** Los filtros de la consulta; uno nulo o vacío no filtra. Las fechas son de Ecuador. */
+    public record Filtros(LocalDate desde, LocalDate hasta, Long usuarioId, Long bancoId, List<String> acciones) {}
+
+    private static final String COLUMNAS = "a.id, a.created_at, u.nombre AS usuario, a.banco_id, a.accion,"
+            + " c.descripcion AS accion_descripcion, a.tabla, a.registro_id";
+    private static final String ORIGEN = " FROM v_auditoria a JOIN usuarios u ON u.id = a.usuario_id"
+            + " JOIN acciones_auditoria c ON c.codigo = a.accion";
+    private static final String DETALLE =
+            ", a.antes::text AS antes, a.despues::text AS despues, a.contexto::text AS contexto";
+    private static final String FECHA = "CAST(a.created_at AT TIME ZONE 'America/Guayaquil' AS date)";
+
+    public long contar(Filtros filtros) {
+        Map<String, Object> parametros = new HashMap<>();
+        return jdbc.sql("SELECT count(*)" + ORIGEN + donde(filtros, parametros))
+                .params(parametros)
+                .query(Long.class)
+                .single();
+    }
+
+    /** Por fecha y hora, y por id para que el orden sea estable. */
+    public List<EventoFila> pagina(Filtros filtros, boolean ascendente, int desde, int cuantos) {
+        Map<String, Object> parametros = new HashMap<>();
+        parametros.put("desde_fila", desde);
+        parametros.put("cuantos", cuantos);
+        String sentido = ascendente ? "ASC" : "DESC";
+        return jdbc.sql("SELECT " + COLUMNAS + ORIGEN + donde(filtros, parametros) + " ORDER BY a.created_at " + sentido
+                        + ", a.id " + sentido + " OFFSET :desde_fila LIMIT :cuantos")
+                .params(parametros)
+                .query((fila, n) -> evento(fila))
+                .list();
+    }
+
+    public Optional<DetalleFila> detalle(long id) {
+        return jdbc.sql("SELECT " + COLUMNAS + DETALLE + ORIGEN + " WHERE a.id = :id")
+                .param("id", id)
+                .query((fila, n) -> detalle(fila))
+                .optional();
+    }
+
+    /** Como {@link #pagina}, con lo que se guardó de cada evento: para el Excel. */
+    public List<DetalleFila> paginaConDetalle(Filtros filtros, boolean ascendente, int desde, int cuantos) {
+        Map<String, Object> parametros = new HashMap<>();
+        parametros.put("desde_fila", desde);
+        parametros.put("cuantos", cuantos);
+        String sentido = ascendente ? "ASC" : "DESC";
+        return jdbc.sql("SELECT " + COLUMNAS + DETALLE + ORIGEN + donde(filtros, parametros) + " ORDER BY a.created_at "
+                        + sentido + ", a.id " + sentido + " OFFSET :desde_fila LIMIT :cuantos")
+                .params(parametros)
+                .query((fila, n) -> detalle(fila))
+                .list();
+    }
+
+    private static DetalleFila detalle(ResultSet fila) throws SQLException {
+        return new DetalleFila(
+                evento(fila), fila.getString("antes"), fila.getString("despues"), fila.getString("contexto"));
+    }
+
+    private static String donde(Filtros filtros, Map<String, Object> parametros) {
+        List<String> condiciones = new ArrayList<>();
+        if (filtros.desde() != null) {
+            condiciones.add(FECHA + " >= :desde");
+            parametros.put("desde", filtros.desde());
+        }
+        if (filtros.hasta() != null) {
+            condiciones.add(FECHA + " <= :hasta");
+            parametros.put("hasta", filtros.hasta());
+        }
+        if (filtros.usuarioId() != null) {
+            condiciones.add("a.usuario_id = :usuario");
+            parametros.put("usuario", filtros.usuarioId());
+        }
+        if (filtros.bancoId() != null) {
+            condiciones.add("a.banco_id = :banco");
+            parametros.put("banco", filtros.bancoId());
+        }
+        if (filtros.acciones() != null && !filtros.acciones().isEmpty()) {
+            condiciones.add("a.accion IN (:acciones)");
+            parametros.put("acciones", filtros.acciones());
+        }
+        return condiciones.isEmpty() ? "" : " WHERE " + String.join(" AND ", condiciones);
+    }
+
+    private static EventoFila evento(ResultSet fila) throws SQLException {
+        return new EventoFila(
+                fila.getLong("id"),
+                fila.getObject("created_at", OffsetDateTime.class),
+                fila.getString("usuario"),
+                fila.getObject("banco_id", Long.class),
+                fila.getString("accion"),
+                fila.getString("accion_descripcion"),
+                fila.getString("tabla"),
+                fila.getObject("registro_id", Long.class));
     }
 }

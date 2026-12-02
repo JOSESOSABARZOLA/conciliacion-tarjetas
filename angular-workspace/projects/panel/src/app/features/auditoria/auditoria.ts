@@ -1,0 +1,129 @@
+import { JsonPipe } from '@angular/common';
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { firstValueFrom } from 'rxjs';
+import { AuditoriaApi, FiltrosDeAuditoria } from '../../core/api/auditoria-api';
+import { BancosApi } from '../../core/api/bancos-api';
+import {
+  Banco,
+  DetalleDeEventoDeAuditoria,
+  EventoDeAuditoria,
+  Pagina,
+  UsuarioNombre,
+} from '../../core/api/contrato';
+import { UsuariosApi } from '../../core/api/usuarios-api';
+import { mensajeDeError } from '../../core/http/problema';
+
+const TAMANO = 50;
+
+/**
+ * SCR-017: la auditoría (HU-059; AP-231). Quién hizo qué y cuándo, con el liquidador de la fila auditada, y el detalle
+ * de cada evento tal como se guardó. Solo lectura. Los eventos se filtran por su código: el catálogo de acciones aún no
+ * está en el contrato.
+ */
+@Component({
+  selector: 'conc-auditoria',
+  imports: [JsonPipe, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule],
+  templateUrl: './auditoria.html',
+})
+export class Auditoria implements OnInit {
+  private readonly api = inject(AuditoriaApi);
+  private readonly bancosApi = inject(BancosApi);
+  private readonly usuariosApi = inject(UsuariosApi);
+
+  protected readonly bancos = signal<Banco[]>([]);
+  protected readonly usuarios = signal<UsuarioNombre[]>([]);
+  protected readonly pagina = signal<Pagina<EventoDeAuditoria> | null>(null);
+  protected readonly detalle = signal<DetalleDeEventoDeAuditoria | null>(null);
+  protected readonly error = signal<string | null>(null);
+  protected readonly filtros = new FormGroup({
+    desde: new FormControl('', { nonNullable: true }),
+    hasta: new FormControl('', { nonNullable: true }),
+    usuarioId: new FormControl<number | null>(null),
+    bancoId: new FormControl<number | null>(null),
+    acciones: new FormControl('', { nonNullable: true }),
+  });
+  private readonly aplicados = signal<FiltrosDeAuditoria>(this.leerFiltros());
+
+  async ngOnInit(): Promise<void> {
+    try {
+      const [bancos, usuarios] = await Promise.all([
+        firstValueFrom(this.bancosApi.todos()),
+        firstValueFrom(this.usuariosApi.nombres()),
+      ]);
+      this.bancos.set(bancos);
+      this.usuarios.set(usuarios);
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    }
+    await this.verPagina(0);
+  }
+
+  protected nombreDelBanco(id: number | null): string {
+    return this.bancos().find((banco) => banco.id === id)?.nombre ?? '—';
+  }
+
+  protected rutaDelExcel(): string {
+    return this.api.rutaDelExcel(this.aplicados());
+  }
+
+  /** Las entradas del contexto, para mostrarlas como lista. */
+  protected entradas(contexto: Record<string, string> | null): [string, string][] {
+    return Object.entries(contexto ?? {});
+  }
+
+  protected async buscar(): Promise<void> {
+    this.aplicados.set(this.leerFiltros());
+    this.detalle.set(null);
+    await this.verPagina(0);
+  }
+
+  protected async limpiar(): Promise<void> {
+    this.filtros.reset();
+    await this.buscar();
+  }
+
+  /** Añade el evento de la fila a los filtros y busca. */
+  protected async filtrarPorEvento(evento: EventoDeAuditoria): Promise<void> {
+    const acciones = new Set(this.leerFiltros().acciones);
+    acciones.add(evento.accion);
+    this.filtros.controls.acciones.setValue([...acciones].join(', '));
+    await this.buscar();
+  }
+
+  protected async verDetalle(evento: EventoDeAuditoria): Promise<void> {
+    try {
+      this.detalle.set(await firstValueFrom(this.api.detalle(evento.id)));
+      this.error.set(null);
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    }
+  }
+
+  protected async verPagina(numero: number): Promise<void> {
+    try {
+      this.pagina.set(await firstValueFrom(this.api.buscar(this.aplicados(), numero, TAMANO)));
+      this.error.set(null);
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    }
+  }
+
+  private leerFiltros(): FiltrosDeAuditoria {
+    const valor = this.filtros.getRawValue();
+    return {
+      desde: valor.desde,
+      hasta: valor.hasta,
+      usuarioId: valor.usuarioId,
+      bancoId: valor.bancoId,
+      acciones: valor.acciones
+        .split(',')
+        .map((accion) => accion.trim().toUpperCase())
+        .filter((accion) => accion !== ''),
+    };
+  }
+}

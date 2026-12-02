@@ -124,3 +124,32 @@ body {
   flex-wrap: wrap;
   gap: 0.25rem;
 }
+
+// Una tabla con su detalle al lado (SCR-017); en pantallas estrechas, el detalle va debajo.
+.con-detalle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+
+  @media (min-width: 70rem) {
+    &:has(> .detalle) {
+      grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+    }
+  }
+
+  .detalle {
+    padding: 1rem;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 0.5rem;
+    align-self: start;
+
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+.elegida {
+  background: var(--mat-sys-secondary-container);
+}

@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { CONSULTAN, conRol, OPERAN } from './core/sesion/guardas';
+import { AUDITAN, CONSULTAN, conRol, OPERAN } from './core/sesion/guardas';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
@@ -73,6 +73,12 @@ export const routes: Routes = [
     title: 'Histórico',
     canActivate: [conRol(CONSULTAN)],
     loadComponent: () => import('./features/historico/historico').then((m) => m.Historico),
+  },
+  {
+    path: 'auditoria',
+    title: 'Auditoría',
+    canActivate: [conRol(AUDITAN)],
+    loadComponent: () => import('./features/auditoria/auditoria').then((m) => m.Auditoria),
   },
   {
     path: 'sin-acceso',
