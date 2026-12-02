@@ -1,0 +1,113 @@
+<div class="titulo">
+  <h1 class="encabezado">Inicio</h1>
+  <mat-form-field appearance="outline">
+    <mat-label>Semana</mat-label>
+    <input matInput type="date" [formControl]="semana" />
+    <mat-hint>{{ masReciente() ? 'Mostrando el corte más reciente de cada liquidador' : 'Cualquier día de la semana' }}</mat-hint>
+  </mat-form-field>
+</div>
+
+@if (cargando()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Cargando el tablero" />
+}
+
+@if (fallo()) {
+  <p class="error" role="alert">
+    No se pudo actualizar el estado.
+    @if (tablero()) {
+      Se muestran los últimos datos obtenidos.
+    }
+    <button mat-button type="button" (click)="cargar()">Reintentar</button>
+  </p>
+}
+
+<p class="nota" role="note">
+  Semáforo provisional, hasta que se acuerden los plazos de cada liquidador: rojo si la última corrida falló o su
+  ecuación de control no cuadra; amarillo si el corte aún no tiene una corrida completada o le quedan errores abiertos;
+  verde si cuadra y no quedan errores.
+</p>
+
+@if (tablero(); as datos) {
+  @if (sinTarjetas()) {
+    @if (masReciente()) {
+      <section class="vacio">
+        <p>Aún no hay cortes. Carga tu primer archivo.</p>
+        <a mat-flat-button routerLink="/carga">Cargar archivos</a>
+      </section>
+    } @else {
+      <section class="vacio">
+        <p>Ningún resultado con estos filtros.</p>
+        <button mat-stroked-button type="button" (click)="verMasRecientes()">Limpiar filtros</button>
+      </section>
+    }
+  } @else {
+    <section class="tarjetas" aria-label="Liquidadores">
+      @for (tarjeta of datos.tarjetas; track tarjeta.bancoId) {
+        <mat-card appearance="outlined" class="tarjeta">
+          <mat-card-header>
+            <mat-card-title>{{ nombreDelBanco(tarjeta.bancoId) }}</mat-card-title>
+            <mat-card-subtitle>
+              Corte del {{ tarjeta.fechaDesde }} al {{ tarjeta.fechaHasta }} · {{ tarjeta.estadoCorte }}
+            </mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content>
+            <p class="semaforo" [class]="'semaforo semaforo-' + tarjeta.semaforo.toLowerCase()">
+              Semáforo: {{ nombreDelSemaforo[tarjeta.semaforo] }}
+            </p>
+            <dl class="cifras">
+              <dt>Cruce</dt>
+              <dd class="numero">{{ tarjeta.pctCruce === null ? '—' : tarjeta.pctCruce + ' %' }}</dd>
+              <dt>Errores abiertos</dt>
+              <dd class="numero">{{ tarjeta.errores }}</dd>
+              <dt>Cruces débiles</dt>
+              <dd class="numero">{{ tarjeta.debiles }}</dd>
+              <dt>Sobrantes</dt>
+              <dd class="numero">{{ tarjeta.sobrantes }}</dd>
+              <dt>Diario del ERP</dt>
+              <dd>{{ tarjeta.numeroDiarioAx ?? 'Sin registrar' }}</dd>
+            </dl>
+          </mat-card-content>
+          <mat-card-actions>
+            <a mat-button routerLink="/corridas">Ver detalle</a>
+            @if (tarjeta.errores > 0) {
+              <a mat-button [routerLink]="['/errores', tarjeta.corteId]">Ver errores</a>
+            }
+          </mat-card-actions>
+        </mat-card>
+      }
+    </section>
+  }
+
+  <h2>Mi trabajo pendiente</h2>
+  @if (datos.trabajoPendiente.length === 0) {
+    <p>No tienes trabajo pendiente.</p>
+  } @else {
+    <table class="tabla">
+      <caption>Lo que queda por hacer en los cortes de la semana</caption>
+      <thead>
+        <tr>
+          <th scope="col">Tipo</th>
+          <th scope="col">Liquidador</th>
+          <th scope="col">Corte</th>
+          <th scope="col" class="numero">Cantidad</th>
+          <th scope="col">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (pendiente of datos.trabajoPendiente; track pendiente.tipo + pendiente.corteId) {
+          <tr>
+            <td>{{ nombreDelPendiente[pendiente.tipo] ?? pendiente.tipo }}</td>
+            <td>{{ nombreDelBanco(pendiente.bancoId) }}</td>
+            <td>{{ pendiente.corteId }}</td>
+            <td class="numero">{{ pendiente.cantidad }}</td>
+            <td class="acciones">
+              @if (pendiente.tipo === 'ERRORES') {
+                <a mat-button [routerLink]="['/errores', pendiente.corteId]">Ir a la bandeja</a>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+}

@@ -33,7 +33,7 @@ export class Acceso {
     this.error.set(null);
     try {
       await this.sesion.iniciar(this.correo.value);
-      await this.router.navigateByUrl('/corridas');
+      await this.router.navigateByUrl('/dashboard');
     } catch (error) {
       this.error.set(mensajeDeError(error));
     } finally {

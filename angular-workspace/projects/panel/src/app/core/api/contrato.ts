@@ -1,5 +1,5 @@
 /**
- * Tipos de las operaciones que usa el panel, transcritos a mano del contrato 0.4.0-borrador
+ * Tipos de las operaciones que usa el panel, transcritos a mano del contrato 0.5.0-borrador
  * (contrato/openapi/conciliacion-api-v1.yaml). Se sustituyen por los generados cuando se apruebe el generador de tipos.
  */
 
@@ -147,4 +147,38 @@ export interface Problema {
   queHacer?: string;
   detalles?: { campo: string; mensaje: string }[];
   requestId?: string;
+}
+
+/** Semáforo de una tarjeta del tablero; la regla es provisional (Q-32). */
+export type Semaforo = 'VERDE' | 'AMARILLO' | 'ROJO';
+
+/** Una tarjeta de GET /dashboard: el corte de un liquidador en la semana consultada. */
+export interface TarjetaDeBanco {
+  bancoId: number;
+  semaforo: Semaforo;
+  estadoCorte: string;
+  fechaDesde: string;
+  fechaHasta: string;
+  corteId: number;
+  /** Porcentaje con dos decimales, como texto; nulo si el corte aún no tiene una corrida completada. */
+  pctCruce: string | null;
+  errores: number;
+  debiles: number;
+  sobrantes: number;
+  /** Nulo mientras no se registre el documento del ERP de la exportación. */
+  numeroDiarioAx: string | null;
+}
+
+export interface TrabajoPendiente {
+  tipo: string;
+  bancoId: number;
+  corteId: number;
+  cantidad: number;
+}
+
+/** 200 de GET /dashboard. Las alertas aún no tienen estructura en el contrato. */
+export interface Tablero {
+  alertas: unknown[];
+  tarjetas: TarjetaDeBanco[];
+  trabajoPendiente: TrabajoPendiente[];
 }

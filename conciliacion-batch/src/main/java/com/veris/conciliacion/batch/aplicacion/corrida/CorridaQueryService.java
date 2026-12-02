@@ -109,6 +109,9 @@ public class CorridaQueryService {
             Money diferenciaMonto,
             List<String> avisos) {
 
+        /** La clave de todos los vales de la corrida en {@code conteos} y {@code montos}, junto a los términos. */
+        public static final String TOTAL = "total";
+
         public boolean cuadra() {
             return cuadraConteo && cuadraMonto;
         }

@@ -265,7 +265,7 @@ public class CorridaService {
             poner(conteos, montos, termino.clave(), resultado.termino(termino));
         }
         poner(conteos, montos, "excluidas", resultado.excluidas());
-        poner(conteos, montos, "total", resultado.total());
+        poner(conteos, montos, CorridaQueryService.ResultadosDeCorrida.TOTAL, resultado.total());
         json.put("cuadra_conteo", resultado.cuadraConteo());
         json.put("cuadra_monto", resultado.cuadraMonto());
         json.putObject("diferencia")

@@ -7,7 +7,7 @@ export const OPERAN = ['ANALISTA', 'CONTADORA', 'ADMIN'] as const;
 /** Los cuatro roles de persona. */
 export const CONSULTAN = ['ANALISTA', 'CONTADORA', 'AUDITOR', 'ADMIN'] as const;
 
-/** Sin sesión, al acceso; con un rol sin permiso, a los cortes. No sustituye a los permisos del servidor. */
+/** Sin sesión, al acceso; con un rol sin permiso, a «Acceso denegado» (SCR-021). No sustituye a los permisos del servidor. */
 export function conRol(roles: readonly string[]): CanActivateFn {
   return async () => {
     const sesion = inject(Sesion);
@@ -16,6 +16,6 @@ export function conRol(roles: readonly string[]): CanActivateFn {
     if (!usuario) {
       return router.parseUrl('/acceso');
     }
-    return roles.includes(usuario.rol) ? true : router.parseUrl('/corridas');
+    return roles.includes(usuario.rol) ? true : router.parseUrl('/sin-acceso');
   };
 }

@@ -2,6 +2,7 @@
   <span class="titulo">Conciliación de tarjetas</span>
   @if (sesion.usuario(); as usuario) {
     <nav class="navegacion" aria-label="Principal">
+      <a mat-button routerLink="/dashboard" routerLinkActive="activo">Inicio</a>
       @if (sesion.tieneRol(operan)) {
         <a mat-button routerLink="/carga" routerLinkActive="activo">Carga de archivos</a>
       }

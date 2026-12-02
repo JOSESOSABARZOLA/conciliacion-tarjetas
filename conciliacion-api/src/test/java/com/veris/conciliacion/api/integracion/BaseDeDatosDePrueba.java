@@ -58,8 +58,16 @@ public final class BaseDeDatosDePrueba {
         return DriverManager.getConnection(CONTENEDOR.getJdbcUrl(), ROL_LECTURA, CLAVE_LECTURA);
     }
 
+    /**
+     * Cada clase de prueba con su propio {@code @DynamicPropertySource} levanta un contexto de Spring con su pool de
+     * conexiones, y todos comparten este contenedor: las 100 conexiones por omisión de PostgreSQL no alcanzan.
+     */
+    private static final String MAXIMO_DE_CONEXIONES = "max_connections=400";
+
     private static PostgreSQLContainer arrancar() {
-        PostgreSQLContainer contenedor = new PostgreSQLContainer(IMAGEN).withDatabaseName(BASE);
+        PostgreSQLContainer contenedor = new PostgreSQLContainer(IMAGEN)
+                .withDatabaseName(BASE)
+                .withCommand("postgres", "-c", "fsync=off", "-c", MAXIMO_DE_CONEXIONES);
         contenedor.start();
         crearRolesYEsquema(contenedor);
         return contenedor;

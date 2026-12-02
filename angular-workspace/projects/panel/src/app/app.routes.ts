@@ -2,7 +2,13 @@ import { Routes } from '@angular/router';
 import { CONSULTAN, conRol, OPERAN } from './core/sesion/guardas';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'corridas' },
+  { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+  {
+    path: 'dashboard',
+    title: 'Inicio',
+    canActivate: [conRol(CONSULTAN)],
+    loadComponent: () => import('./features/tablero/tablero').then((m) => m.Tablero),
+  },
   {
     path: 'acceso',
     title: 'Acceso de prueba',
@@ -32,5 +38,14 @@ export const routes: Routes = [
     canActivate: [conRol(OPERAN)],
     loadComponent: () => import('./features/exportacion/exportacion').then((m) => m.Exportacion),
   },
-  { path: '**', redirectTo: 'corridas' },
+  {
+    path: 'sin-acceso',
+    title: 'Acceso denegado',
+    loadComponent: () => import('./features/sin-acceso/sin-acceso').then((m) => m.SinAcceso),
+  },
+  {
+    path: '**',
+    title: 'Página no encontrada',
+    loadComponent: () => import('./features/no-encontrada/no-encontrada').then((m) => m.NoEncontrada),
+  },
 ];
