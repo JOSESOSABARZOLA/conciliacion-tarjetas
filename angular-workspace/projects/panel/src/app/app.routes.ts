@@ -81,6 +81,18 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auditoria/auditoria').then((m) => m.Auditoria),
   },
   {
+    path: 'bank-packs',
+    title: 'Reglas por liquidador',
+    canActivate: [conRol(CONSULTAN)],
+    loadComponent: () => import('./features/reglas/reglas').then((m) => m.Reglas),
+  },
+  {
+    path: 'bank-packs/:bancoId',
+    title: 'Reglas por liquidador',
+    canActivate: [conRol(CONSULTAN)],
+    loadComponent: () => import('./features/reglas/reglas').then((m) => m.Reglas),
+  },
+  {
     path: 'sin-acceso',
     title: 'Acceso denegado',
     loadComponent: () => import('./features/sin-acceso/sin-acceso').then((m) => m.SinAcceso),

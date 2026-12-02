@@ -6,6 +6,7 @@ import com.veris.conciliacion.batch.aplicacion.errores.ErrorNoTratable;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaNoValido;
 import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionNoValida;
 import com.veris.conciliacion.batch.aplicacion.ingesta.ArchivoNoAnulable;
+import com.veris.conciliacion.batch.aplicacion.parametros.ReglasNoComparables;
 import com.veris.conciliacion.core.comun.TransicionInvalida;
 import java.util.List;
 import org.slf4j.Logger;
@@ -79,6 +80,11 @@ public class ManejadorDeErrores {
             case SIN_ESTADO_DE_CUENTA, CRUCE_NO_PROPUESTO ->
                 responder(409, TRANSICION_INVALIDA, error.getMessage(), List.of());
         };
+    }
+
+    @ExceptionHandler(ReglasNoComparables.class)
+    public ResponseEntity<Problema> reglasNoComparables(ReglasNoComparables error) {
+        return responder(400, "PETICION_INVALIDA", error.getMessage(), List.of());
     }
 
     @ExceptionHandler(ErrorNoTratable.class)

@@ -463,3 +463,38 @@ export interface UsuarioNombre {
   id: number;
   nombre: string;
 }
+
+/** `VersionDeReglas` (SCR-018). */
+export interface VersionDeReglas {
+  id: number;
+  ambito: 'LIQUIDADOR' | 'COMUN';
+  bancoId: number | null;
+  packVersion: string;
+  gitCommit: string;
+  desplegadoAt: string;
+  vigente: boolean;
+}
+
+/** `ParametroEfectivo`. */
+export interface ParametroEfectivo {
+  clave: string;
+  valor: unknown;
+  fuente: string | null;
+  origen: 'PACK' | 'VERSION_PUBLICADA';
+  versionId: number | null;
+}
+
+/** `ReglasDelLiquidador`: la versión con su configuración canónica. */
+export interface ReglasDelLiquidador extends VersionDeReglas {
+  config: { ambito: string; archivos: Record<string, unknown> };
+  parametrosEfectivos: ParametroEfectivo[];
+}
+
+/** `DiferenciaDeReglas`. */
+export interface DiferenciaDeReglas {
+  archivo: string;
+  ruta: string;
+  cambio: 'AGREGADO' | 'QUITADO' | 'CAMBIADO';
+  antes: unknown;
+  despues: unknown;
+}
