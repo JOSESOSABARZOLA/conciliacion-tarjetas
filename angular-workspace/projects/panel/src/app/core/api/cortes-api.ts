@@ -1,7 +1,15 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { CorteDeBanco, CorteDetalle, ErrorDeConciliacion, Pagina, ResumenDeErrores } from './contrato';
+import {
+  CorteDeBanco,
+  CorteDetalle,
+  ErrorDeConciliacion,
+  FiltrosDeTransacciones,
+  Pagina,
+  ResumenDeErrores,
+  TransaccionDelCorte,
+} from './contrato';
 import { API } from './ruta';
 
 @Injectable({ providedIn: 'root' })
@@ -28,4 +36,36 @@ export class CortesApi {
     }
     return this.http.get<Pagina<ErrorDeConciliacion>>(`${API}/cortes/${corteId}/errores`, { params });
   }
+
+  /** El detalle voucher a voucher del corte, paginado en el servidor (OPA-022). */
+  transacciones(
+    corteId: number,
+    filtros: FiltrosDeTransacciones,
+    pagina: number,
+    tamano: number,
+    orden: string,
+  ): Observable<Pagina<TransaccionDelCorte>> {
+    const params = conFiltros(filtros).set('page', pagina).set('size', tamano).set('sort', orden);
+    return this.http.get<Pagina<TransaccionDelCorte>>(`${API}/cortes/${corteId}/transacciones`, { params });
+  }
+
+  /** La exportación a Excel con los mismos filtros (OPA-023): un enlace que el navegador descarga con la sesión. */
+  rutaDeLaExportacion(corteId: number, filtros: FiltrosDeTransacciones): string {
+    const consulta = conFiltros(filtros).toString();
+    return `${API}/cortes/${corteId}/transacciones/export.xlsx` + (consulta === '' ? '' : `?${consulta}`);
+  }
+}
+
+function conFiltros(filtros: FiltrosDeTransacciones): HttpParams {
+  let params = new HttpParams();
+  if (filtros.estados.length > 0) {
+    params = params.set('estado', filtros.estados.join(','));
+  }
+  if (filtros.marca !== null) {
+    params = params.set('marca', filtros.marca);
+  }
+  if (filtros.texto !== null) {
+    params = params.set('q', filtros.texto);
+  }
+  return params;
 }

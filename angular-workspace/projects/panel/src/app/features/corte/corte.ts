@@ -1,19 +1,28 @@
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { BancosApi } from '../../core/api/bancos-api';
-import { Banco, CorridaResumen, CorteDetalle } from '../../core/api/contrato';
+import { Banco, CorridaResumen, CorteDetalle, Progreso } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
 import { CorridasApi } from '../../core/api/corridas-api';
 import { mensajeDeError } from '../../core/http/problema';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
+import { TransaccionesDelCorte } from './transacciones-del-corte';
 
-/** SCR-006: un corte con sus liquidaciones, lo que falta para cerrarlo y su historial de corridas (HU-024, HU-026). */
+/** Cada cuánto se pregunta el avance: 2 s, y 10 s con la pestaña oculta (DOC-015 §5.6.2). */
+const SONDEO_MS = 2000;
+const SONDEO_OCULTA_MS = 10000;
+
+/**
+ * SCR-006: un corte con sus liquidaciones, lo que falta para cerrarlo, su historial de corridas, el avance de la que
+ * está en curso y el detalle voucher a voucher (HU-024, HU-026).
+ */
 @Component({
   selector: 'conc-corte',
-  imports: [RouterLink, MatButtonModule],
+  imports: [RouterLink, MatButtonModule, MatProgressBarModule, TransaccionesDelCorte],
   templateUrl: './corte.html',
 })
 export class Corte implements OnInit {
@@ -23,6 +32,7 @@ export class Corte implements OnInit {
   private readonly corridas = inject(CorridasApi);
   private readonly bancosApi = inject(BancosApi);
   private readonly sesion = inject(Sesion);
+  private sondeo: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly corte = signal<CorteDetalle | null>(null);
   protected readonly bancos = signal<Banco[]>([]);
@@ -32,6 +42,19 @@ export class Corte implements OnInit {
   protected readonly enEjecucion = computed(() =>
     (this.corte()?.corridas ?? []).some((corrida) => corrida.estado === 'EN_EJECUCION'),
   );
+  /** El avance de la corrida en curso, o el de la última si falló. */
+  protected readonly progreso = signal<Progreso | null>(null);
+  protected readonly sinConexion = signal(false);
+  /** Sube cuando termina una corrida, para que el detalle voucher a voucher se vuelva a pedir. */
+  protected readonly version = signal(0);
+  protected readonly ultimaCompletada = computed(() =>
+    (this.corte()?.corridas ?? []).find((corrida) => corrida.estado === 'COMPLETADA'),
+  );
+  protected readonly rutaDelResumen = (corridaId: number): string => this.corridas.rutaDelResumen(corridaId);
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.detenerSondeo());
+  }
 
   async ngOnInit(): Promise<void> {
     this.puedeOperar.set(this.sesion.tieneRol(OPERAN));
@@ -59,13 +82,63 @@ export class Corte implements OnInit {
     return (corrida.cuadra ? 'Cuadra' : 'No cuadra') + cruce;
   }
 
+  protected marcas(bancoId: number): string[] {
+    return this.bancos().find((banco) => banco.id === bancoId)?.marcas ?? [];
+  }
+
   protected async cargar(): Promise<void> {
     try {
-      this.corte.set(await firstValueFrom(this.cortes.detalle(Number(this.corteId()))));
+      const corte = await firstValueFrom(this.cortes.detalle(Number(this.corteId())));
+      this.corte.set(corte);
       this.error.set(null);
+      await this.seguirLaUltima(corte.corridas[0]);
     } catch (error) {
       this.error.set(mensajeDeError(error));
     }
+  }
+
+  /** La más reciente va primero: si está en curso se sigue su avance; si falló, se dice en qué paso y por qué. */
+  private async seguirLaUltima(ultima: CorridaResumen | undefined): Promise<void> {
+    this.detenerSondeo();
+    if (ultima?.estado === 'EN_EJECUCION') {
+      await this.preguntarAvance(ultima.id);
+    } else if (ultima?.estado === 'FALLIDA') {
+      this.progreso.set(await firstValueFrom(this.corridas.progreso(ultima.id)));
+    } else {
+      this.progreso.set(null);
+    }
+  }
+
+  private async preguntarAvance(corridaId: number): Promise<void> {
+    try {
+      const avance = await firstValueFrom(this.corridas.progreso(corridaId));
+      this.sinConexion.set(false);
+      if (avance.estado !== 'EN_EJECUCION') {
+        this.progreso.set(null);
+        this.version.update((version) => version + 1);
+        await this.cargar();
+        return;
+      }
+      this.progreso.set(avance);
+    } catch {
+      this.sinConexion.set(true);
+    }
+    const espera = document.visibilityState === 'hidden' ? SONDEO_OCULTA_MS : SONDEO_MS;
+    this.sondeo = setTimeout(() => void this.preguntarAvance(corridaId), espera);
+  }
+
+  private detenerSondeo(): void {
+    if (this.sondeo !== null) {
+      clearTimeout(this.sondeo);
+      this.sondeo = null;
+    }
+  }
+
+  protected faltan(segundos: number | null): string {
+    if (segundos === null) {
+      return 'calculando el tiempo que falta';
+    }
+    return segundos < 60 ? `faltan unos ${segundos} s` : `faltan unos ${Math.ceil(segundos / 60)} min`;
   }
 
   protected async conciliar(corte: CorteDetalle): Promise<void> {

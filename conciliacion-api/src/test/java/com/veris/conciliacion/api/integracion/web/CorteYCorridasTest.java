@@ -1,8 +1,10 @@
 package com.veris.conciliacion.api.integracion.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
@@ -14,13 +16,19 @@ import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioService;
+import java.io.ByteArrayInputStream;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.batch.core.job.JobInstance;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.batch.infrastructure.item.ExecutionContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -28,6 +36,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @Tag("integracion")
 @SpringBootTest(
@@ -68,6 +78,9 @@ class CorteYCorridasTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private JobRepository trabajos;
 
     @TempDir
     private Path salida;
@@ -136,6 +149,203 @@ class CorteYCorridasTest {
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(corrida))
                 .andExpect(jsonPath("$.content[0].cuadra").value(true));
+    }
+
+    @Test
+    @DisplayName("CP-026-01-1 El avance de una corrida terminada está en su último paso al 100 %, sin estimación ni"
+            + " error, y cada paso anotó cuántos elementos procesó de cuántos")
+    void avanceDeUnaCorridaTerminada() throws Exception {
+        EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
+        long corrida = escenarios.conciliar(escenarios.preparar(salida));
+
+        mvc.perform(get("/api/v1/corridas/" + corrida + "/progreso").with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.corridaId").value(corrida))
+                .andExpect(jsonPath("$.estado").value("COMPLETADA"))
+                .andExpect(jsonPath("$.paso").value("CONTROLAR"))
+                .andExpect(jsonPath("$.pasoEtiqueta").value("Controlar el cuadre"))
+                .andExpect(jsonPath("$.procesados").value(1))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.porcentaje").value(100))
+                .andExpect(jsonPath("$.etaSegundos").isEmpty())
+                .andExpect(jsonPath("$.iniciadaAt").isString())
+                .andExpect(jsonPath("$.actualizadoAt").isString())
+                .andExpect(jsonPath("$.error").isEmpty());
+
+        JobInstance instancia = trabajos.getJobInstance(
+                jdbc.queryForObject("SELECT job_instance_id FROM corridas WHERE id = ?", Long.class, corrida));
+        for (String paso : List.of("NORMALIZAR", "CRUZAR", "CALCULAR")) {
+            ExecutionContext avance =
+                    trabajos.getLastStepExecution(instancia, paso).getExecutionContext();
+            assertThat(avance.getInt("avance.total")).as(paso).isPositive();
+            assertThat(avance.getInt("avance.procesados")).as(paso).isEqualTo(avance.getInt("avance.total"));
+        }
+    }
+
+    @Test
+    @DisplayName("CP-026-01-2 Una corrida que aún no empezó su job está en el primer paso al 0 %; si falla, su avance"
+            + " dice por qué")
+    void avanceSinJobYFallida() throws Exception {
+        EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
+        long terminada = escenarios.conciliar(escenarios.preparar(salida));
+        Long sinJob = jdbc.queryForObject(
+                "INSERT INTO corridas (banco_id, bank_pack_id, pack_version, git_commit, pack_hash, schema_version,"
+                        + " carga_reporte_id, corte_id, tipo, estado, created_by)"
+                        + " SELECT banco_id, bank_pack_id, pack_version, git_commit, pack_hash, schema_version,"
+                        + " carga_reporte_id, corte_id, 'CONCILIACION', 'EN_EJECUCION', created_by"
+                        + " FROM corridas WHERE id = ? RETURNING id",
+                Long.class,
+                terminada);
+
+        mvc.perform(get("/api/v1/corridas/" + sinJob + "/progreso").with(UsuariosDePrueba.sesion(usuarios, "ANALISTA")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("EN_EJECUCION"))
+                .andExpect(jsonPath("$.paso").value("PREPARAR"))
+                .andExpect(jsonPath("$.pasoEtiqueta").value("Preparar los insumos"))
+                .andExpect(jsonPath("$.procesados").value(0))
+                .andExpect(jsonPath("$.porcentaje").value(0))
+                .andExpect(jsonPath("$.etaSegundos").isEmpty())
+                .andExpect(jsonPath("$.error").isEmpty());
+
+        corridas.fallar(sinJob, "Falló un paso del job: prueba");
+
+        mvc.perform(get("/api/v1/corridas/" + sinJob + "/progreso").with(UsuariosDePrueba.sesion(usuarios, "ANALISTA")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("FALLIDA"))
+                .andExpect(jsonPath("$.porcentaje").value(0))
+                .andExpect(jsonPath("$.error").value("Falló un paso del job: prueba"));
+        mvc.perform(get("/api/v1/corridas/999999999/progreso").with(UsuariosDePrueba.sesion(usuarios, "ANALISTA")))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("CP-051-02-1 El detalle voucher a voucher del corte pagina en el servidor, filtra por estado, busca"
+            + " por voucher, lote o autorización y trae la comisión calculada")
+    void transacciones() throws Exception {
+        EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.conciliar(escenario);
+        long corte = escenario.corteId();
+        int total = contar("SELECT count(*) FROM transacciones_canonicas WHERE corte_id = ?", corte);
+        int conciliadas = contar(
+                "SELECT count(*) FROM transacciones_canonicas WHERE corte_id = ? AND estado = 'CONCILIADA'", corte);
+        Map<String, Object> una = jdbc.queryForMap(
+                "SELECT t.voucher, t.lote, c.valor::text AS comision FROM transacciones_canonicas t"
+                        + " JOIN calculos c ON c.transaccion_id = t.id AND c.concepto = 'COMISION' AND c.vigente"
+                        + " WHERE t.corte_id = ? AND t.voucher IS NOT NULL ORDER BY t.id LIMIT 1",
+                corte);
+
+        mvc.perform(get("/api/v1/cortes/" + corte + "/transacciones")
+                        .param("size", "5")
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(total))
+                .andExpect(jsonPath("$.content.length()").value(Math.min(5, total)))
+                .andExpect(jsonPath("$.size").value(5))
+                .andExpect(jsonPath("$.content[0].valorBruto").isString())
+                .andExpect(jsonPath("$.content[0].numeroDiarioAx").isEmpty());
+        mvc.perform(get("/api/v1/cortes/" + corte + "/transacciones")
+                        .param("estado", "CONCILIADA")
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(conciliadas));
+        String cuerpo = mvc.perform(get("/api/v1/cortes/" + corte + "/transacciones")
+                        .param("q", (String) una.get("voucher"))
+                        .with(UsuariosDePrueba.sesion(usuarios, "ANALISTA")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        List<Map<String, Object>> encontradas = JsonPath.read(cuerpo, "$.content");
+        assertThat(encontradas)
+                .isNotEmpty()
+                .anySatisfy(fila -> assertThat(fila)
+                        .containsEntry("voucher", una.get("voucher"))
+                        .containsEntry("lote", una.get("lote"))
+                        .containsEntry("comision", una.get("comision")));
+    }
+
+    @Test
+    @DisplayName("CP-024-01-7 El detalle se exporta a Excel con los mismos filtros: una fila por voucher bajo los"
+            + " encabezados de la tabla")
+    void exportarTransacciones() throws Exception {
+        EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.conciliar(escenario);
+        int conciliadas = contar(
+                "SELECT count(*) FROM transacciones_canonicas WHERE corte_id = ? AND estado = 'CONCILIADA'",
+                escenario.corteId());
+
+        MvcResult descarga = descargar(get("/api/v1/cortes/" + escenario.corteId() + "/transacciones/export.xlsx")
+                .param("estado", "CONCILIADA")
+                .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")));
+        assertThat(descarga.getResponse().getContentType())
+                .isEqualTo("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        assertThat(descarga.getResponse().getHeader("Content-Disposition"))
+                .contains("corte-")
+                .contains(".xlsx");
+        byte[] libro = descarga.getResponse().getContentAsByteArray();
+
+        try (XSSFWorkbook leido = new XSSFWorkbook(new ByteArrayInputStream(libro))) {
+            Sheet hoja = leido.getSheet("Vouchers");
+            assertThat(hoja.getRow(0).getCell(1).getStringCellValue()).isEqualTo("Voucher");
+            assertThat(hoja.getLastRowNum()).isEqualTo(conciliadas);
+            assertThat(hoja.getRow(1).getCell(7).getStringCellValue()).isEqualTo("CONCILIADA");
+        }
+    }
+
+    @Test
+    @DisplayName("CP-024-01-8 El resumen de la corrida en Excel trae su sello, la ecuación de control que cuadra y sus"
+            + " insumos")
+    void resumenEnExcel() throws Exception {
+        EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
+        long corrida = escenarios.conciliar(escenarios.preparar(salida));
+        String total = jdbc.queryForObject(
+                "SELECT resultados -> 'montos' ->> 'total' FROM corridas WHERE id = ?", String.class, corrida);
+
+        byte[] libro = descargar(get("/api/v1/corridas/" + corrida + "/resumen.xlsx")
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .getResponse()
+                .getContentAsByteArray();
+
+        try (XSSFWorkbook leido = new XSSFWorkbook(new ByteArrayInputStream(libro))) {
+            assertThat(leido.getSheet("Resumen").getRow(1).getCell(1).getStringCellValue())
+                    .isEqualTo(Long.toString(corrida));
+            Sheet ecuacion = leido.getSheet("Ecuación de control");
+            assertThat(ecuacion.getRow(1).getCell(0).getStringCellValue()).isEqualTo("Total del archivo");
+            assertThat(ecuacion.getRow(1).getCell(2).getStringCellValue()).isEqualTo(total);
+            assertThat(ecuacion.getRow(ecuacion.getLastRowNum()).getCell(1).getStringCellValue())
+                    .isEqualTo("0");
+            assertThat(leido.getSheet("Insumos").getLastRowNum()).isPositive();
+        }
+        mvc.perform(get("/api/v1/corridas/999999999/resumen.xlsx").with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("CP-024-01-9 El detalle de un corte que no existe es 404, y un estado, un orden o un tamaño no"
+            + " admitidos son una petición inválida")
+    void transaccionesNoValidas() throws Exception {
+        mvc.perform(get("/api/v1/cortes/999999999/transacciones").with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isNotFound());
+        for (String[] parametro : List.of(
+                new String[] {"estado", "INVENTADO"}, new String[] {"sort", "raw,asc"}, new String[] {"size", "501"})) {
+            mvc.perform(get("/api/v1/cortes/1/transacciones")
+                            .param(parametro[0], parametro[1])
+                            .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    /** Una descarga en streaming termina en un segundo despacho, asíncrono. */
+    private MvcResult descargar(MockHttpServletRequestBuilder peticion) throws Exception {
+        MvcResult iniciada =
+                mvc.perform(peticion).andExpect(request().asyncStarted()).andReturn();
+        return mvc.perform(asyncDispatch(iniciada)).andExpect(status().isOk()).andReturn();
+    }
+
+    private int contar(String sql, long id) {
+        return jdbc.queryForObject(sql, Integer.class, id);
     }
 
     @Test

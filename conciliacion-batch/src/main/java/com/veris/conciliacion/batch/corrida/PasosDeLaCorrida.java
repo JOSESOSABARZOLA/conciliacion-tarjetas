@@ -1,5 +1,6 @@
 package com.veris.conciliacion.batch.corrida;
 
+import com.veris.conciliacion.batch.aplicacion.corrida.AvanceDelPaso;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.CorridaSellada;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
@@ -52,6 +53,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * servicios de consulta de cada dueño y escriben con el puerto "Resultados de la corrida", en bloques de
  * {@code CONCILIACION_CORRIDA_BLOQUE} vales, cada uno en su transacción (TRX-04; DEC-057). Cada paso se puede repetir
  * sin duplicar nada: un paso que falla deja la corrida {@code FALLIDA} y otra corrida del corte la retoma.
+ *
+ * <p>Cada paso anota su avance (AP-221): {@code PREPARAR} y {@code CONTROLAR} son una sola unidad; {@code NORMALIZAR}
+ * cuenta archivos, porque los registros de un archivo solo se conocen al leerlo; los demás cuentan lo que escriben.
  */
 @Component
 public class PasosDeLaCorrida {
@@ -83,6 +87,7 @@ public class PasosDeLaCorrida {
     private final ResultadosCorrida resultados;
     private final EvaluadorExpresiones evaluador;
     private final PropiedadesCorrida propiedades;
+    private final AvanceDelPaso avance;
     private final TransactionTemplate transaccion;
 
     public PasosDeLaCorrida(
@@ -98,6 +103,7 @@ public class PasosDeLaCorrida {
             ResultadosCorrida resultados,
             EvaluadorExpresiones evaluador,
             PropiedadesCorrida propiedades,
+            AvanceDelPaso avance,
             PlatformTransactionManager transacciones) {
         this.corridas = corridas;
         this.consultas = consultas;
@@ -111,13 +117,16 @@ public class PasosDeLaCorrida {
         this.resultados = resultados;
         this.evaluador = evaluador;
         this.propiedades = propiedades;
+        this.avance = avance;
         this.transaccion = new TransactionTemplate(transacciones);
     }
 
     /** {@code PREPARAR}: el pack sellado sigue desplegado, se anota el job y los insumos pasan a procesando. */
     public void preparar(long corridaId, long jobInstanceId) {
+        avance.iniciar(1);
         consultas.sellada(corridaId);
         corridas.preparar(corridaId, jobInstanceId);
+        avance.sumar(1);
     }
 
     /**
@@ -128,19 +137,23 @@ public class PasosDeLaCorrida {
      */
     public int normalizar(long corridaId) {
         CorridaSellada corrida = consultas.sellada(corridaId);
-        int registrados = 0;
+        List<ArchivoParaNormalizar> archivos = new ArrayList<>();
         for (long insumo : corrida.insumos()) {
-            for (ArchivoParaNormalizar archivo : ingesta.paraNormalizar(insumo)) {
-                if (archivo.bankPackId() != corrida.pack().bankPackId()) {
-                    throw new IllegalStateException("El archivo " + archivo.archivoId() + " se validó con el pack "
-                            + archivo.bankPackId() + " y la corrida se selló con el "
-                            + corrida.pack().bankPackId());
-                }
-                ResultadoNormalizacion resultado =
-                        lectura.liquidacion(archivo.rutaAlmacen(), archivo.nombre(), corrida.pack());
-                registrados +=
-                        normalizacion.registrarNormalizacion(archivo, resultado).vouchers();
+            archivos.addAll(ingesta.paraNormalizar(insumo));
+        }
+        avance.iniciar(archivos.size());
+        int registrados = 0;
+        for (ArchivoParaNormalizar archivo : archivos) {
+            if (archivo.bankPackId() != corrida.pack().bankPackId()) {
+                throw new IllegalStateException("El archivo " + archivo.archivoId() + " se validó con el pack "
+                        + archivo.bankPackId() + " y la corrida se selló con el "
+                        + corrida.pack().bankPackId());
             }
+            ResultadoNormalizacion resultado =
+                    lectura.liquidacion(archivo.rutaAlmacen(), archivo.nombre(), corrida.pack());
+            registrados +=
+                    normalizacion.registrarNormalizacion(archivo, resultado).vouchers();
+            avance.sumar(1);
         }
         return registrados;
     }
@@ -148,11 +161,12 @@ public class PasosDeLaCorrida {
     /** {@code CRUZAR}: aparta los rechazos del liquidador (DEC-008 §2.4) y concilia los cruces exactos. */
     public void cruzar(long corridaId) {
         DatosDelCruce datos = datosDelCruce(corridaId);
-        enBloques(datos.rechazados(), bloque -> resultados.apartarRechazos(corridaId, bloque));
         List<Conciliado> conciliados = CruceExacto.cruzar(datos.aCruzar(), datos.universo()).stream()
                 .filter(Conciliado.class::isInstance)
                 .map(Conciliado.class::cast)
                 .toList();
+        avance.iniciar(datos.rechazados().size() + conciliados.size());
+        enBloques(datos.rechazados(), bloque -> resultados.apartarRechazos(corridaId, bloque));
         enBloques(conciliados, bloque -> resultados.conciliar(corridaId, bloque));
     }
 
@@ -181,6 +195,7 @@ public class PasosDeLaCorrida {
                 incumplidas++;
             }
         }
+        avance.iniciar(calculos.size());
         enBloques(calculos, bloque -> resultados.registrarCalculos(corridaId, bloque));
         if (incumplidas > 0) {
             LOG.error(
@@ -199,6 +214,7 @@ public class PasosDeLaCorrida {
         for (ResultadoDeCruce resultado : CruceExacto.cruzar(datos.aCruzar(), datos.universo())) {
             ErrorDelVoucher.de(resultado).ifPresent(errores::add);
         }
+        avance.iniciar(errores.size());
         enBloques(errores, bloque -> resultados.registrarErrores(corridaId, bloque));
     }
 
@@ -209,6 +225,7 @@ public class PasosDeLaCorrida {
      * @param formulasIncumplidas lo que contó {@code CALCULAR}
      */
     public void controlar(long corridaId, int formulasIncumplidas) {
+        avance.iniciar(1);
         CorridaSellada corrida = consultas.sellada(corridaId);
         List<String> avisos = new ArrayList<>();
         Map<TerminoDeControl, Recuento> terminos = new EnumMap<>(TerminoDeControl.class);
@@ -232,6 +249,7 @@ public class PasosDeLaCorrida {
                         .ifPresent(corte -> avisos.addAll(CorridaService.avisosDeLaCarga(carga, corte))));
         corridas.completar(
                 corridaId, EcuacionDeControl.calcular(terminos, declarados.excluidas(), declarados.total()), avisos);
+        avance.sumar(1);
     }
 
     /**
@@ -277,11 +295,15 @@ public class PasosDeLaCorrida {
                 .orElseThrow(() -> new IllegalStateException("El pack común no está habilitado"));
     }
 
-    /** Cada bloque, en su transacción (TRX-04): los servicios dueños se unen a ella. */
+    /**
+     * Cada bloque, en su transacción (TRX-04): los servicios dueños se unen a ella. El avance se anota después de
+     * confirmarlo, para no contar lo que se deshace.
+     */
     private <T> void enBloques(List<T> elementos, Consumer<List<T>> accion) {
         for (int desde = 0; desde < elementos.size(); desde += propiedades.bloque()) {
             List<T> bloque = elementos.subList(desde, Math.min(desde + propiedades.bloque(), elementos.size()));
             transaccion.executeWithoutResult(estado -> accion.accept(bloque));
+            avance.sumar(bloque.size());
         }
     }
 }

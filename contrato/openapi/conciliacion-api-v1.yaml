@@ -1,10 +1,13 @@
-# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
+# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). 0.8.0-borrador: porcentaje y error del avance de la corrida (AP-221), nulos del avance y de las transacciones del corte (D-01). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
 # Generado a partir de DOC-015 §5.4.3 y SCREEN_API_MAPPING.md §4 (PROMPT 11).
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.7.0-borrador
-  description: '**0.7.0-borrador (AP-220 y D-01, 01-dic-2026):** esquema común `CorridaResumen` para las corridas del corte (`getCortesX`) y la lista de corridas (`getCorridas`); `montos` de la corrida con los términos de la ecuación en importe; admiten nulo `transitoria` y `checklistCierre.transitoriaCero` del corte, y `corridaOrigenId`, `versionParametrosId`, `parametrosHash`, `finalizadaAt`, `resultados` y `transitoriaProyectada` de la corrida.
+  version: 0.8.0-borrador
+  description: '**0.8.0-borrador (AP-221 y D-01, 01-dic-2026):** en el avance de la corrida (`Progreso`), `porcentaje` es un entero de 0 a 100 con los registros procesados sobre el total del paso, redondeado hacia abajo, y `error` es el motivo con el que falló la corrida o nulo; admiten nulo `etaSegundos` del avance y `liquidacion`, `voucher`, `lote`, `autorizacion`, `marca` y `comision` de las transacciones del corte (`getCortesXTransacciones`).
+
+
+    **0.7.0-borrador (AP-220 y D-01, 01-dic-2026):** esquema común `CorridaResumen` para las corridas del corte (`getCortesX`) y la lista de corridas (`getCorridas`); `montos` de la corrida con los términos de la ecuación en importe; admiten nulo `transitoria` y `checklistCierre.transitoriaCero` del corte, y `corridaOrigenId`, `versionParametrosId`, `parametrosHash`, `finalizadaAt`, `resultados` y `transitoriaProyectada` de la corrida.
 
 
     **0.6.0-borrador (D-01 y AP-219, 01-dic-2026):** en `Archivo`, `bancoId`, `bankPackId`, `descargaRpaId`, `archivoPadreId`, `errorDetalle`, `totalRegistros`, `totalMonto` y `procesadoAt` admiten nulo; anular un archivo lo pueden hacer AN, CO y AD, provisional hasta Q-65.
@@ -2319,19 +2322,37 @@ paths:
                         type: object
                         properties:
                           liquidacion:
-                            type: string
+                            type:
+                            - string
+                            - 'null'
+                            description: Número de liquidación; nulo si el archivo del liquidador no lo trae (D-01)
                           voucher:
-                            type: string
+                            type:
+                            - string
+                            - 'null'
+                            description: Nulo si el archivo del liquidador no lo trae (D-01)
                           lote:
-                            type: string
+                            type:
+                            - string
+                            - 'null'
+                            description: Nulo si el archivo del liquidador no lo trae (D-01)
                           autorizacion:
-                            type: string
+                            type:
+                            - string
+                            - 'null'
+                            description: Nulo si el archivo del liquidador no lo trae (D-01)
                           marca:
-                            type: string
+                            type:
+                            - string
+                            - 'null'
+                            description: Nula si el archivo del liquidador no la trae (D-01)
                           valorBruto:
                             $ref: '#/components/schemas/Dinero'
                           comision:
-                            $ref: '#/components/schemas/Dinero'
+                            anyOf:
+                            - $ref: '#/components/schemas/Dinero'
+                            - type: 'null'
+                            description: Nula mientras ninguna corrida haya calculado el vale (D-01)
                           estado:
                             type: string
                           numeroDiarioAx:
@@ -7704,9 +7725,15 @@ components:
         total:
           type: integer
         porcentaje:
-          description: Estructura no definida en el diseño (DOC-015 §5.4.3)
-        etaSegundos:
           type: integer
+          minimum: 0
+          maximum: 100
+          description: Registros procesados sobre el total del paso, redondeado hacia abajo para no mostrar 100 antes de terminarlo (AP-221)
+        etaSegundos:
+          type:
+          - integer
+          - 'null'
+          description: Segundos que faltan para terminar el paso, extrapolados de lo que lleva; nulo si la corrida no está en ejecución o el paso aún no procesó nada (D-01)
         iniciadaAt:
           type: string
           format: date-time
@@ -7714,7 +7741,10 @@ components:
           type: string
           format: date-time
         error:
-          description: Estructura no definida en el diseño (DOC-015 §5.4.3)
+          type:
+          - string
+          - 'null'
+          description: Motivo con el que falló la corrida, sin datos de los archivos; nulo si no falló (AP-221)
       required:
       - corridaId
       - estado

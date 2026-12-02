@@ -1,6 +1,7 @@
 package com.veris.conciliacion.batch.aplicacion.corrida;
 
 import com.veris.conciliacion.batch.aplicacion.calculo.CalculoQueryService;
+import com.veris.conciliacion.batch.aplicacion.corrida.AvanceDelPaso.AvanceLeido;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.DescripcionDeArchivo;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
@@ -11,8 +12,10 @@ import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.control.TerminoDeControl;
 import com.veris.conciliacion.core.puertos.Reloj;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -30,6 +33,27 @@ import tools.jackson.databind.json.JsonMapper;
 public class CorridaQueryService {
 
     private static final String COMPLETADA = "COMPLETADA";
+    private static final String EN_EJECUCION = "EN_EJECUCION";
+    private static final String FALLIDA = "FALLIDA";
+    private static final String PRIMER_PASO = "PREPARAR";
+    private static final String ULTIMO_PASO = "CONTROLAR";
+    private static final int CIEN = 100;
+    private static final long MILISEGUNDOS = 1000;
+
+    /** La etiqueta de cada paso del job de conciliación, en su orden (D-06). */
+    private static final Map<String, String> ETIQUETA_DEL_PASO = Map.of(
+            "PREPARAR",
+            "Preparar los insumos",
+            "NORMALIZAR",
+            "Leer los archivos del liquidador",
+            "CRUZAR",
+            "Cruzar con las cuentas por cobrar",
+            "CALCULAR",
+            "Calcular comisión, IVA y retención",
+            "CLASIFICAR",
+            "Clasificar lo no cruzado",
+            ULTIMO_PASO,
+            "Controlar el cuadre");
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -37,16 +61,19 @@ public class CorridaQueryService {
     private final BankPackQueryService packs;
     private final IngestaQueryService ingesta;
     private final CalculoQueryService calculos;
+    private final AvanceDelPaso avances;
 
     public CorridaQueryService(
             CorridaRepository corridas,
             BankPackQueryService packs,
             IngestaQueryService ingesta,
-            CalculoQueryService calculos) {
+            CalculoQueryService calculos,
+            AvanceDelPaso avances) {
         this.corridas = corridas;
         this.packs = packs;
         this.ingesta = ingesta;
         this.calculos = calculos;
+        this.avances = avances;
     }
 
     /**
@@ -170,6 +197,94 @@ public class CorridaQueryService {
                         resultados(corrida.resultados()),
                         calculos.totalesPorConcepto(corrida.id()),
                         ingesta.descripciones(corridas.archivos(corrida.id()))));
+    }
+
+    /**
+     * El avance de una corrida (Progreso, AP-221): el paso en curso o el último, cuántos elementos lleva de cuántos y,
+     * si falló, por qué.
+     *
+     * @param porcentaje lo procesado sobre el total del paso, hacia abajo; 100 si el paso o la corrida terminaron
+     * @param etaSegundos lo que falta del paso al ritmo que lleva; vacío si no está en ejecución o no procesó nada
+     * @param error el motivo del fallo, solo si la corrida falló
+     */
+    public record ProgresoDeCorrida(
+            long corridaId,
+            String estado,
+            String paso,
+            String pasoEtiqueta,
+            int procesados,
+            int total,
+            int porcentaje,
+            Optional<Integer> etaSegundos,
+            OffsetDateTime iniciadaAt,
+            OffsetDateTime actualizadoAt,
+            Optional<String> error) {}
+
+    @Transactional(readOnly = true)
+    public Optional<ProgresoDeCorrida> progreso(long corridaId) {
+        return corridas.detalle(corridaId).map(corrida -> {
+            Optional<AvanceLeido> avance =
+                    corridas.porId(corridaId).map(CorridaFila::jobInstanceId).flatMap(avances::leer);
+            String paso = avance.map(AvanceLeido::paso).orElse(PRIMER_PASO);
+            int total = avance.map(AvanceLeido::total).orElse(0);
+            boolean terminada = COMPLETADA.equals(corrida.estado());
+            boolean pasoTerminado =
+                    terminada || avance.map(AvanceLeido::terminado).orElse(false);
+            int procesados =
+                    pasoTerminado ? total : avance.map(AvanceLeido::procesados).orElse(0);
+            OffsetDateTime actualizado = Optional.ofNullable(corrida.finalizadaAt())
+                    .or(() ->
+                            avance.flatMap(AvanceLeido::actualizado).map(instante -> instante.atOffset(ZoneOffset.UTC)))
+                    .orElse(corrida.iniciadaAt());
+            return new ProgresoDeCorrida(
+                    corrida.id(),
+                    corrida.estado(),
+                    paso,
+                    ETIQUETA_DEL_PASO.getOrDefault(paso, paso),
+                    procesados,
+                    total,
+                    porcentaje(procesados, total, pasoTerminado),
+                    EN_EJECUCION.equals(corrida.estado()) && !pasoTerminado
+                            ? avance.flatMap(CorridaQueryService::eta)
+                            : Optional.empty(),
+                    corrida.iniciadaAt(),
+                    actualizado,
+                    FALLIDA.equals(corrida.estado()) ? motivoDelFallo(corrida.resultados()) : Optional.empty());
+        });
+    }
+
+    /** Hacia abajo, para no mostrar 100 antes de terminar (AP-221). */
+    static int porcentaje(int procesados, int total, boolean terminado) {
+        if (terminado) {
+            return CIEN;
+        }
+        if (total <= 0) {
+            return 0;
+        }
+        return (int) Math.min(CIEN - 1L, (long) procesados * CIEN / total);
+    }
+
+    /** Extrapolación lineal del paso: lo que tardó lo procesado, repartido sobre lo que falta. */
+    static Optional<Integer> eta(AvanceLeido avance) {
+        if (avance.procesados() <= 0
+                || avance.inicio().isEmpty()
+                || avance.actualizado().isEmpty()) {
+            return Optional.empty();
+        }
+        long transcurrido = Duration.between(
+                        avance.inicio().get(), avance.actualizado().get())
+                .toMillis();
+        long faltan = Math.max(0, avance.total() - avance.procesados());
+        return Optional.of((int) (transcurrido * faltan / avance.procesados() / MILISEGUNDOS));
+    }
+
+    /** Lo que {@link CorridaService#fallar} guardó en los resultados de la corrida. */
+    private static Optional<String> motivoDelFallo(String resultados) {
+        if (resultados == null) {
+            return Optional.empty();
+        }
+        JsonNode motivo = JSON.readTree(resultados).path("motivo_fallo");
+        return motivo.isString() ? Optional.of(motivo.stringValue()) : Optional.empty();
     }
 
     /** Una corrida en una lista (CorridaResumen, AP-220): si cuadra y su cruce, solo si terminó. */

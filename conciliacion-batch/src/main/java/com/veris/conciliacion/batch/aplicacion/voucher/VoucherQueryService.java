@@ -1,5 +1,7 @@
 package com.veris.conciliacion.batch.aplicacion.voucher;
 
+import com.veris.conciliacion.batch.persistencia.voucher.TransaccionConsultaRepository;
+import com.veris.conciliacion.batch.persistencia.voucher.TransaccionConsultaRepository.FilaDeTransaccion;
 import com.veris.conciliacion.batch.persistencia.voucher.VoucherRepository;
 import com.veris.conciliacion.batch.persistencia.voucher.VoucherRepository.VoucherFila;
 import com.veris.conciliacion.core.canonical.Money;
@@ -7,22 +9,117 @@ import com.veris.conciliacion.core.control.Recuento;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Consultas de los vouchers para la corrida. Solo lee. */
+/** Consultas de los vouchers, para la corrida y para el panel. Solo lee. */
 @Service
 public class VoucherQueryService {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final TypeReference<Map<String, String>> TEXTOS = new TypeReference<>() {};
 
-    private final VoucherRepository vouchers;
+    /** Los estados que puede tener un voucher (EST-02), para validar los filtros. */
+    public static final Set<String> ESTADOS = Set.of(
+            "NORMALIZADA",
+            "PROPUESTA_DEBIL",
+            "NO_CUADRADA",
+            "PENDIENTE_LEGITIMA",
+            "CONCILIADA",
+            "SOBRANTE",
+            "EXPORTADA",
+            "CONTABILIZADA",
+            "RECHAZADA",
+            "ANULADA");
 
-    public VoucherQueryService(VoucherRepository vouchers) {
+    private final VoucherRepository vouchers;
+    private final TransaccionConsultaRepository transacciones;
+
+    public VoucherQueryService(VoucherRepository vouchers, TransaccionConsultaRepository transacciones) {
         this.vouchers = vouchers;
+        this.transacciones = transacciones;
+    }
+
+    /**
+     * Los filtros de las transacciones de un corte.
+     *
+     * @param estados vacío es «todos»
+     * @param texto lo que se busca en el voucher, el lote o la autorización
+     */
+    public record FiltrosDeTransacciones(Set<String> estados, Optional<String> marca, Optional<String> texto) {}
+
+    /** Los órdenes que admite la lista de transacciones (SCR-006: voucher ascendente al abrir). */
+    public enum OrdenDeTransacciones {
+        VOUCHER_ASC,
+        VOUCHER_DESC,
+        LOTE_ASC,
+        LOTE_DESC,
+        LIQUIDACION_ASC,
+        LIQUIDACION_DESC,
+        VALOR_ASC,
+        VALOR_DESC,
+        ESTADO_ASC,
+        ESTADO_DESC
+    }
+
+    /** Una transacción del corte; los textos son nulos si el archivo del liquidador no los trae. */
+    public record TransaccionDelCorte(
+            long id,
+            String liquidacion,
+            String voucher,
+            String lote,
+            String autorizacion,
+            String marca,
+            Money valorBruto,
+            String estado) {}
+
+    public record PaginaDeTransacciones(
+            List<TransaccionDelCorte> contenido, int pagina, int tamano, long totalElementos, int totalPaginas) {}
+
+    /** Una página de las transacciones de un corte (OPA-022). */
+    @Transactional(readOnly = true)
+    public PaginaDeTransacciones delCorte(
+            long corteId, FiltrosDeTransacciones filtros, OrdenDeTransacciones orden, int pagina, int tamano) {
+        TransaccionConsultaRepository.Filtros sql = filtros(corteId, filtros);
+        long total = transacciones.contar(sql);
+        List<TransaccionDelCorte> contenido = transacciones
+                .pagina(sql, TransaccionConsultaRepository.Orden.valueOf(orden.name()), pagina * tamano, tamano)
+                .stream()
+                .map(VoucherQueryService::transaccion)
+                .toList();
+        return new PaginaDeTransacciones(contenido, pagina, tamano, total, (int) ((total + tamano - 1) / tamano));
+    }
+
+    /** Todas las transacciones de un corte con los filtros, para exportarlas (OPA-023), por voucher. */
+    @Transactional(readOnly = true)
+    public List<TransaccionDelCorte> todasDelCorte(long corteId, FiltrosDeTransacciones filtros) {
+        return transacciones.todas(filtros(corteId, filtros), TransaccionConsultaRepository.Orden.VOUCHER_ASC).stream()
+                .map(VoucherQueryService::transaccion)
+                .toList();
+    }
+
+    private static TransaccionConsultaRepository.Filtros filtros(long corteId, FiltrosDeTransacciones filtros) {
+        return new TransaccionConsultaRepository.Filtros(
+                corteId,
+                filtros.estados(),
+                filtros.marca().orElse(null),
+                filtros.texto().orElse(null));
+    }
+
+    private static TransaccionDelCorte transaccion(FilaDeTransaccion fila) {
+        return new TransaccionDelCorte(
+                fila.id(),
+                fila.numeroLiquidacion(),
+                fila.voucher(),
+                fila.lote(),
+                fila.autorizacion(),
+                fila.marca(),
+                Money.exacto(fila.valorBruto()),
+                fila.estado());
     }
 
     /**

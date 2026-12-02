@@ -2,10 +2,12 @@ package com.veris.conciliacion.api.integracion.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
@@ -32,6 +34,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 @Tag("integracion")
 @SpringBootTest(
@@ -123,8 +126,12 @@ class ArchivosTest {
         long tamano = jdbc.queryForObject(
                 "SELECT tamano_bytes FROM archivos_ingestados WHERE id = ?", Long.class, escenario.reporte());
 
-        byte[] contenido = mvc.perform(get("/api/v1/archivos/" + escenario.reporte() + "/contenido")
+        // La descarga va en streaming: termina en un segundo despacho, asíncrono
+        MvcResult iniciada = mvc.perform(get("/api/v1/archivos/" + escenario.reporte() + "/contenido")
                         .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        byte[] contenido = mvc.perform(asyncDispatch(iniciada))
                 .andExpect(status().isOk())
                 .andExpect(
                         header().string("Content-Disposition", org.hamcrest.Matchers.containsString("reporte-bc.xlsx")))

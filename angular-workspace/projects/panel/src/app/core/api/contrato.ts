@@ -1,6 +1,6 @@
 /**
- * Tipos de las operaciones que usa el panel, transcritos a mano del contrato 0.5.0-borrador
- * (contrato/openapi/conciliacion-api-v1.yaml). Se sustituyen por los generados cuando se apruebe el generador de tipos.
+ * Tipos de las operaciones que usa el panel, transcritos a mano del contrato (contrato/openapi/conciliacion-api-v1.yaml);
+ * cada uno cita la versión de la que viene, hasta la 0.8.0-borrador. Se sustituyen por los generados cuando se apruebe el generador de tipos.
  */
 
 /** Importe como texto con punto y dos decimales: se muestra, nunca se calcula (R-10). */
@@ -243,4 +243,40 @@ export interface CorteDetalle {
     transitoriaCero: boolean | null;
   };
   corridas: CorridaResumen[];
+}
+
+/** 200 de GET /corridas/{id}/progreso (`Progreso`, contrato 0.8.0-borrador, AP-221). */
+export interface Progreso {
+  corridaId: number;
+  estado: string;
+  paso: string;
+  pasoEtiqueta: string;
+  procesados: number;
+  total: number;
+  /** Entero de 0 a 100, hacia abajo: 100 solo cuando el paso terminó. */
+  porcentaje: number;
+  etaSegundos: number | null;
+  iniciadaAt: string;
+  actualizadoAt: string;
+  error: string | null;
+}
+
+/** Una fila de GET /cortes/{id}/transacciones (contrato 0.8.0-borrador). */
+export interface TransaccionDelCorte {
+  liquidacion: string | null;
+  voucher: string | null;
+  lote: string | null;
+  autorizacion: string | null;
+  marca: string | null;
+  valorBruto: Dinero;
+  comision: Dinero | null;
+  estado: string;
+  numeroDiarioAx: string | null;
+}
+
+/** Los filtros del detalle voucher a voucher; una lista vacía o un nulo es «sin filtro». */
+export interface FiltrosDeTransacciones {
+  estados: string[];
+  marca: string | null;
+  texto: string | null;
 }

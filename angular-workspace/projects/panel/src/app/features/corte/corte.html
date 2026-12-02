@@ -12,13 +12,40 @@
         </button>
         <a mat-stroked-button [routerLink]="['/exportacion', datos.corteId]">Archivo para el ERP</a>
       }
-      <a mat-button [routerLink]="['/errores', datos.corteId]">Ver errores</a>
-      @if (enEjecucion()) {
-        <button mat-button type="button" (click)="cargar()">Actualizar</button>
+      @if (ultimaCompletada(); as completada) {
+        <a mat-stroked-button [href]="rutaDelResumen(completada.id)" download>Descargar resumen</a>
       }
+      <a mat-button [routerLink]="['/errores', datos.corteId]">Ver errores</a>
     </div>
   </div>
   <p>Estado del corte: {{ datos.estado }}</p>
+
+  @if (progreso(); as avance) {
+    @if (avance.estado === 'EN_EJECUCION') {
+      <section class="resultado" aria-live="polite" aria-labelledby="titulo-avance">
+        <h2 id="titulo-avance">Conciliación en curso</h2>
+        <p>
+          {{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} % ·
+          {{ faltan(avance.etaSegundos) }}
+        </p>
+        <mat-progress-bar
+          mode="determinate"
+          [value]="avance.porcentaje"
+          [attr.aria-label]="'Avance del paso ' + avance.pasoEtiqueta"
+        />
+        @if (sinConexion()) {
+          <p class="error" role="alert">Sin conexión con el servidor; la conciliación sigue en ejecución.</p>
+        }
+      </section>
+    } @else if (avance.estado === 'FALLIDA') {
+      <section class="resultado" role="alert">
+        <h2 class="no-cuadra">La última conciliación falló</h2>
+        <p>En el paso «{{ avance.pasoEtiqueta }}»: {{ avance.error ?? 'sin motivo registrado' }}.</p>
+        <p>Nada se contabilizó. Revise los archivos en la ingesta o vuelva a conciliar el corte.</p>
+        <a mat-button routerLink="/ingesta">Volver a la ingesta</a>
+      </section>
+    }
+  }
 
   <h2>Para cerrar el corte</h2>
   <dl class="ficha">
@@ -72,6 +99,9 @@
       </tbody>
     </table>
   }
+
+  <h2>Detalle voucher a voucher</h2>
+  <conc-transacciones-del-corte [corteId]="datos.corteId" [marcas]="marcas(datos.bancoId)" [version]="version()" />
 
   <h2>Liquidaciones</h2>
   @if (datos.liquidaciones.length === 0) {

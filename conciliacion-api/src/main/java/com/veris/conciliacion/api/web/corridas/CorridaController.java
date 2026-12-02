@@ -1,5 +1,6 @@
 package com.veris.conciliacion.api.web.corridas;
 
+import com.veris.conciliacion.api.web.comun.DescargaDeExcel;
 import com.veris.conciliacion.api.web.comun.ErrorDeLaApi;
 import com.veris.conciliacion.api.web.comun.UsuarioAutenticado;
 import com.veris.conciliacion.api.web.errores.PaginaResponse;
@@ -9,17 +10,25 @@ import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.Corri
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.DetalleDeCorrida;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.FiltrosDeCorridas;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.PaginaDeCorridas;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.ProgresoDeCorrida;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.ResultadosDeCorrida;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
+import com.veris.conciliacion.batch.excel.LibroDeSalida;
 import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.control.TerminoDeControl;
+import com.veris.conciliacion.core.puertos.Reloj;
 import jakarta.validation.Valid;
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,6 +37,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 /** Lanzar una corrida y consultarla (OPA-013, OPA-014; HU-019, HU-024, HU-026). */
 @RestController
@@ -36,6 +46,8 @@ public class CorridaController {
     private static final String EN_EJECUCION = "EN_EJECUCION";
     private static final int TAMANO_MAXIMO = 500;
     private static final Set<String> ORDENES = Set.of("iniciadaAt,desc", "iniciadaAt,asc");
+    private static final DateTimeFormatter FECHA_Y_HORA = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private static final String NINGUNO = "—";
 
     private final CorridaService corridas;
     private final CorridaQueryService consultas;
@@ -89,6 +101,126 @@ public class CorridaController {
                         .map(insumo -> new CorridaResponse.Insumo(
                                 insumo.archivoId(), insumo.nombre(), insumo.tipo(), insumo.hash(), insumo.recibidoAt()))
                         .toList());
+    }
+
+    /** El avance de una corrida, que el panel sondea mientras se ejecuta (OPA-016; AP-221). */
+    @GetMapping("/api/v1/corridas/{id}/progreso")
+    public ProgresoResponse progreso(@PathVariable("id") long id) {
+        ProgresoDeCorrida progreso =
+                consultas.progreso(id).orElseThrow(() -> ErrorDeLaApi.noEncontrado("No existe la corrida " + id));
+        return new ProgresoResponse(
+                progreso.corridaId(),
+                progreso.estado(),
+                progreso.paso(),
+                progreso.pasoEtiqueta(),
+                progreso.procesados(),
+                progreso.total(),
+                progreso.porcentaje(),
+                progreso.etaSegundos().orElse(null),
+                progreso.iniciadaAt(),
+                progreso.actualizadoAt(),
+                progreso.error().orElse(null));
+    }
+
+    /**
+     * El resumen de una corrida en Excel (OPA-020): su sello, la ecuación de control, el desglose, los insumos y los
+     * avisos. Una corrida sin terminar sale sin ecuación ni desglose.
+     */
+    @GetMapping("/api/v1/corridas/{id}/resumen.xlsx")
+    public ResponseEntity<StreamingResponseBody> resumen(@PathVariable("id") long id) {
+        DetalleDeCorrida corrida =
+                consultas.detalle(id).orElseThrow(() -> ErrorDeLaApi.noEncontrado("No existe la corrida " + id));
+        List<LibroDeSalida.Hoja> libro = hojasDelResumen(corrida);
+        return DescargaDeExcel.de("corrida-" + id + "-resumen.xlsx", salida -> LibroDeSalida.escribir(libro, salida));
+    }
+
+    private static List<LibroDeSalida.Hoja> hojasDelResumen(DetalleDeCorrida corrida) {
+        Optional<ResultadosDeCorrida> resultados = corrida.resultados();
+        List<LibroDeSalida.Hoja> hojas = new ArrayList<>();
+        hojas.add(new LibroDeSalida.Hoja(
+                "Resumen",
+                List.of("Campo", "Valor"),
+                List.of(
+                        List.of("Corrida", Long.toString(corrida.id())),
+                        List.of("Corte", Long.toString(corrida.corteId())),
+                        List.of("Tipo", corrida.tipo()),
+                        List.of("Estado", corrida.estado()),
+                        List.of("Inicio", fecha(corrida.iniciadaAt())),
+                        List.of("Fin", fecha(corrida.finalizadaAt())),
+                        List.of("Versión del pack", corrida.packVersion()),
+                        List.of("Commit del pack", corrida.gitCommit()),
+                        List.of(
+                                "Versión de parámetros",
+                                Optional.ofNullable(corrida.parametrosVersionId())
+                                        .map(Object::toString)
+                                        .orElse(NINGUNO)),
+                        List.of(
+                                "Cuadra",
+                                resultados.map(r -> r.cuadra() ? "Sí" : "No").orElse(NINGUNO)),
+                        List.of(
+                                "Porcentaje de cruce",
+                                resultados
+                                        .flatMap(CorridaQueryService::pctCruce)
+                                        .map(pct -> pct.toPlainString() + " %")
+                                        .orElse(NINGUNO)))));
+        resultados.ifPresent(terminada -> {
+            hojas.add(new LibroDeSalida.Hoja(
+                    "Ecuación de control", List.of("Término", "Vouchers", "Importe"), ecuacion(terminada)));
+            hojas.add(new LibroDeSalida.Hoja(
+                    "Desglose",
+                    List.of("Concepto", "Importe"),
+                    List.of(
+                            List.of("Comisión", importe(corrida, "COMISION")),
+                            List.of("IVA", importe(corrida, "IVA")),
+                            List.of("Retención", importe(corrida, "RENTA")))));
+            hojas.add(new LibroDeSalida.Hoja(
+                    "Avisos",
+                    List.of("Aviso"),
+                    terminada.avisos().stream().map(List::of).toList()));
+        });
+        hojas.add(new LibroDeSalida.Hoja(
+                "Insumos",
+                List.of("Archivo", "Tipo", "Huella SHA-256", "Recibido"),
+                corrida.insumos().stream()
+                        .map(insumo ->
+                                List.of(insumo.nombre(), insumo.tipo(), insumo.hash(), fecha(insumo.recibidoAt())))
+                        .toList()));
+        return hojas;
+    }
+
+    private static List<List<String>> ecuacion(ResultadosDeCorrida resultados) {
+        List<List<String>> filas = new ArrayList<>();
+        filas.add(termino(resultados, "Total del archivo", ResultadosDeCorrida.TOTAL));
+        filas.add(termino(resultados, "Conciliados", TerminoDeControl.CONCILIADAS.clave()));
+        filas.add(termino(resultados, "Pendientes legítimos", TerminoDeControl.PENDIENTES_LEGITIMAS.clave()));
+        filas.add(termino(resultados, "Errores", TerminoDeControl.ERRORES_ABIERTOS.clave()));
+        filas.add(termino(resultados, "Débiles por confirmar", TerminoDeControl.PROPUESTAS_DEBILES.clave()));
+        filas.add(termino(resultados, "Sobrantes", TerminoDeControl.SOBRANTES.clave()));
+        filas.add(termino(resultados, "Rechazados por el liquidador", TerminoDeControl.RECHAZADAS.clave()));
+        filas.add(termino(resultados, "Excluidos", "excluidas"));
+        filas.add(List.of(
+                "Diferencia",
+                Long.toString(resultados.diferenciaConteo()),
+                resultados.diferenciaMonto().toString()));
+        return filas;
+    }
+
+    private static List<String> termino(ResultadosDeCorrida resultados, String nombre, String clave) {
+        return List.of(
+                nombre,
+                Long.toString(resultados.conteo(clave)),
+                resultados.monto(clave).toString());
+    }
+
+    private static String importe(DetalleDeCorrida corrida, String concepto) {
+        return corrida.desglose().getOrDefault(concepto, Money.CERO).toString();
+    }
+
+    /** En la hora de Ecuador, que es la del negocio. */
+    private static String fecha(OffsetDateTime instante) {
+        return instante == null
+                ? NINGUNO
+                : instante.atZoneSameInstant(Reloj.ZONA_NEGOCIO).format(FECHA_Y_HORA);
     }
 
     /** Las corridas, con filtros y páginas (OPA-012), de la más reciente a la más antigua o al revés. */

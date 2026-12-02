@@ -1,6 +1,8 @@
 package com.veris.conciliacion.batch.persistencia.calculo;
 
 import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +15,9 @@ import org.springframework.stereotype.Repository;
 /** {@code calculos}, con JDBC y por lotes (DEC-031). Lo usa solo el servicio de cálculo (R-06). */
 @Repository
 public class CalculoRepository {
+
+    /** Cuántos vales se consultan a la vez, lejos del límite de parámetros de PostgreSQL. */
+    private static final int BLOQUE_DE_CONSULTA = 1000;
 
     /** Un cálculo de un vale, sin tasa: el liquidador lo trae en su archivo (AP-191, decisión 5). */
     public record CalculoNuevo(
@@ -63,5 +68,26 @@ public class CalculoRepository {
                 new MapSqlParameterSource("corrida", corridaId),
                 (RowCallbackHandler) fila -> totales.put(fila.getString("concepto"), fila.getBigDecimal("total")));
         return totales;
+    }
+
+    /** El valor vigente de un concepto en cada vale que lo tiene; los demás no aparecen. */
+    public Map<Long, BigDecimal> vigentesDe(Collection<Long> transacciones, String concepto) {
+        Map<Long, BigDecimal> valores = new HashMap<>();
+        if (transacciones.isEmpty()) {
+            return valores;
+        }
+        List<Long> todas = List.copyOf(transacciones);
+        for (int desde = 0; desde < todas.size(); desde += BLOQUE_DE_CONSULTA) {
+            plantilla.query(
+                    "SELECT transaccion_id, valor FROM calculos WHERE transaccion_id IN (:transacciones)"
+                            + " AND concepto = :concepto AND vigente",
+                    new MapSqlParameterSource(
+                                    "transacciones",
+                                    todas.subList(desde, Math.min(desde + BLOQUE_DE_CONSULTA, todas.size())))
+                            .addValue("concepto", concepto),
+                    (RowCallbackHandler)
+                            fila -> valores.put(fila.getLong("transaccion_id"), fila.getBigDecimal("valor")));
+        }
+        return valores;
     }
 }

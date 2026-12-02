@@ -2,9 +2,13 @@ package com.veris.conciliacion.batch.persistencia.exportacion;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
@@ -17,6 +21,9 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public class ExportacionRepository {
+
+    /** Cuántos vales se consultan a la vez, lejos del límite de parámetros de PostgreSQL. */
+    private static final int BLOQUE_DE_CONSULTA = 1000;
 
     /** Un archivo al ERP recién generado. */
     public record ExportacionNueva(
@@ -120,5 +127,30 @@ public class ExportacionRepository {
                         fila.getBigDecimal("total_valor"),
                         fila.getString("estado")))
                 .optional();
+    }
+
+    /**
+     * El número de documento del ERP de cada vale que entró en una exportación contabilizada y no anulada; los demás no
+     * aparecen (SCR-013).
+     */
+    public Map<Long, String> documentosDe(Collection<Long> transacciones) {
+        Map<Long, String> documentos = new HashMap<>();
+        if (transacciones.isEmpty()) {
+            return documentos;
+        }
+        List<Long> todas = List.copyOf(transacciones);
+        for (int desde = 0; desde < todas.size(); desde += BLOQUE_DE_CONSULTA) {
+            plantilla.query(
+                    """
+                    SELECT d.transaccion_id, e.numero_documento_erp
+                    FROM exportacion_detalle d JOIN exportaciones_erp e ON e.id = d.exportacion_id
+                    WHERE d.transaccion_id IN (:transacciones) AND NOT d.anulada AND e.estado = 'CONTABILIZADA'
+                    """,
+                    new MapSqlParameterSource(
+                            "transacciones", todas.subList(desde, Math.min(desde + BLOQUE_DE_CONSULTA, todas.size()))),
+                    (RowCallbackHandler) fila ->
+                            documentos.put(fila.getLong("transaccion_id"), fila.getString("numero_documento_erp")));
+        }
+        return documentos;
     }
 }

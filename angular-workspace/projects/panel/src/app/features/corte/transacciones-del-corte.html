@@ -1,0 +1,104 @@
+<form class="formulario" [formGroup]="filtros" aria-label="Filtros del detalle voucher a voucher">
+  <mat-form-field appearance="outline">
+    <mat-label>Estado</mat-label>
+    <mat-select formControlName="estados" multiple>
+      @for (estado of estados; track estado.codigo) {
+        <mat-option [value]="estado.codigo">{{ estado.nombre }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  @if (marcas().length > 0) {
+    <mat-form-field appearance="outline">
+      <mat-label>Marca</mat-label>
+      <mat-select formControlName="marca">
+        <mat-option [value]="null">Todas</mat-option>
+        @for (marca of marcas(); track marca) {
+          <mat-option [value]="marca">{{ marca }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+  <mat-form-field appearance="outline">
+    <mat-label>Buscar</mat-label>
+    <input matInput formControlName="texto" maxlength="100" />
+    <mat-hint>Voucher, lote o autorización</mat-hint>
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Ordenar por</mat-label>
+    <mat-select formControlName="orden">
+      @for (orden of ordenes; track orden.valor) {
+        <mat-option [value]="orden.valor">{{ orden.etiqueta }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Por página</mat-label>
+    <mat-select formControlName="tamano">
+      @for (tamano of tamanos; track tamano) {
+        <mat-option [value]="tamano">{{ tamano }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <a mat-stroked-button [href]="exportacion()" download>Exportar a Excel</a>
+</form>
+
+@if (error(); as mensaje) {
+  <p class="error" role="alert">{{ mensaje }}</p>
+}
+
+@if (pagina(); as resultado) {
+  @if (resultado.content.length === 0) {
+    <p>Ningún voucher con estos filtros.</p>
+    <button mat-button type="button" (click)="limpiar()">Limpiar filtros</button>
+  } @else {
+    <table class="tabla">
+      <caption>Vouchers del corte ({{ resultado.totalElements }})</caption>
+      <thead>
+        <tr>
+          <th scope="col">Liquidación</th>
+          <th scope="col">Voucher</th>
+          <th scope="col">Lote</th>
+          <th scope="col">Autorización</th>
+          <th scope="col">Marca</th>
+          <th scope="col" class="numero">Valor</th>
+          <th scope="col" class="numero">Comisión</th>
+          <th scope="col">Estado</th>
+          <th scope="col">Documento del ERP</th>
+          <th scope="col">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (voucher of resultado.content; track $index) {
+          <tr>
+            <td>{{ voucher.liquidacion ?? '—' }}</td>
+            <td>{{ voucher.voucher ?? '—' }}</td>
+            <td>{{ voucher.lote ?? '—' }}</td>
+            <td>{{ voucher.autorizacion ?? '—' }}</td>
+            <td>{{ voucher.marca ?? '—' }}</td>
+            <td class="numero importe">{{ voucher.valorBruto }}</td>
+            <td class="numero importe">{{ voucher.comision ?? '—' }}</td>
+            <td>{{ nombreDelEstado(voucher.estado) }}</td>
+            <td>{{ voucher.numeroDiarioAx ?? '—' }}</td>
+            <td class="acciones">
+              <button mat-button type="button" (click)="verDetalle(voucher)">Ver detalle</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <nav class="acciones" aria-label="Páginas de vouchers">
+      <button mat-button type="button" [disabled]="resultado.page === 0" (click)="verPagina(resultado.page - 1)">
+        Anterior
+      </button>
+      <span>Página {{ resultado.page + 1 }} de {{ resultado.totalPages }}</span>
+      <button
+        mat-button
+        type="button"
+        [disabled]="resultado.page + 1 >= resultado.totalPages"
+        (click)="verPagina(resultado.page + 1)"
+      >
+        Siguiente
+      </button>
+    </nav>
+  }
+}

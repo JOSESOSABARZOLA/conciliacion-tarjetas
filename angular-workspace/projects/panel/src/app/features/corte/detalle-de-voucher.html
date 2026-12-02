@@ -1,0 +1,28 @@
+<h2 mat-dialog-title>Voucher {{ voucher.voucher ?? 'sin número' }}</h2>
+<mat-dialog-content>
+  <dl class="datos">
+    <dt>Estado</dt>
+    <dd>{{ estado }}</dd>
+    <dt>Liquidación</dt>
+    <dd>{{ voucher.liquidacion ?? '—' }}</dd>
+    <dt>Lote</dt>
+    <dd>{{ voucher.lote ?? '—' }}</dd>
+    <dt>Autorización</dt>
+    <dd>{{ voucher.autorizacion ?? '—' }}</dd>
+    <dt>Marca</dt>
+    <dd>{{ voucher.marca ?? '—' }}</dd>
+    <dt>Valor</dt>
+    <dd class="numero importe">{{ voucher.valorBruto }}</dd>
+    <dt>Comisión</dt>
+    <dd class="numero importe">{{ voucher.comision ?? 'Sin calcular' }}</dd>
+    <dt>Documento del ERP</dt>
+    <dd>{{ voucher.numeroDiarioAx ?? 'Sin contabilizar' }}</dd>
+  </dl>
+  <p>
+    Contra qué cuenta por cobrar cruzó, con qué regla, los cálculos con su vigencia y la historia del voucher se verán
+    aquí cuando la API publique su detalle (RIP-02).
+  </p>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" mat-dialog-close>Cerrar</button>
+</mat-dialog-actions>
