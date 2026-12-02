@@ -30,12 +30,18 @@ class ErrorDelVoucherTest {
             assertThat(error.motivo()).isEqualTo(MotivoDeError.COLISION);
             assertThat(error.candidatos()).containsExactly(PARTIDA);
         });
-        assertThat(ErrorDelVoucher.de(new DiferenciaDeValor(4, PARTIDA, Money.de("0.01"))))
+        assertThat(ErrorDelVoucher.de(new DiferenciaDeValor(4, PARTIDA, Money.de("-0.01"))))
                 .hasValueSatisfying(error -> {
                     assertThat(error.motivo()).isEqualTo(MotivoDeError.DIF_VALOR_CENTAVOS);
-                    assertThat(error.detalle()).contains("0.01");
+                    assertThat(error.detalle())
+                            .startsWith("El vale vale 0.01 menos que la cuenta por cobrar con sus llaves")
+                            .contains("liquidador − ERP: -0.01");
                     assertThat(error.candidatos()).containsExactly(PARTIDA);
                 });
+        assertThat(ErrorDelVoucher.de(new DiferenciaDeValor(6, PARTIDA, Money.de("5.00"))))
+                .hasValueSatisfying(error -> assertThat(error.detalle())
+                        .startsWith("El vale vale 5.00 más que la cuenta por cobrar con sus llaves")
+                        .contains("liquidador − ERP: 5.00"));
     }
 
     @Test

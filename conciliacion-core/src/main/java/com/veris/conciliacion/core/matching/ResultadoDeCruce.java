@@ -18,7 +18,8 @@ public sealed interface ResultadoDeCruce
     /**
      * Una sola cuenta por cobrar con sus llaves, pero con otro valor (AP-191, decisión 4).
      *
-     * @param diferencia el valor de la cuenta por cobrar menos el del vale
+     * @param diferencia el valor del vale menos el de la cuenta por cobrar (liquidador − ERP), con el mismo signo que la
+     *     bandeja de errores
      */
     record DiferenciaDeValor(long voucherId, PartidaCandidata partida, Money diferencia) implements ResultadoDeCruce {}
 

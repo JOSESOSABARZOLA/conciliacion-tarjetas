@@ -53,7 +53,7 @@ class CruceExactoTest {
 
     @Test
     @DisplayName(
-            "AP-191 Mismas llaves y otro valor: no se concilia, y queda la diferencia exacta, de cualquier importe")
+            "AP-191 Mismas llaves y otro valor: no se concilia, y queda la diferencia exacta, liquidador − ERP, de cualquier importe")
     void diferenciaDeValor() {
         PartidaCandidata centavo = partida(10, "25.51", "777", "4521", "99881");
         PartidaCandidata dolares = partida(11, "10.00", "888", "1", "2");
@@ -62,8 +62,8 @@ class CruceExactoTest {
                         List.of(vale(1, "25.50", "777", "4521", "99881"), vale(2, "15.00", "888", "1", "2")),
                         List.of(centavo, dolares)))
                 .containsExactly(
-                        new DiferenciaDeValor(1, centavo, Money.de("0.01")),
-                        new DiferenciaDeValor(2, dolares, Money.de("-5.00")));
+                        new DiferenciaDeValor(1, centavo, Money.de("-0.01")),
+                        new DiferenciaDeValor(2, dolares, Money.de("5.00")));
     }
 
     @Test

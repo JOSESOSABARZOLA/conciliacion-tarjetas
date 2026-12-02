@@ -62,6 +62,6 @@ public final class CruceExacto {
         if (partida.valor().compareTo(vale.valor()) == 0) {
             return new Conciliado(vale.id(), partida);
         }
-        return new DiferenciaDeValor(vale.id(), partida, partida.valor().menos(vale.valor()));
+        return new DiferenciaDeValor(vale.id(), partida, vale.valor().menos(partida.valor()));
     }
 }

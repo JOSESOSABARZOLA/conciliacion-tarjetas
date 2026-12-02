@@ -1,5 +1,6 @@
 package com.veris.conciliacion.core.matching;
 
+import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.Colision;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.Conciliado;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.DiferenciaDeValor;
@@ -43,10 +44,19 @@ public record ErrorDelVoucher(long voucherId, MotivoDeError motivo, String detal
                 Optional.of(new ErrorDelVoucher(
                         diferencia.voucherId(),
                         MotivoDeError.DIF_VALOR_CENTAVOS,
-                        "La cuenta por cobrar con sus llaves vale " + diferencia.diferencia()
-                                + " más que el vale (provisional: G-24)",
+                        detalleDeDiferencia(diferencia.diferencia()),
                         List.of(diferencia.partida())));
         };
+    }
+
+    /**
+     * El detalle de una diferencia de valor, con el signo de la bandeja: liquidador − ERP. Un valor positivo es un vale que vale
+     * más que la cuenta por cobrar.
+     */
+    private static String detalleDeDiferencia(Money diferencia) {
+        String cuanto = diferencia.esNegativo() ? diferencia.negado() + " menos" : diferencia + " más";
+        return "El vale vale " + cuanto + " que la cuenta por cobrar con sus llaves (liquidador − ERP: " + diferencia
+                + "; provisional: G-24)";
     }
 
     /** Un vale que rechazó el liquidador: no entra en el cruce (DEC-008 §2.4). */
