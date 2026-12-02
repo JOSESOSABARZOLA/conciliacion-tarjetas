@@ -39,7 +39,7 @@
   } @else {
     <section class="tarjetas" aria-label="Liquidadores">
       @for (tarjeta of datos.tarjetas; track tarjeta.bancoId) {
-        <mat-card appearance="outlined" class="tarjeta">
+        <mat-card appearance="outlined" class="tarjeta-liquidador">
           <mat-card-header>
             <mat-card-title>{{ nombreDelBanco(tarjeta.bancoId) }}</mat-card-title>
             <mat-card-subtitle>
@@ -49,9 +49,14 @@
           </mat-card-header>
           <mat-card-content>
             <p class="semaforo">Semáforo: <conc-estado dominio="semaforo" [codigo]="tarjeta.semaforo" /></p>
+            <p class="cruce">
+              <span class="cifra-cruce">{{ tarjeta.pctCruce === null ? '—' : tarjeta.pctCruce + ' %' }}</span>
+              {{ tarjeta.pctCruce === null ? 'sin corrida completada' : 'de cruce' }}
+            </p>
+            @if (tarjeta.pctCruce !== null) {
+              <div class="barra-cruce" aria-hidden="true"><span [style.width.%]="tarjeta.pctCruce"></span></div>
+            }
             <dl class="cifras">
-              <dt>Cruce</dt>
-              <dd class="numero">{{ tarjeta.pctCruce === null ? '—' : tarjeta.pctCruce + ' %' }}</dd>
               <dt>Errores abiertos</dt>
               <dd class="numero">{{ tarjeta.errores }}</dd>
               <dt>Cruces débiles</dt>

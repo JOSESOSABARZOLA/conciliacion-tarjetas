@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Banco, CorteDetalle, Progreso } from '../../core/api/contrato';
+import { Banco, Corrida, CorteDetalle, Progreso } from '../../core/api/contrato';
 import { Sesion } from '../../core/sesion/sesion';
 import { Corte } from './corte';
 
@@ -38,6 +38,42 @@ const CORTE: CorteDetalle = {
       pctCruce: '73.68',
     },
   ],
+};
+
+const CORRIDA_12: Corrida = {
+  id: 12,
+  tipo: 'CONCILIACION',
+  estado: 'COMPLETADA',
+  packVersion: '0.12.0',
+  gitCommit: 'abc1234',
+  iniciadaAt: '2026-12-01T10:00:00-05:00',
+  finalizadaAt: '2026-12-01T10:00:20-05:00',
+  resultados: {
+    conciliadas: 14,
+    pendientesLegitimas: 0,
+    erroresAbiertos: 5,
+    sobrantes: 0,
+    excluidos: 0,
+    rechazadas: 0,
+    propuestasDebiles: 0,
+    totalRegistros: 19,
+    totalMonto: '9876.54',
+    diferencia: { conteo: 0, monto: '0.00' },
+    avisos: [],
+    ecuacionOk: true,
+  },
+  montos: {
+    conciliadas: '7376.54',
+    pendientesLegitimas: '0.00',
+    erroresAbiertos: '2500.00',
+    sobrantes: '0.00',
+    excluidos: '0.00',
+    rechazadas: '0.00',
+    propuestasDebiles: '0.00',
+  },
+  pctCruce: '73.68',
+  desglose: { comision: '0.00', iva: '0.00', renta: '0.00' },
+  insumos: [],
 };
 
 async function abrir(corte: CorteDetalle = CORTE) {
@@ -108,6 +144,34 @@ describe('Corte', () => {
       enlace.textContent?.includes('Descargar resumen'),
     );
     expect(resumen?.getAttribute('href')).toBe('/api/v1/corridas/12/resumen.xlsx');
+  });
+
+  it('el balance de la última corrida completada muestra cada término con las cifras del backend', async () => {
+    const { fixture, http, elemento } = await abrir();
+
+    http.expectOne('/api/v1/corridas/12').flush(CORRIDA_12);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const balance = elemento.querySelector('conc-balance-de-la-corrida') as HTMLElement;
+    expect(balance.textContent).toContain('La ecuación de control cuadra');
+    expect(balance.textContent).toContain('USD 9.876,54');
+    expect(balance.textContent).toContain('73.68 % de cruce');
+    const conciliadas = Array.from(balance.querySelectorAll('li')).find((li) => li.textContent?.includes('Conciliadas'));
+    expect(conciliadas?.textContent).toContain('14');
+    expect(conciliadas?.textContent).toContain('USD 7.376,54');
+    expect(balance.querySelectorAll('.segmento').length).toBe(2);
+  });
+
+  it('la lista para cerrar marca lo que está listo y dice cuántos pasos faltan', async () => {
+    const { elemento } = await abrir();
+
+    const pasos = Array.from(elemento.querySelectorAll('.pasos li'));
+    expect(elemento.textContent).toContain('2 de 5 listos');
+    expect(pasos[0].textContent).toContain('Pendiente:');
+    expect(pasos[0].textContent).toContain('5 por resolver');
+    expect(pasos[1].textContent).toContain('Listo:');
+    expect(pasos[4].textContent).toContain('Sin calcular');
   });
 
   it('CP-026-01-5 mientras la corrida está en curso muestra su paso, n de m, el porcentaje y lo que falta', async () => {

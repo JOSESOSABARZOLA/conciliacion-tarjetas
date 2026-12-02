@@ -82,6 +82,17 @@ export interface InsumoDeCorrida {
   recibidoAt: string;
 }
 
+/** Los términos de la ecuación de control en importe (`montos` de la corrida, contrato 0.7.0-borrador, AP-220). */
+export interface MontosDeCorrida {
+  conciliadas: Dinero;
+  pendientesLegitimas: Dinero;
+  erroresAbiertos: Dinero;
+  sobrantes: Dinero;
+  excluidos: Dinero;
+  rechazadas: Dinero;
+  propuestasDebiles: Dinero;
+}
+
 export interface Corrida {
   id: number;
   tipo: string;
@@ -91,6 +102,10 @@ export interface Corrida {
   iniciadaAt: string;
   finalizadaAt: string | null;
   resultados: ResultadosDeCorrida | null;
+  /** Nulo si la corrida no terminó (0.7.0-borrador, AP-220). */
+  montos: MontosDeCorrida | null;
+  /** Porcentaje con dos decimales; nulo si no terminó o no tiene vales (0.7.0-borrador, AP-220). */
+  pctCruce: string | null;
   desglose: { comision: Dinero; iva: Dinero; renta: Dinero };
   insumos: InsumoDeCorrida[];
 }

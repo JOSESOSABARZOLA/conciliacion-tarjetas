@@ -27,6 +27,7 @@ import { ExportacionesApi } from '../../core/api/exportaciones-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { AnularExportacion } from './anular-exportacion';
+import { CicloDeExportacion } from './ciclo-de-exportacion';
 import { DocumentoDelErp, RegistrarDocumento } from './registrar-documento';
 import { RegistrarRechazo } from './registrar-rechazo';
 
@@ -43,6 +44,7 @@ const SE_ANULA: EstadoDeExportacion[] = ['GENERADA', 'DEPOSITADA', 'FALLIDA'];
 @Component({
   selector: 'conc-exportacion',
   imports: [
+    CicloDeExportacion,
     TarjetaDeDiagnostico,
     AccionesDeFila,
     EstadoVacio,
@@ -59,6 +61,7 @@ const SE_ANULA: EstadoDeExportacion[] = ['GENERADA', 'DEPOSITADA', 'FALLIDA'];
     MatButtonModule,
   ],
   templateUrl: './exportacion.html',
+  styleUrl: './exportacion.scss',
 })
 export class Exportacion implements OnInit {
   private readonly exportaciones = inject(ExportacionesApi);

@@ -24,6 +24,16 @@ const CORRIDA: Corrida = {
     avisos: ['El reporte del ERP es anterior al fin del corte'],
     ecuacionOk: true,
   },
+  montos: {
+    conciliadas: '7000.00',
+    pendientesLegitimas: '0.00',
+    erroresAbiertos: '2500.00',
+    sobrantes: '0.00',
+    excluidos: '300.00',
+    rechazadas: '76.54',
+    propuestasDebiles: '0.00',
+  },
+  pctCruce: '73.68',
   desglose: { comision: '123.45', iva: '18.52', renta: '2.00' },
   insumos: [{ archivoId: 3, nombre: 'liquidacion.xls', tipo: 'LIQUIDACION', hash: 'ab'.repeat(32), recibidoAt: '2026-12-01T09:00:00Z' }],
 };

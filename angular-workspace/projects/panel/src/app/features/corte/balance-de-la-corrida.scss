@@ -1,0 +1,93 @@
+:host {
+  display: block;
+}
+
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+
+  h2 {
+    margin: 0;
+  }
+
+  .veredicto {
+    margin: 0;
+  }
+}
+
+.total {
+  margin: 0.5rem 0 1rem;
+  font: var(--mat-sys-title-medium);
+}
+
+// Un hueco blanco entre tramos para que se distingan aunque dos colores se parezcan; la lista dice lo mismo en texto.
+.barra {
+  display: flex;
+  gap: 2px;
+  height: 0.875rem;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: var(--mat-sys-surface-container);
+}
+
+.segmento {
+  flex-basis: 0;
+  min-width: 4px;
+}
+
+.leyenda {
+  display: grid;
+  grid-template-columns: max-content 1fr max-content max-content;
+  gap: 0.375rem 1rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: contents;
+  }
+}
+
+.muestra {
+  align-self: center;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 0.2rem;
+}
+
+.diferencia {
+  margin: 0.75rem 0 0;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.conciliadas {
+  background: var(--conc-marca);
+}
+
+.pendientesLegitimas {
+  background: #9db9f7;
+}
+
+.propuestasDebiles {
+  background: #f5b83d;
+}
+
+.erroresAbiertos {
+  background: var(--mat-sys-error);
+}
+
+.sobrantes {
+  background: #8a5a00;
+}
+
+.excluidos {
+  background: #98a2b3;
+}
+
+.rechazadas {
+  background: #475467;
+}

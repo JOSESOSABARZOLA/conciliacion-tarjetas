@@ -1,14 +1,17 @@
 // Tema estándar de Angular Material (DEC-062), ajustado solo con sus variables. Sin fuentes ni iconos de Internet:
-// la tipografía es la del sistema.
+// la tipografía es la del sistema. Colores provisionales del logotipo público del cliente, hasta su guía de estilos
+// (AP-240, Q-61; UI_DESIGN_GUIDELINES §2): la paleta la genera `ng generate @angular/material:theme-color` a partir
+// del azul #276CF0 y el azul marino #05243F (_theme-colors.scss, sin editar a mano).
 @use '@angular/material' as mat;
+@use 'theme-colors' as paleta;
 
 html {
   color-scheme: light;
   @include mat.theme(
     (
       color: (
-        primary: mat.$azure-palette,
-        tertiary: mat.$orange-palette,
+        primary: paleta.$primary-palette,
+        tertiary: paleta.$tertiary-palette,
       ),
       typography: (
         plain-family: (system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif),
@@ -17,6 +20,32 @@ html {
       density: 0,
     )
   );
+}
+
+// Los valores exactos de la marca sobre los tonos generados. El azul sobre blanco da 4,7:1 y el rojo 5,0:1; por eso
+// la superficie es blanca y el gris de los contenedores casi blanco donde puede quedar texto en azul encima.
+html {
+  @include mat.theme-overrides(
+    (
+      primary: #276cf0,
+      on-primary: #ffffff,
+      on-surface: #05243f,
+      surface: #ffffff,
+      background: #ffffff,
+      surface-container-lowest: #ffffff,
+      surface-container-low: #fbfcfd,
+      surface-container: #f3f4f5,
+      surface-container-high: #eef0f3,
+      surface-container-highest: #e4e7ec,
+      outline-variant: #d0d5dd,
+      error: #d7263d,
+      on-error: #ffffff,
+    )
+  );
+  --conc-marca: #276cf0;
+  --conc-marca-intenso: #1f5bd1;
+  --conc-marca-oscuro: #05243f;
+  --conc-marca-suave: #e6eefd;
 }
 
 // Los dos papeles de estado que el tema de Material no trae (AP-234, decisión 3). Contraste AA sobre su contenedor

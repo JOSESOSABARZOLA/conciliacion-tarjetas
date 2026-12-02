@@ -102,8 +102,10 @@ describe('Errores', () => {
   it('CP-036-02-2 agrupa por motivo con qué hacer y muestra el diagnóstico, el estado y quién investiga', async () => {
     const { elemento } = await abrir(true);
 
-    expect(elemento.querySelector('table')?.textContent).toContain('Pida a caja el registro que falta');
-    const filas = elemento.querySelectorAll('table')[1].querySelectorAll('tbody tr');
+    const motivo = elemento.querySelector('.motivo') as HTMLElement;
+    expect(motivo.textContent).toContain('Sin registro contable');
+    expect(motivo.textContent).toContain('Pida a caja el registro que falta');
+    const filas = elemento.querySelectorAll('table')[0].querySelectorAll('tbody tr');
     expect(filas[0].textContent).toContain('No hay cuenta por cobrar con esas llaves');
     expect(filas[0].textContent).toContain('Abierto');
     expect(filas[1].textContent).toContain('Resuelto: conciliado');

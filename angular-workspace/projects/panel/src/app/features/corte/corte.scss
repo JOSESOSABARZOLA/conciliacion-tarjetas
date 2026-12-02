@@ -1,0 +1,51 @@
+// El balance y la lista para cerrar, lado a lado en pantallas anchas (AP-240).
+.resumen-del-corte {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin-block: 1.5rem;
+
+  @media (min-width: 64rem) {
+    grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr);
+  }
+}
+
+.panel {
+  display: block;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.75rem;
+  background: var(--mat-sys-surface);
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.avance-del-cierre {
+  margin: 0.25rem 0 0.75rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.pasos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 1.5rem 1fr auto;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  li.listo conc-icono {
+    color: var(--conc-exito);
+  }
+
+  .detalle {
+    font: var(--mat-sys-label-large);
+  }
+}

@@ -68,6 +68,7 @@ const NO_DISPONIBLES = [
     MatSelectModule,
   ],
   templateUrl: './errores.html',
+  styleUrl: './errores.scss',
 })
 export class Errores implements OnInit {
   private readonly cortes = inject(CortesApi);

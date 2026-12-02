@@ -112,45 +112,38 @@
   @if (lista().length === 0) {
     <conc-estado-vacio mensaje="El corte aún no tiene archivos generados." />
   } @else {
-    <table class="tabla">
-      <caption>Archivos al ERP del corte, del más reciente al más antiguo</caption>
-      <thead>
-        <tr>
-          <th scope="col">Archivo</th>
-          <th scope="col">Fecha contable</th>
-          <th scope="col" class="numero">Líneas</th>
-          <th scope="col" class="numero">Total</th>
-          <th scope="col">Estado</th>
-          <th scope="col">Documento del ERP</th>
-          <th scope="col">Acciones</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (exportacion of lista(); track exportacion.id) {
-          <tr>
-            <td>
-              {{ exportacion.nombre }}
+    <ul class="comprobantes">
+      @for (exportacion of lista(); track exportacion.id) {
+        <li class="comprobante">
+          <div class="cabecera">
+            <div>
+              <h3 class="nombre">{{ exportacion.nombre }}</h3>
               <div class="huella">{{ exportacion.hash }}</div>
-            </td>
-            <td>{{ exportacion.fechaContable | fecha }}</td>
-            <td class="numero">{{ exportacion.totalLineas }}</td>
-            <td class="numero importe">{{ exportacion.totalValor | importe }}</td>
-            <td>
-              <conc-estado dominio="exportacion" [codigo]="exportacion.estado" />
-              @if (exportacion.errorDetalle) {
-                <div>{{ exportacion.errorDetalle }}</div>
-              }
-            </td>
-            <td>{{ exportacion.numeroDocumentoErp ?? '—' }}</td>
-            <td class="acciones">
-              @if (exportacion.estado !== 'ANULADA') {
-                <a mat-button [href]="rutaDelArchivo(exportacion.id)" [attr.download]="exportacion.nombre">Descargar</a>
-              }
-              <conc-acciones-de-fila [acciones]="acciones(exportacion)" [fila]="exportacion.nombre" />
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
+            </div>
+            <conc-estado dominio="exportacion" [codigo]="exportacion.estado" />
+          </div>
+          <conc-ciclo-de-exportacion [estado]="exportacion.estado" />
+          @if (exportacion.errorDetalle) {
+            <p class="no-cuadra">{{ exportacion.errorDetalle }}</p>
+          }
+          <dl class="datos">
+            <dt>Fecha contable</dt>
+            <dd>{{ exportacion.fechaContable | fecha }}</dd>
+            <dt>Líneas</dt>
+            <dd>{{ exportacion.totalLineas }}</dd>
+            <dt>Total</dt>
+            <dd class="importe">{{ exportacion.totalValor | importe }}</dd>
+            <dt>Documento del ERP</dt>
+            <dd>{{ exportacion.numeroDocumentoErp ?? '—' }}</dd>
+          </dl>
+          <div class="acciones">
+            @if (exportacion.estado !== 'ANULADA') {
+              <a mat-button [href]="rutaDelArchivo(exportacion.id)" [attr.download]="exportacion.nombre">Descargar</a>
+            }
+            <conc-acciones-de-fila [acciones]="acciones(exportacion)" [fila]="exportacion.nombre" />
+          </div>
+        </li>
+      }
+    </ul>
   }
 </section>

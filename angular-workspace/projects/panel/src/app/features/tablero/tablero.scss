@@ -33,3 +33,37 @@
   margin: 0 0 0.5rem;
   font: var(--mat-sys-label-large);
 }
+
+// La tarjeta de cada liquidador (AP-240): el porcentaje de cruce en grande, con una barra decorativa cuyo ancho es el
+// mismo porcentaje que da el backend.
+.tarjeta-liquidador {
+  border-radius: 0.75rem;
+}
+
+.cruce {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.5rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.cifra-cruce {
+  font: var(--mat-sys-headline-medium);
+  font-variant-numeric: tabular-nums;
+  color: var(--mat-sys-on-surface);
+}
+
+.barra-cruce {
+  height: 0.5rem;
+  margin-bottom: 0.75rem;
+  border-radius: 0.25rem;
+  overflow: hidden;
+  background: var(--conc-marca-suave);
+
+  span {
+    display: block;
+    height: 100%;
+    background: var(--conc-marca);
+  }
+}

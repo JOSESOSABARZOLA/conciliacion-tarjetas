@@ -6,6 +6,18 @@
 
 .barra {
   gap: 0.5rem;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+// Una marca genérica: el logotipo del cliente no se usa (AP-240).
+.marca {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  background: var(--conc-marca);
+  color: #ffffff;
 }
 
 .aplicacion {
@@ -27,18 +39,23 @@
   min-height: 0;
 }
 
+// El menú en el azul de la marca con texto blanco (4,7:1); el elemento activo, en blanco con texto azul marino
+// (AP-240, UI_DESIGN_GUIDELINES §2).
 .menu {
+  --mat-sidenav-container-background-color: var(--conc-marca);
+  --mat-sidenav-container-text-color: #ffffff;
+  --mat-sidenav-container-divider-color: transparent;
   width: 15rem;
   padding: 0.5rem 0;
-  border-right: 1px solid var(--mat-sys-outline-variant);
 }
 
 .grupo {
-  margin: 1rem 1rem 0.25rem;
-  font: var(--mat-sys-label-medium);
+  margin: 1.25rem 1rem 0.25rem;
+  font: var(--mat-sys-label-small);
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--mat-sys-on-surface-variant);
+  letter-spacing: 0.08em;
+  color: #ffffff;
 }
 
 .menu ul {
@@ -51,24 +68,25 @@
   display: block;
   padding: 0.5rem 1rem;
   margin: 0 0.5rem;
-  border-radius: 2rem;
-  color: var(--mat-sys-on-surface);
+  border-radius: 0.5rem;
+  color: #ffffff;
   text-decoration: none;
   font: var(--mat-sys-label-large);
 }
 
 .menu a:hover {
-  background: var(--mat-sys-surface-container-high);
+  background: var(--conc-marca-intenso);
 }
 
 .menu a:focus-visible {
-  outline: 2px solid var(--mat-sys-primary);
+  outline: 2px solid #ffffff;
   outline-offset: 2px;
 }
 
 .menu a.activo {
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
+  background: #ffffff;
+  color: var(--conc-marca-oscuro);
+  font-weight: 600;
 }
 
 .contenido {

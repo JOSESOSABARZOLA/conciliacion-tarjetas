@@ -1,0 +1,43 @@
+// Los errores pendientes como tarjetas por motivo (AP-240): cuántos, por cuánto y qué hacer.
+.motivos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1rem;
+  margin: 0.5rem 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.motivo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.75rem;
+  background: var(--mat-sys-surface);
+
+  h3 {
+    margin: 0;
+    font: var(--mat-sys-title-medium);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  button {
+    align-self: flex-start;
+    margin-top: auto;
+  }
+}
+
+.cifras {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.cantidad {
+  font: var(--mat-sys-headline-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--mat-sys-error);
+}

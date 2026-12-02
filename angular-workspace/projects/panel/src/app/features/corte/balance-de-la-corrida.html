@@ -1,0 +1,39 @@
+@if (corrida().resultados; as resultados) {
+  <div class="cabecera">
+    <h2 id="titulo-balance">Balance de la última conciliación</h2>
+    <p class="veredicto" [class.cuadra]="resultados.ecuacionOk" [class.no-cuadra]="!resultados.ecuacionOk">
+      <conc-icono [nombre]="resultados.ecuacionOk ? 'verificacion' : 'exclamacion'" />
+      {{ resultados.ecuacionOk ? 'La ecuación de control cuadra' : 'La ecuación de control no cuadra' }}
+    </p>
+  </div>
+  <p class="total">
+    <span class="numero">{{ resultados.totalRegistros }}</span> vales por
+    <span class="importe">{{ resultados.totalMonto | importe }}</span>
+    @if (corrida().pctCruce !== null) {
+      · {{ corrida().pctCruce }} % de cruce
+    }
+  </p>
+  @if (resultados.totalRegistros > 0) {
+    <div class="barra" aria-hidden="true">
+      @for (termino of terminos(); track termino.clave) {
+        @if (termino.conteo > 0) {
+          <span class="segmento" [class]="termino.clave" [style.flex-grow]="termino.conteo"></span>
+        }
+      }
+    </div>
+  }
+  <ul class="leyenda">
+    @for (termino of terminos(); track termino.clave) {
+      <li>
+        <span class="muestra" [class]="termino.clave" aria-hidden="true"></span>
+        <span class="etiqueta">{{ termino.etiqueta }}</span>
+        <span class="numero">{{ termino.conteo }}</span>
+        <span class="numero importe">{{ termino.monto | importe }}</span>
+      </li>
+    }
+  </ul>
+  <p class="diferencia">
+    Diferencia contra lo declarado: <span class="numero">{{ resultados.diferencia.conteo }}</span> vales ·
+    <span class="importe">{{ resultados.diferencia.monto | importe }}</span>
+  </p>
+}

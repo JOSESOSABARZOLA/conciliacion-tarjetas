@@ -119,13 +119,14 @@ describe('Exportacion', () => {
       numeroDocumentoErp: 'BC-0001',
     };
     const { fixture, http, elemento } = await abrir([GENERADA, contabilizada]);
-    const filas = elemento.querySelectorAll('tbody tr');
+    const filas = elemento.querySelectorAll('.comprobante');
     expect(filas[0].textContent).toContain('Marcar entregado');
     expect(filas[0].textContent).toContain('Anular');
     expect(filas[0].textContent).not.toContain('Registrar documento');
     expect(filas[1].textContent).toContain('BC-0001');
     expect(filas[1].textContent).not.toContain('Anular');
     expect(filas[1].textContent).not.toContain('Marcar entregado');
+    expect(filas[1].querySelector('[aria-current="step"]')?.textContent).toContain('Contabilizado');
 
     boton(filas[0] as HTMLElement, 'Anular')?.click();
     await fixture.whenStable();

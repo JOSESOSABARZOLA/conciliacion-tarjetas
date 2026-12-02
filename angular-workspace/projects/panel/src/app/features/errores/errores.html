@@ -72,29 +72,30 @@
     <p>{{ datos.pendientes }} pendientes · {{ datos.resueltos }} resueltos</p>
   }
   @if (datos.porMotivo.length > 0) {
-    <table class="tabla">
-      <caption>Errores pendientes por motivo</caption>
-      <thead>
-        <tr>
-          <th scope="col">Motivo</th>
-          <th scope="col" class="numero">Cantidad</th>
-          <th scope="col" class="numero">Monto de los vales</th>
-          <th scope="col">Qué hacer</th>
-          <th scope="col">Ver</th>
-        </tr>
-      </thead>
-      <tbody>
+    <section aria-labelledby="titulo-motivos">
+      <h2 id="titulo-motivos">Errores pendientes por motivo</h2>
+      <ul class="motivos">
         @for (grupo of datos.porMotivo; track grupo.motivo) {
-          <tr>
-            <td>{{ grupo.etiqueta }}</td>
-            <td class="numero">{{ grupo.cantidad }}</td>
-            <td class="numero importe">{{ grupo.monto | importe }}</td>
-            <td>{{ grupo.accionSugerida ?? '—' }}</td>
-            <td><button mat-button type="button" (click)="verPagina(grupo.motivo, 0)">Ver errores</button></td>
-          </tr>
+          <li class="motivo">
+            <h3>{{ grupo.etiqueta }}</h3>
+            <p class="cifras">
+              <span class="cantidad">{{ grupo.cantidad }}</span>
+              {{ grupo.cantidad === 1 ? 'error' : 'errores' }} ·
+              <span class="importe">{{ grupo.monto | importe }}</span>
+            </p>
+            <p class="que-hacer"><strong>Qué hacer:</strong> {{ grupo.accionSugerida ?? 'sin acción sugerida' }}</p>
+            <button
+              mat-stroked-button
+              type="button"
+              [attr.aria-label]="'Ver errores: ' + grupo.etiqueta"
+              (click)="verPagina(grupo.motivo, 0)"
+            >
+              Ver errores
+            </button>
+          </li>
         }
-      </tbody>
-    </table>
+      </ul>
+    </section>
   }
 }
 

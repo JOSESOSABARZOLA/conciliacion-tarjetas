@@ -1,4 +1,5 @@
 import { Cargando } from '../../shared/cargando/cargando';
+import { Icono } from '../../shared/icono/icono';
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
@@ -9,18 +10,26 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { BancosApi } from '../../core/api/bancos-api';
-import { Banco, CorridaResumen, CorteDetalle, Progreso } from '../../core/api/contrato';
+import { Banco, Corrida, CorridaResumen, CorteDetalle, Progreso } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
 import { CorridasApi } from '../../core/api/corridas-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
+import { BalanceDeLaCorrida } from './balance-de-la-corrida';
 import { TransaccionesDelCorte } from './transacciones-del-corte';
 
 /** Cada cuánto se pregunta el avance: 2 s, y 10 s con la pestaña oculta (DOC-015 §5.6.2). */
 const SONDEO_MS = 2000;
 const SONDEO_OCULTA_MS = 10000;
+
+/** Un paso de la lista para cerrar el corte, leído de `checklistCierre`. */
+interface PasoDelCierre {
+  texto: string;
+  listo: boolean;
+  detalle: string;
+}
 
 /**
  * SCR-006: un corte con sus liquidaciones, lo que falta para cerrarlo, su historial de corridas, el avance de la que
@@ -29,6 +38,8 @@ const SONDEO_OCULTA_MS = 10000;
 @Component({
   selector: 'conc-corte',
   imports: [
+    BalanceDeLaCorrida,
+    Icono,
     TarjetaDeDiagnostico,
     Cargando,
     EstadoVacio,
@@ -41,6 +52,7 @@ const SONDEO_OCULTA_MS = 10000;
     TransaccionesDelCorte,
   ],
   templateUrl: './corte.html',
+  styleUrl: './corte.scss',
 })
 export class Corte implements OnInit {
   readonly corteId = input.required<string>();
@@ -68,6 +80,44 @@ export class Corte implements OnInit {
     (this.corte()?.corridas ?? []).find((corrida) => corrida.estado === 'COMPLETADA'),
   );
   protected readonly rutaDelResumen = (corridaId: number): string => this.corridas.rutaDelResumen(corridaId);
+  /** La última corrida completada con sus términos en importe, para el balance (AP-240). */
+  protected readonly balance = signal<Corrida | null>(null);
+  protected readonly pasosDelCierre = computed<PasoDelCierre[]>(() => {
+    const lista = this.corte()?.checklistCierre;
+    if (!lista) {
+      return [];
+    }
+    const { erroresAbiertos, debilesPendientes, sobrantesSinExportar, exportacionesContabilizadas, transitoriaCero } =
+      lista;
+    return [
+      {
+        texto: 'Errores abiertos',
+        listo: erroresAbiertos === 0,
+        detalle: erroresAbiertos === 0 ? 'Ninguno' : `${erroresAbiertos} por resolver`,
+      },
+      {
+        texto: 'Cruces débiles por confirmar',
+        listo: debilesPendientes === 0,
+        detalle: debilesPendientes === 0 ? 'Ninguno' : `${debilesPendientes} por confirmar`,
+      },
+      {
+        texto: 'Sobrantes sin exportar',
+        listo: sobrantesSinExportar === 0,
+        detalle: sobrantesSinExportar === 0 ? 'Ninguno' : `${sobrantesSinExportar} por exportar`,
+      },
+      {
+        texto: 'Exportaciones contabilizadas',
+        listo: exportacionesContabilizadas,
+        detalle: exportacionesContabilizadas ? 'Sí' : 'Aún no',
+      },
+      {
+        texto: 'Cuenta transitoria en cero',
+        listo: transitoriaCero === true,
+        detalle: transitoriaCero === null ? 'Sin calcular' : transitoriaCero ? 'Sí' : 'No',
+      },
+    ];
+  });
+  protected readonly pasosListos = computed(() => this.pasosDelCierre().filter((paso) => paso.listo).length);
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.detenerSondeo());
@@ -108,7 +158,22 @@ export class Corte implements OnInit {
       const corte = await firstValueFrom(this.cortes.detalle(Number(this.corteId())));
       this.corte.set(corte);
       this.error.set(null);
+      void this.leerElBalance(corte);
       await this.seguirLaUltima(corte.corridas[0]);
+    } catch (error) {
+      this.error.set(diagnosticoDe(error));
+    }
+  }
+
+  /** El balance es el de la última corrida completada; sin ninguna, no se muestra. */
+  private async leerElBalance(corte: CorteDetalle): Promise<void> {
+    const completada = corte.corridas.find((corrida) => corrida.estado === 'COMPLETADA');
+    if (!completada) {
+      this.balance.set(null);
+      return;
+    }
+    try {
+      this.balance.set(await firstValueFrom(this.corridas.corrida(completada.id)));
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     }

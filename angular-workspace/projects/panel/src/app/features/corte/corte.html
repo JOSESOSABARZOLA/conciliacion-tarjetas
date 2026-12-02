@@ -52,27 +52,25 @@
     }
   }
 
-  <h2>Para cerrar el corte</h2>
-  <dl class="ficha">
-    <dt>Errores abiertos</dt>
-    <dd class="numero">{{ datos.checklistCierre.erroresAbiertos }}</dd>
-    <dt>Cruces débiles por confirmar</dt>
-    <dd class="numero">{{ datos.checklistCierre.debilesPendientes }}</dd>
-    <dt>Sobrantes sin exportar</dt>
-    <dd class="numero">{{ datos.checklistCierre.sobrantesSinExportar }}</dd>
-    <dt>Exportaciones contabilizadas</dt>
-    <dd>{{ datos.checklistCierre.exportacionesContabilizadas ? 'Sí' : 'No' }}</dd>
-    <dt>Cuenta transitoria en cero</dt>
-    <dd>
-      {{
-        datos.checklistCierre.transitoriaCero === null
-          ? 'Sin calcular'
-          : datos.checklistCierre.transitoriaCero
-            ? 'Sí'
-            : 'No'
-      }}
-    </dd>
-  </dl>
+  <div class="resumen-del-corte">
+    @if (balance(); as corrida) {
+      <conc-balance-de-la-corrida class="panel" role="region" aria-labelledby="titulo-balance" [corrida]="corrida" />
+    }
+    <section class="panel" aria-labelledby="titulo-cierre">
+      <h2 id="titulo-cierre">Para cerrar el corte</h2>
+      <p class="avance-del-cierre">{{ pasosListos() }} de {{ pasosDelCierre().length }} listos</p>
+      <ol class="pasos">
+        @for (paso of pasosDelCierre(); track paso.texto) {
+          <li [class.listo]="paso.listo">
+            <conc-icono [nombre]="paso.listo ? 'verificacion' : 'punto'" />
+            <span class="solo-lector">{{ paso.listo ? 'Listo:' : 'Pendiente:' }}</span>
+            <span class="texto">{{ paso.texto }}</span>
+            <span class="detalle">{{ paso.detalle }}</span>
+          </li>
+        }
+      </ol>
+    </section>
+  </div>
 
   <h2>Historial de conciliaciones</h2>
   @if (datos.corridas.length === 0) {
