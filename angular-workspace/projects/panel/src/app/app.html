@@ -6,6 +6,7 @@
       @if (sesion.tieneRol(operan)) {
         <a mat-button routerLink="/carga" routerLinkActive="activo">Carga de archivos</a>
       }
+      <a mat-button routerLink="/ingesta" routerLinkActive="activo">Archivos recibidos</a>
       <a mat-button routerLink="/corridas" routerLinkActive="activo">Cortes y corridas</a>
     </nav>
     <span class="usuario">{{ usuario.nombre }} · {{ usuario.rol }}</span>

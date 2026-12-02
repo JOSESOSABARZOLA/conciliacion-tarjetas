@@ -2,7 +2,10 @@ package com.veris.conciliacion.batch.aplicacion.usuarios;
 
 import com.veris.conciliacion.batch.persistencia.usuarios.Usuario;
 import com.veris.conciliacion.batch.persistencia.usuarios.UsuarioRepository;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,6 +50,14 @@ public class UsuarioQueryService {
 
     private static UsuarioActivo activo(Usuario usuario) {
         return new UsuarioActivo(usuario.getId(), usuario.getNombre(), usuario.getEmail(), usuario.getRol());
+    }
+
+    /** El nombre de cada usuario, para mostrar quién hizo algo. */
+    @Transactional(readOnly = true)
+    public Map<Long, String> nombres(Collection<Long> ids) {
+        Map<Long, String> nombres = new HashMap<>();
+        usuarios.findByIdIn(ids).forEach(usuario -> nombres.put(usuario.getId(), usuario.getNombre()));
+        return nombres;
     }
 
     @Transactional(readOnly = true)

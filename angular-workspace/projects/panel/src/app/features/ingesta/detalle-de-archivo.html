@@ -1,0 +1,59 @@
+<h2 mat-dialog-title>{{ datos.archivo.nombreOriginal }}</h2>
+<mat-dialog-content>
+  <dl class="ficha">
+    <dt>Estado</dt>
+    <dd>{{ datos.archivo.estado }}</dd>
+    <dt>Tipo</dt>
+    <dd>{{ datos.archivo.tipo }}</dd>
+    <dt>Liquidador</dt>
+    <dd>{{ datos.liquidador }}</dd>
+    <dt>Origen</dt>
+    <dd>{{ datos.archivo.origen }}</dd>
+    <dt>Recibido</dt>
+    <dd>{{ datos.archivo.recibidoAt }} por {{ datos.archivo.cargadoPor }}</dd>
+    <dt>Procesado</dt>
+    <dd>{{ datos.archivo.procesadoAt ?? 'Sin procesar' }}</dd>
+    <dt>Registros</dt>
+    <dd class="numero">{{ datos.archivo.totalRegistros ?? '—' }}</dd>
+    <dt>Monto</dt>
+    <dd class="numero importe">{{ datos.archivo.totalMonto ?? '—' }}</dd>
+    <dt>Tamaño</dt>
+    <dd class="numero">{{ datos.archivo.tamanoBytes }} bytes</dd>
+    <dt>Huella SHA-256</dt>
+    <dd class="huella">{{ datos.archivo.hashSha256 }}</dd>
+    @if (datos.archivo.archivoPadreId !== null) {
+      <dt>Viene de la entrega</dt>
+      <dd>{{ datos.archivo.archivoPadreId }}</dd>
+    }
+    <dt>Corridas que lo usaron</dt>
+    <dd>{{ datos.archivo.corridaIds.length === 0 ? 'Ninguna' : datos.archivo.corridaIds.join(', ') }}</dd>
+    @if (datos.archivo.errorDetalle; as motivoDelError) {
+      <dt>Por qué se rechazó</dt>
+      <dd class="error">{{ motivoDelError }}</dd>
+    }
+  </dl>
+
+  @if (sePuedeAnular()) {
+    <form class="anulacion" [formGroup]="formulario" (ngSubmit)="anular()">
+      <p>
+        Anular lo saca de la conciliación; si es una entrega, también sus Excel. No se puede anular lo que ya usó una
+        corrida completada. Regla provisional hasta que VERIS defina quién anula (Q-65).
+      </p>
+      <mat-form-field appearance="outline" class="motivo">
+        <mat-label>Motivo de la anulación</mat-label>
+        <textarea matInput [formControl]="motivo" maxlength="500" rows="2"></textarea>
+        @if (motivo.touched && motivo.invalid) {
+          <mat-error>El motivo es obligatorio.</mat-error>
+        }
+      </mat-form-field>
+      <button mat-stroked-button color="warn" type="submit" [disabled]="anulando()">Anular archivo</button>
+    </form>
+  }
+  @if (error(); as mensaje) {
+    <p class="error" role="alert">{{ mensaje }}</p>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <a mat-button [href]="descarga" download>Descargar original</a>
+  <button mat-flat-button type="button" mat-dialog-close>Cerrar</button>
+</mat-dialog-actions>

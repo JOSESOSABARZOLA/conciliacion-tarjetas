@@ -3,6 +3,8 @@ package com.veris.conciliacion.api.web.comun;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaEnCurso;
 import com.veris.conciliacion.batch.aplicacion.corrida.LanzamientoNoValido;
 import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionNoValida;
+import com.veris.conciliacion.batch.aplicacion.ingesta.ArchivoNoAnulable;
+import com.veris.conciliacion.core.comun.TransicionInvalida;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,6 +45,11 @@ public class ManejadorDeErrores {
     @ExceptionHandler(ErrorDeLaApi.class)
     public ResponseEntity<Problema> deLaApi(ErrorDeLaApi error) {
         return responder(error.status(), error.codigo(), error.getMessage(), error.detalles());
+    }
+
+    @ExceptionHandler({ArchivoNoAnulable.class, TransicionInvalida.class})
+    public ResponseEntity<Problema> transicion(RuntimeException error) {
+        return responder(409, TRANSICION_INVALIDA, error.getMessage(), List.of());
     }
 
     @ExceptionHandler(CorridaEnCurso.class)

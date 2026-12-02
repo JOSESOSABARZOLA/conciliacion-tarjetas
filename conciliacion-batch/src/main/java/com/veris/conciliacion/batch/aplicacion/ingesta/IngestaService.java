@@ -2,6 +2,7 @@ package com.veris.conciliacion.batch.aplicacion.ingesta;
 
 import com.veris.conciliacion.batch.aplicacion.auditoria.AuditoriaService;
 import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteService;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
@@ -31,6 +32,7 @@ import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,6 +82,7 @@ public class IngestaService {
     private final CorteService cortes;
     private final PartidaAbiertaErpRepository partidasErp;
     private final Reloj reloj;
+    private final CorridaQueryService corridas;
     private final TransactionTemplate transaccion;
     /** Una carga del reporte a la vez (TRX-12): basta en memoria porque hay una sola instancia (DEC-024). */
     private final ReentrantLock cargaDelReporte = new ReentrantLock();
@@ -104,7 +107,8 @@ public class IngestaService {
             CorteService cortes,
             PartidaAbiertaErpRepository partidasErp,
             Reloj reloj,
-            PlatformTransactionManager transacciones) {
+            PlatformTransactionManager transacciones,
+            CorridaQueryService corridas) {
         this.almacen = almacen;
         this.archivos = archivos;
         this.catalogos = catalogos;
@@ -115,6 +119,7 @@ public class IngestaService {
         this.cortes = cortes;
         this.partidasErp = partidasErp;
         this.reloj = reloj;
+        this.corridas = corridas;
         this.transaccion = new TransactionTemplate(transacciones);
     }
 
@@ -558,6 +563,40 @@ public class IngestaService {
         archivo.cambiarEstado(EstadoArchivo.RECHAZADO.name());
         auditar(archivo, "ARCHIVO_RECHAZADO", Map.of("motivo", motivo));
         return EstadoArchivo.RECHAZADO;
+    }
+
+    /**
+     * Anula un archivo y los que salieron de él, que son la misma entrega (AP-219, provisional hasta Q-65). Un archivo
+     * anulado ya no se concilia ni se carga. Cada uno queda en la auditoría con el motivo y quién lo anuló.
+     *
+     * @throws java.util.NoSuchElementException si el archivo no existe
+     * @throws ArchivoNoAnulable si alguno ya lo usó una corrida completada
+     * @throws com.veris.conciliacion.core.comun.TransicionInvalida si alguno está en un estado que no se anula
+     */
+    @Transactional
+    public void anular(long archivoId, String motivo, long usuarioId) {
+        ArchivoIngestado archivo = archivos.findById(archivoId)
+                .orElseThrow(() -> new java.util.NoSuchElementException("No existe el archivo " + archivoId));
+        List<ArchivoIngestado> afectados = new ArrayList<>();
+        afectados.add(archivo);
+        archivos.findByArchivoPadreIdOrderById(archivoId).stream()
+                .filter(hijo -> !EstadoArchivo.ANULADO.name().equals(hijo.getEstado()))
+                .forEach(afectados::add);
+        if (corridas.algunoEnCorridaCompletada(
+                afectados.stream().map(ArchivoIngestado::getId).toList())) {
+            throw new ArchivoNoAnulable(archivoId);
+        }
+        for (ArchivoIngestado afectado : afectados) {
+            EstadoArchivo.valueOf(afectado.getEstado()).pasarA(EstadoArchivo.ANULADO);
+            afectado.cambiarEstado(EstadoArchivo.ANULADO.name());
+            archivos.save(afectado);
+            auditoria.registrar(
+                    usuarioId,
+                    "ARCHIVO_ANULADO",
+                    TABLA,
+                    afectado.getId(),
+                    Map.of("tipo", afectado.getTipo(), "motivo", motivo, "anulado_con", Long.toString(archivoId)));
+        }
     }
 
     private void auditar(ArchivoIngestado archivo, String accion, Map<String, String> contexto) {

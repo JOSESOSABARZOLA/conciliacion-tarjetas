@@ -10,6 +10,8 @@ import com.veris.conciliacion.batch.persistencia.corrida.CorridaRepository.Corri
 import com.veris.conciliacion.core.canonical.Money;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +24,8 @@ import tools.jackson.databind.json.JsonMapper;
 /** Consultas de las corridas. Solo lee. */
 @Service
 public class CorridaQueryService {
+
+    private static final String COMPLETADA = "COMPLETADA";
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -162,6 +166,23 @@ public class CorridaQueryService {
                         resultados(corrida.resultados()),
                         calculos.totalesPorConcepto(corrida.id()),
                         ingesta.descripciones(corridas.archivos(corrida.id()))));
+    }
+
+    /** Las corridas que usó cada archivo, como insumo o como carga del reporte del ERP, en orden. */
+    @Transactional(readOnly = true)
+    public Map<Long, List<Long>> corridasDeArchivos(Collection<Long> archivoIds) {
+        Map<Long, List<Long>> porArchivo = new HashMap<>();
+        corridas.usosDeArchivos(archivoIds)
+                .forEach(uso -> porArchivo
+                        .computeIfAbsent(uso.archivoId(), id -> new ArrayList<>())
+                        .add(uso.corridaId()));
+        return porArchivo;
+    }
+
+    /** Si alguno de los archivos lo usó una corrida completada: su resultado está sellado (AP-219). */
+    @Transactional(readOnly = true)
+    public boolean algunoEnCorridaCompletada(Collection<Long> archivoIds) {
+        return corridas.usosDeArchivos(archivoIds).stream().anyMatch(uso -> COMPLETADA.equals(uso.estado()));
     }
 
     /** La última corrida de un corte, en cualquier estado. */

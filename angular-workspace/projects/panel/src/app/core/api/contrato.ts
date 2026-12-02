@@ -182,3 +182,31 @@ export interface Tablero {
   tarjetas: TarjetaDeBanco[];
   trabajoPendiente: TrabajoPendiente[];
 }
+
+/** Un archivo recibido (`Archivo` del contrato 0.6.0-borrador): lo que no tiene valor llega nulo (D-01). */
+export interface ArchivoRecibido {
+  id: number;
+  bancoId: number | null;
+  bankPackId: number | null;
+  tipo: string;
+  origen: string;
+  descargaRpaId: number | null;
+  nombreOriginal: string;
+  hashSha256: string;
+  tamanoBytes: number;
+  archivoPadreId: number | null;
+  estado: string;
+  errorDetalle: string | null;
+  totalRegistros: number | null;
+  totalMonto: Dinero | null;
+  recibidoAt: string;
+  procesadoAt: string | null;
+  cargadoPor: string;
+  corridaIds: number[];
+}
+
+export interface FiltrosDeArchivos {
+  bancoId: number | null;
+  tipo: string | null;
+  estado: string | null;
+}

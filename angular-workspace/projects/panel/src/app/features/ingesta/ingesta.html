@@ -1,0 +1,91 @@
+<div class="titulo">
+  <h1 class="encabezado">Archivos recibidos</h1>
+  @if (puedeOperar()) {
+    <a mat-flat-button routerLink="/carga">Cargar un archivo</a>
+  }
+</div>
+
+<form class="filtros" [formGroup]="filtros">
+  <mat-form-field appearance="outline">
+    <mat-label>Liquidador</mat-label>
+    <mat-select formControlName="bancoId">
+      <mat-option [value]="null">Todos</mat-option>
+      @for (banco of bancos(); track banco.id) {
+        <mat-option [value]="banco.id">{{ banco.nombre }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Tipo</mat-label>
+    <mat-select formControlName="tipo">
+      <mat-option [value]="null">Todos</mat-option>
+      @for (tipo of tipos; track tipo.valor) {
+        <mat-option [value]="tipo.valor">{{ tipo.etiqueta }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Estado</mat-label>
+    <mat-select formControlName="estado">
+      <mat-option [value]="null">Todos</mat-option>
+      @for (estado of estados; track estado) {
+        <mat-option [value]="estado">{{ estado }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</form>
+
+@if (error(); as mensaje) {
+  <p class="error" role="alert">{{ mensaje }}</p>
+}
+
+@if (pagina(); as resultado) {
+  @if (resultado.content.length === 0) {
+    <p>Ningún archivo con estos filtros.</p>
+  } @else {
+    <table class="tabla">
+      <caption>Archivos recibidos, del más reciente al más antiguo ({{ resultado.totalElements }})</caption>
+      <thead>
+        <tr>
+          <th scope="col">Recibido</th>
+          <th scope="col">Nombre</th>
+          <th scope="col">Tipo</th>
+          <th scope="col">Liquidador</th>
+          <th scope="col">Estado</th>
+          <th scope="col" class="numero">Registros</th>
+          <th scope="col" class="numero">Monto</th>
+          <th scope="col">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (archivo of resultado.content; track archivo.id) {
+          <tr>
+            <td>{{ archivo.recibidoAt }}</td>
+            <td>{{ archivo.nombreOriginal }}</td>
+            <td>{{ archivo.tipo }}</td>
+            <td>{{ liquidador(archivo) }}</td>
+            <td>{{ archivo.estado }}</td>
+            <td class="numero">{{ archivo.totalRegistros ?? '—' }}</td>
+            <td class="numero importe">{{ archivo.totalMonto ?? '—' }}</td>
+            <td class="acciones">
+              <button mat-button type="button" (click)="verDetalle(archivo)">Ver detalle</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <nav class="paginas" aria-label="Páginas de archivos">
+      <button mat-button type="button" [disabled]="resultado.page === 0" (click)="verPagina(resultado.page - 1)">
+        Anterior
+      </button>
+      <button
+        mat-button
+        type="button"
+        [disabled]="resultado.page + 1 >= resultado.totalPages"
+        (click)="verPagina(resultado.page + 1)"
+      >
+        Siguiente
+      </button>
+    </nav>
+  }
+}

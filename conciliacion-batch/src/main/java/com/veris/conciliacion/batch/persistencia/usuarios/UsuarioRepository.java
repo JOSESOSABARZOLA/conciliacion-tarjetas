@@ -1,5 +1,6 @@
 package com.veris.conciliacion.batch.persistencia.usuarios;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.Modifying;
@@ -15,6 +16,8 @@ public interface UsuarioRepository extends Repository<Usuario, Long> {
     Optional<Usuario> findByEmail(String email);
 
     Optional<Usuario> findById(Long id);
+
+    List<Usuario> findByIdIn(Collection<Long> ids);
 
     /** Da de alta un usuario si no hay otro con ese correo ({@code usuarios.email} es único). */
     @Modifying

@@ -1,6 +1,7 @@
 package com.veris.conciliacion.batch.persistencia.corrida;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -145,6 +146,25 @@ public class CorridaRepository {
                 .param("corte", corteId)
                 .query((fila, n) -> new CorridaDelCorte(fila.getLong("id"), fila.getString("estado")))
                 .optional();
+    }
+
+    /** Una corrida que usó un archivo: como insumo o como carga del reporte del ERP. */
+    public record UsoDeArchivo(long archivoId, long corridaId, String estado) {}
+
+    public List<UsoDeArchivo> usosDeArchivos(Collection<Long> archivoIds) {
+        if (archivoIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                        SELECT ca.archivo_id, c.id, c.estado FROM corrida_archivos ca
+                        JOIN corridas c ON c.id = ca.corrida_id WHERE ca.archivo_id IN (:archivos)
+                        UNION
+                        SELECT c.carga_reporte_id, c.id, c.estado FROM corridas c WHERE c.carga_reporte_id IN (:archivos)
+                        ORDER BY 1, 2
+                        """)
+                .param("archivos", archivoIds)
+                .query((fila, n) -> new UsoDeArchivo(fila.getLong(1), fila.getLong(2), fila.getString(3)))
+                .list();
     }
 
     public List<Long> archivos(long corridaId) {

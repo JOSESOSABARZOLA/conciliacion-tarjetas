@@ -1,5 +1,7 @@
 package com.veris.conciliacion.batch.aplicacion.ingesta;
 
+import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoConsultaRepository;
+import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoConsultaRepository.FilaDeArchivo;
 import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestado;
 import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestadoRepository;
 import com.veris.conciliacion.batch.persistencia.ingesta.PartidaAbiertaErpRepository;
@@ -7,6 +9,11 @@ import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.control.Recuento;
 import com.veris.conciliacion.core.matching.LlaveDeCruce;
 import com.veris.conciliacion.core.matching.PartidaCandidata;
+import com.veris.conciliacion.core.puertos.AlmacenArchivos;
+import com.veris.conciliacion.core.puertos.Reloj;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -34,10 +41,122 @@ public class IngestaQueryService {
 
     private final ArchivoIngestadoRepository archivos;
     private final PartidaAbiertaErpRepository partidas;
+    private final ArchivoConsultaRepository consulta;
+    private final AlmacenArchivos almacen;
 
-    public IngestaQueryService(ArchivoIngestadoRepository archivos, PartidaAbiertaErpRepository partidas) {
+    public IngestaQueryService(
+            ArchivoIngestadoRepository archivos,
+            PartidaAbiertaErpRepository partidas,
+            ArchivoConsultaRepository consulta,
+            AlmacenArchivos almacen) {
         this.archivos = archivos;
         this.partidas = partidas;
+        this.consulta = consulta;
+        this.almacen = almacen;
+    }
+
+    /** Un archivo de la lista del panel (SCR-003): lo que dice la tabla, sin la ruta del almacén ni los metadatos. */
+    public record ArchivoRecibido(
+            long id,
+            Optional<Long> bancoId,
+            Optional<Long> bankPackId,
+            String tipo,
+            String origen,
+            Optional<Long> descargaRpaId,
+            String nombreOriginal,
+            String hashSha256,
+            long tamanoBytes,
+            Optional<Long> archivoPadreId,
+            String estado,
+            Optional<String> errorDetalle,
+            Optional<Integer> totalRegistros,
+            Optional<Money> totalMonto,
+            OffsetDateTime recibidoAt,
+            Optional<OffsetDateTime> procesadoAt,
+            long cargadoPorId) {}
+
+    /** Los filtros de la lista; las fechas son días de recepción en el huso de Ecuador, los dos incluidos. */
+    public record FiltrosDeArchivos(
+            Optional<Long> bancoId,
+            Optional<String> tipo,
+            Optional<String> origen,
+            Optional<String> estado,
+            Optional<LocalDate> desde,
+            Optional<LocalDate> hasta) {}
+
+    /** Los órdenes de la lista; cada uno corresponde a uno del repositorio con el mismo nombre. */
+    public enum OrdenDeArchivos {
+        RECIBIDO_DESC,
+        RECIBIDO_ASC,
+        NOMBRE_ASC,
+        NOMBRE_DESC,
+        ESTADO_ASC,
+        ESTADO_DESC
+    }
+
+    public record PaginaDeArchivos(
+            List<ArchivoRecibido> contenido, int pagina, int tamano, long totalElementos, int totalPaginas) {}
+
+    @Transactional(readOnly = true)
+    public PaginaDeArchivos archivos(FiltrosDeArchivos filtros, OrdenDeArchivos orden, int pagina, int tamano) {
+        ArchivoConsultaRepository.Filtros sql = new ArchivoConsultaRepository.Filtros(
+                filtros.bancoId().orElse(null),
+                filtros.tipo().orElse(null),
+                filtros.origen().orElse(null),
+                filtros.estado().orElse(null),
+                filtros.desde()
+                        .map(dia -> dia.atStartOfDay(Reloj.ZONA_NEGOCIO).toOffsetDateTime())
+                        .orElse(null),
+                filtros.hasta()
+                        .map(dia ->
+                                dia.plusDays(1).atStartOfDay(Reloj.ZONA_NEGOCIO).toOffsetDateTime())
+                        .orElse(null));
+        long total = consulta.contar(sql);
+        ArchivoConsultaRepository.Orden enSql = ArchivoConsultaRepository.Orden.valueOf(orden.name());
+        List<ArchivoRecibido> contenido = consulta.pagina(sql, enSql, pagina * tamano, tamano).stream()
+                .map(IngestaQueryService::recibido)
+                .toList();
+        return new PaginaDeArchivos(contenido, pagina, tamano, total, (int) ((total + tamano - 1) / tamano));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<ArchivoRecibido> archivo(long id) {
+        return consulta.porId(id).map(IngestaQueryService::recibido);
+    }
+
+    /**
+     * Copia el archivo tal como llegó, desde el almacén, para descargarlo (SCR-004).
+     *
+     * @throws java.util.NoSuchElementException si no existe
+     */
+    public void copiarContenido(long id, OutputStream salida) throws IOException {
+        String ruta = archivos.findById(id)
+                .orElseThrow(() -> new java.util.NoSuchElementException("No existe el archivo " + id))
+                .getRutaAlmacen();
+        try (InputStream contenido = almacen.abrir(ruta)) {
+            contenido.transferTo(salida);
+        }
+    }
+
+    private static ArchivoRecibido recibido(FilaDeArchivo fila) {
+        return new ArchivoRecibido(
+                fila.id(),
+                Optional.ofNullable(fila.bancoId()),
+                Optional.ofNullable(fila.bankPackId()),
+                fila.tipo(),
+                fila.origen(),
+                Optional.ofNullable(fila.descargaRpaId()),
+                fila.nombreOriginal(),
+                fila.hashSha256(),
+                fila.tamanoBytes(),
+                Optional.ofNullable(fila.archivoPadreId()),
+                fila.estado(),
+                Optional.ofNullable(fila.errorDetalle()),
+                Optional.ofNullable(fila.totalRegistros()),
+                Optional.ofNullable(fila.totalMonto()).map(Money::exacto),
+                fila.recibidoAt(),
+                Optional.ofNullable(fila.procesadoAt()),
+                fila.createdBy());
     }
 
     /** Una carga terminada del reporte de BC. */

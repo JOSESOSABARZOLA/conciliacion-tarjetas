@@ -1,10 +1,13 @@
-# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
+# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
 # Generado a partir de DOC-015 §5.4.3 y SCREEN_API_MAPPING.md §4 (PROMPT 11).
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.5.0-borrador
-  description: '**0.5.0-borrador (AP-216 y AP-217, 01-dic-2026):** `pctCruce` se define como porcentaje en texto con dos decimales o nulo en el tablero y en el detalle de la corrida; `numeroDiarioAx` admite nulo en el tablero, las transacciones del corte y los sobrantes, y en el corte, que es una lista, va vacía mientras no se registre ninguno.
+  version: 0.6.0-borrador
+  description: '**0.6.0-borrador (D-01 y AP-219, 01-dic-2026):** en `Archivo`, `bancoId`, `bankPackId`, `descargaRpaId`, `archivoPadreId`, `errorDetalle`, `totalRegistros`, `totalMonto` y `procesadoAt` admiten nulo; anular un archivo lo pueden hacer AN, CO y AD, provisional hasta Q-65.
+
+
+    **0.5.0-borrador (AP-216 y AP-217, 01-dic-2026):** `pctCruce` se define como porcentaje en texto con dos decimales o nulo en el tablero y en el detalle de la corrida; `numeroDiarioAx` admite nulo en el tablero, las transacciones del corte y los sobrantes, y en el corte, que es una lista, va vacía mientras no se registre ninguno.
 
 
     **0.4.0-borrador (AP-192, 30-nov-2026):** cuerpo del acceso de prueba y cierre de sesión, `bancoId` opcional para el reporte de cuentas por cobrar del ERP, consulta de los cortes de un banco y todos los términos de la ecuación en el resultado de la corrida.
@@ -983,7 +986,7 @@ paths:
       x-id: OPA-011
       x-estado: propuesto
       x-fuente: DOC-015 §5.4.3 (ANÁLISIS); SCREEN_API_MAPPING.md §4
-      x-roles: Por definir (Q-65)
+      x-roles: AN, CO, AD (provisional hasta Q-65, AP-219)
       x-pantallas: SCR-003
       x-historias: HU-001, HU-002, HU-003, HU-008, HU-009, HU-010, HU-011, HU-012, HU-013, HU-014, HU-015, HU-016, HU-018
       x-propuestas: PAP-04
@@ -7407,18 +7410,27 @@ components:
           type: integer
           format: int64
         bancoId:
-          type: integer
+          type:
+          - integer
+          - 'null'
           format: int64
+          description: Vacío en el reporte del ERP, que se lee con el pack común (D-01)
         bankPackId:
-          type: integer
+          type:
+          - integer
+          - 'null'
           format: int64
+          description: Vacío si el archivo se rechazó antes de asociarle un pack (D-01)
         tipo:
           type: string
         origen:
           type: string
         descargaRpaId:
-          type: integer
+          type:
+          - integer
+          - 'null'
           format: int64
+          description: Vacío si el archivo no llegó por una descarga del RPA (D-01)
         nombreOriginal:
           type: string
         hashSha256:
@@ -7426,22 +7438,37 @@ components:
         tamanoBytes:
           type: integer
         archivoPadreId:
-          type: integer
+          type:
+          - integer
+          - 'null'
           format: int64
+          description: Solo lo tienen los archivos que salen de un ZIP (D-01)
         estado:
           type: string
         errorDetalle:
-          type: string
+          type:
+          - string
+          - 'null'
+          description: Vacío si el archivo no tiene error (D-01)
         totalRegistros:
-          type: integer
+          type:
+          - integer
+          - 'null'
+          description: Vacío hasta que el archivo se lee con su layout (D-01)
         totalMonto:
-          $ref: '#/components/schemas/Dinero'
+          anyOf:
+          - $ref: '#/components/schemas/Dinero'
+          - type: 'null'
+          description: Vacío hasta que el archivo se lee con su layout (D-01)
         recibidoAt:
           type: string
           format: date-time
         procesadoAt:
-          type: string
+          type:
+          - string
+          - 'null'
           format: date-time
+          description: Vacío hasta que el archivo se procesa (D-01)
         cargadoPor:
           type: string
         corridaIds:

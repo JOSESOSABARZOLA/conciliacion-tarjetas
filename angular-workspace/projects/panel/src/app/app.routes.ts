@@ -21,6 +21,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/carga/carga').then((m) => m.Carga),
   },
   {
+    path: 'ingesta',
+    title: 'Archivos recibidos',
+    canActivate: [conRol(CONSULTAN)],
+    loadComponent: () => import('./features/ingesta/ingesta').then((m) => m.Ingesta),
+  },
+  {
     path: 'corridas',
     title: 'Cortes y corridas',
     canActivate: [conRol(CONSULTAN)],
