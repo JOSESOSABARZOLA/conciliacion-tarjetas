@@ -1,10 +1,13 @@
-# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
+# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
 # Generado a partir de DOC-015 §5.4.3 y SCREEN_API_MAPPING.md §4 (PROMPT 11).
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.4.0-borrador
-  description: '**0.4.0-borrador (AP-192, 30-nov-2026):** cuerpo del acceso de prueba y cierre de sesión, `bancoId` opcional para el reporte de cuentas por cobrar del ERP, consulta de los cortes de un banco y todos los términos de la ecuación en el resultado de la corrida.
+  version: 0.5.0-borrador
+  description: '**0.5.0-borrador (AP-216 y AP-217, 01-dic-2026):** `pctCruce` se define como porcentaje en texto con dos decimales o nulo en el tablero y en el detalle de la corrida; `numeroDiarioAx` admite nulo en el tablero, las transacciones del corte y los sobrantes, y en el corte, que es una lista, va vacía mientras no se registre ninguno.
+
+
+    **0.4.0-borrador (AP-192, 30-nov-2026):** cuerpo del acceso de prueba y cierre de sesión, `bancoId` opcional para el reporte de cuentas por cobrar del ERP, consulta de los cortes de un banco y todos los términos de la ecuación en el resultado de la corrida.
 
 
     **Aprobado por el líder técnico el 28-nov-2026 (AP-052) como transcripción del contrato del diseño, con las propuestas PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. Según DEC-029 (PAP-11,
@@ -324,7 +327,11 @@ paths:
                           type: integer
                           format: int64
                         pctCruce:
-                          description: Estructura no definida en el diseño (DOC-015 §5.4.3)
+                          type:
+                          - string
+                          - 'null'
+                          pattern: '^\d{1,3}\.\d{2}$'
+                          description: Vales conciliados sobre el total de la última corrida completada del corte, en porcentaje con dos decimales y redondeo a la mitad; nulo si el corte aún no tiene una corrida completada o no tiene vales (SCR-002)
                         errores:
                           type: integer
                         debiles:
@@ -332,7 +339,10 @@ paths:
                         sobrantes:
                           type: integer
                         numeroDiarioAx:
-                          type: string
+                          type:
+                          - string
+                          - 'null'
+                          description: Número del documento del ERP de la última exportación del corte; nulo mientras no se registre (SCR-013)
                       required:
                       - bancoId
                       - semaforo
@@ -1467,7 +1477,11 @@ paths:
                   montos:
                     description: Estructura no definida en el diseño (DOC-015 §5.4.3)
                   pctCruce:
-                    description: Estructura no definida en el diseño (DOC-015 §5.4.3)
+                    type:
+                    - string
+                    - 'null'
+                    pattern: '^\d{1,3}\.\d{2}$'
+                    description: Vales conciliados sobre el total de la corrida, en porcentaje con dos decimales y redondeo a la mitad; nulo si la corrida no terminó o no tiene vales (SCR-006)
                   transitoriaProyectada:
                     $ref: '#/components/schemas/Dinero'
                   desglose:
@@ -2089,6 +2103,7 @@ paths:
                     $ref: '#/components/schemas/Dinero'
                   numeroDiarioAx:
                     type: array
+                    description: Números de documento del ERP de las exportaciones del corte; vacía mientras no se registre ninguno (SCR-013)
                     items:
                       type: string
                   liquidaciones:
@@ -2263,7 +2278,10 @@ paths:
                           estado:
                             type: string
                           numeroDiarioAx:
-                            type: string
+                            type:
+                            - string
+                            - 'null'
+                            description: Número del documento del ERP de la exportación que incluyó la transacción; nulo mientras no se registre (SCR-013)
                         required:
                         - liquidacion
                         - voucher
@@ -3681,7 +3699,10 @@ paths:
                           estado:
                             type: string
                           numeroDiarioAx:
-                            type: string
+                            type:
+                            - string
+                            - 'null'
+                            description: Número del documento del ERP en el que se registró el sobrante; nulo mientras no se registre (SCR-010)
                         required:
                         - id
                         - fecha
