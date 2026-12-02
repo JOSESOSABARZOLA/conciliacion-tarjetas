@@ -15,9 +15,9 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
-import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 /**
  * Archivos sintéticos para las pruebas de la ingesta, generados al vuelo y nunca versionados. {@link #excel()} es solo
@@ -79,7 +79,7 @@ public final class ArchivosSinteticos {
      * Un reporte de BC sintético con cambios: cada cambio recibe la hoja, con la cabecera en la fila 0, y la modifica.
      */
     static byte[] reporteBc(Consumer<Sheet> cambio) {
-        try (HSSFWorkbook libro = new HSSFWorkbook(new ByteArrayInputStream(reporteBc()));
+        try (XSSFWorkbook libro = new XSSFWorkbook(new ByteArrayInputStream(reporteBc()));
                 ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
             cambio.accept(libro.getSheetAt(0));
             libro.write(salida);

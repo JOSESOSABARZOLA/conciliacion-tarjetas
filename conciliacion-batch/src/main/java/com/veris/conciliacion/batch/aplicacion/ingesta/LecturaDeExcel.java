@@ -9,6 +9,7 @@ import com.veris.conciliacion.core.pack.LayoutDelPack;
 import com.veris.conciliacion.core.pack.RolLayout;
 import com.veris.conciliacion.core.parsing.HojaLeida;
 import com.veris.conciliacion.core.parsing.LectorXls;
+import com.veris.conciliacion.core.parsing.LectorXlsx;
 import com.veris.conciliacion.core.parsing.LecturaNoValida;
 import com.veris.conciliacion.core.parsing.Normalizer;
 import com.veris.conciliacion.core.parsing.ResultadoNormalizacion;
@@ -18,6 +19,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 
 /**
@@ -28,6 +30,8 @@ import org.springframework.stereotype.Component;
 public class LecturaDeExcel {
 
     private static final String FORMATO_XLS = "xls";
+    private static final String FORMATO_XLSX = "xlsx";
+    private static final Set<String> FORMATOS_EXCEL = Set.of(FORMATO_XLS, FORMATO_XLSX);
 
     private final AlmacenArchivos almacen;
     private final BankPackQueryService packs;
@@ -66,7 +70,7 @@ public class LecturaDeExcel {
                 .filter(LecturaDeExcel::enExcel)
                 .toList();
         if (layouts.size() != 1) {
-            throw new LecturaNoValida("El pack común no tiene un único layout del reporte de BC en Excel 97-2003");
+            throw new LecturaNoValida("El pack común no tiene un único layout del reporte de BC en Excel");
         }
         return leer(
                 ruta,
@@ -83,7 +87,14 @@ public class LecturaDeExcel {
                 .orElseThrow(() -> new LecturaNoValida("El pack común no está habilitado"));
         HojaLeida hoja;
         try (InputStream contenido = almacen.abrir(ruta)) {
-            hoja = LectorXls.leer(contenido, layout.archivo(), limites.filas());
+            hoja = esXlsx(layout)
+                    ? LectorXlsx.leer(
+                            contenido,
+                            layout.archivo(),
+                            limites.filas(),
+                            new LectorXlsx.Limites(
+                                    limites.zip().descomprimido(), limites.zip().relacion()))
+                    : LectorXls.leer(contenido, layout.archivo(), limites.filas());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -110,10 +121,18 @@ public class LecturaDeExcel {
         if (candidatos.size() == 1) {
             return candidatos.getFirst();
         }
-        throw new LecturaNoValida("El pack no tiene un único layout de liquidación en Excel 97-2003 para el archivo");
+        throw new LecturaNoValida("El pack no tiene un único layout de liquidación en Excel para el archivo");
     }
 
     private static boolean enExcel(LayoutDelPack layout) {
-        return layout.archivo().formatoDeLectura().filter(FORMATO_XLS::equals).isPresent();
+        return layout.archivo()
+                .formatoDeLectura()
+                .filter(FORMATOS_EXCEL::contains)
+                .isPresent();
+    }
+
+    /** El formato lo dice el layout; el contenido lo comprueba el lector, que rechaza un libro de otro formato. */
+    private static boolean esXlsx(LayoutDelPack layout) {
+        return layout.archivo().formatoDeLectura().filter(FORMATO_XLSX::equals).isPresent();
     }
 }

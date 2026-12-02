@@ -70,14 +70,7 @@ class LayoutDelPackTest {
             assertThat(layout.patronNombre()).isEmpty();
             assertThat(layout.campos().getFirst())
                     .isEqualTo(new LayoutDelPack.CampoDelLayout(
-                            "numeroLote",
-                            Optional.empty(),
-                            "lote",
-                            "string",
-                            Optional.empty(),
-                            true,
-                            false,
-                            List.of()));
+                            "Num. Lote", Optional.empty(), "lote", "string", Optional.empty(), true, false, List.of()));
             assertThat(layout.campos())
                     .filteredOn(campo -> !campo.origenConocido())
                     .extracting(LayoutDelPack.CampoDelLayout::destino)
@@ -85,10 +78,13 @@ class LayoutDelPackTest {
             assertThat(layout.campos())
                     .filteredOn(campo -> "valor_total".equals(campo.destino()))
                     .singleElement()
-                    .as("se lee con el nombre provisional de AP-188 mientras el origen siga por confirmar")
+                    .as("se lee con la cabecera del reporte de AX mientras el origen siga por confirmar (AP-218)")
                     .extracting(LayoutDelPack.CampoDelLayout::columna)
-                    .isEqualTo(Optional.of("importeLiquidar"));
-            assertThat(layout.archivo().formatoDeLectura()).contains("xls");
+                    .isEqualTo(Optional.of("Importe para liquidar"));
+            assertThat(layout.archivo().formatoDeLectura()).contains("xlsx");
+            assertThat(layout.archivo().hojaIndice())
+                    .as("«Hoja1», provisional (Q-101)")
+                    .contains(0);
             assertThat(layout.derivados())
                     .as("medio_pago sigue POR_CONFIRMAR y no se calcula")
                     .isEmpty();

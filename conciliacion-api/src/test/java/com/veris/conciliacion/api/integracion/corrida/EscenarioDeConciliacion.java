@@ -57,7 +57,7 @@ public final class EscenarioDeConciliacion {
         long zip = recibido("entrega.zip", TipoInsumo.LIQUIDACION, Files.readAllBytes(sinteticos.entrega()));
         assertThat(ingesta.validar(zip)).isEqualTo(EstadoArchivo.VALIDADO);
         long reporte = recibido(
-                "reporte-bc.xls", TipoInsumo.PARTIDAS_ABIERTAS_ERP, Files.readAllBytes(sinteticos.reporteBc()));
+                "reporte-bc.xlsx", TipoInsumo.PARTIDAS_ABIERTAS_ERP, Files.readAllBytes(sinteticos.reporteBc()));
         assertThat(ingesta.validar(reporte)).isEqualTo(EstadoArchivo.VALIDADO);
         assertThat(ingesta.cargarReporteErp(reporte)).isEqualTo(EstadoArchivo.PROCESADO);
         Long corte = jdbc.queryForObject(

@@ -1,17 +1,16 @@
 package com.veris.conciliacion.api.sinteticos;
 
 import com.veris.conciliacion.core.pack.LayoutDelPack.CampoDelLayout;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
-import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 /**
- * Escribe el reporte sintético de cuentas por cobrar abiertas de BC en Excel 97-2003 (AP-188, decisión 2). Las columnas
+ * Escribe el reporte sintético de cuentas por cobrar abiertas de BC en Excel 2007+, como el de AX (AP-201, AP-218). Las columnas
  * salen del layout del pack común, en su orden: las que el layout deja {@code POR_CONFIRMAR}, con su
  * {@code origen_provisional} (AP-190), que es la única fuente de esos nombres. Un campo sin nombre provisional no se
  * escribe. El formato real de BC sigue por confirmar (P-OCT-04): pendiente de validar con real.
@@ -35,8 +34,7 @@ final class ReporteBcSintetico {
                 cabecera.add(nombre);
             });
         }
-        try (HSSFWorkbook libro = LibroSintetico.nuevo();
-                ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
+        try (XSSFWorkbook libro = LibroSintetico.nuevoXlsx()) {
             Sheet hoja = libro.createSheet(HOJA);
             Row titulos = hoja.createRow(0);
             for (int i = 0; i < cabecera.size(); i++) {
@@ -54,8 +52,7 @@ final class ReporteBcSintetico {
                     }
                 }
             }
-            libro.write(salida);
-            return salida.toByteArray();
+            return LibroSintetico.bytes(libro);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

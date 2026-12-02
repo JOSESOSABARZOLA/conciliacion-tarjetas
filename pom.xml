@@ -88,6 +88,14 @@
         <artifactId>poi</artifactId>
         <version>${poi.version}</version>
       </dependency>
+      <!-- Excel 2007+ (XSSF): el reporte de cuentas por cobrar de AX llega en .xlsx (AP-201, AP-218). Mismo proyecto y
+           licencia que poi; se lee con las protecciones de DEC-014 (sin entidades externas ni fórmulas, con tamaño y
+           relación de compresión acotados) -->
+      <dependency>
+        <groupId>org.apache.poi</groupId>
+        <artifactId>poi-ooxml</artifactId>
+        <version>${poi.version}</version>
+      </dependency>
     </dependencies>
   </dependencyManagement>
 

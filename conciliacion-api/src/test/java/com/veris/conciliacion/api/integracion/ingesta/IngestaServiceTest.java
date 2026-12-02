@@ -21,6 +21,7 @@ import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.comun.TransicionInvalida;
 import com.veris.conciliacion.core.puertos.AlmacenArchivos;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -34,6 +35,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
 import org.junit.jupiter.api.AfterEach;
@@ -200,7 +203,7 @@ class IngestaServiceTest {
 
         assertThat(ingesta.validar(id)).isEqualTo(EstadoArchivo.RECHAZADO);
 
-        assertThat(fila(id).get("error_detalle").toString()).contains("no es un Excel 97-2003");
+        assertThat(fila(id).get("error_detalle").toString()).contains("no es un Excel ni un ZIP");
         assertThat(fila(id).get("bank_pack_id")).isNull();
         assertThat(auditorias("ARCHIVO_RECHAZADO", id)).isOne();
     }
@@ -432,6 +435,25 @@ class IngestaServiceTest {
     }
 
     @Test
+    @DisplayName(
+            "CP-SEC053-6 Un ZIP que no es un libro de Excel, subido como reporte del ERP, se rechaza sin expandirlo")
+    void zipComoReporte() throws IOException {
+        ByteArrayOutputStream zip = new ByteArrayOutputStream();
+        try (ZipOutputStream salida = new ZipOutputStream(zip)) {
+            salida.putNextEntry(new ZipEntry("reporte.csv"));
+            salida.write("lote;voucher\n".getBytes(StandardCharsets.UTF_8));
+            salida.closeEntry();
+        }
+        long id = recibido(reporteBc(zip.toByteArray()));
+
+        assertThat(ingesta.validar(id)).isEqualTo(EstadoArchivo.RECHAZADO);
+        assertThat(fila(id).get("error_detalle").toString()).contains("No es un Excel 2007 o posterior");
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM archivos_ingestados WHERE archivo_padre_id = ?", Integer.class, id))
+                .isZero();
+    }
+
+    @Test
     @DisplayName("CP-016-03-2 En la entrega descuadrada se rechazan los Excel con un bloque descuadrado, con el motivo")
     void entregaDescuadrada(@TempDir Path salida) throws IOException {
         GeneradorDeSinteticos.Resultado sinteticos = GeneradorDeSinteticos.generar(
@@ -487,7 +509,7 @@ class IngestaServiceTest {
     }
 
     private EntradaArchivo reporteBc(byte[] contenido) {
-        return manual("reporte-bc-sintetico.xls", contenido, TipoInsumo.PARTIDAS_ABIERTAS_ERP);
+        return manual("reporte-bc-sintetico.xlsx", contenido, TipoInsumo.PARTIDAS_ABIERTAS_ERP);
     }
 
     /** Un analista sintético, con un correo de un dominio reservado que no existe. */
@@ -641,13 +663,13 @@ class IngestaServiceTest {
         void partidasObservadas() {
             long id = validado(ArchivosSinteticos.reporteBc(hoja -> {
                 hoja.getRow(1)
-                        .getCell(ArchivosSinteticos.columna(hoja, "numeroLote"))
+                        .getCell(ArchivosSinteticos.columna(hoja, "Num. Lote"))
                         .setBlank();
                 hoja.getRow(2)
-                        .getCell(ArchivosSinteticos.columna(hoja, "perfilAsientoContable"))
+                        .getCell(ArchivosSinteticos.columna(hoja, "Perfil de asiento contable"))
                         .setBlank();
                 hoja.getRow(3)
-                        .getCell(ArchivosSinteticos.columna(hoja, "marca"))
+                        .getCell(ArchivosSinteticos.columna(hoja, "Marca Tarjeta"))
                         .setCellValue("MARCA-INVENTADA");
             }));
 
@@ -741,18 +763,18 @@ class IngestaServiceTest {
         @DisplayName("CA-015-03 Un reporte con otra cabecera se rechaza al validar, con su motivo")
         void otraCabecera() {
             long id = recibido(reporteBc(ArchivosSinteticos.reporteBc(hoja -> hoja.getRow(0)
-                    .getCell(ArchivosSinteticos.columna(hoja, "importeLiquidar"))
+                    .getCell(ArchivosSinteticos.columna(hoja, "Importe para liquidar"))
                     .setCellValue("importe"))));
 
             assertThat(ingesta.validar(id)).isEqualTo(EstadoArchivo.RECHAZADO);
-            assertThat((String) fila(id).get("error_detalle")).contains("importeLiquidar");
+            assertThat((String) fila(id).get("error_detalle")).contains("Importe para liquidar");
         }
 
         @Test
         @DisplayName("AP-190 Un reporte sin ninguna partida que cargar se rechaza: no retira la carga vigente")
         void sinPartidas() {
             long id = recibido(reporteBc(ArchivosSinteticos.reporteBc(hoja -> {
-                int perfil = ArchivosSinteticos.columna(hoja, "perfilAsientoContable");
+                int perfil = ArchivosSinteticos.columna(hoja, "Perfil de asiento contable");
                 for (int fila = 1; fila <= hoja.getLastRowNum(); fila++) {
                     hoja.getRow(fila).getCell(perfil).setCellValue("clientes generales");
                 }

@@ -5,9 +5,13 @@
 # Campos obligatorios según el acta (VERIS: acta §2 y §4; RF-014). Identidad de cada partida: DEC-006 §3 (Q-68).
 #
 # Valores provisionales (AP-188, decisión 2): solo en borrador y para leer el reporte sintético. Junto a cada
-# POR_CONFIRMAR, origen_provisional da el nombre con que se lee la columna: los de DOC-056 §3.1 (importeLiquidar,
-# textoTransaccion2, formaPago) y otros inventados, marcados como tales. formato_provisional da el formato. V6 avisa de
-# cada uno y no deja pasar el pack a producción con ellos.
+# POR_CONFIRMAR, origen_provisional da el nombre con que se lee la columna. formato_provisional da el formato. V6 avisa
+# de cada uno y no deja pasar el pack a producción con ellos.
+#
+# Cabeceras reales (AP-218): los nombres de columna son los del reporte de AX de Diners, analizado solo en su
+# estructura (AP-201; evidencias/2026-11-30_estructura-cxc-ax.md). Lo que estaba POR_CONFIRMAR sigue así, con la
+# cabecera real como provisional: el origen en producción es Business Central y no consta que conserve las columnas
+# (Q-101). La última fila del reporte real es de totales, con fórmulas: el lector la rechaza (SEC-052), por confirmar.
 layout:
   id: erp-cxc-abiertas
   descripcion: "Cuentas por cobrar abiertas de tarjetas, desde Business Central, con el layout heredado de AX"
@@ -17,31 +21,32 @@ fuente:
   canal: POR_CONFIRMAR
 archivo:
   formato: POR_CONFIRMAR
-  formato_provisional: xls                      # el del reporte sintético (AP-188, decisión 2)
+  formato_provisional: xlsx                     # el del reporte de AX (AP-201, AP-218); el de BC, por confirmar
   encoding: POR_CONFIRMAR
+  hoja: 0                                       # «Hoja1», provisional: la hoja oficial está por confirmar (Q-101)
   tiene_cabecera: true
 campos:
-  - { origen: numeroLote,            destino: lote,                  tipo: string,  obligatorio: true }
-  - { origen: numeroVoucher,         destino: voucher,               tipo: string,  obligatorio: true }
+  - { origen: "Num. Lote",           destino: lote,                  tipo: string,  obligatorio: true }
+  - { origen: "Num. Voucher",        destino: voucher,               tipo: string,  obligatorio: true }
   - { origen: asiento,               destino: asiento,               tipo: string,  obligatorio: true }
-  - { origen: perfilAsientoContable, destino: perfil,                tipo: string,  obligatorio: true }
+  - { origen: "Perfil de asiento contable", destino: perfil,                tipo: string,  obligatorio: true }
   - { origen: POR_CONFIRMAR,         destino: moneda,                tipo: string,  obligatorio: true,
-      origen_provisional: moneda }                                 # inventado
+      origen_provisional: "Moneda" }                               # columna S: un solo valor en el reporte de AX
   # Importe: el export trae importe e importe a liquidar; cuál se usa está por decidir (P-OCT-13)
   - { origen: POR_CONFIRMAR,         destino: valor_total,           tipo: decimal, obligatorio: true,
-      origen_provisional: importeLiquidar }                        # DOC-056 §3.1
-  - { origen: fechaVencimiento,      destino: fecha_registro,        tipo: fecha,   obligatorio: true, formato_origen: "AAAA-MM-DD" }
-  - { origen: departamento,          destino: departamento,          tipo: string,  obligatorio: true }
+      origen_provisional: "Importe para liquidar" }                # o «Moneda del importe»: cuál es el saldo, Q-101
+  - { origen: "Fecha de vencimiento", destino: fecha_registro,        tipo: fecha,   obligatorio: true, formato_origen: "AAAA-MM-DD" }
+  - { origen: "Departamento",        destino: departamento,          tipo: string,  obligatorio: true }
   - { origen: POR_CONFIRMAR,         destino: texto_transaccion,     tipo: string,  obligatorio: true,
-      origen_provisional: textoTransaccion2 }                      # DOC-056 §3.1
+      origen_provisional: "Texto de la transacción2" }             # igual a «Texto de la transacción» (AP-201)
   - { origen: POR_CONFIRMAR,         destino: autorizacion,          tipo: string,  obligatorio: true,
-      origen_provisional: numeroAutorizacion }                     # inventado
+      origen_provisional: "Num. Autorización" }                    # columna V; se repite en AA
   - { origen: POR_CONFIRMAR,         destino: marca,                 tipo: enum,    obligatorio: true,
-      origen_provisional: marca }                                  # inventado
-  - { origen: cuenta,                destino: cuenta_liquidador_ruc, tipo: string,  obligatorio: true }
-  - { origen: POR_CONFIRMAR,         destino: forma_pago,            tipo: string,  origen_provisional: formaPago }  # DOC-056 §3.1
-  - { origen: POR_CONFIRMAR,         destino: caja_origen,           tipo: string,  origen_provisional: aprobado }   # inventado
-  - { origen: POR_CONFIRMAR,         destino: documento,             tipo: string,  origen_provisional: documento }  # inventado
+      origen_provisional: "Marca Tarjeta" }
+  - { origen: "Cuenta",              destino: cuenta_liquidador_ruc, tipo: string,  obligatorio: true }
+  - { origen: POR_CONFIRMAR,         destino: forma_pago,            tipo: string,  origen_provisional: "Forma de pago" }
+  - { origen: POR_CONFIRMAR,         destino: caja_origen,           tipo: string,  origen_provisional: "Aprobado por" }  # que sea la caja de origen está por confirmar
+  - { origen: POR_CONFIRMAR,         destino: documento,             tipo: string,  origen_provisional: "Documento" }  # posible dato personal (Q-75)
 filtros_exclusion:
   # El perfil "clientes generales" no es una marca de tarjeta (RB-12, confirmada). La lista es el parámetro
   # perfiles_excluidos: su valor por omisión está en common.yaml hasta que sea editable (D-9; HU-054; AP-190)

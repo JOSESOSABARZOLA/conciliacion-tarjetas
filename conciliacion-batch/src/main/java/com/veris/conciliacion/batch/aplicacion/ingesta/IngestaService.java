@@ -192,10 +192,10 @@ public class IngestaService {
         }
         return switch (formatoDe(archivo.getRutaAlmacen())) {
             case EXCEL_97 -> validarExcel(archivo, pack.get());
-            case ZIP -> expandir(archivo, pack.get());
+            // Un .xlsx es un ZIP: el reporte del ERP se lee como libro y el lector rechaza un ZIP que no lo sea
+            case ZIP -> esReporteErp(archivo) ? validarExcel(archivo, pack.get()) : expandir(archivo, pack.get());
             case OTRO ->
-                rechazar(
-                        archivo, "El contenido no es un Excel 97-2003 ni un ZIP, diga lo que diga su nombre (SEC-053)");
+                rechazar(archivo, "El contenido no es un Excel ni un ZIP, diga lo que diga su nombre (SEC-053)");
         };
     }
 
@@ -571,6 +571,10 @@ public class IngestaService {
             return packs.comun();
         }
         return catalogos.codigoDeBanco(archivo.getBancoId()).flatMap(packs::packDe);
+    }
+
+    private static boolean esReporteErp(ArchivoIngestado archivo) {
+        return TipoInsumo.valueOf(archivo.getTipo()) == TipoInsumo.PARTIDAS_ABIERTAS_ERP;
     }
 
     private FormatoArchivo formatoDe(String ruta) {

@@ -406,7 +406,7 @@ class NormalizerTest {
             assertThat(partida.fecha("fecha_registro")).contains(LocalDate.of(2026, 11, 24));
             assertThat(partida.texto("marca")).contains("DINERS");
             assertThat(partida.texto("caja_origen")).contains("CAJA-SINT-01");
-            assertThat(partida.raw()).containsKeys("importeLiquidar", "numeroLote");
+            assertThat(partida.raw()).containsKeys("Importe para liquidar", "Num. Lote");
         }
 
         @Test
@@ -474,12 +474,12 @@ class NormalizerTest {
         @DisplayName("CA-015-03 Un reporte con otra cabecera no se lee")
         void otraCabecera() {
             List<Object> cabecera = ExcelDePrueba.cabecera(reporte);
-            cabecera.set(cabecera.indexOf("importeLiquidar"), "importe");
+            cabecera.set(cabecera.indexOf("Importe para liquidar"), "importe");
             List<List<Object>> filas = List.of(cabecera, partida(Map.of()));
 
             assertThatThrownBy(() -> normalizarReporte(filas, parametrosDelPack()))
                     .isInstanceOf(LecturaNoValida.class)
-                    .hasMessageContaining("importeLiquidar");
+                    .hasMessageContaining("Importe para liquidar");
         }
 
         private ResultadoNormalizacion leer(List<List<Object>> partidas, Map<String, Valor> parametros) {

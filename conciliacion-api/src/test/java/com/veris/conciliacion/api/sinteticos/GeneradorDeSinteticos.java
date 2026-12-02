@@ -36,7 +36,7 @@ import org.slf4j.LoggerFactory;
  *   <li>{@code variantes/diners/entrega-sintetica-descuadrada-<corte>.zip}: otra semana con el total de un bloque
  *       descuadrado en un centavo, que se rechaza con el cuadre por bloque (AP-188, añadido b). Está fuera de la
  *       carpeta de recepción: se copia a mano cuando se quiere probar.
- *   <li>{@code reporte-bc/reporte-bc-sintetico-<corte>.xls}: las partidas abiertas de BC de esa semana.
+ *   <li>{@code reporte-bc/reporte-bc-sintetico-<corte>.xlsx}: las partidas abiertas de BC de esa semana.
  *   <li>{@code casos-<corte>.md}: cada vale y cada partida con su caso y su resultado esperado.
  * </ul>
  *
@@ -97,7 +97,7 @@ public final class GeneradorDeSinteticos {
                         .resolve("entrega-sintetica-descuadrada-" + fecha + ".zip"),
                 zip(layouts, otraSemana, new ExcelDinersSintetico.Variante(false, true), corte));
         Path reporte = escribir(
-                salida.resolve("reporte-bc").resolve("reporte-bc-sintetico-" + fecha + ".xls"),
+                salida.resolve("reporte-bc").resolve("reporte-bc-sintetico-" + fecha + ".xlsx"),
                 ReporteBcSintetico.escribir(layouts.reporteBc().campos(), escenario.partidas()));
         Path casos = escribir(
                 salida.resolve("casos-" + fecha + ".md"),

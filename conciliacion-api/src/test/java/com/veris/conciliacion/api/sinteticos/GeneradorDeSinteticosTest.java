@@ -24,6 +24,7 @@ import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.util.NumberToTextConverter;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -158,29 +159,29 @@ class GeneradorDeSinteticosTest {
 
     @Test
     @DisplayName(
-            "TSK-040 El reporte de BC usa las columnas del layout común, con los nombres provisionales del layout (AP-190)")
+            "TSK-040 El reporte de BC usa las columnas del layout común, con las cabeceras del reporte de AX (AP-218)")
     void reporteDeBc() throws IOException {
         try (InputStream contenido = Files.newInputStream(resultado.reporteBc());
-                HSSFWorkbook libro = new HSSFWorkbook(contenido)) {
+                XSSFWorkbook libro = new XSSFWorkbook(contenido)) {
             Sheet hoja = libro.getSheetAt(0);
 
             assertThat(textos(hoja.getRow(0)))
                     .containsExactly(
-                            "numeroLote",
-                            "numeroVoucher",
+                            "Num. Lote",
+                            "Num. Voucher",
                             "asiento",
-                            "perfilAsientoContable",
-                            "moneda",
-                            "importeLiquidar",
-                            "fechaVencimiento",
-                            "departamento",
-                            "textoTransaccion2",
-                            "numeroAutorizacion",
-                            "marca",
-                            "cuenta",
-                            "formaPago",
-                            "aprobado",
-                            "documento");
+                            "Perfil de asiento contable",
+                            "Moneda",
+                            "Importe para liquidar",
+                            "Fecha de vencimiento",
+                            "Departamento",
+                            "Texto de la transacción2",
+                            "Num. Autorización",
+                            "Marca Tarjeta",
+                            "Cuenta",
+                            "Forma de pago",
+                            "Aprobado por",
+                            "Documento");
             EscenarioDiners escenario = EscenarioDiners.crear(CORTE, SEMILLA);
             assertThat(hoja.getLastRowNum()).isEqualTo(escenario.partidas().size());
             assertThat(filas(hoja).stream().skip(1).map(fila -> fila.getCell(3).getStringCellValue()))

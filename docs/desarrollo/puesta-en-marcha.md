@@ -75,6 +75,7 @@ La ingesta guarda la copia del archivo en el almacén antes de nada, lo registra
 - **Un archivo idéntico a otro ya recibido no se registra otra vez**: queda auditado como `ARCHIVO_DUPLICADO` y se informa cuál es el original.
 - **Uno más grande que `CONCILIACION_ENTRADA_TAMANO` no se guarda**, y queda auditado como `ARCHIVO_DEMASIADO_GRANDE`.
 - **El tipo se comprueba por el contenido:** un Excel 97-2003 o un ZIP. Lo demás se rechaza, diga lo que diga su nombre.
+- **El reporte de cuentas por cobrar del ERP en `.xlsx`** es un ZIP por dentro: se lee como libro de Excel 2007+ con su layout, sin expandirlo, con la relación de compresión y el tamaño descomprimido acotados por `CONCILIACION_ENTRADA_ZIP_*` (DEC-014, AP-218). Un ZIP que no sea un libro se rechaza.
 - **Un ZIP de liquidación se expande:**
   - cada Excel que cumple el patrón de nombre del layout del pack queda como archivo hijo, con su propia huella;
   - las copias en `.txt` se anotan en `metadatos` sin leerlas.
@@ -141,7 +142,7 @@ scripts/datos/generar-sinteticos.sh --help                                      
 
 - **La entrega**, en `recepcion/diners/`: un ZIP con los tres Excel, como llegan por el SFTP, sin las copias en TXT. Con `CONCILIACION_RECEPCION_CARPETA=./sinteticos-local/recepcion`, la recepción automática la recoge.
 - **La variante descuadrada**, en `variantes/diners/`: otra semana con un bloque descuadrado en un centavo. Para probarla, se copia a mano a la carpeta de recepción.
-- **El reporte de BC**, en `reporte-bc/`. Usa las columnas del layout común y, donde el layout dice `POR_CONFIRMAR`, su `origen_provisional`, con los nombres de AP-188.
+- **El reporte de BC**, en `reporte-bc/`, en `.xlsx` como el de AX. Usa las columnas del layout común y, donde el layout dice `POR_CONFIRMAR`, su `origen_provisional`, con las cabeceras del reporte de AX (AP-218).
 - **El manifiesto `casos-<corte>.md`:** cada vale y cada partida, con su caso y su resultado esperado. Los resultados esperados son provisionales hasta la corrida.
 - **Con los mismos argumentos salen los mismos bytes**, y lo que ya está igual no se reescribe. Volver a dejar la misma entrega en la carpeta sirve para probar los repetidos.
 - **Todo es inventado:** el nombre del titular va vacío, las tarjetas usan el BIN 999999 y la comisión del 4,50 % no es la de ningún contrato. Lo probado con estos datos queda `pendiente-validar-con-real`.
