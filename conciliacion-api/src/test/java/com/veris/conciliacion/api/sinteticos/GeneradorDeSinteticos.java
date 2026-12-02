@@ -47,7 +47,7 @@ import org.slf4j.LoggerFactory;
 public final class GeneradorDeSinteticos {
 
     /** Lo escrito por el generador. */
-    public record Resultado(Path entrega, Path variante, Path reporteBc, Path casos) {}
+    public record Resultado(Path entrega, Path variante, Path reporteBc, Path estadoDeCuenta, Path casos) {}
 
     private static final Logger LOG = LoggerFactory.getLogger(GeneradorDeSinteticos.class);
     private static final ZoneId ZONA_NEGOCIO = ZoneId.of("America/Guayaquil");
@@ -74,12 +74,13 @@ public final class GeneradorDeSinteticos {
         long semilla = Long.parseLong(opciones.getOrDefault("--semilla", Long.toString(SEMILLA_POR_OMISION)));
         Resultado resultado = generar(Path.of(opciones.getOrDefault("--config", "config")), salida, corte, semilla);
         LOG.info(
-                "Sintéticos de Diners del corte {} (semilla {}): {}, {}, {} y {}",
+                "Sintéticos de Diners del corte {} (semilla {}): {}, {}, {}, {} y {}",
                 corte,
                 semilla,
                 resultado.entrega(),
                 resultado.variante(),
                 resultado.reporteBc(),
+                resultado.estadoDeCuenta(),
                 resultado.casos());
     }
 
@@ -100,10 +101,15 @@ public final class GeneradorDeSinteticos {
         Path reporte = escribir(
                 salida.resolve("reporte-bc").resolve("reporte-bc-sintetico-" + fecha + ".xlsx"),
                 ReporteBcSintetico.escribir(layouts.reporteBc().campos(), escenario.partidas()));
+        // El estado de cuenta del banco receptor de la semana, con el layout provisional del pack común (AP-226,
+        // AP-233)
+        Path estadoDeCuenta = escribir(
+                salida.resolve("estado-cuenta").resolve("estado-cuenta-sintetico-" + fecha + ".xlsx"),
+                EstadoCuentaSintetico.escribir(escenario));
         Path casos = escribir(
                 salida.resolve("casos-" + fecha + ".md"),
                 ManifiestoDeCasos.escribir(escenario, semilla).getBytes(StandardCharsets.UTF_8));
-        return new Resultado(entrega, variante, reporte, casos);
+        return new Resultado(entrega, variante, reporte, estadoDeCuenta, casos);
     }
 
     /** Los tres Excel en un ZIP, con la fecha de llegada fija para que el ZIP no cambie entre ejecuciones. */

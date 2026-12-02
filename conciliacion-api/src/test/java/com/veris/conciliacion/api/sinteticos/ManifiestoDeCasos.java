@@ -63,6 +63,25 @@ final class ManifiestoDeCasos {
                                 p.caso().name(),
                                 p.caso().esperado()))
                         .append(" |\n"));
+        texto.append("\n## Estado de cuenta del banco receptor\n\n")
+                .append(
+                        "`estado-cuenta/estado-cuenta-sintetico-<corte>.xlsx`, con el layout provisional del pack común")
+                .append(" (AP-226, Q-98). Se carga como estado de cuenta, eligiendo el banco receptor Banco Pichincha")
+                .append(
+                        " (cuenta sintética del perfil `local`), y se cruza desde el corte. Las acreditaciones llegan dos")
+                .append(" días después del corte. Trae además un débito, que se carga y no se cruza, y un crédito sin")
+                .append(" liquidación, que aparece aparte.\n\n")
+                .append("| Liquidación | Valor a pagar | En el estado de cuenta | Resultado esperado al cruzar |\n")
+                .append("|---|---|---|---|\n");
+        EstadoCuentaSintetico.casos(escenario)
+                .forEach(caso -> texto.append("| ")
+                        .append(String.join(
+                                " | ",
+                                caso.liquidacion(),
+                                caso.valorAPagar().toPlainString(),
+                                caso.enElEstadoDeCuenta(),
+                                caso.esperado()))
+                        .append(" |\n"));
         texto.append("\n## Qué cubre cada caso\n\n| Caso | Qué es |\n|---|---|\n");
         for (CasoSintetico caso : CasoSintetico.values()) {
             texto.append("| ")

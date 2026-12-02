@@ -33,6 +33,32 @@ final class EstadoCuentaSintetico {
 
     private EstadoCuentaSintetico() {}
 
+    /** Qué trae el estado de cuenta para una liquidación y qué se espera al cruzarlo, para el manifiesto (AP-233). */
+    record CasoDelEstadoDeCuenta(
+            String liquidacion, BigDecimal valorAPagar, String enElEstadoDeCuenta, String esperado) {}
+
+    /** Los casos de cada liquidación, en el mismo orden con que {@link #escribir} arma las filas. */
+    static List<CasoDelEstadoDeCuenta> casos(EscenarioDiners escenario) {
+        List<CasoDelEstadoDeCuenta> casos = new ArrayList<>();
+        int orden = 0;
+        for (Map.Entry<String, BigDecimal> liquidacion :
+                porLiquidacion(escenario).entrySet()) {
+            String[] caso = switch (orden) {
+                case 0 -> new String[] {"Una acreditación por el valor a pagar", "Propuesta: se confirma o se rechaza"};
+                case 1 -> new String[] {"Una acreditación con un centavo de más", "Con diferencia"};
+                case 2 -> new String[] {"Dos acreditaciones con sus mismos 5 dígitos", "Colisión"};
+                default ->
+                    new String[] {
+                        "Ninguna",
+                        "Sin acreditación, o pendiente legítimo si el corte cae el último día del mes (DIN-18)"
+                    };
+            };
+            casos.add(new CasoDelEstadoDeCuenta(liquidacion.getKey(), liquidacion.getValue(), caso[0], caso[1]));
+            orden++;
+        }
+        return casos;
+    }
+
     /** Lo que se debía pagar por cada liquidación del escenario: el valor a pagar de sus vales sin rechazados. */
     static Map<String, BigDecimal> porLiquidacion(EscenarioDiners escenario) {
         Map<String, BigDecimal> valores = new LinkedHashMap<>();

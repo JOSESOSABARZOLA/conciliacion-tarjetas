@@ -11,6 +11,7 @@ Escribe en CARPETA (por omisión ./sinteticos-local):
   recepcion/diners/entrega-sintetica-<corte>.zip              la entrega de la semana, como llega por el SFTP
   variantes/diners/entrega-sintetica-descuadrada-<corte>.zip  otra semana, con un bloque descuadrado en un centavo
   reporte-bc/reporte-bc-sintetico-<corte>.xlsx                las partidas abiertas de BC de la semana
+  estado-cuenta/estado-cuenta-sintetico-<corte>.xlsx          el estado de cuenta del banco receptor de la semana
   casos-<corte>.md                                            cada caso y su resultado esperado
 
   --corte    un martes (DIN-01); por omisión, el último martes en Ecuador

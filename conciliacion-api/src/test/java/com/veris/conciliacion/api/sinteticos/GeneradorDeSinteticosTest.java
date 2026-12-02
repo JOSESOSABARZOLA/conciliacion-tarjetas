@@ -230,6 +230,7 @@ class GeneradorDeSinteticosTest {
         assertThat(Files.readAllBytes(otro.entrega())).isEqualTo(Files.readAllBytes(resultado.entrega()));
         assertThat(Files.readAllBytes(otro.variante())).isEqualTo(Files.readAllBytes(resultado.variante()));
         assertThat(Files.readAllBytes(otro.reporteBc())).isEqualTo(Files.readAllBytes(resultado.reporteBc()));
+        assertThat(Files.readAllBytes(otro.estadoDeCuenta())).isEqualTo(Files.readAllBytes(resultado.estadoDeCuenta()));
         assertThat(Files.readAllBytes(otro.casos())).isEqualTo(Files.readAllBytes(resultado.casos()));
         assertThat(Files.getLastModifiedTime(resultado.entrega())).isEqualTo(antes);
     }
@@ -326,6 +327,23 @@ class GeneradorDeSinteticosTest {
 
     private BigDecimal importe(Row fila, String columna) {
         return new BigDecimal(numero(fila, columna));
+    }
+
+    @Test
+    @DisplayName("TSK-040 El estado de cuenta de la semana sale con las siete columnas del layout y el manifiesto dice"
+            + " qué se espera de cada liquidación al cruzarlo (AP-233)")
+    void estadoDeCuenta() throws IOException {
+        try (InputStream contenido = Files.newInputStream(resultado.estadoDeCuenta());
+                XSSFWorkbook libro = new XSSFWorkbook(contenido)) {
+            Row cabecera = libro.getSheetAt(0).getRow(0);
+            List<String> nombres = new ArrayList<>();
+            cabecera.forEach(celda -> nombres.add(celda.getStringCellValue()));
+            assertThat(nombres).containsExactly("Fecha", "Codigo", "Concepto", "Tipo", "Documento", "Oficina", "Monto");
+        }
+        assertThat(Files.readString(resultado.casos()))
+                .contains("## Estado de cuenta del banco receptor")
+                .contains("Colisión")
+                .contains("Con diferencia");
     }
 
     private String textoDe(Row fila, String columna) {

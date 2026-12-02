@@ -143,7 +143,8 @@ scripts/datos/generar-sinteticos.sh --help                                      
 - **La entrega**, en `recepcion/diners/`: un ZIP con los tres Excel, como llegan por el SFTP, sin las copias en TXT. Con `CONCILIACION_RECEPCION_CARPETA=./sinteticos-local/recepcion`, la recepción automática la recoge.
 - **La variante descuadrada**, en `variantes/diners/`: otra semana con un bloque descuadrado en un centavo. Para probarla, se copia a mano a la carpeta de recepción.
 - **El reporte de BC**, en `reporte-bc/`, en `.xlsx` como el de AX. Usa las columnas del layout común y, donde el layout dice `POR_CONFIRMAR`, su `origen_provisional`, con las cabeceras del reporte de AX (AP-218).
-- **El manifiesto `casos-<corte>.md`:** cada vale y cada partida, con su caso y su resultado esperado. Los resultados esperados son provisionales hasta la corrida.
+- **El estado de cuenta**, en `estado-cuenta/`, en `.xlsx`, con las siete columnas del layout provisional del pack común (Fecha, Codigo, Concepto, Tipo, Documento, Oficina y Monto; AP-226, AP-233). Se carga como estado de cuenta, eligiendo el banco receptor (la cuenta sintética del perfil `local`), y se cruza desde el corte.
+- **El manifiesto `casos-<corte>.md`:** cada vale y cada partida, con su caso y su resultado esperado, y qué se espera de cada liquidación al cruzar el estado de cuenta. Los resultados esperados son provisionales hasta la corrida.
 - **Con los mismos argumentos salen los mismos bytes**, y lo que ya está igual no se reescribe. Volver a dejar la misma entrega en la carpeta sirve para probar los repetidos.
 - **Todo es inventado:** el nombre del titular va vacío, las tarjetas usan el BIN 999999 y la comisión del 4,50 % no es la de ningún contrato. Lo probado con estos datos queda `pendiente-validar-con-real`.
 
