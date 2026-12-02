@@ -127,9 +127,9 @@ public class EstadoDeCuentaQueryService {
                 .filter(credito -> credito.liquidacion5d() != null)
                 .collect(Collectors.groupingBy(MovimientoBancario::liquidacion5d));
 
-        List<LineaDeLiquidacion> lineas = new ArrayList<>();
+        List<LineaDeLiquidacion> cadaUna = new ArrayList<>();
         for (LiquidacionParaBanco liquidacion : delCorte) {
-            lineas.add(linea(
+            cadaUna.add(linea(
                     liquidacion,
                     esperado.getOrDefault(liquidacion.id(), Money.CERO),
                     crucesPorLiquidacion.getOrDefault(liquidacion.id(), List.of()),
@@ -137,6 +137,7 @@ public class EstadoDeCuentaQueryService {
                     tomados,
                     porId));
         }
+        List<LineaDeLiquidacion> lineas = conCreditosCompartidosEnColision(cadaUna);
         Set<String> cincoDigitosDelCorte = delCorte.stream()
                 .map(LiquidacionParaBanco::numeroLiquidacion5d)
                 .filter(Objects::nonNull)
@@ -210,6 +211,41 @@ public class EstadoDeCuentaQueryService {
                 resultado,
                 rechazado.map(CruceFila::id),
                 Optional.ofNullable(liquidacion.fechaPagoReal()));
+    }
+
+    /**
+     * Un crédito que es el único candidato de más de una liquidación, con sus 5 dígitos y el mismo monto, no se asigna a
+     * ninguna: todas quedan en colisión, igual que una liquidación con varios créditos (CA-041-03). Si no, el primer cruce
+     * propuesto tomaría el crédito y el segundo chocaría con el de la base, que no deja usarlo dos veces (RC-01, AP-245).
+     */
+    static List<LineaDeLiquidacion> conCreditosCompartidosEnColision(List<LineaDeLiquidacion> lineas) {
+        Map<Long, Long> liquidacionesPorCredito = lineas.stream()
+                .filter(linea -> linea.resultado() == Resultado.POR_CRUZAR)
+                .collect(Collectors.groupingBy(EstadoDeCuentaQueryService::creditoDe, Collectors.counting()));
+        return lineas.stream()
+                .map(linea ->
+                        linea.resultado() == Resultado.POR_CRUZAR && liquidacionesPorCredito.get(creditoDe(linea)) > 1
+                                ? enColision(linea)
+                                : linea)
+                .toList();
+    }
+
+    private static long creditoDe(LineaDeLiquidacion linea) {
+        return linea.acreditacion().orElseThrow().id();
+    }
+
+    private static LineaDeLiquidacion enColision(LineaDeLiquidacion linea) {
+        return new LineaDeLiquidacion(
+                linea.liquidacionId(),
+                linea.bancoId(),
+                linea.numeroLiquidacion(),
+                linea.fechaCorte(),
+                linea.valorEsperado(),
+                Optional.empty(),
+                Optional.empty(),
+                Resultado.COLISION,
+                Optional.empty(),
+                linea.fechaPagoReal());
     }
 
     private static LineaDeLiquidacion sinCruce(LiquidacionParaBanco liquidacion, Money esperado, Resultado resultado) {
