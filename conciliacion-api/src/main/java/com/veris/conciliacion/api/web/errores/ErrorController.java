@@ -1,31 +1,65 @@
 package com.veris.conciliacion.api.web.errores;
 
 import com.veris.conciliacion.api.web.comun.ErrorDeLaApi;
+import com.veris.conciliacion.api.web.comun.UsuarioAutenticado;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService.Reproceso;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionQueryService;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionQueryService.ErrorDeLaBandeja;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionQueryService.PaginaDeErrores;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionQueryService.ResumenDeErrores;
+import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionService;
+import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionService.Accion;
+import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionService.ResultadoDeAccion;
+import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
 import com.veris.conciliacion.core.canonical.Money;
+import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** La bandeja de errores de un corte (OPA-020, OPA-021; HU-036). */
+/**
+ * La bandeja de errores de un corte (SCR-008; HU-036 a HU-038): resumen y bandeja (OPA-025, OPA-026), acciones
+ * (OPA-027), asignar la investigación (OPA-028) y reprocesar solo lo pendiente (OPA-029). Solo descartar e investigar
+ * están disponibles (AP-223).
+ */
 @RestController
 public class ErrorController {
 
     /** El máximo de una página (DOC-015 §5.4.1). */
     private static final int TAMANO_MAXIMO = 500;
 
-    private final ErrorConciliacionQueryService errores;
-    private final CorteQueryService cortes;
+    /** Los roles que pueden investigar un error (AP-223): los que operan. */
+    private static final Set<String> INVESTIGAN = Set.of("ANALISTA", "CONTADORA", "ADMIN");
 
-    public ErrorController(ErrorConciliacionQueryService errores, CorteQueryService cortes) {
+    private final ErrorConciliacionQueryService errores;
+    private final ErrorConciliacionService tratamiento;
+    private final CorridaService corridas;
+    private final CorteQueryService cortes;
+    private final UsuarioQueryService usuarios;
+
+    public ErrorController(
+            ErrorConciliacionQueryService errores,
+            ErrorConciliacionService tratamiento,
+            CorridaService corridas,
+            CorteQueryService cortes,
+            UsuarioQueryService usuarios) {
         this.errores = errores;
+        this.tratamiento = tratamiento;
+        this.corridas = corridas;
         this.cortes = cortes;
+        this.usuarios = usuarios;
     }
 
     @GetMapping("/api/v1/cortes/{id}/errores/resumen")
@@ -41,7 +75,7 @@ public class ErrorController {
                                 motivo.etiqueta(),
                                 motivo.cantidad(),
                                 motivo.monto().toString(),
-                                null))
+                                motivo.accionSugerida()))
                         .toList());
     }
 
@@ -73,6 +107,57 @@ public class ErrorController {
                 resultado.totalPaginas());
     }
 
+    /** Cada error en su transacción: la respuesta dice qué se aplicó y qué no, fila por fila (TRX-09). */
+    @PostMapping("/api/v1/errores/acciones")
+    public ErrorAccionesResponse acciones(
+            @Valid @RequestBody ErrorAccionesRequest peticion, @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        Optional<String> justificacion = Optional.ofNullable(
+                        peticion.parametros().justificacion())
+                .map(String::strip)
+                .filter(texto -> !texto.isEmpty());
+        if (peticion.accion() == Accion.DESCARTAR && justificacion.isEmpty()) {
+            throw ErrorDeLaApi.campoNoValido("parametros.justificacion", "es obligatoria para descartar (VF-27)");
+        }
+        ResultadoDeAccion resultado =
+                tratamiento.aplicar(peticion.accion(), List.copyOf(peticion.errorIds()), justificacion, usuario.id());
+        return new ErrorAccionesResponse(
+                resultado.aplicados().stream()
+                        .map(aplicado -> new ErrorAccionesResponse.Aplicado(aplicado.errorId(), aplicado.estado()))
+                        .toList(),
+                resultado.rechazados().stream()
+                        .map(rechazado -> new ErrorAccionesResponse.Rechazado(
+                                rechazado.errorId(), rechazado.quePaso(), rechazado.porQue()))
+                        .toList());
+    }
+
+    /** El error queda en investigación, asignado a un usuario activo que opera (AP-223). */
+    @PatchMapping("/api/v1/errores/{id}")
+    public ErrorResponse investigar(
+            @PathVariable("id") long errorId,
+            @Valid @RequestBody ErrorAsignarRequest peticion,
+            @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        errores.porId(errorId).orElseThrow(() -> ErrorDeLaApi.noEncontrado("No existe el error " + errorId));
+        boolean puede = usuarios.activo(peticion.asignadoA())
+                .map(asignado -> INVESTIGAN.contains(asignado.rol()))
+                .orElse(false);
+        if (!puede) {
+            throw ErrorDeLaApi.campoNoValido(
+                    "asignadoA", "debe ser un usuario activo con rol de analista, contadora o administrador");
+        }
+        tratamiento.investigar(errorId, peticion.asignadoA(), usuario.id());
+        return respuesta(errores.porId(errorId).orElseThrow());
+    }
+
+    /** Vuelve a cruzar solo los errores abiertos; el avance se sigue con la corrida (OPA-016). */
+    @PostMapping("/api/v1/cortes/{id}/reproceso")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public ReprocesoResponse reprocesar(
+            @PathVariable("id") long corteId, @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        existe(corteId);
+        Reproceso reproceso = corridas.reprocesar(corteId, usuario.id());
+        return new ReprocesoResponse(reproceso.corridaId(), "REPROCESO_ERRORES", reproceso.alcance());
+    }
+
     private void existe(long corteId) {
         if (cortes.porId(corteId).isEmpty()) {
             throw ErrorDeLaApi.noEncontrado("No existe el corte " + corteId);
@@ -90,11 +175,13 @@ public class ErrorController {
                 texto(error.valorErp()),
                 texto(error.diferencia()),
                 error.motivo(),
-                new ErrorResponse.Diagnostico(error.detalle(), error.etiqueta(), null),
-                List.of(),
+                new ErrorResponse.Diagnostico(error.detalle(), error.etiqueta(), error.queHacer()),
+                error.accionesDisponibles(),
                 error.estado(),
-                null,
-                null);
+                error.corridaResolucionId().orElse(null),
+                error.asignadoA()
+                        .map(asignado -> new ErrorResponse.Asignado(asignado.id(), asignado.nombre()))
+                        .orElse(null));
     }
 
     private static String texto(Money importe) {

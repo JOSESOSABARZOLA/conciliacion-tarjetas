@@ -112,7 +112,7 @@ public class ConciliacionJob {
         void ejecutar(ChunkContext contexto);
     }
 
-    private static Step paso(String codigo, JobRepository repositorio, Accion accion) {
+    static Step paso(String codigo, JobRepository repositorio, Accion accion) {
         return new StepBuilder(codigo, repositorio)
                 .tasklet(
                         (contribucion, contexto) -> {

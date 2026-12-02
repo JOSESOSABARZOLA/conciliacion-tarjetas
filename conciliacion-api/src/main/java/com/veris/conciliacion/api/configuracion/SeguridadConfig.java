@@ -76,6 +76,11 @@ public class SeguridadConfig {
                         // Provisional hasta Q-65 (AP-219)
                         .requestMatchers(HttpMethod.POST, BASE + "/archivos/*/anular")
                         .hasAnyRole(OPERAN)
+                        // La bandeja de errores (AP-223): tratar y reprocesar
+                        .requestMatchers(HttpMethod.POST, BASE + "/errores/acciones", BASE + "/cortes/*/reproceso")
+                        .hasAnyRole(OPERAN)
+                        .requestMatchers(HttpMethod.PATCH, BASE + "/errores/*")
+                        .hasAnyRole(OPERAN)
                         .requestMatchers(BASE + "/**")
                         .hasAnyRole(CONSULTAN)
                         .anyRequest()

@@ -1,6 +1,11 @@
 package com.veris.conciliacion.batch.persistencia.errores;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
@@ -25,12 +30,18 @@ public class ErrorConciliacionRepository {
             String detalle,
             String candidatos) {}
 
-    /** Un vale con un error abierto no recibe otro ({@code ux_err_tx_abierto}): repetir el paso no duplica nada. */
+    /**
+     * Un vale con un error abierto no recibe otro ({@code ux_err_tx_abierto}): repetir el paso no duplica nada. Uno
+     * cuyo error se descartó tampoco: el descarte se mantiene (AP-223).
+     */
     private static final String INSERTAR = """
             INSERT INTO errores_conciliacion (transaccion_id, origen, corrida_id, ciclo_id, corte_id, motivo, detalle,
                                               candidatos, estado)
-            VALUES (:transaccion, 'CORRIDA', :corrida, :liquidacion, :corte, :motivo, :detalle,
-                    CAST(:candidatos AS jsonb), 'ABIERTO')
+            SELECT CAST(:transaccion AS bigint), 'CORRIDA', CAST(:corrida AS bigint), CAST(:liquidacion AS bigint),
+                   CAST(:corte AS bigint), CAST(:motivo AS text), CAST(:detalle AS text), CAST(:candidatos AS jsonb),
+                   'ABIERTO'
+            WHERE NOT EXISTS (SELECT 1 FROM errores_conciliacion d
+                              WHERE d.transaccion_id = CAST(:transaccion AS bigint) AND d.estado = 'DESCARTADO')
             ON CONFLICT (transaccion_id) WHERE estado NOT IN ('RESUELTO_MATCH','RESUELTO_SOBRANTE','DESCARTADO')
             DO NOTHING
             """;
@@ -42,6 +53,14 @@ public class ErrorConciliacionRepository {
     }
 
     private static final String CERRADOS = "('RESUELTO_MATCH','RESUELTO_SOBRANTE','DESCARTADO')";
+    /** Los estados en que una persona puede tratar el error (AP-223). */
+    private static final String TRATABLES = "('ABIERTO','EN_INVESTIGACION')";
+    /** Al salir del reproceso sin cruzar, vuelve a investigación si alguien lo tenía asignado. */
+    private static final String ESTADO_AL_VOLVER =
+            "CASE WHEN asignado_a IS NULL THEN 'ABIERTO' ELSE 'EN_INVESTIGACION' END";
+
+    private static final String COLUMNAS_DE_LA_FILA = "id, transaccion_id, motivo, detalle,"
+            + " CAST(candidatos AS text) AS candidatos, estado, asignado_a, resuelto_match_id";
     private static final String FILTROS = " WHERE corte_id = :corte"
             + " AND (CAST(:motivo AS text) IS NULL OR motivo = CAST(:motivo AS text))"
             + " AND (CAST(:estado AS text) IS NULL OR estado = CAST(:estado AS text))";
@@ -69,23 +88,29 @@ public class ErrorConciliacionRepository {
                 (fila, n) -> new Pendiente(fila.getString("motivo"), fila.getLong("transaccion_id")));
     }
 
-    /** Un error con lo que se muestra en la bandeja. */
+    /**
+     * Un error con lo que se muestra en la bandeja.
+     *
+     * @param asignadoA quién lo investiga, si alguien
+     * @param resueltoMatchId el cruce que lo resolvió, si lo hay
+     */
     public record ErrorFila(
-            long id, long transaccionId, String motivo, String detalle, String candidatos, String estado) {}
+            long id,
+            long transaccionId,
+            String motivo,
+            String detalle,
+            String candidatos,
+            String estado,
+            Long asignadoA,
+            Long resueltoMatchId) {}
 
     /** Una página de los errores de un corte, opcionalmente de un motivo y un estado, en orden de id. */
     public List<ErrorFila> pagina(long corteId, String motivo, String estado, int desde, int cuantos) {
         return plantilla.query(
-                "SELECT id, transaccion_id, motivo, detalle, CAST(candidatos AS text) AS candidatos, estado"
-                        + " FROM errores_conciliacion" + FILTROS + " ORDER BY id LIMIT :cuantos OFFSET :desde",
+                "SELECT " + COLUMNAS_DE_LA_FILA + " FROM errores_conciliacion" + FILTROS
+                        + " ORDER BY id LIMIT :cuantos OFFSET :desde",
                 filtros(corteId, motivo, estado).addValue("cuantos", cuantos).addValue("desde", desde),
-                (fila, n) -> new ErrorFila(
-                        fila.getLong("id"),
-                        fila.getLong("transaccion_id"),
-                        fila.getString("motivo"),
-                        fila.getString("detalle"),
-                        fila.getString("candidatos"),
-                        fila.getString("estado")));
+                (fila, n) -> fila(fila));
     }
 
     public long contar(long corteId, String motivo, String estado) {
@@ -120,5 +145,149 @@ public class ErrorConciliacionRepository {
                         .addValue("candidatos", error.candidatos()))
                 .toArray(SqlParameterSource[]::new);
         plantilla.batchUpdate(INSERTAR, lote);
+    }
+
+    public Optional<ErrorFila> porId(long id) {
+        return plantilla
+                .query(
+                        "SELECT " + COLUMNAS_DE_LA_FILA + " FROM errores_conciliacion WHERE id = :id",
+                        new MapSqlParameterSource("id", id),
+                        (fila, n) -> fila(fila))
+                .stream()
+                .findFirst();
+    }
+
+    /** El corte de un error, para comprobar que sigue abierto antes de tratarlo. */
+    public Optional<Long> corteDe(long id) {
+        return plantilla
+                .query(
+                        "SELECT corte_id FROM errores_conciliacion WHERE id = :id",
+                        new MapSqlParameterSource("id", id),
+                        (fila, n) -> fila.getLong("corte_id"))
+                .stream()
+                .findFirst();
+    }
+
+    /** Un error y su vale. */
+    public record ErrorDeVale(long id, long transaccionId) {}
+
+    /**
+     * Los errores que puede volver a cruzar un reproceso: los que una persona puede tratar, salvo los rechazos del
+     * liquidador, que nunca cruzan (DEC-008 §2.4).
+     */
+    public List<ErrorDeVale> reprocesables(long corteId) {
+        return plantilla.query(
+                "SELECT id, transaccion_id FROM errores_conciliacion WHERE corte_id = :corte AND estado IN " + TRATABLES
+                        + " AND motivo <> 'RECHAZO_BANCO' ORDER BY id",
+                new MapSqlParameterSource("corte", corteId),
+                (fila, n) -> new ErrorDeVale(fila.getLong("id"), fila.getLong("transaccion_id")));
+    }
+
+    /** Los errores de un corte que un reproceso tiene en curso. */
+    public List<ErrorDeVale> enReproceso(long corteId) {
+        return plantilla.query(
+                "SELECT id, transaccion_id FROM errores_conciliacion WHERE corte_id = :corte"
+                        + " AND estado = 'EN_REPROCESO' ORDER BY id",
+                new MapSqlParameterSource("corte", corteId),
+                (fila, n) -> new ErrorDeVale(fila.getLong("id"), fila.getLong("transaccion_id")));
+    }
+
+    /** @return cuántos pasaron a {@code EN_REPROCESO} */
+    public int pasarAReproceso(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return 0;
+        }
+        return plantilla.update(
+                "UPDATE errores_conciliacion SET estado = 'EN_REPROCESO' WHERE id IN (:ids) AND estado IN " + TRATABLES,
+                new MapSqlParameterSource("ids", ids));
+    }
+
+    /** El cruce que resolvió el vale de un error en reproceso. */
+    public record ResolucionPorCruce(long transaccionId, long matchId) {}
+
+    /** @return los errores resueltos, por su id */
+    public List<Long> resolverPorCruce(List<ResolucionPorCruce> resoluciones, long usuarioId, OffsetDateTime ahora) {
+        List<Long> resueltos = new ArrayList<>();
+        for (ResolucionPorCruce resolucion : resoluciones) {
+            resueltos.addAll(plantilla.queryForList(
+                    "UPDATE errores_conciliacion SET estado = 'RESUELTO_MATCH', resuelto_match_id = :match,"
+                            + " resuelto_por = :usuario, resuelto_at = :ahora,"
+                            + " intentos_reproceso = intentos_reproceso + 1, ultimo_reproceso_at = :ahora"
+                            + " WHERE transaccion_id = :transaccion AND estado = 'EN_REPROCESO' RETURNING id",
+                    new MapSqlParameterSource("match", resolucion.matchId())
+                            .addValue("usuario", usuarioId)
+                            .addValue("ahora", ahora)
+                            .addValue("transaccion", resolucion.transaccionId()),
+                    Long.class));
+        }
+        return resueltos;
+    }
+
+    /** Lo que se sabe de un vale que siguió sin cruzar en el reproceso: su motivo, quizá otro, y sus candidatas. */
+    public record Reclasificacion(long transaccionId, String motivo, String detalle, String candidatos) {}
+
+    /** Los que siguen sin cruzar vuelven a la bandeja con su nuevo motivo y un intento más (RF-044 p. 4). */
+    public void reabrir(List<Reclasificacion> reclasificados, OffsetDateTime ahora) {
+        SqlParameterSource[] lote = reclasificados.stream()
+                .map(error -> new MapSqlParameterSource("transaccion", error.transaccionId())
+                        .addValue("motivo", error.motivo())
+                        .addValue("detalle", error.detalle())
+                        .addValue("candidatos", error.candidatos())
+                        .addValue("ahora", ahora))
+                .toArray(SqlParameterSource[]::new);
+        plantilla.batchUpdate(
+                "UPDATE errores_conciliacion SET estado = " + ESTADO_AL_VOLVER + ", motivo = :motivo,"
+                        + " detalle = :detalle, candidatos = CAST(:candidatos AS jsonb),"
+                        + " intentos_reproceso = intentos_reproceso + 1, ultimo_reproceso_at = :ahora"
+                        + " WHERE transaccion_id = :transaccion AND estado = 'EN_REPROCESO'",
+                lote);
+    }
+
+    /** Un reproceso que falla devuelve sus errores a la bandeja tal como estaban, sin contar el intento. */
+    public int liberarReproceso(long corteId) {
+        return plantilla.update(
+                "UPDATE errores_conciliacion SET estado = " + ESTADO_AL_VOLVER
+                        + " WHERE corte_id = :corte AND estado = 'EN_REPROCESO'",
+                new MapSqlParameterSource("corte", corteId));
+    }
+
+    /** @return el estado en que queda, o vacío si el error ya no se podía descartar */
+    public Optional<String> descartar(long id, String justificacion, long usuarioId, OffsetDateTime ahora) {
+        return plantilla
+                .queryForList(
+                        "UPDATE errores_conciliacion SET estado = 'DESCARTADO', justificacion = :justificacion,"
+                                + " resuelto_por = :usuario, resuelto_at = :ahora"
+                                + " WHERE id = :id AND estado IN " + TRATABLES + " RETURNING estado",
+                        new MapSqlParameterSource("id", id)
+                                .addValue("justificacion", justificacion)
+                                .addValue("usuario", usuarioId)
+                                .addValue("ahora", ahora),
+                        String.class)
+                .stream()
+                .findFirst();
+    }
+
+    /** @return el estado en que queda, o vacío si el error ya no se podía investigar */
+    public Optional<String> investigar(long id, long asignadoA) {
+        return plantilla
+                .queryForList(
+                        "UPDATE errores_conciliacion SET estado = 'EN_INVESTIGACION', asignado_a = :asignado"
+                                + " WHERE id = :id AND estado IN " + TRATABLES + " RETURNING estado",
+                        new MapSqlParameterSource("id", id).addValue("asignado", asignadoA),
+                        String.class)
+                .stream()
+                .findFirst();
+    }
+
+    private static ErrorFila fila(ResultSet fila) throws SQLException {
+        return new ErrorFila(
+                fila.getLong("id"),
+                fila.getLong("transaccion_id"),
+                fila.getString("motivo"),
+                fila.getString("detalle"),
+                fila.getString("candidatos"),
+                fila.getString("estado"),
+                fila.getObject("asignado_a", Long.class),
+                fila.getObject("resuelto_match_id", Long.class));
     }
 }

@@ -12,7 +12,9 @@ public class LanzamientoNoValido extends RuntimeException {
         CORTE_DE_OTRO_BANCO,
         CORTE_NO_ABIERTO,
         SIN_INSUMOS,
-        SIN_REPORTE_ERP
+        SIN_REPORTE_ERP,
+        SIN_CONCILIACION_PREVIA,
+        SIN_ERRORES_ABIERTOS
     }
 
     private final Motivo motivo;

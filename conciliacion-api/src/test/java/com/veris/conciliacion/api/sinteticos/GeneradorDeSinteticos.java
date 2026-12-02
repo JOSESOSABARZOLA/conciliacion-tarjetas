@@ -124,6 +124,13 @@ public final class GeneradorDeSinteticos {
                 EscenarioDiners.crear(corte, semilla).partidas());
     }
 
+    /** El reporte de BC de la misma entrega después de que caja registró lo que faltaba, para el reproceso. */
+    public static byte[] reporteBcConElRegistroDeCaja(Path config, LocalDate corte, long semilla) {
+        return ReporteBcSintetico.escribir(
+                LayoutsDelRepositorio.leer(config).reporteBc().campos(),
+                EscenarioDiners.crear(corte, semilla).partidasConElRegistroDeCaja());
+    }
+
     private static Map<String, byte[]> exceles(
             LayoutsDelRepositorio layouts, EscenarioDiners escenario, ExcelDinersSintetico.Variante variante) {
         Map<String, byte[]> exceles = new LinkedHashMap<>();

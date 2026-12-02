@@ -30,4 +30,10 @@ public interface ResultadosCorrida {
 
     /** Lo no cruzado del bloque, con su motivo; sus vales quedan sin cuadrar, salvo los rechazados. */
     void registrarErrores(long corridaId, List<ErrorDelVoucher> bloque);
+
+    /** En un reproceso (RF-044): los cruces del bloque resuelven los errores de sus vales, que quedan conciliados. */
+    void conciliarErrores(long corridaId, List<Conciliado> bloque);
+
+    /** En un reproceso: lo que siguió sin cruzar vuelve a la bandeja con su motivo de ahora y un intento más. */
+    void reabrirErrores(long corridaId, List<ErrorDelVoucher> bloque);
 }

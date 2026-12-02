@@ -26,25 +26,31 @@ public class LanzadorCorrida {
 
     private final JobOperator operador;
     private final Job conciliacion;
+    private final Job reproceso;
     private final CorridaService corridas;
     private final TaskExecutor ejecutor = new SimpleAsyncTaskExecutor("corrida-");
 
     public LanzadorCorrida(
-            JobOperator operador, @Qualifier(ConciliacionJob.NOMBRE) Job conciliacion, CorridaService corridas) {
+            JobOperator operador,
+            @Qualifier(ConciliacionJob.NOMBRE) Job conciliacion,
+            @Qualifier(ReprocesoJob.NOMBRE) Job reproceso,
+            CorridaService corridas) {
         this.operador = operador;
         this.conciliacion = conciliacion;
+        this.reproceso = reproceso;
         this.corridas = corridas;
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void alConfirmarse(CorridaLanzada lanzada) {
-        ejecutor.execute(() -> ejecutar(lanzada.corridaId()));
+        Job job = lanzada.reproceso() ? reproceso : conciliacion;
+        ejecutor.execute(() -> ejecutar(job, lanzada.corridaId()));
     }
 
-    private void ejecutar(long corridaId) {
+    private void ejecutar(Job job, long corridaId) {
         try {
             operador.start(
-                    conciliacion,
+                    job,
                     new JobParametersBuilder()
                             .addLong(ConciliacionJob.PARAMETRO_CORRIDA, corridaId)
                             .toJobParameters());

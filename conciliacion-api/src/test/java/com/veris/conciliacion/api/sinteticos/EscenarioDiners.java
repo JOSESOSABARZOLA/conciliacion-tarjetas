@@ -118,6 +118,18 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
                 caso);
     }
 
+    /**
+     * Las partidas del reporte después de que caja registró lo que faltaba: las mismas, más una igual a cada vale sin
+     * registro (RF-043 p. 3), para probar el reproceso.
+     */
+    List<PartidaBcSintetica> partidasConElRegistroDeCaja() {
+        List<PartidaBcSintetica> conRegistro = new ArrayList<>(partidas);
+        vales.stream()
+                .filter(vale -> vale.caso() == CasoSintetico.SIN_REGISTRO)
+                .forEach(vale -> conRegistro.add(igual(vale, conRegistro.size())));
+        return List.copyOf(conRegistro);
+    }
+
     private static List<PartidaBcSintetica> partidas(List<ValeSintetico> vales, LocalDate corte, Numeros numeros) {
         List<PartidaBcSintetica> partidas = new ArrayList<>();
         for (ValeSintetico vale : vales) {

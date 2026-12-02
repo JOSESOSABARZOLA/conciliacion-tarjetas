@@ -5,6 +5,8 @@ import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
 import com.veris.conciliacion.batch.aplicacion.corrida.LanzamientoNoValido.Motivo;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService.CorteDeBanco;
+import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionService;
+import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionService.ErrorDeReproceso;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.CargaDelReporte;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
@@ -51,6 +53,7 @@ public class CorridaService {
     private final IngestaQueryService ingestaConsultas;
     private final IngestaService ingesta;
     private final AuditoriaService auditoria;
+    private final ErrorConciliacionService errores;
     private final Reloj reloj;
     private final ApplicationEventPublisher eventos;
 
@@ -62,6 +65,7 @@ public class CorridaService {
             IngestaQueryService ingestaConsultas,
             IngestaService ingesta,
             AuditoriaService auditoria,
+            ErrorConciliacionService errores,
             Reloj reloj,
             ApplicationEventPublisher eventos) {
         this.corridas = corridas;
@@ -71,6 +75,7 @@ public class CorridaService {
         this.ingestaConsultas = ingestaConsultas;
         this.ingesta = ingesta;
         this.auditoria = auditoria;
+        this.errores = errores;
         this.reloj = reloj;
         this.eventos = eventos;
     }
@@ -149,8 +154,93 @@ public class CorridaService {
                         "insumos", Integer.toString(insumos.size())));
         List<String> avisos = avisosDeLaCarga(carga, corte);
         avisos.forEach(aviso -> LOG.warn("Corrida {}: {}", corridaId, aviso));
-        eventos.publishEvent(new CorridaLanzada(corridaId));
+        eventos.publishEvent(new CorridaLanzada(corridaId, false));
         return new Lanzamiento(corridaId, avisos);
+    }
+
+    /**
+     * Un reproceso lanzado.
+     *
+     * @param alcance cuántos errores vuelve a cruzar
+     */
+    public record Reproceso(long corridaId, int alcance) {}
+
+    /**
+     * TRX-03 del reproceso (RF-044; FLN-07): una corrida {@code REPROCESO_ERRORES} enlazada a la última completada del
+     * corte, con sus mismos insumos, el pack desplegado y la carga vigente del reporte (AP-223), que vuelve a cruzar
+     * solo los errores abiertos; estos pasan a {@code EN_REPROCESO}. Al confirmarse, se lanza su job.
+     *
+     * @throws LanzamientoNoValido si el corte no está abierto, no se concilió nunca o no tiene errores que reprocesar
+     * @throws CorridaEnCurso si ya hay una del mismo banco y corte
+     */
+    @Transactional
+    public Reproceso reprocesar(long corteId, long usuarioId) {
+        CorteDeBanco corte = cortes.porId(corteId)
+                .orElseThrow(
+                        () -> new LanzamientoNoValido(Motivo.CORTE_DE_OTRO_BANCO, "No existe el corte " + corteId));
+        String bancoCodigo = catalogos
+                .codigoDeBanco(corte.bancoId())
+                .orElseThrow(() -> new LanzamientoNoValido(
+                        Motivo.BANCO_DESCONOCIDO, "El banco " + corte.bancoId() + " no está en el catálogo"));
+        if (!CORTE_ABIERTO.equals(corte.estado())) {
+            throw new LanzamientoNoValido(
+                    Motivo.CORTE_NO_ABIERTO, "El corte " + corteId + " está " + corte.estado() + ": solo consulta");
+        }
+        if (corridas.hayEnEjecucion(corte.bancoId(), corteId)) {
+            throw new CorridaEnCurso(bancoCodigo, corteId);
+        }
+        long origen = corridas.ultimaCompletada(corteId)
+                .orElseThrow(() -> new LanzamientoNoValido(
+                        Motivo.SIN_CONCILIACION_PREVIA,
+                        "El corte " + corteId + " aún no tiene una conciliación completada: concílielo primero"))
+                .id();
+        List<ErrorDeReproceso> alcance = errores.reprocesables(corteId);
+        if (alcance.isEmpty()) {
+            throw new LanzamientoNoValido(
+                    Motivo.SIN_ERRORES_ABIERTOS, "El corte " + corteId + " no tiene errores abiertos que reprocesar");
+        }
+        PackDesplegado pack = packs.packDe(bancoCodigo)
+                .orElseThrow(() -> new LanzamientoNoValido(
+                        Motivo.SIN_PACK,
+                        "El banco " + bancoCodigo + " no tiene un pack habilitado: revise el despliegue de packs"));
+        CargaDelReporte carga = ingestaConsultas
+                .ultimaCargaDelReporte()
+                .orElseThrow(() -> new LanzamientoNoValido(
+                        Motivo.SIN_REPORTE_ERP, "No hay ningún reporte de BC cargado: cárguelo antes"));
+        BankPackRef ref = pack.pack().ref();
+        long corridaId;
+        try {
+            corridaId = corridas.crearReproceso(
+                    new CorridaNueva(
+                            corte.bancoId(),
+                            pack.bankPackId(),
+                            ref.packVersion(),
+                            ref.gitCommit(),
+                            ref.packHash(),
+                            ref.schemaVersion(),
+                            carga.archivoId(),
+                            corteId,
+                            usuarioId),
+                    origen);
+        } catch (DuplicateKeyException e) {
+            throw new CorridaEnCurso(bancoCodigo, corteId);
+        }
+        corridas.anotarArchivos(corridaId, corridas.archivos(origen));
+        errores.pasarAReproceso(alcance, usuarioId, corridaId);
+        auditoria.registrar(
+                usuarioId,
+                "CORRIDA_INICIADA",
+                TABLA,
+                corridaId,
+                Map.of(
+                        "banco", bancoCodigo,
+                        "corte_id", Long.toString(corteId),
+                        "tipo", "REPROCESO_ERRORES",
+                        "corrida_origen_id", Long.toString(origen),
+                        "carga_reporte_id", Long.toString(carga.archivoId()),
+                        "alcance", Integer.toString(alcance.size())));
+        eventos.publishEvent(new CorridaLanzada(corridaId, true));
+        return new Reproceso(corridaId, alcance.size());
     }
 
     /** Un reporte cargado antes del fin del corte puede no tener lo último que registró caja (CA-011-04). */
@@ -175,6 +265,15 @@ public class CorridaService {
         CorridaFila corrida = enEjecucion(corridaId);
         corridas.anotarJob(corrida.id(), jobInstanceId);
         ingesta.marcarProcesando(corridas.archivos(corridaId));
+    }
+
+    /**
+     * Paso {@code PREPARAR} del reproceso: solo anota el job. Sus insumos ya están {@code PROCESADO} y así siguen: el
+     * reproceso no los vuelve a leer. Se puede repetir.
+     */
+    @Transactional
+    public void prepararReproceso(long corridaId, long jobInstanceId) {
+        corridas.anotarJob(enEjecucion(corridaId).id(), jobInstanceId);
     }
 
     /**
@@ -225,6 +324,8 @@ public class CorridaService {
         }
         ingesta.marcarErrorProceso(corridas.archivos(corridaId));
         CorridaFila corrida = corridas.porId(corridaId).orElseThrow();
+        // Si era un reproceso, sus errores vuelven a la bandeja como estaban
+        errores.liberarReproceso(corrida.corteId());
         auditoria.registrar(
                 corrida.creadaPor(),
                 "CORRIDA_FINALIZADA",

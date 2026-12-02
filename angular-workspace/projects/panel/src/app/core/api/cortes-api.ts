@@ -7,6 +7,7 @@ import {
   ErrorDeConciliacion,
   FiltrosDeTransacciones,
   Pagina,
+  ReprocesoLanzado,
   ResumenDeErrores,
   TransaccionDelCorte,
 } from './contrato';
@@ -29,12 +30,26 @@ export class CortesApi {
     return this.http.get<ResumenDeErrores>(`${API}/cortes/${corteId}/errores/resumen`);
   }
 
-  errores(corteId: number, motivo: string | null, pagina: number, tamano: number): Observable<Pagina<ErrorDeConciliacion>> {
+  errores(
+    corteId: number,
+    motivo: string | null,
+    pagina: number,
+    tamano: number,
+    estado: string | null = null,
+  ): Observable<Pagina<ErrorDeConciliacion>> {
     let params = new HttpParams().set('page', pagina).set('size', tamano);
     if (motivo !== null) {
       params = params.set('motivo', motivo);
     }
+    if (estado !== null) {
+      params = params.set('estado', estado);
+    }
     return this.http.get<Pagina<ErrorDeConciliacion>>(`${API}/cortes/${corteId}/errores`, { params });
+  }
+
+  /** Vuelve a cruzar solo los errores abiertos del corte (OPA-029); el avance se sigue con la corrida. */
+  reprocesar(corteId: number): Observable<ReprocesoLanzado> {
+    return this.http.post<ReprocesoLanzado>(`${API}/cortes/${corteId}/reproceso`, {});
   }
 
   /** El detalle voucher a voucher del corte, paginado en el servidor (OPA-022). */

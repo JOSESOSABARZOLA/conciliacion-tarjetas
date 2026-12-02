@@ -86,4 +86,40 @@ public class MatchRepository {
                 .query(String.class)
                 .list());
     }
+
+    /** El cruce vivo de cada voucher, por voucher. */
+    public Map<Long, Long> matchesVivos(List<Long> vouchers) {
+        Map<Long, Long> cruces = new HashMap<>();
+        if (vouchers.isEmpty()) {
+            return cruces;
+        }
+        jdbc.sql("""
+                        SELECT transaccion_id, id FROM matches
+                        WHERE estado IN ('PROPUESTO','CONFIRMADO') AND transaccion_id IN (:vouchers)
+                        """).param("vouchers", vouchers).query(fila -> {
+            cruces.put(fila.getLong("transaccion_id"), fila.getLong("id"));
+        });
+        return cruces;
+    }
+
+    /** Todas las identidades con un cruce vivo: un reproceso no puede volver a usarlas. */
+    public Set<String> identidadesVivas() {
+        return new HashSet<>(jdbc.sql("SELECT identidad_hash FROM matches WHERE estado IN ('PROPUESTO','CONFIRMADO')")
+                .query(String.class)
+                .list());
+    }
+
+    /** La corrida de cada cruce, por cruce; los manuales no tienen. */
+    public Map<Long, Long> corridasDe(List<Long> matches) {
+        Map<Long, Long> corridas = new HashMap<>();
+        if (matches.isEmpty()) {
+            return corridas;
+        }
+        jdbc.sql("SELECT id, corrida_id FROM matches WHERE id IN (:matches) AND corrida_id IS NOT NULL")
+                .param("matches", matches)
+                .query(fila -> {
+                    corridas.put(fila.getLong("id"), fila.getLong("corrida_id"));
+                });
+        return corridas;
+    }
 }

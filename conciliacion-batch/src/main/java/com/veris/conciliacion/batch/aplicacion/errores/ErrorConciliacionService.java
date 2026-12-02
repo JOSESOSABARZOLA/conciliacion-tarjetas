@@ -1,11 +1,24 @@
 package com.veris.conciliacion.batch.aplicacion.errores;
 
+import com.veris.conciliacion.batch.aplicacion.auditoria.AuditoriaService;
+import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.persistencia.errores.ErrorConciliacionRepository;
 import com.veris.conciliacion.batch.persistencia.errores.ErrorConciliacionRepository.ErrorNuevo;
+import com.veris.conciliacion.batch.persistencia.errores.ErrorConciliacionRepository.Reclasificacion;
+import com.veris.conciliacion.batch.persistencia.errores.ErrorConciliacionRepository.ResolucionPorCruce;
 import com.veris.conciliacion.core.matching.ErrorDelVoucher;
+import com.veris.conciliacion.core.puertos.Reloj;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 
@@ -14,11 +27,57 @@ import tools.jackson.databind.node.ArrayNode;
 public class ErrorConciliacionService {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final String TABLA = "errores_conciliacion";
+    private static final String CORTE_CERRADO = "CERRADO";
+
+    /** Las acciones de la bandeja (OPA-027). */
+    public enum Accion {
+        RECLASIFICAR,
+        ACEPTAR_AJUSTE,
+        MARCAR_INVESTIGACION,
+        CORREGIR_VOUCHER,
+        DERIVAR_SOBRANTE,
+        DESCARTAR
+    }
+
+    /** Por qué cada acción que aún no se hace no está disponible (AP-223). */
+    public static final Map<Accion, String> NO_DISPONIBLES = noDisponibles();
+
+    /** Lo que se puede hacer con un error que una persona puede tratar (AP-223). */
+    public static final List<Accion> DISPONIBLES = List.of(Accion.DESCARTAR, Accion.MARCAR_INVESTIGACION);
+
+    /** Un error que entra en un reproceso, con su vale. */
+    public record ErrorDeReproceso(long id, long voucherId) {}
+
+    /** El cruce con que se resolvió el vale de un error en reproceso. */
+    public record CruceDelVale(long voucherId, long cruceId) {}
+
+    /** Un error tratado y el estado en que queda. */
+    public record Aplicado(long errorId, String estado) {}
+
+    /** Un error que no se pudo tratar, con lo que pasó y por qué. */
+    public record Rechazado(long errorId, String quePaso, String porQue) {}
+
+    /** El resultado de una acción en lote, fila por fila (TRX-09). */
+    public record ResultadoDeAccion(List<Aplicado> aplicados, List<Rechazado> rechazados) {}
 
     private final ErrorConciliacionRepository errores;
+    private final CorteQueryService cortes;
+    private final AuditoriaService auditoria;
+    private final Reloj reloj;
+    private final TransactionTemplate transaccion;
 
-    public ErrorConciliacionService(ErrorConciliacionRepository errores) {
+    public ErrorConciliacionService(
+            ErrorConciliacionRepository errores,
+            CorteQueryService cortes,
+            AuditoriaService auditoria,
+            Reloj reloj,
+            PlatformTransactionManager transacciones) {
         this.errores = errores;
+        this.cortes = cortes;
+        this.auditoria = auditoria;
+        this.reloj = reloj;
+        this.transaccion = new TransactionTemplate(transacciones);
     }
 
     /**
@@ -31,7 +90,8 @@ public class ErrorConciliacionService {
 
     /**
      * Lo no cruzado de un bloque de la corrida, abierto y con su motivo (HU-036), en su transacción (TRX-04). Las
-     * candidatas se guardan por su fila y su identidad, sin sus datos.
+     * candidatas se guardan por su fila y su identidad, sin sus datos. Un vale cuyo error se descartó no vuelve a la
+     * bandeja (AP-223).
      */
     @Transactional
     public void registrar(long corridaId, List<ErrorDeCorrida> bloque) {
@@ -45,6 +105,156 @@ public class ErrorConciliacionService {
                         deCorrida.error().detalle(),
                         candidatos(deCorrida.error())))
                 .toList());
+    }
+
+    /**
+     * Aplica una acción a cada error, cada uno en su transacción (TRX-09): lo que falla en uno no deshace los demás.
+     * Solo descartar y marcar para investigación están disponibles (AP-223); las demás se rechazan fila a fila con su
+     * motivo.
+     *
+     * @param justificacion obligatoria al descartar (VF-27)
+     * @param usuarioId quien actúa; al marcar en lote, también a quien se asigna
+     */
+    public ResultadoDeAccion aplicar(
+            Accion accion, List<Long> errorIds, Optional<String> justificacion, long usuarioId) {
+        List<Aplicado> aplicados = new ArrayList<>();
+        List<Rechazado> rechazados = new ArrayList<>();
+        for (long errorId : errorIds) {
+            if (NO_DISPONIBLES.containsKey(accion)) {
+                rechazados.add(new Rechazado(
+                        errorId, "La acción " + accion + " aún no está disponible", NO_DISPONIBLES.get(accion)));
+                continue;
+            }
+            Optional<String> noTratable = noTratable(errorId);
+            if (noTratable.isPresent()) {
+                rechazados.add(new Rechazado(errorId, "No se aplicó " + accion, noTratable.get()));
+                continue;
+            }
+            Optional<String> estado = transaccion.execute(sinUso -> switch (accion) {
+                case DESCARTAR -> descartarUno(errorId, justificacion.orElseThrow(), usuarioId);
+                case MARCAR_INVESTIGACION -> investigarUno(errorId, usuarioId, usuarioId);
+                default -> Optional.empty();
+            });
+            estado.ifPresentOrElse(
+                    nuevo -> aplicados.add(new Aplicado(errorId, nuevo)),
+                    () -> rechazados.add(new Rechazado(
+                            errorId,
+                            "No se aplicó " + accion,
+                            "El error cambió de estado mientras tanto: vuelva a cargar la bandeja")));
+        }
+        return new ResultadoDeAccion(aplicados, rechazados);
+    }
+
+    /**
+     * Marca un error para investigación y lo asigna (OPA-028).
+     *
+     * @return el estado en que queda
+     * @throws ErrorNoTratable si no existe, su corte está cerrado o ya no se puede tratar
+     */
+    @Transactional
+    public String investigar(long errorId, long asignadoA, long usuarioId) {
+        noTratable(errorId).ifPresent(motivo -> {
+            throw new ErrorNoTratable(motivo);
+        });
+        return investigarUno(errorId, asignadoA, usuarioId)
+                .orElseThrow(() -> new ErrorNoTratable("El error " + errorId + " ya no se puede investigar"));
+    }
+
+    /** Los errores que un reproceso del corte volvería a cruzar. */
+    @Transactional(readOnly = true)
+    public List<ErrorDeReproceso> reprocesables(long corteId) {
+        return errores.reprocesables(corteId).stream()
+                .map(error -> new ErrorDeReproceso(error.id(), error.transaccionId()))
+                .toList();
+    }
+
+    /** Al lanzar el reproceso, en su transacción (TRX-03): sus errores pasan a {@code EN_REPROCESO}. */
+    @Transactional
+    public void pasarAReproceso(List<ErrorDeReproceso> alcance, long usuarioId, long corridaId) {
+        errores.pasarAReproceso(alcance.stream().map(ErrorDeReproceso::id).toList());
+        alcance.forEach(error -> auditoria.registrar(
+                usuarioId, "ERROR_REPROCESADO", TABLA, error.id(), Map.of("corrida_id", Long.toString(corridaId))));
+    }
+
+    /** Los errores de un corte que tiene en curso su reproceso. */
+    @Transactional(readOnly = true)
+    public List<ErrorDeReproceso> enReproceso(long corteId) {
+        return errores.enReproceso(corteId).stream()
+                .map(error -> new ErrorDeReproceso(error.id(), error.transaccionId()))
+                .toList();
+    }
+
+    /** Los vales que cruzaron en el reproceso resuelven su error con su cruce (RF-044 p. 4), en el bloque. */
+    @Transactional
+    public List<Long> resolverPorCruce(List<CruceDelVale> cruces, long usuarioId) {
+        return errores.resolverPorCruce(
+                cruces.stream()
+                        .map(cruce -> new ResolucionPorCruce(cruce.voucherId(), cruce.cruceId()))
+                        .toList(),
+                usuarioId,
+                ahora());
+    }
+
+    /** Los que siguen sin cruzar vuelven a la bandeja, con su motivo de ahora y un intento más, en el bloque. */
+    @Transactional
+    public void reabrir(List<ErrorDelVoucher> bloque) {
+        errores.reabrir(
+                bloque.stream()
+                        .map(error -> new Reclasificacion(
+                                error.voucherId(), error.motivo().name(), error.detalle(), candidatos(error)))
+                        .toList(),
+                ahora());
+    }
+
+    /** Un reproceso que falla, o lo que quedó sin clasificar, vuelve a la bandeja como estaba. */
+    @Transactional
+    public int liberarReproceso(long corteId) {
+        return errores.liberarReproceso(corteId);
+    }
+
+    private Optional<String> descartarUno(long errorId, String justificacion, long usuarioId) {
+        Optional<String> estado = errores.descartar(errorId, justificacion, usuarioId, ahora());
+        estado.ifPresent(nuevo -> auditoria.registrar(
+                usuarioId, "ERROR_DESCARTADO", TABLA, errorId, Map.of("justificacion", justificacion)));
+        return estado;
+    }
+
+    private Optional<String> investigarUno(long errorId, long asignadoA, long usuarioId) {
+        Optional<String> estado = errores.investigar(errorId, asignadoA);
+        estado.ifPresent(nuevo -> auditoria.registrar(
+                usuarioId, "ERROR_EN_INVESTIGACION", TABLA, errorId, Map.of("asignado_a", Long.toString(asignadoA))));
+        return estado;
+    }
+
+    /** Por qué un error no se puede tratar ahora, si es el caso. */
+    private Optional<String> noTratable(long errorId) {
+        Optional<Long> corteId = errores.corteDe(errorId);
+        if (corteId.isEmpty()) {
+            return Optional.of("No existe el error " + errorId);
+        }
+        boolean cerrado = cortes.porId(corteId.get())
+                .map(corte -> CORTE_CERRADO.equals(corte.estado()))
+                .orElse(false);
+        if (cerrado) {
+            return Optional.of("El corte " + corteId.get() + " está cerrado: solo se consulta");
+        }
+        return errores.porId(errorId)
+                .map(ErrorConciliacionRepository.ErrorFila::estado)
+                .filter(estado -> !"ABIERTO".equals(estado) && !"EN_INVESTIGACION".equals(estado))
+                .map(estado -> "El error está " + estado + ": ya no se puede tratar");
+    }
+
+    private OffsetDateTime ahora() {
+        return reloj.ahora().atOffset(ZoneOffset.UTC);
+    }
+
+    private static Map<Accion, String> noDisponibles() {
+        Map<Accion, String> motivos = new EnumMap<>(Accion.class);
+        motivos.put(Accion.RECLASIFICAR, "Falta definir qué asiento contable implica reclasificar a otro banco");
+        motivos.put(Accion.ACEPTAR_AJUSTE, "La tolerancia de las diferencias está pendiente de VERIS (Q-38)");
+        motivos.put(Accion.CORREGIR_VOUCHER, "Dónde se corrige el dato mal digitado está pendiente de VERIS (Q-37)");
+        motivos.put(Accion.DERIVAR_SOBRANTE, "Los sobrantes llegan con la conciliación del estado de cuenta");
+        return Map.copyOf(motivos);
     }
 
     private static String candidatos(ErrorDelVoucher error) {

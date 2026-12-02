@@ -1,0 +1,183 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { provideRouter } from '@angular/router';
+import { ErrorDeConciliacion, Pagina, ResumenDeErrores } from '../../core/api/contrato';
+import { Sesion } from '../../core/sesion/sesion';
+import { Errores } from './errores';
+
+const RESUMEN: ResumenDeErrores = {
+  pendientes: 2,
+  resueltos: 0,
+  porMotivo: [
+    {
+      motivo: 'SIN_REGISTRO',
+      etiqueta: 'Sin registro contable',
+      cantidad: 2,
+      monto: '250.80',
+      accionSugerida: 'Pida a caja el registro que falta, cargue el reporte nuevo y reprocese los pendientes',
+    },
+  ],
+};
+
+const ABIERTO: ErrorDeConciliacion = {
+  id: 5,
+  transaccionId: 51,
+  voucher: '004512',
+  lote: '0007',
+  autorizacion: 'A1B2C3',
+  valorBanco: '125.40',
+  valorAx: null,
+  diferencia: null,
+  motivo: 'SIN_REGISTRO',
+  diagnostico: {
+    quePaso: 'No hay cuenta por cobrar con esas llaves',
+    porQue: 'Sin registro contable',
+    queHacer: 'Pida a caja el registro que falta',
+  },
+  accionesDisponibles: ['DESCARTAR', 'MARCAR_INVESTIGACION'],
+  estado: 'ABIERTO',
+  corridaResolucionId: null,
+  asignadoA: null,
+};
+
+const PAGINA: Pagina<ErrorDeConciliacion> = {
+  content: [
+    ABIERTO,
+    {
+      ...ABIERTO,
+      id: 6,
+      voucher: '004513',
+      estado: 'RESUELTO_MATCH',
+      accionesDisponibles: [],
+      corridaResolucionId: 20,
+      asignadoA: { id: 3, nombre: 'Analista Sintética' },
+    },
+  ],
+  page: 0,
+  size: 50,
+  totalElements: 2,
+  totalPages: 1,
+};
+
+async function abrir(opera: boolean) {
+  await TestBed.configureTestingModule({
+    imports: [Errores],
+    providers: [
+      provideRouter([]),
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      // Sin animaciones, el diálogo se cierra en el acto y entrega su resultado
+      { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+      {
+        provide: Sesion,
+        useValue: { tieneRol: () => opera, usuario: signal({ id: 3, nombre: 'Analista Sintética' }) },
+      },
+    ],
+  }).compileComponents();
+  const fixture = TestBed.createComponent(Errores);
+  fixture.componentRef.setInput('corteId', '7');
+  fixture.detectChanges();
+  const http = TestBed.inject(HttpTestingController);
+  const estable = async (): Promise<void> => {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  http.expectOne('/api/v1/cortes/7/errores/resumen').flush(RESUMEN);
+  await estable();
+  http.expectOne((peticion) => peticion.url === '/api/v1/cortes/7/errores').flush(PAGINA);
+  await estable();
+  return { fixture, http, estable, elemento: fixture.nativeElement as HTMLElement };
+}
+
+function boton(raiz: ParentNode, texto: string): HTMLButtonElement {
+  return Array.from(raiz.querySelectorAll('button')).find((candidato) =>
+    candidato.textContent?.includes(texto),
+  ) as HTMLButtonElement;
+}
+
+describe('Errores', () => {
+  it('CP-036-02-2 agrupa por motivo con qué hacer y muestra el diagnóstico, el estado y quién investiga', async () => {
+    const { elemento } = await abrir(true);
+
+    expect(elemento.querySelector('table')?.textContent).toContain('Pida a caja el registro que falta');
+    const filas = elemento.querySelectorAll('table')[1].querySelectorAll('tbody tr');
+    expect(filas[0].textContent).toContain('No hay cuenta por cobrar con esas llaves');
+    expect(filas[0].textContent).toContain('Abierto');
+    expect(filas[1].textContent).toContain('Resuelto por cruce');
+    expect(filas[1].textContent).toContain('Analista Sintética');
+    expect(filas[1].textContent).toContain('Corrida 20');
+    expect(elemento.querySelector('details')?.textContent).toContain('Q-37');
+  });
+
+  it('CP-037-03-2 descartar pide la justificación y aplica la acción a los elegidos', async () => {
+    const { http, estable, elemento } = await abrir(true);
+
+    (elemento.querySelector('tbody tr mat-checkbox input') as HTMLInputElement).click();
+    await estable();
+    boton(elemento, 'Descartar').click();
+    await estable();
+
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    const justificacion = dialogo.querySelector('textarea') as HTMLTextAreaElement;
+    justificacion.value = 'Vale de prueba';
+    justificacion.dispatchEvent(new Event('input'));
+    boton(dialogo, 'Descartar').click();
+    await estable();
+
+    const peticion = http.expectOne('/api/v1/errores/acciones');
+    expect(peticion.request.body).toEqual({
+      errorIds: [5],
+      accion: 'DESCARTAR',
+      parametros: { justificacion: 'Vale de prueba' },
+    });
+    peticion.flush({ aplicados: [{ errorId: 5, estado: 'DESCARTADO' }], rechazados: [] });
+    await estable();
+    http.expectOne('/api/v1/cortes/7/errores/resumen').flush({ ...RESUMEN, pendientes: 1, resueltos: 1 });
+    await estable();
+    http.expectOne((otra) => otra.url === '/api/v1/cortes/7/errores').flush(PAGINA);
+    await estable();
+    expect(elemento.textContent).toContain('1 error tratado');
+  });
+
+  it('CP-038-01-2 reprocesar confirma el alcance, lanza el reproceso y muestra su avance', async () => {
+    const { http, estable, elemento } = await abrir(true);
+
+    boton(elemento, 'Reprocesar pendientes').click();
+    await estable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.textContent).toContain('los 2 errores pendientes');
+    boton(dialogo, 'Reprocesar').click();
+    await estable();
+
+    http.expectOne('/api/v1/cortes/7/reproceso').flush({ corridaId: 20, tipo: 'REPROCESO_ERRORES', alcance: 2 });
+    await estable();
+    http.expectOne('/api/v1/corridas/20/progreso').flush({
+      corridaId: 20,
+      estado: 'EN_EJECUCION',
+      paso: 'CRUZAR',
+      pasoEtiqueta: 'Cruzar con las cuentas por cobrar',
+      procesados: 1,
+      total: 2,
+      porcentaje: 50,
+      etaSegundos: 1,
+      iniciadaAt: '2026-12-01T10:05:00-05:00',
+      actualizadoAt: '2026-12-01T10:05:01-05:00',
+      error: null,
+    });
+    await estable();
+
+    expect(elemento.querySelector('[aria-labelledby="titulo-reproceso"]')?.textContent).toContain(
+      'Cruzar con las cuentas por cobrar: 1 de 2 · 50 %',
+    );
+  });
+
+  it('CP-058-01-5 un rol que solo consulta no ve la selección ni las acciones', async () => {
+    const { elemento } = await abrir(false);
+
+    expect(elemento.querySelector('mat-checkbox')).toBeNull();
+    expect(boton(elemento, 'Reprocesar pendientes')).toBeUndefined();
+  });
+});

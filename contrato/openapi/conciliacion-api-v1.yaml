@@ -1,10 +1,13 @@
-# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). 0.8.0-borrador: porcentaje y error del avance de la corrida (AP-221), nulos del avance y de las transacciones del corte (D-01). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
+# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). 0.8.0-borrador: porcentaje y error del avance de la corrida (AP-221), nulos del avance y de las transacciones del corte (D-01). 0.9.0-borrador: aplicados y asignadoA de la bandeja de errores (AP-223), nulos del error (D-01). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
 # Generado a partir de DOC-015 §5.4.3 y SCREEN_API_MAPPING.md §4 (PROMPT 11).
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.8.0-borrador
-  description: '**0.8.0-borrador (AP-221 y D-01, 01-dic-2026):** en el avance de la corrida (`Progreso`), `porcentaje` es un entero de 0 a 100 con los registros procesados sobre el total del paso, redondeado hacia abajo, y `error` es el motivo con el que falló la corrida o nulo; admiten nulo `etaSegundos` del avance y `liquidacion`, `voucher`, `lote`, `autorizacion`, `marca` y `comision` de las transacciones del corte (`getCortesXTransacciones`).
+  version: 0.9.0-borrador
+  description: '**0.9.0-borrador (AP-223 y D-01, 01-dic-2026):** en `POST /errores/acciones`, `aplicados` es la lista de `{errorId, estado}` de los errores tratados; en `PATCH /errores/{id}`, `asignadoA` es el id de un usuario activo con rol AN, CO o AD; en `Error`, `asignadoA` es `{id, nombre}` o nulo, y admiten nulo `voucher`, `lote`, `autorizacion`, `valorAx`, `diferencia` y `corridaResolucionId`.
+
+
+    **0.8.0-borrador (AP-221 y D-01, 01-dic-2026):** en el avance de la corrida (`Progreso`), `porcentaje` es un entero de 0 a 100 con los registros procesados sobre el total del paso, redondeado hacia abajo, y `error` es el motivo con el que falló la corrida o nulo; admiten nulo `etaSegundos` del avance y `liquidacion`, `voucher`, `lote`, `autorizacion`, `marca` y `comision` de las transacciones del corte (`getCortesXTransacciones`).
 
 
     **0.7.0-borrador (AP-220 y D-01, 01-dic-2026):** esquema común `CorridaResumen` para las corridas del corte (`getCortesX`) y la lista de corridas (`getCorridas`); `montos` de la corrida con los términos de la ecuación en importe; admiten nulo `transitoria` y `checklistCierre.transitoriaCero` del corte, y `corridaOrigenId`, `versionParametrosId`, `parametrosHash`, `finalizadaAt`, `resultados` y `transitoriaProyectada` de la corrida.
@@ -2860,8 +2863,18 @@ paths:
                 properties:
                   aplicados:
                     type: array
+                    description: Los errores a los que se aplicó la acción, con el estado en que quedan (AP-223)
                     items:
-                      description: Estructura no definida en el diseño (DOC-015 §5.4.3)
+                      type: object
+                      properties:
+                        errorId:
+                          type: integer
+                          format: int64
+                        estado:
+                          type: string
+                      required:
+                      - errorId
+                      - estado
                   rechazados:
                     type: array
                     items:
@@ -2967,7 +2980,9 @@ paths:
               type: object
               properties:
                 asignadoA:
-                  description: Estructura no definida en el diseño (DOC-015 §5.4.3)
+                  type: integer
+                  format: int64
+                  description: Id de un usuario activo con rol AN, CO o AD (AP-223)
               required:
               - asignadoA
       responses:
@@ -7636,17 +7651,32 @@ components:
           type: integer
           format: int64
         voucher:
-          type: string
+          type:
+          - string
+          - 'null'
+          description: Nulo si el archivo del liquidador no lo trae (D-01)
         lote:
-          type: string
+          type:
+          - string
+          - 'null'
+          description: Nulo si el archivo del liquidador no lo trae (D-01)
         autorizacion:
-          type: string
+          type:
+          - string
+          - 'null'
+          description: Nulo si el archivo del liquidador no lo trae (D-01)
         valorBanco:
           $ref: '#/components/schemas/Dinero'
         valorAx:
-          $ref: '#/components/schemas/Dinero'
+          anyOf:
+          - $ref: '#/components/schemas/Dinero'
+          - type: 'null'
+          description: Valor de la cuenta por cobrar candidata; nulo si no hubo candidata (D-01)
         diferencia:
-          $ref: '#/components/schemas/Dinero'
+          anyOf:
+          - $ref: '#/components/schemas/Dinero'
+          - type: 'null'
+          description: Valor del liquidador menos valor en el ERP; nula si no hubo candidata (D-01)
         motivo:
           type: string
         diagnostico:
@@ -7669,10 +7699,25 @@ components:
         estado:
           type: string
         corridaResolucionId:
-          type: integer
+          type:
+          - integer
+          - 'null'
           format: int64
+          description: Corrida que resolvió el error; nula mientras no la haya (D-01)
         asignadoA:
-          description: Estructura no definida en el diseño (DOC-015 §5.4.3)
+          anyOf:
+          - type: object
+            properties:
+              id:
+                type: integer
+                format: int64
+              nombre:
+                type: string
+            required:
+            - id
+            - nombre
+          - type: 'null'
+          description: Usuario a quien se asignó la investigación; nulo si nadie (AP-223)
       required:
       - id
       - transaccionId

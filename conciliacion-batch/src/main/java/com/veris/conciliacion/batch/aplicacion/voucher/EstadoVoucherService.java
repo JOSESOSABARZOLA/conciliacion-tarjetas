@@ -26,6 +26,12 @@ public class EstadoVoucherService {
         return vouchers.cambiarEstado(ids, NORMALIZADA, "CONCILIADA");
     }
 
+    /** Los que cruzaron en un reproceso (RF-044): de error a conciliados. */
+    @Transactional
+    public int conciliarErrores(List<Long> ids) {
+        return vouchers.cambiarEstado(ids, "NO_CUADRADA", "CONCILIADA");
+    }
+
     @Transactional
     public int noCuadrar(List<Long> ids) {
         return vouchers.cambiarEstado(ids, NORMALIZADA, "NO_CUADRADA");

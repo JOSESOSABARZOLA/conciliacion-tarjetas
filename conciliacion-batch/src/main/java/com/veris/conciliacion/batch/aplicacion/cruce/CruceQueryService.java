@@ -31,4 +31,22 @@ public class CruceQueryService {
     public Set<String> identidadesCruzadasFueraDe(List<Long> archivos) {
         return matches.identidadesVivasFueraDe(archivos);
     }
+
+    /** El cruce vivo de cada voucher, por voucher. */
+    @Transactional(readOnly = true)
+    public Map<Long, Long> cruceDeCadaVoucher(List<Long> vouchers) {
+        return matches.matchesVivos(vouchers);
+    }
+
+    /** Todas las identidades ya cruzadas: un reproceso solo cruza con las libres (RF-044). */
+    @Transactional(readOnly = true)
+    public Set<String> identidadesCruzadas() {
+        return matches.identidadesVivas();
+    }
+
+    /** La corrida que hizo cada cruce, por cruce. */
+    @Transactional(readOnly = true)
+    public Map<Long, Long> corridaDeCadaCruce(List<Long> cruces) {
+        return matches.corridasDe(cruces);
+    }
 }

@@ -1,7 +1,9 @@
 package com.veris.conciliacion.batch.aplicacion.errores;
 
 import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
+import com.veris.conciliacion.batch.aplicacion.cruce.CruceQueryService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
+import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.VoucherDeCorrida;
 import com.veris.conciliacion.batch.persistencia.errores.ErrorConciliacionRepository;
@@ -13,6 +15,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import org.springframework.stereotype.Service;
@@ -28,20 +31,48 @@ public class ErrorConciliacionQueryService {
     /** Cuántos ids van en cada consulta: el controlador de PostgreSQL admite 32.767 parámetros por sentencia. */
     private static final int IDS_POR_CONSULTA = 1_000;
 
+    private static final String GENERICA = "Investigue el error y descártelo con su justificación si no lo es";
+
+    /**
+     * Qué hacer con cada motivo (CUI-11), provisional (AP-223): solo nombra las acciones disponibles y dice cuándo la
+     * sugerida aún no lo está.
+     */
+    private static final Map<String, String> ACCION_SUGERIDA = Map.of(
+            "SIN_REGISTRO", "Pida a caja el registro que falta, cargue el reporte nuevo y reprocese los pendientes",
+            "OTRO_BANCO", "Confirme en qué banco se registró; reclasificar a otro banco aún no está disponible",
+            "VOUCHER_MAL_DIGITADO",
+                    "Compare fecha, valor y autorización con el ERP; corregir el voucher aún no está disponible (Q-37)",
+            "COLISION", "Investigue cuál de las cuentas por cobrar candidatas corresponde",
+            "DIF_VALOR_CENTAVOS", "Revise la diferencia; aceptar con ajuste aún no está disponible (Q-38)",
+            "PARTIDA_EN_VARIAS_LINEAS", "Investigue la partida registrada en varias líneas",
+            "RECHAZO_BANCO", "Gestione la recuperación con el liquidador y descarte el error con su justificación",
+            "SOBRANTE_CANDIDATO", "Agote la búsqueda; derivar a sobrante aún no está disponible");
+
     private final ErrorConciliacionRepository errores;
     private final VoucherQueryService vouchers;
     private final IngestaQueryService ingesta;
     private final CatalogoQueryService catalogos;
+    private final UsuarioQueryService usuarios;
+    private final CruceQueryService cruces;
 
     public ErrorConciliacionQueryService(
             ErrorConciliacionRepository errores,
             VoucherQueryService vouchers,
             IngestaQueryService ingesta,
-            CatalogoQueryService catalogos) {
+            CatalogoQueryService catalogos,
+            UsuarioQueryService usuarios,
+            CruceQueryService cruces) {
         this.errores = errores;
         this.vouchers = vouchers;
         this.ingesta = ingesta;
         this.catalogos = catalogos;
+        this.usuarios = usuarios;
+        this.cruces = cruces;
+    }
+
+    /** Qué hacer con un error de un motivo, provisional (AP-223). */
+    public static String accionSugerida(String motivo) {
+        return ACCION_SUGERIDA.getOrDefault(motivo, GENERICA);
     }
 
     @Transactional(readOnly = true)
@@ -49,8 +80,8 @@ public class ErrorConciliacionQueryService {
         return errores.abiertosDelCorte(corteId);
     }
 
-    /** Los errores pendientes de un motivo: cuántos y por cuánto, según el valor de sus vales. */
-    public record PorMotivo(String motivo, String etiqueta, long cantidad, Money monto) {}
+    /** Los errores pendientes de un motivo: cuántos y por cuánto, según el valor de sus vales, y qué hacer. */
+    public record PorMotivo(String motivo, String etiqueta, long cantidad, Money monto, String accionSugerida) {}
 
     /** Los errores de un corte, pendientes por motivo (CA-036-02). */
     public record ResumenDeErrores(long pendientes, long resueltos, List<PorMotivo> porMotivo) {}
@@ -69,8 +100,8 @@ public class ErrorConciliacionQueryService {
         }
         Map<String, String> etiquetas = catalogos.etiquetasDeMotivos();
         List<PorMotivo> porMotivo = new ArrayList<>();
-        cantidades.forEach((motivo, cantidad) -> porMotivo.add(
-                new PorMotivo(motivo, etiquetas.getOrDefault(motivo, motivo), cantidad, montos.get(motivo))));
+        cantidades.forEach((motivo, cantidad) -> porMotivo.add(new PorMotivo(
+                motivo, etiquetas.getOrDefault(motivo, motivo), cantidad, montos.get(motivo), accionSugerida(motivo))));
         return new ResumenDeErrores(recuentos.pendientes(), recuentos.resueltos(), porMotivo);
     }
 
@@ -90,7 +121,20 @@ public class ErrorConciliacionQueryService {
             String motivo,
             String etiqueta,
             String detalle,
-            String estado) {}
+            String estado,
+            String queHacer,
+            List<String> accionesDisponibles,
+            Optional<Asignado> asignadoA,
+            Optional<Long> corridaResolucionId) {}
+
+    /** A quién se asignó la investigación de un error. */
+    public record Asignado(long id, String nombre) {}
+
+    /** Un error, como en la bandeja (para responder a quien lo trató). */
+    @Transactional(readOnly = true)
+    public Optional<ErrorDeLaBandeja> porId(long errorId) {
+        return errores.porId(errorId).map(fila -> deLaBandeja(List.of(fila)).getFirst());
+    }
 
     /** Una página de la bandeja, al estilo de Spring Data. */
     public record PaginaDeErrores(
@@ -100,7 +144,14 @@ public class ErrorConciliacionQueryService {
     @Transactional(readOnly = true)
     public PaginaDeErrores bandeja(long corteId, String motivo, String estado, int pagina, int tamano) {
         long total = errores.contar(corteId, motivo, estado);
-        List<ErrorFila> filas = errores.pagina(corteId, motivo, estado, pagina * tamano, tamano);
+        List<ErrorDeLaBandeja> contenido =
+                deLaBandeja(errores.pagina(corteId, motivo, estado, pagina * tamano, tamano));
+        int totalPaginas = tamano == 0 ? 0 : (int) ((total + tamano - 1) / tamano);
+        return new PaginaDeErrores(contenido, pagina, tamano, total, totalPaginas);
+    }
+
+    /** Lo de otros dueños se pide una vez por página: vales, cuentas por cobrar, usuarios y cruces. */
+    private List<ErrorDeLaBandeja> deLaBandeja(List<ErrorFila> filas) {
         Map<Long, VoucherDeCorrida> delVoucher = new HashMap<>();
         vouchers.porIds(filas.stream().map(ErrorFila::transaccionId).toList())
                 .forEach(voucher -> delVoucher.put(voucher.id(), voucher));
@@ -109,6 +160,15 @@ public class ErrorConciliacionQueryService {
                 fila -> candidataUnica(fila.candidatos()).ifPresent(partida -> candidataUnica.put(fila.id(), partida)));
         Map<Long, Money> valoresErp = ingesta.valoresDePartidas(List.copyOf(candidataUnica.values()));
         Map<String, String> etiquetas = catalogos.etiquetasDeMotivos();
+        Map<Long, String> nombres = usuarios.nombres(filas.stream()
+                .map(ErrorFila::asignadoA)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList());
+        Map<Long, Long> corridaDelCruce = cruces.corridaDeCadaCruce(filas.stream()
+                .map(ErrorFila::resueltoMatchId)
+                .filter(Objects::nonNull)
+                .toList());
         List<ErrorDeLaBandeja> contenido = new ArrayList<>();
         for (ErrorFila fila : filas) {
             VoucherDeCorrida voucher = delVoucher.get(fila.transaccionId());
@@ -127,10 +187,22 @@ public class ErrorConciliacionQueryService {
                     fila.motivo(),
                     etiquetas.getOrDefault(fila.motivo(), fila.motivo()),
                     fila.detalle(),
-                    fila.estado()));
+                    fila.estado(),
+                    accionSugerida(fila.motivo()),
+                    tratable(fila.estado())
+                            ? ErrorConciliacionService.DISPONIBLES.stream()
+                                    .map(Enum::name)
+                                    .toList()
+                            : List.of(),
+                    Optional.ofNullable(fila.asignadoA())
+                            .map(id -> new Asignado(id, nombres.getOrDefault(id, "Usuario " + id))),
+                    Optional.ofNullable(fila.resueltoMatchId()).map(corridaDelCruce::get)));
         }
-        int totalPaginas = tamano == 0 ? 0 : (int) ((total + tamano - 1) / tamano);
-        return new PaginaDeErrores(contenido, pagina, tamano, total, totalPaginas);
+        return contenido;
+    }
+
+    private static boolean tratable(String estado) {
+        return "ABIERTO".equals(estado) || "EN_INVESTIGACION".equals(estado);
     }
 
     private static Optional<Long> candidataUnica(String candidatos) {

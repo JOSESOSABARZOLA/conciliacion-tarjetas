@@ -275,7 +275,7 @@ public class PasosDeLaCorrida {
         return new DatosDelCruce(rechazados, aCruzar, universo);
     }
 
-    private static LlaveDeCruce llave(VoucherDeCorrida voucher, List<String> llaves) {
+    static LlaveDeCruce llave(VoucherDeCorrida voucher, List<String> llaves) {
         List<String> valores = new ArrayList<>();
         for (String llave : llaves) {
             if (!voucher.llaves().containsKey(llave)) {

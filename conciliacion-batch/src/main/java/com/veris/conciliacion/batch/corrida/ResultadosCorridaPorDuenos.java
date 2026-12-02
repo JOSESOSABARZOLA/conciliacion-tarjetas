@@ -4,8 +4,10 @@ import com.veris.conciliacion.batch.aplicacion.calculo.CalculoService;
 import com.veris.conciliacion.batch.aplicacion.calculo.CalculoService.CalculosDeCorrida;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.CorridaSellada;
+import com.veris.conciliacion.batch.aplicacion.cruce.CruceQueryService;
 import com.veris.conciliacion.batch.aplicacion.cruce.CruceService;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionService;
+import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionService.CruceDelVale;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionService.ErrorDeCorrida;
 import com.veris.conciliacion.batch.aplicacion.voucher.EstadoVoucherService;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
@@ -33,6 +35,7 @@ public class ResultadosCorridaPorDuenos implements ResultadosCorrida {
     private final CalculoService calculos;
     private final EstadoVoucherService estados;
     private final VoucherQueryService vouchers;
+    private final CruceQueryService consultasDeCruces;
 
     public ResultadosCorridaPorDuenos(
             CorridaQueryService corridas,
@@ -40,13 +43,15 @@ public class ResultadosCorridaPorDuenos implements ResultadosCorrida {
             ErrorConciliacionService errores,
             CalculoService calculos,
             EstadoVoucherService estados,
-            VoucherQueryService vouchers) {
+            VoucherQueryService vouchers,
+            CruceQueryService consultasDeCruces) {
         this.corridas = corridas;
         this.cruces = cruces;
         this.errores = errores;
         this.calculos = calculos;
         this.estados = estados;
         this.vouchers = vouchers;
+        this.consultasDeCruces = consultasDeCruces;
     }
 
     @Override
@@ -97,6 +102,30 @@ public class ResultadosCorridaPorDuenos implements ResultadosCorrida {
                 .filter(error -> error.motivo() != MotivoDeError.RECHAZO_BANCO)
                 .map(ErrorDelVoucher::voucherId)
                 .toList());
+    }
+
+    @Override
+    public void conciliarErrores(long corridaId, List<Conciliado> bloque) {
+        CorridaSellada corrida = corridas.sellada(corridaId);
+        String regla = corrida.pack()
+                .pack()
+                .nivelExacto()
+                .orElseThrow(() -> new IllegalStateException("El pack de la corrida no tiene nivel exacto"));
+        List<Long> vales = bloque.stream().map(Conciliado::voucherId).toList();
+        cruces.registrarExactos(corridaId, corrida.pack().bankPackId(), regla, bloque);
+        estados.conciliarErrores(vales);
+        Map<Long, Long> cruceDelVale = consultasDeCruces.cruceDeCadaVoucher(vales);
+        errores.resolverPorCruce(
+                vales.stream()
+                        .filter(cruceDelVale::containsKey)
+                        .map(vale -> new CruceDelVale(vale, cruceDelVale.get(vale)))
+                        .toList(),
+                corrida.creadaPor());
+    }
+
+    @Override
+    public void reabrirErrores(long corridaId, List<ErrorDelVoucher> bloque) {
+        errores.reabrir(bloque);
     }
 
     private Map<Long, VoucherDeCorrida> porId(List<Long> ids) {

@@ -1,21 +1,76 @@
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ErrorDeConciliacion, Pagina, ResumenDeErrores } from '../../core/api/contrato';
+import {
+  AccionDeError,
+  ErrorDeConciliacion,
+  Pagina,
+  Progreso,
+  ResultadoDeAcciones,
+  ResumenDeErrores,
+} from '../../core/api/contrato';
+import { CorridasApi } from '../../core/api/corridas-api';
 import { CortesApi } from '../../core/api/cortes-api';
+import { ErroresApi } from '../../core/api/errores-api';
 import { mensajeDeError } from '../../core/http/problema';
+import { OPERAN } from '../../core/sesion/guardas';
+import { Sesion } from '../../core/sesion/sesion';
+import { ConfirmarReproceso } from './confirmar-reproceso';
+import { DescartarErrores } from './descartar-errores';
 
 const TAMANO_DE_PAGINA = 50;
+/** Cada cuánto se pregunta el avance del reproceso: 2 s, y 10 s con la pestaña oculta (DOC-015 §5.6.2). */
+const SONDEO_MS = 2000;
+const SONDEO_OCULTA_MS = 10000;
 
-/** Los errores de un corte agrupados por motivo, y su bandeja (HU-036; CA-036-02). */
+const NOMBRE_DEL_ESTADO: Record<string, string> = {
+  ABIERTO: 'Abierto',
+  EN_INVESTIGACION: 'En investigación',
+  EN_REPROCESO: 'En reproceso',
+  RESUELTO_MATCH: 'Resuelto por cruce',
+  RESUELTO_SOBRANTE: 'Resuelto como sobrante',
+  DESCARTADO: 'Descartado',
+};
+
+/** Las acciones del diseño que aún no se pueden aplicar, y por qué (AP-223). */
+const NO_DISPONIBLES = [
+  { accion: 'Corregir el voucher', porQue: 'dónde se corrige el dato mal digitado está pendiente de VERIS (Q-37)' },
+  { accion: 'Aceptar con ajuste', porQue: 'la tolerancia de las diferencias está pendiente de VERIS (Q-38)' },
+  { accion: 'Reclasificar a otro banco', porQue: 'falta definir qué asiento contable implica' },
+  { accion: 'Derivar a sobrante', porQue: 'los sobrantes llegan con la conciliación del estado de cuenta' },
+];
+
+/**
+ * SCR-008: los errores de un corte agrupados por motivo, con su diagnóstico y su acción sugerida; descartar con
+ * justificación, tomar para investigar y reprocesar solo lo pendiente (HU-036 a HU-038; AP-223).
+ */
 @Component({
   selector: 'conc-errores',
-  imports: [RouterLink, MatButtonModule],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatCheckboxModule,
+    MatFormFieldModule,
+    MatProgressBarModule,
+    MatSelectModule,
+  ],
   templateUrl: './errores.html',
 })
 export class Errores implements OnInit {
   private readonly cortes = inject(CortesApi);
+  private readonly erroresApi = inject(ErroresApi);
+  private readonly corridas = inject(CorridasApi);
+  private readonly sesion = inject(Sesion);
+  private readonly dialogo = inject(MatDialog);
+  private sondeo: ReturnType<typeof setTimeout> | null = null;
 
   /** El corte de la ruta {@code errores/:corteId}. */
   readonly corteId = input.required<string>();
@@ -23,22 +78,163 @@ export class Errores implements OnInit {
   protected readonly corte = computed(() => Number(this.corteId()));
   protected readonly resumen = signal<ResumenDeErrores | null>(null);
   protected readonly motivo = signal<string | null>(null);
+  protected readonly estado = new FormControl<string | null>(null);
+  protected readonly estados = Object.entries(NOMBRE_DEL_ESTADO).map(([valor, nombre]) => ({ valor, nombre }));
   protected readonly pagina = signal<Pagina<ErrorDeConciliacion> | null>(null);
   protected readonly error = signal<string | null>(null);
+  protected readonly puedeOperar = signal(false);
+  protected readonly seleccion = signal<ReadonlySet<number>>(new Set());
+  protected readonly resultado = signal<ResultadoDeAcciones | null>(null);
+  protected readonly trabajando = signal(false);
+  protected readonly reproceso = signal<Progreso | null>(null);
+  protected readonly noDisponibles = NO_DISPONIBLES;
+  /** Los de la página que se pueden tratar: solo ellos se seleccionan. */
+  protected readonly tratables = computed(() =>
+    (this.pagina()?.content ?? []).filter((fila) => fila.accionesDisponibles.length > 0),
+  );
+  protected readonly todosElegidos = computed(
+    () => this.tratables().length > 0 && this.tratables().every((fila) => this.seleccion().has(fila.id)),
+  );
+
+  constructor() {
+    this.estado.valueChanges.subscribe(() => void this.verPagina(this.motivo(), 0));
+    inject(DestroyRef).onDestroy(() => this.detenerSondeo());
+  }
 
   async ngOnInit(): Promise<void> {
+    this.puedeOperar.set(this.sesion.tieneRol(OPERAN));
+    await this.recargar();
+  }
+
+  protected nombreDelEstado(estado: string): string {
+    return NOMBRE_DEL_ESTADO[estado] ?? estado;
+  }
+
+  protected async verPagina(motivo: string | null, numero: number): Promise<void> {
+    this.motivo.set(motivo);
+    this.seleccion.set(new Set());
     try {
-      this.resumen.set(await firstValueFrom(this.cortes.resumenDeErrores(this.corte())));
-      await this.verPagina(null, 0);
+      this.pagina.set(
+        await firstValueFrom(this.cortes.errores(this.corte(), motivo, numero, TAMANO_DE_PAGINA, this.estado.value)),
+      );
     } catch (error) {
       this.error.set(mensajeDeError(error));
     }
   }
 
-  protected async verPagina(motivo: string | null, numero: number): Promise<void> {
-    this.motivo.set(motivo);
+  protected elegir(fila: ErrorDeConciliacion, elegido: boolean): void {
+    const nueva = new Set(this.seleccion());
+    if (elegido) {
+      nueva.add(fila.id);
+    } else {
+      nueva.delete(fila.id);
+    }
+    this.seleccion.set(nueva);
+  }
+
+  protected elegirTodos(elegidos: boolean): void {
+    this.seleccion.set(elegidos ? new Set(this.tratables().map((fila) => fila.id)) : new Set());
+  }
+
+  protected async descartar(): Promise<void> {
+    const ids = [...this.seleccion()];
+    const justificacion = await firstValueFrom(
+      this.dialogo
+        .open<DescartarErrores, number, string>(DescartarErrores, { data: ids.length, width: '36rem' })
+        .afterClosed(),
+    );
+    if (justificacion) {
+      await this.aplicar(ids, 'DESCARTAR', justificacion);
+    }
+  }
+
+  /** En lote, el error queda asignado a quien lo toma. */
+  protected async tomarParaInvestigar(): Promise<void> {
+    await this.aplicar([...this.seleccion()], 'MARCAR_INVESTIGACION');
+  }
+
+  /** Desde la fila (OPA-028): el error queda asignado a quien lo toma. */
+  protected async tomar(fila: ErrorDeConciliacion): Promise<void> {
+    const usuario = this.sesion.usuario();
+    if (!usuario) {
+      return;
+    }
+    this.trabajando.set(true);
     try {
-      this.pagina.set(await firstValueFrom(this.cortes.errores(this.corte(), motivo, numero, TAMANO_DE_PAGINA)));
+      await firstValueFrom(this.erroresApi.asignar(fila.id, usuario.id));
+      this.resultado.set({ aplicados: [{ errorId: fila.id, estado: 'EN_INVESTIGACION' }], rechazados: [] });
+      this.error.set(null);
+      await this.recargar();
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.trabajando.set(false);
+    }
+  }
+
+  protected async reprocesar(): Promise<void> {
+    const confirmado = await firstValueFrom(
+      this.dialogo
+        .open<ConfirmarReproceso, number, boolean>(ConfirmarReproceso, {
+          data: this.resumen()?.pendientes ?? 0,
+          width: '36rem',
+        })
+        .afterClosed(),
+    );
+    if (!confirmado) {
+      return;
+    }
+    this.trabajando.set(true);
+    try {
+      const lanzado = await firstValueFrom(this.cortes.reprocesar(this.corte()));
+      await this.seguirReproceso(lanzado.corridaId);
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+      this.trabajando.set(false);
+    }
+  }
+
+  private async aplicar(ids: number[], accion: AccionDeError, justificacion: string | null = null): Promise<void> {
+    this.trabajando.set(true);
+    try {
+      this.resultado.set(await firstValueFrom(this.erroresApi.aplicar(ids, accion, justificacion)));
+      this.error.set(null);
+      await this.recargar();
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.trabajando.set(false);
+    }
+  }
+
+  private async seguirReproceso(corridaId: number): Promise<void> {
+    try {
+      const avance = await firstValueFrom(this.corridas.progreso(corridaId));
+      if (avance.estado !== 'EN_EJECUCION') {
+        this.reproceso.set(avance.estado === 'FALLIDA' ? avance : null);
+        this.trabajando.set(false);
+        await this.recargar();
+        return;
+      }
+      this.reproceso.set(avance);
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    }
+    const espera = document.visibilityState === 'hidden' ? SONDEO_OCULTA_MS : SONDEO_MS;
+    this.sondeo = setTimeout(() => void this.seguirReproceso(corridaId), espera);
+  }
+
+  private detenerSondeo(): void {
+    if (this.sondeo !== null) {
+      clearTimeout(this.sondeo);
+      this.sondeo = null;
+    }
+  }
+
+  private async recargar(): Promise<void> {
+    try {
+      this.resumen.set(await firstValueFrom(this.cortes.resumenDeErrores(this.corte())));
+      await this.verPagina(this.motivo(), this.pagina()?.page ?? 0);
     } catch (error) {
       this.error.set(mensajeDeError(error));
     }

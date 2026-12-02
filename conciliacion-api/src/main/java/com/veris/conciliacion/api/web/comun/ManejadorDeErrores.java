@@ -2,6 +2,7 @@ package com.veris.conciliacion.api.web.comun;
 
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaEnCurso;
 import com.veris.conciliacion.batch.aplicacion.corrida.LanzamientoNoValido;
+import com.veris.conciliacion.batch.aplicacion.errores.ErrorNoTratable;
 import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionNoValida;
 import com.veris.conciliacion.batch.aplicacion.ingesta.ArchivoNoAnulable;
 import com.veris.conciliacion.core.comun.TransicionInvalida;
@@ -63,9 +64,16 @@ public class ManejadorDeErrores {
             case BANCO_DESCONOCIDO, CORTE_DE_OTRO_BANCO ->
                 responder(400, PETICION_INVALIDA, error.getMessage(), List.of());
             case CORTE_NO_ABIERTO -> responder(409, "PERIODO_CERRADO", error.getMessage(), List.of());
-            case SIN_PACK, SIN_INSUMOS, SIN_REPORTE_ERP ->
+            case SIN_PACK, SIN_INSUMOS, SIN_REPORTE_ERP, SIN_CONCILIACION_PREVIA ->
                 responder(409, TRANSICION_INVALIDA, error.getMessage(), List.of());
+            // El contrato documenta un 422 sin código para el reproceso sin errores abiertos (OPA-029)
+            case SIN_ERRORES_ABIERTOS -> responder(422, "SIN_ERRORES_ABIERTOS", error.getMessage(), List.of());
         };
+    }
+
+    @ExceptionHandler(ErrorNoTratable.class)
+    public ResponseEntity<Problema> errorNoTratable(ErrorNoTratable error) {
+        return responder(409, TRANSICION_INVALIDA, error.getMessage(), List.of());
     }
 
     @ExceptionHandler(ExportacionNoValida.class)

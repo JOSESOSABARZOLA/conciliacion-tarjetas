@@ -72,6 +72,34 @@ public class CorridaRepository {
                 .single();
     }
 
+    /**
+     * Crea un reproceso {@code EN_EJECUCION} enlazado a la corrida de la que parte (RF-044; FLN-07), con el pack y la
+     * carga del reporte que se sellan en él.
+     *
+     * @throws org.springframework.dao.DuplicateKeyException si ya hay una en ejecución del mismo banco y corte
+     */
+    public long crearReproceso(CorridaNueva corrida, long origenId) {
+        return jdbc.sql("""
+                        INSERT INTO corridas (banco_id, bank_pack_id, pack_version, git_commit, pack_hash, schema_version,
+                                              carga_reporte_id, corte_id, tipo, corrida_origen_id, estado, created_by)
+                        VALUES (:banco, :pack, :version, :commit, :hash, :esquema, :carga, :corte, 'REPROCESO_ERRORES',
+                                :origen, 'EN_EJECUCION', :usuario)
+                        RETURNING id
+                        """)
+                .param("banco", corrida.bancoId())
+                .param("pack", corrida.bankPackId())
+                .param("version", corrida.packVersion())
+                .param("commit", corrida.gitCommit())
+                .param("hash", corrida.packHash())
+                .param("esquema", corrida.schemaVersion())
+                .param("carga", corrida.cargaReporteId())
+                .param("corte", corrida.corteId())
+                .param("origen", origenId)
+                .param("usuario", corrida.creadaPor())
+                .query(Long.class)
+                .single();
+    }
+
     public void anotarArchivos(long corridaId, List<Long> archivos) {
         for (long archivo : archivos) {
             jdbc.sql("INSERT INTO corrida_archivos (corrida_id, archivo_id) VALUES (:corrida, :archivo)"

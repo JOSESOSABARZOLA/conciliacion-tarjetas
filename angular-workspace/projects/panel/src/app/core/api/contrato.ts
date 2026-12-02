@@ -101,6 +101,7 @@ export interface ResumenDeErrores {
   porMotivo: { motivo: string; etiqueta: string; cantidad: number; monto: Dinero; accionSugerida: string | null }[];
 }
 
+/** Un error de la bandeja (`Error`, contrato 0.9.0-borrador, AP-223). */
 export interface ErrorDeConciliacion {
   id: number;
   transaccionId: number;
@@ -112,7 +113,31 @@ export interface ErrorDeConciliacion {
   diferencia: Dinero | null;
   motivo: string;
   diagnostico: { quePaso: string | null; porQue: string | null; queHacer: string | null };
+  accionesDisponibles: AccionDeError[];
   estado: string;
+  corridaResolucionId: number | null;
+  asignadoA: { id: number; nombre: string } | null;
+}
+
+export type AccionDeError =
+  | 'RECLASIFICAR'
+  | 'ACEPTAR_AJUSTE'
+  | 'MARCAR_INVESTIGACION'
+  | 'CORREGIR_VOUCHER'
+  | 'DERIVAR_SOBRANTE'
+  | 'DESCARTAR';
+
+/** 200 de POST /errores/acciones: lo que se aplicó y lo que no, fila por fila (contrato 0.9.0-borrador). */
+export interface ResultadoDeAcciones {
+  aplicados: { errorId: number; estado: string }[];
+  rechazados: { errorId: number; quePaso: string; porQue: string }[];
+}
+
+/** 202 de POST /cortes/{id}/reproceso. */
+export interface ReprocesoLanzado {
+  corridaId: number;
+  tipo: string;
+  alcance: number;
 }
 
 export interface Pagina<T> {

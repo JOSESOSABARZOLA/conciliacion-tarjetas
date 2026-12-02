@@ -89,7 +89,8 @@ public class CorridaQueryService {
             long cargaReporteId,
             long corteId,
             String estado,
-            List<Long> insumos) {}
+            List<Long> insumos,
+            long creadaPor) {}
 
     /**
      * @throws IllegalStateException si la corrida no existe o el pack sellado ya no está desplegado: la corrida se
@@ -109,7 +110,8 @@ public class CorridaQueryService {
                 corrida.cargaReporteId(),
                 corrida.corteId(),
                 corrida.estado(),
-                corridas.archivos(corridaId));
+                corridas.archivos(corridaId),
+                corrida.creadaPor());
     }
 
     /** La última corrida completada de un corte y si cuadra su ecuación de control (DEC-007). */
