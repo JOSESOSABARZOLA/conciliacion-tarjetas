@@ -80,6 +80,9 @@ public class ArchivoController {
         if (estado == EstadoArchivo.VALIDADO && tipo == TipoInsumo.PARTIDAS_ABIERTAS_ERP) {
             ingesta.cargarReporteErp(archivoId);
         }
+        if (estado == EstadoArchivo.VALIDADO && tipo == TipoInsumo.ESTADO_CUENTA) {
+            ingesta.cargarEstadoCuenta(archivoId);
+        }
         ResumenDelArchivo resumen = consultas.resumen(archivoId).orElseThrow();
         if (EstadoArchivo.RECHAZADO.name().equals(resumen.estado())) {
             return ResponseEntity.ok(ArchivoResultadoResponse.rechazado(nombre, resumen.errorDetalle()));
@@ -100,9 +103,12 @@ public class ArchivoController {
                         ErrorDeLaApi.campoNoValido("tipo", "debe ser uno de " + Arrays.toString(TipoInsumo.values())));
     }
 
-    /** El reporte del ERP no es de un banco; el resto necesita su banco (AP-192, cambio 2 del contrato). */
+    /**
+     * El reporte del ERP no es de un banco; el resto necesita su banco (AP-192, cambio 2 del contrato), y el estado de
+     * cuenta, el banco receptor (AP-226).
+     */
     private String banco(TipoInsumo tipo, Long bancoId) {
-        if (tipo.usaPackComun()) {
+        if (!tipo.llevaBanco()) {
             return null;
         }
         if (bancoId == null) {

@@ -261,4 +261,23 @@ public class VoucherRepository {
                         fila.getString("estado")))
                 .list();
     }
+
+    /**
+     * Lo que se debía pagar por cada liquidación: la suma del valor a pagar de sus vales, sin los rechazados ni los
+     * anulados (DIN-12, DIN-14; AP-226).
+     */
+    public Map<Long, BigDecimal> valorAPagarPorLiquidacion(List<Long> liquidaciones) {
+        Map<Long, BigDecimal> valores = new TreeMap<>();
+        if (liquidaciones.isEmpty()) {
+            return valores;
+        }
+        jdbc.sql("""
+                        SELECT liquidacion_id, coalesce(sum(valor_neto), 0) AS valor FROM transacciones_canonicas
+                        WHERE liquidacion_id IN (:liquidaciones) AND NOT es_rechazo AND estado <> 'ANULADA'
+                        GROUP BY liquidacion_id
+                        """).param("liquidaciones", liquidaciones).query(fila -> {
+            valores.put(fila.getLong("liquidacion_id"), fila.getBigDecimal("valor"));
+        });
+        return valores;
+    }
 }

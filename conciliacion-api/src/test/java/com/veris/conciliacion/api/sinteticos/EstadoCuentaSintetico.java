@@ -1,0 +1,114 @@
+package com.veris.conciliacion.api.sinteticos;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+
+/**
+ * El estado de cuenta sintético del banco receptor de una entrega de Diners, con el layout provisional del pack común
+ * (AP-226): la primera liquidación tiene su acreditación exacta, la segunda una con un centavo de más, la tercera dos
+ * acreditaciones con sus mismos dígitos, y las demás ninguna. Lleva además un débito y un crédito sin liquidación. El
+ * formato real está por confirmar (Q-98): pendiente de validar con real.
+ */
+final class EstadoCuentaSintetico {
+
+    static final List<String> CABECERA =
+            List.of("Fecha", "Codigo", "Concepto", "Tipo", "Documento", "Oficina", "Monto");
+
+    private static final String HOJA = "MOVIMIENTOS-SINTETICO";
+    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/uuuu");
+    private static final BigDecimal UN_CENTAVO = new BigDecimal("0.01");
+    private static final BigDecimal COMISION_BANCARIA = new BigDecimal("3.50");
+    private static final BigDecimal TRANSFERENCIA = new BigDecimal("150.00");
+    private static final int DIAS_HASTA_EL_PAGO = 2;
+
+    private EstadoCuentaSintetico() {}
+
+    /** Lo que se debía pagar por cada liquidación del escenario: el valor a pagar de sus vales sin rechazados. */
+    static Map<String, BigDecimal> porLiquidacion(EscenarioDiners escenario) {
+        Map<String, BigDecimal> valores = new LinkedHashMap<>();
+        for (ValeSintetico vale : escenario.vales()) {
+            BigDecimal valor = vale.rechazado() ? BigDecimal.ZERO : vale.valorPago();
+            valores.merge(vale.liquidacion(), valor, BigDecimal::add);
+        }
+        return valores;
+    }
+
+    static byte[] escribir(EscenarioDiners escenario) {
+        LocalDate pago = escenario.corte().plusDays(DIAS_HASTA_EL_PAGO);
+        List<List<Object>> filas = new ArrayList<>();
+        int orden = 0;
+        for (Map.Entry<String, BigDecimal> liquidacion :
+                porLiquidacion(escenario).entrySet()) {
+            String concepto = "0000000" + orden + "-DINERS SINTETICO-N2-" + liquidacion.getKey();
+            switch (orden) {
+                case 0 -> filas.add(credito(pago, concepto, liquidacion.getValue(), orden));
+                case 1 ->
+                    filas.add(credito(pago, concepto, liquidacion.getValue().add(UN_CENTAVO), orden));
+                case 2 -> {
+                    filas.add(credito(pago, concepto, liquidacion.getValue(), orden));
+                    filas.add(credito(pago.plusDays(1), concepto, liquidacion.getValue(), orden + 100));
+                }
+                default -> {
+                    // Sin acreditación: no ha llegado su pago
+                }
+            }
+            orden++;
+        }
+        filas.add(List.of(
+                FECHA.format(pago),
+                "002001",
+                "COMISION BANCARIA SINTETICA",
+                "D",
+                "DOC-SINT-D",
+                "MATRIZ",
+                COMISION_BANCARIA));
+        filas.add(List.of(
+                FECHA.format(pago),
+                "001099",
+                "TRANSFERENCIA SINTETICA SIN LIQUIDACION",
+                "C",
+                "DOC-SINT-T",
+                "MATRIZ",
+                TRANSFERENCIA));
+        return libro(filas);
+    }
+
+    private static List<Object> credito(LocalDate fecha, String concepto, BigDecimal monto, int orden) {
+        return List.of(FECHA.format(fecha), "001045", concepto, "C", "DOC-SINT-" + orden, "AGENCIA SINTETICA", monto);
+    }
+
+    private static byte[] libro(List<List<Object>> filas) {
+        try (XSSFWorkbook libro = LibroSintetico.nuevoXlsx()) {
+            Sheet hoja = libro.createSheet(HOJA);
+            Row titulos = hoja.createRow(0);
+            for (int i = 0; i < CABECERA.size(); i++) {
+                titulos.createCell(i).setCellValue(CABECERA.get(i));
+            }
+            for (List<Object> valores : filas) {
+                Row fila = hoja.createRow(hoja.getPhysicalNumberOfRows());
+                for (int i = 0; i < valores.size(); i++) {
+                    Object valor = valores.get(i);
+                    if (valor instanceof BigDecimal importe) {
+                        // El monto, en una celda numérica, como en un export de Excel; el lector lo lee como texto
+                        fila.createCell(i).setCellValue(importe.doubleValue());
+                    } else {
+                        fila.createCell(i).setCellValue((String) valor);
+                    }
+                }
+            }
+            return LibroSintetico.bytes(libro);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}

@@ -39,6 +39,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/corte/corte').then((m) => m.Corte),
   },
   {
+    path: 'cortes/:corteId/estado-cuenta',
+    title: 'Estado de cuenta del corte',
+    canActivate: [conRol(CONSULTAN)],
+    loadComponent: () => import('./features/estado-cuenta/estado-cuenta').then((m) => m.EstadoCuenta),
+  },
+  {
     path: 'errores/:corteId',
     title: 'Errores del corte',
     canActivate: [conRol(CONSULTAN)],

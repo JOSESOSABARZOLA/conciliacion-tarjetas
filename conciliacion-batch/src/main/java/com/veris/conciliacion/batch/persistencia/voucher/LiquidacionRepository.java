@@ -87,4 +87,48 @@ public class LiquidacionRepository {
                 .query((fila, n) -> new LiquidacionExistente(fila.getLong("id"), fila.getLong("archivo_id")))
                 .optional();
     }
+
+    /** Una liquidación del corte con lo que necesita su conciliación contra el estado de cuenta (AP-226). */
+    public record LiquidacionParaBanco(
+            long id,
+            long bancoId,
+            String numeroLiquidacion,
+            String numeroLiquidacion5d,
+            LocalDate fechaCorte,
+            LocalDate fechaPagoReal,
+            String estado) {}
+
+    public List<LiquidacionParaBanco> paraBanco(long corteId) {
+        return jdbc.sql("""
+                        SELECT id, banco_id, numero_liquidacion, numero_liquidacion_5d, fecha_corte, fecha_pago_real,
+                               estado
+                        FROM liquidaciones WHERE corte_id = :corte AND estado <> 'ANULADA'
+                        ORDER BY numero_liquidacion NULLS LAST, id
+                        """)
+                .param("corte", corteId)
+                .query((fila, n) -> new LiquidacionParaBanco(
+                        fila.getLong("id"),
+                        fila.getLong("banco_id"),
+                        fila.getString("numero_liquidacion"),
+                        fila.getString("numero_liquidacion_5d"),
+                        fila.getObject("fecha_corte", LocalDate.class),
+                        fila.getObject("fecha_pago_real", LocalDate.class),
+                        fila.getString("estado")))
+                .list();
+    }
+
+    /** @return si quedó conciliada con el banco, con la fecha de pago real de su acreditación (DIN-13) */
+    public boolean conciliarConBanco(long id, LocalDate fechaPagoReal) {
+        return jdbc.sql("""
+                        UPDATE liquidaciones SET estado = 'CONCILIADA_BANCO', fecha_pago_real = :fecha
+                        WHERE id = :id AND estado = 'ABIERTA'
+                        """).param("id", id).param("fecha", fechaPagoReal).update() == 1;
+    }
+
+    public Optional<Long> corteDe(long liquidacionId) {
+        return jdbc.sql("SELECT corte_id FROM liquidaciones WHERE id = :id")
+                .param("id", liquidacionId)
+                .query(Long.class)
+                .optional();
+    }
 }

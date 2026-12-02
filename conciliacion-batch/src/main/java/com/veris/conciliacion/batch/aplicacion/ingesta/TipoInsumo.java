@@ -12,4 +12,9 @@ public enum TipoInsumo {
     public boolean usaPackComun() {
         return this == ESTADO_CUENTA || this == PARTIDAS_ABIERTAS_ERP;
     }
+
+    /** Todos llegan con su banco salvo el reporte del ERP; el estado de cuenta, con el banco receptor (AP-226). */
+    public boolean llevaBanco() {
+        return this != PARTIDAS_ABIERTAS_ERP;
+    }
 }

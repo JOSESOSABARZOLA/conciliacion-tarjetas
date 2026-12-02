@@ -23,7 +23,7 @@ export interface Banco {
   marcas: string[];
 }
 
-export type TipoDeArchivo = 'LIQUIDACION' | 'PARTIDAS_ABIERTAS_ERP';
+export type TipoDeArchivo = 'LIQUIDACION' | 'PARTIDAS_ABIERTAS_ERP' | 'ESTADO_CUENTA';
 
 /** 201 de POST /archivos: recibido y validado; el reporte del ERP, además, cargado. */
 export interface ArchivoCargado {
@@ -322,4 +322,56 @@ export interface Sobrante {
 /** 200 de POST /sobrantes/derivar. */
 export interface SobrantesDerivados {
   derivados: { sobranteId: number; estado: string }[];
+}
+
+/** `ResumenEstadoDeCuenta` (contrato 0.11.0-borrador, AP-226). */
+export interface ResumenEstadoDeCuenta {
+  propuestas: number;
+  confirmadas: number;
+  rechazadas: number;
+  porCruzar: number;
+  conDiferencia: number;
+  colisiones: number;
+  sinAcreditacion: number;
+  pendientesLegitimos: number;
+}
+
+/** `MovimientoDeEstadoDeCuenta`: un crédito del estado de cuenta del banco receptor. */
+export interface MovimientoDeEstadoDeCuenta {
+  partidaId: number;
+  fecha: string;
+  monto: Dinero;
+  concepto: string | null;
+  documento: string | null;
+  liquidacion5d: string | null;
+}
+
+export type ResultadoContraEstadoDeCuenta =
+  | 'PROPUESTA'
+  | 'CONFIRMADA'
+  | 'RECHAZADA'
+  | 'POR_CRUZAR'
+  | 'CON_DIFERENCIA'
+  | 'COLISION'
+  | 'SIN_ACREDITACION'
+  | 'PENDIENTE_LEGITIMO';
+
+/** `LiquidacionContraEstadoDeCuenta`. */
+export interface LiquidacionContraEstadoDeCuenta {
+  liquidacionId: number;
+  numeroLiquidacion: string | null;
+  fechaCorte: string | null;
+  valorEsperado: Dinero;
+  acreditacion: MovimientoDeEstadoDeCuenta | null;
+  diferencia: Dinero | null;
+  resultado: ResultadoContraEstadoDeCuenta;
+  cruceBancarioId: number | null;
+  fechaPagoReal: string | null;
+}
+
+/** 200 de GET /cortes/{id}/estado-cuenta. */
+export interface EstadoDeCuenta {
+  resumen: ResumenEstadoDeCuenta;
+  liquidaciones: LiquidacionContraEstadoDeCuenta[];
+  creditosSinLiquidacion: MovimientoDeEstadoDeCuenta[];
 }

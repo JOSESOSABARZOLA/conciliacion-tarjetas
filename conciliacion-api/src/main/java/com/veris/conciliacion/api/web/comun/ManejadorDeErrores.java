@@ -3,6 +3,7 @@ package com.veris.conciliacion.api.web.comun;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaEnCurso;
 import com.veris.conciliacion.batch.aplicacion.corrida.LanzamientoNoValido;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorNoTratable;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaNoValido;
 import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionNoValida;
 import com.veris.conciliacion.batch.aplicacion.ingesta.ArchivoNoAnulable;
 import com.veris.conciliacion.core.comun.TransicionInvalida;
@@ -68,6 +69,15 @@ public class ManejadorDeErrores {
                 responder(409, TRANSICION_INVALIDA, error.getMessage(), List.of());
             // El contrato documenta un 422 sin código para el reproceso sin errores abiertos (OPA-029)
             case SIN_ERRORES_ABIERTOS -> responder(422, "SIN_ERRORES_ABIERTOS", error.getMessage(), List.of());
+        };
+    }
+
+    @ExceptionHandler(EstadoDeCuentaNoValido.class)
+    public ResponseEntity<Problema> estadoDeCuenta(EstadoDeCuentaNoValido error) {
+        return switch (error.motivo()) {
+            case CORTE_CERRADO -> responder(409, "PERIODO_CERRADO", error.getMessage(), List.of());
+            case SIN_ESTADO_DE_CUENTA, CRUCE_NO_PROPUESTO ->
+                responder(409, TRANSICION_INVALIDA, error.getMessage(), List.of());
         };
     }
 

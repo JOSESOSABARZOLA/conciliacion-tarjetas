@@ -8,6 +8,7 @@ import com.veris.conciliacion.core.expresiones.EvaluadorPropio;
 import com.veris.conciliacion.core.expresiones.Valor;
 import com.veris.conciliacion.core.pack.LayoutDelPack;
 import com.veris.conciliacion.core.pack.LayoutDelPack.CuadrePorBloque;
+import com.veris.conciliacion.core.pack.RolLayout;
 import com.veris.conciliacion.core.parsing.ResultadoNormalizacion.LiquidacionNormalizada;
 import com.veris.conciliacion.core.parsing.ResultadoNormalizacion.VoucherNormalizado;
 import java.io.ByteArrayInputStream;
@@ -525,6 +526,57 @@ class NormalizerTest {
                     Map.entry("documento", "0000000000001")));
             valores.putAll(cambios);
             return ExcelDePrueba.fila(reporte, valores);
+        }
+    }
+
+    /**
+     * El estado de cuenta del banco receptor con el layout provisional del pack común (AP-226): la llave débil sale del
+     * concepto con las transformaciones del layout. Valores inventados; pendiente de validar con real (Q-98).
+     */
+    @Nested
+    @DisplayName("Estado de cuenta con el layout provisional del pack común (HU-041)")
+    class EstadoDeCuenta {
+
+        private static final List<Object> CABECERA =
+                List.of("Fecha", "Codigo", "Concepto", "Tipo", "Documento", "Oficina", "Monto");
+
+        private final LayoutDelPack estado = ExcelDePrueba.packs().comun().orElseThrow().layouts().stream()
+                .filter(layout -> layout.rol() == RolLayout.ESTADO_CUENTA)
+                .findFirst()
+                .orElseThrow();
+
+        @Test
+        @DisplayName("CP-041-01-1 Cada movimiento queda en campos canónicos y del concepto salen los 5 últimos dígitos"
+                + " de la liquidación (DIN-11)")
+        void movimientos() {
+            ResultadoNormalizacion resultado = leer(List.of(
+                    movimiento("00000001-DINERS SINTETICO-N2-12345687170", "C", new BigDecimal("2065.12")),
+                    movimiento("COMISION SINTETICA SIN NUMERO", "D", new BigDecimal("3.50"))));
+
+            assertThat(resultado.observadas()).isEmpty();
+            VoucherNormalizado credito = resultado.vouchers().getFirst();
+            assertThat(credito.fecha("fecha_acreditacion")).contains(LocalDate.of(2026, 5, 4));
+            assertThat(credito.texto("numero_liquidacion_corto")).contains("87170");
+            assertThat(credito.texto("concepto")).contains("00000001-DINERS SINTETICO-N2-12345687170");
+            assertThat(credito.texto("tipo_movimiento")).contains("C");
+            assertThat(credito.texto("referencia_bancaria")).contains("DOC-SINT-1");
+            assertThat(credito.importe("monto_movimiento")).contains(Money.de("2065.12"));
+            VoucherNormalizado debito = resultado.vouchers().get(1);
+            assertThat(debito.texto("numero_liquidacion_corto")).isEmpty();
+        }
+
+        private ResultadoNormalizacion leer(List<List<Object>> movimientos) {
+            List<List<Object>> filas = new ArrayList<>();
+            filas.add(CABECERA);
+            filas.addAll(movimientos);
+            HojaLeida hoja = LectorXls.leer(
+                    new ByteArrayInputStream(ExcelDePrueba.libro(filas)), estado.archivo(), FILAS_MAXIMAS);
+            return normalizer.normalizar(new Normalizer.Entrada(
+                    estado, ExcelDePrueba.campos(), List.of(), Map.of(), "estado-sintetico.xlsx", hoja));
+        }
+
+        private static List<Object> movimiento(String concepto, String tipo, BigDecimal monto) {
+            return List.of("04/05/2026", "001045", concepto, tipo, "DOC-SINT-1", "AGENCIA SINTETICA", monto);
         }
     }
 }

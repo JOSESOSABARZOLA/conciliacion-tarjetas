@@ -3,6 +3,7 @@ package com.veris.conciliacion.batch.aplicacion.voucher;
 import com.veris.conciliacion.batch.persistencia.voucher.LiquidacionRepository;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,5 +25,35 @@ public class LiquidacionQueryService {
         return liquidaciones.delCorte(corteId).stream()
                 .map(fila -> new LiquidacionDelCorte(fila.numeroLiquidacion(), fila.fechaCorte()))
                 .toList();
+    }
+
+    /** Una liquidación del corte frente al estado de cuenta: su número, sus 5 dígitos, sus fechas y su estado. */
+    public record LiquidacionParaBanco(
+            long id,
+            long bancoId,
+            String numeroLiquidacion,
+            String numeroLiquidacion5d,
+            LocalDate fechaCorte,
+            LocalDate fechaPagoReal,
+            String estado) {}
+
+    @Transactional(readOnly = true)
+    public List<LiquidacionParaBanco> paraBanco(long corteId) {
+        return liquidaciones.paraBanco(corteId).stream()
+                .map(fila -> new LiquidacionParaBanco(
+                        fila.id(),
+                        fila.bancoId(),
+                        fila.numeroLiquidacion(),
+                        fila.numeroLiquidacion5d(),
+                        fila.fechaCorte(),
+                        fila.fechaPagoReal(),
+                        fila.estado()))
+                .toList();
+    }
+
+    /** El corte de una liquidación. */
+    @Transactional(readOnly = true)
+    public Optional<Long> corteDe(long liquidacionId) {
+        return liquidaciones.corteDe(liquidacionId);
     }
 }

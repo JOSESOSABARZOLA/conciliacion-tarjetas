@@ -3,6 +3,7 @@ package com.veris.conciliacion.batch.persistencia.catalogos;
 import java.sql.Array;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -46,5 +47,28 @@ public class CatalogoRepository {
 
     private static List<String> marcas(Array arreglo) throws SQLException {
         return arreglo == null ? List.of() : List.of((String[]) arreglo.getArray());
+    }
+
+    /** La cuenta principal y activa de un banco receptor, si la tiene. */
+    public Optional<Long> cuentaPrincipal(long bancoId) {
+        return jdbc.sql("""
+                        SELECT id FROM cuentas_bancarias WHERE banco_id = :banco AND es_principal AND activo
+                        ORDER BY id LIMIT 1
+                        """).param("banco", bancoId).query(Long.class).optional();
+    }
+
+    /** Da de alta una cuenta del banco, o la deja como está si ya existe; devuelve su id. */
+    public long asegurarCuenta(long bancoId, String numero, String descripcion) {
+        return jdbc.sql("""
+                        INSERT INTO cuentas_bancarias (banco_id, numero_cuenta, descripcion)
+                        VALUES (:banco, :numero, :descripcion)
+                        ON CONFLICT (banco_id, numero_cuenta) DO UPDATE SET descripcion = EXCLUDED.descripcion
+                        RETURNING id
+                        """)
+                .param("banco", bancoId)
+                .param("numero", numero)
+                .param("descripcion", descripcion)
+                .query(Long.class)
+                .single();
     }
 }

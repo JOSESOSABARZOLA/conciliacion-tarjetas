@@ -213,4 +213,13 @@ public class VoucherQueryService {
                                 fila.estado())));
         return vales;
     }
+
+    /** Lo que se debía pagar por cada liquidación (DIN-14): el valor a pagar de sus vales sin rechazados. */
+    @Transactional(readOnly = true)
+    public Map<Long, Money> valorAPagarPorLiquidacion(List<Long> liquidaciones) {
+        Map<Long, Money> valores = new LinkedHashMap<>();
+        vouchers.valorAPagarPorLiquidacion(liquidaciones)
+                .forEach((liquidacion, valor) -> valores.put(liquidacion, Money.exacto(valor)));
+        return valores;
+    }
 }

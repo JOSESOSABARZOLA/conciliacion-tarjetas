@@ -1,0 +1,155 @@
+package com.veris.conciliacion.batch.persistencia.estadocuenta;
+
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.OffsetDateTime;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+/**
+ * {@code cruces_bancarios} y sus líneas, con JDBC (CMP-EST). Cada cruce de Diners es de una liquidación con un crédito
+ * del estado de cuenta (DIN-12); la cabecera y sus líneas cuadran al confirmar la transacción (V002) y el estado de
+ * las líneas sigue al de la cabecera ({@code ON UPDATE CASCADE}).
+ */
+@Repository
+public class CruceBancarioRepository {
+
+    private static final String NATURALEZA = "CREDITO";
+
+    /** Una propuesta de cruce débil de una liquidación con un crédito (DIN-11; AP-226). */
+    public record PropuestaNueva(
+            long bancoId,
+            long bankPackId,
+            String regla,
+            long liquidacionId,
+            long partidaId,
+            BigDecimal importeLiquidacion,
+            BigDecimal importeMovimiento) {}
+
+    /** Un cruce con su liquidación y su movimiento. */
+    public record CruceFila(long id, long liquidacionId, long partidaId, String estado) {}
+
+    private static final String COLUMNAS = """
+            SELECT c.id, l.liquidacion_id, p.partida_estado_cuenta_id, c.estado
+            FROM cruces_bancarios c
+            JOIN cruce_bancario_liquidaciones l ON l.cruce_bancario_id = c.id
+            JOIN cruce_bancario_partidas p ON p.cruce_bancario_id = c.id
+            """;
+
+    private final NamedParameterJdbcTemplate jdbc;
+
+    public CruceBancarioRepository(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** @return el id del cruce propuesto, con su línea de liquidación y la del movimiento */
+    public long proponer(PropuestaNueva propuesta) {
+        Long id = jdbc.queryForObject(
+                """
+                INSERT INTO cruces_bancarios (banco_id, naturaleza, tipo, regla_aplicada, bank_pack_id,
+                                              importe_liquidaciones, importe_movimientos, estado)
+                VALUES (:banco, :naturaleza, 'DEBIL', :regla, :pack, :liquidacion, :movimiento, 'PROPUESTO')
+                RETURNING id
+                """,
+                new MapSqlParameterSource("banco", propuesta.bancoId())
+                        .addValue("naturaleza", NATURALEZA)
+                        .addValue("regla", propuesta.regla())
+                        .addValue("pack", propuesta.bankPackId())
+                        .addValue("liquidacion", propuesta.importeLiquidacion())
+                        .addValue("movimiento", propuesta.importeMovimiento()),
+                Long.class);
+        long cruce = id == null ? 0 : id;
+        jdbc.update(
+                """
+                INSERT INTO cruce_bancario_liquidaciones (cruce_bancario_id, naturaleza, estado, liquidacion_id,
+                                                          importe_aplicado)
+                VALUES (:cruce, :naturaleza, 'PROPUESTO', :liquidacion, :importe)
+                """,
+                new MapSqlParameterSource("cruce", cruce)
+                        .addValue("naturaleza", NATURALEZA)
+                        .addValue("liquidacion", propuesta.liquidacionId())
+                        .addValue("importe", propuesta.importeLiquidacion()));
+        jdbc.update(
+                """
+                INSERT INTO cruce_bancario_partidas (cruce_bancario_id, naturaleza, estado, partida_estado_cuenta_id,
+                                                     importe_aplicado)
+                VALUES (:cruce, :naturaleza, 'PROPUESTO', :partida, :importe)
+                """,
+                new MapSqlParameterSource("cruce", cruce)
+                        .addValue("naturaleza", NATURALEZA)
+                        .addValue("partida", propuesta.partidaId())
+                        .addValue("importe", propuesta.importeMovimiento()));
+        return cruce;
+    }
+
+    /** Los cruces de unas liquidaciones, en cualquier estado, del más antiguo al más reciente. */
+    public List<CruceFila> deLiquidaciones(Collection<Long> liquidaciones) {
+        if (liquidaciones.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query(
+                COLUMNAS + " WHERE l.liquidacion_id IN (:liquidaciones) ORDER BY c.id",
+                new MapSqlParameterSource("liquidaciones", liquidaciones),
+                (fila, n) -> fila(fila));
+    }
+
+    /** La liquidación del cruce vivo de cada movimiento que tiene uno, por movimiento. */
+    public Map<Long, Long> liquidacionDelCruceVivo(Collection<Long> partidas) {
+        Map<Long, Long> vivos = new HashMap<>();
+        if (partidas.isEmpty()) {
+            return vivos;
+        }
+        jdbc.query(
+                COLUMNAS
+                        + " WHERE p.partida_estado_cuenta_id IN (:partidas) AND c.estado IN ('PROPUESTO','CONFIRMADO')",
+                new MapSqlParameterSource("partidas", partidas),
+                (RowCallbackHandler)
+                        fila -> vivos.put(fila.getLong("partida_estado_cuenta_id"), fila.getLong("liquidacion_id")));
+        return vivos;
+    }
+
+    public Optional<CruceFila> porId(long id) {
+        return jdbc
+                .query(COLUMNAS + " WHERE c.id = :id", new MapSqlParameterSource("id", id), (fila, n) -> fila(fila))
+                .stream()
+                .findFirst();
+    }
+
+    /** @return si pasó de propuesto a confirmado, con quién y cuándo (D-3) */
+    public boolean confirmar(long id, long usuarioId, OffsetDateTime ahora) {
+        return jdbc.update(
+                        "UPDATE cruces_bancarios SET estado = 'CONFIRMADO', confirmado_por = :usuario,"
+                                + " confirmado_at = :ahora WHERE id = :id AND estado = 'PROPUESTO'",
+                        new MapSqlParameterSource("id", id)
+                                .addValue("usuario", usuarioId)
+                                .addValue("ahora", ahora))
+                == 1;
+    }
+
+    /** @return si pasó de propuesto a rechazado, con quién y cuándo */
+    public boolean rechazar(long id, long usuarioId, OffsetDateTime ahora) {
+        return jdbc.update(
+                        "UPDATE cruces_bancarios SET estado = 'RECHAZADO', rechazado_por = :usuario,"
+                                + " rechazado_at = :ahora WHERE id = :id AND estado = 'PROPUESTO'",
+                        new MapSqlParameterSource("id", id)
+                                .addValue("usuario", usuarioId)
+                                .addValue("ahora", ahora))
+                == 1;
+    }
+
+    private static CruceFila fila(ResultSet fila) throws SQLException {
+        return new CruceFila(
+                fila.getLong("id"),
+                fila.getLong("liquidacion_id"),
+                fila.getLong("partida_estado_cuenta_id"),
+                fila.getString("estado"));
+    }
+}

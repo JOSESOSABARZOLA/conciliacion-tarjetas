@@ -35,6 +35,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -234,10 +235,32 @@ public final class Normalizer {
             case "trim" -> texto.strip();
             // La fecha llega como número AAAAMMDD; la conversión la hace el tipo fecha con ese formato
             case "numero_a_fecha" -> texto;
+            case "regex_extraer" -> extraer(transformacion, texto);
+            case "ultimos_n_digitos" -> ultimos(transformacion, texto);
             default ->
                 throw new LecturaNoValida(
                         "La transformación '" + transformacion.tipo() + "' del layout todavía no está implementada");
         };
+    }
+
+    /**
+     * El grupo de la primera coincidencia de {@code patron} (el 1, salvo que {@code grupo} diga otro); vacío si no hay
+     * coincidencia. Lo usa, por ejemplo, el estado de cuenta para sacar del concepto el número de la liquidación (AP-226).
+     */
+    private static String extraer(Transformacion transformacion, String texto) {
+        String patron = Optional.ofNullable(transformacion.parametros().get("patron"))
+                .orElseThrow(() -> new LecturaNoValida("La transformación regex_extraer del layout no tiene patron"));
+        int grupo = Integer.parseInt(transformacion.parametros().getOrDefault("grupo", "1"));
+        Matcher coincidencia = Pattern.compile(patron).matcher(texto);
+        return coincidencia.find() ? coincidencia.group(grupo) : "";
+    }
+
+    /** Los últimos {@code n} caracteres, o el texto entero si es más corto (DIN-11: los 5 dígitos de la liquidación). */
+    private static String ultimos(Transformacion transformacion, String texto) {
+        int cuantos = Integer.parseInt(Optional.ofNullable(
+                        transformacion.parametros().get("n"))
+                .orElseThrow(() -> new LecturaNoValida("La transformación ultimos_n_digitos del layout no tiene n")));
+        return texto.length() <= cuantos ? texto : texto.substring(texto.length() - cuantos);
     }
 
     private static Money importe(String texto) {

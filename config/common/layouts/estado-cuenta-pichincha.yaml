@@ -1,0 +1,33 @@
+# Estado de cuenta del banco receptor de Diners (Banco Pichincha): las acreditaciones con que el liquidador paga cada
+# liquidación (DIN-09, DIN-11 a DIN-13). PROVISIONAL (AP-226): VERIS aún no lo ha entregado (Q-98). En las capturas
+# documentadas el archivo del banco no muestra cabecera (doc 22 §2.2.4); los nombres de columna son los de la tabla de
+# cruce que arma hoy el analista con sus movimientos (doc 22 §2.5). Se leen como origen_provisional, solo en borrador y
+# con el estado de cuenta sintético (V6 no deja pasar el pack a producción con ellos).
+#
+# El concepto trae el número de la liquidación al final (p. ej. "NNNNNNNN-<LIQUIDADOR>-<referencia y liquidación>"):
+# los 5 últimos dígitos de ese número son la llave débil del cruce (DIN-11).
+layout:
+  id: estado-cuenta-pichincha
+  descripcion: "Estado de cuenta del banco receptor de Diners, en Excel, con el layout de la tabla de cruce actual"
+  rol: estado_cuenta
+  inmutable: true                               # un movimiento bancario no se modifica (RF-051; PAC-17)
+fuente:
+  canal: POR_CONFIRMAR                          # hoy lo provee otra área de VERIS (DIN-09; Q-98)
+archivo:
+  formato: POR_CONFIRMAR
+  formato_provisional: xlsx
+  encoding: POR_CONFIRMAR
+  hoja: 0
+  tiene_cabecera: true                          # las capturas no muestran la del banco: por confirmar (Q-98)
+campos:
+  - { origen: POR_CONFIRMAR, destino: fecha_acreditacion, tipo: fecha, obligatorio: true,
+      origen_provisional: "Fecha", formato_origen: "DD/MM/AAAA" }        # fecha de pago real (DIN-13)
+  - { origen: POR_CONFIRMAR, destino: ignorar, tipo: string, origen_provisional: "Codigo" }   # código de transacción
+  - { origen: POR_CONFIRMAR, destino: concepto, tipo: string, obligatorio: true, origen_provisional: "Concepto" }
+  - { origen: POR_CONFIRMAR, destino: numero_liquidacion_corto, tipo: string, origen_provisional: "Concepto",
+      transformaciones: [ { tipo: regex_extraer, parametros: { patron: "([0-9]+)\\s*$" } },
+                          { tipo: ultimos_n_digitos, parametros: { n: "5" } } ] }   # DIN-11
+  - { origen: POR_CONFIRMAR, destino: tipo_movimiento, tipo: string, obligatorio: true, origen_provisional: "Tipo" }
+  - { origen: POR_CONFIRMAR, destino: referencia_bancaria, tipo: string, origen_provisional: "Documento" }
+  - { origen: POR_CONFIRMAR, destino: ignorar, tipo: string, origen_provisional: "Oficina" }   # agencia
+  - { origen: POR_CONFIRMAR, destino: monto_movimiento, tipo: decimal, obligatorio: true, origen_provisional: "Monto" }

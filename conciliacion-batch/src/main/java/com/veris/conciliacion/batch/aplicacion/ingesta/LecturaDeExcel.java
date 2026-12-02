@@ -80,6 +80,23 @@ public class LecturaDeExcel {
                 comun.pack().parametros());
     }
 
+    /**
+     * El estado de cuenta del banco receptor, con el layout del pack común (AP-226; provisional hasta Q-98).
+     *
+     * @throws LecturaNoValida si el pack común no tiene un único layout del estado de cuenta en Excel, o el archivo no
+     *     se puede leer con él
+     */
+    public ResultadoNormalizacion estadoDeCuenta(String ruta, String nombre, PackDesplegado comun) {
+        List<LayoutDelPack> layouts = comun.pack().layouts().stream()
+                .filter(layout -> layout.rol() == RolLayout.ESTADO_CUENTA)
+                .filter(LecturaDeExcel::enExcel)
+                .toList();
+        if (layouts.size() != 1) {
+            throw new LecturaNoValida("El pack común no tiene un único layout del estado de cuenta en Excel");
+        }
+        return leer(ruta, nombre, layouts.getFirst(), List.of(), comun.pack().parametros());
+    }
+
     private ResultadoNormalizacion leer(
             String ruta, String nombre, LayoutDelPack layout, List<String> llaves, Map<String, Valor> parametros) {
         CamposCanonicos campos = packs.comun()

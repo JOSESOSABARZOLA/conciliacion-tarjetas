@@ -59,4 +59,10 @@ public class CatalogoQueryService {
     public Optional<String> codigoDeBanco(long id) {
         return bancos.findById(id).map(Banco::getCodigo);
     }
+
+    /** La cuenta principal y activa de un banco receptor, donde se carga su estado de cuenta (AP-226). */
+    @Transactional(readOnly = true)
+    public Optional<Long> cuentaPrincipal(long bancoId) {
+        return catalogo.cuentaPrincipal(bancoId);
+    }
 }

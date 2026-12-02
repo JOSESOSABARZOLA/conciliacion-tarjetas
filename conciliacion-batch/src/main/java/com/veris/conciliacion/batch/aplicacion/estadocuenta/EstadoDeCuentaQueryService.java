@@ -1,0 +1,234 @@
+package com.veris.conciliacion.batch.aplicacion.estadocuenta;
+
+import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
+import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService.CorteDeBanco;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.MovimientoBancario;
+import com.veris.conciliacion.batch.aplicacion.voucher.LiquidacionQueryService;
+import com.veris.conciliacion.batch.aplicacion.voucher.LiquidacionQueryService.LiquidacionParaBanco;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
+import com.veris.conciliacion.batch.persistencia.estadocuenta.CruceBancarioRepository;
+import com.veris.conciliacion.batch.persistencia.estadocuenta.CruceBancarioRepository.CruceFila;
+import com.veris.conciliacion.core.canonical.Money;
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Las liquidaciones de un corte frente al estado de cuenta del banco receptor (SCR-011; RIP-03; HU-041). Solo lee. La
+ * regla es provisional (AP-226): cada liquidación busca los créditos con sus 5 últimos dígitos (DIN-11) y compara el
+ * monto con lo que se debía pagar, el valor a pagar de sus vales sin rechazados (DIN-12, DIN-14).
+ */
+@Service
+public class EstadoDeCuentaQueryService {
+
+    /**
+     * Cuántos días después del fin del corte puede llegar su pago: la fecha de pago se corre por feriados (DIN-13) y el
+     * corte de fin de mes se paga el mes siguiente (DIN-18). Provisional (AP-226).
+     */
+    static final int DIAS_DE_PAGO = 35;
+
+    private static final String CONFIRMADO = "CONFIRMADO";
+    private static final String PROPUESTO = "PROPUESTO";
+    private static final String RECHAZADO = "RECHAZADO";
+
+    /** Cómo está una liquidación frente al estado de cuenta (contrato 0.11.0-borrador). */
+    public enum Resultado {
+        PROPUESTA,
+        CONFIRMADA,
+        RECHAZADA,
+        POR_CRUZAR,
+        CON_DIFERENCIA,
+        COLISION,
+        SIN_ACREDITACION,
+        PENDIENTE_LEGITIMO
+    }
+
+    /** Una liquidación del corte frente al estado de cuenta. */
+    public record LineaDeLiquidacion(
+            long liquidacionId,
+            long bancoId,
+            Optional<String> numeroLiquidacion,
+            Optional<LocalDate> fechaCorte,
+            Money valorEsperado,
+            Optional<MovimientoBancario> acreditacion,
+            Optional<Money> diferencia,
+            Resultado resultado,
+            Optional<Long> cruceBancarioId,
+            Optional<LocalDate> fechaPagoReal) {}
+
+    /** Cuántas liquidaciones hay en cada resultado. */
+    public record Resumen(Map<Resultado, Integer> porResultado) {
+
+        public int de(Resultado resultado) {
+            return porResultado.getOrDefault(resultado, 0);
+        }
+    }
+
+    /** La vista del corte: el resumen, las liquidaciones y los créditos que no corresponden a ninguna de ellas. */
+    public record Vista(
+            Resumen resumen, List<LineaDeLiquidacion> liquidaciones, List<MovimientoBancario> sinLiquidacion) {}
+
+    private final CorteQueryService cortes;
+    private final LiquidacionQueryService liquidaciones;
+    private final VoucherQueryService vouchers;
+    private final IngestaQueryService ingesta;
+    private final CruceBancarioRepository cruces;
+
+    public EstadoDeCuentaQueryService(
+            CorteQueryService cortes,
+            LiquidacionQueryService liquidaciones,
+            VoucherQueryService vouchers,
+            IngestaQueryService ingesta,
+            CruceBancarioRepository cruces) {
+        this.cortes = cortes;
+        this.liquidaciones = liquidaciones;
+        this.vouchers = vouchers;
+        this.ingesta = ingesta;
+        this.cruces = cruces;
+    }
+
+    /** @return vacío si el corte no existe */
+    @Transactional(readOnly = true)
+    public Optional<Vista> vista(long corteId) {
+        return cortes.porId(corteId).map(this::vista);
+    }
+
+    private Vista vista(CorteDeBanco corte) {
+        List<LiquidacionParaBanco> delCorte = liquidaciones.paraBanco(corte.id());
+        List<Long> ids = delCorte.stream().map(LiquidacionParaBanco::id).toList();
+        Map<Long, Money> esperado = vouchers.valorAPagarPorLiquidacion(ids);
+        Map<Long, List<CruceFila>> crucesPorLiquidacion =
+                cruces.deLiquidaciones(ids).stream().collect(Collectors.groupingBy(CruceFila::liquidacionId));
+        List<MovimientoBancario> creditos =
+                ingesta.creditosEntre(corte.fechaDesde(), corte.fechaHasta().plusDays(DIAS_DE_PAGO));
+        Map<Long, MovimientoBancario> porId = new HashMap<>();
+        creditos.forEach(credito -> porId.put(credito.id(), credito));
+        Set<Long> deCruces = crucesPorLiquidacion.values().stream()
+                .flatMap(List::stream)
+                .map(CruceFila::partidaId)
+                .filter(partida -> !porId.containsKey(partida))
+                .collect(Collectors.toSet());
+        ingesta.movimientosBancarios(deCruces).forEach(movimiento -> porId.put(movimiento.id(), movimiento));
+        Map<Long, Long> tomados = cruces.liquidacionDelCruceVivo(
+                creditos.stream().map(MovimientoBancario::id).toList());
+        Map<String, List<MovimientoBancario>> porCincoDigitos = creditos.stream()
+                .filter(credito -> credito.liquidacion5d() != null)
+                .collect(Collectors.groupingBy(MovimientoBancario::liquidacion5d));
+
+        List<LineaDeLiquidacion> lineas = new ArrayList<>();
+        for (LiquidacionParaBanco liquidacion : delCorte) {
+            lineas.add(linea(
+                    liquidacion,
+                    esperado.getOrDefault(liquidacion.id(), Money.CERO),
+                    crucesPorLiquidacion.getOrDefault(liquidacion.id(), List.of()),
+                    porCincoDigitos,
+                    tomados,
+                    porId));
+        }
+        Set<String> cincoDigitosDelCorte = delCorte.stream()
+                .map(LiquidacionParaBanco::numeroLiquidacion5d)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Set<Long> usados = new HashSet<>(tomados.keySet());
+        List<MovimientoBancario> sinLiquidacion = creditos.stream()
+                .filter(credito -> !usados.contains(credito.id()))
+                .filter(credito -> !cincoDigitosDelCorte.contains(credito.liquidacion5d()))
+                .toList();
+        Map<Resultado, Integer> porResultado = new EnumMap<>(Resultado.class);
+        lineas.forEach(linea -> porResultado.merge(linea.resultado(), 1, Integer::sum));
+        return new Vista(new Resumen(porResultado), lineas, sinLiquidacion);
+    }
+
+    private static LineaDeLiquidacion linea(
+            LiquidacionParaBanco liquidacion,
+            Money esperado,
+            List<CruceFila> susCruces,
+            Map<String, List<MovimientoBancario>> porCincoDigitos,
+            Map<Long, Long> tomados,
+            Map<Long, MovimientoBancario> movimientos) {
+        Optional<CruceFila> vivo = susCruces.stream()
+                .filter(cruce -> PROPUESTO.equals(cruce.estado()) || CONFIRMADO.equals(cruce.estado()))
+                .reduce((primero, segundo) -> segundo);
+        if (vivo.isPresent()) {
+            Optional<MovimientoBancario> acreditacion =
+                    Optional.ofNullable(movimientos.get(vivo.get().partidaId()));
+            return new LineaDeLiquidacion(
+                    liquidacion.id(),
+                    liquidacion.bancoId(),
+                    Optional.ofNullable(liquidacion.numeroLiquidacion()),
+                    Optional.ofNullable(liquidacion.fechaCorte()),
+                    esperado,
+                    acreditacion,
+                    acreditacion.map(credito -> credito.valor().menos(esperado)),
+                    CONFIRMADO.equals(vivo.get().estado()) ? Resultado.CONFIRMADA : Resultado.PROPUESTA,
+                    Optional.of(vivo.get().id()),
+                    Optional.ofNullable(liquidacion.fechaPagoReal()));
+        }
+        List<MovimientoBancario> candidatos = Optional.ofNullable(liquidacion.numeroLiquidacion5d())
+                .map(cinco -> porCincoDigitos.getOrDefault(cinco, List.of()))
+                .orElse(List.of())
+                .stream()
+                .filter(credito -> !tomados.containsKey(credito.id()))
+                .toList();
+        if (candidatos.isEmpty()) {
+            return sinCruce(
+                    liquidacion,
+                    esperado,
+                    pendienteLegitima(liquidacion) ? Resultado.PENDIENTE_LEGITIMO : Resultado.SIN_ACREDITACION);
+        }
+        if (candidatos.size() > 1) {
+            return sinCruce(liquidacion, esperado, Resultado.COLISION);
+        }
+        MovimientoBancario credito = candidatos.getFirst();
+        Money diferencia = credito.valor().menos(esperado);
+        Optional<CruceFila> rechazado = susCruces.stream()
+                .filter(cruce -> RECHAZADO.equals(cruce.estado()) && cruce.partidaId() == credito.id())
+                .reduce((primero, segundo) -> segundo);
+        Resultado resultado = !diferencia.esCero()
+                ? Resultado.CON_DIFERENCIA
+                : rechazado.isPresent() ? Resultado.RECHAZADA : Resultado.POR_CRUZAR;
+        return new LineaDeLiquidacion(
+                liquidacion.id(),
+                liquidacion.bancoId(),
+                Optional.ofNullable(liquidacion.numeroLiquidacion()),
+                Optional.ofNullable(liquidacion.fechaCorte()),
+                esperado,
+                Optional.of(credito),
+                Optional.of(diferencia),
+                resultado,
+                rechazado.map(CruceFila::id),
+                Optional.ofNullable(liquidacion.fechaPagoReal()));
+    }
+
+    private static LineaDeLiquidacion sinCruce(LiquidacionParaBanco liquidacion, Money esperado, Resultado resultado) {
+        return new LineaDeLiquidacion(
+                liquidacion.id(),
+                liquidacion.bancoId(),
+                Optional.ofNullable(liquidacion.numeroLiquidacion()),
+                Optional.ofNullable(liquidacion.fechaCorte()),
+                esperado,
+                Optional.empty(),
+                Optional.empty(),
+                resultado,
+                Optional.empty(),
+                Optional.ofNullable(liquidacion.fechaPagoReal()));
+    }
+
+    /** DIN-18 provisional (AP-226, hasta Q-113): el corte de la liquidación cae el último día de su mes. */
+    static boolean pendienteLegitima(LiquidacionParaBanco liquidacion) {
+        LocalDate corte = liquidacion.fechaCorte();
+        return corte != null && corte.equals(corte.with(TemporalAdjusters.lastDayOfMonth()));
+    }
+}

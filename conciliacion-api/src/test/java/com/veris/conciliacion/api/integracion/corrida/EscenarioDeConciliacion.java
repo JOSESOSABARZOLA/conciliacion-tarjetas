@@ -84,6 +84,28 @@ public final class EscenarioDeConciliacion {
         return reporte;
     }
 
+    /**
+     * Carga el estado de cuenta sintético del banco receptor para la entrega (AP-226), con una cuenta sintética de ese
+     * banco, como la del perfil local.
+     */
+    public long cargarEstadoDeCuenta(Escenario escenario) {
+        Long receptor = jdbc.queryForObject("SELECT id FROM bancos WHERE codigo = 'pichincha'", Long.class);
+        jdbc.update(
+                "INSERT INTO cuentas_bancarias (banco_id, numero_cuenta, descripcion) VALUES (?, ?, ?)"
+                        + " ON CONFLICT (banco_id, numero_cuenta) DO NOTHING",
+                receptor,
+                "CTA-SINTETICA-0001",
+                "Cuenta sintética de las pruebas");
+        long estado = recibido(
+                "estado-cuenta-" + escenario.fechaCorte() + ".xlsx",
+                TipoInsumo.ESTADO_CUENTA,
+                GeneradorDeSinteticos.estadoDeCuentaDeLaEntrega(escenario.fechaCorte(), escenario.semilla()),
+                "pichincha");
+        assertThat(ingesta.validar(estado)).isEqualTo(EstadoArchivo.VALIDADO);
+        ingesta.cargarEstadoCuenta(estado);
+        return estado;
+    }
+
     /** Espera a que la corrida termine, como el panel mira el avance (HU-026). */
     public void esperar(long corrida) {
         Instant limite = Instant.now().plus(ESPERA_MAXIMA);
@@ -108,11 +130,15 @@ public final class EscenarioDeConciliacion {
     }
 
     private long recibido(String nombre, TipoInsumo tipo, byte[] contenido) {
+        return recibido(nombre, tipo, contenido, tipo.usaPackComun() ? null : DINERS);
+    }
+
+    private long recibido(String nombre, TipoInsumo tipo, byte[] contenido, String banco) {
         ResultadoRecepcion resultado = ingesta.recibir(new EntradaArchivo(
                 nombre,
                 OrigenArchivo.CARGA_MANUAL,
                 tipo,
-                tipo.usaPackComun() ? null : DINERS,
+                banco,
                 usuarios.idDelSistema(),
                 new ByteArrayInputStream(contenido)));
         assertThat(resultado).isInstanceOf(ResultadoRecepcion.Recibido.class);

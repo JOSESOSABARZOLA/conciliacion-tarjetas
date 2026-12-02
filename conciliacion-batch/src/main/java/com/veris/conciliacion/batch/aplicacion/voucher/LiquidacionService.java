@@ -80,4 +80,10 @@ public class LiquidacionService {
         }
         return existente.id();
     }
+
+    /** Al confirmar su cruce con el estado de cuenta (AP-226): conciliada con el banco y con su fecha de pago real. */
+    @Transactional
+    public boolean conciliarConBanco(long liquidacionId, LocalDate fechaPagoReal) {
+        return liquidaciones.conciliarConBanco(liquidacionId, fechaPagoReal);
+    }
 }

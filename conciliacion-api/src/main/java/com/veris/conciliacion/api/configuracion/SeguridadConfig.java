@@ -84,6 +84,10 @@ public class SeguridadConfig {
                         // Los sobrantes (AP-225): derivar y devolver a errores
                         .requestMatchers(HttpMethod.POST, BASE + "/sobrantes/**")
                         .hasAnyRole(OPERAN)
+                        // El estado de cuenta (AP-226): cruzar, confirmar y rechazar
+                        .requestMatchers(
+                                HttpMethod.POST, BASE + "/cortes/*/estado-cuenta/cruzar", BASE + "/cruces-bancarios/**")
+                        .hasAnyRole(OPERAN)
                         .requestMatchers(BASE + "/**")
                         .hasAnyRole(CONSULTAN)
                         .anyRequest()

@@ -43,3 +43,8 @@ campos:
   caja_origen:              { tipo: string,  nota: "Columna aprobado del reporte: la caja de origen" }
   fecha_contable:           { tipo: fecha,   nota: "La fecha contable de un archivo al ERP: la elige quien lo genera, una sola por archivo (CA-043-03)" }
   fecha_registro:           { tipo: fecha,   nota: "En el reporte es igual a la fecha de vencimiento" }
+  # Campos del estado de cuenta del banco receptor (AP-226; provisionales hasta Q-98)
+  tipo_movimiento:          { tipo: string,  columna_fisica: tipo, nota: "C crédito, D débito; la carga los pasa a CREDITO o DEBITO" }
+  monto_movimiento:         { tipo: decimal, columna_fisica: valor, nota: "Monto del movimiento, siempre positivo" }
+  concepto:                 { tipo: string,  nota: "Concepto del movimiento; trae el número de la liquidación (DIN-11)" }
+  referencia_bancaria:      { tipo: string,  nota: "Documento del movimiento en el estado de cuenta" }

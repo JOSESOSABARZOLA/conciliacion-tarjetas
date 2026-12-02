@@ -17,6 +17,7 @@
       }
       <a mat-button [routerLink]="['/errores', datos.corteId]">Ver errores</a>
       <a mat-button routerLink="/sobrantes" [queryParams]="{ corteId: datos.corteId }">Ver sobrantes</a>
+      <a mat-button [routerLink]="['/cortes', datos.corteId, 'estado-cuenta']">Estado de cuenta</a>
     </div>
   </div>
   <p>Estado del corte: {{ datos.estado }}</p>

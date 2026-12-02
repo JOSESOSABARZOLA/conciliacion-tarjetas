@@ -23,6 +23,7 @@ export class Carga implements OnInit {
   protected readonly tipos: { valor: TipoDeArchivo; etiqueta: string }[] = [
     { valor: 'LIQUIDACION', etiqueta: 'Liquidación del liquidador (ZIP o Excel)' },
     { valor: 'PARTIDAS_ABIERTAS_ERP', etiqueta: 'Reporte de cuentas por cobrar del ERP' },
+    { valor: 'ESTADO_CUENTA', etiqueta: 'Estado de cuenta del banco receptor (provisional)' },
   ];
   protected readonly tipo = new FormControl<TipoDeArchivo>('LIQUIDACION', { nonNullable: true });
   protected readonly banco = new FormControl<number | null>(null);
@@ -50,8 +51,25 @@ export class Carga implements OnInit {
     this.archivo.set(entrada.files?.item(0) ?? null);
   }
 
+  constructor() {
+    this.tipo.valueChanges.subscribe((tipo) => {
+      const opciones = this.bancosDelTipo();
+      if (!opciones.some((banco) => banco.id === this.banco.value)) {
+        const preferido = tipo === 'ESTADO_CUENTA' ? 'pichincha' : 'diners';
+        this.banco.setValue(opciones.find((banco) => banco.codigo === preferido)?.id ?? opciones[0]?.id ?? null);
+      }
+    });
+  }
+
   protected necesitaBanco(): boolean {
-    return this.tipo.value === 'LIQUIDACION';
+    return this.tipo.value !== 'PARTIDAS_ABIERTAS_ERP';
+  }
+
+  /** El estado de cuenta llega con su banco receptor (AP-226); la liquidación, con su liquidador. */
+  protected bancosDelTipo(): Banco[] {
+    return this.tipo.value === 'ESTADO_CUENTA'
+      ? this.bancos().filter((banco) => banco.esReceptor)
+      : this.bancos().filter((banco) => banco.esAdquirente);
   }
 
   protected async cargar(): Promise<void> {

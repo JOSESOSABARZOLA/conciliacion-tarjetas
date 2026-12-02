@@ -5,6 +5,7 @@ import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoConsultaReposito
 import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestado;
 import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestadoRepository;
 import com.veris.conciliacion.batch.persistencia.ingesta.PartidaAbiertaErpRepository;
+import com.veris.conciliacion.batch.persistencia.ingesta.PartidaEstadoCuentaRepository;
 import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.control.Recuento;
 import com.veris.conciliacion.core.matching.LlaveDeCruce;
@@ -17,6 +18,7 @@ import java.io.OutputStream;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,16 +45,19 @@ public class IngestaQueryService {
     private final PartidaAbiertaErpRepository partidas;
     private final ArchivoConsultaRepository consulta;
     private final AlmacenArchivos almacen;
+    private final PartidaEstadoCuentaRepository movimientosBancarios;
 
     public IngestaQueryService(
             ArchivoIngestadoRepository archivos,
             PartidaAbiertaErpRepository partidas,
             ArchivoConsultaRepository consulta,
-            AlmacenArchivos almacen) {
+            AlmacenArchivos almacen,
+            PartidaEstadoCuentaRepository movimientosBancarios) {
         this.archivos = archivos;
         this.partidas = partidas;
         this.consulta = consulta;
         this.almacen = almacen;
+        this.movimientosBancarios = movimientosBancarios;
     }
 
     /** Un archivo de la lista del panel (SCR-003): lo que dice la tabla, sin la ruta del almacén ni los metadatos. */
@@ -388,5 +393,49 @@ public class IngestaQueryService {
                 LocalDate.parse(hasta.stringValue()),
                 archivo.getRutaAlmacen(),
                 archivo.getNombreOriginal()));
+    }
+
+    /** Un movimiento del estado de cuenta del banco receptor (AP-226). */
+    public record MovimientoBancario(
+            long id,
+            LocalDate fecha,
+            String tipo,
+            Money valor,
+            String concepto,
+            String documento,
+            String liquidacion5d,
+            String estadoConciliacion) {}
+
+    /** Los créditos de los estados de cuenta cargados entre dos fechas, en orden de fecha. */
+    @Transactional(readOnly = true)
+    public List<MovimientoBancario> creditosEntre(LocalDate desde, LocalDate hasta) {
+        return movimientosBancarios.creditos(desde, hasta).stream()
+                .map(IngestaQueryService::movimiento)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<MovimientoBancario> movimientosBancarios(Collection<Long> ids) {
+        return movimientosBancarios.porIds(ids).stream()
+                .map(IngestaQueryService::movimiento)
+                .toList();
+    }
+
+    /** Si ya se cargó algún estado de cuenta: sin él no hay con qué cruzar las liquidaciones. */
+    @Transactional(readOnly = true)
+    public boolean hayEstadoDeCuenta() {
+        return movimientosBancarios.hayMovimientos();
+    }
+
+    private static MovimientoBancario movimiento(PartidaEstadoCuentaRepository.MovimientoFila fila) {
+        return new MovimientoBancario(
+                fila.id(),
+                fila.fecha(),
+                fila.tipo(),
+                Money.exacto(fila.valor()),
+                fila.concepto(),
+                fila.referenciaBancaria(),
+                fila.liquidacion5d(),
+                fila.estadoConciliacion());
     }
 }

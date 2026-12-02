@@ -1,0 +1,135 @@
+package com.veris.conciliacion.api.web.estadocuenta;
+
+import com.veris.conciliacion.api.web.comun.ErrorDeLaApi;
+import com.veris.conciliacion.api.web.comun.UsuarioAutenticado;
+import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.EstadoDeCuentaResponse;
+import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.LiquidacionResponse;
+import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.MovimientoResponse;
+import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.ResumenResponse;
+import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.LineaDeLiquidacion;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resultado;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resumen;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Vista;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaService;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaService.Tratado;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.MovimientoBancario;
+import com.veris.conciliacion.core.canonical.Money;
+import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * La conciliación de las liquidaciones de un corte contra el estado de cuenta del banco receptor (SCR-011; RIP-03;
+ * HU-041): cruzar, consultar, confirmar y rechazar (OPA-075 a OPA-078; AP-226).
+ */
+@RestController
+public class EstadoDeCuentaController {
+
+    private final EstadoDeCuentaQueryService consultas;
+    private final EstadoDeCuentaService estadoDeCuenta;
+    private final CorteQueryService cortes;
+
+    public EstadoDeCuentaController(
+            EstadoDeCuentaQueryService consultas, EstadoDeCuentaService estadoDeCuenta, CorteQueryService cortes) {
+        this.consultas = consultas;
+        this.estadoDeCuenta = estadoDeCuenta;
+        this.cortes = cortes;
+    }
+
+    @PostMapping("/api/v1/cortes/{id}/estado-cuenta/cruzar")
+    public ResumenResponse cruzar(@PathVariable("id") long corteId) {
+        existe(corteId);
+        return resumen(estadoDeCuenta.cruzar(corteId));
+    }
+
+    @GetMapping("/api/v1/cortes/{id}/estado-cuenta")
+    public EstadoDeCuentaResponse vista(@PathVariable("id") long corteId) {
+        Vista vista =
+                consultas.vista(corteId).orElseThrow(() -> ErrorDeLaApi.noEncontrado("No existe el corte " + corteId));
+        return new EstadoDeCuentaResponse(
+                resumen(vista.resumen()),
+                vista.liquidaciones().stream()
+                        .map(EstadoDeCuentaController::liquidacion)
+                        .toList(),
+                vista.sinLiquidacion().stream()
+                        .map(EstadoDeCuentaController::movimiento)
+                        .toList());
+    }
+
+    @PostMapping("/api/v1/cruces-bancarios/{id}/confirmar")
+    public LiquidacionResponse confirmar(
+            @PathVariable("id") long cruceId, @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        cruceExistente(cruceId);
+        return lineaDe(estadoDeCuenta.confirmar(cruceId, usuario.id()));
+    }
+
+    @PostMapping("/api/v1/cruces-bancarios/{id}/rechazar")
+    public LiquidacionResponse rechazar(
+            @PathVariable("id") long cruceId,
+            @Valid @RequestBody CruceRechazarRequest peticion,
+            @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        cruceExistente(cruceId);
+        return lineaDe(estadoDeCuenta.rechazar(cruceId, peticion.motivo().strip(), usuario.id()));
+    }
+
+    private void existe(long corteId) {
+        if (cortes.porId(corteId).isEmpty()) {
+            throw ErrorDeLaApi.noEncontrado("No existe el corte " + corteId);
+        }
+    }
+
+    private void cruceExistente(long cruceId) {
+        if (!estadoDeCuenta.existe(cruceId)) {
+            throw ErrorDeLaApi.noEncontrado("No existe el cruce bancario " + cruceId);
+        }
+    }
+
+    private LiquidacionResponse lineaDe(Tratado tratado) {
+        return consultas.vista(tratado.corteId()).orElseThrow().liquidaciones().stream()
+                .filter(linea -> linea.liquidacionId() == tratado.liquidacionId())
+                .findFirst()
+                .map(EstadoDeCuentaController::liquidacion)
+                .orElseThrow();
+    }
+
+    private static ResumenResponse resumen(Resumen resumen) {
+        return new ResumenResponse(
+                resumen.de(Resultado.PROPUESTA),
+                resumen.de(Resultado.CONFIRMADA),
+                resumen.de(Resultado.RECHAZADA),
+                resumen.de(Resultado.POR_CRUZAR),
+                resumen.de(Resultado.CON_DIFERENCIA),
+                resumen.de(Resultado.COLISION),
+                resumen.de(Resultado.SIN_ACREDITACION),
+                resumen.de(Resultado.PENDIENTE_LEGITIMO));
+    }
+
+    private static LiquidacionResponse liquidacion(LineaDeLiquidacion linea) {
+        return new LiquidacionResponse(
+                linea.liquidacionId(),
+                linea.numeroLiquidacion().orElse(null),
+                linea.fechaCorte().orElse(null),
+                linea.valorEsperado().toString(),
+                linea.acreditacion().map(EstadoDeCuentaController::movimiento).orElse(null),
+                linea.diferencia().map(Money::toString).orElse(null),
+                linea.resultado().name(),
+                linea.cruceBancarioId().orElse(null),
+                linea.fechaPagoReal().orElse(null));
+    }
+
+    private static MovimientoResponse movimiento(MovimientoBancario movimiento) {
+        return new MovimientoResponse(
+                movimiento.id(),
+                movimiento.fecha(),
+                movimiento.valor().toString(),
+                movimiento.concepto(),
+                movimiento.documento(),
+                movimiento.liquidacion5d());
+    }
+}

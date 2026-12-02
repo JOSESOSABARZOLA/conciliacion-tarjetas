@@ -1,0 +1,121 @@
+<div class="titulo">
+  <h1 class="encabezado">Estado de cuenta del corte {{ corte() }}</h1>
+  <div class="acciones">
+    <a mat-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
+    @if (puedeOperar()) {
+      <button mat-flat-button type="button" [disabled]="trabajando()" (click)="cruzar()">
+        Cruzar con el estado de cuenta
+      </button>
+    }
+  </div>
+</div>
+<p role="note">
+  Reglas provisionales: el formato del estado de cuenta (Q-98), la tolerancia de las diferencias (Q-38) y los pendientes
+  del corte de fin de mes (Q-113) están por confirmar con VERIS. Cada cruce lo confirma una persona.
+</p>
+
+@if (error(); as mensaje) {
+  <p class="error" role="alert">{{ mensaje }}</p>
+}
+@if (aviso(); as texto) {
+  <p class="resultado" aria-live="polite">{{ texto }}</p>
+}
+
+@if (vista(); as datos) {
+  <dl class="datos">
+    <dt>Por confirmar</dt>
+    <dd class="numero">{{ datos.resumen.propuestas }}</dd>
+    <dt>Conciliadas con el banco</dt>
+    <dd class="numero">{{ datos.resumen.confirmadas }}</dd>
+    <dt>Por cruzar</dt>
+    <dd class="numero">{{ datos.resumen.porCruzar }}</dd>
+    <dt>Con otro monto</dt>
+    <dd class="numero">{{ datos.resumen.conDiferencia }}</dd>
+    <dt>Varias acreditaciones</dt>
+    <dd class="numero">{{ datos.resumen.colisiones }}</dd>
+    <dt>Sin acreditación</dt>
+    <dd class="numero">{{ datos.resumen.sinAcreditacion }}</dd>
+    <dt>Pendientes legítimos</dt>
+    <dd class="numero">{{ datos.resumen.pendientesLegitimos }}</dd>
+    <dt>Rechazadas</dt>
+    <dd class="numero">{{ datos.resumen.rechazadas }}</dd>
+  </dl>
+
+  @if (datos.liquidaciones.length === 0) {
+    <p>El corte aún no tiene liquidaciones leídas.</p>
+  } @else {
+    <table class="tabla">
+      <caption>Liquidaciones del corte frente al estado de cuenta</caption>
+      <thead>
+        <tr>
+          <th scope="col">Liquidación</th>
+          <th scope="col">Fecha de corte</th>
+          <th scope="col" class="numero">Valor a pagar</th>
+          <th scope="col">Acreditación</th>
+          <th scope="col" class="numero">Monto acreditado</th>
+          <th scope="col" class="numero">Diferencia</th>
+          <th scope="col">Resultado</th>
+          <th scope="col">Fecha de pago</th>
+          @if (puedeOperar()) {
+            <th scope="col">Acciones</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (linea of datos.liquidaciones; track linea.liquidacionId) {
+          <tr>
+            <td>{{ linea.numeroLiquidacion ?? '—' }}</td>
+            <td>{{ linea.fechaCorte ?? '—' }}</td>
+            <td class="numero importe">{{ linea.valorEsperado }}</td>
+            <td>
+              @if (linea.acreditacion; as acreditacion) {
+                {{ acreditacion.fecha }} · {{ acreditacion.documento ?? 'sin documento' }}
+              } @else {
+                —
+              }
+            </td>
+            <td class="numero importe">{{ linea.acreditacion?.monto ?? '—' }}</td>
+            <td class="numero importe">{{ linea.diferencia ?? '—' }}</td>
+            <td>{{ nombreDelResultado(linea.resultado) }}</td>
+            <td>{{ linea.fechaPagoReal ?? '—' }}</td>
+            @if (puedeOperar()) {
+              <td class="acciones">
+                @if (linea.resultado === 'PROPUESTA') {
+                  <button mat-button type="button" [disabled]="trabajando()" (click)="confirmar(linea)">Confirmar</button>
+                  <button mat-button type="button" [disabled]="trabajando()" (click)="rechazar(linea)">Rechazar</button>
+                }
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+
+  <h2>Créditos sin liquidación de este corte</h2>
+  @if (datos.creditosSinLiquidacion.length === 0) {
+    <p>Ningún crédito del periodo queda sin liquidación.</p>
+  } @else {
+    <table class="tabla">
+      <caption>Créditos del estado de cuenta en las fechas del corte que no corresponden a sus liquidaciones</caption>
+      <thead>
+        <tr>
+          <th scope="col">Fecha</th>
+          <th scope="col">Concepto</th>
+          <th scope="col">Documento</th>
+          <th scope="col" class="numero">Monto</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (credito of datos.creditosSinLiquidacion; track credito.partidaId) {
+          <tr>
+            <td>{{ credito.fecha }}</td>
+            <td>{{ credito.concepto ?? '—' }}</td>
+            <td>{{ credito.documento ?? '—' }}</td>
+            <td class="numero importe">{{ credito.monto }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+}

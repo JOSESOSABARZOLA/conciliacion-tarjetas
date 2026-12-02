@@ -1,10 +1,13 @@
-# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). 0.8.0-borrador: porcentaje y error del avance de la corrida (AP-221), nulos del avance y de las transacciones del corte (D-01). 0.9.0-borrador: aplicados y asignadoA de la bandeja de errores (AP-223), nulos del error (D-01). 0.10.0-borrador: verificacion de los sobrantes y derivados (AP-225). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
+# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). 0.8.0-borrador: porcentaje y error del avance de la corrida (AP-221), nulos del avance y de las transacciones del corte (D-01). 0.9.0-borrador: aplicados y asignadoA de la bandeja de errores (AP-223), nulos del error (D-01). 0.10.0-borrador: verificacion de los sobrantes y derivados (AP-225). 0.11.0-borrador: conciliación contra el estado de cuenta (AP-226). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
 # Generado a partir de DOC-015 §5.4.3 y SCREEN_API_MAPPING.md §4 (PROMPT 11).
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.10.0-borrador
-  description: '**0.10.0-borrador (AP-225, 01-dic-2026):** en `getSobrantes`, `verificacion` es `{sinCruce, sinCuentaPorCobrar, sinPropuestaDebil}`, las comprobaciones de VF-28; en `postSobrantesDerivar`, `derivados` es la lista de `{sobranteId, estado}`.
+  version: 0.11.0-borrador
+  description: '**0.11.0-borrador (AP-226, 01-dic-2026):** operaciones nuevas de la conciliación contra el estado de cuenta (SCR-011, RIP-03): cruzar las liquidaciones del corte (`postCortesXEstadoCuentaCruzar`), consultarlas (`getCortesXEstadoCuenta`) y confirmar o rechazar un cruce (`postCrucesBancariosXConfirmar`, `postCrucesBancariosXRechazar`); esquemas `ResumenEstadoDeCuenta`, `MovimientoDeEstadoDeCuenta` y `LiquidacionContraEstadoDeCuenta`. Reglas provisionales hasta Q-98, Q-38 y Q-113.
+
+
+    **0.10.0-borrador (AP-225, 01-dic-2026):** en `getSobrantes`, `verificacion` es `{sinCruce, sinCuentaPorCobrar, sinPropuestaDebil}`, las comprobaciones de VF-28; en `postSobrantesDerivar`, `derivados` es la lista de `{sobranteId, estado}`.
 
 
     **0.9.0-borrador (AP-223 y D-01, 01-dic-2026):** en `POST /errores/acciones`, `aplicados` es la lista de `{errorId, estado}` de los errores tratados; en `PATCH /errores/{id}`, `asignadoA` es el id de un usuario activo con rol AN, CO o AD; en `Error`, `asignadoA` es `{id, nombre}` o nulo, y admiten nulo `voucher`, `lote`, `autorizacion`, `valorAx`, `diferencia` y `corridaResolucionId`.
@@ -48,6 +51,7 @@ tags:
 - name: Errores
 - name: Cruces débiles
 - name: Sobrantes
+- name: Estado de cuenta
 - name: Exportación al ERP
 - name: Exportables
 - name: Histórico
@@ -3152,6 +3156,366 @@ paths:
               $ref: '#/components/headers/XRequestId'
         '422':
           description: Regla de negocio incumplida
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+  /cortes/{id}/estado-cuenta/cruzar:
+    post:
+      operationId: postCortesXEstadoCuentaCruzar
+      tags:
+      - Estado de cuenta
+      summary: Cruzar las liquidaciones del corte con el estado de cuenta
+      x-id: OPA-075
+      x-estado: propuesto
+      x-fuente: AP-226 (01-dic-2026); SCREEN_API_MAPPING.md RIP-03
+      x-roles: AN, CO, AD
+      x-pantallas: SCR-011
+      x-historias: HU-041
+      description: 'Propone, para confirmar por una persona (D-3), el cruce de cada liquidación con el único crédito del estado de cuenta que tiene sus 5 últimos dígitos y el monto igual a lo que se debía pagar (DIN-11, DIN-12, DIN-14). No vuelve a proponer un par rechazado. Regla provisional hasta Q-98 y Q-38 (AP-226)'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumenEstadoDeCuenta'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '400':
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '403':
+          description: 'El rol no tiene permiso: `ROL_SIN_PERMISO`, `CSRF_INVALIDO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '404':
+          description: 'Recurso inexistente: `RECURSO_NO_ENCONTRADO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '409':
+          description: 'Conflicto de estado: `PERIODO_CERRADO` si el corte está cerrado; `TRANSICION_INVALIDA` si no hay un estado de cuenta cargado'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+  /cortes/{id}/estado-cuenta:
+    get:
+      operationId: getCortesXEstadoCuenta
+      tags:
+      - Estado de cuenta
+      summary: Liquidaciones del corte frente al estado de cuenta
+      x-id: OPA-076
+      x-estado: propuesto
+      x-fuente: AP-226 (01-dic-2026); SCREEN_API_MAPPING.md RIP-03
+      x-roles: AN, CO, AU, AD
+      x-pantallas: SCR-011
+      x-historias: HU-041
+      description: 'Cada liquidación del corte con lo que se debía pagar, la acreditación que le corresponde, la diferencia y el resultado; y los créditos del estado de cuenta sin liquidación (RIP-03; AP-226)'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  resumen:
+                    $ref: '#/components/schemas/ResumenEstadoDeCuenta'
+                  liquidaciones:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LiquidacionContraEstadoDeCuenta'
+                  creditosSinLiquidacion:
+                    type: array
+                    description: Créditos del estado de cuenta en las fechas del corte que no corresponden a ninguna liquidación
+                    items:
+                      $ref: '#/components/schemas/MovimientoDeEstadoDeCuenta'
+                required:
+                - resumen
+                - liquidaciones
+                - creditosSinLiquidacion
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '400':
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '404':
+          description: 'Recurso inexistente: `RECURSO_NO_ENCONTRADO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+  /cruces-bancarios/{id}/confirmar:
+    post:
+      operationId: postCrucesBancariosXConfirmar
+      tags:
+      - Estado de cuenta
+      summary: Confirmar un cruce con el estado de cuenta
+      x-id: OPA-077
+      x-estado: propuesto
+      x-fuente: AP-226 (01-dic-2026); SCREEN_API_MAPPING.md RIP-03
+      x-roles: AN, CO, AD
+      x-pantallas: SCR-011
+      x-historias: HU-041
+      description: 'La liquidación queda conciliada con el banco, con la fecha de pago real de la acreditación (DIN-13), y el movimiento conciliado (AP-226)'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiquidacionContraEstadoDeCuenta'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '400':
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '403':
+          description: 'El rol no tiene permiso: `ROL_SIN_PERMISO`, `CSRF_INVALIDO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '404':
+          description: 'Recurso inexistente: `RECURSO_NO_ENCONTRADO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '409':
+          description: 'Conflicto de estado: `TRANSICION_INVALIDA` si el cruce ya no está propuesto'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+  /cruces-bancarios/{id}/rechazar:
+    post:
+      operationId: postCrucesBancariosXRechazar
+      tags:
+      - Estado de cuenta
+      summary: Rechazar un cruce con el estado de cuenta
+      x-id: OPA-078
+      x-estado: propuesto
+      x-fuente: AP-226 (01-dic-2026); SCREEN_API_MAPPING.md RIP-03
+      x-roles: AN, CO, AD
+      x-pantallas: SCR-011
+      x-historias: HU-041
+      description: 'El cruce queda rechazado, con quién, cuándo y por qué; el movimiento vuelve a pendiente y ese par no se vuelve a proponer (AP-226)'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                motivo:
+                  type: string
+                  maxLength: 500
+              required:
+              - motivo
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiquidacionContraEstadoDeCuenta'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '400':
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '403':
+          description: 'El rol no tiene permiso: `ROL_SIN_PERMISO`, `CSRF_INVALIDO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '404':
+          description: 'Recurso inexistente: `RECURSO_NO_ENCONTRADO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '409':
+          description: 'Conflicto de estado: `TRANSICION_INVALIDA` si el cruce ya no está propuesto'
           content:
             application/problem+json:
               schema:
@@ -7781,6 +8145,130 @@ components:
       - nombre
       - rol
       - activo
+    ResumenEstadoDeCuenta:
+      type: object
+      description: Cuántas liquidaciones del corte hay en cada resultado frente al estado de cuenta (AP-226)
+      properties:
+        propuestas:
+          type: integer
+        confirmadas:
+          type: integer
+        rechazadas:
+          type: integer
+        porCruzar:
+          type: integer
+        conDiferencia:
+          type: integer
+        colisiones:
+          type: integer
+        sinAcreditacion:
+          type: integer
+        pendientesLegitimos:
+          type: integer
+      required:
+      - propuestas
+      - confirmadas
+      - rechazadas
+      - porCruzar
+      - conDiferencia
+      - colisiones
+      - sinAcreditacion
+      - pendientesLegitimos
+    MovimientoDeEstadoDeCuenta:
+      type: object
+      description: Un crédito del estado de cuenta del banco receptor; no se modifica (RF-051)
+      properties:
+        partidaId:
+          type: integer
+          format: int64
+        fecha:
+          type: string
+          format: date
+        monto:
+          $ref: '#/components/schemas/Dinero'
+        concepto:
+          type:
+          - string
+          - 'null'
+        documento:
+          type:
+          - string
+          - 'null'
+        liquidacion5d:
+          type:
+          - string
+          - 'null'
+          description: Los 5 dígitos de liquidación que trae el concepto (DIN-11); nulo si no trae
+      required:
+      - partidaId
+      - fecha
+      - monto
+      - concepto
+      - documento
+      - liquidacion5d
+    LiquidacionContraEstadoDeCuenta:
+      type: object
+      description: Una liquidación del corte frente al estado de cuenta (RIP-03; AP-226)
+      properties:
+        liquidacionId:
+          type: integer
+          format: int64
+        numeroLiquidacion:
+          type:
+          - string
+          - 'null'
+        fechaCorte:
+          type:
+          - string
+          - 'null'
+          format: date
+        valorEsperado:
+          $ref: '#/components/schemas/Dinero'
+          description: Lo que se debía pagar, el valor del vale menos la comisión de sus vales sin rechazados (DIN-14)
+        acreditacion:
+          anyOf:
+          - $ref: '#/components/schemas/MovimientoDeEstadoDeCuenta'
+          - type: 'null'
+          description: El crédito que le corresponde, si hay uno solo con sus 5 dígitos
+        diferencia:
+          anyOf:
+          - $ref: '#/components/schemas/Dinero'
+          - type: 'null'
+          description: Monto acreditado menos valor esperado; nula sin acreditación
+        resultado:
+          type: string
+          enum:
+          - PROPUESTA
+          - CONFIRMADA
+          - RECHAZADA
+          - POR_CRUZAR
+          - CON_DIFERENCIA
+          - COLISION
+          - SIN_ACREDITACION
+          - PENDIENTE_LEGITIMO
+          description: PENDIENTE_LEGITIMO es la regla provisional de DIN-18 (sin acreditación y fecha de corte el último día del mes, hasta Q-113)
+        cruceBancarioId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: El cruce vivo o rechazado de la liquidación, si lo hay
+        fechaPagoReal:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: La fecha de la acreditación confirmada (DIN-13)
+      required:
+      - liquidacionId
+      - numeroLiquidacion
+      - fechaCorte
+      - valorEsperado
+      - acreditacion
+      - diferencia
+      - resultado
+      - cruceBancarioId
+      - fechaPagoReal
     Progreso:
       type: object
       properties:

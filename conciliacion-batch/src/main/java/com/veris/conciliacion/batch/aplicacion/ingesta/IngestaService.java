@@ -14,8 +14,11 @@ import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestadoReposit
 import com.veris.conciliacion.batch.persistencia.ingesta.PartidaAbiertaErpRepository;
 import com.veris.conciliacion.batch.persistencia.ingesta.PartidaAbiertaErpRepository.PartidaNueva;
 import com.veris.conciliacion.batch.persistencia.ingesta.PartidaAbiertaErpRepository.ResumenDeCarga;
+import com.veris.conciliacion.batch.persistencia.ingesta.PartidaEstadoCuentaRepository;
+import com.veris.conciliacion.batch.persistencia.ingesta.PartidaEstadoCuentaRepository.MovimientoNuevo;
 import com.veris.conciliacion.core.calendar.SemanaDeCorte;
 import com.veris.conciliacion.core.canonical.IdentidadDePartida;
+import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.pack.LayoutDelPack;
 import com.veris.conciliacion.core.pack.RolLayout;
 import com.veris.conciliacion.core.parsing.LecturaNoValida;
@@ -35,11 +38,13 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -81,11 +86,15 @@ public class IngestaService {
     private final LecturaDeExcel lectura;
     private final CorteService cortes;
     private final PartidaAbiertaErpRepository partidasErp;
+    private final PartidaEstadoCuentaRepository movimientos;
     private final Reloj reloj;
     private final CorridaQueryService corridas;
     private final TransactionTemplate transaccion;
     /** Una carga del reporte a la vez (TRX-12): basta en memoria porque hay una sola instancia (DEC-024). */
     private final ReentrantLock cargaDelReporte = new ReentrantLock();
+
+    private static final String CREDITO = "CREDITO";
+    private static final String DEBITO = "DEBITO";
 
     /** Otra carga del reporte de BC está en curso: esta no empieza (TRX-12). */
     public static final class CargaEnCurso extends RuntimeException {
@@ -106,6 +115,7 @@ public class IngestaService {
             LecturaDeExcel lectura,
             CorteService cortes,
             PartidaAbiertaErpRepository partidasErp,
+            PartidaEstadoCuentaRepository movimientos,
             Reloj reloj,
             PlatformTransactionManager transacciones,
             CorridaQueryService corridas) {
@@ -118,6 +128,7 @@ public class IngestaService {
         this.lectura = lectura;
         this.cortes = cortes;
         this.partidasErp = partidasErp;
+        this.movimientos = movimientos;
         this.reloj = reloj;
         this.corridas = corridas;
         this.transaccion = new TransactionTemplate(transacciones);
@@ -130,10 +141,10 @@ public class IngestaService {
     @Transactional
     public ResultadoRecepcion recibir(EntradaArchivo entrada) {
         String nombre = nombreComoDato(entrada.nombre());
-        Optional<Long> bancoId = entrada.tipo().usaPackComun()
-                ? Optional.empty()
-                : Optional.ofNullable(entrada.bancoCodigo()).flatMap(catalogos::idDeBanco);
-        if (!entrada.tipo().usaPackComun() && bancoId.isEmpty()) {
+        Optional<Long> bancoId = entrada.tipo().llevaBanco()
+                ? Optional.ofNullable(entrada.bancoCodigo()).flatMap(catalogos::idDeBanco)
+                : Optional.empty();
+        if (entrada.tipo().llevaBanco() && bancoId.isEmpty()) {
             return new ResultadoRecepcion.NoRecibido("El banco del archivo no está en el catálogo");
         }
         ArchivoAlmacenado almacenado;
@@ -197,8 +208,13 @@ public class IngestaService {
         }
         return switch (formatoDe(archivo.getRutaAlmacen())) {
             case EXCEL_97 -> validarExcel(archivo, pack.get());
-            // Un .xlsx es un ZIP: el reporte del ERP se lee como libro y el lector rechaza un ZIP que no lo sea
-            case ZIP -> esReporteErp(archivo) ? validarExcel(archivo, pack.get()) : expandir(archivo, pack.get());
+            // Un .xlsx es un ZIP: el reporte del ERP y el estado de cuenta se leen como libro y el lector rechaza un
+            // ZIP
+            // que no lo sea
+            case ZIP ->
+                TipoInsumo.valueOf(archivo.getTipo()).usaPackComun()
+                        ? validarExcel(archivo, pack.get())
+                        : expandir(archivo, pack.get());
             case OTRO ->
                 rechazar(archivo, "El contenido no es un Excel ni un ZIP, diga lo que diga su nombre (SEC-053)");
         };
@@ -274,6 +290,7 @@ public class IngestaService {
         return switch (TipoInsumo.valueOf(archivo.getTipo())) {
             case LIQUIDACION -> validarLiquidacion(archivo, pack);
             case PARTIDAS_ABIERTAS_ERP -> validarReporteErp(archivo, pack);
+            case ESTADO_CUENTA -> validarEstadoCuenta(archivo, pack);
             default -> aceptar(archivo, pack, Map.of());
         };
     }
@@ -415,6 +432,123 @@ public class IngestaService {
         anotarRegistros(metadatos, resultado, "partidas");
         archivo.anotarMetadatos(metadatos.toString());
         return aceptar(archivo, comun, Map.of());
+    }
+
+    /**
+     * Un estado de cuenta se lee con el layout provisional del pack común (AP-226) y tiene que traer al menos un
+     * movimiento; llega con su banco receptor, que tiene que tener una cuenta registrada.
+     */
+    private EstadoArchivo validarEstadoCuenta(ArchivoIngestado archivo, PackDesplegado comun) {
+        if (archivo.getBancoId() == null
+                || catalogos.cuentaPrincipal(archivo.getBancoId()).isEmpty()) {
+            return rechazar(archivo, "El banco receptor del estado de cuenta no tiene una cuenta registrada");
+        }
+        ResultadoNormalizacion resultado;
+        try {
+            resultado = lectura.estadoDeCuenta(archivo.getRutaAlmacen(), archivo.getNombreOriginal(), comun);
+        } catch (LecturaNoValida e) {
+            return rechazar(archivo, e.getMessage());
+        }
+        if (resultado.vouchers().isEmpty()) {
+            return rechazar(
+                    archivo,
+                    "El estado de cuenta no trae ningún movimiento que se pueda cargar: "
+                            + resultado.observadas().size() + " observados, en sus metadatos");
+        }
+        ObjectNode metadatos = JSON.createObjectNode();
+        anotarRegistros(metadatos, resultado, "movimientos");
+        archivo.anotarMetadatos(metadatos.toString());
+        return aceptar(archivo, comun, Map.of());
+    }
+
+    /**
+     * Carga los movimientos de un estado de cuenta validado en {@code partidas_estado_cuenta}, en la cuenta principal de
+     * su banco receptor y una sola vez por cuenta (D-4; AP-226), y deja el archivo {@code PROCESADO}. Un movimiento que
+     * no es crédito ni débito, o sin monto, no entra: queda contado en los metadatos.
+     *
+     * @return cuántos movimientos entraron
+     */
+    @Transactional
+    public int cargarEstadoCuenta(long archivoId) {
+        ArchivoIngestado archivo = archivos.findById(archivoId)
+                .orElseThrow(() -> new IllegalArgumentException("No existe el archivo " + archivoId));
+        if (TipoInsumo.valueOf(archivo.getTipo()) != TipoInsumo.ESTADO_CUENTA) {
+            throw new IllegalArgumentException("El archivo " + archivoId + " no es un estado de cuenta");
+        }
+        archivo.cambiarEstado(EstadoArchivo.valueOf(archivo.getEstado())
+                .pasarA(EstadoArchivo.PROCESANDO)
+                .name());
+        long cuenta = catalogos
+                .cuentaPrincipal(archivo.getBancoId())
+                .orElseThrow(() -> new IllegalStateException("El banco receptor no tiene una cuenta registrada"));
+        PackDesplegado comun = packs.comun()
+                .filter(desplegado -> Objects.equals(desplegado.bankPackId(), archivo.getBankPackId()))
+                .orElseThrow(() -> new IllegalStateException("El estado de cuenta " + archivoId
+                        + " se validó con otro pack común: se carga solo con el pack con que se validó"));
+        ResultadoNormalizacion resultado =
+                lectura.estadoDeCuenta(archivo.getRutaAlmacen(), archivo.getNombreOriginal(), comun);
+        List<MovimientoNuevo> nuevos = new ArrayList<>();
+        int descartados = 0;
+        for (ResultadoNormalizacion.VoucherNormalizado fila : resultado.vouchers()) {
+            Optional<MovimientoNuevo> movimiento = movimiento(archivoId, cuenta, fila);
+            if (movimiento.isPresent()) {
+                nuevos.add(movimiento.get());
+            } else {
+                descartados++;
+            }
+        }
+        movimientos.asegurarParticiones(
+                nuevos.stream().map(nuevo -> nuevo.fecha().withDayOfMonth(1)).collect(Collectors.toSet()));
+        int entraron = movimientos.insertar(nuevos);
+        BigDecimal creditos = nuevos.stream()
+                .filter(nuevo -> CREDITO.equals(nuevo.tipo()))
+                .map(MovimientoNuevo::valor)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        archivo.anotarNormalizacion(nuevos.size(), creditos);
+        ObjectNode metadatos = archivo.getMetadatos() == null
+                ? JSON.createObjectNode()
+                : (ObjectNode) JSON.readTree(archivo.getMetadatos());
+        metadatos
+                .putObject(CARGA)
+                .put("movimientos", entraron)
+                .put("repetidos", nuevos.size() - entraron)
+                .put("descartados", descartados)
+                .put("cuenta_bancaria_id", cuenta);
+        archivo.anotarMetadatos(metadatos.toString());
+        archivo.cambiarEstado(
+                EstadoArchivo.PROCESANDO.pasarA(EstadoArchivo.PROCESADO).name());
+        archivo.anotarProcesado(reloj.ahora().atOffset(ZoneOffset.UTC));
+        return entraron;
+    }
+
+    /** C es crédito y D, débito (AP-226); lo demás, o un monto que no es positivo, no es un movimiento que se cargue. */
+    private static Optional<MovimientoNuevo> movimiento(
+            long archivoId, long cuenta, ResultadoNormalizacion.VoucherNormalizado fila) {
+        Optional<String> tipo = fila.texto("tipo_movimiento")
+                .map(texto -> texto.strip().toUpperCase(Locale.ROOT))
+                .map(texto -> switch (texto) {
+                    case "C" -> CREDITO;
+                    case "D" -> DEBITO;
+                    default -> "";
+                })
+                .filter(texto -> !texto.isEmpty());
+        Optional<BigDecimal> valor =
+                fila.importe("monto_movimiento").map(Money::valor).map(BigDecimal::abs);
+        Optional<LocalDate> fecha = fila.fecha("fecha_acreditacion");
+        if (tipo.isEmpty() || valor.isEmpty() || valor.get().signum() <= 0 || fecha.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new MovimientoNuevo(
+                archivoId,
+                cuenta,
+                fila.linea(),
+                fecha.get(),
+                tipo.get(),
+                valor.get(),
+                fila.texto("concepto").orElse(null),
+                fila.texto("referencia_bancaria").orElse(null),
+                fila.texto("numero_liquidacion_corto").orElse(null),
+                JSON.valueToTree(fila.raw()).toString()));
     }
 
     /**
@@ -612,10 +746,6 @@ public class IngestaService {
         return catalogos.codigoDeBanco(archivo.getBancoId()).flatMap(packs::packDe);
     }
 
-    private static boolean esReporteErp(ArchivoIngestado archivo) {
-        return TipoInsumo.valueOf(archivo.getTipo()) == TipoInsumo.PARTIDAS_ABIERTAS_ERP;
-    }
-
     private FormatoArchivo formatoDe(String ruta) {
         try (InputStream contenido = almacen.abrir(ruta)) {
             return FormatoArchivo.de(contenido.readNBytes(FormatoArchivo.BYTES_DE_FIRMA));
@@ -646,5 +776,16 @@ public class IngestaService {
         return limpio.codePointCount(0, limpio.length()) > LARGO_MAXIMO_NOMBRE
                 ? limpio.substring(0, limpio.offsetByCodePoints(0, LARGO_MAXIMO_NOMBRE))
                 : limpio;
+    }
+
+    /**
+     * El dueño del estado de cuenta solo cambia su estado de conciliación (V002; RF-051): al confirmar un cruce, el
+     * movimiento queda conciliado (AP-226).
+     *
+     * @return si cambió
+     */
+    @Transactional
+    public boolean conciliarMovimiento(long movimientoId) {
+        return movimientos.cambiarEstado(movimientoId, "PENDIENTE", "CONCILIADA");
     }
 }

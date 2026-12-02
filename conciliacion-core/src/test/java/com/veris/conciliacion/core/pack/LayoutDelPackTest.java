@@ -64,30 +64,55 @@ class LayoutDelPackTest {
                 .comun()
                 .orElseThrow();
 
-        assertThat(pack.layouts()).singleElement().satisfies(layout -> {
-            assertThat(layout.ruta()).isEqualTo("layouts/erp-cxc-abiertas.yaml");
-            assertThat(layout.rol()).isEqualTo(RolLayout.PARTIDAS_ABIERTAS);
-            assertThat(layout.patronNombre()).isEmpty();
-            assertThat(layout.campos().getFirst())
-                    .isEqualTo(new LayoutDelPack.CampoDelLayout(
-                            "Num. Lote", Optional.empty(), "lote", "string", Optional.empty(), true, false, List.of()));
-            assertThat(layout.campos())
-                    .filteredOn(campo -> !campo.origenConocido())
-                    .extracting(LayoutDelPack.CampoDelLayout::destino)
-                    .contains("valor_total", "autorizacion");
-            assertThat(layout.campos())
-                    .filteredOn(campo -> "valor_total".equals(campo.destino()))
-                    .singleElement()
-                    .as("se lee con la cabecera del reporte de AX mientras el origen siga por confirmar (AP-218)")
-                    .extracting(LayoutDelPack.CampoDelLayout::columna)
-                    .isEqualTo(Optional.of("Importe para liquidar"));
-            assertThat(layout.archivo().formatoDeLectura()).contains("xlsx");
-            assertThat(layout.archivo().hojaIndice())
-                    .as("«Hoja1», provisional (Q-101)")
-                    .contains(0);
-            assertThat(layout.derivados())
-                    .as("medio_pago sigue POR_CONFIRMAR y no se calcula")
-                    .isEmpty();
-        });
+        assertThat(pack.layouts())
+                .extracting(LayoutDelPack::rol)
+                .containsExactlyInAnyOrder(RolLayout.PARTIDAS_ABIERTAS, RolLayout.ESTADO_CUENTA);
+        assertThat(pack.layouts())
+                .filteredOn(layout -> layout.rol() == RolLayout.ESTADO_CUENTA)
+                .singleElement()
+                .as("el estado de cuenta provisional saca los 5 dígitos de la liquidación del concepto (AP-226)")
+                .satisfies(layout -> assertThat(layout.campos())
+                        .filteredOn(campo -> "numero_liquidacion_corto".equals(campo.destino()))
+                        .singleElement()
+                        .extracting(campo -> campo.transformaciones().stream()
+                                .map(LayoutDelPack.Transformacion::tipo)
+                                .toList())
+                        .isEqualTo(List.of("regex_extraer", "ultimos_n_digitos")));
+        assertThat(pack.layouts())
+                .filteredOn(layout -> layout.rol() == RolLayout.PARTIDAS_ABIERTAS)
+                .singleElement()
+                .satisfies(layout -> {
+                    assertThat(layout.ruta()).isEqualTo("layouts/erp-cxc-abiertas.yaml");
+                    assertThat(layout.rol()).isEqualTo(RolLayout.PARTIDAS_ABIERTAS);
+                    assertThat(layout.patronNombre()).isEmpty();
+                    assertThat(layout.campos().getFirst())
+                            .isEqualTo(new LayoutDelPack.CampoDelLayout(
+                                    "Num. Lote",
+                                    Optional.empty(),
+                                    "lote",
+                                    "string",
+                                    Optional.empty(),
+                                    true,
+                                    false,
+                                    List.of()));
+                    assertThat(layout.campos())
+                            .filteredOn(campo -> !campo.origenConocido())
+                            .extracting(LayoutDelPack.CampoDelLayout::destino)
+                            .contains("valor_total", "autorizacion");
+                    assertThat(layout.campos())
+                            .filteredOn(campo -> "valor_total".equals(campo.destino()))
+                            .singleElement()
+                            .as(
+                                    "se lee con la cabecera del reporte de AX mientras el origen siga por confirmar (AP-218)")
+                            .extracting(LayoutDelPack.CampoDelLayout::columna)
+                            .isEqualTo(Optional.of("Importe para liquidar"));
+                    assertThat(layout.archivo().formatoDeLectura()).contains("xlsx");
+                    assertThat(layout.archivo().hojaIndice())
+                            .as("«Hoja1», provisional (Q-101)")
+                            .contains(0);
+                    assertThat(layout.derivados())
+                            .as("medio_pago sigue POR_CONFIRMAR y no se calcula")
+                            .isEmpty();
+                });
     }
 }

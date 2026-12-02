@@ -1,0 +1,296 @@
+package com.veris.conciliacion.api.integracion.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.hasItem;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import com.veris.conciliacion.api.integracion.BaseDeDatosDePrueba;
+import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
+import com.veris.conciliacion.api.integracion.corrida.EscenarioDeConciliacion;
+import com.veris.conciliacion.api.integracion.corrida.EscenarioDeConciliacion.Escenario;
+import com.veris.conciliacion.api.sinteticos.GeneradorDeSinteticos;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
+import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
+import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioService;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.RequestBuilder;
+
+@Tag("integracion")
+@SpringBootTest(
+        properties = {
+            ConfiguracionDePrueba.ALMACEN,
+            ConfiguracionDePrueba.PACKS_RUTA,
+            ConfiguracionDePrueba.PACKS_COMMIT,
+            ConfiguracionDePrueba.ENTRADA_TAMANO,
+            ConfiguracionDePrueba.ENTRADA_FILAS,
+            ConfiguracionDePrueba.ENTRADA_MIEMBROS,
+            ConfiguracionDePrueba.ENTRADA_DESCOMPRIMIDO,
+            ConfiguracionDePrueba.ENTRADA_RELACION,
+            ConfiguracionDePrueba.CORRIDA_BLOQUE
+        })
+@AutoConfigureMockMvc
+@DisplayName("Conciliación contra el estado de cuenta (SCR-011; HU-041)")
+class EstadoDeCuentaTest {
+
+    @DynamicPropertySource
+    static void baseDeDatos(DynamicPropertyRegistry registro) {
+        BaseDeDatosDePrueba.registrar(registro);
+    }
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private UsuarioService usuarios;
+
+    @Autowired
+    private UsuarioQueryService usuariosConsulta;
+
+    @Autowired
+    private IngestaService ingesta;
+
+    @Autowired
+    private CorridaService corridas;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @TempDir
+    private Path salida;
+
+    @Test
+    @DisplayName(
+            "CP-041-01-2 El estado de cuenta se carga con su banco receptor, una vez por movimiento, y sin el banco"
+                    + " es una petición inválida")
+    void carga() throws Exception {
+        EscenarioDeConciliacion escenarios = escenarios();
+        Escenario escenario = escenarios.preparar(salida);
+        long archivo = escenarios.cargarEstadoDeCuenta(escenario);
+
+        assertThat(jdbc.queryForObject("SELECT estado FROM archivos_ingestados WHERE id = ?", String.class, archivo))
+                .isEqualTo("PROCESADO");
+        Map<String, Object> movimientos = jdbc.queryForMap(
+                "SELECT count(*) FILTER (WHERE tipo = 'CREDITO') AS creditos,"
+                        + " count(*) FILTER (WHERE tipo = 'DEBITO') AS debitos,"
+                        + " count(*) FILTER (WHERE liquidacion_5d IS NOT NULL) AS con_liquidacion"
+                        + " FROM partidas_estado_cuenta WHERE archivo_id = ?",
+                archivo);
+        assertThat(movimientos)
+                .containsEntry("creditos", 5L)
+                .containsEntry("debitos", 1L)
+                .containsEntry("con_liquidacion", 4L);
+
+        byte[] mismo = GeneradorDeSinteticos.estadoDeCuentaDeLaEntrega(escenario.fechaCorte(), escenario.semilla());
+        mvc.perform(multipart("/api/v1/archivos")
+                        .file(new MockMultipartFile("archivo", "estado.xlsx", "application/octet-stream", mismo))
+                        .param("tipo", "ESTADO_CUENTA")
+                        .with(UsuariosDePrueba.sesion(usuarios, "ANALISTA"))
+                        .with(csrf()))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName(
+            "CP-041-03-1 Cruzar propone solo la liquidación con un único crédito de sus 5 dígitos y el mismo monto;"
+                    + " una con varios créditos es colisión y no se asigna sin confirmación (CA-041-03)")
+    void cruzar() throws Exception {
+        Escenario escenario = conciliadoConEstadoDeCuenta();
+        List<String> liquidaciones = liquidaciones(escenario);
+        int total = liquidaciones.size();
+
+        mvc.perform(cruzar(escenario.corteId(), "ANALISTA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.propuestas").value(1))
+                .andExpect(jsonPath("$.conDiferencia").value(1))
+                .andExpect(jsonPath("$.colisiones").value(1))
+                .andExpect(jsonPath("$.porCruzar").value(0));
+
+        String vista = mvc.perform(get("/api/v1/cortes/" + escenario.corteId() + "/estado-cuenta")
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.creditosSinLiquidacion[*].concepto")
+                        .value(hasItem("TRANSFERENCIA SINTETICA SIN LIQUIDACION")))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        Map<String, Object> primera = linea(vista, liquidaciones.getFirst());
+        assertThat(primera).containsEntry("resultado", "PROPUESTA").containsEntry("diferencia", "0.00");
+        assertThat(((Map<?, ?>) primera.get("acreditacion")).get("monto")).isEqualTo(primera.get("valorEsperado"));
+        assertThat(primera.get("valorEsperado")).isEqualTo(esperado(escenario, liquidaciones.getFirst()));
+        assertThat(linea(vista, liquidaciones.get(1)))
+                .containsEntry("resultado", "CON_DIFERENCIA")
+                .containsEntry("diferencia", "0.01");
+        assertThat(linea(vista, liquidaciones.get(2)))
+                .containsEntry("resultado", "COLISION")
+                .containsEntry("acreditacion", null)
+                .containsEntry("cruceBancarioId", null);
+        int sinPago = JsonPath.<List<Object>>read(
+                        vista, "$.liquidaciones[?(@.resultado in ['SIN_ACREDITACION','PENDIENTE_LEGITIMO'])]")
+                .size();
+        assertThat(sinPago).isEqualTo(total - 3);
+
+        mvc.perform(cruzar(escenario.corteId(), "ANALISTA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.propuestas").value(1));
+        mvc.perform(cruzar(escenario.corteId(), "AUDITOR")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("CP-041-02-1 Al confirmar, la fecha de pago es la de la acreditación (DIN-13), la liquidación queda"
+            + " conciliada con el banco y el movimiento conciliado; no se confirma dos veces")
+    void confirmar() throws Exception {
+        Escenario escenario = conciliadoConEstadoDeCuenta();
+        mvc.perform(cruzar(escenario.corteId(), "ANALISTA")).andExpect(status().isOk());
+        long cruce = propuesto(escenario);
+
+        mvc.perform(tratar(cruce, "confirmar", "{}", "CONTADORA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultado").value("CONFIRMADA"))
+                .andExpect(jsonPath("$.fechaPagoReal")
+                        .value(escenario.fechaCorte().plusDays(2).toString()));
+
+        Map<String, Object> estados = jdbc.queryForMap(
+                "SELECT c.estado AS cruce, q.estado AS liquidacion, q.fecha_pago_real, p.estado_conciliacion AS movimiento"
+                        + " FROM cruces_bancarios c"
+                        + " JOIN cruce_bancario_liquidaciones l ON l.cruce_bancario_id = c.id"
+                        + " JOIN liquidaciones q ON q.id = l.liquidacion_id"
+                        + " JOIN cruce_bancario_partidas d ON d.cruce_bancario_id = c.id"
+                        + " JOIN partidas_estado_cuenta p ON p.id = d.partida_estado_cuenta_id WHERE c.id = ?",
+                cruce);
+        assertThat(estados)
+                .containsEntry("cruce", "CONFIRMADO")
+                .containsEntry("liquidacion", "CONCILIADA_BANCO")
+                .containsEntry("movimiento", "CONCILIADA");
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM auditoria WHERE accion = 'CRUCE_BANCARIO_CONFIRMADO' AND registro_id = ?",
+                        Integer.class,
+                        cruce))
+                .isEqualTo(1);
+        mvc.perform(tratar(cruce, "confirmar", "{}", "CONTADORA")).andExpect(status().isConflict());
+        mvc.perform(tratar(999_999_999L, "confirmar", "{}", "CONTADORA")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName(
+            "CP-041-03-2 Un cruce rechazado queda con su motivo, el movimiento sigue pendiente y cruzar otra vez no"
+                    + " lo vuelve a proponer")
+    void rechazar() throws Exception {
+        Escenario escenario = conciliadoConEstadoDeCuenta();
+        mvc.perform(cruzar(escenario.corteId(), "ANALISTA")).andExpect(status().isOk());
+        long cruce = propuesto(escenario);
+
+        mvc.perform(tratar(cruce, "rechazar", "{}", "ANALISTA")).andExpect(status().isBadRequest());
+        mvc.perform(tratar(cruce, "rechazar", "{\"motivo\":\"No es el pago de esta liquidación\"}", "ANALISTA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultado").value("RECHAZADA"))
+                .andExpect(jsonPath("$.cruceBancarioId").value(cruce));
+
+        mvc.perform(cruzar(escenario.corteId(), "ANALISTA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.propuestas").value(0))
+                .andExpect(jsonPath("$.rechazadas").value(1));
+        assertThat(jdbc.queryForObject(
+                        "SELECT p.estado_conciliacion FROM cruce_bancario_partidas d"
+                                + " JOIN partidas_estado_cuenta p ON p.id = d.partida_estado_cuenta_id"
+                                + " WHERE d.cruce_bancario_id = ?",
+                        String.class,
+                        cruce))
+                .isEqualTo("PENDIENTE");
+    }
+
+    @Test
+    @DisplayName("CP-041-04-1 Un movimiento bancario recibido no se modifica")
+    void movimientoInmutable() throws Exception {
+        EscenarioDeConciliacion escenarios = escenarios();
+        long archivo = escenarios.cargarEstadoDeCuenta(escenarios.preparar(salida));
+
+        assertThatThrownBy(() -> jdbc.update(
+                        "UPDATE partidas_estado_cuenta SET valor = valor + 1 WHERE archivo_id = ?", archivo))
+                // El rol de la aplicación solo puede cambiar el estado de conciliación (V004); el trigger de V002 es la
+                // segunda barrera
+                .hasMessageContaining("partidas_estado_cuenta");
+    }
+
+    private EscenarioDeConciliacion escenarios() {
+        return new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
+    }
+
+    private Escenario conciliadoConEstadoDeCuenta() throws Exception {
+        EscenarioDeConciliacion escenarios = escenarios();
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.conciliar(escenario);
+        escenarios.cargarEstadoDeCuenta(escenario);
+        return escenario;
+    }
+
+    /** Las liquidaciones del escenario en el orden del estado de cuenta sintético: el de los vales. */
+    private List<String> liquidaciones(Escenario escenario) {
+        return List.copyOf(GeneradorDeSinteticos.valorAPagarPorLiquidacion(escenario.fechaCorte(), escenario.semilla())
+                .keySet());
+    }
+
+    private static String esperado(Escenario escenario, String liquidacion) {
+        BigDecimal valor = GeneradorDeSinteticos.valorAPagarPorLiquidacion(escenario.fechaCorte(), escenario.semilla())
+                .get(liquidacion);
+        return valor.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
+    }
+
+    private static Map<String, Object> linea(String vista, String numeroLiquidacion) {
+        List<Map<String, Object>> lineas =
+                JsonPath.read(vista, "$.liquidaciones[?(@.numeroLiquidacion == '" + numeroLiquidacion + "')]");
+        assertThat(lineas).hasSize(1);
+        return lineas.getFirst();
+    }
+
+    private long propuesto(Escenario escenario) throws Exception {
+        String vista = mvc.perform(get("/api/v1/cortes/" + escenario.corteId() + "/estado-cuenta")
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        List<Number> ids = JsonPath.read(vista, "$.liquidaciones[?(@.resultado == 'PROPUESTA')].cruceBancarioId");
+        assertThat(ids).hasSize(1);
+        return ids.getFirst().longValue();
+    }
+
+    private RequestBuilder cruzar(long corteId, String rol) {
+        return post("/api/v1/cortes/" + corteId + "/estado-cuenta/cruzar")
+                .with(UsuariosDePrueba.sesion(usuarios, rol))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}");
+    }
+
+    private RequestBuilder tratar(long cruce, String accion, String cuerpo, String rol) {
+        return post("/api/v1/cruces-bancarios/" + cruce + "/" + accion)
+                .with(UsuariosDePrueba.sesion(usuarios, rol))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(cuerpo);
+    }
+}

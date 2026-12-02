@@ -3,6 +3,7 @@ package com.veris.conciliacion.api.sinteticos;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -129,6 +130,16 @@ public final class GeneradorDeSinteticos {
         return ReporteBcSintetico.escribir(
                 LayoutsDelRepositorio.leer(config).reporteBc().campos(),
                 EscenarioDiners.crear(corte, semilla).partidasConElRegistroDeCaja());
+    }
+
+    /** El estado de cuenta sintético del banco receptor para la entrega de un corte y una semilla (AP-226). */
+    public static byte[] estadoDeCuentaDeLaEntrega(LocalDate corte, long semilla) {
+        return EstadoCuentaSintetico.escribir(EscenarioDiners.crear(corte, semilla));
+    }
+
+    /** Lo que se debía pagar por cada liquidación de la entrega, por número de liquidación (DIN-14). */
+    public static Map<String, BigDecimal> valorAPagarPorLiquidacion(LocalDate corte, long semilla) {
+        return EstadoCuentaSintetico.porLiquidacion(EscenarioDiners.crear(corte, semilla));
     }
 
     private static Map<String, byte[]> exceles(

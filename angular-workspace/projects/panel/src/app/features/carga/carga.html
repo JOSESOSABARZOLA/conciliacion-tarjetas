@@ -12,9 +12,9 @@
       </mat-form-field>
       @if (necesitaBanco()) {
         <mat-form-field appearance="outline">
-          <mat-label>Liquidador</mat-label>
+          <mat-label>{{ tipo.value === 'ESTADO_CUENTA' ? 'Banco receptor' : 'Liquidador' }}</mat-label>
           <mat-select formControlName="banco">
-            @for (opcion of bancos(); track opcion.id) {
+            @for (opcion of bancosDelTipo(); track opcion.id) {
               <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
             }
           </mat-select>
