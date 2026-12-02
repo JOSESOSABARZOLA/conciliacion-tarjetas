@@ -126,9 +126,15 @@ class SobrantesTest {
                 .containsEntry("mismo_valor", true)
                 .containsEntry("vale", "SOBRANTE")
                 .containsEntry("error", "RESUELTO_SOBRANTE");
-        assertThat((String) sobrante.get("texto_transaccion"))
-                .startsWith("SOBRANTE LIQ ")
-                .contains(" AUT ");
+        // Con la plantilla del pack de Diners (RB-23): SOBRANTE {liquidación} {lote} {referencia} {fecha}
+        // {autorización}
+        Map<String, Object> vale = jdbc.queryForMap(
+                "SELECT t.numero_liquidacion, t.lote, t.fecha_transaccion, t.autorizacion FROM sobrantes s"
+                        + " JOIN transacciones_canonicas t ON t.id = s.transaccion_id WHERE s.error_id = ?",
+                sinRegistro);
+        assertThat(sobrante.get("texto_transaccion"))
+                .isEqualTo("SOBRANTE " + vale.get("numero_liquidacion") + " " + vale.get("lote") + " "
+                        + vale.get("fecha_transaccion") + " " + vale.get("autorizacion"));
         assertThat(jdbc.queryForObject(
                         "SELECT usuario_id FROM auditoria WHERE accion = 'SOBRANTE_DERIVADO' AND registro_id = ?",
                         Long.class,

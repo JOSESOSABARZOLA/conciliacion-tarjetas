@@ -143,6 +143,20 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
         return List.copyOf(plantillas);
     }
 
+    /**
+     * La plantilla del texto contable de un sobrante ({@code contabilizacion.sobrantes.texto_transaccion.template};
+     * RB-23), si el pack la da: campos canónicos entre llaves.
+     */
+    public Optional<String> plantillaDelTextoDeSobrante() {
+        return texto(archivos()
+                        .path(CONTABILIZACION)
+                        .path("contabilizacion")
+                        .path("sobrantes")
+                        .path("texto_transaccion")
+                        .path("template"))
+                .filter(LayoutDelPack::confirmado);
+    }
+
     /** Cómo se escribe el archivo al ERP ({@code contabilizacion.formato_csv}), si el pack lo da. */
     public Optional<FormatoCsv> formatoCsv() {
         JsonNode formato =

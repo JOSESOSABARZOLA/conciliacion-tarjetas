@@ -1,7 +1,9 @@
 package com.veris.conciliacion.batch.aplicacion.errores;
 
 import com.veris.conciliacion.batch.aplicacion.auditoria.AuditoriaService;
+import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
+import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.voucher.EstadoVoucherService;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.ValeDelSobrante;
@@ -11,12 +13,14 @@ import com.veris.conciliacion.batch.persistencia.errores.ErrorConciliacionReposi
 import com.veris.conciliacion.batch.persistencia.errores.ErrorConciliacionRepository.ResolucionPorCruce;
 import com.veris.conciliacion.batch.persistencia.errores.SobranteRepository;
 import com.veris.conciliacion.batch.persistencia.errores.SobranteRepository.SobranteNuevo;
+import com.veris.conciliacion.core.exporterp.TextoDeSobrante;
 import com.veris.conciliacion.core.matching.ErrorDelVoucher;
 import com.veris.conciliacion.core.puertos.Reloj;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -79,6 +83,8 @@ public class ErrorConciliacionService {
     private final VoucherQueryService vouchers;
     private final EstadoVoucherService estados;
     private final VerificacionDeSobrante verificacion;
+    private final CatalogoQueryService catalogos;
+    private final BankPackQueryService packs;
     private final AuditoriaService auditoria;
     private final Reloj reloj;
     private final TransactionTemplate transaccion;
@@ -90,6 +96,8 @@ public class ErrorConciliacionService {
             VoucherQueryService vouchers,
             EstadoVoucherService estados,
             VerificacionDeSobrante verificacion,
+            CatalogoQueryService catalogos,
+            BankPackQueryService packs,
             AuditoriaService auditoria,
             Reloj reloj,
             PlatformTransactionManager transacciones) {
@@ -99,6 +107,8 @@ public class ErrorConciliacionService {
         this.vouchers = vouchers;
         this.estados = estados;
         this.verificacion = verificacion;
+        this.catalogos = catalogos;
+        this.packs = packs;
         this.auditoria = auditoria;
         this.reloj = reloj;
         this.transaccion = new TransactionTemplate(transacciones);
@@ -259,7 +269,7 @@ public class ErrorConciliacionService {
         ErrorConciliacionRepository.ErrorFila error = errores.porId(errorId).orElseThrow();
         ValeDelSobrante vale =
                 vouchers.paraSobrante(List.of(error.transaccionId())).get(error.transaccionId());
-        String texto = textoContable(vale);
+        String texto = textoContable(vale).orElseThrow();
         long sobranteId = sobrantes.insertar(new SobranteNuevo(
                 vale.id(), errorId, vale.bancoId(), texto, vale.valor().valor()));
         if (!errores.resolverComoSobrante(errorId, usuarioId, ahora())
@@ -276,20 +286,21 @@ public class ErrorConciliacionService {
     }
 
     /**
-     * El texto contable del sobrante (RB-23): liquidación, lote o referencia, fecha y autorización, igual para todos los
-     * bancos. La forma es provisional (AP-225): lo que el archivo no trae se omite.
+     * El texto contable del sobrante con la plantilla del pack de su liquidador (RB-23;
+     * {@code contabilizacion.sobrantes.texto_transaccion.template}): la regla vive en el pack, no en el código.
      */
-    static String textoContable(ValeDelSobrante vale) {
-        List<String> partes = new ArrayList<>(List.of("SOBRANTE"));
-        Optional.ofNullable(vale.numeroLiquidacion()).ifPresent(liquidacion -> partes.add("LIQ " + liquidacion));
-        if (vale.lote() != null) {
-            partes.add("LOTE " + vale.lote());
-        } else if (vale.referencia() != null) {
-            partes.add("REF " + vale.referencia());
-        }
-        partes.add(vale.fecha().toString());
-        Optional.ofNullable(vale.autorizacion()).ifPresent(autorizacion -> partes.add("AUT " + autorizacion));
-        return String.join(" ", partes);
+    private Optional<String> textoContable(ValeDelSobrante vale) {
+        Map<String, String> valores = new HashMap<>();
+        valores.put("numero_liquidacion", vale.numeroLiquidacion());
+        valores.put("lote", vale.lote());
+        valores.put("referencia", vale.referencia());
+        valores.put("fecha_vale", vale.fecha().toString());
+        valores.put("autorizacion", vale.autorizacion());
+        return catalogos
+                .codigoDeBanco(vale.bancoId())
+                .flatMap(packs::packDe)
+                .flatMap(pack -> pack.pack().plantillaDelTextoDeSobrante())
+                .map(plantilla -> TextoDeSobrante.de(plantilla, valores));
     }
 
     /** Por qué el vale del error no se puede declarar sobrante: VF-28, o que no esté sin cuadrar. */
@@ -300,6 +311,9 @@ public class ErrorConciliacionService {
         if (vale == null || !"NO_CUADRADA".equals(vale.estado())) {
             return Optional.of("Solo un vale sin cuadrar se declara sobrante; este está "
                     + (vale == null ? "sin datos" : vale.estado()));
+        }
+        if (textoContable(vale).isEmpty()) {
+            return Optional.of("El pack del liquidador no define el texto contable del sobrante (RB-23)");
         }
         VerificacionDeSobrante.Verificacion comprobada = verificacion
                 .verificar(Map.of(
