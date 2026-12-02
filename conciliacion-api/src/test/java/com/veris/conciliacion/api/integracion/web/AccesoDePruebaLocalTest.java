@@ -156,6 +156,20 @@ class AccesoDePruebaLocalTest {
     }
 
     @Test
+    @DisplayName("AP-233 En el perfil local, la contadora, el auditor y el administrador sintéticos entran con su rol")
+    void unUsuarioPorRol() throws Exception {
+        for (List<String> usuario : UsuarioSinteticoLocal.USUARIOS) {
+            cookies.clear();
+            enviar("GET", "/api/v1/me", null);
+            HttpResponse<String> inicio = enviar("POST", "/api/v1/auth/login", login(usuario.get(0)));
+            assertThat(inicio.statusCode()).isEqualTo(200);
+            assertThat(inicio.body())
+                    .contains("\"rol\":\"" + usuario.get(2) + "\"")
+                    .contains(usuario.get(0));
+        }
+    }
+
+    @Test
     @DisplayName("CP-SEC015-1 El usuario técnico SISTEMA y un correo desconocido no abren sesión")
     void sinCredenciales() throws Exception {
         enviar("GET", "/api/v1/me", null);

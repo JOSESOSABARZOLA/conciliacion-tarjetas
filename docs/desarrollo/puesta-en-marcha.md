@@ -232,7 +232,7 @@ npx ng test --watch=false --coverage    # pruebas unitarias (Vitest) con su info
 1. **Base de datos:** levantarla con compose (arriba).
 2. **Backend:** arrancar el `.jar` con `SPRING_PROFILES_ACTIVE=local` y sus variables. Escucha en `http://localhost:8080`.
 3. **Panel:** en `angular-workspace/`, ejecutar `npx ng serve` y abrir `http://localhost:4200`. El proxy de `proxy.conf.json` lleva `/api` al backend, en el mismo origen. Los navegadores aceptan las cookies `Secure` en `localhost`.
-4. **Entrar** con `analista@sintetico.invalid`.
+4. **Entrar** con `analista@sintetico.invalid`. Para los demás roles, el perfil `local` crea también `contadora@`, `auditor@` y `admin@sintetico.invalid` (AP-233): la auditoría, por ejemplo, no la ve el analista.
 5. **Recorrer las cinco pantallas,** con la entrega y el reporte del generador sintético:
    - acceso;
    - carga de la liquidación de Diners y del reporte del ERP;
