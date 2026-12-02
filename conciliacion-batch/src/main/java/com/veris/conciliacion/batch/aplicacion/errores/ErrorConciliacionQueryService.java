@@ -38,7 +38,8 @@ public class ErrorConciliacionQueryService {
      * sugerida aún no lo está.
      */
     private static final Map<String, String> ACCION_SUGERIDA = Map.of(
-            "SIN_REGISTRO", "Pida a caja el registro que falta, cargue el reporte nuevo y reprocese los pendientes",
+            "SIN_REGISTRO",
+                    "Pida a caja el registro que falta y reprocese; si no existe en ningún banco, derive a sobrante",
             "OTRO_BANCO", "Confirme en qué banco se registró; reclasificar a otro banco aún no está disponible",
             "VOUCHER_MAL_DIGITADO",
                     "Compare fecha, valor y autorización con el ERP; corregir el voucher aún no está disponible (Q-37)",
@@ -46,7 +47,8 @@ public class ErrorConciliacionQueryService {
             "DIF_VALOR_CENTAVOS", "Revise la diferencia; aceptar con ajuste aún no está disponible (Q-38)",
             "PARTIDA_EN_VARIAS_LINEAS", "Investigue la partida registrada en varias líneas",
             "RECHAZO_BANCO", "Gestione la recuperación con el liquidador y descarte el error con su justificación",
-            "SOBRANTE_CANDIDATO", "Agote la búsqueda; derivar a sobrante aún no está disponible");
+            "SOBRANTE_CANDIDATO",
+                    "Agote la búsqueda y, si no hay cuenta por cobrar en ningún banco, derive a sobrante");
 
     private final ErrorConciliacionRepository errores;
     private final VoucherQueryService vouchers;
@@ -54,6 +56,7 @@ public class ErrorConciliacionQueryService {
     private final CatalogoQueryService catalogos;
     private final UsuarioQueryService usuarios;
     private final CruceQueryService cruces;
+    private final VerificacionDeSobrante verificacion;
 
     public ErrorConciliacionQueryService(
             ErrorConciliacionRepository errores,
@@ -61,13 +64,15 @@ public class ErrorConciliacionQueryService {
             IngestaQueryService ingesta,
             CatalogoQueryService catalogos,
             UsuarioQueryService usuarios,
-            CruceQueryService cruces) {
+            CruceQueryService cruces,
+            VerificacionDeSobrante verificacion) {
         this.errores = errores;
         this.vouchers = vouchers;
         this.ingesta = ingesta;
         this.catalogos = catalogos;
         this.usuarios = usuarios;
         this.cruces = cruces;
+        this.verificacion = verificacion;
     }
 
     /** Qué hacer con un error de un motivo, provisional (AP-223). */
@@ -169,9 +174,22 @@ public class ErrorConciliacionQueryService {
                 .map(ErrorFila::resueltoMatchId)
                 .filter(Objects::nonNull)
                 .toList());
+        Map<Long, String> candidatosDeTratables = new HashMap<>();
+        filas.stream()
+                .filter(fila -> tratable(fila.estado()))
+                .filter(fila -> delVoucher.containsKey(fila.transaccionId())
+                        && "NO_CUADRADA"
+                                .equals(delVoucher.get(fila.transaccionId()).estado()))
+                .forEach(fila -> candidatosDeTratables.put(
+                        fila.transaccionId(),
+                        Optional.ofNullable(fila.candidatos()).orElse("[]")));
+        Map<Long, VerificacionDeSobrante.Verificacion> verificadas = verificacion.verificar(candidatosDeTratables);
         List<ErrorDeLaBandeja> contenido = new ArrayList<>();
         for (ErrorFila fila : filas) {
             VoucherDeCorrida voucher = delVoucher.get(fila.transaccionId());
+            boolean derivable = Optional.ofNullable(verificadas.get(fila.transaccionId()))
+                    .map(VerificacionDeSobrante.Verificacion::pasa)
+                    .orElse(false);
             Money valorBanco = voucher == null ? null : voucher.valor();
             Money valorErp =
                     candidataUnica.containsKey(fila.id()) ? valoresErp.get(candidataUnica.get(fila.id())) : null;
@@ -190,7 +208,7 @@ public class ErrorConciliacionQueryService {
                     fila.estado(),
                     accionSugerida(fila.motivo()),
                     tratable(fila.estado())
-                            ? ErrorConciliacionService.DISPONIBLES.stream()
+                            ? ErrorConciliacionService.disponibles(derivable).stream()
                                     .map(Enum::name)
                                     .toList()
                             : List.of(),

@@ -45,6 +45,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/errores/errores').then((m) => m.Errores),
   },
   {
+    path: 'sobrantes',
+    title: 'Sobrantes',
+    canActivate: [conRol(CONSULTAN)],
+    loadComponent: () => import('./features/sobrantes/sobrantes').then((m) => m.Sobrantes),
+  },
+  {
     path: 'exportacion/:corteId',
     title: 'Archivo para el ERP',
     canActivate: [conRol(OPERAN)],

@@ -305,3 +305,21 @@ export interface FiltrosDeTransacciones {
   marca: string | null;
   texto: string | null;
 }
+
+/** Un sobrante de GET /sobrantes (contrato 0.10.0-borrador, AP-225). */
+export interface Sobrante {
+  id: number;
+  fecha: string;
+  valor: Dinero;
+  bancoLiquidador: string;
+  textoTransaccion: string;
+  /** Las comprobaciones de VF-28 sobre su vale. */
+  verificacion: { sinCruce: boolean; sinCuentaPorCobrar: boolean; sinPropuestaDebil: boolean };
+  estado: string;
+  numeroDiarioAx: string | null;
+}
+
+/** 200 de POST /sobrantes/derivar. */
+export interface SobrantesDerivados {
+  derivados: { sobranteId: number; estado: string }[];
+}

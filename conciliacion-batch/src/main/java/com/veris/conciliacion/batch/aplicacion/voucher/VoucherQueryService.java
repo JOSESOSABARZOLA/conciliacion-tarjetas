@@ -6,6 +6,7 @@ import com.veris.conciliacion.batch.persistencia.voucher.VoucherRepository;
 import com.veris.conciliacion.batch.persistencia.voucher.VoucherRepository.VoucherFila;
 import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.control.Recuento;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -180,5 +181,36 @@ public class VoucherQueryService {
                 fila.esRechazo(),
                 fila.estado(),
                 JSON.readValue(fila.raw(), TEXTOS));
+    }
+
+    /** Lo que necesita un sobrante de su vale: banco, datos del texto contable (RB-23), valor y estado. */
+    public record ValeDelSobrante(
+            long id,
+            long bancoId,
+            String numeroLiquidacion,
+            String lote,
+            String referencia,
+            LocalDate fecha,
+            String autorizacion,
+            Money valor,
+            String estado) {}
+
+    @Transactional(readOnly = true)
+    public Map<Long, ValeDelSobrante> paraSobrante(List<Long> ids) {
+        Map<Long, ValeDelSobrante> vales = new LinkedHashMap<>();
+        vouchers.paraSobrante(ids)
+                .forEach(fila -> vales.put(
+                        fila.id(),
+                        new ValeDelSobrante(
+                                fila.id(),
+                                fila.bancoId(),
+                                fila.numeroLiquidacion(),
+                                fila.lote(),
+                                fila.referencia(),
+                                fila.fecha(),
+                                fila.autorizacion(),
+                                Money.exacto(fila.valorBruto()),
+                                fila.estado())));
+        return vales;
     }
 }

@@ -1,0 +1,139 @@
+import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { Pagina, Sobrante } from '../../core/api/contrato';
+import { SobrantesApi } from '../../core/api/sobrantes-api';
+import { mensajeDeError } from '../../core/http/problema';
+import { OPERAN } from '../../core/sesion/guardas';
+import { Sesion } from '../../core/sesion/sesion';
+import { DevolverSobrante } from './devolver-sobrante';
+
+const TAMANO_DE_PAGINA = 50;
+
+const NOMBRE_DEL_ESTADO: Record<string, string> = {
+  REGISTRADO: 'Registrado',
+  EXPORTADO: 'Exportado',
+  CONTABILIZADO: 'Contabilizado',
+  RECLAMADO: 'Reclamado',
+  DEVUELTO: 'Devuelto',
+  ANULADO: 'Anulado (devuelto a errores)',
+};
+
+/**
+ * SCR-010: los sobrantes, activos e histórico, con su verificación (VF-28) y su texto contable; derivar los
+ * registrados y devolver uno a errores (HU-039, HU-040; AP-225). Exportarlos llega con la exportación.
+ */
+@Component({
+  selector: 'conc-sobrantes',
+  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatSelectModule],
+  templateUrl: './sobrantes.html',
+})
+export class Sobrantes implements OnInit {
+  private readonly sobrantes = inject(SobrantesApi);
+  private readonly sesion = inject(Sesion);
+  private readonly dialogo = inject(MatDialog);
+
+  /** El corte, si se llega desde uno (`?corteId=`). */
+  readonly corteId = input<string | undefined>(undefined);
+
+  protected readonly corte = computed(() => (this.corteId() ? Number(this.corteId()) : null));
+  protected readonly estado = new FormControl<string | null>(null);
+  protected readonly estados = Object.entries(NOMBRE_DEL_ESTADO).map(([valor, nombre]) => ({ valor, nombre }));
+  protected readonly pagina = signal<Pagina<Sobrante> | null>(null);
+  protected readonly error = signal<string | null>(null);
+  protected readonly aviso = signal<string | null>(null);
+  protected readonly puedeOperar = signal(false);
+  protected readonly trabajando = signal(false);
+  protected readonly seleccion = signal<ReadonlySet<number>>(new Set());
+
+  constructor() {
+    this.estado.valueChanges.subscribe(() => void this.verPagina(0));
+  }
+
+  async ngOnInit(): Promise<void> {
+    this.puedeOperar.set(this.sesion.tieneRol(OPERAN));
+    await this.verPagina(0);
+  }
+
+  protected nombreDelEstado(estado: string): string {
+    return NOMBRE_DEL_ESTADO[estado] ?? estado;
+  }
+
+  protected verificacion(sobrante: Sobrante): string {
+    const { sinCruce, sinCuentaPorCobrar, sinPropuestaDebil } = sobrante.verificacion;
+    if (sinCruce && sinCuentaPorCobrar && sinPropuestaDebil) {
+      return 'Sin cruce, sin cuenta por cobrar en ningún banco y sin propuesta débil';
+    }
+    const fallas = [
+      sinCruce ? null : 'tiene un cruce',
+      sinCuentaPorCobrar ? null : 'hay una cuenta por cobrar candidata',
+      sinPropuestaDebil ? null : 'tiene una propuesta débil pendiente',
+    ].filter((falla) => falla !== null);
+    return 'Revisar: ' + fallas.join('; ');
+  }
+
+  protected async verPagina(numero: number): Promise<void> {
+    this.seleccion.set(new Set());
+    try {
+      this.pagina.set(
+        await firstValueFrom(this.sobrantes.lista(this.corte(), this.estado.value, numero, TAMANO_DE_PAGINA)),
+      );
+      this.error.set(null);
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    }
+  }
+
+  protected elegir(sobrante: Sobrante, elegido: boolean): void {
+    const nueva = new Set(this.seleccion());
+    if (elegido) {
+      nueva.add(sobrante.id);
+    } else {
+      nueva.delete(sobrante.id);
+    }
+    this.seleccion.set(nueva);
+  }
+
+  protected async derivar(): Promise<void> {
+    this.trabajando.set(true);
+    try {
+      const resultado = await firstValueFrom(this.sobrantes.derivar([...this.seleccion()]));
+      this.aviso.set(
+        `${resultado.derivados.length} ${resultado.derivados.length === 1 ? 'sobrante derivado' : 'sobrantes derivados'}` +
+          ' a otras cuentas por pagar; se exportan con el archivo para el ERP.',
+      );
+      this.error.set(null);
+      await this.verPagina(this.pagina()?.page ?? 0);
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.trabajando.set(false);
+    }
+  }
+
+  protected async devolver(sobrante: Sobrante): Promise<void> {
+    const motivo = await firstValueFrom(
+      this.dialogo.open<DevolverSobrante, void, string>(DevolverSobrante, { width: '36rem' }).afterClosed(),
+    );
+    if (!motivo) {
+      return;
+    }
+    this.trabajando.set(true);
+    try {
+      const error = await firstValueFrom(this.sobrantes.devolver(sobrante.id, motivo));
+      this.aviso.set(`El sobrante volvió a errores como el error ${error.id}.`);
+      this.error.set(null);
+      await this.verPagina(this.pagina()?.page ?? 0);
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.trabajando.set(false);
+    }
+  }
+}

@@ -22,6 +22,7 @@ import { ErroresApi } from '../../core/api/errores-api';
 import { mensajeDeError } from '../../core/http/problema';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
+import { ConfirmarDerivacion } from './confirmar-derivacion';
 import { ConfirmarReproceso } from './confirmar-reproceso';
 import { DescartarErrores } from './descartar-errores';
 
@@ -44,7 +45,6 @@ const NO_DISPONIBLES = [
   { accion: 'Corregir el voucher', porQue: 'dónde se corrige el dato mal digitado está pendiente de VERIS (Q-37)' },
   { accion: 'Aceptar con ajuste', porQue: 'la tolerancia de las diferencias está pendiente de VERIS (Q-38)' },
   { accion: 'Reclasificar a otro banco', porQue: 'falta definir qué asiento contable implica' },
-  { accion: 'Derivar a sobrante', porQue: 'los sobrantes llegan con la conciliación del estado de cuenta' },
 ];
 
 /**
@@ -145,6 +145,25 @@ export class Errores implements OnInit {
     );
     if (justificacion) {
       await this.aplicar(ids, 'DESCARTAR', justificacion);
+    }
+  }
+
+  /** Solo si todos los elegidos pasan la verificación del sobrante (VF-28): el backend la ofrece en cada error. */
+  protected readonly derivables = computed(() => {
+    const elegidos = (this.pagina()?.content ?? []).filter((fila) => this.seleccion().has(fila.id));
+    return elegidos.length > 0 && elegidos.every((fila) => fila.accionesDisponibles.includes('DERIVAR_SOBRANTE'));
+  });
+
+  /** DLG-08: el vale se declara sobrante y se registra con su texto contable (RB-23; AP-225). */
+  protected async derivarASobrante(): Promise<void> {
+    const ids = [...this.seleccion()];
+    const confirmado = await firstValueFrom(
+      this.dialogo
+        .open<ConfirmarDerivacion, number, boolean>(ConfirmarDerivacion, { data: ids.length, width: '36rem' })
+        .afterClosed(),
+    );
+    if (confirmado) {
+      await this.aplicar(ids, 'DERIVAR_SOBRANTE');
     }
   }
 

@@ -174,6 +174,35 @@ describe('Errores', () => {
     );
   });
 
+  it('CP-039-02-4 derivar a sobrante no aparece si algún elegido no pasa la verificación', async () => {
+    const { estable, elemento } = await abrir(true);
+    expect(boton(elemento, 'Derivar a sobrante')).toBeUndefined();
+
+    (elemento.querySelector('tbody tr mat-checkbox input') as HTMLInputElement).click();
+    await estable();
+    expect(boton(elemento, 'Derivar a sobrante')).toBeUndefined();
+  });
+
+  it('CP-039-02-5 con un error derivable, derivar a sobrante confirma y aplica la acción', async () => {
+    const { fixture, http, estable, elemento } = await abrir(true);
+    http.expectNone('/api/v1/errores/acciones');
+    (fixture.componentInstance as unknown as { pagina: { set(valor: unknown): void } }).pagina.set({
+      ...PAGINA,
+      content: [{ ...ABIERTO, accionesDisponibles: ['DESCARTAR', 'MARCAR_INVESTIGACION', 'DERIVAR_SOBRANTE'] }],
+    });
+    await estable();
+
+    (elemento.querySelector('tbody tr mat-checkbox input') as HTMLInputElement).click();
+    await estable();
+    boton(elemento, 'Derivar a sobrante').click();
+    await estable();
+    boton(document.querySelector('mat-dialog-container') as HTMLElement, 'Derivar').click();
+    await estable();
+
+    const peticion = http.expectOne('/api/v1/errores/acciones');
+    expect(peticion.request.body).toEqual({ errorIds: [5], accion: 'DERIVAR_SOBRANTE', parametros: {} });
+  });
+
   it('CP-058-01-5 un rol que solo consulta no ve la selección ni las acciones', async () => {
     const { elemento } = await abrir(false);
 

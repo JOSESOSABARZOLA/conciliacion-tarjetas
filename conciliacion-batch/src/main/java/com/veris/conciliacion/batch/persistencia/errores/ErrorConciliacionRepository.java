@@ -4,8 +4,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
@@ -277,6 +280,48 @@ public class ErrorConciliacionRepository {
                         String.class)
                 .stream()
                 .findFirst();
+    }
+
+    /** @return si quedó resuelto como sobrante; solo uno que una persona puede tratar */
+    public boolean resolverComoSobrante(long id, long usuarioId, OffsetDateTime ahora) {
+        return plantilla.update(
+                        "UPDATE errores_conciliacion SET estado = 'RESUELTO_SOBRANTE', resuelto_por = :usuario,"
+                                + " resuelto_at = :ahora WHERE id = :id AND estado IN " + TRATABLES,
+                        new MapSqlParameterSource("id", id)
+                                .addValue("usuario", usuarioId)
+                                .addValue("ahora", ahora))
+                == 1;
+    }
+
+    /**
+     * Abre un error que registra una persona: el de un sobrante devuelto, con el motivo y el corte de su error de
+     * origen (AP-028).
+     *
+     * @return su id
+     */
+    public long abrirDePersona(long origenId, String detalle) {
+        Long id = plantilla.queryForObject(
+                """
+                INSERT INTO errores_conciliacion (transaccion_id, origen, ciclo_id, corte_id, motivo, detalle, candidatos,
+                                                  estado)
+                SELECT transaccion_id, 'PERSONA', ciclo_id, corte_id, motivo, :detalle, candidatos, 'ABIERTO'
+                FROM errores_conciliacion WHERE id = :origen
+                RETURNING id
+                """, new MapSqlParameterSource("origen", origenId).addValue("detalle", detalle), Long.class);
+        return id == null ? 0 : id;
+    }
+
+    /** Las candidatas que registró cada error, en JSON, por error; un nulo es «ninguna». */
+    public Map<Long, String> candidatos(List<Long> ids) {
+        Map<Long, String> candidatos = new HashMap<>();
+        if (ids.isEmpty()) {
+            return candidatos;
+        }
+        plantilla.query(
+                "SELECT id, CAST(candidatos AS text) AS candidatos FROM errores_conciliacion WHERE id IN (:ids)",
+                new MapSqlParameterSource("ids", ids),
+                (RowCallbackHandler) fila -> candidatos.put(fila.getLong("id"), fila.getString("candidatos")));
+        return candidatos;
     }
 
     private static ErrorFila fila(ResultSet fila) throws SQLException {

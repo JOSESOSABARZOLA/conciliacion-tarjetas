@@ -226,4 +226,39 @@ public class VoucherRepository {
         valores.put("valores_originales", voucher.valoresOriginales());
         return new MapSqlParameterSource(valores);
     }
+
+    /** Lo que lleva el texto de un sobrante (RB-23) y su valor, por vale. */
+    public record ValeDelSobranteFila(
+            long id,
+            long bancoId,
+            String numeroLiquidacion,
+            String lote,
+            String referencia,
+            LocalDate fecha,
+            String autorizacion,
+            BigDecimal valorBruto,
+            String estado) {}
+
+    public List<ValeDelSobranteFila> paraSobrante(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                        SELECT id, banco_id, numero_liquidacion, lote, referencia, fecha_transaccion, autorizacion,
+                               valor_bruto, estado
+                        FROM transacciones_canonicas WHERE id IN (:ids) ORDER BY id
+                        """)
+                .param("ids", ids)
+                .query((fila, n) -> new ValeDelSobranteFila(
+                        fila.getLong("id"),
+                        fila.getLong("banco_id"),
+                        fila.getString("numero_liquidacion"),
+                        fila.getString("lote"),
+                        fila.getString("referencia"),
+                        fila.getObject("fecha_transaccion", LocalDate.class),
+                        fila.getString("autorizacion"),
+                        fila.getBigDecimal("valor_bruto"),
+                        fila.getString("estado")))
+                .list();
+    }
 }

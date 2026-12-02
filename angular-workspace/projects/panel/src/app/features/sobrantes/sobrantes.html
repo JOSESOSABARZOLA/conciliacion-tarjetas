@@ -1,0 +1,109 @@
+<div class="titulo">
+  <h1 class="encabezado">Sobrantes{{ corte() === null ? '' : ' del corte ' + corte() }}</h1>
+  <div class="acciones">
+    @if (corte() !== null) {
+      <a mat-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
+      <a mat-button routerLink="/sobrantes">Ver todos</a>
+    }
+  </div>
+</div>
+
+<div class="formulario" role="search" aria-label="Filtros de los sobrantes">
+  <mat-form-field appearance="outline">
+    <mat-label>Estado</mat-label>
+    <mat-select [formControl]="estado">
+      <mat-option [value]="null">Todos</mat-option>
+      @for (opcion of estados; track opcion.valor) {
+        <mat-option [value]="opcion.valor">{{ opcion.nombre }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</div>
+
+@if (error(); as mensaje) {
+  <p class="error" role="alert">{{ mensaje }}</p>
+}
+@if (aviso(); as texto) {
+  <p class="resultado" aria-live="polite">{{ texto }}</p>
+}
+
+@if (puedeOperar() && seleccion().size > 0) {
+  <div class="acciones" role="toolbar" aria-label="Acciones sobre los sobrantes elegidos">
+    <span>{{ seleccion().size }} {{ seleccion().size === 1 ? 'elegido' : 'elegidos' }}</span>
+    <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="derivar()">
+      Derivar a otras cuentas por pagar
+    </button>
+  </div>
+}
+
+@if (pagina(); as resultado) {
+  @if (resultado.content.length === 0) {
+    <p>{{ corte() === null ? 'Sin sobrantes.' : 'Sin sobrantes en este corte.' }}</p>
+  } @else {
+    <table class="tabla">
+      <caption>Sobrantes, del más reciente al más antiguo ({{ resultado.totalElements }})</caption>
+      <thead>
+        <tr>
+          @if (puedeOperar()) {
+            <th scope="col">Elegir</th>
+          }
+          <th scope="col">Fecha</th>
+          <th scope="col" class="numero">Valor</th>
+          <th scope="col">Liquidador</th>
+          <th scope="col">Verificación</th>
+          <th scope="col">Texto contable</th>
+          <th scope="col">Estado</th>
+          <th scope="col">Documento del ERP</th>
+          @if (puedeOperar()) {
+            <th scope="col">Acciones</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (sobrante of resultado.content; track sobrante.id) {
+          <tr>
+            @if (puedeOperar()) {
+              <td>
+                <mat-checkbox
+                  [checked]="seleccion().has(sobrante.id)"
+                  [disabled]="sobrante.estado !== 'REGISTRADO'"
+                  (change)="elegir(sobrante, $event.checked)"
+                  [aria-label]="'Elegir el sobrante ' + sobrante.id"
+                />
+              </td>
+            }
+            <td>{{ sobrante.fecha }}</td>
+            <td class="numero importe">{{ sobrante.valor }}</td>
+            <td>{{ sobrante.bancoLiquidador }}</td>
+            <td>{{ verificacion(sobrante) }}</td>
+            <td class="huella">{{ sobrante.textoTransaccion }}</td>
+            <td>{{ nombreDelEstado(sobrante.estado) }}</td>
+            <td>{{ sobrante.numeroDiarioAx ?? '—' }}</td>
+            @if (puedeOperar()) {
+              <td class="acciones">
+                @if (sobrante.estado === 'REGISTRADO') {
+                  <button mat-button type="button" [disabled]="trabajando()" (click)="devolver(sobrante)">
+                    Devolver a errores
+                  </button>
+                }
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+    <nav class="acciones" aria-label="Páginas de sobrantes">
+      <button mat-button type="button" [disabled]="resultado.page === 0" (click)="verPagina(resultado.page - 1)">
+        Anterior
+      </button>
+      <button
+        mat-button
+        type="button"
+        [disabled]="resultado.page + 1 >= resultado.totalPages"
+        (click)="verPagina(resultado.page + 1)"
+      >
+        Siguiente
+      </button>
+    </nav>
+  }
+}

@@ -21,4 +21,10 @@ public class ExportacionQueryService {
     public Map<Long, String> documentosDelErp(Collection<Long> transacciones) {
         return exportaciones.documentosDe(transacciones);
     }
+
+    /** El documento del ERP de cada sobrante ya contabilizado; los demás no aparecen (SCR-010). */
+    @Transactional(readOnly = true)
+    public Map<Long, String> documentosDeSobrantes(Collection<Long> sobrantes) {
+        return exportaciones.documentosDeSobrantes(sobrantes);
+    }
 }

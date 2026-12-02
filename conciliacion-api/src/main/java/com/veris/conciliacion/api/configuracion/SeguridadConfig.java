@@ -81,6 +81,9 @@ public class SeguridadConfig {
                         .hasAnyRole(OPERAN)
                         .requestMatchers(HttpMethod.PATCH, BASE + "/errores/*")
                         .hasAnyRole(OPERAN)
+                        // Los sobrantes (AP-225): derivar y devolver a errores
+                        .requestMatchers(HttpMethod.POST, BASE + "/sobrantes/**")
+                        .hasAnyRole(OPERAN)
                         .requestMatchers(BASE + "/**")
                         .hasAnyRole(CONSULTAN)
                         .anyRequest()

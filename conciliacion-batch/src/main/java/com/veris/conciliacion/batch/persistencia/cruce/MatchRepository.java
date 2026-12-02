@@ -122,4 +122,19 @@ public class MatchRepository {
                 });
         return corridas;
     }
+
+    /** El estado del cruce vivo de cada voucher que tiene uno: {@code PROPUESTO} o {@code CONFIRMADO}. */
+    public Map<Long, String> estadosVivos(List<Long> vouchers) {
+        Map<Long, String> estados = new HashMap<>();
+        if (vouchers.isEmpty()) {
+            return estados;
+        }
+        jdbc.sql("""
+                        SELECT transaccion_id, estado FROM matches
+                        WHERE estado IN ('PROPUESTO','CONFIRMADO') AND transaccion_id IN (:vouchers)
+                        """).param("vouchers", vouchers).query(fila -> {
+            estados.put(fila.getLong("transaccion_id"), fila.getString("estado"));
+        });
+        return estados;
+    }
 }

@@ -37,6 +37,18 @@ public class EstadoVoucherService {
         return vouchers.cambiarEstado(ids, NORMALIZADA, "NO_CUADRADA");
     }
 
+    /** Un vale sin cuadrar que se declara sobrante (RF-046; AP-225). */
+    @Transactional
+    public int declararSobrante(List<Long> ids) {
+        return vouchers.cambiarEstado(ids, "NO_CUADRADA", "SOBRANTE");
+    }
+
+    /** Un sobrante devuelto a errores vuelve a estar sin cuadrar (AP-028; AP-225). */
+    @Transactional
+    public int devolverAErrores(List<Long> ids) {
+        return vouchers.cambiarEstado(ids, "SOBRANTE", "NO_CUADRADA");
+    }
+
     /** Los conciliados que entran en un archivo al ERP (EST-02). */
     @Transactional
     public int exportar(List<Long> ids) {

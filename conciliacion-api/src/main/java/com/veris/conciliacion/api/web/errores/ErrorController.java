@@ -164,7 +164,8 @@ public class ErrorController {
         }
     }
 
-    private static ErrorResponse respuesta(ErrorDeLaBandeja error) {
+    /** Un error como lo devuelve la API, también al devolver un sobrante a errores. */
+    public static ErrorResponse respuesta(ErrorDeLaBandeja error) {
         return new ErrorResponse(
                 error.id(),
                 error.transaccionId(),

@@ -153,4 +153,19 @@ public class ExportacionRepository {
         }
         return documentos;
     }
+
+    /** El número de documento del ERP de cada sobrante que entró en una exportación contabilizada y no anulada. */
+    public Map<Long, String> documentosDeSobrantes(Collection<Long> sobrantes) {
+        Map<Long, String> documentos = new HashMap<>();
+        if (sobrantes.isEmpty()) {
+            return documentos;
+        }
+        plantilla.query("""
+                SELECT d.sobrante_id, e.numero_documento_erp
+                FROM exportacion_detalle d JOIN exportaciones_erp e ON e.id = d.exportacion_id
+                WHERE d.sobrante_id IN (:sobrantes) AND NOT d.anulada AND e.estado = 'CONTABILIZADA'
+                """, new MapSqlParameterSource("sobrantes", sobrantes), (RowCallbackHandler)
+                fila -> documentos.put(fila.getLong("sobrante_id"), fila.getString("numero_documento_erp")));
+        return documentos;
+    }
 }

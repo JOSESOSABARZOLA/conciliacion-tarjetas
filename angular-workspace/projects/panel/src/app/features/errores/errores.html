@@ -2,6 +2,7 @@
   <h1 class="encabezado">Errores del corte {{ corte() }}</h1>
   <div class="acciones">
     <a mat-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
+    <a mat-button routerLink="/sobrantes" [queryParams]="{ corteId: corte() }">Sobrantes del corte</a>
     @if (puedeOperar()) {
       <button
         mat-flat-button
@@ -116,6 +117,11 @@
       <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="tomarParaInvestigar()">
         Tomar para investigar
       </button>
+      @if (derivables()) {
+        <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="derivarASobrante()">
+          Derivar a sobrante
+        </button>
+      }
     </div>
   }
 

@@ -2,10 +2,15 @@ package com.veris.conciliacion.batch.aplicacion.errores;
 
 import com.veris.conciliacion.batch.aplicacion.auditoria.AuditoriaService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
+import com.veris.conciliacion.batch.aplicacion.voucher.EstadoVoucherService;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.ValeDelSobrante;
 import com.veris.conciliacion.batch.persistencia.errores.ErrorConciliacionRepository;
 import com.veris.conciliacion.batch.persistencia.errores.ErrorConciliacionRepository.ErrorNuevo;
 import com.veris.conciliacion.batch.persistencia.errores.ErrorConciliacionRepository.Reclasificacion;
 import com.veris.conciliacion.batch.persistencia.errores.ErrorConciliacionRepository.ResolucionPorCruce;
+import com.veris.conciliacion.batch.persistencia.errores.SobranteRepository;
+import com.veris.conciliacion.batch.persistencia.errores.SobranteRepository.SobranteNuevo;
 import com.veris.conciliacion.core.matching.ErrorDelVoucher;
 import com.veris.conciliacion.core.puertos.Reloj;
 import java.time.OffsetDateTime;
@@ -43,8 +48,15 @@ public class ErrorConciliacionService {
     /** Por qué cada acción que aún no se hace no está disponible (AP-223). */
     public static final Map<Accion, String> NO_DISPONIBLES = noDisponibles();
 
-    /** Lo que se puede hacer con un error que una persona puede tratar (AP-223). */
-    public static final List<Accion> DISPONIBLES = List.of(Accion.DESCARTAR, Accion.MARCAR_INVESTIGACION);
+    /**
+     * Lo que se puede hacer con un error que una persona puede tratar (AP-223); derivar a sobrante, solo si su vale pasa
+     * VF-28 (AP-225).
+     */
+    public static List<Accion> disponibles(boolean derivable) {
+        return derivable
+                ? List.of(Accion.DESCARTAR, Accion.MARCAR_INVESTIGACION, Accion.DERIVAR_SOBRANTE)
+                : List.of(Accion.DESCARTAR, Accion.MARCAR_INVESTIGACION);
+    }
 
     /** Un error que entra en un reproceso, con su vale. */
     public record ErrorDeReproceso(long id, long voucherId) {}
@@ -62,19 +74,31 @@ public class ErrorConciliacionService {
     public record ResultadoDeAccion(List<Aplicado> aplicados, List<Rechazado> rechazados) {}
 
     private final ErrorConciliacionRepository errores;
+    private final SobranteRepository sobrantes;
     private final CorteQueryService cortes;
+    private final VoucherQueryService vouchers;
+    private final EstadoVoucherService estados;
+    private final VerificacionDeSobrante verificacion;
     private final AuditoriaService auditoria;
     private final Reloj reloj;
     private final TransactionTemplate transaccion;
 
     public ErrorConciliacionService(
             ErrorConciliacionRepository errores,
+            SobranteRepository sobrantes,
             CorteQueryService cortes,
+            VoucherQueryService vouchers,
+            EstadoVoucherService estados,
+            VerificacionDeSobrante verificacion,
             AuditoriaService auditoria,
             Reloj reloj,
             PlatformTransactionManager transacciones) {
         this.errores = errores;
+        this.sobrantes = sobrantes;
         this.cortes = cortes;
+        this.vouchers = vouchers;
+        this.estados = estados;
+        this.verificacion = verificacion;
         this.auditoria = auditoria;
         this.reloj = reloj;
         this.transaccion = new TransactionTemplate(transacciones);
@@ -125,15 +149,23 @@ public class ErrorConciliacionService {
                         errorId, "La acción " + accion + " aún no está disponible", NO_DISPONIBLES.get(accion)));
                 continue;
             }
-            Optional<String> noTratable = noTratable(errorId);
+            Optional<String> noTratable = noTratable(errorId)
+                    .or(() -> accion == Accion.DERIVAR_SOBRANTE ? noDerivable(errorId) : Optional.empty());
             if (noTratable.isPresent()) {
                 rechazados.add(new Rechazado(errorId, "No se aplicó " + accion, noTratable.get()));
                 continue;
             }
-            Optional<String> estado = transaccion.execute(sinUso -> switch (accion) {
-                case DESCARTAR -> descartarUno(errorId, justificacion.orElseThrow(), usuarioId);
-                case MARCAR_INVESTIGACION -> investigarUno(errorId, usuarioId, usuarioId);
-                default -> Optional.empty();
+            Optional<String> estado = transaccion.execute(estadoDeLaTransaccion -> {
+                Optional<String> nuevo = switch (accion) {
+                    case DESCARTAR -> descartarUno(errorId, justificacion.orElseThrow(), usuarioId);
+                    case MARCAR_INVESTIGACION -> investigarUno(errorId, usuarioId, usuarioId);
+                    case DERIVAR_SOBRANTE -> derivarUno(errorId, usuarioId);
+                    default -> Optional.empty();
+                };
+                if (nuevo.isEmpty()) {
+                    estadoDeLaTransaccion.setRollbackOnly();
+                }
+                return nuevo;
             });
             estado.ifPresentOrElse(
                     nuevo -> aplicados.add(new Aplicado(errorId, nuevo)),
@@ -219,6 +251,66 @@ public class ErrorConciliacionService {
         return estado;
     }
 
+    /**
+     * Declara sobrante el vale del error (RF-046; AP-225): el sobrante queda registrado con el texto de RB-23, el error
+     * resuelto como sobrante y el vale como sobrante. Vacío si algo cambió entretanto: la transacción se deshace.
+     */
+    private Optional<String> derivarUno(long errorId, long usuarioId) {
+        ErrorConciliacionRepository.ErrorFila error = errores.porId(errorId).orElseThrow();
+        ValeDelSobrante vale =
+                vouchers.paraSobrante(List.of(error.transaccionId())).get(error.transaccionId());
+        String texto = textoContable(vale);
+        long sobranteId = sobrantes.insertar(new SobranteNuevo(
+                vale.id(), errorId, vale.bancoId(), texto, vale.valor().valor()));
+        if (!errores.resolverComoSobrante(errorId, usuarioId, ahora())
+                || estados.declararSobrante(List.of(vale.id())) != 1) {
+            return Optional.empty();
+        }
+        auditoria.registrar(
+                usuarioId,
+                "SOBRANTE_DERIVADO",
+                "sobrantes",
+                sobranteId,
+                Map.of("error_id", Long.toString(errorId), "texto", texto));
+        return Optional.of("RESUELTO_SOBRANTE");
+    }
+
+    /**
+     * El texto contable del sobrante (RB-23): liquidación, lote o referencia, fecha y autorización, igual para todos los
+     * bancos. La forma es provisional (AP-225): lo que el archivo no trae se omite.
+     */
+    static String textoContable(ValeDelSobrante vale) {
+        List<String> partes = new ArrayList<>(List.of("SOBRANTE"));
+        Optional.ofNullable(vale.numeroLiquidacion()).ifPresent(liquidacion -> partes.add("LIQ " + liquidacion));
+        if (vale.lote() != null) {
+            partes.add("LOTE " + vale.lote());
+        } else if (vale.referencia() != null) {
+            partes.add("REF " + vale.referencia());
+        }
+        partes.add(vale.fecha().toString());
+        Optional.ofNullable(vale.autorizacion()).ifPresent(autorizacion -> partes.add("AUT " + autorizacion));
+        return String.join(" ", partes);
+    }
+
+    /** Por qué el vale del error no se puede declarar sobrante: VF-28, o que no esté sin cuadrar. */
+    private Optional<String> noDerivable(long errorId) {
+        ErrorConciliacionRepository.ErrorFila error = errores.porId(errorId).orElseThrow();
+        ValeDelSobrante vale =
+                vouchers.paraSobrante(List.of(error.transaccionId())).get(error.transaccionId());
+        if (vale == null || !"NO_CUADRADA".equals(vale.estado())) {
+            return Optional.of("Solo un vale sin cuadrar se declara sobrante; este está "
+                    + (vale == null ? "sin datos" : vale.estado()));
+        }
+        VerificacionDeSobrante.Verificacion comprobada = verificacion
+                .verificar(Map.of(
+                        error.transaccionId(),
+                        Optional.ofNullable(error.candidatos()).orElse("[]")))
+                .get(error.transaccionId());
+        return comprobada.pasa()
+                ? Optional.empty()
+                : Optional.of("No pasa la verificación del sobrante (VF-28): " + comprobada.queFalla());
+    }
+
     private Optional<String> investigarUno(long errorId, long asignadoA, long usuarioId) {
         Optional<String> estado = errores.investigar(errorId, asignadoA);
         estado.ifPresent(nuevo -> auditoria.registrar(
@@ -253,7 +345,6 @@ public class ErrorConciliacionService {
         motivos.put(Accion.RECLASIFICAR, "Falta definir qué asiento contable implica reclasificar a otro banco");
         motivos.put(Accion.ACEPTAR_AJUSTE, "La tolerancia de las diferencias está pendiente de VERIS (Q-38)");
         motivos.put(Accion.CORREGIR_VOUCHER, "Dónde se corrige el dato mal digitado está pendiente de VERIS (Q-37)");
-        motivos.put(Accion.DERIVAR_SOBRANTE, "Los sobrantes llegan con la conciliación del estado de cuenta");
         return Map.copyOf(motivos);
     }
 

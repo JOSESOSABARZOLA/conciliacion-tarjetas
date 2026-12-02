@@ -49,4 +49,10 @@ public class CruceQueryService {
     public Map<Long, Long> corridaDeCadaCruce(List<Long> cruces) {
         return matches.corridasDe(cruces);
     }
+
+    /** El estado del cruce vivo de cada voucher que tiene uno (VF-28: sin cruce y sin propuesta pendiente). */
+    @Transactional(readOnly = true)
+    public Map<Long, String> estadoDelCruceDeCadaVoucher(List<Long> vouchers) {
+        return matches.estadosVivos(vouchers);
+    }
 }
