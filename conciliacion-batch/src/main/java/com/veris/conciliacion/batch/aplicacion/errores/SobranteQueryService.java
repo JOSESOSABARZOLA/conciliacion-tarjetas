@@ -89,7 +89,7 @@ public class SobranteQueryService {
                 filtros.hasta().orElse(null));
         long total = sobrantes.contar(sql);
         List<SobranteFila> filas =
-                sobrantes.pagina(sql, SobranteRepository.Orden.valueOf(orden.name()), pagina * tamano, tamano);
+                sobrantes.pagina(sql, SobranteRepository.Orden.valueOf(orden.name()), (long) pagina * tamano, tamano);
         return new PaginaDeSobrantes(listados(filas), pagina, tamano, total, (int) ((total + tamano - 1) / tamano));
     }
 

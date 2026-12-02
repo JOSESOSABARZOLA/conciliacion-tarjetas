@@ -88,7 +88,7 @@ public class VoucherQueryService {
         TransaccionConsultaRepository.Filtros sql = filtros(corteId, filtros);
         long total = transacciones.contar(sql);
         List<TransaccionDelCorte> contenido = transacciones
-                .pagina(sql, TransaccionConsultaRepository.Orden.valueOf(orden.name()), pagina * tamano, tamano)
+                .pagina(sql, TransaccionConsultaRepository.Orden.valueOf(orden.name()), (long) pagina * tamano, tamano)
                 .stream()
                 .map(VoucherQueryService::transaccion)
                 .toList();

@@ -111,7 +111,7 @@ public class SobranteRepository {
         return total == null ? 0 : total;
     }
 
-    public List<SobranteFila> pagina(Filtros filtros, Orden orden, int desde, int cuantos) {
+    public List<SobranteFila> pagina(Filtros filtros, Orden orden, long desde, int cuantos) {
         MapSqlParameterSource parametros =
                 new MapSqlParameterSource().addValue("desde", desde).addValue("cuantos", cuantos);
         return jdbc.query(

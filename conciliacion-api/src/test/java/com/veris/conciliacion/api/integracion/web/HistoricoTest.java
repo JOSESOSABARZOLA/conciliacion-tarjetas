@@ -163,6 +163,26 @@ class HistoricoTest {
     }
 
     @Test
+    @DisplayName("CP-053-01-4 Una página más allá del final llega vacía, sin error, y una búsqueda de más de 100"
+            + " caracteres se rechaza en la lista y en el Excel (RC-03, RC-06; AP-245)")
+    void paginaLejanaYBusquedaLarga() throws Exception {
+        mvc.perform(get("/api/v1/historico")
+                        .param("page", "5000000")
+                        .param("size", "500")
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty());
+        for (String ruta : new String[] {"/api/v1/historico", "/api/v1/historico/export.xlsx"}) {
+            mvc.perform(get(ruta).param("q", "x".repeat(101)).with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(get("/api/v1/historico")
+                        .param("q", "x".repeat(100))
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     @DisplayName("CP-052-01-3 Un exportable archivado se descarga tal cual, con su huella, sin volver a generarlo, y la"
             + " descarga queda auditada")
     void exportableArchivado() throws Exception {

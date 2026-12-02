@@ -108,7 +108,7 @@ public class ErrorConciliacionRepository {
             Long resueltoMatchId) {}
 
     /** Una página de los errores de un corte, opcionalmente de un motivo y un estado, en orden de id. */
-    public List<ErrorFila> pagina(long corteId, String motivo, String estado, int desde, int cuantos) {
+    public List<ErrorFila> pagina(long corteId, String motivo, String estado, long desde, int cuantos) {
         return plantilla.query(
                 "SELECT " + COLUMNAS_DE_LA_FILA + " FROM errores_conciliacion" + FILTROS
                         + " ORDER BY id LIMIT :cuantos OFFSET :desde",

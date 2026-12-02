@@ -98,7 +98,7 @@ public class AuditoriaRepository {
     }
 
     /** Por fecha y hora, y por id para que el orden sea estable. */
-    public List<EventoFila> pagina(Filtros filtros, boolean ascendente, int desde, int cuantos) {
+    public List<EventoFila> pagina(Filtros filtros, boolean ascendente, long desde, int cuantos) {
         Map<String, Object> parametros = new HashMap<>();
         parametros.put("desde_fila", desde);
         parametros.put("cuantos", cuantos);
@@ -118,7 +118,7 @@ public class AuditoriaRepository {
     }
 
     /** Como {@link #pagina}, con lo que se guardó de cada evento: para el Excel. */
-    public List<DetalleFila> paginaConDetalle(Filtros filtros, boolean ascendente, int desde, int cuantos) {
+    public List<DetalleFila> paginaConDetalle(Filtros filtros, boolean ascendente, long desde, int cuantos) {
         Map<String, Object> parametros = new HashMap<>();
         parametros.put("desde_fila", desde);
         parametros.put("cuantos", cuantos);

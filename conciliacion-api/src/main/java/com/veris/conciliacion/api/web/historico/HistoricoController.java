@@ -27,6 +27,9 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
 public class HistoricoController {
 
     private static final int TAMANO_MAXIMO = 500;
+    /** Como en la búsqueda de transacciones del corte (RC-06, AP-245). */
+    private static final int BUSQUEDA_MAXIMA = 100;
+
     private static final String MAS_RECIENTE = "fecha,desc";
     private static final String MAS_ANTIGUO = "fecha,asc";
     private static final List<String> COLUMNAS =
@@ -108,7 +111,11 @@ public class HistoricoController {
         if (desde != null && hasta != null && desde.isAfter(hasta)) {
             throw ErrorDeLaApi.campoNoValido("desde", "no puede ser posterior a hasta");
         }
-        return new FiltrosDelHistorico(bancoId, desde, hasta, tipo, vacioANulo(estado), vacioANulo(texto));
+        String buscado = vacioANulo(texto);
+        if (buscado != null && buscado.length() > BUSQUEDA_MAXIMA) {
+            throw ErrorDeLaApi.campoNoValido("q", "no puede pasar de " + BUSQUEDA_MAXIMA + " caracteres");
+        }
+        return new FiltrosDelHistorico(bancoId, desde, hasta, tipo, vacioANulo(estado), buscado);
     }
 
     private static boolean ascendente(String orden) {

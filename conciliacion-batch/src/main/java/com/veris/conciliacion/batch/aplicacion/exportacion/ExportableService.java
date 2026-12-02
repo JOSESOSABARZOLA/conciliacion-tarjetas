@@ -200,7 +200,7 @@ public class ExportableService {
             Optional<Long> bancoId, Optional<String> periodo, Optional<String> tipo, int pagina, int tamano) {
         long total = exportables.contar(bancoId.orElse(null), periodo.orElse(null), tipo.orElse(null));
         List<ExportableFila> filas = exportables.pagina(
-                bancoId.orElse(null), periodo.orElse(null), tipo.orElse(null), pagina * tamano, tamano);
+                bancoId.orElse(null), periodo.orElse(null), tipo.orElse(null), (long) pagina * tamano, tamano);
         Map<Long, String> nombres = usuarios.nombres(
                 filas.stream().map(ExportableFila::generadoPor).distinct().toList());
         List<ExportableListado> contenido = filas.stream()

@@ -75,7 +75,7 @@ public class TransaccionConsultaRepository {
         return total == null ? 0 : total;
     }
 
-    public List<FilaDeTransaccion> pagina(Filtros filtros, Orden orden, int desde, int cuantos) {
+    public List<FilaDeTransaccion> pagina(Filtros filtros, Orden orden, long desde, int cuantos) {
         MapSqlParameterSource parametros =
                 new MapSqlParameterSource().addValue("desde", desde).addValue("cuantos", cuantos);
         return jdbc.query(

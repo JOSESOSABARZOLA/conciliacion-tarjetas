@@ -71,7 +71,7 @@ public class ExportableRepository {
     }
 
     /** El historial, del más reciente al más antiguo. */
-    public List<ExportableFila> pagina(Long bancoId, String periodo, String tipo, int desde, int cuantos) {
+    public List<ExportableFila> pagina(Long bancoId, String periodo, String tipo, long desde, int cuantos) {
         MapSqlParameterSource parametros =
                 new MapSqlParameterSource().addValue("desde", desde).addValue("cuantos", cuantos);
         return jdbc.query(

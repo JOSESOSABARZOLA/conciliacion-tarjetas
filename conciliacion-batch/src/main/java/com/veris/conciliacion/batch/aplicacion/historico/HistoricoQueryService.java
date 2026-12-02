@@ -54,9 +54,10 @@ public class HistoricoQueryService {
     @Transactional(readOnly = true)
     public PaginaDelHistorico buscar(FiltrosDelHistorico filtros, boolean ascendente, int pagina, int tamano) {
         long total = historico.contar(filtros.paraLaVista());
-        List<Elemento> contenido = historico.pagina(filtros.paraLaVista(), ascendente, pagina * tamano, tamano).stream()
-                .map(HistoricoQueryService::elemento)
-                .toList();
+        List<Elemento> contenido =
+                historico.pagina(filtros.paraLaVista(), ascendente, (long) pagina * tamano, tamano).stream()
+                        .map(HistoricoQueryService::elemento)
+                        .toList();
         return new PaginaDelHistorico(contenido, pagina, tamano, total, (int) ((total + tamano - 1) / tamano));
     }
 

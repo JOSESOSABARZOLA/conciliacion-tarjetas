@@ -67,7 +67,7 @@ public class AuditoriaQueryService {
     public PaginaDeEventos buscar(FiltrosDeAuditoria filtros, boolean ascendente, int pagina, int tamano) {
         long total = auditoria.contar(filtros.paraLaVista());
         return new PaginaDeEventos(
-                auditoria.pagina(filtros.paraLaVista(), ascendente, pagina * tamano, tamano).stream()
+                auditoria.pagina(filtros.paraLaVista(), ascendente, (long) pagina * tamano, tamano).stream()
                         .map(AuditoriaQueryService::evento)
                         .toList(),
                 pagina,

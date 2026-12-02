@@ -118,7 +118,7 @@ public class IngestaQueryService {
                         .orElse(null));
         long total = consulta.contar(sql);
         ArchivoConsultaRepository.Orden enSql = ArchivoConsultaRepository.Orden.valueOf(orden.name());
-        List<ArchivoRecibido> contenido = consulta.pagina(sql, enSql, pagina * tamano, tamano).stream()
+        List<ArchivoRecibido> contenido = consulta.pagina(sql, enSql, (long) pagina * tamano, tamano).stream()
                 .map(IngestaQueryService::recibido)
                 .toList();
         return new PaginaDeArchivos(contenido, pagina, tamano, total, (int) ((total + tamano - 1) / tamano));

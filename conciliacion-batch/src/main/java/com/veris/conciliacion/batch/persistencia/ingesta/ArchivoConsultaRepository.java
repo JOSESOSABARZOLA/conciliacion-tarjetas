@@ -79,7 +79,7 @@ public class ArchivoConsultaRepository {
         return total == null ? 0 : total;
     }
 
-    public List<FilaDeArchivo> pagina(Filtros filtros, Orden orden, int desde, int cuantos) {
+    public List<FilaDeArchivo> pagina(Filtros filtros, Orden orden, long desde, int cuantos) {
         MapSqlParameterSource parametros =
                 new MapSqlParameterSource().addValue("desde", desde).addValue("cuantos", cuantos);
         String donde = donde(filtros, parametros);

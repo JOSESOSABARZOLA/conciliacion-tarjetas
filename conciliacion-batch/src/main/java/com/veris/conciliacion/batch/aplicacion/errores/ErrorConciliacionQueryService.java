@@ -150,7 +150,7 @@ public class ErrorConciliacionQueryService {
     public PaginaDeErrores bandeja(long corteId, String motivo, String estado, int pagina, int tamano) {
         long total = errores.contar(corteId, motivo, estado);
         List<ErrorDeLaBandeja> contenido =
-                deLaBandeja(errores.pagina(corteId, motivo, estado, pagina * tamano, tamano));
+                deLaBandeja(errores.pagina(corteId, motivo, estado, (long) pagina * tamano, tamano));
         int totalPaginas = tamano == 0 ? 0 : (int) ((total + tamano - 1) / tamano);
         return new PaginaDeErrores(contenido, pagina, tamano, total, totalPaginas);
     }

@@ -46,7 +46,7 @@ public class HistoricoRepository {
     }
 
     /** Por fecha del evento, y por tipo e id para que el orden sea estable. */
-    public List<ElementoFila> pagina(Filtros filtros, boolean ascendente, int desde, int cuantos) {
+    public List<ElementoFila> pagina(Filtros filtros, boolean ascendente, long desde, int cuantos) {
         MapSqlParameterSource parametros =
                 new MapSqlParameterSource().addValue("desde_fila", desde).addValue("cuantos", cuantos);
         String sentido = ascendente ? "ASC" : "DESC";
