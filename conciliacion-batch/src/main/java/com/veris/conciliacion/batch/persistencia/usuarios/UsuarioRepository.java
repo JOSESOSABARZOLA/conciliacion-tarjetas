@@ -19,6 +19,8 @@ public interface UsuarioRepository extends Repository<Usuario, Long> {
 
     List<Usuario> findByIdIn(Collection<Long> ids);
 
+    List<Usuario> findAllByOrderByNombreAscIdAsc();
+
     /** Da de alta un usuario si no hay otro con ese correo ({@code usuarios.email} es único). */
     @Modifying
     @Query(value = """

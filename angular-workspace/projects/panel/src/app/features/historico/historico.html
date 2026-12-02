@@ -1,0 +1,101 @@
+<h1 class="encabezado">Histórico</h1>
+<p role="note">La depuración por plazo de retención aún no está definida: nada aparece depurado.</p>
+
+<form class="formulario" [formGroup]="filtros" (ngSubmit)="buscar()">
+  <mat-form-field appearance="outline">
+    <mat-label>Liquidador</mat-label>
+    <mat-select formControlName="bancoId">
+      <mat-option [value]="null">Todos</mat-option>
+      @for (banco of bancos(); track banco.id) {
+        <mat-option [value]="banco.id">{{ banco.nombre }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Desde</mat-label>
+    <input matInput type="date" formControlName="desde" />
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Hasta</mat-label>
+    <input matInput type="date" formControlName="hasta" />
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Tipo</mat-label>
+    <mat-select formControlName="tipo">
+      <mat-option value="">Todos</mat-option>
+      @for (tipo of tipos; track tipo[0]) {
+        <mat-option [value]="tipo[0]">{{ tipo[1] }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Estado</mat-label>
+    <input matInput formControlName="estado" />
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Buscar</mat-label>
+    <input matInput formControlName="texto" />
+  </mat-form-field>
+  <button mat-flat-button type="submit">Buscar</button>
+  <button mat-button type="button" (click)="limpiar()">Limpiar filtros</button>
+  <a mat-stroked-button [href]="rutaDelExcel()" download>Exportar a Excel</a>
+</form>
+
+@if (error(); as mensaje) {
+  <p class="error" role="alert">{{ mensaje }}</p>
+}
+
+@if (pagina(); as resultado) {
+  @if (resultado.content.length === 0) {
+    <p>Ningún resultado con estos filtros.</p>
+  } @else {
+    <table class="tabla">
+      <caption>Histórico, del más reciente al más antiguo ({{ resultado.totalElements }})</caption>
+      <thead>
+        <tr>
+          <th scope="col">Tipo</th>
+          <th scope="col">Liquidador</th>
+          <th scope="col">Fecha</th>
+          <th scope="col">Estado</th>
+          <th scope="col">Resumen</th>
+          <th scope="col">Depurado</th>
+          <th scope="col">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (elemento of resultado.content; track elemento.tipo + elemento.id) {
+          @let ir = destino(elemento);
+          <tr>
+            <td>{{ nombreDelTipo(elemento.tipo) }}</td>
+            <td>{{ nombreDelBanco(elemento.bancoId) }}</td>
+            <td>{{ elemento.fecha }}</td>
+            <td>{{ elemento.estado }}</td>
+            <td>{{ elemento.resumen }}</td>
+            <td>{{ elemento.depuradoAt ?? '—' }}</td>
+            <td class="acciones">
+              @if (ir.ruta) {
+                <a mat-button [routerLink]="ir.ruta">Abrir</a>
+              }
+              @if (ir.original) {
+                <a mat-button [href]="ir.original" download>Descargar el original</a>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <nav class="acciones" aria-label="Páginas del histórico">
+      <button mat-button type="button" [disabled]="resultado.page === 0" (click)="verPagina(resultado.page - 1)">
+        Anterior
+      </button>
+      <button
+        mat-button
+        type="button"
+        [disabled]="resultado.page + 1 >= resultado.totalPages"
+        (click)="verPagina(resultado.page + 1)"
+      >
+        Siguiente
+      </button>
+    </nav>
+  }
+}

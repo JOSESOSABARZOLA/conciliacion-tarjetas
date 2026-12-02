@@ -1,0 +1,128 @@
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { ArchivosApi } from '../../core/api/archivos-api';
+import { BancosApi } from '../../core/api/bancos-api';
+import { Banco, ElementoDelHistorico, Pagina, TipoDelHistorico } from '../../core/api/contrato';
+import { ExportablesApi } from '../../core/api/exportables-api';
+import { ExportacionesApi } from '../../core/api/exportaciones-api';
+import { FiltrosDelHistorico, HistoricoApi } from '../../core/api/historico-api';
+import { mensajeDeError } from '../../core/http/problema';
+import { OPERAN } from '../../core/sesion/guardas';
+import { Sesion } from '../../core/sesion/sesion';
+
+const NOMBRE_DEL_TIPO: Record<TipoDelHistorico, string> = {
+  CORRIDA: 'Corrida',
+  ARCHIVO: 'Archivo recibido',
+  DESCARGA_RPA: 'Descarga automática',
+  EXPORTACION: 'Archivo al ERP',
+  EXPORTABLE: 'Exportable',
+};
+
+const TAMANO = 50;
+
+/** Adónde lleva «Abrir» y qué original se descarga, según el tipo. */
+interface Destino {
+  ruta: (string | number)[] | null;
+  original: string | null;
+}
+
+/**
+ * SCR-016: el histórico (HU-053; AP-231). Busca cualquier corrida, archivo, descarga automática, exportación o
+ * exportable pasado, lo abre según su tipo y descarga el original archivado. La depuración por retención aún no existe
+ * (Q-59).
+ */
+@Component({
+  selector: 'conc-historico',
+  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule],
+  templateUrl: './historico.html',
+})
+export class Historico implements OnInit {
+  private readonly api = inject(HistoricoApi);
+  private readonly bancosApi = inject(BancosApi);
+  private readonly archivos = inject(ArchivosApi);
+  private readonly exportaciones = inject(ExportacionesApi);
+  private readonly exportables = inject(ExportablesApi);
+  private readonly sesion = inject(Sesion);
+
+  protected readonly tipos = Object.entries(NOMBRE_DEL_TIPO) as [TipoDelHistorico, string][];
+  protected readonly bancos = signal<Banco[]>([]);
+  protected readonly pagina = signal<Pagina<ElementoDelHistorico> | null>(null);
+  protected readonly error = signal<string | null>(null);
+  protected readonly filtros = new FormGroup({
+    bancoId: new FormControl<number | null>(null),
+    desde: new FormControl('', { nonNullable: true }),
+    hasta: new FormControl('', { nonNullable: true }),
+    tipo: new FormControl<TipoDelHistorico | ''>('', { nonNullable: true }),
+    estado: new FormControl('', { nonNullable: true }),
+    texto: new FormControl('', { nonNullable: true }),
+  });
+  /** Los filtros de la última búsqueda: los usa el Excel. */
+  private readonly aplicados = signal<FiltrosDelHistorico>(this.filtros.getRawValue());
+
+  async ngOnInit(): Promise<void> {
+    try {
+      this.bancos.set(await firstValueFrom(this.bancosApi.todos()));
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    }
+    await this.verPagina(0);
+  }
+
+  protected nombreDelTipo(tipo: TipoDelHistorico): string {
+    return NOMBRE_DEL_TIPO[tipo];
+  }
+
+  protected nombreDelBanco(id: number | null): string {
+    return this.bancos().find((banco) => banco.id === id)?.nombre ?? '—';
+  }
+
+  protected rutaDelExcel(): string {
+    return this.api.rutaDelExcel(this.aplicados());
+  }
+
+  protected destino(elemento: ElementoDelHistorico): Destino {
+    switch (elemento.tipo) {
+      case 'CORRIDA':
+        return { ruta: elemento.corteId === null ? null : ['/cortes', elemento.corteId], original: null };
+      case 'ARCHIVO':
+        return { ruta: ['/ingesta'], original: this.archivos.contenido(elemento.id) };
+      case 'EXPORTACION':
+        return {
+          ruta: elemento.corteId === null ? null : ['/exportacion', elemento.corteId],
+          original: this.sesion.tieneRol(OPERAN) ? this.exportaciones.rutaDelArchivo(elemento.id) : null,
+        };
+      case 'EXPORTABLE':
+        return {
+          ruta: elemento.corteId === null ? null : ['/cortes', elemento.corteId, 'exportables'],
+          original: this.exportables.rutaDelArchivado(elemento.id),
+        };
+      default:
+        return { ruta: null, original: null };
+    }
+  }
+
+  protected async buscar(): Promise<void> {
+    this.aplicados.set(this.filtros.getRawValue());
+    await this.verPagina(0);
+  }
+
+  protected async limpiar(): Promise<void> {
+    this.filtros.reset();
+    await this.buscar();
+  }
+
+  protected async verPagina(numero: number): Promise<void> {
+    try {
+      this.pagina.set(await firstValueFrom(this.api.buscar(this.aplicados(), numero, TAMANO)));
+      this.error.set(null);
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    }
+  }
+}

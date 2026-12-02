@@ -69,6 +69,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/exportacion/exportacion').then((m) => m.Exportacion),
   },
   {
+    path: 'historico',
+    title: 'Histórico',
+    canActivate: [conRol(CONSULTAN)],
+    loadComponent: () => import('./features/historico/historico').then((m) => m.Historico),
+  },
+  {
     path: 'sin-acceso',
     title: 'Acceso denegado',
     loadComponent: () => import('./features/sin-acceso/sin-acceso').then((m) => m.SinAcceso),

@@ -19,6 +19,7 @@ import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.Trans
 import com.veris.conciliacion.batch.excel.LibroDeSalida;
 import com.veris.conciliacion.batch.persistencia.exportacion.ExportableRepository;
 import com.veris.conciliacion.batch.persistencia.exportacion.ExportableRepository.ExportableFila;
+import com.veris.conciliacion.batch.persistencia.exportacion.ExportableRepository.ExportableGuardado;
 import com.veris.conciliacion.batch.persistencia.exportacion.ExportableRepository.ExportableNuevo;
 import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.puertos.AlmacenArchivos;
@@ -26,10 +27,14 @@ import com.veris.conciliacion.core.puertos.AlmacenArchivos.ArchivoAlmacenado;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -213,6 +218,30 @@ public class ExportableService {
         return new PaginaDeExportables(contenido, pagina, tamano, total, (int) ((total + tamano - 1) / tamano));
     }
 
+    /**
+     * Los bytes exactos de un exportable archivado, tras comprobar su huella; no lo vuelve a generar (OPA-079; AP-231).
+     * La descarga queda auditada.
+     */
+    @Transactional
+    public Descarga archivado(long exportableId, long usuarioId) {
+        ExportableGuardado guardado = exportables
+                .guardado(exportableId)
+                .orElseThrow(() -> new ExportacionNoValida(
+                        Motivo.EXPORTACION_INEXISTENTE, "No existe el exportable " + exportableId));
+        byte[] contenido;
+        try (InputStream entrada = almacen.abrir(guardado.ruta())) {
+            contenido = entrada.readAllBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        if (!sha256(contenido).equals(guardado.hash())) {
+            throw new IllegalStateException("El exportable " + exportableId + " no coincide con su huella");
+        }
+        auditoria.registrar(usuarioId, "EXPORTABLE_DESCARGADO", TABLA, exportableId, Map.of("hash", guardado.hash()));
+        String sufijo = CONCILIADO.equals(guardado.tipo()) ? "conciliado" : "errores";
+        return new Descarga("exportable-" + exportableId + "-" + sufijo + ".xlsx", contenido);
+    }
+
     /** El periodo de un exportable: el rango del corte (PMD-03). */
     public static String periodo(CorteDeBanco corte) {
         return corte.fechaDesde() + " a " + corte.fechaHasta();
@@ -262,6 +291,14 @@ public class ExportableService {
             throw new UncheckedIOException(e);
         }
         return salida.toByteArray();
+    }
+
+    private static String sha256(byte[] contenido) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(contenido));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("La JVM no tiene SHA-256", e);
+        }
     }
 
     private static String texto(Money importe) {

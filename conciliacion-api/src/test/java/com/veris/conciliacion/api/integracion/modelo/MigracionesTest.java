@@ -52,10 +52,10 @@ class MigracionesTest {
     private JdbcTemplate jdbc;
 
     @Test
-    @DisplayName("TSK-021 V001 a V005 y las semillas están aplicadas, sin fallos ni pendientes")
+    @DisplayName("TSK-021 V001 a V006 y las semillas están aplicadas, sin fallos ni pendientes")
     void migracionesAplicadas() {
         MigrationInfo[] aplicadas = flyway.info().applied();
-        assertThat(aplicadas).hasSize(6);
+        assertThat(aplicadas).hasSize(7);
         assertThat(aplicadas).allSatisfy(m -> assertThat(m.getState()).isEqualTo(MigrationState.SUCCESS));
         assertThat(flyway.info().pending()).isEmpty();
     }
@@ -67,7 +67,8 @@ class MigracionesTest {
     }
 
     @Test
-    @DisplayName("TSK-021 El esquema tiene los objetos validados: 30 tablas, 1 vista, 13 funciones y 35 triggers")
+    @DisplayName(
+            "TSK-021 El esquema tiene los objetos validados: 30 tablas, 2 vistas (V006), 13 funciones y 35 triggers")
     void objetosDelModelo() {
         // Sin las particiones: las crea la aplicación al recibir datos (V002), y la base se comparte con las demás
         // pruebas de la ejecución (P-04), así que su número depende de cuáles se ejecutaron antes.
@@ -76,7 +77,7 @@ class MigracionesTest {
                         + " AND c.relname NOT LIKE 'batch\\_%' AND c.relname <> 'flyway_schema_history'"))
                 .isEqualTo(30);
         assertThat(contar("SELECT count(*) FROM pg_views WHERE schemaname = 'conciliacion'"))
-                .isEqualTo(1);
+                .isEqualTo(2);
         assertThat(contar("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace"
                         + " WHERE n.nspname = 'conciliacion'"))
                 .isEqualTo(13);

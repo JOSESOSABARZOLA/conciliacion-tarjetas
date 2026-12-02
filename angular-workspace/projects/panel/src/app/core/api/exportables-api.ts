@@ -18,6 +18,11 @@ export class ExportablesApi {
     return `${API}/cortes/${corteId}/exportables/errores.xlsx`;
   }
 
+  /** El Excel archivado, tal cual, sin volver a generarlo (OPA-079). */
+  rutaDelArchivado(id: number): string {
+    return `${API}/exportables/${id}/archivo`;
+  }
+
   historial(
     bancoId: number | null,
     tipo: TipoDeExportable | null,

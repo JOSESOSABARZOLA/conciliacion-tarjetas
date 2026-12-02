@@ -424,3 +424,17 @@ export interface Exportable {
   generadoAt: string;
   generadoPor: string;
 }
+
+export type TipoDelHistorico = 'CORRIDA' | 'ARCHIVO' | 'DESCARGA_RPA' | 'EXPORTACION' | 'EXPORTABLE';
+
+/** `ElementoDelHistorico` (SCR-016). */
+export interface ElementoDelHistorico {
+  tipo: TipoDelHistorico;
+  id: number;
+  bancoId: number | null;
+  corteId: number | null;
+  fecha: string;
+  estado: string;
+  resumen: string;
+  depuradoAt: string | null;
+}

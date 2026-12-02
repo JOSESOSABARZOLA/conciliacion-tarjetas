@@ -46,6 +46,13 @@ public class ExportableController {
         return descarga(exportables.errores(corteId, usuario.id()));
     }
 
+    /** El Excel archivado, tal cual, tras comprobar su huella (OPA-079; AP-231). */
+    @GetMapping("/api/v1/exportables/{id}/archivo")
+    public ResponseEntity<StreamingResponseBody> archivado(
+            @PathVariable("id") long exportableId, @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return descarga(exportables.archivado(exportableId, usuario.id()));
+    }
+
     @GetMapping("/api/v1/exportables")
     public PaginaResponse<ExportableResponse> historial(
             @RequestParam(name = "bancoId", required = false) Long bancoId,

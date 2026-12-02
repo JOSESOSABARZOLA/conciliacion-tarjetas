@@ -3,6 +3,7 @@ package com.veris.conciliacion.batch.persistencia.exportacion;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -88,6 +89,26 @@ public class ExportableRepository {
                         fila.getString("hash_sha256"),
                         fila.getObject("created_at", OffsetDateTime.class),
                         fila.getLong("created_by")));
+    }
+
+    /** Dónde está guardado un exportable y su huella, para descargarlo tal cual. */
+    public record ExportableGuardado(long id, String tipo, String ruta, String hash, Long corridaId, String periodo) {}
+
+    public Optional<ExportableGuardado> guardado(long id) {
+        return jdbc
+                .query(
+                        "SELECT id, tipo, ruta_archivo, hash_sha256, corrida_id, periodo FROM exportables_excel"
+                                + " WHERE id = :id",
+                        new MapSqlParameterSource("id", id),
+                        (fila, n) -> new ExportableGuardado(
+                                fila.getLong("id"),
+                                fila.getString("tipo"),
+                                fila.getString("ruta_archivo"),
+                                fila.getString("hash_sha256"),
+                                fila.getObject("corrida_id", Long.class),
+                                fila.getString("periodo")))
+                .stream()
+                .findFirst();
     }
 
     private static String donde(Long bancoId, String periodo, String tipo, MapSqlParameterSource parametros) {

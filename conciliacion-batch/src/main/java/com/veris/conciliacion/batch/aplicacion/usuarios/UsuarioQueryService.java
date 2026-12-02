@@ -52,6 +52,17 @@ public class UsuarioQueryService {
         return new UsuarioActivo(usuario.getId(), usuario.getNombre(), usuario.getEmail(), usuario.getRol());
     }
 
+    /** Un usuario por su nombre, sin correo ni rol (OPA-080). */
+    public record UsuarioNombre(long id, String nombre) {}
+
+    /** Todos los usuarios, activos o no, por nombre: para elegir a quién asignar o por quién filtrar (AP-231). */
+    @Transactional(readOnly = true)
+    public List<UsuarioNombre> todosPorNombre() {
+        return usuarios.findAllByOrderByNombreAscIdAsc().stream()
+                .map(usuario -> new UsuarioNombre(usuario.getId(), usuario.getNombre()))
+                .toList();
+    }
+
     /** El nombre de cada usuario, para mostrar quién hizo algo. */
     @Transactional(readOnly = true)
     public Map<Long, String> nombres(Collection<Long> ids) {

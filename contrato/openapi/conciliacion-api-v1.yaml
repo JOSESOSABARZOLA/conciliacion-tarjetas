@@ -1,10 +1,13 @@
-# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). 0.8.0-borrador: porcentaje y error del avance de la corrida (AP-221), nulos del avance y de las transacciones del corte (D-01). 0.9.0-borrador: aplicados y asignadoA de la bandeja de errores (AP-223), nulos del error (D-01). 0.10.0-borrador: verificacion de los sobrantes y derivados (AP-225). 0.11.0-borrador: conciliación contra el estado de cuenta (AP-226). 0.12.0-borrador: líneas de la vista previa, Exportacion y Exportable (AP-228). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
+# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). 0.8.0-borrador: porcentaje y error del avance de la corrida (AP-221), nulos del avance y de las transacciones del corte (D-01). 0.9.0-borrador: aplicados y asignadoA de la bandeja de errores (AP-223), nulos del error (D-01). 0.10.0-borrador: verificacion de los sobrantes y derivados (AP-225). 0.11.0-borrador: conciliación contra el estado de cuenta (AP-226). 0.12.0-borrador: líneas de la vista previa, Exportacion y Exportable (AP-228). 0.13.0-borrador: consulta, OPA-079 y OPA-080 (AP-231). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
 # Generado a partir de DOC-015 §5.4.3 y SCREEN_API_MAPPING.md §4 (PROMPT 11).
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.12.0-borrador
-  description: '**0.12.0-borrador (AP-228, 01-dic-2026):** las líneas de la vista previa de la exportación son `{nroLinea, campos}`; `GET /exportaciones` devuelve el esquema `Exportacion` y el historial de exportables, el esquema `Exportable`.
+  version: 0.13.0-borrador
+  description: '**0.13.0-borrador (AP-231, 01-dic-2026):** consulta (SCR-016 a SCR-018). El histórico usa el esquema `ElementoDelHistorico`, con `corteId`; la auditoría, `EventoDeAuditoria` y `DetalleDeEventoDeAuditoria`, con `accion` repetible y el contexto tal como se guarda; las reglas, `VersionDeReglas`, `ReglasDelLiquidador`, `ParametroEfectivo` y `DiferenciaDeReglas`. Operaciones nuevas: descargar un exportable archivado (`getExportablesXArchivo`) y los nombres de los usuarios (`getUsuariosNombres`).
+
+
+    **0.12.0-borrador (AP-228, 01-dic-2026):** las líneas de la vista previa de la exportación son `{nroLinea, campos}`; `GET /exportaciones` devuelve el esquema `Exportacion` y el historial de exportables, el esquema `Exportable`.
 
 
     **0.11.0-borrador (AP-226, 01-dic-2026):** operaciones nuevas de la conciliación contra el estado de cuenta (SCR-011, RIP-03): cruzar las liquidaciones del corte (`postCortesXEstadoCuentaCruzar`), consultarlas (`getCortesXEstadoCuenta`) y confirmar o rechazar un cruce (`postCrucesBancariosXConfirmar`, `postCrucesBancariosXRechazar`); esquemas `ResumenEstadoDeCuenta`, `MovimientoDeEstadoDeCuenta` y `LiquidacionContraEstadoDeCuenta`. Reglas provisionales hasta Q-98, Q-38 y Q-113.
@@ -5598,6 +5601,73 @@ paths:
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
+  /exportables/{id}/archivo:
+    get:
+      operationId: getExportablesXArchivo
+      tags:
+      - Exportables
+      summary: Descargar un exportable archivado
+      x-id: OPA-079
+      x-estado: propuesto
+      x-fuente: AP-231 (01-dic-2026)
+      x-roles: AN, CO, AU, AD
+      x-pantallas: SCR-015, SCR-016
+      x-historias: HU-052, HU-053
+      description: Los bytes exactos del Excel archivado, tras comprobar su huella; no lo vuelve a generar
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '400':
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '404':
+          description: 'Recurso inexistente: `RECURSO_NO_ENCONTRADO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
   /historico:
     get:
       operationId: getHistorico
@@ -5683,33 +5753,7 @@ paths:
                     content:
                       type: array
                       items:
-                        type: object
-                        properties:
-                          tipo:
-                            type: string
-                          id:
-                            type: integer
-                            format: int64
-                          bancoId:
-                            type: integer
-                            format: int64
-                          fecha:
-                            type: string
-                            format: date
-                          estado:
-                            type: string
-                          resumen:
-                            type: string
-                          depuradoAt:
-                            type: string
-                            format: date-time
-                        required:
-                        - tipo
-                        - id
-                        - bancoId
-                        - fecha
-                        - estado
-                        - resumen
+                        $ref: '#/components/schemas/ElementoDelHistorico'
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -6248,8 +6292,13 @@ paths:
       - name: accion
         in: query
         required: false
+        description: Repetible; los eventos de cualquiera de estas acciones (AP-231)
+        style: form
+        explode: true
         schema:
-          type: string
+          type: array
+          items:
+            type: string
       - name: page
         in: query
         required: false
@@ -6283,34 +6332,7 @@ paths:
                     content:
                       type: array
                       items:
-                        type: object
-                        properties:
-                          id:
-                            type: integer
-                            format: int64
-                          createdAt:
-                            type: string
-                            format: date-time
-                          usuario:
-                            type: string
-                          bancoId:
-                            type: integer
-                            format: int64
-                          accion:
-                            type: string
-                          tabla:
-                            type: string
-                          registroId:
-                            type: integer
-                            format: int64
-                        required:
-                        - id
-                        - createdAt
-                        - usuario
-                        - bancoId
-                        - accion
-                        - tabla
-                        - registroId
+                        $ref: '#/components/schemas/EventoDeAuditoria'
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -6362,7 +6384,7 @@ paths:
       x-roles: CO, AU, AD
       x-pantallas: SCR-017
       x-historias: HU-059, HU-040
-      description: Más los campos de la lista
+      description: Los campos de la lista, más el antes, el después y el contexto tal como se guardaron (AP-231)
       parameters:
       - name: id
         in: path
@@ -6376,30 +6398,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  antes:
-                    description: Estructura no definida en el diseño (DOC-015 §5.4.3)
-                  despues:
-                    description: Estructura no definida en el diseño (DOC-015 §5.4.3)
-                  contexto:
-                    type: object
-                    properties:
-                      corridaId:
-                        type: integer
-                        format: int64
-                      packVersion:
-                        type: string
-                      requestId:
-                        type: string
-                    required:
-                    - corridaId
-                    - packVersion
-                    - requestId
-                required:
-                - antes
-                - despues
-                - contexto
+                $ref: '#/components/schemas/DetalleDeEventoDeAuditoria'
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -6488,8 +6487,13 @@ paths:
       - name: accion
         in: query
         required: false
+        description: Repetible; los eventos de cualquiera de estas acciones (AP-231)
+        style: form
+        explode: true
         schema:
-          type: string
+          type: array
+          items:
+            type: string
       responses:
         '200':
           description: Correcto
@@ -6549,6 +6553,7 @@ paths:
       x-roles: AN, CO, AU, AD
       x-pantallas: SCR-018
       x-historias: HU-060, HU-054
+      description: Sin `bancoId`, las de todos los liquidadores y las del pack común (AP-231)
       parameters:
       - name: bancoId
         in: query
@@ -6564,30 +6569,7 @@ paths:
               schema:
                 type: array
                 items:
-                  type: object
-                  properties:
-                    id:
-                      type: integer
-                      format: int64
-                    bancoId:
-                      type: integer
-                      format: int64
-                    packVersion:
-                      type: string
-                    gitCommit:
-                      type: string
-                    desplegadoAt:
-                      type: string
-                      format: date-time
-                    vigente:
-                      type: boolean
-                  required:
-                  - id
-                  - bancoId
-                  - packVersion
-                  - gitCommit
-                  - desplegadoAt
-                  - vigente
+                  $ref: '#/components/schemas/VersionDeReglas'
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -6630,7 +6612,7 @@ paths:
       x-roles: AN, CO, AU, AD
       x-pantallas: SCR-018
       x-historias: HU-060, HU-054
-      description: Más los campos de la lista
+      description: Los campos de la lista, más la configuración canónica del pack y los parámetros efectivos (AP-231)
       parameters:
       - name: id
         in: path
@@ -6644,15 +6626,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  config:
-                    description: Estructura no definida en el diseño (DOC-015 §5.4.3)
-                  parametrosEfectivos:
-                    description: Estructura no definida en el diseño (DOC-015 §5.4.3)
-                required:
-                - config
-                - parametrosEfectivos
+                $ref: '#/components/schemas/ReglasDelLiquidador'
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -6704,6 +6678,7 @@ paths:
       x-roles: AN, CO, AU, AD
       x-pantallas: SCR-018
       x-historias: HU-060, HU-054
+      description: Solo entre versiones del mismo liquidador o del pack común; si no, `400` `PETICION_INVALIDA` (AP-231)
       parameters:
       - name: id
         in: path
@@ -6723,7 +6698,9 @@ paths:
           content:
             application/json:
               schema:
-                description: Estructura no definida en el diseño (DOC-015 §5.4.3)
+                type: array
+                items:
+                  $ref: '#/components/schemas/DiferenciaDeReglas'
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -7698,6 +7675,49 @@ paths:
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
+  /usuarios/nombres:
+    get:
+      operationId: getUsuariosNombres
+      tags:
+      - Usuarios
+      summary: Nombres de los usuarios
+      x-id: OPA-080
+      x-estado: propuesto
+      x-fuente: AP-231 (01-dic-2026)
+      x-roles: AN, CO, AU, AD
+      x-pantallas: SCR-008, SCR-017
+      x-historias: HU-036, HU-059
+      description: El id y el nombre de cada usuario, activo o no, para elegir a quién asignar o por quién filtrar. Sin correo ni rol
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UsuarioNombre'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
   /usuarios/{id}:
     patch:
       operationId: patchUsuariosX
@@ -8351,6 +8371,243 @@ components:
       - numeroDocumentoErp
       - contabilizadoAt
       - errorDetalle
+    ElementoDelHistorico:
+      type: object
+      description: Un elemento del histórico (SCR-016; HU-053; AP-231)
+      properties:
+        tipo:
+          type: string
+          enum:
+          - CORRIDA
+          - ARCHIVO
+          - DESCARGA_RPA
+          - EXPORTACION
+          - EXPORTABLE
+        id:
+          type: integer
+          format: int64
+        bancoId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+        corteId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: El corte del elemento, para abrirlo; nulo si no tiene
+        fecha:
+          type: string
+          format: date
+          description: La fecha del evento en hora de Ecuador
+        estado:
+          type: string
+        resumen:
+          type: string
+        depuradoAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Cuándo se depuró el original; nulo mientras no haya depuración (Q-59)
+      required:
+      - tipo
+      - id
+      - bancoId
+      - corteId
+      - fecha
+      - estado
+      - resumen
+      - depuradoAt
+    EventoDeAuditoria:
+      type: object
+      description: Un evento de auditoría (SCR-017; HU-059; AP-231)
+      properties:
+        id:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        usuario:
+          type: string
+        bancoId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: El liquidador de la fila auditada, si tiene
+        accion:
+          type: string
+        accionDescripcion:
+          type: string
+        tabla:
+          type:
+          - string
+          - 'null'
+        registroId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+      required:
+      - id
+      - createdAt
+      - usuario
+      - bancoId
+      - accion
+      - accionDescripcion
+      - tabla
+      - registroId
+    DetalleDeEventoDeAuditoria:
+      description: Un evento con lo que se guardó de él (AP-231)
+      allOf:
+      - $ref: '#/components/schemas/EventoDeAuditoria'
+      - type: object
+        properties:
+          antes:
+            description: El estado anterior, o nulo
+          despues:
+            description: El estado posterior, o nulo
+          contexto:
+            type:
+            - object
+            - 'null'
+            additionalProperties:
+              type: string
+        required:
+        - antes
+        - despues
+        - contexto
+    VersionDeReglas:
+      type: object
+      description: Una versión desplegada de las reglas de un liquidador o del pack común (SCR-018; AP-231)
+      properties:
+        id:
+          type: integer
+          format: int64
+        ambito:
+          type: string
+          enum:
+          - LIQUIDADOR
+          - COMUN
+        bancoId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Nulo en el pack común
+        packVersion:
+          type: string
+        gitCommit:
+          type: string
+        desplegadoAt:
+          type: string
+          format: date-time
+        vigente:
+          type: boolean
+          description: Si es la versión cargada ahora
+      required:
+      - id
+      - ambito
+      - bancoId
+      - packVersion
+      - gitCommit
+      - desplegadoAt
+      - vigente
+    ReglasDelLiquidador:
+      description: Una versión con su configuración y los parámetros efectivos (AP-231)
+      allOf:
+      - $ref: '#/components/schemas/VersionDeReglas'
+      - type: object
+        properties:
+          config:
+            type: object
+            description: La configuración canónica del pack, con cada archivo por su ruta
+            properties:
+              ambito:
+                type: string
+              archivos:
+                type: object
+                additionalProperties:
+                  description: El contenido del archivo
+            required:
+            - ambito
+            - archivos
+          parametrosEfectivos:
+            type: array
+            items:
+              $ref: '#/components/schemas/ParametroEfectivo'
+        required:
+        - config
+        - parametrosEfectivos
+    ParametroEfectivo:
+      type: object
+      description: Un parámetro con el valor que manda y de dónde sale (AP-231)
+      properties:
+        clave:
+          type: string
+        valor:
+          description: El valor efectivo
+        fuente:
+          type:
+          - string
+          - 'null'
+          description: La fuente documental del valor
+        origen:
+          type: string
+          enum:
+          - PACK
+          - VERSION_PUBLICADA
+        versionId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: La versión publicada que manda; nulo si manda el pack
+      required:
+      - clave
+      - valor
+      - fuente
+      - origen
+      - versionId
+    DiferenciaDeReglas:
+      type: object
+      description: Un cambio entre dos versiones de las reglas (AP-231)
+      properties:
+        archivo:
+          type: string
+        ruta:
+          type: string
+          description: Dónde está el cambio dentro del archivo, como puntero JSON
+        cambio:
+          type: string
+          enum:
+          - AGREGADO
+          - QUITADO
+          - CAMBIADO
+        antes:
+          description: El valor en la versión de comparación, o nulo
+        despues:
+          description: El valor en esta versión, o nulo
+      required:
+      - archivo
+      - ruta
+      - cambio
+      - antes
+      - despues
+    UsuarioNombre:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        nombre:
+          type: string
+      required:
+      - id
+      - nombre
     Exportable:
       type: object
       description: Un Excel de lo conciliado o de los errores del periodo, con su huella (HU-052; AP-228)
