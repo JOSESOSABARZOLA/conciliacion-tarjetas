@@ -14,8 +14,11 @@ import java.util.Set;
  * Una semana sintética de Diners: los vales de los tres Excel y las partidas de BC que les corresponden, con un caso
  * por vale. Con el mismo corte y la misma semilla sale siempre lo mismo.
  *
- * <p>Todo es inventado y está marcado como tal: los números, los perfiles, las cuentas y la comisión del 4,50 %, que
- * no es la de ningún contrato. Pendiente de validar con real.
+ * <p>Todo es inventado y está marcado como tal: los números, los perfiles, las cuentas, la comisión del 4,50 %, que
+ * no es la de ningún contrato, y las retenciones del primer vale, que son importes fijos y no salen de ninguna tasa.
+ * Solo el primer vale las lleva, para que el estado de cuenta pruebe que el banco deposita el valor a pagar menos las
+ * retenciones (DIN-15; AP-260); no consumen números aleatorios, así que el resto del escenario no cambia. Pendiente de
+ * validar con real.
  *
  * @param corte el martes que cierra la semana (DIN-01); el vale más reciente es de ese día
  */
@@ -31,6 +34,8 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
 
     private static final BigDecimal COMISION_SINTETICA = new BigDecimal("0.0450");
     private static final BigDecimal UN_CENTAVO = new BigDecimal("0.01");
+    private static final BigDecimal RETENCION_IVA_SINTETICA = new BigDecimal("0.30");
+    private static final BigDecimal RETENCION_RENTA_SINTETICA = new BigDecimal("0.45");
     private static final int DIAS_DE_LA_SEMANA = 7;
     private static final int CUOTAS_DIFERIDO = 3;
     private static final String CEROS = "00";
@@ -83,8 +88,9 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
             String liquidacion = numeros.digitos(8);
             String lote = numeros.digitos(6);
             for (CasoSintetico caso : bloque.casos()) {
-                LocalDate fecha = vales.isEmpty() ? corte : corte.minusDays(numeros.hasta(DIAS_DE_LA_SEMANA));
-                vales.add(vale(bloque, numero, liquidacion, lote, caso, fecha, numeros));
+                boolean primero = vales.isEmpty();
+                LocalDate fecha = primero ? corte : corte.minusDays(numeros.hasta(DIAS_DE_LA_SEMANA));
+                vales.add(vale(bloque, numero, liquidacion, lote, caso, fecha, primero, numeros));
             }
         }
         return new EscenarioDiners(corte, List.copyOf(vales), partidas(vales, corte, numeros));
@@ -97,6 +103,7 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
             String lote,
             CasoSintetico caso,
             LocalDate fecha,
+            boolean conRetenciones,
             Numeros numeros) {
         BigDecimal total = numeros.importe();
         BigDecimal comision = total.multiply(COMISION_SINTETICA).setScale(2, RoundingMode.HALF_UP);
@@ -113,6 +120,8 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
                 total,
                 comision,
                 total.subtract(comision),
+                conRetenciones ? RETENCION_IVA_SINTETICA : BigDecimal.ZERO,
+                conRetenciones ? RETENCION_RENTA_SINTETICA : BigDecimal.ZERO,
                 caso == CasoSintetico.EXACTO_DIFERIDO ? CUOTAS_DIFERIDO : 0,
                 caso == CasoSintetico.RECHAZO_BANCO,
                 caso);

@@ -10,6 +10,8 @@ import java.time.LocalDate;
  * @param bloque número del bloque dentro de su archivo, desde 1
  * @param total total del vale ({@code EUT7VL}); siempre igual a {@code comision} más {@code valorPago} (DIN-14)
  * @param cuotas 0 en los corrientes; las del diferido en los de plan 3
+ * @param retencionIva retención de IVA ({@code EUUAVL}); el liquidador la descuenta del valor a pagar (DIN-15)
+ * @param retencionRenta retención de renta ({@code EURETE}); también se descuenta del valor a pagar (DIN-15)
  */
 record ValeSintetico(
         GrupoDiners grupo,
@@ -23,6 +25,8 @@ record ValeSintetico(
         BigDecimal total,
         BigDecimal comision,
         BigDecimal valorPago,
+        BigDecimal retencionIva,
+        BigDecimal retencionRenta,
         int cuotas,
         boolean rechazado,
         CasoSintetico caso) {}

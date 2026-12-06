@@ -7,6 +7,10 @@
 # La marca va por archivo en Visa y Mastercard (AP-188 a; DIN-08, confirmado por los datos de AP-009 §3.2). DC trae
 # Diners y Discover juntos, así que queda sin marca: la marca por fila es una decisión pendiente. Estructura de las
 # celdas: AP-187.
+#
+# Rechazos y retenciones (AP-260, paso B-05): el catálogo de campos de VERIS (F2-02) y el proceso manual de la analista
+# (PM-02, PM-03) dicen que la causal de rechazo es EUUCVL, que EUCAU1 es una segunda causal que en el detalle viene en
+# cero, y que EUUAVL es la retención de IVA del vale, no el IVA de la comisión.
 layout:
   id: sftp-liquidacion
   descripcion: "Liquidación de Diners por el SFTP: Excel de 32 columnas con registros de cabecera, detalle y total"
@@ -45,13 +49,13 @@ campos:
   - { origen: EUAGN1, destino: ignorar,            tipo: string }                       # secuencial del archivo
   - { origen: EUT8VL, destino: comision,           tipo: decimal }                      # confirmado
   - { origen: EUT9VL, destino: valor_pago,         tipo: decimal }                      # valor a pagar, confirmado
-  - { origen: EUUAVL, destino: iva,                tipo: decimal }                      # interpretación, POR_CONFIRMAR
-  - { origen: EURETE, destino: retencion_renta,    tipo: decimal }                      # interpretación, POR_CONFIRMAR
+  - { origen: EUUAVL, destino: iva,                tipo: decimal }                      # retención de IVA (F2-02; PM-02)
+  - { origen: EURETE, destino: retencion_renta,    tipo: decimal }                      # retención de renta (F2-02)
   - { origen: EUOANU, destino: ignorar,            tipo: string }                       # dato de cuotas
   - { origen: EUUBVL, destino: ignorar,            tipo: string }                       # total bruto del vale completo (Q-74)
-  - { origen: EUUCVL, destino: ignorar,            tipo: string }                       # sin identificar
-  - { origen: EUCAU1, destino: causal_rechazo,     tipo: string }                       # interpretación, POR_CONFIRMAR
-  - { origen: EUTVAL, destino: estado_vale,        tipo: string }                       # 1 procesado, 2 rechazado (AP-009, columna 18; no verificable: provisional)
+  - { origen: EUUCVL, destino: causal_rechazo,     tipo: string }                       # causal de rechazo; 0 sin rechazo (F2-02; PM-03)
+  - { origen: EUCAU1, destino: ignorar,            tipo: string }                       # segunda causal: cero en el detalle (F2-02)
+  - { origen: EUTVAL, destino: estado_vale,        tipo: string }                       # 1 procesado, 2 rechazado (catálogo, F2-02)
   - { origen: EUNREC, destino: lote,               tipo: string }                       # recap o lote, confirmado
   - { origen: EUNLOT, destino: ignorar,            tipo: string }                       # cero en las filas de Diners (Q-47)
   - { origen: EUCOMR, destino: ignorar,            tipo: string }                       # comprobante de retención; sin canónico

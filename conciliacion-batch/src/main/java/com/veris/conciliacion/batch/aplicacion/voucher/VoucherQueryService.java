@@ -4,6 +4,7 @@ import com.veris.conciliacion.batch.persistencia.voucher.TransaccionConsultaRepo
 import com.veris.conciliacion.batch.persistencia.voucher.TransaccionConsultaRepository.FilaDeTransaccion;
 import com.veris.conciliacion.batch.persistencia.voucher.VoucherRepository;
 import com.veris.conciliacion.batch.persistencia.voucher.VoucherRepository.VoucherFila;
+import com.veris.conciliacion.core.calculation.ValorDepositado;
 import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.control.Recuento;
 import java.time.LocalDate;
@@ -214,12 +215,20 @@ public class VoucherQueryService {
         return vales;
     }
 
-    /** Lo que se debía pagar por cada liquidación (DIN-14): el valor a pagar de sus vales sin rechazados. */
+    /**
+     * Lo que el liquidador deposita por cada liquidación (DIN-15): el valor a pagar de sus vales sin rechazados, menos
+     * sus retenciones de IVA y de renta.
+     */
     @Transactional(readOnly = true)
-    public Map<Long, Money> valorAPagarPorLiquidacion(List<Long> liquidaciones) {
+    public Map<Long, Money> valorDepositadoPorLiquidacion(List<Long> liquidaciones) {
         Map<Long, Money> valores = new LinkedHashMap<>();
-        vouchers.valorAPagarPorLiquidacion(liquidaciones)
-                .forEach((liquidacion, valor) -> valores.put(liquidacion, Money.exacto(valor)));
+        vouchers.sumasParaElBancoPorLiquidacion(liquidaciones)
+                .forEach((liquidacion, sumas) -> valores.put(
+                        liquidacion,
+                        ValorDepositado.de(new ValorDepositado.Sumas(
+                                Money.exacto(sumas.valorAPagar()),
+                                Money.exacto(sumas.retencionIva()),
+                                Money.exacto(sumas.retencionRenta())))));
         return valores;
     }
 }

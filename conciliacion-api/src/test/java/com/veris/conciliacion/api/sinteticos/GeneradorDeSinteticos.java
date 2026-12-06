@@ -143,9 +143,9 @@ public final class GeneradorDeSinteticos {
         return EstadoCuentaSintetico.escribir(EscenarioDiners.crear(corte, semilla));
     }
 
-    /** Lo que se debía pagar por cada liquidación de la entrega, por número de liquidación (DIN-14). */
-    public static Map<String, BigDecimal> valorAPagarPorLiquidacion(LocalDate corte, long semilla) {
-        return EstadoCuentaSintetico.porLiquidacion(EscenarioDiners.crear(corte, semilla));
+    /** Lo que el liquidador deposita por cada liquidación de la entrega, por número de liquidación (DIN-15). */
+    public static Map<String, BigDecimal> valorDepositadoPorLiquidacion(LocalDate corte, long semilla) {
+        return EstadoCuentaSintetico.depositadoPorLiquidacion(EscenarioDiners.crear(corte, semilla));
     }
 
     private static Map<String, byte[]> exceles(

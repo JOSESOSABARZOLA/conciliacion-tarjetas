@@ -107,7 +107,9 @@ final class ExcelDinersSintetico {
         Map<String, Celda> importes = Map.of(
                 "EUT7VL", new Celda.Numero(totalDescuadrado ? total.add(UN_CENTAVO) : total),
                 "EUT8VL", new Celda.Numero(suma(bloque, ValeSintetico::comision)),
-                "EUT9VL", new Celda.Numero(suma(bloque, ValeSintetico::valorPago)));
+                "EUT9VL", new Celda.Numero(suma(bloque, ValeSintetico::valorPago)),
+                "EUUAVL", new Celda.Numero(suma(bloque, ValeSintetico::retencionIva)),
+                "EURETE", new Celda.Numero(suma(bloque, ValeSintetico::retencionRenta)));
         escribirFila(hoja, resumen(columnas, TIPO_TOTAL, comunes, importes));
     }
 
@@ -164,12 +166,13 @@ final class ExcelDinersSintetico {
         detalle.put("EUAGN1", vale -> numero(vale.voucher()));
         detalle.put("EUT8VL", vale -> new Celda.Numero(vale.comision()));
         detalle.put("EUT9VL", vale -> new Celda.Numero(vale.valorPago()));
-        detalle.put("EUUAVL", vale -> CERO);
-        detalle.put("EURETE", vale -> CERO);
+        detalle.put("EUUAVL", vale -> new Celda.Numero(vale.retencionIva()));
+        detalle.put("EURETE", vale -> new Celda.Numero(vale.retencionRenta()));
         detalle.put("EUOANU", vale -> numero(Integer.toString(vale.cuotas())));
         detalle.put("EUUBVL", vale -> new Celda.Numero(vale.total()));
-        detalle.put("EUUCVL", vale -> CERO);
-        detalle.put("EUCAU1", vale -> numero(vale.rechazado() ? CAUSAL_SINTETICA : "0"));
+        // La causal de rechazo, como en el catálogo de VERIS: cero si el vale no es rechazo (F2-02; PM-03)
+        detalle.put("EUUCVL", vale -> vale.rechazado() ? numero(CAUSAL_SINTETICA) : CERO);
+        detalle.put("EUCAU1", vale -> CERO);
         detalle.put("EUTVAL", vale -> numero(vale.rechazado() ? ESTADO_RECHAZADO : ESTADO_PROCESADO));
         detalle.put("EUNREC", vale -> numero(vale.lote()));
         // Cero en los de Diners e igual al lote en los demás (AP-009 §4, columna 20)

@@ -73,15 +73,17 @@ final class ManifiestoDeCasos {
                         " días después del corte. Trae además un crédito de Diners cuya liquidación no es del corte, que")
                 .append(
                         " aparece aparte, y dos movimientos que no son de Diners (una comisión y una transferencia), que")
-                .append(" se excluyen al cargarlo (PM-01).\n\n")
-                .append("| Liquidación | Valor a pagar | En el estado de cuenta | Resultado esperado al cruzar |\n")
+                .append(" se excluyen al cargarlo (PM-01). El valor depositado es el valor a pagar de los vales sin")
+                .append(
+                        " rechazados menos sus retenciones de IVA y de renta (DIN-15); solo el primer vale las trae.\n\n")
+                .append("| Liquidación | Valor depositado | En el estado de cuenta | Resultado esperado al cruzar |\n")
                 .append("|---|---|---|---|\n");
         EstadoCuentaSintetico.casos(escenario)
                 .forEach(caso -> texto.append("| ")
                         .append(String.join(
                                 " | ",
                                 caso.liquidacion(),
-                                caso.valorAPagar().toPlainString(),
+                                caso.valorDepositado().toPlainString(),
                                 caso.enElEstadoDeCuenta(),
                                 caso.esperado()))
                         .append(" |\n"));

@@ -57,6 +57,9 @@ import org.springframework.test.web.servlet.RequestBuilder;
 @DisplayName("Conciliación contra el estado de cuenta (SCR-011; HU-041)")
 class EstadoDeCuentaTest {
 
+    /** Las retenciones de IVA y de renta, inventadas, del primer vale del escenario sintético (AP-260). */
+    private static final BigDecimal RETENCIONES_DEL_PRIMER_VALE = new BigDecimal("0.75");
+
     @DynamicPropertySource
     static void baseDeDatos(DynamicPropertyRegistry registro) {
         BaseDeDatosDePrueba.registrar(registro);
@@ -149,6 +152,11 @@ class EstadoDeCuentaTest {
         assertThat(primera).containsEntry("resultado", "PROPUESTA").containsEntry("diferencia", "0.00");
         assertThat(((Map<?, ?>) primera.get("acreditacion")).get("monto")).isEqualTo(primera.get("valorEsperado"));
         assertThat(primera.get("valorEsperado")).isEqualTo(esperado(escenario, liquidaciones.getFirst()));
+        assertThat(primera.get("valorEsperado"))
+                .as("el banco deposita el valor a pagar menos las retenciones de su primer vale (DIN-15; PM-02)")
+                .isEqualTo(valorAPagar(escenario.corteId(), liquidaciones.getFirst())
+                        .subtract(RETENCIONES_DEL_PRIMER_VALE)
+                        .toPlainString());
         assertThat(linea(vista, liquidaciones.get(1)))
                 .containsEntry("resultado", "CON_DIFERENCIA")
                 .containsEntry("diferencia", "0.01");
@@ -257,14 +265,26 @@ class EstadoDeCuentaTest {
 
     /** Las liquidaciones del escenario en el orden del estado de cuenta sintético: el de los vales. */
     private List<String> liquidaciones(Escenario escenario) {
-        return List.copyOf(GeneradorDeSinteticos.valorAPagarPorLiquidacion(escenario.fechaCorte(), escenario.semilla())
-                .keySet());
+        return List.copyOf(
+                GeneradorDeSinteticos.valorDepositadoPorLiquidacion(escenario.fechaCorte(), escenario.semilla())
+                        .keySet());
     }
 
     private static String esperado(Escenario escenario, String liquidacion) {
-        BigDecimal valor = GeneradorDeSinteticos.valorAPagarPorLiquidacion(escenario.fechaCorte(), escenario.semilla())
+        BigDecimal valor = GeneradorDeSinteticos.valorDepositadoPorLiquidacion(
+                        escenario.fechaCorte(), escenario.semilla())
                 .get(liquidacion);
         return valor.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
+    }
+
+    /** La suma del valor a pagar de los vales de una liquidación del corte, sin rechazados, leída de la base. */
+    private BigDecimal valorAPagar(long corteId, String numeroLiquidacion) {
+        return jdbc.queryForObject(
+                "SELECT sum(t.valor_neto) FROM transacciones_canonicas t JOIN liquidaciones l ON l.id = t.liquidacion_id"
+                        + " WHERE l.corte_id = ? AND l.numero_liquidacion = ? AND NOT t.es_rechazo",
+                BigDecimal.class,
+                corteId,
+                numeroLiquidacion);
     }
 
     private static Map<String, Object> linea(String vista, String numeroLiquidacion) {

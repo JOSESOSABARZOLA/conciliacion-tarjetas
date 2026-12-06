@@ -23,8 +23,8 @@ campos:
   valor_total:              { tipo: decimal, columna_fisica: valor_bruto }
   valor_pago:               { tipo: decimal, columna_fisica: valor_neto }
   comision:                 { tipo: decimal }
-  iva:                      { tipo: decimal }
-  retencion_renta:          { tipo: decimal }
+  iva:                      { tipo: decimal, nota: "Retención de IVA que el liquidador descuenta del valor a pagar (DIN-15; PM-02)" }
+  retencion_renta:          { tipo: decimal, nota: "Retención de renta que el liquidador descuenta del valor a pagar (DIN-15)" }
   valor_banco:              { tipo: decimal }
   valor_financiamiento:     { tipo: decimal }
   causal_rechazo:           { tipo: string }

@@ -262,22 +262,40 @@ public class VoucherRepository {
                 .list();
     }
 
+    /** Las sumas de los vales de una liquidación que hacen falta para saber cuánto deposita el liquidador (DIN-15). */
+    public record SumasParaElBanco(BigDecimal valorAPagar, BigDecimal retencionIva, BigDecimal retencionRenta) {}
+
     /**
-     * Lo que se debía pagar por cada liquidación: la suma del valor a pagar de sus vales, sin los rechazados ni los
-     * anulados (DIN-12, DIN-14; AP-226).
+     * Por cada liquidación, la suma del valor a pagar de sus vales y de sus retenciones de IVA y de renta vigentes, sin
+     * los rechazados ni los anulados (DIN-12, DIN-15; AP-226, AP-260). Las retenciones son los cálculos IVA y RENTA de
+     * cada vale; el LATERAL agregado da una sola fila por vale, así que el valor a pagar no se suma dos veces.
      */
-    public Map<Long, BigDecimal> valorAPagarPorLiquidacion(List<Long> liquidaciones) {
-        Map<Long, BigDecimal> valores = new TreeMap<>();
+    public Map<Long, SumasParaElBanco> sumasParaElBancoPorLiquidacion(List<Long> liquidaciones) {
+        Map<Long, SumasParaElBanco> sumas = new TreeMap<>();
         if (liquidaciones.isEmpty()) {
-            return valores;
+            return sumas;
         }
         jdbc.sql("""
-                        SELECT liquidacion_id, coalesce(sum(valor_neto), 0) AS valor FROM transacciones_canonicas
-                        WHERE liquidacion_id IN (:liquidaciones) AND NOT es_rechazo AND estado <> 'ANULADA'
-                        GROUP BY liquidacion_id
+                        SELECT t.liquidacion_id,
+                               coalesce(sum(t.valor_neto), 0) AS valor_a_pagar,
+                               coalesce(sum(r.iva), 0) AS retencion_iva,
+                               coalesce(sum(r.renta), 0) AS retencion_renta
+                        FROM transacciones_canonicas t
+                        LEFT JOIN LATERAL (
+                            SELECT sum(c.valor) FILTER (WHERE c.concepto = 'IVA') AS iva,
+                                   sum(c.valor) FILTER (WHERE c.concepto = 'RENTA') AS renta
+                            FROM calculos c
+                            WHERE c.transaccion_id = t.id AND c.vigente) r ON true
+                        WHERE t.liquidacion_id IN (:liquidaciones) AND NOT t.es_rechazo AND t.estado <> 'ANULADA'
+                        GROUP BY t.liquidacion_id
                         """).param("liquidaciones", liquidaciones).query(fila -> {
-            valores.put(fila.getLong("liquidacion_id"), fila.getBigDecimal("valor"));
+            sumas.put(
+                    fila.getLong("liquidacion_id"),
+                    new SumasParaElBanco(
+                            fila.getBigDecimal("valor_a_pagar"),
+                            fila.getBigDecimal("retencion_iva"),
+                            fila.getBigDecimal("retencion_renta")));
         });
-        return valores;
+        return sumas;
     }
 }

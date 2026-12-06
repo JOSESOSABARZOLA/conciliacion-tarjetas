@@ -28,7 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Las liquidaciones de un corte frente al estado de cuenta del banco receptor (SCR-011; RIP-03; HU-041). Solo lee. La
  * regla es provisional (AP-226): cada liquidación busca los créditos con sus 5 últimos dígitos (DIN-11) y compara el
- * monto con lo que se debía pagar, el valor a pagar de sus vales sin rechazados (DIN-12, DIN-14).
+ * monto con lo que deposita el liquidador: el valor a pagar de sus vales sin rechazados, menos sus retenciones de IVA
+ * y de renta (DIN-12, DIN-15; AP-260).
  */
 @Service
 public class EstadoDeCuentaQueryService {
@@ -108,7 +109,7 @@ public class EstadoDeCuentaQueryService {
     private Vista vista(CorteDeBanco corte) {
         List<LiquidacionParaBanco> delCorte = liquidaciones.paraBanco(corte.id());
         List<Long> ids = delCorte.stream().map(LiquidacionParaBanco::id).toList();
-        Map<Long, Money> esperado = vouchers.valorAPagarPorLiquidacion(ids);
+        Map<Long, Money> esperado = vouchers.valorDepositadoPorLiquidacion(ids);
         Map<Long, List<CruceFila>> crucesPorLiquidacion =
                 cruces.deLiquidaciones(ids).stream().collect(Collectors.groupingBy(CruceFila::liquidacionId));
         List<MovimientoBancario> creditos =

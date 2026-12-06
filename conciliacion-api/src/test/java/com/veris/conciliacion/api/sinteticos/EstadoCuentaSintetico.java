@@ -40,16 +40,17 @@ final class EstadoCuentaSintetico {
 
     /** Qué trae el estado de cuenta para una liquidación y qué se espera al cruzarlo, para el manifiesto (AP-233). */
     record CasoDelEstadoDeCuenta(
-            String liquidacion, BigDecimal valorAPagar, String enElEstadoDeCuenta, String esperado) {}
+            String liquidacion, BigDecimal valorDepositado, String enElEstadoDeCuenta, String esperado) {}
 
     /** Los casos de cada liquidación, en el mismo orden con que {@link #escribir} arma las filas. */
     static List<CasoDelEstadoDeCuenta> casos(EscenarioDiners escenario) {
         List<CasoDelEstadoDeCuenta> casos = new ArrayList<>();
         int orden = 0;
         for (Map.Entry<String, BigDecimal> liquidacion :
-                porLiquidacion(escenario).entrySet()) {
+                depositadoPorLiquidacion(escenario).entrySet()) {
             String[] caso = switch (orden) {
-                case 0 -> new String[] {"Una acreditación por el valor a pagar", "Propuesta: se confirma o se rechaza"};
+                case 0 ->
+                    new String[] {"Una acreditación por el valor depositado", "Propuesta: se confirma o se rechaza"};
                 case 1 -> new String[] {"Una acreditación con un centavo de más", "Con diferencia"};
                 case 2 -> new String[] {"Dos acreditaciones con sus mismos 5 dígitos", "Colisión"};
                 default ->
@@ -64,11 +65,16 @@ final class EstadoCuentaSintetico {
         return casos;
     }
 
-    /** Lo que se debía pagar por cada liquidación del escenario: el valor a pagar de sus vales sin rechazados. */
-    static Map<String, BigDecimal> porLiquidacion(EscenarioDiners escenario) {
+    /**
+     * Lo que el liquidador deposita por cada liquidación del escenario (DIN-15): el valor a pagar de sus vales sin
+     * rechazados, menos sus retenciones de IVA y de renta.
+     */
+    static Map<String, BigDecimal> depositadoPorLiquidacion(EscenarioDiners escenario) {
         Map<String, BigDecimal> valores = new LinkedHashMap<>();
         for (ValeSintetico vale : escenario.vales()) {
-            BigDecimal valor = vale.rechazado() ? BigDecimal.ZERO : vale.valorPago();
+            BigDecimal valor = vale.rechazado()
+                    ? BigDecimal.ZERO
+                    : vale.valorPago().subtract(vale.retencionIva()).subtract(vale.retencionRenta());
             valores.merge(vale.liquidacion(), valor, BigDecimal::add);
         }
         return valores;
@@ -79,7 +85,7 @@ final class EstadoCuentaSintetico {
         List<List<Object>> filas = new ArrayList<>();
         int orden = 0;
         for (Map.Entry<String, BigDecimal> liquidacion :
-                porLiquidacion(escenario).entrySet()) {
+                depositadoPorLiquidacion(escenario).entrySet()) {
             String concepto = "0000000" + orden + "-DINERS SINTETICO-N2-" + liquidacion.getKey();
             switch (orden) {
                 case 0 -> filas.add(credito(pago, concepto, liquidacion.getValue(), orden));

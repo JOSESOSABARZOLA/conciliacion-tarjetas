@@ -3,22 +3,26 @@
 calculos:
   formulas:
     - { id: total-vale, expresion: "valor_total == comision + valor_pago", verificar: true }   # DIN-14, confirmada
-    # valor_banco y total_banco (DIN-15) esperan a Q-50: total_banco no es un campo canónico
+    # Lo que deposita el liquidador por liquidación (DIN-15, confirmada por el proceso manual, PM-02): el valor a pagar
+    # menos la retención de IVA (iva) y la de renta. Lo calcula el núcleo (ValorDepositado) con los cálculos IVA y RENTA
+    # de cada vale, para el cruce con el estado de cuenta (AP-260)
   comision:
     modo: viene_en_archivo
-    se_cobra_en_rechazo: true              # DIN-16, provisional
+    se_cobra_en_rechazo: true              # DIN-16, confirmada por el proceso manual (PM-03)
     desglose_iva: false                    # como DOC-013; POR_CONFIRMAR
   impuestos:
-    iva:
+    iva:                                   # la retención de IVA del vale (EUUAVL; F2-02)
       - { effective_from: POR_CONFIRMAR, effective_to: null, modo: viene_en_archivo, tasa: null, nota: "DIN-17; P-JUL-03" }
     retencion_renta:
       - { effective_from: POR_CONFIRMAR, effective_to: null, modo: viene_en_archivo, tasa: null, motivo: "DIN-17; P-JUL-03" }
   rechazos:
     columna_causal: causal_rechazo
-    # EUTVAL: 1 procesado, 2 rechazado (AP-009, columna 18); no verificable en las muestras: provisional (AP-191)
-    condicion: "estado_vale == '2'"
+    # Como la analista: un vale con causal de rechazo (EUUCVL distinta de cero) es un rechazo (DIN-16; PM-03; AP-260).
+    # La celda es numérica y el lector la da como texto sin decimales: "0" en un vale sin rechazo (AP-187). EUTVAL = 2
+    # dice lo mismo según el catálogo, pero no es lo que mira la analista
+    condicion: "causal_rechazo != null and causal_rechazo != '0'"
     catalogo_causales: POR_CONFIRMAR       # P-JUL-02
-    tratamiento: "Se separan del cruce; el banco los debita y la comisión se cobra igual (DIN-16, provisional)"
+    tratamiento: "Se separan del cruce; el banco los debita y la comisión se cobra igual (DIN-16)"
   tolerancias:
     acreditacion: POR_CONFIRMAR            # Q-38, P-JUL-14
   desfase_mes:
