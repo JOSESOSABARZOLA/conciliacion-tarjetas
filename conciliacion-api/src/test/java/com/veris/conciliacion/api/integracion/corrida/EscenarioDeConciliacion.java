@@ -58,18 +58,25 @@ public final class EscenarioDeConciliacion {
         long semilla = ArchivosSinteticos.nuevaSemilla();
         GeneradorDeSinteticos.Resultado sinteticos =
                 GeneradorDeSinteticos.generar(Path.of(ConfiguracionDePrueba.RUTA_PACKS), salida, fechaCorte, semilla);
-        long zip = recibido("entrega.zip", TipoInsumo.LIQUIDACION, Files.readAllBytes(sinteticos.entrega()));
+        long zip = recibirEntrega(Files.readAllBytes(sinteticos.entrega()));
+        long reporte = cargarReporte("reporte-bc.xlsx", Files.readAllBytes(sinteticos.reporteBc()));
+        return new Escenario(zip, reporte, corteDe(zip), fechaCorte, semilla);
+    }
+
+    /** Recibe y valida una entrega de Diners en un ZIP. */
+    public long recibirEntrega(byte[] entrega) {
+        long zip = recibido("entrega.zip", TipoInsumo.LIQUIDACION, entrega);
         assertThat(ingesta.validar(zip)).isEqualTo(EstadoArchivo.VALIDADO);
-        long reporte = recibido(
-                "reporte-bc.xlsx", TipoInsumo.PARTIDAS_ABIERTAS_ERP, Files.readAllBytes(sinteticos.reporteBc()));
-        assertThat(ingesta.validar(reporte)).isEqualTo(EstadoArchivo.VALIDADO);
-        assertThat(ingesta.cargarReporteErp(reporte)).isEqualTo(EstadoArchivo.PROCESADO);
-        Long corte = jdbc.queryForObject(
+        return zip;
+    }
+
+    /** El corte que el motor asignó a los archivos de una entrega. */
+    public long corteDe(long zip) {
+        return jdbc.queryForObject(
                 "SELECT DISTINCT CAST(metadatos->>'corte_id' AS bigint) FROM archivos_ingestados"
                         + " WHERE archivo_padre_id = ?",
                 Long.class,
                 zip);
-        return new Escenario(zip, reporte, corte, fechaCorte, semilla);
     }
 
     /** Caja registró lo que faltaba: se carga un reporte nuevo de BC, que pasa a ser el vigente (RF-018). */
@@ -96,7 +103,8 @@ public final class EscenarioDeConciliacion {
                         Path.of(ConfiguracionDePrueba.RUTA_PACKS), escenario.fechaCorte(), escenario.semilla()));
     }
 
-    private long cargarReporte(String nombre, byte[] contenido) {
+    /** Recibe, valida y carga un reporte de BC, que pasa a ser el vigente. */
+    public long cargarReporte(String nombre, byte[] contenido) {
         long reporte = recibido(nombre, TipoInsumo.PARTIDAS_ABIERTAS_ERP, contenido);
         assertThat(ingesta.validar(reporte)).isEqualTo(EstadoArchivo.VALIDADO);
         assertThat(ingesta.cargarReporteErp(reporte)).isEqualTo(EstadoArchivo.PROCESADO);
@@ -135,9 +143,13 @@ public final class EscenarioDeConciliacion {
 
     /** Lanza la corrida y espera a que su job termine, como el panel mira el avance (HU-026). */
     public long conciliar(Escenario escenario) {
-        long corrida = corridas.lanzar(DINERS, escenario.corteId(), usuarios.idDelSistema())
-                .corridaId();
-        Instant limite = Instant.now().plus(ESPERA_MAXIMA);
+        return conciliar(escenario.corteId(), ESPERA_MAXIMA);
+    }
+
+    /** Lanza la corrida de un corte y espera a que termine, como mucho lo que se le diga. */
+    public long conciliar(long corteId, Duration esperaMaxima) {
+        long corrida = corridas.lanzar(DINERS, corteId, usuarios.idDelSistema()).corridaId();
+        Instant limite = Instant.now().plus(esperaMaxima);
         while (estado(corrida).equals("EN_EJECUCION") && Instant.now().isBefore(limite)) {
             esperarUnPoco();
         }

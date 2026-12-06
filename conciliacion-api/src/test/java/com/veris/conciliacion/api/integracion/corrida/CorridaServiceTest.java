@@ -9,6 +9,7 @@ import com.veris.conciliacion.api.integracion.corrida.EscenarioDeConciliacion.Es
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaEnCurso;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
 import com.veris.conciliacion.batch.aplicacion.corrida.LanzamientoNoValido;
+import com.veris.conciliacion.batch.aplicacion.cruce.CruceQueryService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
@@ -17,6 +18,7 @@ import com.veris.conciliacion.batch.corrida.PasosDeLaCorrida;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.DisplayName;
@@ -78,6 +80,9 @@ class CorridaServiceTest {
 
     @Autowired
     private PasosDeLaCorrida pasos;
+
+    @Autowired
+    private CruceQueryService cruces;
 
     @Autowired
     private BankPackQueryService packs;
@@ -320,6 +325,48 @@ class CorridaServiceTest {
                         corrida))
                 .as("una cuenta por cobrar repetida nunca se cruza sola (DEC-006 p. 2)")
                 .isZero();
+    }
+
+    @Test
+    @DisplayName(
+            "CP-019-03-3 Lo ya cruzado se busca solo entre las cuentas por cobrar de la carga sellada: no crece con"
+                    + " el histórico, y una identidad sigue cruzada en la carga siguiente (DEC-006 p. 2 y 3)")
+    void identidadesCruzadasDeLaCarga() throws IOException {
+        Escenario escenario = escenario();
+        conciliar(escenario);
+        List<Long> insumos = jdbc.queryForList(
+                "SELECT id FROM archivos_ingestados WHERE archivo_padre_id = ? ORDER BY id",
+                Long.class,
+                escenario.zip());
+        List<String> cruzadas = jdbc.queryForList(
+                "SELECT m.identidad_hash FROM matches m JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
+                        + " WHERE t.corte_id = ? AND m.estado = 'CONFIRMADO'",
+                String.class,
+                escenario.corteId());
+        List<String> lasDelPrimerInsumo = jdbc.queryForList(
+                "SELECT m.identidad_hash FROM matches m JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
+                        + " WHERE t.archivo_id = ? AND m.estado = 'CONFIRMADO'",
+                String.class,
+                insumos.getFirst());
+        assertThat(cruzadas).hasSize(14);
+
+        assertThat(cruces.identidadesCruzadasFueraDe(escenario.reporte(), insumos))
+                .as("los cruces de los propios archivos no cuentan: repetir la corrida da lo mismo")
+                .isEmpty();
+        assertThat(cruces.identidadesCruzadasFueraDe(escenario.reporte(), insumos.subList(1, insumos.size())))
+                .as("para los demás archivos, las del primero ya están cruzadas")
+                .containsExactlyInAnyOrderElementsOf(lasDelPrimerInsumo);
+        assertThat(cruces.identidadesCruzadas(escenario.reporte())).containsExactlyInAnyOrderElementsOf(cruzadas);
+
+        long siguiente = escenarios().cargarReporteConElRegistroDeCaja(escenario);
+        assertThat(cruces.identidadesCruzadas(siguiente))
+                .as("la identidad no cambia entre cargas: sigue cruzada en la siguiente")
+                .containsExactlyInAnyOrderElementsOf(cruzadas);
+
+        Escenario otro = escenario();
+        assertThat(cruces.identidadesCruzadas(otro.reporte()))
+                .as("la carga de otra entrega no trae esas cuentas por cobrar: sus cruces no se leen")
+                .doesNotContainAnyElementsOf(cruzadas);
     }
 
     @Test

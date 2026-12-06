@@ -83,16 +83,22 @@ public class MatchRepository {
     }
 
     /**
-     * Las identidades con un cruce vivo de un vale de otros archivos: ya no pueden cruzarse (DEC-006 p. 2 y 3). Las de
-     * los vales de estos archivos no cuentan, para que repetir un paso o una corrida que falló dé el mismo resultado.
+     * Las identidades de una carga del reporte que tienen un cruce vivo con un vale de otros archivos: ya no pueden
+     * cruzarse (DEC-006 p. 2 y 3). Las de los vales de estos archivos no cuentan, para que repetir un paso o una corrida
+     * que falló dé el mismo resultado.
+     *
+     * <p>Solo mira las identidades de la carga: lo que devuelve no crece con el histórico de cruces (AP-261).
      */
-    public Set<String> identidadesVivasFueraDe(List<Long> archivos) {
+    public Set<String> identidadesVivasFueraDe(long cargaId, List<Long> archivos) {
         return new HashSet<>(jdbc.sql("""
-                        SELECT m.identidad_hash FROM matches m
-                        WHERE m.estado IN ('PROPUESTO','CONFIRMADO')
+                        SELECT m.identidad_hash FROM partidas_abiertas_erp p
+                        JOIN matches m ON m.identidad_hash = p.identidad_hash
+                                      AND m.estado IN ('PROPUESTO','CONFIRMADO')
+                        WHERE p.archivo_id = :carga
                           AND NOT EXISTS (SELECT 1 FROM transacciones_canonicas t
                                           WHERE t.id = m.transaccion_id AND t.archivo_id IN (:archivos))
                         """)
+                .param("carga", cargaId)
                 .param("archivos", archivos.isEmpty() ? List.of(-1L) : archivos)
                 .query(String.class)
                 .list());
@@ -113,11 +119,15 @@ public class MatchRepository {
         return cruces;
     }
 
-    /** Todas las identidades con un cruce vivo: un reproceso no puede volver a usarlas. */
-    public Set<String> identidadesVivas() {
-        return new HashSet<>(jdbc.sql("SELECT identidad_hash FROM matches WHERE estado IN ('PROPUESTO','CONFIRMADO')")
-                .query(String.class)
-                .list());
+    /** Las identidades de una carga del reporte con un cruce vivo: un reproceso no puede volver a usarlas. */
+    public Set<String> identidadesVivas(long cargaId) {
+        return new HashSet<>(
+                jdbc.sql("""
+                        SELECT m.identidad_hash FROM partidas_abiertas_erp p
+                        JOIN matches m ON m.identidad_hash = p.identidad_hash
+                                      AND m.estado IN ('PROPUESTO','CONFIRMADO')
+                        WHERE p.archivo_id = :carga
+                        """).param("carga", cargaId).query(String.class).list());
     }
 
     /** La corrida de cada cruce, por cruce; los manuales no tienen. */

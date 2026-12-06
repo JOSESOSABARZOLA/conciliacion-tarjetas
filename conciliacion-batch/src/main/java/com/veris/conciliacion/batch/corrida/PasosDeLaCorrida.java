@@ -272,7 +272,7 @@ public class PasosDeLaCorrida {
         CorridaSellada corrida = consultas.sellada(corridaId);
         List<NivelDeCruce> niveles = corrida.pack().pack().nivelesDeCruce();
         List<String> llaves = corrida.pack().pack().llavesDeCruce();
-        Set<String> cruzadas = cruces.identidadesCruzadasFueraDe(corrida.insumos());
+        Set<String> cruzadas = cruces.identidadesCruzadasFueraDe(corrida.cargaReporteId(), corrida.insumos());
         List<PartidaCandidata> universo = ingesta.partidasDeLaCarga(corrida.cargaReporteId(), llaves).stream()
                 .filter(partida -> !cruzadas.contains(partida.identidadHash()))
                 .toList();

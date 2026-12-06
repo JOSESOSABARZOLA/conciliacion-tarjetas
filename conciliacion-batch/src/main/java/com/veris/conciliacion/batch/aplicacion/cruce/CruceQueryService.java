@@ -24,12 +24,12 @@ public class CruceQueryService {
     }
 
     /**
-     * Las identidades ya cruzadas con vales de otros archivos: no entran en el universo de la corrida de estos (DEC-006
-     * p. 2 y 3).
+     * Las identidades de una carga del reporte ya cruzadas con vales de otros archivos: no entran en el universo de la
+     * corrida de estos (DEC-006 p. 2 y 3).
      */
     @Transactional(readOnly = true)
-    public Set<String> identidadesCruzadasFueraDe(List<Long> archivos) {
-        return matches.identidadesVivasFueraDe(archivos);
+    public Set<String> identidadesCruzadasFueraDe(long cargaId, List<Long> archivos) {
+        return matches.identidadesVivasFueraDe(cargaId, archivos);
     }
 
     /** El cruce vivo de cada voucher, por voucher. */
@@ -38,10 +38,10 @@ public class CruceQueryService {
         return matches.matchesVivos(vouchers);
     }
 
-    /** Todas las identidades ya cruzadas: un reproceso solo cruza con las libres (RF-044). */
+    /** Las identidades de una carga del reporte ya cruzadas: un reproceso solo cruza con las libres (RF-044). */
     @Transactional(readOnly = true)
-    public Set<String> identidadesCruzadas() {
-        return matches.identidadesVivas();
+    public Set<String> identidadesCruzadas(long cargaId) {
+        return matches.identidadesVivas(cargaId);
     }
 
     /** La corrida que hizo cada cruce, por cruce. */
