@@ -642,7 +642,7 @@ public class IngestaService {
         archivo.anotarProcesado(reloj.ahora().atOffset(ZoneOffset.UTC));
         if (resumen.noUnicas() > 0) {
             LOG.warn(
-                    "El reporte de BC {} tiene {} partidas con la identidad repetida: no entran en el cruce (DEC-006)",
+                    "El reporte de BC {} tiene {} partidas con la identidad repetida: su vale quedará en colisión (DEC-006)",
                     archivoId,
                     resumen.noUnicas());
         }
