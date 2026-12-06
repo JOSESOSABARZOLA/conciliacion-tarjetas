@@ -145,7 +145,6 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
                             vale.total(),
                             PERFIL_DINERS,
                             CUENTA_DINERS,
-                            vale.marca(),
                             partidas.size()));
                 case DIF_VALOR_CENTAVOS ->
                     partidas.add(partida(
@@ -155,7 +154,6 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
                             vale.total().add(UN_CENTAVO),
                             PERFIL_DINERS,
                             CUENTA_DINERS,
-                            vale.marca(),
                             partidas.size()));
                 case OTRO_BANCO ->
                     partidas.add(partida(
@@ -165,7 +163,6 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
                             vale.total(),
                             PERFIL_OTRO_BANCO,
                             CUENTA_OTRO_BANCO,
-                            "PACIFICARD",
                             partidas.size()));
                 case COLISION -> {
                     partidas.add(igual(vale, partidas.size()));
@@ -180,8 +177,7 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
     }
 
     private static PartidaBcSintetica igual(ValeSintetico vale, int orden) {
-        return partida(
-                vale, vale.lote(), vale.voucher(), vale.total(), PERFIL_DINERS, CUENTA_DINERS, vale.marca(), orden);
+        return partida(vale, vale.lote(), vale.voucher(), vale.total(), PERFIL_DINERS, CUENTA_DINERS, orden);
     }
 
     private static PartidaBcSintetica partida(
@@ -191,7 +187,6 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
             BigDecimal importe,
             String perfil,
             String cuenta,
-            String marca,
             int orden) {
         return new PartidaBcSintetica(
                 lote,
@@ -201,9 +196,7 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
                 perfil,
                 importe,
                 vale.fechaVale(),
-                marca,
                 cuenta,
-                documento(orden),
                 vale.caso());
     }
 
@@ -217,18 +210,12 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
                 perfil,
                 numeros.importe(),
                 corte.minusDays(DIAS_DE_LA_SEMANA),
-                "DINERS",
                 CUENTA_DINERS,
-                documento(orden),
                 caso);
     }
 
     private static String asiento(int orden) {
         return "AS-SINT-%05d".formatted(orden + 1);
-    }
-
-    private static String documento(int orden) {
-        return "DOC-SINT-%06d".formatted(orden + 1);
     }
 
     /** Números al azar con la semilla dada, sin repetir llaves dentro del escenario. */

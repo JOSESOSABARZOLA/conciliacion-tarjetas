@@ -661,10 +661,15 @@ class IngestaServiceTest {
                             id,
                             id))
                     .isTrue();
-            assertThat(jdbc.queryForList(
-                            "SELECT DISTINCT marca FROM partidas_abiertas_erp WHERE archivo_id = ?", String.class, id))
-                    .as("también la del otro banco: el cruce es contra todos (RB-17)")
-                    .contains("PACIFICARD", "DINERS", "VISA");
+            assertThat(jdbc.queryForObject(
+                            "SELECT count(DISTINCT cuenta_ruc_liquidador) FROM partidas_abiertas_erp WHERE archivo_id = ?",
+                            Integer.class,
+                            id))
+                    .as("también las del otro banco: el cruce es contra todos (RB-17)")
+                    .isEqualTo(2);
+            assertThat(partidas(id, "marca IS NULL"))
+                    .as("la marca registrada en caja no se lee: no es llave (DIN-19; AP-260)")
+                    .isEqualTo(PARTIDAS_CARGADAS);
             assertThat(auditorias("REPORTE_ERP_CARGADO", id)).isOne();
         }
 
@@ -729,8 +734,8 @@ class IngestaServiceTest {
                         .getCell(ArchivosSinteticos.columna(hoja, "Perfil de asiento contable"))
                         .setBlank();
                 hoja.getRow(3)
-                        .getCell(ArchivosSinteticos.columna(hoja, "Marca Tarjeta"))
-                        .setCellValue("MARCA-INVENTADA");
+                        .getCell(ArchivosSinteticos.columna(hoja, "Fecha de vencimiento"))
+                        .setCellValue("FECHA-INVENTADA");
             }));
 
             assertThat(ingesta.cargarReporteErp(id)).isEqualTo(EstadoArchivo.PROCESADO);
@@ -744,7 +749,7 @@ class IngestaServiceTest {
                     .satisfiesExactly(
                             linea -> assertThat(linea).startsWith("2: ").contains("lote es obligatorio"),
                             linea -> assertThat(linea).startsWith("3: ").contains("perfil es obligatorio"),
-                            linea -> assertThat(linea).startsWith("4: ").contains("marca"));
+                            linea -> assertThat(linea).startsWith("4: ").contains("fecha_registro"));
         }
 
         @Test

@@ -1,17 +1,20 @@
 # Reporte de cuentas por cobrar abiertas de tarjetas, generado por Business Central: la contraparte del cruce de todos
 # los liquidadores. PROVISIONAL: canal, formato y codificación por confirmar (P-OCT-04; P-OCT-02). Hereda el layout
-# del export actual de AX (DOC-013 §3.1.4, ajuste de octubre). Los nombres de columna son los del export de AX vistos
-# en capturas (ANÁLISIS: DOC-013 §3.4.1, doc 22 §2.2.5); los que no constan quedan POR_CONFIRMAR.
-# Campos obligatorios según el acta (VERIS: acta §2 y §4; RF-014). Identidad de cada partida: DEC-006 §3 (Q-68).
+# del export actual de AX (DOC-013 §3.1.4, ajuste de octubre). Campos obligatorios según el acta (VERIS: acta §2 y §4;
+# RF-014). Identidad de cada partida: DEC-006 §3 (Q-68).
 #
-# Valores provisionales (AP-188, decisión 2): solo en borrador y para leer el reporte sintético. Junto a cada
-# POR_CONFIRMAR, origen_provisional da el nombre con que se lee la columna. formato_provisional da el formato. V6 avisa
-# de cada uno y no deja pasar el pack a producción con ellos.
+# Valores provisionales (AP-188, decisión 2): solo en borrador. Junto a cada POR_CONFIRMAR, origen_provisional da el
+# nombre con que se lee la columna. formato_provisional da el formato. V6 avisa de cada uno y no deja pasar el pack a
+# producción con ellos.
 #
-# Cabeceras reales (AP-218): los nombres de columna son los del reporte de AX de Diners, analizado solo en su
-# estructura (AP-201; evidencias/2026-11-30_estructura-cxc-ax.md). Lo que estaba POR_CONFIRMAR sigue así, con la
-# cabecera real como provisional: el origen en producción es Business Central y no consta que conserve las columnas
-# (Q-101). La última fila del reporte real es de totales, con fórmulas: el lector la rechaza (SEC-052), por confirmar.
+# Columnas reales (AP-260, paso B-01): las 25 del reporte de AX que entregó VERIS el 03-dic-2026, leído solo en su
+# estructura (evidencias/2026-12-04_paso-a-estructura-dc.md §2). Con cabecera, el lector exige exactamente estas
+# columnas (CA-015-03): las que el cruce no usa se declaran con destino ignorar. El reporte real no trae `Documento` ni
+# fila de totales. Lo que estaba POR_CONFIRMAR sigue así, con la cabecera real como provisional: el origen en
+# producción es Business Central y no consta que conserve las columnas (Q-101).
+#
+# Datos personales (PM-08, evidencias/2026-12-05_proceso-manual-diners.md): los textos de la transacción traen nombres
+# y cédulas en las devoluciones, y «Aprobado por», usuarios. Se ignoran y no se guardan en el registro original.
 layout:
   id: erp-cxc-abiertas
   descripcion: "Cuentas por cobrar abiertas de tarjetas, desde Business Central, con el layout heredado de AX"
@@ -30,23 +33,32 @@ campos:
   - { origen: "Num. Voucher",        destino: voucher,               tipo: string,  obligatorio: true }
   - { origen: asiento,               destino: asiento,               tipo: string,  obligatorio: true }
   - { origen: "Perfil de asiento contable", destino: perfil,                tipo: string,  obligatorio: true }
-  - { origen: POR_CONFIRMAR,         destino: moneda,                tipo: string,  obligatorio: true,
-      origen_provisional: "Moneda" }                               # columna S: un solo valor en el reporte de AX
-  # Importe: el export trae importe e importe a liquidar; cuál se usa está por decidir (P-OCT-13)
-  - { origen: POR_CONFIRMAR,         destino: valor_total,           tipo: decimal, obligatorio: true,
-      origen_provisional: "Importe para liquidar" }                # o «Moneda del importe»: cuál es el saldo, Q-101
+  - { origen: "Moneda del importe",  destino: ignorar,               tipo: string }   # importe original de la partida
   - { origen: "Fecha de vencimiento", destino: fecha_registro,        tipo: fecha,   obligatorio: true, formato_origen: "AAAA-MM-DD" }
   - { origen: "Departamento",        destino: departamento,          tipo: string,  obligatorio: true }
-  - { origen: POR_CONFIRMAR,         destino: texto_transaccion,     tipo: string,  obligatorio: true,
-      origen_provisional: "Texto de la transacción2" }             # igual a «Texto de la transacción» (AP-201)
-  - { origen: POR_CONFIRMAR,         destino: autorizacion,          tipo: string,  obligatorio: true,
-      origen_provisional: "Num. Autorización" }                    # columna V; se repite en AA
-  - { origen: POR_CONFIRMAR,         destino: marca,                 tipo: enum,    obligatorio: true,
-      origen_provisional: "Marca Tarjeta" }
-  - { origen: "Cuenta",              destino: cuenta_liquidador_ruc, tipo: string,  obligatorio: true }
+  - { origen: "Texto de la transacción",  destino: ignorar,          tipo: string,  dato_personal: true }
+  # El saldo a liquidar: es el `Valor` de cada línea del archivo para el ERP y el total del vale de DC (AP-257, AP-260)
+  - { origen: "Importe para liquidar", destino: valor_total,         tipo: decimal, obligatorio: true }
+  - { origen: "Texto de la transacción2", destino: ignorar,          tipo: string,  dato_personal: true }
   - { origen: POR_CONFIRMAR,         destino: forma_pago,            tipo: string,  origen_provisional: "Forma de pago" }
-  - { origen: POR_CONFIRMAR,         destino: caja_origen,           tipo: string,  origen_provisional: "Aprobado por" }  # que sea la caja de origen está por confirmar
-  - { origen: POR_CONFIRMAR,         destino: documento,             tipo: string,  origen_provisional: "Documento" }  # posible dato personal (Q-75)
+  - { origen: "Cuenta",              destino: cuenta_liquidador_ruc, tipo: string,  obligatorio: true }
+  - { origen: "Aprobado por",        destino: ignorar,               tipo: string,  dato_personal: true }
+  - { origen: "Fecha",               destino: ignorar,               tipo: string }
+  - { origen: "Marcar",              destino: ignorar,               tipo: string }
+  - { origen: "Nro. factura",        destino: ignorar,               tipo: string }
+  - { origen: "Cuentas de la empresa", destino: ignorar,             tipo: string }
+  - { origen: "Fecha límite",        destino: ignorar,               tipo: string }
+  - { origen: "Documento modificado", destino: ignorar,              tipo: string }
+  - { origen: "Utilizar el descuento por pronto pago", destino: ignorar, tipo: string }
+  - { origen: POR_CONFIRMAR,         destino: moneda,                tipo: string,  obligatorio: true,
+      origen_provisional: "Moneda" }                               # un solo valor en el reporte de AX
+  - { origen: "Tipo de cambio cruzado", destino: ignorar,            tipo: string }
+  - { origen: POR_CONFIRMAR,         destino: autorizacion,          tipo: string,  obligatorio: true,
+      origen_provisional: "Num. Autorización" }                    # se repite en «Num. Autorización3»
+  # La marca registrada en caja no es un código del catálogo (DINERS CLUB, ELECTRON…) y no es llave: la marca nunca
+  # valida, se reclasifica (DIN-19). Queda en el registro original
+  - { origen: "Marca Tarjeta",       destino: ignorar,               tipo: string }
+  - { origen: "Num. Autorización3",  destino: ignorar,               tipo: string }
 filtros_exclusion:
   # El perfil "clientes generales" no es una marca de tarjeta (RB-12, confirmada). La lista es el parámetro
   # perfiles_excluidos: su valor por omisión está en common.yaml hasta que sea editable (D-9; HU-054; AP-190)

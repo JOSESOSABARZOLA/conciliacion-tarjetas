@@ -15,7 +15,5 @@ record PartidaBcSintetica(
         String perfil,
         BigDecimal importe,
         LocalDate fechaVencimiento,
-        String marca,
         String cuenta,
-        String documento,
         CasoSintetico caso) {}

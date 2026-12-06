@@ -7,6 +7,7 @@ import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.expresiones.EvaluadorPropio;
 import com.veris.conciliacion.core.expresiones.Valor;
 import com.veris.conciliacion.core.pack.LayoutDelPack;
+import com.veris.conciliacion.core.pack.LayoutDelPack.CampoDelLayout;
 import com.veris.conciliacion.core.pack.LayoutDelPack.CuadrePorBloque;
 import com.veris.conciliacion.core.pack.RolLayout;
 import com.veris.conciliacion.core.parsing.ResultadoNormalizacion.LiquidacionNormalizada;
@@ -390,6 +391,9 @@ class NormalizerTest {
 
         private static final String PERFIL_DE_TARJETA = "TARJETAS SINTETICO";
 
+        /** Las columnas que el layout ignora comparten el destino {@code ignorar}: un valor por ese destino las llena. */
+        private static final String IGNORADAS = "ignorar";
+
         private final LayoutDelPack reporte = ExcelDePrueba.layoutDelReporte();
 
         @Test
@@ -405,9 +409,24 @@ class NormalizerTest {
             assertThat(partida.valoresOriginales()).containsEntry("lote", "000777");
             assertThat(partida.importe("valor_total")).contains(Money.de("125.50"));
             assertThat(partida.fecha("fecha_registro")).contains(LocalDate.of(2026, 11, 24));
-            assertThat(partida.texto("marca")).contains("DINERS");
-            assertThat(partida.texto("caja_origen")).contains("CAJA-SINT-01");
             assertThat(partida.raw()).containsKeys("Importe para liquidar", "Num. Lote");
+        }
+
+        @Test
+        @DisplayName(
+                "CP-011-01-3 Los textos de la transacción y «Aprobado por» no se guardan en el registro original (PM-08)")
+        void sinDatosPersonalesEnElOriginal() {
+            ResultadoNormalizacion resultado =
+                    leer(List.of(partida(Map.of(IGNORADAS, "TEXTO SINTETICO"))), parametrosDelPack());
+
+            VoucherNormalizado partida = resultado.vouchers().getFirst();
+            assertThat(partida.raw())
+                    .as("las columnas ignoradas sin datos personales siguen en el original, como la marca de caja")
+                    .containsEntry("Marca Tarjeta", "TEXTO SINTETICO")
+                    .doesNotContainKeys("Texto de la transacción", "Texto de la transacción2", "Aprobado por");
+            assertThat(partida.texto("marca"))
+                    .as("la marca de caja no es llave (DIN-19)")
+                    .isEmpty();
         }
 
         @Test
@@ -445,18 +464,32 @@ class NormalizerTest {
         }
 
         @Test
-        @DisplayName("CP-011-02-1 Una marca que no es canónica o un importe con 3 decimales dejan la partida observada")
-        void valoresNoAdmitidos() {
-            ResultadoNormalizacion resultado = leer(
-                    List.of(partida(Map.of("marca", "MARCA-INVENTADA")), partida(Map.of("valor_total", "125.505"))),
-                    parametrosDelPack());
+        @DisplayName("CP-011-02-1 Un importe con 3 decimales deja la partida observada")
+        void importeNoAdmitido() {
+            ResultadoNormalizacion resultado =
+                    leer(List.of(partida(Map.of("valor_total", "125.505"))), parametrosDelPack());
 
             assertThat(resultado.vouchers()).isEmpty();
             assertThat(resultado.observadas())
-                    .extracting(ResultadoNormalizacion.Anotacion::motivo)
-                    .satisfiesExactly(
-                            motivo -> assertThat(motivo).contains("marca").contains("no es un valor admitido"),
-                            motivo -> assertThat(motivo).contains("valor_total"));
+                    .singleElement()
+                    .satisfies(anotacion -> assertThat(anotacion.motivo()).contains("valor_total"));
+        }
+
+        @Test
+        @DisplayName("CP-011-02-2 Un valor que no es canónico en un campo enum deja la partida observada")
+        void enumNoAdmitido() {
+            LayoutDelPack conMarca = conMarcaDeCaja();
+            List<List<Object>> filas = List.of(
+                    ExcelDePrueba.cabecera(conMarca),
+                    ExcelDePrueba.fila(conMarca, valores(Map.of("marca", "DINERS CLUB"))));
+
+            ResultadoNormalizacion resultado = normalizarReporte(conMarca, filas, parametrosDelPack());
+
+            assertThat(resultado.vouchers()).isEmpty();
+            assertThat(resultado.observadas())
+                    .singleElement()
+                    .satisfies(anotacion ->
+                            assertThat(anotacion.motivo()).contains("marca").contains("no es un valor admitido"));
         }
 
         @Test
@@ -478,7 +511,7 @@ class NormalizerTest {
             cabecera.set(cabecera.indexOf("Importe para liquidar"), "importe");
             List<List<Object>> filas = List.of(cabecera, partida(Map.of()));
 
-            assertThatThrownBy(() -> normalizarReporte(filas, parametrosDelPack()))
+            assertThatThrownBy(() -> normalizarReporte(reporte, filas, parametrosDelPack()))
                     .isInstanceOf(LecturaNoValida.class)
                     .hasMessageContaining("Importe para liquidar");
         }
@@ -487,14 +520,15 @@ class NormalizerTest {
             List<List<Object>> filas = new ArrayList<>();
             filas.add(ExcelDePrueba.cabecera(reporte));
             filas.addAll(partidas);
-            return normalizarReporte(filas, parametros);
+            return normalizarReporte(reporte, filas, parametros);
         }
 
-        private ResultadoNormalizacion normalizarReporte(List<List<Object>> filas, Map<String, Valor> parametros) {
+        private ResultadoNormalizacion normalizarReporte(
+                LayoutDelPack layout, List<List<Object>> filas, Map<String, Valor> parametros) {
             HojaLeida hoja = LectorXls.leer(
-                    new ByteArrayInputStream(ExcelDePrueba.libro(filas)), reporte.archivo(), FILAS_MAXIMAS);
+                    new ByteArrayInputStream(ExcelDePrueba.libro(filas)), layout.archivo(), FILAS_MAXIMAS);
             return normalizer.normalizar(new Normalizer.Entrada(
-                    reporte,
+                    layout,
                     ExcelDePrueba.campos(),
                     List.of("lote", "voucher", "autorizacion"),
                     parametros,
@@ -506,8 +540,36 @@ class NormalizerTest {
             return ExcelDePrueba.packs().comun().orElseThrow().parametros();
         }
 
+        /**
+         * El reporte con «Marca Tarjeta» leída como marca: el reporte real la ignora, pero el lector sigue validando los
+         * campos enum con su campo canónico.
+         */
+        private LayoutDelPack conMarcaDeCaja() {
+            List<CampoDelLayout> campos = reporte.campos().stream()
+                    .map(campo -> "Marca Tarjeta".equals(campo.origen())
+                            ? new CampoDelLayout(campo.origen(), "marca", "enum")
+                            : campo)
+                    .toList();
+            return new LayoutDelPack(
+                    reporte.ruta(),
+                    reporte.id(),
+                    reporte.rol(),
+                    reporte.patronNombre(),
+                    reporte.deshabilitados(),
+                    campos,
+                    reporte.archivo(),
+                    reporte.filtros(),
+                    reporte.derivados(),
+                    reporte.cuadre());
+        }
+
         /** Una partida inventada, con estos cambios por campo canónico. */
         private List<Object> partida(Map<String, Object> cambios) {
+            return ExcelDePrueba.fila(reporte, valores(cambios));
+        }
+
+        /** Los valores de una partida inventada por campo canónico, con estos cambios. */
+        private static Map<String, Object> valores(Map<String, Object> cambios) {
             Map<String, Object> valores = new HashMap<>(Map.ofEntries(
                     Map.entry("lote", "000777"),
                     Map.entry("voucher", "4521"),
@@ -517,15 +579,11 @@ class NormalizerTest {
                     Map.entry("valor_total", new BigDecimal("125.50")),
                     Map.entry("fecha_registro", "2026-11-24"),
                     Map.entry("departamento", "DEP-SINT-01"),
-                    Map.entry("texto_transaccion", "Vale sintético"),
                     Map.entry("autorizacion", "099881"),
-                    Map.entry("marca", "DINERS"),
                     Map.entry("cuenta_liquidador_ruc", "RUC-SINT-01"),
-                    Map.entry("forma_pago", "TARJETA"),
-                    Map.entry("caja_origen", "CAJA-SINT-01"),
-                    Map.entry("documento", "0000000000001")));
+                    Map.entry("forma_pago", "TARJETA")));
             valores.putAll(cambios);
-            return ExcelDePrueba.fila(reporte, valores);
+            return valores;
         }
     }
 

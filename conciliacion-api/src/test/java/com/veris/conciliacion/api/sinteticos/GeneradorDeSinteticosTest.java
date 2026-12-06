@@ -159,7 +159,7 @@ class GeneradorDeSinteticosTest {
 
     @Test
     @DisplayName(
-            "TSK-040 El reporte de BC usa las columnas del layout común, con las cabeceras del reporte de AX (AP-218)")
+            "TSK-040 El reporte de BC usa las columnas del layout común, con las 25 cabeceras del reporte de AX (AP-260)")
     void reporteDeBc() throws IOException {
         try (InputStream contenido = Files.newInputStream(resultado.reporteBc());
                 XSSFWorkbook libro = new XSSFWorkbook(contenido)) {
@@ -171,17 +171,27 @@ class GeneradorDeSinteticosTest {
                             "Num. Voucher",
                             "asiento",
                             "Perfil de asiento contable",
-                            "Moneda",
-                            "Importe para liquidar",
+                            "Moneda del importe",
                             "Fecha de vencimiento",
                             "Departamento",
+                            "Texto de la transacción",
+                            "Importe para liquidar",
                             "Texto de la transacción2",
+                            "Forma de pago",
+                            "Cuenta",
+                            "Aprobado por",
+                            "Fecha",
+                            "Marcar",
+                            "Nro. factura",
+                            "Cuentas de la empresa",
+                            "Fecha límite",
+                            "Documento modificado",
+                            "Utilizar el descuento por pronto pago",
+                            "Moneda",
+                            "Tipo de cambio cruzado",
                             "Num. Autorización",
                             "Marca Tarjeta",
-                            "Cuenta",
-                            "Forma de pago",
-                            "Aprobado por",
-                            "Documento");
+                            "Num. Autorización3");
             EscenarioDiners escenario = EscenarioDiners.crear(CORTE, SEMILLA);
             assertThat(hoja.getLastRowNum()).isEqualTo(escenario.partidas().size());
             assertThat(filas(hoja).stream().skip(1).map(fila -> fila.getCell(3).getStringCellValue()))

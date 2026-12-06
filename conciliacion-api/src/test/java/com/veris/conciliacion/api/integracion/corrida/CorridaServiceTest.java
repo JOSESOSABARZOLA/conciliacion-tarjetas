@@ -235,7 +235,7 @@ class CorridaServiceTest {
                 .isZero();
         assertThat(contar(
                         "SELECT count(*) FROM matches m JOIN partidas_abiertas_erp p ON p.id = m.partida_erp_id"
-                                + " WHERE m.corrida_id = ? AND p.marca = 'PACIFICARD'",
+                                + " WHERE m.corrida_id = ? AND p.cuenta_ruc_liquidador = 'CXC-SINTETICA-PACIFICARD'",
                         corrida))
                 .as("la partida registrada bajo otro banco se encuentra y se concilia (RB-17; AP-191, decisión 3)")
                 .isOne();

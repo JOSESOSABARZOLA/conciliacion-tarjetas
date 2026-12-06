@@ -117,16 +117,25 @@ class LayoutDelPackTest {
                                     false,
                                     List.of()));
                     assertThat(layout.campos())
+                            .as("las 25 columnas del reporte real de AX (AP-260)")
+                            .hasSize(25);
+                    assertThat(layout.campos())
                             .filteredOn(campo -> !campo.origenConocido())
                             .extracting(LayoutDelPack.CampoDelLayout::destino)
-                            .contains("valor_total", "autorizacion");
+                            .contains("autorizacion", "moneda")
+                            .doesNotContain("valor_total");
                     assertThat(layout.campos())
                             .filteredOn(campo -> "valor_total".equals(campo.destino()))
                             .singleElement()
-                            .as(
-                                    "se lee con la cabecera del reporte de AX mientras el origen siga por confirmar (AP-218)")
+                            .as("el saldo a liquidar, confirmado con la salida para el ERP y con DC (AP-257, AP-260)")
                             .extracting(LayoutDelPack.CampoDelLayout::columna)
                             .isEqualTo(Optional.of("Importe para liquidar"));
+                    assertThat(layout.campos())
+                            .filteredOn(LayoutDelPack.CampoDelLayout::datoPersonal)
+                            .extracting(LayoutDelPack.CampoDelLayout::origen)
+                            .as("no se guardan en el registro original (PM-08)")
+                            .containsExactlyInAnyOrder(
+                                    "Texto de la transacción", "Texto de la transacción2", "Aprobado por");
                     assertThat(layout.archivo().formatoDeLectura()).contains("xlsx");
                     assertThat(layout.archivo().hojaIndice())
                             .as("«Hoja1», provisional (Q-101)")
