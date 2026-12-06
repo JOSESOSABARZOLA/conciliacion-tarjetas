@@ -11,11 +11,16 @@ import org.junit.jupiter.api.Test;
 class LayoutDelPackTest {
 
     private static LayoutDelPack conPatron(String patron) {
+        return conPatron(patron, List.of());
+    }
+
+    private static LayoutDelPack conPatron(String patron, List<LayoutDelPack.ArchivoDeshabilitado> deshabilitados) {
         return new LayoutDelPack(
                 "layouts/prueba.yaml",
                 "prueba",
                 RolLayout.LIQUIDACION_ADQUIRENTE,
                 Optional.ofNullable(patron),
+                deshabilitados,
                 List.of(),
                 new LayoutDelPack.ArchivoDelLayout("xls", Optional.empty(), Optional.empty(), 2, true, List.of()),
                 List.of(),
@@ -32,6 +37,22 @@ class LayoutDelPackTest {
         assertThat(layout.admiteNombre("liquidados_b.xls")).isTrue();
         assertThat(layout.admiteNombre("LIQUIDADOS_A.TXT")).isFalse();
         assertThat(layout.admiteNombre("OTRO_LIQUIDADOS_A.XLS")).isFalse();
+    }
+
+    @Test
+    @DisplayName(
+            "CP-015-02-9 Un archivo deshabilitado en el layout da su motivo, sin distinguir mayúsculas; los demás no")
+    void archivoDeshabilitado() {
+        LayoutDelPack layout = conPatron(
+                "LIQUIDADOS_*.XLS",
+                List.of(new LayoutDelPack.ArchivoDeshabilitado("LIQUIDADOS_B.XLS", "Ya viene en otro archivo")));
+
+        assertThat(layout.motivoDeshabilitado("LIQUIDADOS_B.XLS")).contains("Ya viene en otro archivo");
+        assertThat(layout.motivoDeshabilitado("liquidados_b.xls")).contains("Ya viene en otro archivo");
+        assertThat(layout.motivoDeshabilitado("LIQUIDADOS_A.XLS")).isEmpty();
+        assertThat(layout.motivoDeshabilitado("LIQUIDADOS_B.TXT")).isEmpty();
+        assertThat(conPatron("LIQUIDADOS_*.XLS").motivoDeshabilitado("LIQUIDADOS_B.XLS"))
+                .isEmpty();
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.veris.conciliacion.core.exporterp.FormatoCsv;
 import com.veris.conciliacion.core.exporterp.PlantillaContable;
 import com.veris.conciliacion.core.expresiones.Valor;
 import com.veris.conciliacion.core.pack.LayoutDelPack.ArchivoDelLayout;
+import com.veris.conciliacion.core.pack.LayoutDelPack.ArchivoDeshabilitado;
 import com.veris.conciliacion.core.pack.LayoutDelPack.CampoDelLayout;
 import com.veris.conciliacion.core.pack.LayoutDelPack.CuadrePorBloque;
 import com.veris.conciliacion.core.pack.LayoutDelPack.Derivado;
@@ -208,6 +209,7 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
                 Recorrido.texto(layout.path("id")),
                 rol,
                 texto(arbol.path("fuente").path("patron_nombre")),
+                deshabilitados(arbol.path("fuente").path("archivos_deshabilitados")),
                 campos(arbol.path("campos")),
                 archivo(arbol.path("archivo")),
                 filtros(arbol.path("filtros_exclusion")),
@@ -237,6 +239,15 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
                     campo.path("obligatorio").asBoolean(false),
                     campo.path("dato_personal").asBoolean(false),
                     transformaciones));
+        }
+        return lista;
+    }
+
+    private static List<ArchivoDeshabilitado> deshabilitados(JsonNode reglas) {
+        List<ArchivoDeshabilitado> lista = new ArrayList<>();
+        for (JsonNode regla : reglas) {
+            lista.add(new ArchivoDeshabilitado(
+                    Recorrido.texto(regla.path("patron_nombre")), Recorrido.texto(regla.path("motivo"))));
         }
         return lista;
     }

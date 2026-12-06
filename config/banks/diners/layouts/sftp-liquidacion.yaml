@@ -1,10 +1,12 @@
-# Liquidación de Diners que llega por el SFTP: un Excel por grupo de marcas, LIQUIDADOS_DI (Diners y Discover),
-# LIQUIDADOS_ID (Visa) y LIQUIDADOS_IDMC (Mastercard). El líder técnico confirmó el 29-nov-2026 que esos Excel son los
-# que llegan por el SFTP, y AP-186 decidió leer el Excel; el TXT no se ha visto (DIN-03, provisional).
+# Liquidación de Diners que llega por el SFTP: cuatro Excel por semana, LIQUIDADOS_DC (Diners), LIQUIDADOS_DI
+# (Discover), LIQUIDADOS_ID (Visa) y LIQUIDADOS_IDMC (Mastercard), con una copia en TXT de cada uno (líder técnico,
+# 04-dic-2026). DC y DI traen los mismos vales de Diners y Discover: DC ya contiene los de DI, así que DI no se procesa
+# para no duplicarlos (AP-253; evidencias/2026-12-04_comparacion-di-dc.md). AP-186 decidió leer el Excel.
 # Columnas: el análisis de los archivos reales aprobado en AP-009 (DINERS_FILES_COLUMN_ANALYSIS.md §4), que no es el
 # layout oficial (Q-27, P-JUL-01). Canónico, tipo y obligatoriedad: el borrador DOC-056 §6.2 (ANÁLISIS).
-# La marca va por archivo en Visa y Mastercard (AP-188 a; DIN-08, confirmado por los datos de AP-009 §3.2). El de
-# Diners y Discover queda sin marca hasta el portal (HU-018). Estructura de las celdas: AP-187.
+# La marca va por archivo en Visa y Mastercard (AP-188 a; DIN-08, confirmado por los datos de AP-009 §3.2). DC trae
+# Diners y Discover juntos, así que queda sin marca: la marca por fila es una decisión pendiente. Estructura de las
+# celdas: AP-187.
 layout:
   id: sftp-liquidacion
   descripcion: "Liquidación de Diners por el SFTP: Excel de 32 columnas con registros de cabecera, detalle y total"
@@ -13,10 +15,12 @@ layout:
 fuente:
   canal: sftp
   detalle: "Carpeta semanal en el SFTP de Diners (DIN-01, DIN-03)"
-  # El líder técnico confirmó el 29-nov-2026 que llega un ZIP con los tres Excel y una copia en TXT de cada uno, que
-  # no se lee (AP-188). DIN-03 hablaba de una carpeta de 8 archivos: qué archivos se esperan sigue abierto (CA-001-04)
+  # Llega un ZIP con una carpeta que trae los cuatro Excel y una copia en TXT de cada uno, que no se lee (AP-188;
+  # líder técnico, 04-dic-2026; AP-254). Qué hacer si falta alguno sigue abierto (CA-001-04, Q-105)
   empaquetado: zip
   patron_nombre: "LIQUIDADOS_*.XLS"
+  archivos_deshabilitados:                 # AP-253
+    - { patron_nombre: "LIQUIDADOS_DI.XLS", motivo: "DC ya trae los vales de Discover: DI no se procesa para no duplicarlos" }
   retencion: "El SFTP retiene unos 7 archivos (DOC-013 §3.4.1)"
   frecuencia_llegada: "Semanal: corte el martes; llega el miércoles o, como máximo, el jueves (DIN-01)"
 archivo:

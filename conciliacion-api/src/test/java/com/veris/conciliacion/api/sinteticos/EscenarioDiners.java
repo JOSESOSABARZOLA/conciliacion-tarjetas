@@ -40,7 +40,7 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
 
     private static final List<Bloque> BLOQUES = List.of(
             new Bloque(
-                    GrupoDiners.DI,
+                    GrupoDiners.DC,
                     "DINERS",
                     List.of(
                             CasoSintetico.EXACTO,
@@ -50,7 +50,7 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
                             CasoSintetico.DIF_VALOR_CENTAVOS,
                             CasoSintetico.SIN_REGISTRO)),
             new Bloque(
-                    GrupoDiners.DI,
+                    GrupoDiners.DC,
                     "DISCOVER",
                     List.of(
                             CasoSintetico.EXACTO,

@@ -276,6 +276,66 @@ class IngestaServiceTest {
     }
 
     @Test
+    @DisplayName("CP-015-02-7 Un ZIP con sus archivos en una carpeta de la raíz, como llega del SFTP, se valida igual")
+    void zipConCarpetaEnLaRaiz() {
+        Map<String, byte[]> miembros = new LinkedHashMap<>();
+        miembros.put("ENTREGA_SEMANAL/", new byte[0]);
+        miembros.put("ENTREGA_SEMANAL/LIQUIDADOS_A.XLS", ArchivosSinteticos.liquidacion());
+        miembros.put("ENTREGA_SEMANAL/LIQUIDADOS_A.TXT", ArchivosSinteticos.azar(512));
+        long zip = recibido(liquidacion("entrega.zip", ArchivosSinteticos.zip(miembros)));
+
+        assertThat(ingesta.validar(zip)).isEqualTo(EstadoArchivo.VALIDADO);
+
+        assertThat(jdbc.queryForList(
+                        "SELECT nombre_original FROM archivos_ingestados WHERE archivo_padre_id = ?",
+                        String.class,
+                        zip))
+                .containsExactly("LIQUIDADOS_A.XLS");
+        assertThat(jdbc.queryForObject(
+                        "SELECT metadatos->>'carpeta' FROM archivos_ingestados WHERE id = ?", String.class, zip))
+                .isEqualTo("ENTREGA_SEMANAL");
+    }
+
+    @Test
+    @DisplayName("CP-015-02-10 En la entrega de Diners, DI se anota como deshabilitado con su motivo y solo se carga DC"
+            + " (AP-253)")
+    void zipConDiDeshabilitado() {
+        Map<String, byte[]> miembros = new LinkedHashMap<>();
+        miembros.put("LIQUIDADOS_DC.XLS", ArchivosSinteticos.liquidacion());
+        miembros.put("LIQUIDADOS_DC.TXT", ArchivosSinteticos.azar(512));
+        miembros.put("LIQUIDADOS_DI.XLS", ArchivosSinteticos.liquidacion());
+        miembros.put("LIQUIDADOS_DI.TXT", ArchivosSinteticos.azar(512));
+        long zip = recibido(liquidacion("entrega.zip", ArchivosSinteticos.zip(miembros)));
+
+        assertThat(ingesta.validar(zip)).isEqualTo(EstadoArchivo.VALIDADO);
+
+        assertThat(jdbc.queryForList(
+                        "SELECT nombre_original FROM archivos_ingestados WHERE archivo_padre_id = ?",
+                        String.class,
+                        zip))
+                .containsExactly("LIQUIDADOS_DC.XLS");
+        assertThat(jdbc.queryForObject(
+                        "SELECT m->>'estado' || ' | ' || (m->>'motivo') FROM archivos_ingestados a,"
+                                + " jsonb_array_elements(a.metadatos->'miembros') m"
+                                + " WHERE a.id = ? AND m->>'nombre' = 'LIQUIDADOS_DI.XLS'",
+                        String.class,
+                        zip))
+                .startsWith("DESHABILITADO | ")
+                .contains("DC ya trae los vales de Discover");
+    }
+
+    @Test
+    @DisplayName("CP-015-02-11 Un DI de Diners subido suelto se rechaza con el motivo del pack (AP-253)")
+    void diSueltoDeshabilitado() {
+        long id = recibido(liquidacion("LIQUIDADOS_DI.XLS", ArchivosSinteticos.liquidacion()));
+
+        assertThat(ingesta.validar(id)).isEqualTo(EstadoArchivo.RECHAZADO);
+        assertThat(fila(id).get("error_detalle").toString())
+                .contains("deshabilitado")
+                .contains("DC ya trae los vales de Discover");
+    }
+
+    @Test
     @DisplayName("CP-002-03-2 Un Excel del ZIP que ya se había recibido no se registra otra vez")
     void zipConUnExcelRepetido() {
         byte[] yaRecibido = ArchivosSinteticos.liquidacion();
@@ -476,10 +536,10 @@ class IngestaServiceTest {
                 },
                 zip);
         assertThat(estados)
-                .containsEntry("LIQUIDADOS_DI.XLS", "RECHAZADO")
+                .containsEntry("LIQUIDADOS_DC.XLS", "RECHAZADO")
                 .containsEntry("LIQUIDADOS_ID.XLS", "VALIDADO")
                 .containsEntry("LIQUIDADOS_IDMC.XLS", "RECHAZADO");
-        assertThat(motivos.get("LIQUIDADOS_DI.XLS")).contains("no cuadra").contains("valor_total");
+        assertThat(motivos.get("LIQUIDADOS_DC.XLS")).contains("no cuadra").contains("valor_total");
     }
 
     private long recibido(EntradaArchivo entrada) {

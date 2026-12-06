@@ -13,6 +13,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -38,6 +39,7 @@ class ExpansionZipTest {
         (byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0, (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1
     };
     private static final Predicate<String> XLS = nombre -> nombre.toUpperCase().endsWith(".XLS");
+    private static final ExpansionZip.Criterio CRITERIO = new ExpansionZip.Criterio(nombre -> false, XLS);
 
     private final AlmacenEnMemoria almacen = new AlmacenEnMemoria();
     private final Random azar = new Random(20261129L);
@@ -50,7 +52,7 @@ class ExpansionZipTest {
                 "LIQUIDADOS_A.TXT", azar(512),
                 "LEEME.PDF", azar(256)));
 
-        List<ExpansionZip.Miembro> miembros = expandir(zip, LIMITES);
+        List<ExpansionZip.Miembro> miembros = expandir(zip, LIMITES).miembros();
 
         assertThat(miembros)
                 .extracting(ExpansionZip.Miembro::nombre, ExpansionZip.Miembro::clase)
@@ -63,6 +65,24 @@ class ExpansionZipTest {
                 .filteredOn(m -> m.clase() == ExpansionZip.Clase.LIQUIDACION)
                 .singleElement()
                 .satisfies(m -> assertThat(m.tamanoBytes()).isEqualTo(2048));
+    }
+
+    @Test
+    @DisplayName("CP-015-02-10 Un Excel que el pack deshabilita se anota como deshabilitado y no se guarda (AP-253)")
+    void deshabilitado() {
+        ExpansionZip.Criterio criterio = new ExpansionZip.Criterio(nombre -> nombre.equals("LIQUIDADOS_B.XLS"), XLS);
+        byte[] zip = zip(new LinkedHashMap<>(Map.of("LIQUIDADOS_A.XLS", excel(1024), "LIQUIDADOS_B.XLS", excel(2048))));
+
+        List<ExpansionZip.Miembro> miembros = ExpansionZip.expandir(
+                        new ByteArrayInputStream(zip), zip.length, LIMITES, criterio, almacen)
+                .miembros();
+
+        assertThat(miembros)
+                .extracting(ExpansionZip.Miembro::nombre, ExpansionZip.Miembro::clase)
+                .containsExactlyInAnyOrder(
+                        tuple("LIQUIDADOS_A.XLS", ExpansionZip.Clase.LIQUIDACION),
+                        tuple("LIQUIDADOS_B.XLS", ExpansionZip.Clase.DESHABILITADO));
+        assertThat(almacen.guardados).hasSize(1);
     }
 
     @Test
@@ -138,7 +158,7 @@ class ExpansionZipTest {
     @Test
     @DisplayName("CP-SEC051-2 Un miembro con ruta, con '..' o con caracteres de control hace rechazar el ZIP")
     void nombresQueSonRutas() {
-        for (String nombre : List.of("../LIQUIDADOS_A.XLS", "sub/LIQUIDADOS_A.XLS", "..\\A.XLS", "A\u0000.XLS")) {
+        for (String nombre : List.of("../LIQUIDADOS_A.XLS", "/LIQUIDADOS_A.XLS", "..\\A.XLS", "A\u0000.XLS")) {
             assertThatThrownBy(() -> expandir(zip(Map.of(nombre, excel(64))), LIMITES))
                     .as(nombre)
                     .isInstanceOf(ExpansionZip.ZipNoValido.class)
@@ -147,11 +167,57 @@ class ExpansionZipTest {
     }
 
     @Test
-    @DisplayName("CP-SEC051-3 Un ZIP con carpetas se rechaza")
-    void carpetas() {
-        assertThatThrownBy(() -> expandir(zip(Map.of("carpeta/", new byte[0])), LIMITES))
+    @DisplayName("CP-015-02-7 Un ZIP con todos sus archivos en una sola carpeta de la raíz se acepta, sin la carpeta en"
+            + " el nombre y sin contar la carpeta como archivo")
+    void unaCarpetaEnLaRaiz() {
+        for (boolean conEntrada : List.of(true, false)) {
+            List<String> nombres = new ArrayList<>(List.of(
+                    "ENTREGA/LIQUIDADOS_A.XLS",
+                    "ENTREGA/LIQUIDADOS_A.TXT",
+                    "ENTREGA/LIQUIDADOS_B.XLS",
+                    "ENTREGA/LIQUIDADOS_B.TXT"));
+            if (conEntrada) {
+                nombres.addFirst("ENTREGA/");
+            }
+
+            ExpansionZip.Contenido contenido = expandir(zipDe(nombres), LIMITES);
+
+            assertThat(contenido.carpeta()).as("con entrada: %s", conEntrada).contains("ENTREGA");
+            assertThat(contenido.miembros())
+                    .extracting(ExpansionZip.Miembro::nombre, ExpansionZip.Miembro::clase)
+                    .containsExactly(
+                            tuple("LIQUIDADOS_A.XLS", ExpansionZip.Clase.LIQUIDACION),
+                            tuple("LIQUIDADOS_A.TXT", ExpansionZip.Clase.COPIA_EN_TEXTO),
+                            tuple("LIQUIDADOS_B.XLS", ExpansionZip.Clase.LIQUIDACION),
+                            tuple("LIQUIDADOS_B.TXT", ExpansionZip.Clase.COPIA_EN_TEXTO));
+        }
+    }
+
+    @Test
+    @DisplayName("CP-015-02-8 Un ZIP con los archivos sueltos no tiene carpeta")
+    void sinCarpeta() {
+        assertThat(expandir(zipDe(List.of("LIQUIDADOS_A.XLS")), LIMITES).carpeta())
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("CP-SEC051-3 Un ZIP con más de una carpeta, con subcarpetas o con archivos sueltos junto a la carpeta"
+            + " se rechaza")
+    void carpetasNoAdmitidas() {
+        Map<List<String>, String> casos = new LinkedHashMap<>();
+        casos.put(List.of("A/LIQUIDADOS_A.XLS", "B/LIQUIDADOS_B.XLS"), "más de una carpeta");
+        casos.put(List.of("A/", "B/LIQUIDADOS_B.XLS"), "más de una carpeta");
+        casos.put(List.of("A/B/LIQUIDADOS_A.XLS"), "subcarpetas");
+        casos.put(List.of("A/B/"), "subcarpetas");
+        casos.put(List.of("LIQUIDADOS_A.XLS", "A/LIQUIDADOS_B.XLS"), "sueltos y una carpeta");
+        casos.put(List.of("A/LIQUIDADOS_A.XLS", "LIQUIDADOS_B.XLS"), "sueltos y una carpeta");
+        casos.put(List.of("LIQUIDADOS_A.XLS", "A/"), "sueltos y una carpeta");
+        casos.put(List.of("../"), "no es válido");
+        casos.put(List.of("A\u0000/LIQUIDADOS_A.XLS"), "no es válido");
+        casos.forEach((nombres, motivo) -> assertThatThrownBy(() -> expandir(zipDe(nombres), LIMITES))
+                .as(nombres.toString())
                 .isInstanceOf(ExpansionZip.ZipNoValido.class)
-                .hasMessageContaining("carpetas");
+                .hasMessageContaining(motivo));
     }
 
     @Test
@@ -163,8 +229,17 @@ class ExpansionZipTest {
         assertThatThrownBy(() -> expandir(truncado, LIMITES)).isInstanceOf(ExpansionZip.ZipNoValido.class);
     }
 
-    private List<ExpansionZip.Miembro> expandir(byte[] zip, PropiedadesEntrada limites) {
-        return ExpansionZip.expandir(new ByteArrayInputStream(zip), zip.length, limites, XLS, almacen);
+    private ExpansionZip.Contenido expandir(byte[] zip, PropiedadesEntrada limites) {
+        return ExpansionZip.expandir(new ByteArrayInputStream(zip), zip.length, limites, CRITERIO, almacen);
+    }
+
+    /** Un ZIP con estas entradas, en este orden: las que terminan en {@code /} son carpetas. */
+    private byte[] zipDe(List<String> nombres) {
+        Map<String, byte[]> miembros = new LinkedHashMap<>();
+        for (String nombre : nombres) {
+            miembros.put(nombre, nombre.endsWith("/") ? new byte[0] : excel(64));
+        }
+        return zip(miembros);
     }
 
     private byte[] excel(int tamano) {

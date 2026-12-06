@@ -13,6 +13,7 @@ import java.io.SequenceInputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
@@ -20,11 +21,15 @@ import java.util.zip.ZipInputStream;
 
 /**
  * Lee un ZIP con los límites de DEC-014 y AP-188 (decisión 5). Guarda en el almacén los archivos de liquidación que
- * trae y anota los demás, como las copias en texto, sin guardarlos aparte: siguen dentro del ZIP original.
+ * trae y anota los demás, como las copias en texto o los que el pack deshabilita, sin guardarlos aparte: siguen dentro
+ * del ZIP original.
+ *
+ * <p>Los archivos pueden venir sueltos o todos dentro de una sola carpeta en la raíz, como llegan del SFTP de Diners
+ * (AP-254). La carpeta se quita del nombre y queda solo como dato: nunca se usa como ruta (SEC-051).
  *
  * <p>Se rechaza el ZIP entero si: tiene más archivos de los permitidos; lo descomprimido supera el máximo o la
- * relación de compresión; trae carpetas o un nombre con {@code ..}; un archivo supera el tamaño máximo; trae otro ZIP;
- * o está dañado o cifrado.
+ * relación de compresión; trae más de una carpeta, subcarpetas, archivos sueltos junto a la carpeta o un nombre con
+ * {@code ..}; un archivo supera el tamaño máximo; trae otro ZIP; o está dañado o cifrado.
  */
 final class ExpansionZip {
 
@@ -32,11 +37,19 @@ final class ExpansionZip {
     enum Clase {
         LIQUIDACION,
         COPIA_EN_TEXTO,
+        /** El pack dice que no se procesa (AP-253): se anota con su motivo y no se lee. */
+        DESHABILITADO,
         DESCONOCIDO
     }
 
-    /** Un archivo del ZIP; el guardado, si es de liquidación. */
+    /** Cómo se reconoce cada archivo del ZIP por su nombre: deshabilitado, de liquidación o ninguno de los dos. */
+    record Criterio(Predicate<String> deshabilitado, Predicate<String> esLiquidacion) {}
+
+    /** Un archivo del ZIP, con su nombre sin la carpeta; el guardado, si es de liquidación. */
     record Miembro(String nombre, Clase clase, ArchivoAlmacenado almacenado, long tamanoBytes) {}
+
+    /** Lo que trae el ZIP: la carpeta de la raíz, si viene en una, y sus archivos. */
+    record Contenido(Optional<String> carpeta, List<Miembro> miembros) {}
 
     /** El ZIP no se acepta, con su motivo. */
     static final class ZipNoValido extends RuntimeException {
@@ -54,32 +67,30 @@ final class ExpansionZip {
 
     private ExpansionZip() {}
 
-    static List<Miembro> expandir(
-            InputStream zip,
-            long tamanoZip,
-            PropiedadesEntrada limites,
-            Predicate<String> esLiquidacion,
-            AlmacenArchivos almacen) {
+    static Contenido expandir(
+            InputStream zip, long tamanoZip, PropiedadesEntrada limites, Criterio criterio, AlmacenArchivos almacen) {
         Contador contador = new Contador(limites, tamanoZip);
+        CarpetaRaiz carpeta = new CarpetaRaiz();
         List<Miembro> miembros = new ArrayList<>();
         try (ZipInputStream lector = new ZipInputStream(zip)) {
             ZipEntry miembro;
             while ((miembro = lector.getNextEntry()) != null) {
                 if (miembro.isDirectory()) {
-                    throw new ZipNoValido("El ZIP trae carpetas: solo se admiten archivos sueltos");
+                    carpeta.anotarEntrada(miembro.getName());
+                    continue;
                 }
                 if (miembros.size() == limites.zip().miembros()) {
                     throw new ZipNoValido("El ZIP trae más de " + limites.zip().miembros() + " archivos");
                 }
-                String nombre = nombreSeguro(miembro.getName());
-                miembros.add(leer(nombre, lector, contador, limites.tamano(), esLiquidacion, almacen));
+                String nombre = nombreSeguro(carpeta.quitar(miembro.getName()));
+                miembros.add(leer(nombre, lector, contador, limites.tamano(), criterio, almacen));
             }
         } catch (ZipException e) {
             throw new ZipNoValido(DANADO);
         } catch (IOException e) {
             throw new ZipNoValido("No se pudo leer el ZIP");
         }
-        return miembros;
+        return new Contenido(carpeta.nombre(), List.copyOf(miembros));
     }
 
     private static Miembro leer(
@@ -87,12 +98,12 @@ final class ExpansionZip {
             ZipInputStream lector,
             Contador contador,
             long tamanoMaximo,
-            Predicate<String> esLiquidacion,
+            Criterio criterio,
             AlmacenArchivos almacen)
             throws IOException {
         long antes = contador.total;
         InputStream contenido = sinZipDentro(new Contado(lector, contador));
-        if (esLiquidacion.test(nombre)) {
+        if (!criterio.deshabilitado().test(nombre) && criterio.esLiquidacion().test(nombre)) {
             try {
                 ArchivoAlmacenado almacenado = almacen.guardar(contenido, tamanoMaximo);
                 return new Miembro(nombre, Clase.LIQUIDACION, almacenado, almacenado.tamanoBytes());
@@ -101,9 +112,14 @@ final class ExpansionZip {
             }
         }
         contenido.transferTo(OutputStream.nullOutputStream());
-        Clase clase =
-                nombre.toLowerCase(Locale.ROOT).endsWith(EXTENSION_TEXTO) ? Clase.COPIA_EN_TEXTO : Clase.DESCONOCIDO;
-        return new Miembro(nombre, clase, null, contador.total - antes);
+        return new Miembro(nombre, claseSinGuardar(nombre, criterio), null, contador.total - antes);
+    }
+
+    private static Clase claseSinGuardar(String nombre, Criterio criterio) {
+        if (criterio.deshabilitado().test(nombre)) {
+            return Clase.DESHABILITADO;
+        }
+        return nombre.toLowerCase(Locale.ROOT).endsWith(EXTENSION_TEXTO) ? Clase.COPIA_EN_TEXTO : Clase.DESCONOCIDO;
     }
 
     /** Mira la firma del archivo antes de leerlo entero: un ZIP dentro de otro se rechaza. */
@@ -128,6 +144,68 @@ final class ExpansionZip {
             throw new ZipNoValido("Un nombre del ZIP no es válido: lleva carpetas, '..' o caracteres de control");
         }
         return nombre;
+    }
+
+    /**
+     * La única carpeta que puede traer el ZIP: en la raíz y sin más niveles. Los archivos van todos sueltos o todos
+     * dentro de ella. Como mucho admite una entrada de carpeta, así que las entradas de carpeta no necesitan otro
+     * límite.
+     */
+    private static final class CarpetaRaiz {
+
+        private static final String VARIAS = "El ZIP trae más de una carpeta: solo se admite una en la raíz";
+        private static final String MEZCLA =
+                "El ZIP trae archivos sueltos y una carpeta: deben venir todos sueltos o todos en una carpeta";
+
+        private String nombre;
+        private boolean entradaVista;
+        private boolean haySueltos;
+
+        /** Una entrada de carpeta, que termina en {@code /}: solo una, y en la raíz. */
+        void anotarEntrada(String ruta) {
+            if (entradaVista) {
+                throw new ZipNoValido(VARIAS);
+            }
+            entradaVista = true;
+            String carpeta = ruta.substring(0, ruta.length() - 1);
+            if (carpeta.contains("/")) {
+                throw new ZipNoValido("El ZIP trae subcarpetas: solo se admite una carpeta en la raíz");
+            }
+            fijar(carpeta);
+        }
+
+        /** El nombre del archivo sin la carpeta de la raíz. */
+        String quitar(String ruta) {
+            int barra = ruta.indexOf('/');
+            if (barra < 0) {
+                if (nombre != null) {
+                    throw new ZipNoValido(MEZCLA);
+                }
+                haySueltos = true;
+                return ruta;
+            }
+            String resto = ruta.substring(barra + 1);
+            if (resto.contains("/")) {
+                throw new ZipNoValido("El ZIP trae subcarpetas: solo se admite una carpeta en la raíz");
+            }
+            fijar(ruta.substring(0, barra));
+            return resto;
+        }
+
+        Optional<String> nombre() {
+            return Optional.ofNullable(nombre);
+        }
+
+        private void fijar(String carpeta) {
+            String segura = nombreSeguro(carpeta);
+            if (haySueltos) {
+                throw new ZipNoValido(MEZCLA);
+            }
+            if (nombre != null && !nombre.equals(segura)) {
+                throw new ZipNoValido(VARIAS);
+            }
+            nombre = segura;
+        }
     }
 
     /** Lleva la cuenta de lo descomprimido y corta en cuanto se pasa de un límite. */

@@ -57,7 +57,7 @@ class GeneradorDeSinteticosTest {
     void entregaConLosTresExcel() throws IOException {
         Map<String, byte[]> miembros = miembros(resultado.entrega());
 
-        assertThat(miembros.keySet()).containsExactly("LIQUIDADOS_DI.XLS", "LIQUIDADOS_ID.XLS", "LIQUIDADOS_IDMC.XLS");
+        assertThat(miembros.keySet()).containsExactly("LIQUIDADOS_DC.XLS", "LIQUIDADOS_ID.XLS", "LIQUIDADOS_IDMC.XLS");
         List<String> columnasDelLayout = layouts.liquidacionDiners().campos().stream()
                 .map(campo -> campo.origen())
                 .toList();
@@ -97,7 +97,7 @@ class GeneradorDeSinteticosTest {
     @DisplayName(
             "TSK-040 Cada bloque cuadra: el total suma el detalle, y cada vale es comisión más valor a pagar (DIN-14)")
     void bloquesCuadrados() throws IOException {
-        for (String archivo : List.of("LIQUIDADOS_DI.XLS", "LIQUIDADOS_ID.XLS", "LIQUIDADOS_IDMC.XLS")) {
+        for (String archivo : List.of("LIQUIDADOS_DC.XLS", "LIQUIDADOS_ID.XLS", "LIQUIDADOS_IDMC.XLS")) {
             for (Map<String, BigDecimal> diferencia : descuadres(hoja(archivo))) {
                 assertThat(diferencia.values()).as(archivo).allMatch(valor -> valor.signum() == 0);
             }
@@ -107,7 +107,7 @@ class GeneradorDeSinteticosTest {
     @Test
     @DisplayName("TSK-040 La variante descuadrada lleva un centavo de más en el total del primer bloque")
     void varianteDescuadrada() throws IOException {
-        Sheet hoja = hojaDe(resultado.variante(), "LIQUIDADOS_DI.XLS");
+        Sheet hoja = hojaDe(resultado.variante(), "LIQUIDADOS_DC.XLS");
 
         List<Map<String, BigDecimal>> descuadres = descuadres(hoja);
 
@@ -147,7 +147,7 @@ class GeneradorDeSinteticosTest {
     @Test
     @DisplayName("TSK-040 Sin datos personales: el posible nombre del titular va vacío en todas las filas")
     void sinDatosPersonales() throws IOException {
-        for (String archivo : List.of("LIQUIDADOS_DI.XLS", "LIQUIDADOS_ID.XLS", "LIQUIDADOS_IDMC.XLS")) {
+        for (String archivo : List.of("LIQUIDADOS_DC.XLS", "LIQUIDADOS_ID.XLS", "LIQUIDADOS_IDMC.XLS")) {
             Sheet hoja = hoja(archivo);
             assertThat(filas(hoja).stream()
                             .filter(fila -> fila.getCell(0).getCellType() == CellType.NUMERIC)

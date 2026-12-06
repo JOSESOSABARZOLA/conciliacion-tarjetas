@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
  * @param rol qué insumo describe
  * @param patronNombre patrón de nombre con comodines {@code *} y {@code ?}; vacío si el pack no lo da o está
  *     {@code POR_CONFIRMAR}
+ * @param deshabilitados los archivos de la entrega que no se procesan, con su motivo (AP-253)
  * @param campos las columnas del archivo, en el orden del layout
  * @param archivo cómo es el archivo: formato, hoja, filas y marca por archivo
  * @param filtros las exclusiones, en su orden
@@ -25,6 +26,7 @@ public record LayoutDelPack(
         String id,
         RolLayout rol,
         Optional<String> patronNombre,
+        List<ArchivoDeshabilitado> deshabilitados,
         List<CampoDelLayout> campos,
         ArchivoDelLayout archivo,
         List<FiltroDeExclusion> filtros,
@@ -126,6 +128,9 @@ public record LayoutDelPack(
     /** Una regla de marca por archivo. */
     public record MarcaPorArchivo(String patronNombre, String marca) {}
 
+    /** Un archivo de la entrega que no se procesa, por su nombre, y por qué. */
+    public record ArchivoDeshabilitado(String patronNombre, String motivo) {}
+
     /** Una exclusión: los registros que cumplen la condición no son vouchers. */
     public record FiltroDeExclusion(String id, String condicion, String motivo, boolean afectaTotales) {}
 
@@ -150,6 +155,7 @@ public record LayoutDelPack(
         Objects.requireNonNull(rol, "rol");
         Objects.requireNonNull(archivo, "archivo");
         patronNombre = patronNombre.filter(LayoutDelPack::confirmado);
+        deshabilitados = List.copyOf(deshabilitados);
         campos = List.copyOf(campos);
         filtros = List.copyOf(filtros);
         derivados = derivados.stream()
@@ -166,6 +172,16 @@ public record LayoutDelPack(
                 .map(LayoutDelPack::comoExpresionRegular)
                 .map(patron -> patron.matcher(nombre).matches())
                 .orElse(false);
+    }
+
+    /** Por qué no se procesa un archivo con este nombre, sin distinguir mayúsculas; vacío si se procesa. */
+    public Optional<String> motivoDeshabilitado(String nombre) {
+        return deshabilitados.stream()
+                .filter(regla -> comoExpresionRegular(regla.patronNombre())
+                        .matcher(nombre)
+                        .matches())
+                .map(ArchivoDeshabilitado::motivo)
+                .findFirst();
     }
 
     static boolean confirmado(String valor) {

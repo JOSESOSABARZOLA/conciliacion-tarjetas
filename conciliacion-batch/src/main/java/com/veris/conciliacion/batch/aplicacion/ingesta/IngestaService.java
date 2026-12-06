@@ -43,7 +43,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -224,26 +223,29 @@ public class IngestaService {
         if (TipoInsumo.valueOf(zip.getTipo()) != TipoInsumo.LIQUIDACION) {
             return rechazar(zip, "Solo una liquidación puede llegar en un ZIP");
         }
-        List<ExpansionZip.Miembro> miembros;
+        ExpansionZip.Contenido expandido;
         try (InputStream contenido = almacen.abrir(zip.getRutaAlmacen())) {
-            miembros = ExpansionZip.expandir(contenido, zip.getTamanoBytes(), limites, esLiquidacion(pack), almacen);
+            expandido = ExpansionZip.expandir(contenido, zip.getTamanoBytes(), limites, criterio(pack), almacen);
         } catch (ExpansionZip.ZipNoValido e) {
             return rechazar(zip, e.getMessage());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        ArrayNode detalle = JSON.createArrayNode();
+        ObjectNode metadatos = JSON.createObjectNode();
+        expandido.carpeta().ifPresent(carpeta -> metadatos.put("carpeta", nombreComoDato(carpeta)));
+        ArrayNode detalle = metadatos.putArray("miembros");
         int utiles = 0;
-        for (ExpansionZip.Miembro miembro : miembros) {
+        for (ExpansionZip.Miembro miembro : expandido.miembros()) {
             ObjectNode fila =
                     detalle.addObject().put("nombre", miembro.nombre()).put("tamano_bytes", miembro.tamanoBytes());
             if (miembro.clase() == ExpansionZip.Clase.LIQUIDACION) {
                 utiles += registrarMiembro(zip, pack, miembro, fila) ? 1 : 0;
             } else {
                 fila.put("estado", miembro.clase().name());
+                motivoDeshabilitado(pack, miembro.nombre()).ifPresent(motivo -> fila.put("motivo", motivo));
             }
         }
-        zip.anotarMetadatos(JSON.createObjectNode().set("miembros", detalle).toString());
+        zip.anotarMetadatos(metadatos.toString());
         if (utiles == 0) {
             return rechazar(zip, "El ZIP no trae ningún Excel de liquidación válido que no se hubiera recibido ya");
         }
@@ -301,6 +303,10 @@ public class IngestaService {
      * apartadas u observadas quedan en {@code metadatos}, con línea y motivo y sin su contenido (BDD-39; AP-189).
      */
     private EstadoArchivo validarLiquidacion(ArchivoIngestado archivo, PackDesplegado pack) {
+        Optional<String> deshabilitado = motivoDeshabilitado(pack, archivo.getNombreOriginal());
+        if (deshabilitado.isPresent()) {
+            return rechazar(archivo, "Archivo deshabilitado en el pack (AP-253): " + deshabilitado.get());
+        }
         ResultadoNormalizacion resultado;
         try {
             resultado = lectura.liquidacion(archivo.getRutaAlmacen(), archivo.getNombreOriginal(), pack);
@@ -754,12 +760,29 @@ public class IngestaService {
         }
     }
 
-    /** Los archivos de un ZIP que son de liquidación: los que cumplen el patrón de nombre de un layout del pack. */
-    private static Predicate<String> esLiquidacion(PackDesplegado pack) {
-        List<LayoutDelPack> layouts = pack.pack().layouts().stream()
+    /**
+     * Cómo se reconocen los archivos de un ZIP: de liquidación, los que cumplen el patrón de nombre de un layout del
+     * pack; deshabilitados, los que el pack excluye aunque lo cumplan (AP-253).
+     */
+    private static ExpansionZip.Criterio criterio(PackDesplegado pack) {
+        List<LayoutDelPack> layouts = layoutsDeLiquidacion(pack);
+        return new ExpansionZip.Criterio(
+                nombre -> motivoDeshabilitado(pack, nombre).isPresent(),
+                nombre -> layouts.stream().anyMatch(layout -> layout.admiteNombre(nombre)));
+    }
+
+    /** Por qué el pack no procesa un archivo de liquidación con este nombre; vacío si lo procesa. */
+    private static Optional<String> motivoDeshabilitado(PackDesplegado pack, String nombre) {
+        return layoutsDeLiquidacion(pack).stream()
+                .map(layout -> layout.motivoDeshabilitado(nombre))
+                .flatMap(Optional::stream)
+                .findFirst();
+    }
+
+    private static List<LayoutDelPack> layoutsDeLiquidacion(PackDesplegado pack) {
+        return pack.pack().layouts().stream()
                 .filter(layout -> layout.rol() == RolLayout.LIQUIDACION_ADQUIRENTE)
                 .toList();
-        return nombre -> layouts.stream().anyMatch(layout -> layout.admiteNombre(nombre));
     }
 
     /** El nombre con que llegó, como dato: sin ruta, sin caracteres de control y acotado (SEC-051). */

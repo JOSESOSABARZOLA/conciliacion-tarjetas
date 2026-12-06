@@ -27,6 +27,19 @@
         "detalle": { "$ref": "#/$defs/texto" },
         "empaquetado": { "enum": ["zip", "ninguno", "POR_CONFIRMAR"] },
         "patron_nombre": { "$ref": "#/$defs/texto" },
+        "archivos_deshabilitados": {
+          "description": "Archivos que llegan con la entrega pero no se procesan, con su motivo (AP-253, AP-254): dentro de un ZIP solo se anotan; sueltos, se rechazan",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["patron_nombre", "motivo"],
+            "properties": {
+              "patron_nombre": { "$ref": "#/$defs/texto" },
+              "motivo": { "$ref": "#/$defs/texto" }
+            }
+          }
+        },
         "retencion": { "$ref": "#/$defs/texto" },
         "frecuencia_llegada": { "$ref": "#/$defs/texto" }
       }

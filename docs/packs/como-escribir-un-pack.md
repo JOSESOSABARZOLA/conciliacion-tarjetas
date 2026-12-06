@@ -60,6 +60,7 @@ El núcleo lee el archivo con su layout (`core/parsing`; HU-015 a HU-017), sin c
 | `filtros_exclusion` | La fila que cumple una condición no es un voucher: se cuenta por el `id` del filtro. Si la condición no se puede evaluar, por ejemplo porque falta un parámetro, la fila queda observada |
 | `derivados` | Se calculan con el evaluador. Uno `POR_CONFIRMAR` no se calcula y el campo queda vacío |
 | `archivo.marca_por_archivo` | La marca de todos los registros según el nombre del archivo, cuando el archivo no la trae por fila (AP-188 a) |
+| `fuente.archivos_deshabilitados` | Archivos que llegan con la entrega pero no se procesan, por su `patron_nombre` y con su `motivo`; por ejemplo, uno cuyos vales ya trae otro archivo (AP-253). Dentro de un ZIP se anotan en los metadatos del ZIP como `DESHABILITADO`, con su motivo, y no se leen. Si se suben sueltos, se rechazan con ese motivo |
 | `cuadre_por_bloque` | Bloques con registro de inicio, detalle y total. El total tiene que ser la suma del detalle en cada campo de `importes`: si no cuadra, se rechaza el archivo (AP-188 b). Un tipo de registro que no es ninguno de los tres se aparta con un aviso (CA-016-04) |
 
 **Cada fila leída acaba en un solo sitio:** voucher, excluida, apartada u observada. Así, su suma es el total de registros del archivo (CA-016-02). Las apartadas y las observadas quedan en los metadatos del archivo con su línea y su motivo, sin su contenido (AP-189).
