@@ -6,6 +6,13 @@
 #
 # El concepto trae el número de la liquidación al final (p. ej. "NNNNNNNN-<LIQUIDADOR>-<referencia y liquidación>"):
 # los 5 últimos dígitos de ese número son la llave débil del cruce (DIN-11).
+#
+# Estado de cuenta real (AP-260, paso B-02): el que entregó VERIS el 03-dic-2026, leído solo en su estructura
+# (evidencias/2026-12-04_paso-a-estructura-dc.md §3). Trae cabecera y 8 columnas, todas con celdas de texto; el lector
+# lee cada celda como texto, así que `Monto` y `Fecha` se convierten con el tipo y el formato de su campo. `Saldo` no se
+# usa. El código de transacción no distingue a Diners: el de sus créditos también es el de las transferencias por
+# internet. Por eso, como hace la analista, solo entran los movimientos cuyo concepto es de DINERS y termina en el
+# número de la liquidación; los demás se excluyen y se cuentan (PM-01, evidencias/2026-12-05_proceso-manual-diners.md).
 layout:
   id: estado-cuenta-pichincha
   descripcion: "Estado de cuenta del banco receptor de Diners, en Excel, con el layout de la tabla de cruce actual"
@@ -25,9 +32,14 @@ campos:
   - { origen: POR_CONFIRMAR, destino: ignorar, tipo: string, origen_provisional: "Codigo" }   # código de transacción
   - { origen: POR_CONFIRMAR, destino: concepto, tipo: string, obligatorio: true, origen_provisional: "Concepto" }
   - { origen: POR_CONFIRMAR, destino: numero_liquidacion_corto, tipo: string, origen_provisional: "Concepto",
-      transformaciones: [ { tipo: regex_extraer, parametros: { patron: "([0-9]+)\\s*$" } },
+      transformaciones: [ { tipo: regex_extraer, parametros: { patron: "DINERS.*-([0-9]+)\\s*$" } },
                           { tipo: ultimos_n_digitos, parametros: { n: "5" } } ] }   # DIN-11
   - { origen: POR_CONFIRMAR, destino: tipo_movimiento, tipo: string, obligatorio: true, origen_provisional: "Tipo" }
   - { origen: POR_CONFIRMAR, destino: referencia_bancaria, tipo: string, origen_provisional: "Documento" }
   - { origen: POR_CONFIRMAR, destino: ignorar, tipo: string, origen_provisional: "Oficina" }   # agencia
   - { origen: POR_CONFIRMAR, destino: monto_movimiento, tipo: decimal, obligatorio: true, origen_provisional: "Monto" }
+  - { origen: POR_CONFIRMAR, destino: ignorar, tipo: string, origen_provisional: "Saldo" }    # saldo de la cuenta
+filtros_exclusion:
+  # Sin número de liquidación es que el concepto no es de un pago de Diners: transferencias, depósitos, comisiones
+  - { id: no-es-del-liquidador, condicion: "numero_liquidacion_corto == null",
+      motivo: "El concepto no es de un pago del liquidador (PM-01)", afecta_totales: true }

@@ -340,7 +340,7 @@ class GeneradorDeSinteticosTest {
     }
 
     @Test
-    @DisplayName("TSK-040 El estado de cuenta de la semana sale con las siete columnas del layout y el manifiesto dice"
+    @DisplayName("TSK-040 El estado de cuenta de la semana sale con las ocho columnas del layout y el manifiesto dice"
             + " qué se espera de cada liquidación al cruzarlo (AP-233)")
     void estadoDeCuenta() throws IOException {
         try (InputStream contenido = Files.newInputStream(resultado.estadoDeCuenta());
@@ -348,7 +348,8 @@ class GeneradorDeSinteticosTest {
             Row cabecera = libro.getSheetAt(0).getRow(0);
             List<String> nombres = new ArrayList<>();
             cabecera.forEach(celda -> nombres.add(celda.getStringCellValue()));
-            assertThat(nombres).containsExactly("Fecha", "Codigo", "Concepto", "Tipo", "Documento", "Oficina", "Monto");
+            assertThat(nombres)
+                    .containsExactly("Fecha", "Codigo", "Concepto", "Tipo", "Documento", "Oficina", "Monto", "Saldo");
         }
         assertThat(Files.readString(resultado.casos()))
                 .contains("## Estado de cuenta del banco receptor")

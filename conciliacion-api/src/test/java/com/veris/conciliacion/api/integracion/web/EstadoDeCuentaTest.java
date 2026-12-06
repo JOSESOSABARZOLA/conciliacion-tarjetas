@@ -101,9 +101,16 @@ class EstadoDeCuentaTest {
                         + " FROM partidas_estado_cuenta WHERE archivo_id = ?",
                 archivo);
         assertThat(movimientos)
+                .as("la comisión y la transferencia que no son de Diners no se cargan (PM-01)")
                 .containsEntry("creditos", 5L)
-                .containsEntry("debitos", 1L)
-                .containsEntry("con_liquidacion", 4L);
+                .containsEntry("debitos", 0L)
+                .containsEntry("con_liquidacion", 5L);
+        assertThat(jdbc.queryForObject(
+                        "SELECT metadatos->'registros'->'excluidos'->>'no-es-del-liquidador' FROM archivos_ingestados"
+                                + " WHERE id = ?",
+                        String.class,
+                        archivo))
+                .isEqualTo("2");
 
         byte[] mismo = GeneradorDeSinteticos.estadoDeCuentaDeLaEntrega(escenario.fechaCorte(), escenario.semilla());
         mvc.perform(multipart("/api/v1/archivos")
@@ -134,7 +141,7 @@ class EstadoDeCuentaTest {
                         .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.creditosSinLiquidacion[*].concepto")
-                        .value(hasItem("TRANSFERENCIA SINTETICA SIN LIQUIDACION")))
+                        .value(hasItem("00000099-DINERS SINTETICO-N2-00000099999")))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();

@@ -16,19 +16,24 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 /**
  * El estado de cuenta sintético del banco receptor de una entrega de Diners, con el layout provisional del pack común
  * (AP-226): la primera liquidación tiene su acreditación exacta, la segunda una con un centavo de más, la tercera dos
- * acreditaciones con sus mismos dígitos, y las demás ninguna. Lleva además un débito y un crédito sin liquidación. El
- * formato real está por confirmar (Q-98): pendiente de validar con real.
+ * acreditaciones con sus mismos dígitos, y las demás ninguna. Lleva además un crédito de Diners cuya liquidación no es
+ * del corte, y dos movimientos que no son de Diners (una comisión y una transferencia con el mismo código que los
+ * créditos de Diners), que el layout excluye (PM-01). Como el real, todas las celdas son texto y trae `Saldo` (AP-260).
+ * El formato real está por confirmar (Q-98): pendiente de validar con real.
  */
 final class EstadoCuentaSintetico {
 
     static final List<String> CABECERA =
-            List.of("Fecha", "Codigo", "Concepto", "Tipo", "Documento", "Oficina", "Monto");
+            List.of("Fecha", "Codigo", "Concepto", "Tipo", "Documento", "Oficina", "Monto", "Saldo");
 
     private static final String HOJA = "MOVIMIENTOS-SINTETICO";
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/uuuu");
     private static final BigDecimal UN_CENTAVO = new BigDecimal("0.01");
     private static final BigDecimal COMISION_BANCARIA = new BigDecimal("3.50");
     private static final BigDecimal TRANSFERENCIA = new BigDecimal("150.00");
+    private static final BigDecimal SIN_LIQUIDACION_DEL_CORTE = new BigDecimal("75.25");
+    private static final String CODIGO_DE_CREDITO = "001045";
+    private static final String SALDO = "0.00";
     private static final int DIAS_HASTA_EL_PAGO = 2;
 
     private EstadoCuentaSintetico() {}
@@ -90,6 +95,7 @@ final class EstadoCuentaSintetico {
             }
             orden++;
         }
+        filas.add(credito(pago, "00000099-DINERS SINTETICO-N2-00000099999", SIN_LIQUIDACION_DEL_CORTE, 99));
         filas.add(List.of(
                 FECHA.format(pago),
                 "002001",
@@ -97,20 +103,30 @@ final class EstadoCuentaSintetico {
                 "D",
                 "DOC-SINT-D",
                 "MATRIZ",
-                COMISION_BANCARIA));
+                COMISION_BANCARIA,
+                SALDO));
         filas.add(List.of(
                 FECHA.format(pago),
-                "001099",
-                "TRANSFERENCIA SINTETICA SIN LIQUIDACION",
+                CODIGO_DE_CREDITO,
+                "TRANSFERENCIA INTERNET SINTETICA",
                 "C",
                 "DOC-SINT-T",
                 "MATRIZ",
-                TRANSFERENCIA));
+                TRANSFERENCIA,
+                SALDO));
         return libro(filas);
     }
 
     private static List<Object> credito(LocalDate fecha, String concepto, BigDecimal monto, int orden) {
-        return List.of(FECHA.format(fecha), "001045", concepto, "C", "DOC-SINT-" + orden, "AGENCIA SINTETICA", monto);
+        return List.of(
+                FECHA.format(fecha),
+                CODIGO_DE_CREDITO,
+                concepto,
+                "C",
+                "DOC-SINT-" + orden,
+                "AGENCIA SINTETICA",
+                monto,
+                SALDO);
     }
 
     private static byte[] libro(List<List<Object>> filas) {
@@ -124,12 +140,9 @@ final class EstadoCuentaSintetico {
                 Row fila = hoja.createRow(hoja.getPhysicalNumberOfRows());
                 for (int i = 0; i < valores.size(); i++) {
                     Object valor = valores.get(i);
-                    if (valor instanceof BigDecimal importe) {
-                        // El monto, en una celda numérica, como en un export de Excel; el lector lo lee como texto
-                        fila.createCell(i).setCellValue(importe.doubleValue());
-                    } else {
-                        fila.createCell(i).setCellValue((String) valor);
-                    }
+                    // Como en el estado de cuenta real, también el monto va en una celda de texto
+                    String texto = valor instanceof BigDecimal importe ? importe.toPlainString() : (String) valor;
+                    fila.createCell(i).setCellValue(texto);
                 }
             }
             return LibroSintetico.bytes(libro);

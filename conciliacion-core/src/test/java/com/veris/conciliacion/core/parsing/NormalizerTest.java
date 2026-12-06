@@ -596,7 +596,7 @@ class NormalizerTest {
     class EstadoDeCuenta {
 
         private static final List<Object> CABECERA =
-                List.of("Fecha", "Codigo", "Concepto", "Tipo", "Documento", "Oficina", "Monto");
+                List.of("Fecha", "Codigo", "Concepto", "Tipo", "Documento", "Oficina", "Monto", "Saldo");
 
         private final LayoutDelPack estado = ExcelDePrueba.packs().comun().orElseThrow().layouts().stream()
                 .filter(layout -> layout.rol() == RolLayout.ESTADO_CUENTA)
@@ -608,8 +608,8 @@ class NormalizerTest {
                 + " de la liquidación (DIN-11)")
         void movimientos() {
             ResultadoNormalizacion resultado = leer(List.of(
-                    movimiento("00000001-DINERS SINTETICO-N2-12345687170", "C", new BigDecimal("2065.12")),
-                    movimiento("COMISION SINTETICA SIN NUMERO", "D", new BigDecimal("3.50"))));
+                    movimiento("00000001-DINERS SINTETICO-N2-12345687170", "C", "2065.12"),
+                    movimiento("00000001-DINERS SINTETICO-DD-12345600042", "D", "3.50")));
 
             assertThat(resultado.observadas()).isEmpty();
             VoucherNormalizado credito = resultado.vouchers().getFirst();
@@ -620,7 +620,26 @@ class NormalizerTest {
             assertThat(credito.texto("referencia_bancaria")).contains("DOC-SINT-1");
             assertThat(credito.importe("monto_movimiento")).contains(Money.de("2065.12"));
             VoucherNormalizado debito = resultado.vouchers().get(1);
-            assertThat(debito.texto("numero_liquidacion_corto")).isEmpty();
+            assertThat(debito.texto("tipo_movimiento")).contains("D");
+            assertThat(debito.texto("numero_liquidacion_corto")).contains("00042");
+        }
+
+        @Test
+        @DisplayName("CP-041-01-3 Solo entran los movimientos de Diners: una transferencia, un depósito o una comisión"
+                + " se excluyen y se cuentan, aunque compartan el código de los créditos (PM-01)")
+        void soloMovimientosDelLiquidador() {
+            ResultadoNormalizacion resultado = leer(List.of(
+                    movimiento("00000001-DINERS SINTETICO-N2-12345687170", "C", "2065.12"),
+                    movimiento("TRANSFERENCIA INTERNET", "C", "10.12"),
+                    movimiento("DEP CNB 0999999999001", "C", "26.24"),
+                    movimiento("COMISION SINTETICA SIN NUMERO", "D", "3.50")));
+
+            assertThat(resultado.observadas()).isEmpty();
+            assertThat(resultado.vouchers())
+                    .singleElement()
+                    .satisfies(credito -> assertThat(credito.texto("numero_liquidacion_corto"))
+                            .contains("87170"));
+            assertThat(resultado.excluidos()).containsEntry("no-es-del-liquidador", 3);
         }
 
         private ResultadoNormalizacion leer(List<List<Object>> movimientos) {
@@ -633,8 +652,9 @@ class NormalizerTest {
                     estado, ExcelDePrueba.campos(), List.of(), Map.of(), "estado-sintetico.xlsx", hoja));
         }
 
-        private static List<Object> movimiento(String concepto, String tipo, BigDecimal monto) {
-            return List.of("04/05/2026", "001045", concepto, tipo, "DOC-SINT-1", "AGENCIA SINTETICA", monto);
+        /** Un movimiento con todas sus celdas de texto, como en el estado de cuenta real (AP-260). */
+        private static List<Object> movimiento(String concepto, String tipo, String monto) {
+            return List.of("04/05/2026", "001045", concepto, tipo, "DOC-SINT-1", "AGENCIA SINTETICA", monto, "0.00");
         }
     }
 }

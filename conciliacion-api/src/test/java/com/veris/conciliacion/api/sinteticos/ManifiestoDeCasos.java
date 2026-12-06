@@ -69,8 +69,11 @@ final class ManifiestoDeCasos {
                 .append(" (AP-226, Q-98). Se carga como estado de cuenta, eligiendo el banco receptor Banco Pichincha")
                 .append(
                         " (cuenta sintética del perfil `local`), y se cruza desde el corte. Las acreditaciones llegan dos")
-                .append(" días después del corte. Trae además un débito, que se carga y no se cruza, y un crédito sin")
-                .append(" liquidación, que aparece aparte.\n\n")
+                .append(
+                        " días después del corte. Trae además un crédito de Diners cuya liquidación no es del corte, que")
+                .append(
+                        " aparece aparte, y dos movimientos que no son de Diners (una comisión y una transferencia), que")
+                .append(" se excluyen al cargarlo (PM-01).\n\n")
                 .append("| Liquidación | Valor a pagar | En el estado de cuenta | Resultado esperado al cruzar |\n")
                 .append("|---|---|---|---|\n");
         EstadoCuentaSintetico.casos(escenario)
