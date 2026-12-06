@@ -24,6 +24,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -53,6 +54,11 @@ import org.springframework.test.context.DynamicPropertySource;
         })
 @DisplayName("Archivo de cuentas por cobrar para BC (HU-043)")
 class ExportacionServiceTest {
+
+    /** El archivo para el ERP de Diners: 15 columnas, de las que van pobladas estas (por posición, desde 0). */
+    private static final int COLUMNAS_DEL_ARCHIVO = 15;
+
+    private static final Set<Integer> COLUMNAS_POBLADAS = Set.of(0, 2, 4, 12, 13, 14);
 
     private static final int CONCILIADOS = 14;
     private static final LocalDate FECHA_CONTABLE = LocalDate.of(2026, 12, 3);
@@ -132,25 +138,40 @@ class ExportacionServiceTest {
     }
 
     @Test
-    @DisplayName("CP-043-03-2 La descarga es el archivo exacto, con su huella: una línea por voucher y una sola fecha")
+    @DisplayName("CP-043-03-2 La descarga es el archivo exacto, con su huella: la cabecera del archivo de VERIS y una"
+            + " línea por voucher, con las 15 columnas, las 6 de siempre pobladas y una sola fecha (AP-260, B-04)")
     void descargar() throws IOException {
         ArchivoGenerado archivo = generar(conciliado());
 
         Descarga descarga = exportaciones.descargar(archivo.id(), usuarios.idDelSistema());
 
         assertThat(sha256(descarga.contenido())).isEqualTo(archivo.hash()).isEqualTo(descarga.hash());
-        List<String> lineas =
-                new String(descarga.contenido(), StandardCharsets.UTF_8).lines().toList();
-        assertThat(lineas).hasSize(CONCILIADOS);
-        assertThat(lineas).allSatisfy(linea -> {
+        String texto = new String(descarga.contenido(), StandardCharsets.UTF_8);
+        assertThat(texto)
+                .as("UTF-8 sin BOM y fin de línea LF")
+                .doesNotStartWith("\uFEFF")
+                .doesNotContain("\r");
+        List<String> lineas = texto.lines().toList();
+        assertThat(lineas).hasSize(CONCILIADOS + 1);
+        assertThat(lineas.getFirst())
+                .isEqualTo("Cuenta|Factura |Fecha|Número de Transacción|Valor|Cod Impuesto|Retención"
+                        + "|Fecha de retención|Aut Electrónica|Autorización|Electrónico|Tipo Impuesto|Lote|Voucher"
+                        + "|Asiento");
+        List<String> vales = lineas.subList(1, lineas.size());
+        assertThat(vales).allSatisfy(linea -> {
             String[] columnas = linea.split("\\|", -1);
-            assertThat(columnas).hasSize(6).doesNotContain("");
-            assertThat(columnas[1]).as("la fecha contable, DD/MM/AAAA").isEqualTo("03/12/2026");
-            assertThat(columnas[2]).as("importe con punto y 2 decimales").matches("[0-9]+\\.[0-9]{2}");
+            assertThat(columnas).hasSize(COLUMNAS_DEL_ARCHIVO);
+            for (int i = 0; i < COLUMNAS_DEL_ARCHIVO; i++) {
+                assertThat(columnas[i].isEmpty())
+                        .as("columna %d: solo van pobladas Cuenta, Fecha, Valor, Lote, Voucher y Asiento", i + 1)
+                        .isEqualTo(!COLUMNAS_POBLADAS.contains(i));
+            }
+            assertThat(columnas[2]).as("la fecha contable, DD/MM/AAAA").isEqualTo("03/12/2026");
+            assertThat(columnas[4]).as("importe con punto y 2 decimales").matches("[0-9]+\\.[0-9]{2}");
         });
-        assertThat(lineas)
+        assertThat(vales)
                 .as("las llaves van como están en BC, con sus ceros a la izquierda (AP-188)")
-                .anySatisfy(linea -> assertThat(linea.split("\\|")[3]).startsWith("00"));
+                .anySatisfy(linea -> assertThat(linea.split("\\|", -1)[12]).startsWith("00"));
         assertThat(contar(
                         "SELECT count(*) FROM auditoria WHERE accion = 'CSV_DESCARGADO' AND registro_id = ?",
                         archivo.id()))

@@ -283,6 +283,9 @@ class BankPackLoaderTest {
         assertThat(banco.formatoCsv()).hasValueSatisfying(formato -> {
             assertThat(formato.delimitador()).isEqualTo("|");
             assertThat(formato.decimal()).isEqualTo(".");
+            assertThat(formato.cabecera())
+                    .as("sin cabecera en el pack, el archivo no la lleva")
+                    .isFalse();
         });
     }
 

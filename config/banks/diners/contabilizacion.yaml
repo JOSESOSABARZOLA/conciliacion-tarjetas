@@ -1,8 +1,13 @@
 # Archivo para Business Central. Contrato PROVISIONAL: canal, disparador y retorno por confirmar (P-OCT-01, P-OCT-02).
 # Parte del formato heredado de "Importar pagos" de AX, que BC consumirá con el mismo formato (DOC-013 §3.1.5, ajuste
-# de octubre). Formato según capturas (ANÁLISIS: doc 22 §7.1.1): pipe, decimal con punto y fecha DD/MM/AAAA. Las
-# 15 columnas del archivo heredado y si lleva cabecera siguen por confirmar (G-16): se escriben las 6 que las capturas
-# muestran pobladas, sin cabecera.
+# de octubre): pipe, decimal con punto, fecha DD/MM/AAAA, UTF-8 y fin de línea LF.
+#
+# Forma real (AP-260, paso B-04): la del archivo que entregó VERIS (`Resultado_Envia_Bussines_Central.csv`), leído
+# solo en su estructura (evidencias/2026-12-04_paso-a-estructura-dc.md §5): 15 columnas con cabecera, de las que solo
+# 6 van pobladas (Cuenta, Fecha, Valor, Lote, Voucher y Asiento); las otras 9 van vacías y se declaran con la
+# constante vacía ''. La cabecera es la que escribe el código del robot, con el espacio final de "Factura "
+# (evidencias/2026-11-30_codigo-robot-cruce.md); la exportación directa del robot no la llevaba (PM-04): si el ERP la
+# quiere o no lo dice Q-116, y se cambia aquí con `cabecera`. Valor con dos decimales fijos (AP-260).
 contabilizacion:
   estado_contrato: PROVISIONAL
   destino:
@@ -14,7 +19,8 @@ contabilizacion:
   formato_csv:
     delimitador: "|"
     decimal: "."
-    campos_vacios: prohibidos
+    campos_vacios: prohibidos              # salvo las columnas declaradas vacías con ''
+    cabecera: true                         # la del archivo de VERIS; sin cabecera, false (Q-116)
     numericos_puros: true
     orden_columnas_fijo: true
     fecha_contable_unica: true
@@ -26,16 +32,25 @@ contabilizacion:
   plantillas:
     - id: cxc
       tipo: cxc
-      # Las únicas columnas pobladas del archivo heredado (según capturas): cuenta, fecha, valor, lote, voucher y asiento.
-      # Fuentes provisionales (AP-192), solo en borrador y con datos sintéticos: la cuenta del liquidador de la partida
-      # de BC, la fecha contable que elige quien genera el archivo y el valor del vale. V6 avisa de cada una
+      # Fuentes confirmadas con el archivo real (paso A §5): la cuenta es el RUC del liquidador de la partida de AX; la
+      # fecha, la que elige quien genera el archivo, la misma en todas las líneas; el valor, el total del vale (EUT7VL),
+      # que es el «Importe para liquidar» de AX; lote, voucher y asiento, los de la partida de AX
       columnas:
-        - { nombre: "Cuenta",  fuente: POR_CONFIRMAR, fuente_provisional: cuenta_liquidador_ruc }
-        - { nombre: "Fecha",   fuente: POR_CONFIRMAR, fuente_provisional: fecha_contable, formato: "DD/MM/AAAA" }
-        - { nombre: "Valor",   fuente: POR_CONFIRMAR, fuente_provisional: valor_total }
-        - { nombre: "Lote",    fuente: lote }
-        - { nombre: "Voucher", fuente: voucher }
-        - { nombre: "Asiento", fuente: asiento }
+        - { nombre: "Cuenta",                fuente: cuenta_liquidador_ruc }
+        - { nombre: "Factura ",              fuente: "''" }
+        - { nombre: "Fecha",                 fuente: fecha_contable, formato: "DD/MM/AAAA" }
+        - { nombre: "Número de Transacción", fuente: "''" }
+        - { nombre: "Valor",                 fuente: valor_total }
+        - { nombre: "Cod Impuesto",          fuente: "''" }
+        - { nombre: "Retención",             fuente: "''" }
+        - { nombre: "Fecha de retención",    fuente: "''" }
+        - { nombre: "Aut Electrónica",       fuente: "''" }
+        - { nombre: "Autorización",          fuente: "''" }
+        - { nombre: "Electrónico",           fuente: "''" }
+        - { nombre: "Tipo Impuesto",         fuente: "''" }
+        - { nombre: "Lote",                  fuente: lote }
+        - { nombre: "Voucher",               fuente: voucher }
+        - { nombre: "Asiento",               fuente: asiento }
   reclasificacion:
     representacion: POR_CONFIRMAR
   sobrantes:

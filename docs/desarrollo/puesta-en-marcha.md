@@ -94,10 +94,10 @@ La ingesta guarda la copia del archivo en el almacén antes de nada, lo registra
 
 El reporte llega por carga manual: la subida desde el panel llega con la pieza 8. El canal real sigue por confirmar (P-OCT-02), así que la carpeta de recepción no lo recoge.
 
-- **Validarlo es leerlo** con el layout del pack común (`config/common/layouts/erp-cxc-abiertas.yaml`), con los nombres de columna provisionales de AP-188. Se rechaza si no se puede leer, si su cabecera no es la del layout o si no trae ninguna partida que cargar.
+- **Validarlo es leerlo** con el layout del pack común (`config/common/layouts/erp-cxc-abiertas.yaml`), con las 25 columnas del reporte real de AX (AP-260): las que el cruce no usa se ignoran, y los textos de la transacción y «Aprobado por», que traen datos personales, no se guardan ni en el registro original. Se rechaza si no se puede leer, si su cabecera no es la del layout o si no trae ninguna partida que cargar.
 - **Lo que no se carga queda en `metadatos`:**
   - las partidas de perfil `clientes generales`, contadas por el filtro (RB-12). La lista es el parámetro `perfiles_excluidos` de `common.yaml`;
-  - las partidas observadas, con su línea y el campo que falla: un campo obligatorio vacío, también el perfil contable, o un valor que no se puede transformar, como una marca que no es canónica.
+  - las partidas observadas, con su línea y el campo que falla: un campo obligatorio vacío, también el perfil contable, o un valor que no se puede transformar, como un importe con más de dos decimales. La marca de caja no se lee: no es llave (DIN-19).
 - **`IngestaService.cargarReporteErp` lo carga** en `partidas_abiertas_erp` (FLN-04; TRX-12), sin job:
   - por bloques de 1.000 partidas, cada uno en su transacción y todavía no vigentes;
   - con la identidad de negocio `PROVISIONAL-1` de DEC-006 §3 y las llaves sin ceros a la izquierda. Si una identidad se repite en la carga, ninguna de esas partidas entra en el cruce;
@@ -126,9 +126,9 @@ El reporte llega por carga manual: la subida desde el panel llega con la pieza 8
 `ExportacionService.generar` genera el archivo de un corte; la llamada desde el panel llega con la pieza 8. `ExportacionService.descargar` lo entrega: la descarga es el canal interino hacia BC (PDA-11).
 
 - **Antes de generarlo, comprueba** que el corte esté abierto, que no haya una corrida en ejecución y que la última completada cuadre (CA-024-02). Si quedan errores abiertos, hay que confirmar la exportación parcial.
-- **Entran los vouchers conciliados que todavía no se exportaron** (RB-32), una línea por voucher, con la plantilla `cxc` del pack: cuenta, fecha, valor, lote, voucher y asiento, separados por `|`, con punto decimal y la fecha en DD/MM/AAAA. Sin cabecera, en UTF-8 y con salto de línea `\n`: el contrato con BC sigue siendo provisional (G-16).
-- **De dónde sale cada columna:** lote, voucher y asiento, de la cuenta por cobrar del cruce, como están en BC, con sus ceros a la izquierda. La cuenta, de la cuenta del liquidador de esa partida, y el valor, del vale; las dos son fuentes provisionales del pack. La fecha es la contable que se elige, la misma en todas las líneas (CA-043-03).
-- **Se relee antes de registrarlo** (VF-37): mismas líneas y mismo total. Después se guarda en el almacén con su huella, se registran la exportación y cada línea, los vouchers pasan a `EXPORTADA` y se audita `EXPORT_GENERADA`. Un voucher no puede estar en dos archivos (CA-043-04).
+- **Entran los vouchers conciliados que todavía no se exportaron** (RB-32), una línea por voucher, con la plantilla `cxc` del pack. En Diners tiene la forma del archivo que entregó VERIS (AP-260): una cabecera y 15 columnas separadas por `|`, de las que solo van pobladas cuenta, fecha, valor, lote, voucher y asiento; las otras 9 se declaran vacías con la constante `''`. Punto decimal y siempre dos decimales, fecha en DD/MM/AAAA, UTF-8 sin BOM y salto de línea `\n`. Si el ERP quiere la cabecera o no lo dice Q-116, y se cambia en el pack con `formato_csv.cabecera`: el contrato con BC sigue siendo provisional (G-16).
+- **De dónde sale cada columna:** lote, voucher y asiento, de la cuenta por cobrar del cruce, como están en BC, con sus ceros a la izquierda. La cuenta, de la cuenta del liquidador de esa partida, y el valor, del total del vale: las dos, confirmadas con el archivo real (AP-260). La fecha es la contable que se elige, la misma en todas las líneas (CA-043-03).
+- **Se relee antes de registrarlo** (VF-37): la misma cabecera, si la lleva, las mismas líneas y el mismo total. Después se guarda en el almacén con su huella, se registran la exportación y cada línea, los vouchers pasan a `EXPORTADA` y se audita `EXPORT_GENERADA`. Un voucher no puede estar en dos archivos (CA-043-04).
 - **La descarga** comprueba que el archivo guardado sigue teniendo su huella y audita `CSV_DESCARGADO` antes de entregarlo.
 
 ### Datos sintéticos (TSK-040)

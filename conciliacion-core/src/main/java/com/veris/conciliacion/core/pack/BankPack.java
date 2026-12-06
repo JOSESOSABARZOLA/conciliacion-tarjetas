@@ -158,13 +158,17 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
                 .filter(LayoutDelPack::confirmado);
     }
 
-    /** Cómo se escribe el archivo al ERP ({@code contabilizacion.formato_csv}), si el pack lo da. */
+    /**
+     * Cómo se escribe el archivo al ERP ({@code contabilizacion.formato_csv}), si el pack lo da. Sin {@code cabecera},
+     * el archivo no la lleva.
+     */
     public Optional<FormatoCsv> formatoCsv() {
         JsonNode formato =
                 archivos().path(CONTABILIZACION).path("contabilizacion").path("formato_csv");
+        boolean cabecera = formato.path("cabecera").asBoolean(false);
         return texto(formato.path("delimitador"))
                 .flatMap(delimitador ->
-                        texto(formato.path("decimal")).map(decimal -> new FormatoCsv(delimitador, decimal)));
+                        texto(formato.path("decimal")).map(decimal -> new FormatoCsv(delimitador, decimal, cabecera)));
     }
 
     /** El día de la semana que cierra el corte ({@code calendario.corte.dia}), si el pack lo da. */

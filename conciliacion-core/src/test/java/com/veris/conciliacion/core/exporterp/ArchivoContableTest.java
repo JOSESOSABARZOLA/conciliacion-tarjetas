@@ -124,4 +124,83 @@ class ArchivoContableTest {
                 .isInstanceOf(ArchivoNoValido.class)
                 .hasMessageContaining("columnas");
     }
+
+    /**
+     * La forma del archivo de Diners para el ERP (AP-260, B-04): con cabecera, y columnas que van vacías a propósito,
+     * declaradas con la constante vacía. Nombres y valores inventados, salvo la forma.
+     */
+    private static final FormatoCsv CON_CABECERA = new FormatoCsv("|", ".", true);
+
+    private static final PlantillaContable CON_VACIAS = new PlantillaContable(
+            "cxc",
+            "cxc",
+            List.of(
+                    columna("Cuenta", "cuenta_liquidador_ruc"),
+                    columna("Factura ", "''"),
+                    new ColumnaContable("Fecha", Optional.of("fecha_contable"), Optional.of("DD/MM/AAAA")),
+                    columna("Valor", "valor_total"),
+                    columna("Retención", "''"),
+                    columna("Lote", "lote"),
+                    columna("Voucher", "voucher")));
+
+    @Test
+    @DisplayName("CP-043-01-3 Con cabecera, la primera línea son los nombres de las columnas tal cual, y no cuenta como"
+            + " línea ni en el total; el valor va siempre con dos decimales")
+    void conCabecera() {
+        ArchivoContable.Serializado archivo = ArchivoContable.serializar(
+                CON_VACIAS, CON_CABECERA, List.of(linea("99.9", "4521"), linea("100", "4522")), "valor_total");
+
+        assertThat(archivo.contenido())
+                .isEqualTo("Cuenta|Factura |Fecha|Valor|Retención|Lote|Voucher\n"
+                        + "RUC-SINT-01||03/12/2026|99.90||000777|4521\n"
+                        + "RUC-SINT-01||03/12/2026|100.00||000777|4522\n");
+        assertThat(archivo.totalLineas()).isEqualTo(2);
+        assertThat(archivo.totalValor()).isEqualTo(Money.de("199.90"));
+        assertThat(archivo.lineas()).hasSize(2);
+        assertThat(archivo.lineas().getFirst()).containsEntry("Factura ", "").containsEntry("Valor", "99.90");
+    }
+
+    @Test
+    @DisplayName("CP-043-01-4 Solo va vacía la columna declarada con la constante vacía: cualquier otra vacía sigue"
+            + " sin dejar generar el archivo (DIN-21)")
+    void soloLasDeclaradasVacias() {
+        Map<String, Valor> sinLote = linea("1.00", "1");
+        sinLote.put("lote", Valor.Nulo.VALOR);
+
+        assertThatThrownBy(() -> ArchivoContable.serializar(CON_VACIAS, CON_CABECERA, List.of(sinLote), "valor_total"))
+                .isInstanceOf(ArchivoNoValido.class)
+                .hasMessageContaining("columna Lote: vacía")
+                .hasMessageNotContaining("Factura");
+    }
+
+    @Test
+    @DisplayName("CP-043-01-5 Un nombre de columna con el separador no deja generar un archivo con cabecera")
+    void cabeceraConSeparador() {
+        PlantillaContable conSeparador = new PlantillaContable(
+                "cxc", "cxc", List.of(columna("Cuenta|RUC", "cuenta_liquidador_ruc"), columna("Lote", "lote")));
+
+        assertThatThrownBy(() -> ArchivoContable.serializar(
+                        conSeparador, CON_CABECERA, List.of(linea("1.00", "1")), "valor_total"))
+                .isInstanceOf(ArchivoNoValido.class)
+                .hasMessageContaining("Cabecera");
+    }
+
+    @Test
+    @DisplayName("CP-VF37-2 Al releer un archivo con cabecera, la cabecera se comprueba y no cuenta como línea")
+    void relecturaConCabecera() {
+        ArchivoContable.Serializado archivo = ArchivoContable.serializar(
+                CON_VACIAS, CON_CABECERA, List.of(linea("1250.50", "4521"), linea("10.00", "4522")), "valor_total");
+
+        ArchivoContable.releer(archivo.contenido(), CON_VACIAS, CON_CABECERA, "valor_total", 2, Money.de("1260.50"));
+
+        String otraCabecera = archivo.contenido().replaceFirst("Factura ", "Factura");
+        assertThatThrownBy(() -> ArchivoContable.releer(
+                        otraCabecera, CON_VACIAS, CON_CABECERA, "valor_total", 2, Money.de("1260.50")))
+                .isInstanceOf(ArchivoNoValido.class)
+                .hasMessageContaining("cabecera");
+        String sinCabecera = archivo.contenido().substring(archivo.contenido().indexOf('\n') + 1);
+        assertThatThrownBy(() -> ArchivoContable.releer(
+                        sinCabecera, CON_VACIAS, CON_CABECERA, "valor_total", 2, Money.de("1260.50")))
+                .isInstanceOf(ArchivoNoValido.class);
+    }
 }

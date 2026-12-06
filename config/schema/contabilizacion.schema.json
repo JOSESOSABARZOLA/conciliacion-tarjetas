@@ -34,7 +34,11 @@
             "numericos_puros": { "type": "boolean" },
             "orden_columnas_fijo": { "type": "boolean" },
             "celdas_texto": { "type": "array", "items": { "$ref": "#/$defs/texto" } },
-            "fecha_contable_unica": { "type": "boolean" }
+            "fecha_contable_unica": { "type": "boolean" },
+            "cabecera": {
+              "description": "Si la primera línea lleva los nombres de las columnas de la plantilla, tal cual; sin ella, no (AP-260, B-04)",
+              "type": "boolean"
+            }
           }
         },
         "cuentas": {
