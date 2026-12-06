@@ -3,8 +3,11 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.13.0-borrador
-  description: '**0.13.0-borrador (AP-231, 01-dic-2026):** consulta (SCR-016 a SCR-018). El histórico usa el esquema `ElementoDelHistorico`, con `corteId`; la auditoría, `EventoDeAuditoria` y `DetalleDeEventoDeAuditoria`, con `accion` repetible y el contexto tal como se guarda; las reglas, `VersionDeReglas`, `ReglasDelLiquidador`, `ParametroEfectivo` y `DiferenciaDeReglas`. Operaciones nuevas: descargar un exportable archivado (`getExportablesXArchivo`) y los nombres de los usuarios (`getUsuariosNombres`).
+  version: 0.14.0-borrador
+  description: '**0.14.0-borrador (AP-264, 06-dic-2026):** cruces propuestos entre un vale y una cuenta por cobrar (SCR-009; HU-020). `getCortesXMatchesDebiles` devuelve el esquema `CrucePropuesto`, con el vale, su cuenta por cobrar, el nivel, los campos que no coinciden y cuántas candidatas alternas hay; deja de describir un cruce con el banco, que tiene sus operaciones desde la 0.11.0. `getMatchesXCandidatas` devuelve `{candidatas}` con el esquema `CandidataDeCruce`. En `postMatchesConfirmarLote`, `confirmados` es la lista de `{matchId, estado}` y `rechazados` la de `{matchId, quePaso, porQue}`.
+
+
+    **0.13.0-borrador (AP-231, 01-dic-2026):** consulta (SCR-016 a SCR-018). El histórico usa el esquema `ElementoDelHistorico`, con `corteId`; la auditoría, `EventoDeAuditoria` y `DetalleDeEventoDeAuditoria`, con `accion` repetible y el contexto tal como se guarda; las reglas, `VersionDeReglas`, `ReglasDelLiquidador`, `ParametroEfectivo` y `DiferenciaDeReglas`. Operaciones nuevas: descargar un exportable archivado (`getExportablesXArchivo`) y los nombres de los usuarios (`getUsuariosNombres`).
 
 
     **0.12.0-borrador (AP-228, 01-dic-2026):** las líneas de la vista previa de la exportación son `{nroLinea, campos}`; `GET /exportaciones` devuelve el esquema `Exportacion` y el historial de exportables, el esquema `Exportable`.
@@ -3543,14 +3546,15 @@ paths:
       operationId: getCortesXMatchesDebiles
       tags:
       - Cruces débiles
-      summary: Cruces débiles propuestos
+      summary: Cruces propuestos de un corte
       x-id: OPA-030
       x-estado: propuesto
-      x-fuente: DOC-015 §5.4.3 (ANÁLISIS); SCREEN_API_MAPPING.md §4
+      x-fuente: DOC-015 §5.4.3 (ANÁLISIS); SCREEN_API_MAPPING.md §4; AP-264 (06-dic-2026)
       x-roles: AN, CO, AU, AD
       x-pantallas: SCR-009
       x-historias: HU-020, HU-021
       x-ajustes-aprobados: PAP-01 (AP-053)
+      description: 'Los cruces entre un vale y una cuenta por cobrar que un nivel con confirmación dejó propuestos (RB-26; AP-261), con lo que coincide y lo que no. Sin `estado` devuelve los que esperan a una persona (`PROPUESTO`); con `estado`, los `CONFIRMADO` o `RECHAZADO`. El cruce con el estado de cuenta no está aquí: tiene sus operaciones (OPA-075 a OPA-078)'
       parameters:
       - name: id
         in: path
@@ -3596,64 +3600,7 @@ paths:
                     content:
                       type: array
                       items:
-                        type: object
-                        properties:
-                          matchId:
-                            type: integer
-                            format: int64
-                          regla:
-                            type: string
-                          confianza:
-                            description: Estructura no definida en el diseño (DOC-015 §5.4.3)
-                          ladoBanco:
-                            type: object
-                            properties:
-                              fecha:
-                                type: string
-                                format: date
-                              valor:
-                                $ref: '#/components/schemas/Dinero'
-                              texto:
-                                type: string
-                              cuenta:
-                                type: string
-                            required:
-                            - fecha
-                            - valor
-                            - texto
-                            - cuenta
-                          ladoContable:
-                            type: object
-                            properties:
-                              fecha:
-                                type: string
-                                format: date
-                              valor:
-                                $ref: '#/components/schemas/Dinero'
-                              banco:
-                                type: string
-                              liquidacion:
-                                type: string
-                              lote:
-                                type: string
-                            required:
-                            - fecha
-                            - valor
-                            - banco
-                            - liquidacion
-                            - lote
-                          candidatasAlternas:
-                            description: Estructura no definida en el diseño (DOC-015 §5.4.3)
-                          unicoEnDia:
-                            type: boolean
-                        required:
-                        - matchId
-                        - regla
-                        - confianza
-                        - ladoBanco
-                        - ladoContable
-                        - candidatasAlternas
-                        - unicoEnDia
+                        $ref: '#/components/schemas/CrucePropuesto'
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -3705,7 +3652,7 @@ paths:
       x-roles: AN, CO, AU, AD
       x-pantallas: SCR-009
       x-historias: HU-020, HU-021
-      description: Campos sin definir en el diseño
+      description: 'Las cuentas por cobrar de la carga sellada en la corrida con el mismo lote, voucher y valor que el vale, que no están cruzadas con otro vale: la propuesta y las que se pueden elegir en su lugar (CA-020-03; AP-264). El valor siempre coincide: no hay tolerancia'
       parameters:
       - name: id
         in: path
@@ -3719,7 +3666,14 @@ paths:
           content:
             application/json:
               schema:
-                description: Estructura no definida en el diseño (DOC-015 §5.4.3)
+                type: object
+                properties:
+                  candidatas:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CandidataDeCruce'
+                required:
+                - candidatas
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -3774,6 +3728,7 @@ paths:
       x-roles-diseno: AN, CO, AD
       x-propuestas: PAP-04
       x-validaciones: Solo PROPUESTO
+      description: 'El cruce queda confirmado, con quién y cuándo, y el vale conciliado (CA-020-02). Con `partidaElegidaId`, que tiene que ser una de sus candidatas (OPA-031), la propuesta queda rechazada y el vale cruzado a mano con la cuenta por cobrar elegida (CA-020-03). Los datos del vale y de la cuenta por cobrar no cambian (AP-262)'
       parameters:
       - name: id
         in: path
@@ -3850,7 +3805,7 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '409':
-          description: 'Conflicto de estado: `TRANSICION_INVALIDA`'
+          description: 'Conflicto de estado: `TRANSICION_INVALIDA` si el cruce ya no está propuesto, porque otra persona lo resolvió antes (CA-020-04), o si la cuenta por cobrar elegida ya no está libre; `PERIODO_CERRADO` si el corte está cerrado'
           content:
             application/problem+json:
               schema:
@@ -3881,7 +3836,7 @@ paths:
       x-historias: HU-020, HU-021
       x-roles-diseno: AN, CO, AD
       x-propuestas: PAP-04
-      description: La transacción pasa a NO_CUADRADA y se registra un error
+      description: 'El cruce queda rechazado, con quién, cuándo y por qué. El vale pasa a NO_CUADRADA y vuelve a la bandeja de errores con el motivo `OTRO` y el texto del rechazo. Ese par no se vuelve a proponer (AP-264)'
       parameters:
       - name: id
         in: path
@@ -3952,7 +3907,7 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '409':
-          description: 'Conflicto de estado: `TRANSICION_INVALIDA`'
+          description: 'Conflicto de estado: `TRANSICION_INVALIDA` si el cruce ya no está propuesto; `PERIODO_CERRADO` si el corte está cerrado'
           content:
             application/problem+json:
               schema:
@@ -3982,7 +3937,8 @@ paths:
       x-pantallas: SCR-009
       x-historias: HU-020, HU-021
       x-roles-diseno: AN, CO, AD
-      x-validaciones: Todo o nada; solo pares únicos en el día
+      x-validaciones: Solo propuestas sin candidatas alternas; si alguna las tiene, no se confirma ninguna
+      description: 'Confirma varias propuestas de una vez. Si alguna tiene candidatas alternas, no se confirma ninguna (422): esas se revisan una a una. Las demás se confirman cada una por su cuenta; la que ya no está propuesta o es de un corte cerrado sale en `rechazados`, con su motivo (AP-264)'
       requestBody:
         required: true
         content:
@@ -4007,12 +3963,35 @@ paths:
                 properties:
                   confirmados:
                     type: array
+                    description: Los cruces confirmados, con el estado en que quedan
                     items:
-                      description: Estructura no definida en el diseño (DOC-015 §5.4.3)
+                      type: object
+                      properties:
+                        matchId:
+                          type: integer
+                          format: int64
+                        estado:
+                          type: string
+                      required:
+                      - matchId
+                      - estado
                   rechazados:
                     type: array
+                    description: Los que no se pudieron confirmar, con su motivo, como en `postErroresAcciones`
                     items:
-                      description: Estructura no definida en el diseño (DOC-015 §5.4.3)
+                      type: object
+                      properties:
+                        matchId:
+                          type: integer
+                          format: int64
+                        quePaso:
+                          type: string
+                        porQue:
+                          type: string
+                      required:
+                      - matchId
+                      - quePaso
+                      - porQue
                 required:
                 - confirmados
                 - rechazados
@@ -4047,7 +4026,7 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '422':
-          description: 'Regla de negocio incumplida: `LOTE_CON_CANDIDATOS_ALTERNOS`'
+          description: 'Regla de negocio incumplida: `LOTE_CON_CANDIDATOS_ALTERNOS` si alguna de las propuestas tiene candidatas alternas'
           content:
             application/problem+json:
               schema:
@@ -7850,6 +7829,139 @@ components:
       - email
       - rol
       - bancosPreferidos
+    CrucePropuesto:
+      type: object
+      description: Un cruce entre un vale y una cuenta por cobrar que espera a una persona, o que una persona ya resolvió (AP-264)
+      properties:
+        matchId:
+          type: integer
+          format: int64
+        estado:
+          type: string
+          enum:
+          - PROPUESTO
+          - CONFIRMADO
+          - RECHAZADO
+        regla:
+          type: string
+          description: El nivel del pack con que se obtuvo (CA-019-02)
+        vale:
+          $ref: '#/components/schemas/ValeDelCruce'
+        cuentaPorCobrar:
+          $ref: '#/components/schemas/CuentaPorCobrarDelCruce'
+        noCoinciden:
+          type: array
+          description: 'Los datos del vale que no coinciden con los de la cuenta por cobrar: `autorizacion` o `fecha`'
+          items:
+            type: string
+        candidatasAlternas:
+          type: integer
+          description: Cuántas otras cuentas por cobrar se pueden elegir en su lugar (OPA-031)
+      required:
+      - matchId
+      - estado
+      - regla
+      - vale
+      - cuentaPorCobrar
+      - noCoinciden
+      - candidatasAlternas
+    ValeDelCruce:
+      type: object
+      description: El vale del liquidador, como llegó en su archivo
+      properties:
+        transaccionId:
+          type: integer
+          format: int64
+        liquidacion:
+          type:
+          - string
+          - 'null'
+        lote:
+          type:
+          - string
+          - 'null'
+        voucher:
+          type:
+          - string
+          - 'null'
+        autorizacion:
+          type:
+          - string
+          - 'null'
+        fecha:
+          type: string
+          format: date
+        valor:
+          $ref: '#/components/schemas/Dinero'
+      required:
+      - transaccionId
+      - liquidacion
+      - lote
+      - voucher
+      - autorizacion
+      - fecha
+      - valor
+    CuentaPorCobrarDelCruce:
+      type: object
+      description: La cuenta por cobrar del reporte, con sus llaves como están en el ERP
+      properties:
+        partidaId:
+          type: integer
+          format: int64
+        lote:
+          type:
+          - string
+          - 'null'
+        voucher:
+          type:
+          - string
+          - 'null'
+        autorizacion:
+          type:
+          - string
+          - 'null'
+        fecha:
+          type:
+          - string
+          - 'null'
+          format: date
+        valor:
+          $ref: '#/components/schemas/Dinero'
+        asiento:
+          type:
+          - string
+          - 'null'
+        perfil:
+          type:
+          - string
+          - 'null'
+      required:
+      - partidaId
+      - lote
+      - voucher
+      - autorizacion
+      - fecha
+      - valor
+      - asiento
+      - perfil
+    CandidataDeCruce:
+      type: object
+      description: Una cuenta por cobrar que se puede cruzar con el vale de una propuesta (AP-264)
+      properties:
+        cuentaPorCobrar:
+          $ref: '#/components/schemas/CuentaPorCobrarDelCruce'
+        propuesta:
+          type: boolean
+          description: Si es la que propuso el motor
+        noCoinciden:
+          type: array
+          description: 'Los datos del vale que no coinciden con los de esta cuenta por cobrar: `autorizacion` o `fecha`'
+          items:
+            type: string
+      required:
+      - cuentaPorCobrar
+      - propuesta
+      - noCoinciden
     Dinero:
       type: string
       pattern: ^-?\d+\.\d{2}$
