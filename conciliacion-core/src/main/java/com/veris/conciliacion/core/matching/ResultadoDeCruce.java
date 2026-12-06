@@ -63,10 +63,21 @@ public sealed interface ResultadoDeCruce
      *
      * @param candidatos las cuentas por cobrar con sus llaves, en orden de id
      * @param nivel el nivel en que se encontraron
+     * @param causa por qué, para decírselo a la analista (AP-271)
+     * @param llaves las llaves del nivel, para nombrarlas en el mensaje
+     * @param conSuImporte cuántas candidatas tienen el importe del vale
      */
-    record Colision(long voucherId, List<PartidaCandidata> candidatos, String nivel) implements ResultadoDeCruce {
+    record Colision(
+            long voucherId,
+            List<PartidaCandidata> candidatos,
+            String nivel,
+            CausaDeColision causa,
+            List<String> llaves,
+            int conSuImporte)
+            implements ResultadoDeCruce {
         public Colision {
             candidatos = List.copyOf(candidatos);
+            llaves = List.copyOf(llaves);
         }
     }
 

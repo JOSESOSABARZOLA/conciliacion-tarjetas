@@ -40,10 +40,12 @@ const SONDEO_OCULTA_MS = 10000;
 /** Los estados del error en el orden del filtro; el nombre sale del catálogo único (CUI-22). */
 const ESTADOS_DEL_ERROR = ['ABIERTO', 'EN_INVESTIGACION', 'EN_REPROCESO', 'RESUELTO_MATCH', 'RESUELTO_SOBRANTE', 'DESCARTADO'];
 
-/** Las acciones del diseño que aún no se pueden aplicar, y por qué (AP-223). */
+/**
+ * Las acciones del diseño que aún no se pueden aplicar, y por qué (AP-223). «Corregir el voucher» no está: los datos
+ * recibidos no se corrigen aquí, sino en AX (AP-262, AP-273).
+ */
 const NO_DISPONIBLES = [
-  { accion: 'Corregir el voucher', porQue: 'dónde se corrige el dato mal digitado está pendiente de VERIS (Q-37)' },
-  { accion: 'Aceptar con ajuste', porQue: 'la tolerancia de las diferencias está pendiente de VERIS (Q-38)' },
+  { accion: 'Aceptar con ajuste', porQue: 'todavía no está definido cuánta diferencia se acepta ni cómo se contabiliza' },
   { accion: 'Reclasificar a otro banco', porQue: 'falta definir qué asiento contable implica' },
 ];
 
@@ -84,6 +86,11 @@ export class Errores implements OnInit {
   protected readonly corte = computed(() => Number(this.corteId()));
   protected readonly resumen = signal<ResumenDeErrores | null>(null);
   protected readonly motivo = signal<string | null>(null);
+  /** El nombre del motivo filtrado, como lo dice el catálogo, y no su código (AP-271). */
+  protected readonly nombreDelMotivo = computed(() => {
+    const codigo = this.motivo();
+    return this.resumen()?.porMotivo.find((grupo) => grupo.motivo === codigo)?.etiqueta ?? codigo;
+  });
   protected readonly estado = new FormControl<string | null>(null);
   protected readonly estados = ESTADOS_DEL_ERROR.map((valor) => ({ valor, nombre: estadoLegible('error', valor).etiqueta }));
   protected readonly pagina = signal<Pagina<ErrorDeConciliacion> | null>(null);

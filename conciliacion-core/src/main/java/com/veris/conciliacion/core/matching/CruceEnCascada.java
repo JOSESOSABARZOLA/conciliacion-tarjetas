@@ -128,7 +128,10 @@ public final class CruceEnCascada {
             }
         }
         if (candidatas.size() > 1 || disputada || !partida.identidadUnica()) {
-            return new Colision(vale.id(), candidatas, nivel.id());
+            return new Colision(vale.id(), candidatas, nivel.id(), causa(candidatas, disputada), nivel.llaves(), (int)
+                    candidatas.stream()
+                            .filter(candidata -> candidata.valor().compareTo(vale.valor()) == 0)
+                            .count());
         }
         if (partida.valor().compareTo(vale.valor()) != 0) {
             return new DiferenciaDeValor(vale.id(), partida, vale.valor().menos(partida.valor()), nivel.id());
@@ -136,6 +139,16 @@ public final class CruceEnCascada {
         return nivel.requiereConfirmacion()
                 ? new Propuesto(vale.id(), partida, nivel.id())
                 : new Conciliado(vale.id(), partida, nivel.id());
+    }
+
+    /** Por qué no se concilia (AP-271): la disputa con otro vale primero, luego la línea repetida en el reporte. */
+    private static CausaDeColision causa(List<PartidaCandidata> candidatas, boolean disputada) {
+        if (disputada) {
+            return CausaDeColision.COMPARTIDA_CON_OTRO_VALE;
+        }
+        return candidatas.stream().anyMatch(candidata -> !candidata.identidadUnica())
+                ? CausaDeColision.REPETIDA_EN_EL_REPORTE
+                : CausaDeColision.VARIAS_CANDIDATAS;
     }
 
     /**

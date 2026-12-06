@@ -381,8 +381,12 @@ public class ErrorConciliacionService {
     private static Map<Accion, String> noDisponibles() {
         Map<Accion, String> motivos = new EnumMap<>(Accion.class);
         motivos.put(Accion.RECLASIFICAR, "Falta definir qué asiento contable implica reclasificar a otro banco");
-        motivos.put(Accion.ACEPTAR_AJUSTE, "La tolerancia de las diferencias está pendiente de VERIS (Q-38)");
-        motivos.put(Accion.CORREGIR_VOUCHER, "Dónde se corrige el dato mal digitado está pendiente de VERIS (Q-37)");
+        motivos.put(
+                Accion.ACEPTAR_AJUSTE, "Todavía no está definido cuánta diferencia se acepta ni cómo se contabiliza");
+        // AP-262 y AP-273: los datos recibidos no se corrigen en la solución
+        motivos.put(
+                Accion.CORREGIR_VOUCHER,
+                "Los datos recibidos no se corrigen aquí: corrija el dato en AX, cargue el reporte nuevo y reprocese");
         return Map.copyOf(motivos);
     }
 

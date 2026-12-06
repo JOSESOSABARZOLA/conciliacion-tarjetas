@@ -160,7 +160,7 @@ class BandejaDeErroresTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.aplicados").isEmpty())
                 .andExpect(jsonPath("$.rechazados[0].errorId").value(error))
-                .andExpect(jsonPath("$.rechazados[0].porQue").value(containsString("Q-38")));
+                .andExpect(jsonPath("$.rechazados[0].porQue").value(containsString("cuánta diferencia se acepta")));
         mvc.perform(acciones("AUDITOR", descartar(error))).andExpect(status().isForbidden());
     }
 

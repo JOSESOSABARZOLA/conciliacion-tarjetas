@@ -111,7 +111,23 @@ describe('Errores', () => {
     expect(filas[1].textContent).toContain('Resuelto: conciliado');
     expect(filas[1].textContent).toContain('Analista Sintética');
     expect(filas[1].textContent).toContain('Corrida 20');
-    expect(elemento.querySelector('details')?.textContent).toContain('Q-37');
+    const pendientes = elemento.querySelector('details')?.textContent ?? '';
+    expect(pendientes).toContain('Aceptar con ajuste');
+    expect(pendientes).not.toContain('Corregir el voucher');
+    expect(pendientes).not.toMatch(/Q-\d+/);
+  });
+
+  it('CP-021-01-14 al ver los errores de un motivo, el encabezado dice su nombre y no su código (AP-271)', async () => {
+    const { http, estable, elemento } = await abrir(true);
+
+    boton(elemento.querySelector('.motivo') as HTMLElement, 'Ver errores').click();
+    await estable();
+    http.expectOne((peticion) => peticion.url === '/api/v1/cortes/7/errores').flush(PAGINA);
+    await estable();
+
+    const encabezado = elemento.querySelector('.titulo h2') as HTMLElement;
+    expect(encabezado.textContent).toContain('Errores: Sin registro contable');
+    expect(encabezado.textContent).not.toContain('SIN_REGISTRO');
   });
 
   it('CP-037-03-2 descartar pide la justificación y aplica la acción a los elegidos', async () => {

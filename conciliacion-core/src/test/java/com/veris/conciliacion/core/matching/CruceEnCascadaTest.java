@@ -70,6 +70,12 @@ class CruceEnCascadaTest {
         return new PartidaCandidata(id, "h" + id, llaves(valor, fecha, llave), Money.de(valor), true);
     }
 
+    /** La colisión que se espera, con su causa y cuántas candidatas tienen el importe del vale (AP-271). */
+    private static Colision colision(
+            long vale, NivelDeCruce nivel, CausaDeColision causa, int conSuImporte, PartidaCandidata... candidatas) {
+        return new Colision(vale, List.of(candidatas), nivel.id(), causa, nivel.llaves(), conSuImporte);
+    }
+
     private static PartidaCandidata repetida(long id, String valor, String... llave) {
         return new PartidaCandidata(id, "repetida", llaves(valor, FECHA, llave), Money.de(valor), false);
     }
@@ -124,11 +130,7 @@ class CruceEnCascadaTest {
 
         assertThat(resultados)
                 .singleElement()
-                .isInstanceOfSatisfying(
-                        Colision.class,
-                        colision -> assertThat(colision.candidatos())
-                                .as("en orden de id: el resultado no depende del orden de llegada")
-                                .containsExactly(otra, una));
+                .isEqualTo(colision(1, EXACTO, CausaDeColision.VARIAS_CANDIDATAS, 2, otra, una));
     }
 
     @Test
@@ -138,7 +140,7 @@ class CruceEnCascadaTest {
 
         assertThat(cruzar(List.of(vale(1, "25.50", "777", "4521", "99881")), List.of(sola), DOS_NIVELES))
                 .as("su gemela pudo quedar fuera del universo: el motor no elige (DEC-006 p. 2)")
-                .containsExactly(new Colision(1, List.of(sola), "vale-cxc"));
+                .containsExactly(colision(1, EXACTO, CausaDeColision.REPETIDA_EN_EL_REPORTE, 1, sola));
     }
 
     @Test
@@ -153,10 +155,9 @@ class CruceEnCascadaTest {
 
         assertThat(resultados).extracting(ResultadoDeCruce::voucherId).containsExactly(1L, 2L);
         assertThat(resultados)
-                .allSatisfy(resultado -> assertThat(resultado)
-                        .isInstanceOfSatisfying(
-                                Colision.class,
-                                colision -> assertThat(colision.candidatos()).containsExactly(compartida)));
+                .containsExactly(
+                        colision(1, EXACTO, CausaDeColision.COMPARTIDA_CON_OTRO_VALE, 1, compartida),
+                        colision(2, EXACTO, CausaDeColision.COMPARTIDA_CON_OTRO_VALE, 1, compartida));
     }
 
     @Test
@@ -330,7 +331,7 @@ class CruceEnCascadaTest {
         PartidaCandidata otra = partida(11, "40.00", "777", "4600", "33333");
 
         assertThat(cruzar(List.of(vale(1, "40.00", "777", "4600", "22222")), List.of(otra, una), DOS_NIVELES))
-                .containsExactly(new Colision(1, List.of(una, otra), "vale-cxc-por-fecha"));
+                .containsExactly(colision(1, SIN_AUTORIZACION, CausaDeColision.VARIAS_CANDIDATAS, 2, una, otra));
     }
 
     @Test
@@ -387,12 +388,12 @@ class CruceEnCascadaTest {
         List<VoucherACruzar> vale = List.of(vale(1, "25.50", "777", "4521", "99881"));
 
         assertThat(cruzar(vale, List.of(una, otra, menor), UN_NIVEL))
-                .containsExactly(new Colision(1, List.of(una, otra, menor), "vale-cxc"));
+                .containsExactly(colision(1, EXACTO, CausaDeColision.VARIAS_CANDIDATAS, 2, una, otra, menor));
         assertThat(cruzar(vale, List.of(menor, mayor), UN_NIVEL))
-                .containsExactly(new Colision(1, List.of(menor, mayor), "vale-cxc"));
+                .containsExactly(colision(1, EXACTO, CausaDeColision.VARIAS_CANDIDATAS, 0, menor, mayor));
         assertThat(cruzar(vale, List.of(gemela, menor), UN_NIVEL))
                 .as("su gemela pudo quedar fuera del universo: el motor no la propone (DEC-006 p. 2)")
-                .containsExactly(new Colision(1, List.of(menor, gemela), "vale-cxc"));
+                .containsExactly(colision(1, EXACTO, CausaDeColision.REPETIDA_EN_EL_REPORTE, 1, menor, gemela));
     }
 
     @Test
@@ -407,8 +408,8 @@ class CruceEnCascadaTest {
                         List.of(diez, veinte),
                         UN_NIVEL))
                 .containsExactly(
-                        new Colision(1, List.of(diez, veinte), "vale-cxc"),
-                        new Colision(2, List.of(diez, veinte), "vale-cxc"));
+                        colision(1, EXACTO, CausaDeColision.COMPARTIDA_CON_OTRO_VALE, 1, diez, veinte),
+                        colision(2, EXACTO, CausaDeColision.COMPARTIDA_CON_OTRO_VALE, 1, diez, veinte));
     }
 
     @Test

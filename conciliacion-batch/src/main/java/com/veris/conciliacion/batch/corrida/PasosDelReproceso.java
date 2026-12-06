@@ -113,7 +113,7 @@ public class PasosDelReproceso {
         List<ErrorDelVoucher> siguen = new ArrayList<>();
         for (ResultadoDeCruce resultado :
                 CruceEnCascada.cruzar(datos.aCruzar(), datos.universo(), datos.niveles(), datos.rechazadas())) {
-            ErrorDelVoucher.de(resultado).ifPresent(siguen::add);
+            ErrorDelVoucher.de(resultado, datos.niveles()).ifPresent(siguen::add);
         }
         avance.iniciar(siguen.size());
         enBloques(siguen, bloque -> resultados.reabrirErrores(corridaId, bloque));

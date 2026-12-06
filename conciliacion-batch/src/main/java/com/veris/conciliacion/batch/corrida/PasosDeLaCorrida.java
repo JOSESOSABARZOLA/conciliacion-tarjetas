@@ -225,7 +225,7 @@ public class PasosDeLaCorrida {
         datos.rechazados().forEach(voucher -> errores.add(ErrorDelVoucher.rechazo(voucher)));
         for (ResultadoDeCruce resultado :
                 CruceEnCascada.cruzar(datos.aCruzar(), datos.universo(), datos.niveles(), datos.rechazadas())) {
-            ErrorDelVoucher.de(resultado).ifPresent(errores::add);
+            ErrorDelVoucher.de(resultado, datos.niveles()).ifPresent(errores::add);
         }
         avance.iniciar(errores.size());
         enBloques(errores, bloque -> resultados.registrarErrores(corridaId, bloque));

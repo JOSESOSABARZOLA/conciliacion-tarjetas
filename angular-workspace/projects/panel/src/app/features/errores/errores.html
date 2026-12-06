@@ -102,7 +102,7 @@
 @if (pagina(); as resultadoDePagina) {
   <div class="titulo">
     <h2>
-      {{ motivo() ? 'Errores del motivo ' + motivo() : 'Todos los errores' }}
+      {{ motivo() ? 'Errores: ' + nombreDelMotivo() : 'Todos los errores' }}
       @if (motivo()) {
         <button mat-button type="button" (click)="verPagina(null, 0)">Ver todos</button>
       }

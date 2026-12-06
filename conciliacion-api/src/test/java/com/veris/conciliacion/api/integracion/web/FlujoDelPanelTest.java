@@ -1,6 +1,7 @@
 package com.veris.conciliacion.api.integracion.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -192,6 +193,10 @@ class FlujoDelPanelTest {
                         .value(2))
                 .andExpect(jsonPath("$.porMotivo[?(@.motivo == 'COLISION')].cantidad")
                         .value(1))
+                .andExpect(jsonPath("$.porMotivo[?(@.motivo == 'COLISION')].etiqueta")
+                        .value("Más de una cuenta por cobrar posible"))
+                .andExpect(jsonPath("$.porMotivo[?(@.motivo == 'DIF_VALOR_CENTAVOS')].etiqueta")
+                        .value("Diferencia de valor"))
                 .andExpect(jsonPath("$.porMotivo[?(@.motivo == 'DIF_VALOR_CENTAVOS')].cantidad")
                         .value(1))
                 .andExpect(jsonPath("$.porMotivo[?(@.motivo == 'RECHAZO_BANCO')].cantidad")
@@ -201,12 +206,31 @@ class FlujoDelPanelTest {
                         .with(analista))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(2))
-                .andExpect(jsonPath("$.content[0].diagnostico.porQue").isNotEmpty());
+                .andExpect(jsonPath("$.content[0].diagnostico.porQue").isNotEmpty())
+                .andExpect(
+                        jsonPath("$.content[0].diagnostico.quePaso")
+                                .value(
+                                        "No hay en el reporte de AX ninguna cuenta por cobrar sin cruzar con el mismo lote, voucher"
+                                                + " y autorización que este vale, ni con el mismo lote, voucher, valor y fecha."))
+                .andExpect(jsonPath("$.content[0].diagnostico.queHacer").value(startsWith("Pida a caja")));
+        mvc.perform(get("/api/v1/cortes/" + corteId + "/errores")
+                        .param("motivo", "COLISION")
+                        .with(analista))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].diagnostico.porQue").value("Más de una cuenta por cobrar posible"))
+                .andExpect(jsonPath("$.content[0].diagnostico.quePaso")
+                        .value("Hay 2 cuentas por cobrar en AX con el mismo lote, voucher y autorización que este vale,"
+                                + " y las 2 tienen su importe. El motor no elige entre ellas."))
+                .andExpect(jsonPath("$.content[0].diagnostico.queHacer").value(startsWith("Busque en AX")));
         mvc.perform(get("/api/v1/cortes/" + corteId + "/errores")
                         .param("motivo", "DIF_VALOR_CENTAVOS")
                         .with(analista))
                 .andExpect(jsonPath("$.content[0].valorAx").isNotEmpty())
-                .andExpect(jsonPath("$.content[0].diferencia").isNotEmpty());
+                .andExpect(jsonPath("$.content[0].diferencia").isNotEmpty())
+                .andExpect(jsonPath("$.content[0].diagnostico.porQue").value("Diferencia de valor"))
+                .andExpect(jsonPath("$.content[0].diagnostico.quePaso")
+                        .value(startsWith("Su cuenta por cobrar en AX tiene otro importe: el vale es")))
+                .andExpect(jsonPath("$.content[0].diagnostico.queHacer").value(startsWith("Compare el importe")));
 
         String exportar = "{\"corteId\": " + corteId
                 + ", \"fechaContable\": \"2026-12-03\", \"plantillas\": [\"CXC\"], \"confirmarParcial\": ";

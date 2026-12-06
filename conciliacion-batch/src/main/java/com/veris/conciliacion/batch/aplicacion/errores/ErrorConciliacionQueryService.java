@@ -39,16 +39,26 @@ public class ErrorConciliacionQueryService {
      */
     private static final Map<String, String> ACCION_SUGERIDA = Map.of(
             "SIN_REGISTRO",
-                    "Pida a caja el registro que falta y reprocese; si no existe en ningún banco, derive a sobrante",
-            "OTRO_BANCO", "Confirme en qué banco se registró; reclasificar a otro banco aún no está disponible",
+            "Pida a caja el registro que falta en AX, cargue el reporte nuevo y reprocese. Si no existe en"
+                    + " ningún banco, derive a sobrante",
+            "OTRO_BANCO",
+            "Confirme en qué banco se registró; reclasificar a otro banco aún no está disponible",
             "VOUCHER_MAL_DIGITADO",
-                    "Compare fecha, valor y autorización con el ERP; corregir el voucher aún no está disponible (Q-37)",
-            "COLISION", "Investigue cuál de las cuentas por cobrar candidatas corresponde",
-            "DIF_VALOR_CENTAVOS", "Revise la diferencia; aceptar con ajuste aún no está disponible (Q-38)",
-            "PARTIDA_EN_VARIAS_LINEAS", "Investigue la partida registrada en varias líneas",
-            "RECHAZO_BANCO", "Gestione la recuperación con el liquidador y descarte el error con su justificación",
+            "Compare fecha, valor y autorización con AX. Si el dato está mal, corríjalo en AX, cargue el reporte"
+                    + " nuevo y reprocese",
+            "COLISION",
+            "Busque en AX las cuentas por cobrar con el lote y el voucher del vale. Si una está repetida o no"
+                    + " corresponde, corríjala en AX, cargue el reporte nuevo y reprocese. Elegir una desde el"
+                    + " panel todavía no está disponible",
+            "DIF_VALOR_CENTAVOS",
+            "Compare el importe del vale con el de AX. Si el de AX está mal, corríjalo allí, cargue el reporte"
+                    + " nuevo y reprocese. Aceptar la diferencia con un ajuste todavía no está disponible",
+            "PARTIDA_EN_VARIAS_LINEAS",
+            "Investigue la partida registrada en varias líneas",
+            "RECHAZO_BANCO",
+            "Gestione la recuperación con el liquidador y descarte el error con su justificación",
             "SOBRANTE_CANDIDATO",
-                    "Agote la búsqueda y, si no hay cuenta por cobrar en ningún banco, derive a sobrante");
+            "Agote la búsqueda y, si no hay cuenta por cobrar en ningún banco, derive a sobrante");
 
     private final ErrorConciliacionRepository errores;
     private final VoucherQueryService vouchers;

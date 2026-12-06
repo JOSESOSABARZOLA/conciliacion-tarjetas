@@ -6,8 +6,11 @@ import com.veris.conciliacion.core.matching.ResultadoDeCruce.Conciliado;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.DiferenciaDeValor;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.Propuesto;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.SinRegistro;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Lo no cruzado de un vale, con su motivo del catálogo (HU-036; CA-036-01). El detalle no lleva datos del registro:
@@ -20,27 +23,41 @@ import java.util.Optional;
  */
 public record ErrorDelVoucher(long voucherId, MotivoDeError motivo, String detalle, List<PartidaCandidata> candidatos) {
 
+    /** Cómo se nombra cada llave del cruce en un mensaje para la analista (AP-271). */
+    private static final Map<String, String> NOMBRES_DE_LLAVES = Map.of(
+            "lote", "lote",
+            "voucher", "voucher",
+            "autorizacion", "autorización",
+            "referencia", "referencia",
+            "valor_total", "valor",
+            "fecha_vale", "fecha");
+
     public ErrorDelVoucher {
         candidatos = List.copyOf(candidatos);
     }
 
-    /** El error de un resultado del cruce; un vale conciliado o con un cruce propuesto no tiene. */
+    /** El error de un resultado del cruce, sin los niveles: «Sin registro» lo dice con una frase general. */
     public static Optional<ErrorDelVoucher> de(ResultadoDeCruce resultado) {
+        return de(resultado, List.of());
+    }
+
+    /**
+     * El error de un resultado del cruce; un vale conciliado o con un cruce propuesto no tiene.
+     *
+     * @param niveles los niveles con que se cruzó, para decir con qué se buscó la cuenta por cobrar (AP-272)
+     */
+    public static Optional<ErrorDelVoucher> de(ResultadoDeCruce resultado, List<NivelDeCruce> niveles) {
         return switch (resultado) {
             case Conciliado conciliado -> Optional.empty();
             case Propuesto propuesto -> Optional.empty();
             case SinRegistro sin ->
                 Optional.of(new ErrorDelVoucher(
-                        sin.voucherId(),
-                        MotivoDeError.SIN_REGISTRO,
-                        "Ninguna cuenta por cobrar de la carga sellada tiene sus llaves",
-                        List.of()));
+                        sin.voucherId(), MotivoDeError.SIN_REGISTRO, detalleSinRegistro(niveles), List.of()));
             case Colision colision ->
                 Optional.of(new ErrorDelVoucher(
                         colision.voucherId(),
                         MotivoDeError.COLISION,
-                        colision.candidatos().size() + " cuentas por cobrar con sus llaves, repetidas en el reporte o"
-                                + " compartidas con otro vale: lo decide una persona (RB-27)",
+                        detalleDeColision(colision),
                         colision.candidatos()));
             case DiferenciaDeValor diferencia ->
                 Optional.of(new ErrorDelVoucher(
@@ -51,14 +68,85 @@ public record ErrorDelVoucher(long voucherId, MotivoDeError motivo, String detal
         };
     }
 
+    /** Qué pasó con un vale sin registro, nivel a nivel (AP-272). */
+    private static String detalleSinRegistro(List<NivelDeCruce> niveles) {
+        String inicio = "No hay en el reporte de AX ninguna cuenta por cobrar sin cruzar ";
+        if (niveles.isEmpty()) {
+            return inicio + "que coincida con este vale.";
+        }
+        StringBuilder texto = new StringBuilder(inicio)
+                .append("con el mismo ")
+                .append(enPalabras(niveles.getFirst().llaves()))
+                .append(" que este vale");
+        niveles.stream()
+                .skip(1)
+                .forEach(nivel -> texto.append(", ni con el mismo ").append(enPalabras(nivel.llaves())));
+        return texto.append('.').toString();
+    }
+
+    /** Qué pasó, con las palabras de la analista y según la causa (AP-271). El motor nunca elige (RB-27). */
+    private static String detalleDeColision(Colision colision) {
+        int candidatas = colision.candidatos().size();
+        String llaves = enPalabras(colision.llaves());
+        return switch (colision.causa()) {
+            case VARIAS_CANDIDATAS ->
+                "Hay " + candidatas + " cuentas por cobrar en AX con el mismo " + llaves + " que este vale, y "
+                        + cuantasConSuImporte(colision.conSuImporte(), candidatas) + ". El motor no elige entre ellas.";
+            case REPETIDA_EN_EL_REPORTE -> {
+                long veces = vecesRepetida(colision.candidatos());
+                yield "La cuenta por cobrar de este vale está repetida en el reporte de AX"
+                        + (veces > 1 ? ": aparece " + veces + " veces," : ",")
+                        + " con el mismo asiento e importe. El motor no sabe cuál cerrar.";
+            }
+            case COMPARTIDA_CON_OTRO_VALE ->
+                "Otro vale del corte tiene el mismo " + llaves + ", y los dos apuntan a "
+                        + (candidatas == 1
+                                ? "la misma cuenta por cobrar. El motor no la asigna a ninguno."
+                                : "las mismas cuentas por cobrar. El motor no las asigna a ninguno.");
+        };
+    }
+
+    private static String cuantasConSuImporte(int conSuImporte, int candidatas) {
+        if (conSuImporte == 0) {
+            return "ninguna tiene su importe";
+        }
+        if (conSuImporte == candidatas) {
+            return "las " + candidatas + " tienen su importe";
+        }
+        return conSuImporte + " de ellas " + (conSuImporte == 1 ? "tiene" : "tienen") + " su importe";
+    }
+
+    /** Cuántas veces aparece en las candidatas la cuenta por cobrar que se repite en el reporte. */
+    private static long vecesRepetida(List<PartidaCandidata> candidatos) {
+        return candidatos.stream()
+                .filter(candidata -> !candidata.identidadUnica())
+                .collect(Collectors.groupingBy(PartidaCandidata::identidadHash, Collectors.counting()))
+                .values()
+                .stream()
+                .max(Long::compare)
+                .orElse(0L);
+    }
+
+    /** «lote, voucher y autorización». */
+    private static String enPalabras(List<String> llaves) {
+        List<String> nombres = new ArrayList<>(llaves.stream()
+                .map(llave -> NOMBRES_DE_LLAVES.getOrDefault(llave, llave.replace('_', ' ')))
+                .toList());
+        if (nombres.size() == 1) {
+            return nombres.getFirst();
+        }
+        String ultimo = nombres.removeLast();
+        return String.join(", ", nombres) + " y " + ultimo;
+    }
+
     /**
-     * El detalle de una diferencia de valor, con el signo de la bandeja: liquidador − ERP. Un valor positivo es un vale que vale
-     * más que la cuenta por cobrar.
+     * El detalle de una diferencia de valor, con el signo de la bandeja: liquidador − ERP. Un valor positivo es un vale
+     * mayor que su cuenta por cobrar (AP-272).
      */
     private static String detalleDeDiferencia(Money diferencia) {
-        String cuanto = diferencia.esNegativo() ? diferencia.negado() + " menos" : diferencia + " más";
-        return "El vale vale " + cuanto + " que la cuenta por cobrar con sus llaves (liquidador − ERP: " + diferencia
-                + "; provisional: G-24)";
+        String cuanto = diferencia.esNegativo() ? diferencia.negado() + " menor" : diferencia + " mayor";
+        return "Su cuenta por cobrar en AX tiene otro importe: el vale es " + cuanto + " (liquidador − ERP: "
+                + diferencia + ").";
     }
 
     /** Un vale que rechazó el liquidador: no entra en el cruce (DEC-008 §2.4). */
