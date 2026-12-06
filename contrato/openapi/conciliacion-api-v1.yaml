@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.15.0-borrador
-  description: '**0.15.0-borrador (AP-276, 06-dic-2026):** el rastro de un error de la bandeja (SCR-008; HU-040, HU-051). `getErroresXRastro` (OPA-081) devuelve el esquema `RastroDeError`: el error, de dónde viene el vale con su registro tal como llegó, qué buscó el motor, las cuentas por cobrar candidatas y las parecidas, y su historia. El Excel de errores (OPA-048) añade fecha del vale, liquidación, archivo y fila, candidatas, corrida, apertura, reprocesos y última acción.
+  version: 0.16.0-borrador
+  description: '**0.16.0-borrador (AP-276, 06-dic-2026):** las filas observadas de un archivo y el reporte para el liquidador. `getArchivosXFilasObservadas` (OPA-082) devuelve el esquema `FilasObservadas`, con el contenido de cada fila leído del archivo original. `getCortesXReporteBancoXlsx` (OPA-083) genera el Excel para el liquidador, solo para los roles que operan.
+
+  **0.15.0-borrador (AP-276, 06-dic-2026):** el rastro de un error de la bandeja (SCR-008; HU-040, HU-051). `getErroresXRastro` (OPA-081) devuelve el esquema `RastroDeError`: el error, de dónde viene el vale con su registro tal como llegó, qué buscó el motor, las cuentas por cobrar candidatas y las parecidas, y su historia. El Excel de errores (OPA-048) añade fecha del vale, liquidación, archivo y fila, candidatas, corrida, apertura, reprocesos y última acción.
 
   **0.14.0-borrador (AP-264, 06-dic-2026):** cruces propuestos entre un vale y una cuenta por cobrar (SCR-009; HU-020). `getCortesXMatchesDebiles` devuelve el esquema `CrucePropuesto`, con el vale, su cuenta por cobrar, el nivel, los campos que no coinciden y cuántas candidatas alternas hay; deja de describir un cruce con el banco, que tiene sus operaciones desde la 0.11.0. `getMatchesXCandidatas` devuelve `{candidatas}` con el esquema `CandidataDeCruce`. En `postMatchesConfirmarLote`, `confirmados` es la lista de `{matchId, estado}` y `rechazados` la de `{matchId, quePaso, porQue}`.
 
@@ -864,6 +866,72 @@ paths:
               schema:
                 type: string
                 format: binary
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '400':
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '404':
+          description: 'Recurso inexistente: `RECURSO_NO_ENCONTRADO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+  /archivos/{id}/filas-observadas:
+    get:
+      operationId: getArchivosXFilasObservadas
+      tags:
+      - Ingesta
+      summary: Filas observadas o apartadas de un archivo
+      x-id: OPA-082
+      x-estado: propuesto
+      x-fuente: AP-275, AP-276 (líder técnico, 06-dic-2026)
+      x-roles: AN, CO, AU, AD
+      x-pantallas: SCR-003, SCR-004
+      x-historias: HU-015, HU-016
+      description: 'Las filas de un archivo que la lectura dejó observadas o apartadas, con su motivo y su contenido tal como llegó, leído del archivo original (AP-276). Las columnas con datos personales del layout no se muestran (PM-08). Como máximo 500 filas; `total` dice cuántas hay. Si el archivo se rechazó, `motivoDelRechazo` dice por qué'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FilasObservadas'
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -5554,6 +5622,82 @@ paths:
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
+  /cortes/{id}/reporte-banco.xlsx:
+    get:
+      operationId: getCortesXReporteBancoXlsx
+      tags:
+      - Exportables
+      summary: Reporte para el liquidador
+      x-id: OPA-083
+      x-estado: propuesto
+      x-fuente: AP-275, AP-276 (líder técnico, 06-dic-2026)
+      x-roles: AN, CO, AD
+      x-pantallas: SCR-006
+      x-historias: HU-052
+      description: 'Un Excel para enviar al liquidador del corte, solo con datos de sus propios archivos (AP-276): vales rechazados con su causal; filas observadas o apartadas de sus archivos con su contenido; sus archivos rechazados, recibidos en los 7 días siguientes al cierre del corte (provisional); y las liquidaciones cuya acreditación no cuadra o no llegó. No lleva asientos, perfiles, cuentas ni datos de AX o de caja, ni los errores internos (D-T3). Se genera al momento y no se guarda; la descarga queda en la auditoría (D-T4). Solo lo descargan los roles que operan (D-T2)'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '400':
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '403':
+          description: 'El rol no tiene permiso: `ROL_SIN_PERMISO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '404':
+          description: 'Recurso inexistente: `RECURSO_NO_ENCONTRADO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
   /exportables:
     get:
       operationId: getExportables
@@ -8285,6 +8429,65 @@ components:
       - quien
       - accion
       - detalle
+    FilasObservadas:
+      type: object
+      description: Las filas de un archivo que la lectura dejó observadas o apartadas (AP-276)
+      properties:
+        archivoId:
+          type: integer
+          format: int64
+        nombre:
+          type: string
+        estado:
+          type: string
+        motivoDelRechazo:
+          type:
+          - string
+          - 'null'
+        total:
+          type: integer
+          description: Cuántas filas observadas o apartadas tiene el archivo; `filas` trae como máximo 500
+        filas:
+          type: array
+          items:
+            type: object
+            properties:
+              fila:
+                type: integer
+              tipo:
+                type: string
+                enum:
+                - OBSERVADA
+                - APARTADA
+              motivo:
+                type: string
+              contenido:
+                type: array
+                description: La fila tal como llegó, sin las columnas con datos personales; vacía si el archivo ya no se puede leer
+                items:
+                  type: object
+                  properties:
+                    columna:
+                      type: string
+                    valor:
+                      type:
+                      - string
+                      - 'null'
+                  required:
+                  - columna
+                  - valor
+            required:
+            - fila
+            - tipo
+            - motivo
+            - contenido
+      required:
+      - archivoId
+      - nombre
+      - estado
+      - motivoDelRechazo
+      - total
+      - filas
     Dinero:
       type: string
       pattern: ^-?\d+\.\d{2}$
