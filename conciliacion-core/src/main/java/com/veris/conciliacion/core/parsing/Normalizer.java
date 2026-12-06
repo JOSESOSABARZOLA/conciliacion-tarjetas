@@ -182,6 +182,9 @@ public final class Normalizer {
                 motivos.add(derivado.getKey() + ": " + e.getMessage());
             }
         }
+        columnaSinTitulo(entrada, fila)
+                .ifPresent(columna ->
+                        motivos.add("Hay datos en la columna " + columna + ", que no tiene título en la cabecera"));
         acumulado.sumarAlBloque(campos);
         if (!motivos.isEmpty()) {
             acumulado.observar(new Anotacion(fila.linea(), String.join("; ", motivos)));
@@ -378,6 +381,26 @@ public final class Normalizer {
             posiciones.put(origen, cabecera.indexOf(origen));
         }
         return posiciones;
+    }
+
+    /**
+     * La primera columna, desde 1, en la que la fila trae un dato sin título en la cabecera: un dato así no es de
+     * ninguna columna del layout y la fila puede estar desplazada (AP-263). Vacío si no hay ninguno o si el archivo no
+     * tiene cabecera.
+     */
+    private static Optional<Integer> columnaSinTitulo(Entrada entrada, HojaLeida.Fila fila) {
+        if (!entrada.layout().archivo().tieneCabecera()) {
+            return Optional.empty();
+        }
+        List<String> cabecera = entrada.hoja().cabecera();
+        for (int posicion = 0; posicion < fila.celdas().size(); posicion++) {
+            boolean sinTitulo =
+                    posicion >= cabecera.size() || cabecera.get(posicion).isBlank();
+            if (sinTitulo && !fila.celdas().get(posicion).isBlank()) {
+                return Optional.of(posicion + 1);
+            }
+        }
+        return Optional.empty();
     }
 
     private static Map<String, String> textosPorDestino(

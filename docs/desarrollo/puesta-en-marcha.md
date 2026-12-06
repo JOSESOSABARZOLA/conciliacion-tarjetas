@@ -97,7 +97,7 @@ El reporte llega por carga manual: la subida desde el panel llega con la pieza 8
 - **Validarlo es leerlo** con el layout del pack común (`config/common/layouts/erp-cxc-abiertas.yaml`), con las 25 columnas del reporte real de AX (AP-260): las que el cruce no usa se ignoran, y los textos de la transacción y «Aprobado por», que traen datos personales, no se guardan ni en el registro original. Se rechaza si no se puede leer, si su cabecera no es la del layout o si no trae ninguna partida que cargar.
 - **Lo que no se carga queda en `metadatos`:**
   - las partidas de perfil `clientes generales`, contadas por el filtro (RB-12). La lista es el parámetro `perfiles_excluidos` de `common.yaml`;
-  - las partidas observadas, con su línea y el campo que falla: un campo obligatorio vacío, también el perfil contable, o un valor que no se puede transformar, como un importe con más de dos decimales. La marca de caja no se lee: no es llave (DIN-19).
+  - las partidas observadas, con su línea y el campo que falla: un campo obligatorio vacío, también el perfil contable, un valor que no se puede transformar, como un importe con más de dos decimales, o un dato en una columna que no tiene título en la cabecera (AP-263). La marca de caja no se lee: no es llave (DIN-19).
 - **`IngestaService.cargarReporteErp` lo carga** en `partidas_abiertas_erp` (FLN-04; TRX-12), sin job:
   - por bloques de 1.000 partidas, cada uno en su transacción y todavía no vigentes;
   - con la identidad de negocio `PROVISIONAL-1` de DEC-006 §3 y las llaves sin ceros a la izquierda. Si una identidad se repite en la carga, ninguna de esas partidas entra en el cruce;

@@ -275,6 +275,58 @@ class NormalizerTest {
     }
 
     @Test
+    @DisplayName("CP-015-03-2 Una fila con datos más allá de la cabecera queda observada, con su columna, y su bloque"
+            + " sigue cuadrando")
+    void datosFueraDeLaCabecera() {
+        List<List<Object>> filas = bloque(LIQUIDACION, vale("4521", "10.10"), vale("4522", "20.20"));
+        List<Object> conUnDatoDeMas = new ArrayList<>(filas.get(1));
+        conUnDatoDeMas.add("DATO SIN COLUMNA");
+        filas.set(1, conUnDatoDeMas);
+        List<Object> conUnaCeldaVacia = new ArrayList<>(filas.get(2));
+        conUnaCeldaVacia.add("");
+        filas.set(2, conUnaCeldaVacia);
+        int columnas = ExcelDePrueba.cabecera(layout).size();
+
+        ResultadoNormalizacion resultado = normalizar(filas);
+
+        assertThat(resultado.cuadra())
+                .as("el vale observado sigue sumando en su bloque: el archivo no se rechaza")
+                .isTrue();
+        assertThat(resultado.vouchers())
+                .as("una celda vacía de más no es un dato")
+                .extracting(VoucherNormalizado::linea)
+                .containsExactly(4);
+        assertThat(resultado.observadas()).singleElement().satisfies(observada -> {
+            assertThat(observada.linea()).isEqualTo(3);
+            assertThat(observada.motivo())
+                    .isEqualTo("Hay datos en la columna " + (columnas + 1) + ", que no tiene título en la cabecera");
+        });
+    }
+
+    @Test
+    @DisplayName(
+            "CP-015-03-3 Un dato bajo una columna sin título, en medio de la cabecera, también deja la fila observada")
+    void datosBajoUnaColumnaSinTitulo() {
+        List<Object> cabecera = ExcelDePrueba.cabecera(layout);
+        cabecera.add("");
+        cabecera.add("");
+        List<List<Object>> filas = bloque(LIQUIDACION, vale("4521", "10.10"));
+        List<Object> conDato = new ArrayList<>(filas.get(1));
+        conDato.add("DATO SIN COLUMNA");
+        filas.set(1, conDato);
+        List<List<Object>> todas = new ArrayList<>();
+        todas.add(cabecera);
+        todas.addAll(filas);
+
+        ResultadoNormalizacion resultado = normalizarFilas("ARCHIVO.XLS", todas);
+
+        assertThat(resultado.vouchers()).isEmpty();
+        assertThat(resultado.observadas())
+                .singleElement()
+                .satisfies(observada -> assertThat(observada.motivo()).contains("no tiene título en la cabecera"));
+    }
+
+    @Test
     @DisplayName("RNF-040 Los importes se suman exactos, al centavo: 0.10 + 0.20 es 0.30")
     void sumasExactas() {
         ResultadoNormalizacion resultado = normalizar(bloque(LIQUIDACION, vale("4521", "0.10"), vale("4522", "0.20")));
