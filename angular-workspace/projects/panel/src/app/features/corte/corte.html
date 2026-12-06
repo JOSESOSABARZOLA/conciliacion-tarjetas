@@ -17,6 +17,9 @@
       @if (ultimaCompletada(); as completada) {
         <a mat-stroked-button [href]="rutaDelResumen(completada.id)" download>Descargar resumen</a>
       }
+      @if (puedeOperar()) {
+        <a mat-stroked-button [href]="rutaDelReporteParaElBanco(datos.corteId)" download>Reporte para el banco</a>
+      }
       <a mat-button [routerLink]="['/errores', datos.corteId]">Ver errores</a>
       <a mat-button routerLink="/sobrantes" [queryParams]="{ corteId: datos.corteId }">Ver sobrantes</a>
       <a mat-button [routerLink]="['/cortes', datos.corteId, 'cruces-propuestos']">Cruces por confirmar</a>

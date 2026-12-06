@@ -17,9 +17,12 @@ import com.veris.conciliacion.core.puertos.AlmacenArchivos;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
@@ -102,9 +105,50 @@ public class LecturaDeExcel {
         CamposCanonicos campos = packs.comun()
                 .flatMap(comun -> comun.pack().camposCanonicos())
                 .orElseThrow(() -> new LecturaNoValida("El pack común no está habilitado"));
-        HojaLeida hoja;
+        return normalizer.normalizar(
+                new Normalizer.Entrada(layout, campos, llaves, parametros, nombre, hoja(ruta, layout)));
+    }
+
+    /**
+     * Las filas pedidas de un archivo tal como llegaron, por nombre de columna y en el orden del archivo, sin las
+     * columnas que el layout marca con datos personales (PM-08). Para mostrar las filas observadas o apartadas (AP-276).
+     * Una celda más allá de la cabecera se nombra por su posición.
+     *
+     * @param rol qué insumo es: elige el layout del pack
+     * @param pack el pack con que se validó el archivo
+     * @return por línea de la hoja, sus celdas
+     * @throws LecturaNoValida si el pack no tiene un layout para el archivo o el archivo no se puede leer con él
+     */
+    public Map<Integer, Map<String, String>> filas(
+            String ruta, String nombre, RolLayout rol, PackDesplegado pack, Set<Integer> lineas) {
+        LayoutDelPack layout =
+                rol == RolLayout.LIQUIDACION_ADQUIRENTE ? layoutDeLiquidacion(pack, nombre) : unicoEnExcel(pack, rol);
+        Set<String> personales = layout.campos().stream()
+                .filter(LayoutDelPack.CampoDelLayout::datoPersonal)
+                .flatMap(campo -> campo.columna().stream())
+                .collect(Collectors.toSet());
+        HojaLeida hoja = hoja(ruta, layout);
+        Map<Integer, Map<String, String>> filas = new TreeMap<>();
+        for (HojaLeida.Fila fila : hoja.filas()) {
+            if (lineas.contains(fila.linea())) {
+                Map<String, String> celdas = new LinkedHashMap<>();
+                for (int posicion = 0; posicion < fila.celdas().size(); posicion++) {
+                    String columna = posicion < hoja.cabecera().size()
+                            ? hoja.cabecera().get(posicion)
+                            : "Columna " + (posicion + 1);
+                    if (!personales.contains(columna)) {
+                        celdas.put(columna, fila.celda(posicion));
+                    }
+                }
+                filas.put(fila.linea(), celdas);
+            }
+        }
+        return filas;
+    }
+
+    private HojaLeida hoja(String ruta, LayoutDelPack layout) {
         try (InputStream contenido = almacen.abrir(ruta)) {
-            hoja = esXlsx(layout)
+            return esXlsx(layout)
                     ? LectorXlsx.leer(
                             contenido,
                             layout.archivo(),
@@ -115,7 +159,17 @@ public class LecturaDeExcel {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        return normalizer.normalizar(new Normalizer.Entrada(layout, campos, llaves, parametros, nombre, hoja));
+    }
+
+    private static LayoutDelPack unicoEnExcel(PackDesplegado pack, RolLayout rol) {
+        List<LayoutDelPack> layouts = pack.pack().layouts().stream()
+                .filter(layout -> layout.rol() == rol)
+                .filter(LecturaDeExcel::enExcel)
+                .toList();
+        if (layouts.size() != 1) {
+            throw new LecturaNoValida("El pack no tiene un único layout en Excel para " + rol.valor());
+        }
+        return layouts.getFirst();
     }
 
     /**

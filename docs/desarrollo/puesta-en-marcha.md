@@ -150,6 +150,11 @@ El modelo de lectura es `RastroDeErrorRepository`, en el área de errores, que l
 
 El **Excel de errores** del corte (`/cortes/{id}/exportables/errores.xlsx`) añade fecha del vale, liquidación, archivo, fila, candidatas (asiento e importe), corrida, abierto el, reprocesos y última acción.
 
+### Filas observadas y reporte para el liquidador (HU-015, HU-052; AP-276)
+
+- **Filas observadas de un archivo** (`GET /api/v1/archivos/{id}/filas-observadas`, OPA-082), en el detalle de cada archivo recibido: la línea y el motivo vienen de los metadatos; el contenido se lee del archivo original guardado (`LecturaDeExcel.filas`), sin las columnas que el layout marca con `dato_personal` (PM-08). Hasta 500 filas, con el total.
+- **Reporte para el liquidador** (`GET /api/v1/cortes/{id}/reporte-banco.xlsx`, OPA-083), con el enlace «Reporte para el banco» del corte, solo para los roles que operan (D-T2). Cinco hojas: el corte; los vales rechazados, con su causal; las filas observadas o apartadas de sus archivos; sus archivos rechazados recibidos en los 7 días siguientes al cierre del corte (provisional, porque un archivo rechazado no tiene corte; no entran los que el pack deshabilita); y las liquidaciones con la acreditación con diferencia o sin acreditación. **Solo datos del liquidador:** ni asientos, ni perfiles, ni cuentas, ni los errores internos (D-T3). Se genera al momento y no se guarda; la descarga queda en la auditoría como `EXPORTABLE_DESCARGADO` sobre la tabla `cortes` (D-T4).
+
 ### Archivo de cuentas por cobrar para BC (HU-043; AP-192)
 
 `ExportacionService.generar` genera el archivo de un corte; la llamada desde el panel llega con la pieza 8. `ExportacionService.descargar` lo entrega: la descarga es el canal interino hacia BC (PDA-11).

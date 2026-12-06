@@ -33,6 +33,42 @@
     }
   </dl>
 
+  @if (filas(); as observadas) {
+    <section aria-labelledby="titulo-filas-observadas">
+      <h3 id="titulo-filas-observadas">Filas observadas o apartadas</h3>
+      @if (observadas.total === 0) {
+        <p>Ninguna: la lectura no dejó ninguna fila observada ni apartada.</p>
+      } @else {
+        @if (observadas.total > observadas.filas.length) {
+          <p>Se muestran {{ observadas.filas.length }} de {{ observadas.total }}.</p>
+        }
+        <table class="tabla">
+          <caption>
+            Las filas tal como llegaron, sin las columnas con datos personales
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col" class="numero">Fila</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Qué tiene la fila</th>
+              <th scope="col">Contenido</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (fila of observadas.filas; track fila.fila) {
+              <tr>
+                <td class="numero">{{ fila.fila }}</td>
+                <td>{{ tipo(fila.tipo) }}</td>
+                <td>{{ fila.motivo }}</td>
+                <td>{{ contenido(fila) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+  }
+
   @if (sePuedeAnular()) {
     <form class="anulacion" [formGroup]="formulario" (ngSubmit)="anular()">
       <p>

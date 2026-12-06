@@ -18,6 +18,14 @@ export class ExportablesApi {
     return `${API}/cortes/${corteId}/exportables/errores.xlsx`;
   }
 
+  /**
+   * El reporte del corte para su liquidador (OPA-083; AP-276): se genera al momento, no se archiva y su descarga queda en
+   * la auditoría. Solo lo descarga quien opera.
+   */
+  rutaDelReporteParaElBanco(corteId: number): string {
+    return `${API}/cortes/${corteId}/reporte-banco.xlsx`;
+  }
+
   /** El Excel archivado, tal cual, sin volver a generarlo (OPA-079). */
   rutaDelArchivado(id: number): string {
     return `${API}/exportables/${id}/archivo`;

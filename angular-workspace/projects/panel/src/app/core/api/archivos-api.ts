@@ -1,7 +1,15 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { ArchivoCargado, ArchivoNoProcesado, ArchivoRecibido, FiltrosDeArchivos, Pagina, TipoDeArchivo } from './contrato';
+import {
+  ArchivoCargado,
+  ArchivoNoProcesado,
+  ArchivoRecibido,
+  FilasObservadas,
+  FiltrosDeArchivos,
+  Pagina,
+  TipoDeArchivo,
+} from './contrato';
 import { API } from './ruta';
 
 @Injectable({ providedIn: 'root' })
@@ -37,6 +45,11 @@ export class ArchivosApi {
   /** La dirección del original, para descargarlo con la sesión del navegador (OPA-010). */
   contenido(id: number): string {
     return `${API}/archivos/${id}/contenido`;
+  }
+
+  /** Las filas observadas o apartadas, con su motivo y su contenido tal como llegó (OPA-082; AP-276). */
+  filasObservadas(id: number): Observable<FilasObservadas> {
+    return this.http.get<FilasObservadas>(`${API}/archivos/${id}/filas-observadas`);
   }
 
   /** Anula el archivo y, si es una entrega, sus Excel (OPA-011, provisional hasta Q-65). */

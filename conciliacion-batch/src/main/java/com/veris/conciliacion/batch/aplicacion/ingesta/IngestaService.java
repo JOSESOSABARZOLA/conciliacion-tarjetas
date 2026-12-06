@@ -63,6 +63,12 @@ import tools.jackson.databind.node.ObjectNode;
 @Service
 public class IngestaService {
 
+    /**
+     * Cómo empieza el motivo de un archivo que el pack deshabilita (AP-253): no es un error del liquidador, y el reporte
+     * para el banco no lo incluye (AP-276).
+     */
+    public static final String MOTIVO_DESHABILITADO = "Archivo deshabilitado en el pack";
+
     private static final Logger LOG = LoggerFactory.getLogger(IngestaService.class);
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String TABLA = "archivos_ingestados";
@@ -305,7 +311,7 @@ public class IngestaService {
     private EstadoArchivo validarLiquidacion(ArchivoIngestado archivo, PackDesplegado pack) {
         Optional<String> deshabilitado = motivoDeshabilitado(pack, archivo.getNombreOriginal());
         if (deshabilitado.isPresent()) {
-            return rechazar(archivo, "Archivo deshabilitado en el pack (AP-253): " + deshabilitado.get());
+            return rechazar(archivo, MOTIVO_DESHABILITADO + " (AP-253): " + deshabilitado.get());
         }
         ResultadoNormalizacion resultado;
         try {

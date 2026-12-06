@@ -75,6 +75,9 @@ public class SeguridadConfig {
                         .hasAnyRole(OPERAN)
                         .requestMatchers(HttpMethod.GET, BASE + "/exportaciones/*/archivo")
                         .hasAnyRole(OPERAN)
+                        // El reporte para el liquidador sale de VERIS: solo quien opera (AP-276, D-T2)
+                        .requestMatchers(HttpMethod.GET, BASE + "/cortes/*/reporte-banco.xlsx")
+                        .hasAnyRole(OPERAN)
                         // La exportación (AP-228): vista previa y transiciones del archivo
                         .requestMatchers(HttpMethod.POST, BASE + "/exportaciones/**")
                         .hasAnyRole(OPERAN)

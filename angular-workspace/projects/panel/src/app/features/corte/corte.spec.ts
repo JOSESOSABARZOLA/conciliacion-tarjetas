@@ -218,6 +218,14 @@ describe('Corte', () => {
     expect(aviso.textContent).toContain('Nada se contabilizó');
   });
 
+  it('CP-052-01-5 quien opera ve «Reporte para el banco», que descarga el reporte del corte para su liquidador', async () => {
+    const { elemento } = await abrir();
+    const enlace = Array.from(elemento.querySelectorAll('a[download]')).find((a) =>
+      a.textContent?.includes('Reporte para el banco'),
+    );
+    expect(enlace?.getAttribute('href')).toBe('/api/v1/cortes/7/reporte-banco.xlsx');
+  });
+
   it('CP-019-01-3 conciliar lanza la corrida del corte y vuelve a leerlo', async () => {
     const { fixture, http, elemento } = await abrir();
     const conciliar = Array.from(elemento.querySelectorAll('button')).find((boton) =>

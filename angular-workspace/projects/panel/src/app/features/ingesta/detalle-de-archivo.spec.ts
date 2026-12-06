@@ -62,6 +62,38 @@ describe('DetalleDeArchivo', () => {
     expect(cerrar).toHaveBeenCalledWith(true);
   });
 
+  it('CP-015-03-5 el detalle muestra las filas observadas o apartadas, con su motivo y su contenido tal como llegó', async () => {
+    const { fixture, elemento } = await abrir(false);
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/v1/archivos/5/filas-observadas')
+      .flush({
+        archivoId: 5,
+        nombre: 'entrega.zip',
+        estado: 'PROCESADO',
+        motivoDelRechazo: null,
+        total: 1,
+        filas: [
+          {
+            fila: 12,
+            tipo: 'OBSERVADA',
+            motivo: 'Hay datos en la columna 33, que no tiene título en la cabecera',
+            contenido: [
+              { columna: 'EUN5NU', valor: '2' },
+              { columna: 'Columna 33', valor: 'DATO-SUELTO' },
+            ],
+          },
+        ],
+      });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const tabla = elemento.querySelector('section table') as HTMLElement;
+    expect(tabla.textContent).toContain('12');
+    expect(tabla.textContent).toContain('Observada');
+    expect(tabla.textContent).toContain('no tiene título en la cabecera');
+    expect(tabla.textContent).toContain('EUN5NU: 2; Columna 33: DATO-SUELTO');
+  });
+
   it('AP-219 sin motivo no anula, y un rol que no opera no ve la anulación', async () => {
     const { elemento } = await abrir(true);
     elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));

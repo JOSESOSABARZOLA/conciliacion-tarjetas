@@ -9,7 +9,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { firstValueFrom } from 'rxjs';
 import { ArchivosApi } from '../../core/api/archivos-api';
-import { ArchivoRecibido } from '../../core/api/contrato';
+import { ArchivoRecibido, FilasObservadas } from '../../core/api/contrato';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 
@@ -50,6 +50,29 @@ export class DetalleDeArchivo {
   protected readonly anulando = signal(false);
   protected readonly error = signal<Diagnostico | null>(null);
   protected readonly descarga = this.archivos.contenido(this.datos.archivo.id);
+  /** Las filas que la lectura dejó observadas o apartadas, tal como llegaron (OPA-082; AP-276). */
+  protected readonly filas = signal<FilasObservadas | null>(null);
+
+  constructor() {
+    void this.cargarFilas();
+  }
+
+  protected tipo(tipo: string): string {
+    return tipo === 'APARTADA' ? 'Apartada' : 'Observada';
+  }
+
+  /** «COLUMNA: valor; COLUMNA: valor», como llegó. */
+  protected contenido(fila: FilasObservadas['filas'][number]): string {
+    return fila.contenido.map((celda) => `${celda.columna}: ${celda.valor ?? ''}`).join('; ');
+  }
+
+  private async cargarFilas(): Promise<void> {
+    try {
+      this.filas.set(await firstValueFrom(this.archivos.filasObservadas(this.datos.archivo.id)));
+    } catch (error) {
+      this.error.set(diagnosticoDe(error));
+    }
+  }
 
   protected sePuedeAnular(): boolean {
     return this.datos.puedeAnular && this.datos.archivo.estado !== 'ANULADO';

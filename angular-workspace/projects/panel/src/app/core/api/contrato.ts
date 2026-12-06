@@ -625,3 +625,19 @@ export interface RastroDeError {
   parecidas: CuentaPorCobrarDelRastro[];
   historia: { fecha: string; quien: string | null; accion: string; detalle: string | null }[];
 }
+
+/** `FilasObservadas`: las filas de un archivo que la lectura dejó observadas o apartadas (contrato 0.16.0-borrador, OPA-082). */
+export interface FilasObservadas {
+  archivoId: number;
+  nombre: string;
+  estado: string;
+  motivoDelRechazo: string | null;
+  /** Cuántas hay; `filas` trae como máximo 500. */
+  total: number;
+  filas: {
+    fila: number;
+    tipo: 'OBSERVADA' | 'APARTADA';
+    motivo: string;
+    contenido: { columna: string; valor: string | null }[];
+  }[];
+}

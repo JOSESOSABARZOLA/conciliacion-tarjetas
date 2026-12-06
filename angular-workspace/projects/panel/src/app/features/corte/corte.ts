@@ -13,6 +13,7 @@ import { BancosApi } from '../../core/api/bancos-api';
 import { Banco, Corrida, CorridaResumen, CorteDetalle, Progreso } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
 import { CorridasApi } from '../../core/api/corridas-api';
+import { ExportablesApi } from '../../core/api/exportables-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
@@ -59,6 +60,7 @@ export class Corte implements OnInit {
 
   private readonly cortes = inject(CortesApi);
   private readonly corridas = inject(CorridasApi);
+  private readonly exportables = inject(ExportablesApi);
   private readonly bancosApi = inject(BancosApi);
   private readonly sesion = inject(Sesion);
   private sondeo: ReturnType<typeof setTimeout> | null = null;
@@ -80,6 +82,9 @@ export class Corte implements OnInit {
     (this.corte()?.corridas ?? []).find((corrida) => corrida.estado === 'COMPLETADA'),
   );
   protected readonly rutaDelResumen = (corridaId: number): string => this.corridas.rutaDelResumen(corridaId);
+  /** El reporte para el liquidador del corte (OPA-083; AP-276): solo para quien opera (D-T2). */
+  protected readonly rutaDelReporteParaElBanco = (corteId: number): string =>
+    this.exportables.rutaDelReporteParaElBanco(corteId);
   /** La última corrida completada con sus términos en importe, para el balance (AP-240). */
   protected readonly balance = signal<Corrida | null>(null);
   protected readonly pasosDelCierre = computed<PasoDelCierre[]>(() => {
