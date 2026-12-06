@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.14.0-borrador
-  description: '**0.14.0-borrador (AP-264, 06-dic-2026):** cruces propuestos entre un vale y una cuenta por cobrar (SCR-009; HU-020). `getCortesXMatchesDebiles` devuelve el esquema `CrucePropuesto`, con el vale, su cuenta por cobrar, el nivel, los campos que no coinciden y cuántas candidatas alternas hay; deja de describir un cruce con el banco, que tiene sus operaciones desde la 0.11.0. `getMatchesXCandidatas` devuelve `{candidatas}` con el esquema `CandidataDeCruce`. En `postMatchesConfirmarLote`, `confirmados` es la lista de `{matchId, estado}` y `rechazados` la de `{matchId, quePaso, porQue}`.
+  version: 0.15.0-borrador
+  description: '**0.15.0-borrador (AP-276, 06-dic-2026):** el rastro de un error de la bandeja (SCR-008; HU-040, HU-051). `getErroresXRastro` (OPA-081) devuelve el esquema `RastroDeError`: el error, de dónde viene el vale con su registro tal como llegó, qué buscó el motor, las cuentas por cobrar candidatas y las parecidas, y su historia. El Excel de errores (OPA-048) añade fecha del vale, liquidación, archivo y fila, candidatas, corrida, apertura, reprocesos y última acción.
+
+  **0.14.0-borrador (AP-264, 06-dic-2026):** cruces propuestos entre un vale y una cuenta por cobrar (SCR-009; HU-020). `getCortesXMatchesDebiles` devuelve el esquema `CrucePropuesto`, con el vale, su cuenta por cobrar, el nivel, los campos que no coinciden y cuántas candidatas alternas hay; deja de describir un cruce con el banco, que tiene sus operaciones desde la 0.11.0. `getMatchesXCandidatas` devuelve `{candidatas}` con el esquema `CandidataDeCruce`. En `postMatchesConfirmarLote`, `confirmados` es la lista de `{matchId, estado}` y `rechazados` la de `{matchId, quePaso, porQue}`.
 
 
     **0.13.0-borrador (AP-231, 01-dic-2026):** consulta (SCR-016 a SCR-018). El histórico usa el esquema `ElementoDelHistorico`, con `corteId`; la auditoría, `EventoDeAuditoria` y `DetalleDeEventoDeAuditoria`, con `accion` repetible y el contexto tal como se guarda; las reglas, `VersionDeReglas`, `ReglasDelLiquidador`, `ParametroEfectivo` y `DiferenciaDeReglas`. Operaciones nuevas: descargar un exportable archivado (`getExportablesXArchivo`) y los nombres de los usuarios (`getUsuariosNombres`).
@@ -3065,6 +3067,72 @@ paths:
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
+  /errores/{id}/rastro:
+    get:
+      operationId: getErroresXRastro
+      tags:
+      - Errores
+      summary: Rastro de un error
+      x-id: OPA-081
+      x-estado: propuesto
+      x-fuente: AP-275, AP-276 (líder técnico, 06-dic-2026)
+      x-roles: AN, CO, AU, AD
+      x-pantallas: SCR-008
+      x-historias: HU-040, HU-051
+      description: 'De dónde viene el vale de un error, qué buscó el motor, qué encontró y qué se ha hecho con el error, para resolverlo (AP-276). El registro del vale va tal como llegó en su archivo (AP-262). Las cuentas por cobrar parecidas solo se dan para un error sin registro: las de la misma carga con su lote y su voucher que no son candidatas, hasta 10 (D-T1)'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RastroDeError'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '400':
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '404':
+          description: 'Recurso inexistente: `RECURSO_NO_ENCONTRADO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
   /cortes/{id}/reproceso:
     post:
       operationId: postCortesXReproceso
@@ -5431,7 +5499,7 @@ paths:
       x-pantallas: SCR-015
       x-historias: HU-052
       x-ajustes-aprobados: PAP-01 (AP-053)
-      description: Columnas pendientes (G-33)
+      description: 'Columnas provisionales hasta que VERIS las defina (G-33). Desde la 0.15.0 (AP-276), además de las del error: fecha del vale, liquidación, archivo y fila, cuentas por cobrar candidatas con su asiento e importe, corrida, abierto el, reprocesos y última acción'
       parameters:
       - name: id
         in: path
@@ -7962,6 +8030,261 @@ components:
       - cuentaPorCobrar
       - propuesta
       - noCoinciden
+    RastroDeError:
+      type: object
+      description: De dónde viene el vale de un error, qué buscó el motor, qué encontró y qué se ha hecho con el error (AP-276)
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDelRastro'
+        origen:
+          $ref: '#/components/schemas/OrigenDelVale'
+        busqueda:
+          $ref: '#/components/schemas/BusquedaDelMotor'
+        candidatas:
+          type: array
+          description: Las cuentas por cobrar que el motor encontró para el vale y entre las que no eligió
+          items:
+            $ref: '#/components/schemas/CuentaPorCobrarDelRastro'
+        parecidas:
+          type: array
+          description: 'Solo en un error sin registro: las cuentas por cobrar de la misma carga con su lote y su voucher, que no son candidatas; hasta 10 (D-T1)'
+          items:
+            $ref: '#/components/schemas/CuentaPorCobrarDelRastro'
+        historia:
+          type: array
+          description: Lo que se ha hecho con el error y con el vale, en orden
+          items:
+            $ref: '#/components/schemas/HechoDelRastro'
+      required:
+      - error
+      - origen
+      - busqueda
+      - candidatas
+      - parecidas
+      - historia
+    ErrorDelRastro:
+      type: object
+      properties:
+        errorId:
+          type: integer
+          format: int64
+        estado:
+          type: string
+        motivo:
+          type: string
+        etiqueta:
+          type: string
+          description: El nombre del motivo, como lo ve la analista
+        quePaso:
+          type:
+          - string
+          - 'null'
+        queHacer:
+          type:
+          - string
+          - 'null'
+        abiertoAt:
+          type: string
+          format: date-time
+        corridaId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+        intentosReproceso:
+          type: integer
+      required:
+      - errorId
+      - estado
+      - motivo
+      - etiqueta
+      - quePaso
+      - queHacer
+      - abiertoAt
+      - corridaId
+      - intentosReproceso
+    ArchivoDelRastro:
+      type: object
+      properties:
+        archivoId:
+          type: integer
+          format: int64
+        nombre:
+          type: string
+        recibidoAt:
+          type: string
+          format: date-time
+        origen:
+          type: string
+          description: Cómo llegó, por ejemplo `CARGA_MANUAL`
+      required:
+      - archivoId
+      - nombre
+      - recibidoAt
+      - origen
+    OrigenDelVale:
+      type: object
+      description: De dónde viene el vale, con su registro tal como llegó (AP-262)
+      properties:
+        transaccionId:
+          type: integer
+          format: int64
+        archivo:
+          $ref: '#/components/schemas/ArchivoDelRastro'
+        entrega:
+          description: El ZIP en que llegó el archivo, si llegó en uno
+          anyOf:
+          - $ref: '#/components/schemas/ArchivoDelRastro'
+          - type: 'null'
+        fila:
+          type:
+          - integer
+          - 'null'
+        liquidacion:
+          type:
+          - string
+          - 'null'
+        recibido:
+          type: array
+          description: El registro tal como llegó, columna por columna, en el orden del layout, con el campo del motor al que va cada una
+          items:
+            type: object
+            properties:
+              columna:
+                type: string
+              campo:
+                type:
+                - string
+                - 'null'
+              valor:
+                type:
+                - string
+                - 'null'
+            required:
+            - columna
+            - campo
+            - valor
+      required:
+      - transaccionId
+      - archivo
+      - entrega
+      - fila
+      - liquidacion
+      - recibido
+    BusquedaDelMotor:
+      type: object
+      description: Con qué buscó el motor la cuenta por cobrar del vale, en la última corrida que lo clasificó
+      properties:
+        corridaId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+        packVersion:
+          type:
+          - string
+          - 'null'
+        reporteAx:
+          description: La carga del reporte de cuentas por cobrar que usó esa corrida
+          anyOf:
+          - $ref: '#/components/schemas/ArchivoDelRastro'
+          - type: 'null'
+        niveles:
+          type: array
+          items:
+            type: object
+            properties:
+              nivel:
+                type: string
+              llaves:
+                type: array
+                items:
+                  type: string
+              conConfirmacion:
+                type: boolean
+            required:
+            - nivel
+            - llaves
+            - conConfirmacion
+      required:
+      - corridaId
+      - packVersion
+      - reporteAx
+      - niveles
+    CuentaPorCobrarDelRastro:
+      type: object
+      properties:
+        partidaId:
+          type: integer
+          format: int64
+        asiento:
+          type:
+          - string
+          - 'null'
+        lote:
+          type:
+          - string
+          - 'null'
+        voucher:
+          type:
+          - string
+          - 'null'
+        autorizacion:
+          type:
+          - string
+          - 'null'
+        fecha:
+          type:
+          - string
+          - 'null'
+          format: date
+        valor:
+          $ref: '#/components/schemas/Dinero'
+        perfil:
+          type:
+          - string
+          - 'null'
+        noCoinciden:
+          type: array
+          description: 'Los datos del vale que no coinciden con los de esta cuenta por cobrar: `lote`, `voucher`, `autorizacion`, `fecha` o `valor`'
+          items:
+            type: string
+        cruzadaConOtroVale:
+          type: boolean
+          description: Si ya está cruzada con otro vale, propuesta o confirmada
+      required:
+      - partidaId
+      - asiento
+      - lote
+      - voucher
+      - autorizacion
+      - fecha
+      - valor
+      - perfil
+      - noCoinciden
+      - cruzadaConOtroVale
+    HechoDelRastro:
+      type: object
+      properties:
+        fecha:
+          type: string
+          format: date-time
+        quien:
+          type:
+          - string
+          - 'null'
+        accion:
+          type: string
+          description: Qué pasó, en palabras de la analista
+        detalle:
+          type:
+          - string
+          - 'null'
+      required:
+      - fecha
+      - quien
+      - accion
+      - detalle
     Dinero:
       type: string
       pattern: ^-?\d+\.\d{2}$
