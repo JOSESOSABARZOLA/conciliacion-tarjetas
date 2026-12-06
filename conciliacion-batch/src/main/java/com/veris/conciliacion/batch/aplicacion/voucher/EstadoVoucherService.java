@@ -46,6 +46,18 @@ public class EstadoVoucherService {
         return vouchers.cambiarEstado(ids, "NO_CUADRADA", PROPUESTA_DEBIL);
     }
 
+    /** El vale de una propuesta que una persona confirmó, o que cruzó a mano con otra candidata (CA-020-02). */
+    @Transactional
+    public int conciliarPropuesta(List<Long> ids) {
+        return vouchers.cambiarEstado(ids, PROPUESTA_DEBIL, "CONCILIADA");
+    }
+
+    /** El vale de una propuesta que una persona rechazó: vuelve a estar sin cuadrar (OPA-033). */
+    @Transactional
+    public int rechazarPropuesta(List<Long> ids) {
+        return vouchers.cambiarEstado(ids, PROPUESTA_DEBIL, "NO_CUADRADA");
+    }
+
     @Transactional
     public int noCuadrar(List<Long> ids) {
         return vouchers.cambiarEstado(ids, NORMALIZADA, "NO_CUADRADA");

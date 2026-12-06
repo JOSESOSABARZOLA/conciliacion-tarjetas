@@ -155,6 +155,13 @@ public final class GeneradorDeSinteticos {
                 EscenarioDiners.crear(corte, semilla).partidasConNovedadesDeCaja());
     }
 
+    /** Lo mismo, con otra cuenta por cobrar candidata para el vale de la autorización mal digitada (AP-264). */
+    public static byte[] reporteBcConNovedadesDeCajaYOtraCandidata(Path config, LocalDate corte, long semilla) {
+        return ReporteBcSintetico.escribir(
+                LayoutsDelRepositorio.leer(config).reporteBc().campos(),
+                EscenarioDiners.crear(corte, semilla).partidasConNovedadesDeCajaYOtraCandidata());
+    }
+
     /** El estado de cuenta sintético del banco receptor para la entrega de un corte y una semilla (AP-226). */
     public static byte[] estadoDeCuentaDeLaEntrega(LocalDate corte, long semilla) {
         return EstadoCuentaSintetico.escribir(EscenarioDiners.crear(corte, semilla));

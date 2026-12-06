@@ -11,7 +11,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -30,10 +29,15 @@ public final class CruceEnCascada {
 
     /**
      * @param niveles los niveles del liquidador, en el orden de su pack; al menos uno
+     * @param rechazadas por vale, las identidades de las cuentas por cobrar con las que una persona rechazó cruzarlo:
+     *     ese par no se vuelve a ofrecer en ningún nivel (AP-264)
      * @return un resultado por vale, en orden de id del vale
      */
     public static List<ResultadoDeCruce> cruzar(
-            List<VoucherACruzar> vales, List<PartidaCandidata> universo, List<NivelDeCruce> niveles) {
+            List<VoucherACruzar> vales,
+            List<PartidaCandidata> universo,
+            List<NivelDeCruce> niveles,
+            Map<Long, Set<String>> rechazadas) {
         if (niveles.isEmpty()) {
             throw new IllegalArgumentException("El cruce necesita al menos un nivel");
         }
@@ -41,18 +45,23 @@ public final class CruceEnCascada {
         List<VoucherACruzar> pendientes = vales;
         List<PartidaCandidata> libres = universo;
         for (NivelDeCruce nivel : niveles) {
+            Map<LlaveDeCruce, List<PartidaCandidata>> partidasPorLlave = partidasPorLlave(libres, nivel);
+            Map<Long, List<PartidaCandidata>> candidatasDelVale = new HashMap<>();
+            Map<Long, Integer> valesDeLaPartida = new HashMap<>();
+            for (VoucherACruzar vale : pendientes) {
+                List<PartidaCandidata> candidatas = candidatas(vale, nivel, partidasPorLlave, rechazadas);
+                candidatasDelVale.put(vale.id(), candidatas);
+                candidatas.forEach(partida -> valesDeLaPartida.merge(partida.id(), 1, Integer::sum));
+            }
             Set<Long> reservadas = new HashSet<>();
             List<VoucherACruzar> sinCandidatas = new ArrayList<>();
-            Map<LlaveDeCruce, List<PartidaCandidata>> partidasPorLlave = partidasPorLlave(libres, nivel);
-            Map<LlaveDeCruce, Integer> valesPorLlave = new HashMap<>();
-            pendientes.forEach(vale -> valesPorLlave.merge(LlaveDeCruce.de(vale.llaves(), nivel), 1, Integer::sum));
             for (VoucherACruzar vale : pendientes) {
-                Optional<EnElNivel> resuelto = resolver(vale, nivel, partidasPorLlave, valesPorLlave);
-                if (resuelto.isEmpty()) {
+                List<PartidaCandidata> candidatas = candidatasDelVale.get(vale.id());
+                if (candidatas.isEmpty()) {
                     sinCandidatas.add(vale);
                 } else {
-                    resultados.add(resuelto.get().resultado());
-                    resuelto.get().candidatas().forEach(partida -> reservadas.add(partida.id()));
+                    resultados.add(resolver(vale, nivel, candidatas, valesDeLaPartida));
+                    candidatas.forEach(partida -> reservadas.add(partida.id()));
                 }
             }
             pendientes = sinCandidatas;
@@ -79,36 +88,42 @@ public final class CruceEnCascada {
         return partidasPorLlave;
     }
 
-    /** Un vale resuelto en un nivel, con las cuentas por cobrar que quedan reservadas por él. */
-    private record EnElNivel(ResultadoDeCruce resultado, List<PartidaCandidata> candidatas) {}
-
-    /** El resultado de un vale en un nivel; vacío si no tiene ninguna candidata y debe buscarse en el siguiente. */
-    private static Optional<EnElNivel> resolver(
+    /** Las cuentas por cobrar libres con la llave del vale en el nivel, en orden de id y sin las que se le rechazaron. */
+    private static List<PartidaCandidata> candidatas(
             VoucherACruzar vale,
             NivelDeCruce nivel,
             Map<LlaveDeCruce, List<PartidaCandidata>> partidasPorLlave,
-            Map<LlaveDeCruce, Integer> valesPorLlave) {
+            Map<Long, Set<String>> rechazadas) {
         LlaveDeCruce llave = LlaveDeCruce.de(vale.llaves(), nivel);
-        List<PartidaCandidata> candidatas =
-                llave.completa() ? partidasPorLlave.getOrDefault(llave, List.of()) : List.of();
-        if (candidatas.isEmpty()) {
-            return Optional.empty();
+        if (!llave.completa()) {
+            return List.of();
         }
+        Set<String> suyas = rechazadas.getOrDefault(vale.id(), Set.of());
+        return partidasPorLlave.getOrDefault(llave, List.of()).stream()
+                .filter(partida -> !suyas.contains(partida.identidadHash()))
+                .sorted(Comparator.comparingLong(PartidaCandidata::id))
+                .toList();
+    }
+
+    /**
+     * El resultado de un vale con candidatas en un nivel. Es una colisión si tiene varias, si alguna se repite en el
+     * reporte o si alguna es también candidata de otro vale.
+     */
+    private static ResultadoDeCruce resolver(
+            VoucherACruzar vale,
+            NivelDeCruce nivel,
+            List<PartidaCandidata> candidatas,
+            Map<Long, Integer> valesDeLaPartida) {
         PartidaCandidata partida = candidatas.getFirst();
-        if (candidatas.size() > 1 || valesPorLlave.get(llave) > 1 || !partida.identidadUnica()) {
-            List<PartidaCandidata> enOrden = candidatas.stream()
-                    .sorted(Comparator.comparingLong(PartidaCandidata::id))
-                    .toList();
-            return Optional.of(new EnElNivel(new Colision(vale.id(), enOrden, nivel.id()), enOrden));
+        boolean disputada = candidatas.stream().anyMatch(candidata -> valesDeLaPartida.get(candidata.id()) > 1);
+        if (candidatas.size() > 1 || disputada || !partida.identidadUnica()) {
+            return new Colision(vale.id(), candidatas, nivel.id());
         }
-        ResultadoDeCruce resultado;
         if (partida.valor().compareTo(vale.valor()) != 0) {
-            resultado = new DiferenciaDeValor(vale.id(), partida, vale.valor().menos(partida.valor()), nivel.id());
-        } else if (nivel.requiereConfirmacion()) {
-            resultado = new Propuesto(vale.id(), partida, nivel.id());
-        } else {
-            resultado = new Conciliado(vale.id(), partida, nivel.id());
+            return new DiferenciaDeValor(vale.id(), partida, vale.valor().menos(partida.valor()), nivel.id());
         }
-        return Optional.of(new EnElNivel(resultado, candidatas));
+        return nivel.requiereConfirmacion()
+                ? new Propuesto(vale.id(), partida, nivel.id())
+                : new Conciliado(vale.id(), partida, nivel.id());
     }
 }

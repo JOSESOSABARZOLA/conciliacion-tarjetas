@@ -14,6 +14,7 @@ export type DominioDeEstado =
   | 'exportacion'
   | 'exportable'
   | 'estado-cuenta'
+  | 'cruce'
   | 'descarga'
   | 'semaforo';
 
@@ -100,6 +101,11 @@ const CATALOGO: Record<DominioDeEstado, Record<string, EstadoLegible>> = {
     COLISION: e('Varias acreditaciones posibles', 'advertencia', 'exclamacion'),
     SIN_ACREDITACION: e('Sin acreditación', 'peligro', 'exclamacion'),
     PENDIENTE_LEGITIMO: e('Pendiente legítimo: se paga el mes siguiente', 'informacion', 'reloj'),
+  },
+  cruce: {
+    PROPUESTO: e('Por confirmar', 'advertencia', 'interrogacion'),
+    CONFIRMADO: e('Confirmado por una persona', 'exito', 'verificacion'),
+    RECHAZADO: e('Rechazado', 'neutro', 'cruz'),
   },
   descarga: {
     EN_CURSO: e('En proceso', 'informacion', 'progreso'),

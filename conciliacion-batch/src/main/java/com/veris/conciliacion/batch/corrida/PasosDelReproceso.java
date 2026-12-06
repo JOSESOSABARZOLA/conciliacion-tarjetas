@@ -22,6 +22,7 @@ import com.veris.conciliacion.core.matching.VoucherACruzar;
 import com.veris.conciliacion.core.puertos.ResultadosCorrida;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import org.springframework.stereotype.Component;
@@ -90,7 +91,8 @@ public class PasosDelReproceso {
         DatosDelReproceso datos = datos(corridaId);
         List<Conciliado> conciliados = new ArrayList<>();
         List<Propuesto> propuestos = new ArrayList<>();
-        for (ResultadoDeCruce resultado : CruceEnCascada.cruzar(datos.aCruzar(), datos.universo(), datos.niveles())) {
+        for (ResultadoDeCruce resultado :
+                CruceEnCascada.cruzar(datos.aCruzar(), datos.universo(), datos.niveles(), datos.rechazadas())) {
             if (resultado instanceof Conciliado conciliado) {
                 conciliados.add(conciliado);
             } else if (resultado instanceof Propuesto propuesto) {
@@ -109,7 +111,8 @@ public class PasosDelReproceso {
     public void clasificar(long corridaId) {
         DatosDelReproceso datos = datos(corridaId);
         List<ErrorDelVoucher> siguen = new ArrayList<>();
-        for (ResultadoDeCruce resultado : CruceEnCascada.cruzar(datos.aCruzar(), datos.universo(), datos.niveles())) {
+        for (ResultadoDeCruce resultado :
+                CruceEnCascada.cruzar(datos.aCruzar(), datos.universo(), datos.niveles(), datos.rechazadas())) {
             ErrorDelVoucher.de(resultado).ifPresent(siguen::add);
         }
         avance.iniciar(siguen.size());
@@ -122,8 +125,13 @@ public class PasosDelReproceso {
         pasosDeLaCorrida.controlar(corridaId, 0);
     }
 
+    /** @param rechazadas por vale, las cuentas por cobrar con las que una persona rechazó cruzarlo (AP-264) */
     private record DatosDelReproceso(
-            long corteId, List<NivelDeCruce> niveles, List<VoucherACruzar> aCruzar, List<PartidaCandidata> universo) {}
+            long corteId,
+            List<NivelDeCruce> niveles,
+            List<VoucherACruzar> aCruzar,
+            List<PartidaCandidata> universo,
+            Map<Long, Set<String>> rechazadas) {}
 
     private DatosDelReproceso datos(long corridaId) {
         CorridaSellada corrida = consultas.sellada(corridaId);
@@ -142,7 +150,7 @@ public class PasosDelReproceso {
                 aCruzar.add(new VoucherACruzar(vale.id(), vale.llaves(), vale.valor()));
             }
         }
-        return new DatosDelReproceso(corrida.corteId(), niveles, aCruzar, universo);
+        return new DatosDelReproceso(corrida.corteId(), niveles, aCruzar, universo, cruces.rechazadosDe(vales));
     }
 
     /** Cada bloque, en su transacción (TRX-04); el avance se anota después de confirmarlo. */

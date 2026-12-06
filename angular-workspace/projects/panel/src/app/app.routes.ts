@@ -50,6 +50,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/estado-cuenta/estado-cuenta').then((m) => m.EstadoCuenta),
   },
   {
+    path: 'cortes/:corteId/cruces-propuestos',
+    data: { modulo: 'Conciliación' },
+    title: 'Cruces por confirmar del corte',
+    canActivate: [conRol(CONSULTAN)],
+    loadComponent: () => import('./features/cruces-propuestos/cruces-propuestos').then((m) => m.CrucesPropuestos),
+  },
+  {
     path: 'cortes/:corteId/exportables',
     data: { modulo: 'Consulta y salidas' },
     title: 'Exportables del corte',

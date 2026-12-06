@@ -1,9 +1,11 @@
 package com.veris.conciliacion.batch.persistencia.cruce;
 
+import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -157,5 +159,141 @@ public class MatchRepository {
             estados.put(fila.getLong("transaccion_id"), fila.getString("estado"));
         });
         return estados;
+    }
+
+    /** Un cruce, con lo que hace falta para que una persona lo trate. */
+    public record MatchFila(
+            long id,
+            long transaccionId,
+            long partidaErpId,
+            String identidadHash,
+            String regla,
+            long bankPackId,
+            Long corridaId,
+            String estado) {}
+
+    public Optional<MatchFila> porId(long id) {
+        return jdbc.sql("""
+                        SELECT id, transaccion_id, partida_erp_id, identidad_hash, regla_aplicada, bank_pack_id,
+                               corrida_id, estado
+                        FROM matches WHERE id = :id
+                        """)
+                .param("id", id)
+                .query((fila, n) -> new MatchFila(
+                        fila.getLong("id"),
+                        fila.getLong("transaccion_id"),
+                        fila.getLong("partida_erp_id"),
+                        fila.getString("identidad_hash"),
+                        fila.getString("regla_aplicada"),
+                        fila.getLong("bank_pack_id"),
+                        fila.getObject("corrida_id", Long.class),
+                        fila.getString("estado")))
+                .optional();
+    }
+
+    /**
+     * Confirma un cruce propuesto, con quién y cuándo. Solo cambia el que sigue propuesto: de dos personas que lo
+     * confirman a la vez, una sola lo consigue (CA-020-04).
+     *
+     * @return si se confirmó
+     */
+    public boolean confirmar(long id, long usuarioId, OffsetDateTime ahora) {
+        return jdbc.sql("""
+                        UPDATE matches SET estado = 'CONFIRMADO', confirmado_por = :usuario, confirmado_at = :ahora
+                        WHERE id = :id AND estado = 'PROPUESTO'
+                        """)
+                        .param("usuario", usuarioId)
+                        .param("ahora", ahora)
+                        .param("id", id)
+                        .update()
+                == 1;
+    }
+
+    /**
+     * Rechaza un cruce propuesto, con quién y cuándo; deja de estar vivo y su cuenta por cobrar queda libre.
+     *
+     * @return si se rechazó
+     */
+    public boolean rechazar(long id, long usuarioId, OffsetDateTime ahora) {
+        return jdbc.sql("""
+                        UPDATE matches SET estado = 'RECHAZADO', rechazado_por = :usuario, rechazado_at = :ahora
+                        WHERE id = :id AND estado = 'PROPUESTO'
+                        """)
+                        .param("usuario", usuarioId)
+                        .param("ahora", ahora)
+                        .param("id", id)
+                        .update()
+                == 1;
+    }
+
+    /**
+     * Un cruce que hace una persona al elegir otra cuenta por cobrar: nace confirmado y no es de ninguna corrida
+     * (DEC-058 p. 1). Falla si la cuenta por cobrar ya tiene un cruce vivo ({@code ux_match_cxc_vivo}).
+     *
+     * @return su id
+     */
+    public long insertarManual(
+            long transaccionId,
+            long partidaErpId,
+            String identidadHash,
+            String regla,
+            long bankPackId,
+            long usuarioId,
+            OffsetDateTime ahora) {
+        return jdbc.sql("""
+                        INSERT INTO matches (transaccion_id, partida_erp_id, identidad_hash, tipo, regla_aplicada,
+                                             bank_pack_id, corrida_id, diferencia_valor, estado, confirmado_por,
+                                             confirmado_at)
+                        VALUES (:transaccion, :partida, :identidad, 'MANUAL', :regla, :pack, NULL, 0, 'CONFIRMADO',
+                                :usuario, :ahora)
+                        RETURNING id
+                        """)
+                .param("transaccion", transaccionId)
+                .param("partida", partidaErpId)
+                .param("identidad", identidadHash)
+                .param("regla", regla)
+                .param("pack", bankPackId)
+                .param("usuario", usuarioId)
+                .param("ahora", ahora)
+                .query(Long.class)
+                .single();
+    }
+
+    /**
+     * Por vale, las identidades de las cuentas por cobrar con las que una persona rechazó cruzarlo: ese par no se
+     * vuelve a proponer (AP-264).
+     */
+    public Map<Long, Set<String>> rechazadosDeLosArchivos(List<Long> archivos) {
+        Map<Long, Set<String>> rechazados = new HashMap<>();
+        if (archivos.isEmpty()) {
+            return rechazados;
+        }
+        jdbc.sql("""
+                        SELECT m.transaccion_id, m.identidad_hash FROM matches m
+                        JOIN transacciones_canonicas t ON t.id = m.transaccion_id
+                        WHERE m.estado = 'RECHAZADO' AND t.archivo_id IN (:archivos)
+                        """).param("archivos", archivos).query(fila -> {
+            rechazados
+                    .computeIfAbsent(fila.getLong("transaccion_id"), vale -> new HashSet<>())
+                    .add(fila.getString("identidad_hash"));
+        });
+        return rechazados;
+    }
+
+    /** Lo mismo, para unos vales por su id. */
+    public Map<Long, Set<String>> rechazadosDe(List<Long> vouchers) {
+        Map<Long, Set<String>> rechazados = new HashMap<>();
+        if (vouchers.isEmpty()) {
+            return rechazados;
+        }
+        jdbc.sql("""
+                        SELECT transaccion_id, identidad_hash FROM matches
+                        WHERE estado = 'RECHAZADO' AND transaccion_id IN (:vouchers)
+                        """).param("vouchers", vouchers).query(fila -> {
+            rechazados
+                    .computeIfAbsent(fila.getLong("transaccion_id"), vale -> new HashSet<>())
+                    .add(fila.getString("identidad_hash"));
+        });
+        return rechazados;
     }
 }

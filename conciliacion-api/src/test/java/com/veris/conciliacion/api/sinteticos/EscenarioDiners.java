@@ -176,6 +176,30 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
         return List.copyOf(conNovedades);
     }
 
+    /**
+     * Las novedades de caja y, además, otra cuenta por cobrar para el vale de la autorización mal digitada: con su lote,
+     * su voucher y su valor, pero registrada el día anterior. El segundo nivel sigue proponiendo la del mismo día, y esta
+     * queda como candidata alterna (CA-020-03).
+     */
+    List<PartidaBcSintetica> partidasConNovedadesDeCajaYOtraCandidata() {
+        List<PartidaBcSintetica> conOtra = new ArrayList<>(partidasConNovedadesDeCaja());
+        ValeSintetico malDigitado = vales.stream()
+                .filter(vale -> vale.caso() == CasoSintetico.EXACTO)
+                .toList()
+                .get(1);
+        conOtra.add(new PartidaBcSintetica(
+                malDigitado.lote(),
+                malDigitado.voucher(),
+                malDigitado.autorizacion() + DIGITO_DE_MAS + DIGITO_DE_MAS,
+                asiento(conOtra.size()),
+                PERFIL_DINERS,
+                malDigitado.total(),
+                malDigitado.fechaVale().minusDays(1),
+                CUENTA_DINERS,
+                malDigitado.caso()));
+        return List.copyOf(conOtra);
+    }
+
     private static boolean esLaDe(PartidaBcSintetica partida, ValeSintetico vale) {
         return partida.lote().equals(vale.lote())
                 && partida.voucher().equals(vale.voucher())

@@ -1,0 +1,125 @@
+<div class="titulo">
+  <h1 class="encabezado">Cruces por confirmar del corte {{ corte() }}</h1>
+  <div class="acciones">
+    <a mat-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
+    @if (puedeOperar() && sinOtraCandidata().length > 0) {
+      <button mat-flat-button type="button" [disabled]="trabajando()" (click)="confirmarTodos()">
+        Confirmar los {{ sinOtraCandidata().length }} sin otra candidata
+      </button>
+    }
+  </div>
+</div>
+<p role="note">
+  El motor propone estos cruces cuando un vale no coincide con su cuenta por cobrar en la autorización, pero sí en el
+  lote, el voucher, el valor y la fecha. Ninguno queda conciliado hasta que una persona lo confirma. El vale y la cuenta
+  por cobrar no se modifican: solo se guarda la decisión.
+</p>
+
+<nav class="acciones" aria-label="Estado de los cruces">
+  @for (opcion of estados; track opcion.valor) {
+    <button
+      mat-stroked-button
+      type="button"
+      [attr.aria-pressed]="estado() === opcion.valor"
+      (click)="verEstado(opcion.valor)"
+    >
+      {{ opcion.nombre }}
+    </button>
+  }
+</nav>
+
+@if (error(); as diagnostico) {
+  <conc-diagnostico [diagnostico]="diagnostico" />
+}
+
+@if (noConfirmados().length > 0) {
+  <section role="alert" aria-labelledby="titulo-no-confirmados">
+    <h2 id="titulo-no-confirmados">No se confirmaron</h2>
+    <ul>
+      @for (cruce of noConfirmados(); track cruce.matchId) {
+        <li>Cruce {{ cruce.matchId }}: {{ cruce.porQue }}</li>
+      }
+    </ul>
+  </section>
+}
+
+@if (pagina(); as resultado) {
+  @if (resultado.content.length === 0) {
+    <conc-estado-vacio
+      [tipo]="estado() === 'PROPUESTO' ? 'exito' : 'vacio'"
+      [mensaje]="estado() === 'PROPUESTO' ? 'Ningún cruce espera confirmación en este corte.' : 'No hay cruces en este estado.'"
+    />
+  } @else {
+    <table class="tabla">
+      <caption>
+        {{ resultado.totalElements }} {{ resultado.totalElements === 1 ? 'cruce' : 'cruces' }} entre un vale y su cuenta
+        por cobrar
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Liquidación</th>
+          <th scope="col">Lote</th>
+          <th scope="col">Voucher</th>
+          <th scope="col">Fecha del vale</th>
+          <th scope="col" class="numero">Valor</th>
+          <th scope="col">Autorización del vale</th>
+          <th scope="col">Autorización en el ERP</th>
+          <th scope="col">Asiento</th>
+          <th scope="col">No coincide</th>
+          <th scope="col" class="numero">Otras candidatas</th>
+          <th scope="col">Estado</th>
+          @if (puedeOperar()) {
+            <th scope="col">Acciones</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (cruce of resultado.content; track cruce.matchId) {
+          <tr>
+            <td>{{ cruce.vale.liquidacion ?? '—' }}</td>
+            <td>{{ cruce.vale.lote ?? '—' }}</td>
+            <td>{{ cruce.vale.voucher ?? '—' }}</td>
+            <td>{{ cruce.vale.fecha | fecha }}</td>
+            <td class="numero importe">{{ cruce.vale.valor | importe }}</td>
+            <td>{{ cruce.vale.autorizacion ?? '—' }}</td>
+            <td>{{ cruce.cuentaPorCobrar.autorizacion ?? '—' }}</td>
+            <td>{{ cruce.cuentaPorCobrar.asiento ?? '—' }}</td>
+            <td>{{ noCoincide(cruce) }}</td>
+            <td class="numero">{{ cruce.candidatasAlternas }}</td>
+            <td><conc-estado dominio="cruce" [codigo]="cruce.estado" /></td>
+            @if (puedeOperar()) {
+              <td class="acciones">
+                @if (cruce.estado === 'PROPUESTO') {
+                  <button mat-button type="button" [disabled]="trabajando()" (click)="confirmar(cruce)">Confirmar</button>
+                  @if (cruce.candidatasAlternas > 0) {
+                    <button mat-button type="button" [disabled]="trabajando()" (click)="elegirOtra(cruce)">
+                      Elegir otra
+                    </button>
+                  }
+                  <button mat-button type="button" [disabled]="trabajando()" (click)="rechazar(cruce)">Rechazar</button>
+                }
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (resultado.totalPages > 1) {
+      <nav class="acciones" aria-label="Páginas de cruces">
+        <button mat-button type="button" [disabled]="resultado.page === 0" (click)="verPagina(resultado.page - 1)">
+          Anterior
+        </button>
+        <button
+          mat-button
+          type="button"
+          [disabled]="resultado.page + 1 >= resultado.totalPages"
+          (click)="verPagina(resultado.page + 1)"
+        >
+          Siguiente
+        </button>
+      </nav>
+    }
+  }
+} @else if (!error()) {
+  <conc-cargando [lineas]="5" texto="Cargando los cruces del corte" />
+}

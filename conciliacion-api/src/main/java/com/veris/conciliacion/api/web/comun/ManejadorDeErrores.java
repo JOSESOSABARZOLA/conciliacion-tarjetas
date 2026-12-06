@@ -2,6 +2,7 @@ package com.veris.conciliacion.api.web.comun;
 
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaEnCurso;
 import com.veris.conciliacion.batch.aplicacion.corrida.LanzamientoNoValido;
+import com.veris.conciliacion.batch.aplicacion.cruce.CruceNoValido;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorNoTratable;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaNoValido;
 import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionNoValida;
@@ -79,6 +80,18 @@ public class ManejadorDeErrores {
             case CORTE_CERRADO -> responder(409, "PERIODO_CERRADO", error.getMessage(), List.of());
             case SIN_ESTADO_DE_CUENTA, CRUCE_NO_PROPUESTO ->
                 responder(409, TRANSICION_INVALIDA, error.getMessage(), List.of());
+        };
+    }
+
+    @ExceptionHandler(CruceNoValido.class)
+    public ResponseEntity<Problema> cruce(CruceNoValido error) {
+        return switch (error.motivo()) {
+            case CORTE_CERRADO -> responder(409, "PERIODO_CERRADO", error.getMessage(), List.of());
+            case CRUCE_NO_PROPUESTO, CANDIDATA_OCUPADA ->
+                responder(409, TRANSICION_INVALIDA, error.getMessage(), List.of());
+            case CANDIDATA_NO_VALIDA -> responder(400, PETICION_INVALIDA, error.getMessage(), List.of());
+            case LOTE_CON_CANDIDATOS_ALTERNOS ->
+                responder(422, "LOTE_CON_CANDIDATOS_ALTERNOS", error.getMessage(), List.of());
         };
     }
 

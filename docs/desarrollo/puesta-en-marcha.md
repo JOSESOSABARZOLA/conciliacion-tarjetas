@@ -122,7 +122,20 @@ El reporte llega por carga manual: la subida desde el panel llega con la pieza 8
   - guarda la comisión, el IVA y la renta que trae el archivo, sin ninguna tasa, y cuenta los vales que no cumplen DIN-14;
   - calcula la ecuación de control con lo que declara el banco y guarda cada término en `corridas.resultados` (DEC-007). Una corrida que no cuadra se completa, pero queda marcada y no podrá exportarse (CA-024-02).
 - **Si un paso falla,** la corrida queda `FALLIDA` y sus insumos `ERROR_PROCESO`, y otra corrida del corte los retoma con el mismo resultado. Al arrancar, una corrida que quedó en ejecución pasa a `FALLIDA`.
-- **Pendiente:** confirmar, rechazar o cambiar de candidata un cruce propuesto desde el panel (HU-020), los pendientes legítimos, la cancelación y la reanudación.
+- **Pendiente:** los pendientes legítimos, la cancelación y la reanudación.
+
+### Cruces propuestos (HU-020; AP-264)
+
+Un vale que cruza por un nivel con confirmación queda `PROPUESTA_DEBIL`, con su cruce `PROPUESTO`. Lo resuelve una persona en el panel, en **Corte → Cruces por confirmar** (`/cortes/<corte>/cruces-propuestos`), o por la API (`OPA-030` a `OPA-034`):
+
+- **Confirmar:** el cruce queda `CONFIRMADO`, con quién y cuándo, y el vale `CONCILIADA`. De dos confirmaciones a la vez, una sola tiene efecto; la otra recibe `TRANSICION_INVALIDA`.
+- **Elegir otra candidata:** las candidatas son las cuentas por cobrar libres de la carga sellada con el lote, el voucher y el valor del vale. La propuesta queda `RECHAZADO` y el vale cruzado con la elegida, en un cruce `MANUAL` con la regla `eleccion-de-candidata`.
+- **Rechazar:** pide el motivo. El cruce queda `RECHAZADO`, el vale `NO_CUADRADA` y vuelve a la bandeja de errores con el motivo `OTRO`. Ese par no se vuelve a proponer, ni en otra corrida ni en un reproceso.
+- **Confirmar en bloque:** solo las propuestas sin candidatas alternas. Si alguna las tiene, no se confirma ninguna (`LOTE_CON_CANDIDATOS_ALTERNOS`).
+
+Ninguna de estas acciones cambia los datos del vale ni los de la cuenta por cobrar (AP-262): solo queda la decisión, en `matches` y en la auditoría (`MATCH_CONFIRMADO`, `MATCH_RECHAZADO`). Solo quien opera puede confirmar o rechazar; quien consulta ve la lista.
+
+**Todavía no se puede** elegir una candidata para un vale en `COLISION`: una colisión es un error de la bandeja, no un cruce propuesto.
 
 ### Archivo de cuentas por cobrar para BC (HU-043; AP-192)
 

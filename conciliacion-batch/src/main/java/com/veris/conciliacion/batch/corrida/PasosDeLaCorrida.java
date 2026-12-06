@@ -168,7 +168,8 @@ public class PasosDeLaCorrida {
         DatosDelCruce datos = datosDelCruce(corridaId);
         List<Conciliado> conciliados = new ArrayList<>();
         List<Propuesto> propuestos = new ArrayList<>();
-        for (ResultadoDeCruce resultado : CruceEnCascada.cruzar(datos.aCruzar(), datos.universo(), datos.niveles())) {
+        for (ResultadoDeCruce resultado :
+                CruceEnCascada.cruzar(datos.aCruzar(), datos.universo(), datos.niveles(), datos.rechazadas())) {
             if (resultado instanceof Conciliado conciliado) {
                 conciliados.add(conciliado);
             } else if (resultado instanceof Propuesto propuesto) {
@@ -222,7 +223,8 @@ public class PasosDeLaCorrida {
         DatosDelCruce datos = datosDelCruce(corridaId);
         List<ErrorDelVoucher> errores = new ArrayList<>();
         datos.rechazados().forEach(voucher -> errores.add(ErrorDelVoucher.rechazo(voucher)));
-        for (ResultadoDeCruce resultado : CruceEnCascada.cruzar(datos.aCruzar(), datos.universo(), datos.niveles())) {
+        for (ResultadoDeCruce resultado :
+                CruceEnCascada.cruzar(datos.aCruzar(), datos.universo(), datos.niveles(), datos.rechazadas())) {
             ErrorDelVoucher.de(resultado).ifPresent(errores::add);
         }
         avance.iniciar(errores.size());
@@ -285,14 +287,20 @@ public class PasosDeLaCorrida {
                 aCruzar.add(new VoucherACruzar(vale.id(), vale.llaves(), vale.valor()));
             }
         }
-        return new DatosDelCruce(niveles, rechazados, aCruzar, universo);
+        return new DatosDelCruce(
+                niveles, rechazados, aCruzar, universo, cruces.rechazadosDeLosArchivos(corrida.insumos()));
     }
 
+    /**
+     * @param rechazados los vales que rechazó el liquidador
+     * @param rechazadas por vale, las cuentas por cobrar con las que una persona rechazó cruzarlo (AP-264)
+     */
     private record DatosDelCruce(
             List<NivelDeCruce> niveles,
             List<Long> rechazados,
             List<VoucherACruzar> aCruzar,
-            List<PartidaCandidata> universo) {}
+            List<PartidaCandidata> universo,
+            Map<Long, Set<String>> rechazadas) {}
 
     private CamposCanonicos camposCanonicos() {
         return packs.comun()

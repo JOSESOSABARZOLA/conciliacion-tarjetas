@@ -513,3 +513,61 @@ export interface DiferenciaDeReglas {
   antes: unknown;
   despues: unknown;
 }
+
+/** El estado de un cruce propuesto (contrato 0.14.0-borrador, AP-264). */
+export type EstadoDeCrucePropuesto = 'PROPUESTO' | 'CONFIRMADO' | 'RECHAZADO';
+
+/** `ValeDelCruce`: el vale del liquidador, como llegó en su archivo. */
+export interface ValeDelCruce {
+  transaccionId: number;
+  liquidacion: string | null;
+  lote: string | null;
+  voucher: string | null;
+  autorizacion: string | null;
+  fecha: string;
+  valor: Dinero;
+}
+
+/** `CuentaPorCobrarDelCruce`: la cuenta por cobrar del reporte, con sus llaves como están en el ERP. */
+export interface CuentaPorCobrarDelCruce {
+  partidaId: number;
+  lote: string | null;
+  voucher: string | null;
+  autorizacion: string | null;
+  fecha: string | null;
+  valor: Dinero;
+  asiento: string | null;
+  perfil: string | null;
+}
+
+/** `CrucePropuesto`: un cruce entre un vale y una cuenta por cobrar que espera a una persona, o que ya resolvió. */
+export interface CrucePropuesto {
+  matchId: number;
+  estado: EstadoDeCrucePropuesto;
+  regla: string;
+  vale: ValeDelCruce;
+  cuentaPorCobrar: CuentaPorCobrarDelCruce;
+  /** Los datos del vale que no coinciden con los de la cuenta por cobrar: `autorizacion` o `fecha`. */
+  noCoinciden: string[];
+  candidatasAlternas: number;
+}
+
+/** `CandidataDeCruce`: una cuenta por cobrar que se puede cruzar con el vale de una propuesta. */
+export interface CandidataDeCruce {
+  cuentaPorCobrar: CuentaPorCobrarDelCruce;
+  propuesta: boolean;
+  noCoinciden: string[];
+}
+
+/** 200 de POST /matches/{id}/confirmar. */
+export interface CruceConfirmado {
+  estado: string;
+  confirmadoPor: string;
+  confirmadoAt: string;
+}
+
+/** 200 de POST /matches/confirmar-lote: cada cruce se confirma o se rechaza por separado. */
+export interface ResultadoDeConfirmarCruces {
+  confirmados: { matchId: number; estado: string }[];
+  rechazados: { matchId: number; quePaso: string; porQue: string }[];
+}

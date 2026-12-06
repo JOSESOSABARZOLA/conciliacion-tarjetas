@@ -103,6 +103,14 @@ public final class EscenarioDeConciliacion {
                         Path.of(ConfiguracionDePrueba.RUTA_PACKS), escenario.fechaCorte(), escenario.semilla()));
     }
 
+    /** El de las novedades de caja, con otra cuenta por cobrar candidata para el vale propuesto (AP-264). */
+    public long cargarReporteConNovedadesDeCajaYOtraCandidata(Escenario escenario) {
+        return cargarReporte(
+                "reporte-bc-con-novedades-y-otra-candidata.xlsx",
+                GeneradorDeSinteticos.reporteBcConNovedadesDeCajaYOtraCandidata(
+                        Path.of(ConfiguracionDePrueba.RUTA_PACKS), escenario.fechaCorte(), escenario.semilla()));
+    }
+
     /** Recibe, valida y carga un reporte de BC, que pasa a ser el vigente. */
     public long cargarReporte(String nombre, byte[] contenido) {
         long reporte = recibido(nombre, TipoInsumo.PARTIDAS_ABIERTAS_ERP, contenido);

@@ -93,6 +93,9 @@ public class SeguridadConfig {
                         .requestMatchers(
                                 HttpMethod.POST, BASE + "/cortes/*/estado-cuenta/cruzar", BASE + "/cruces-bancarios/**")
                         .hasAnyRole(OPERAN)
+                        // Los cruces propuestos (AP-264): confirmar y rechazar
+                        .requestMatchers(HttpMethod.POST, BASE + "/matches/**")
+                        .hasAnyRole(OPERAN)
                         // La auditoría (AP-231): sin el analista
                         .requestMatchers(HttpMethod.GET, BASE + "/auditoria", BASE + "/auditoria/**")
                         .hasAnyRole(AUDITAN)

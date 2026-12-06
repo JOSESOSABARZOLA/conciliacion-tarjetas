@@ -311,6 +311,32 @@ public class ErrorConciliacionRepository {
         return id == null ? 0 : id;
     }
 
+    /**
+     * Abre el error de un vale cuyo cruce propuesto rechazó una persona (AP-264): lo registra ella, no una corrida.
+     *
+     * @param candidatos la cuenta por cobrar rechazada, en JSON
+     * @return su id
+     */
+    public long abrirPorRechazo(
+            long transaccionId, Long liquidacionId, long corteId, String motivo, String detalle, String candidatos) {
+        Long id = plantilla.queryForObject(
+                """
+                INSERT INTO errores_conciliacion (transaccion_id, origen, ciclo_id, corte_id, motivo, detalle, candidatos,
+                                                  estado)
+                VALUES (:transaccion, 'PERSONA', :liquidacion, :corte, :motivo, :detalle, CAST(:candidatos AS jsonb),
+                        'ABIERTO')
+                RETURNING id
+                """,
+                new MapSqlParameterSource("transaccion", transaccionId)
+                        .addValue("liquidacion", liquidacionId)
+                        .addValue("corte", corteId)
+                        .addValue("motivo", motivo)
+                        .addValue("detalle", detalle)
+                        .addValue("candidatos", candidatos),
+                Long.class);
+        return id == null ? 0 : id;
+    }
+
     /** Las candidatas que registró cada error, en JSON, por error; un nulo es «ninguna». */
     public Map<Long, String> candidatos(List<Long> ids) {
         Map<Long, String> candidatos = new HashMap<>();

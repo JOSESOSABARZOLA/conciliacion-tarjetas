@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
@@ -51,6 +52,9 @@ public class ErrorConciliacionService {
 
     /** Por qué cada acción que aún no se hace no está disponible (AP-223). */
     public static final Map<Accion, String> NO_DISPONIBLES = noDisponibles();
+
+    /** El motivo del catálogo para lo que no decide el cruce, como una propuesta rechazada por una persona. */
+    private static final String MOTIVO_OTRO = "OTRO";
 
     /**
      * Lo que se puede hacer con un error que una persona puede tratar (AP-223); derivar a sobrante, solo si su vale pasa
@@ -139,6 +143,26 @@ public class ErrorConciliacionService {
                         deCorrida.error().detalle(),
                         candidatos(deCorrida.error())))
                 .toList());
+    }
+
+    /**
+     * El vale de un cruce propuesto que una persona rechazó vuelve a la bandeja: abierto, con el motivo {@code OTRO},
+     * lo que dijo quien lo rechazó y la cuenta por cobrar rechazada como candidata (AP-264).
+     *
+     * @return el id del error
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long abrirPorPropuestaRechazada(
+            long voucherId, Long liquidacionId, long corteId, String porQue, long partidaId, String identidadHash) {
+        ArrayNode candidatos = JSON.createArrayNode();
+        candidatos.addObject().put("partida_erp_id", partidaId).put("identidad_hash", identidadHash);
+        return errores.abrirPorRechazo(
+                voucherId,
+                liquidacionId,
+                corteId,
+                MOTIVO_OTRO,
+                "Una persona rechazó el cruce propuesto: " + porQue,
+                candidatos.toString());
     }
 
     /**

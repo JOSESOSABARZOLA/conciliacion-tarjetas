@@ -44,6 +44,21 @@ public class CruceQueryService {
         return matches.identidadesVivas(cargaId);
     }
 
+    /**
+     * Por vale de unos archivos, las cuentas por cobrar con las que una persona rechazó cruzarlo: ese par no se vuelve a
+     * proponer (AP-264).
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, Set<String>> rechazadosDeLosArchivos(List<Long> archivos) {
+        return matches.rechazadosDeLosArchivos(archivos);
+    }
+
+    /** Lo mismo, para unos vales por su id. */
+    @Transactional(readOnly = true)
+    public Map<Long, Set<String>> rechazadosDe(List<Long> vouchers) {
+        return matches.rechazadosDe(vouchers);
+    }
+
     /** La corrida que hizo cada cruce, por cruce. */
     @Transactional(readOnly = true)
     public Map<Long, Long> corridaDeCadaCruce(List<Long> cruces) {
