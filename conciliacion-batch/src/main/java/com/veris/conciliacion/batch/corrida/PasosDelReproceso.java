@@ -9,13 +9,15 @@ import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionService;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionService.ErrorDeReproceso;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
-import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.VoucherDeCorrida;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.ValeDelCruce;
 import com.veris.conciliacion.batch.configuracion.PropiedadesCorrida;
-import com.veris.conciliacion.core.matching.CruceExacto;
+import com.veris.conciliacion.core.matching.CruceEnCascada;
 import com.veris.conciliacion.core.matching.ErrorDelVoucher;
+import com.veris.conciliacion.core.matching.NivelDeCruce;
 import com.veris.conciliacion.core.matching.PartidaCandidata;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.Conciliado;
+import com.veris.conciliacion.core.matching.ResultadoDeCruce.Propuesto;
 import com.veris.conciliacion.core.matching.VoucherACruzar;
 import com.veris.conciliacion.core.puertos.ResultadosCorrida;
 import java.util.ArrayList;
@@ -80,15 +82,24 @@ public class PasosDelReproceso {
         avance.sumar(1);
     }
 
-    /** {@code CRUZAR}: los que cruzan resuelven su error y quedan conciliados. */
+    /**
+     * {@code CRUZAR}: los que cruzan resuelven su error. Quedan conciliados, o propuestos si su nivel pide confirmación
+     * (RB-26).
+     */
     public void cruzar(long corridaId) {
         DatosDelReproceso datos = datos(corridaId);
-        List<Conciliado> conciliados = CruceExacto.cruzar(datos.aCruzar(), datos.universo()).stream()
-                .filter(Conciliado.class::isInstance)
-                .map(Conciliado.class::cast)
-                .toList();
-        avance.iniciar(conciliados.size());
+        List<Conciliado> conciliados = new ArrayList<>();
+        List<Propuesto> propuestos = new ArrayList<>();
+        for (ResultadoDeCruce resultado : CruceEnCascada.cruzar(datos.aCruzar(), datos.universo(), datos.niveles())) {
+            if (resultado instanceof Conciliado conciliado) {
+                conciliados.add(conciliado);
+            } else if (resultado instanceof Propuesto propuesto) {
+                propuestos.add(propuesto);
+            }
+        }
+        avance.iniciar(conciliados.size() + propuestos.size());
         enBloques(conciliados, bloque -> resultados.conciliarErrores(corridaId, bloque));
+        enBloques(propuestos, bloque -> resultados.proponerErrores(corridaId, bloque));
     }
 
     /**
@@ -98,7 +109,7 @@ public class PasosDelReproceso {
     public void clasificar(long corridaId) {
         DatosDelReproceso datos = datos(corridaId);
         List<ErrorDelVoucher> siguen = new ArrayList<>();
-        for (ResultadoDeCruce resultado : CruceExacto.cruzar(datos.aCruzar(), datos.universo())) {
+        for (ResultadoDeCruce resultado : CruceEnCascada.cruzar(datos.aCruzar(), datos.universo(), datos.niveles())) {
             ErrorDelVoucher.de(resultado).ifPresent(siguen::add);
         }
         avance.iniciar(siguen.size());
@@ -111,11 +122,13 @@ public class PasosDelReproceso {
         pasosDeLaCorrida.controlar(corridaId, 0);
     }
 
-    private record DatosDelReproceso(long corteId, List<VoucherACruzar> aCruzar, List<PartidaCandidata> universo) {}
+    private record DatosDelReproceso(
+            long corteId, List<NivelDeCruce> niveles, List<VoucherACruzar> aCruzar, List<PartidaCandidata> universo) {}
 
     private DatosDelReproceso datos(long corridaId) {
         CorridaSellada corrida = consultas.sellada(corridaId);
-        List<String> llaves = corrida.pack().pack().llavesExactas();
+        List<NivelDeCruce> niveles = corrida.pack().pack().nivelesDeCruce();
+        List<String> llaves = corrida.pack().pack().llavesDeCruce();
         Set<String> cruzadas = cruces.identidadesCruzadas();
         List<PartidaCandidata> universo = ingesta.partidasDeLaCarga(corrida.cargaReporteId(), llaves).stream()
                 .filter(partida -> !cruzadas.contains(partida.identidadHash()))
@@ -124,12 +137,12 @@ public class PasosDelReproceso {
                 .map(ErrorDeReproceso::voucherId)
                 .toList();
         List<VoucherACruzar> aCruzar = new ArrayList<>();
-        for (VoucherDeCorrida voucher : vouchers.porIds(vales)) {
-            if (!voucher.esRechazo()) {
-                aCruzar.add(new VoucherACruzar(voucher.id(), PasosDeLaCorrida.llave(voucher, llaves), voucher.valor()));
+        for (ValeDelCruce vale : vouchers.aCruzarPorIds(vales, llaves)) {
+            if (!vale.esRechazo()) {
+                aCruzar.add(new VoucherACruzar(vale.id(), vale.llaves(), vale.valor()));
             }
         }
-        return new DatosDelReproceso(corrida.corteId(), aCruzar, universo);
+        return new DatosDelReproceso(corrida.corteId(), niveles, aCruzar, universo);
     }
 
     /** Cada bloque, en su transacción (TRX-04); el avance se anota después de confirmarlo. */

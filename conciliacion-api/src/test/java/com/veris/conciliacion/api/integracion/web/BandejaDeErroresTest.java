@@ -264,6 +264,65 @@ class BandejaDeErroresTest {
     }
 
     @Test
+    @DisplayName("CP-038-01-2 En el reproceso, lo que caja registró con otra autorización se propone por el segundo"
+            + " nivel: el error sale de la bandeja y el vale espera a una persona")
+    void reprocesoConPropuestas() throws Exception {
+        EscenarioDeConciliacion escenarios = escenarios();
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.conciliar(escenario);
+        List<Map<String, Object>> conciliados = cruces(escenario);
+        List<Long> sinRegistro = jdbc.queryForList(
+                "SELECT transaccion_id FROM errores_conciliacion WHERE corte_id = ? AND motivo = 'SIN_REGISTRO'"
+                        + " ORDER BY id",
+                Long.class,
+                escenario.corteId());
+        assertThat(sinRegistro).hasSize(2);
+        escenarios.cargarReporteConElRegistroDeCajaYOtraAutorizacion(escenario);
+
+        String lanzado = mvc.perform(post("/api/v1/cortes/" + escenario.corteId() + "/reproceso")
+                        .with(UsuariosDePrueba.sesion(usuarios, "ANALISTA"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isAccepted())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        long reproceso = ((Number) JsonPath.read(lanzado, "$.corridaId")).longValue();
+        escenarios.esperar(reproceso);
+
+        assertThat(jdbc.queryForMap(
+                        "SELECT estado, (resultados->>'cuadra_conteo')::boolean"
+                                + " AND (resultados->>'cuadra_monto')::boolean AS cuadra,"
+                                + " (resultados->'conteos'->>'propuestas_debiles')::int AS debiles"
+                                + " FROM corridas WHERE id = ?",
+                        reproceso))
+                .containsEntry("estado", "COMPLETADA")
+                .containsEntry("cuadra", true)
+                .containsEntry("debiles", 2);
+        String vales =
+                String.join(",", sinRegistro.stream().map(String::valueOf).toList());
+        assertThat(jdbc.queryForList(
+                        "SELECT DISTINCT estado FROM transacciones_canonicas WHERE id IN (" + vales + ")",
+                        String.class))
+                .containsExactly("PROPUESTA_DEBIL");
+        assertThat(jdbc.queryForList(
+                        "SELECT DISTINCT tipo || '/' || estado || '/' || regla_aplicada FROM matches"
+                                + " WHERE corrida_id = ? AND transaccion_id IN (" + vales + ")",
+                        String.class,
+                        reproceso))
+                .as("ninguno de nivel débil queda conciliado sin confirmación (CA-019-02)")
+                .containsExactly("DEBIL/PROPUESTO/vale-cxc-por-fecha");
+        assertThat(jdbc.queryForList(
+                        "SELECT DISTINCT estado FROM errores_conciliacion WHERE transaccion_id IN (" + vales + ")",
+                        String.class))
+                .containsExactly("RESUELTO_MATCH");
+        assertThat(cruces(escenario))
+                .as("lo conciliado no cambia y las propuestas no cuentan como conciliadas")
+                .containsExactlyInAnyOrderElementsOf(conciliados);
+    }
+
+    @Test
     @DisplayName("CP-038-03-1 Sin conciliación previa o con el corte cerrado no se reprocesa, y sin errores abiertos"
             + " tampoco")
     void reprocesoNoAdmitido() throws Exception {

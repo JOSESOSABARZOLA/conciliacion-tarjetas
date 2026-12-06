@@ -1,0 +1,338 @@
+package com.veris.conciliacion.core.matching;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.veris.conciliacion.core.canonical.Money;
+import com.veris.conciliacion.core.matching.ResultadoDeCruce.Colision;
+import com.veris.conciliacion.core.matching.ResultadoDeCruce.Conciliado;
+import com.veris.conciliacion.core.matching.ResultadoDeCruce.DiferenciaDeValor;
+import com.veris.conciliacion.core.matching.ResultadoDeCruce.Propuesto;
+import com.veris.conciliacion.core.matching.ResultadoDeCruce.SinRegistro;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * El cruce de los vales contra las cuentas por cobrar de todos los bancos, por los niveles del liquidador y en su orden
+ * (HU-019, HU-020, HU-021; AP-186, AP-191, AP-261). Llaves y valores inventados.
+ */
+@DisplayName("Cruce en cascada (HU-019, HU-020, HU-021)")
+class CruceEnCascadaTest {
+
+    private static final String FECHA = "2026-11-17";
+
+    private static final NivelDeCruce EXACTO =
+            new NivelDeCruce("vale-cxc", false, List.of("lote", "voucher", "autorizacion"), false);
+
+    private static final NivelDeCruce SIN_AUTORIZACION =
+            new NivelDeCruce("vale-cxc-por-fecha", true, List.of("lote", "voucher", "valor_total", "fecha_vale"), true);
+
+    private static final List<NivelDeCruce> UN_NIVEL = List.of(EXACTO);
+
+    private static final List<NivelDeCruce> DOS_NIVELES = List.of(EXACTO, SIN_AUTORIZACION);
+
+    private static Map<String, String> llaves(String valor, String fecha, String... llave) {
+        Map<String, String> llaves = new HashMap<>();
+        llaves.put("lote", llave[0]);
+        llaves.put("voucher", llave[1]);
+        llaves.put("autorizacion", llave[2]);
+        llaves.put("valor_total", valor);
+        llaves.put("fecha_vale", fecha);
+        return llaves;
+    }
+
+    private static VoucherACruzar vale(long id, String valor, String... llave) {
+        return valeDel(id, valor, FECHA, llave);
+    }
+
+    private static VoucherACruzar valeDel(long id, String valor, String fecha, String... llave) {
+        return new VoucherACruzar(id, llaves(valor, fecha, llave), Money.de(valor));
+    }
+
+    private static PartidaCandidata partida(long id, String valor, String... llave) {
+        return partidaDel(id, valor, FECHA, llave);
+    }
+
+    private static PartidaCandidata partidaDel(long id, String valor, String fecha, String... llave) {
+        return new PartidaCandidata(id, "h" + id, llaves(valor, fecha, llave), Money.de(valor), true);
+    }
+
+    private static PartidaCandidata repetida(long id, String valor, String... llave) {
+        return new PartidaCandidata(id, "repetida", llaves(valor, FECHA, llave), Money.de(valor), false);
+    }
+
+    @Test
+    @DisplayName("CP-019-01-1 Un vale con su cuenta por cobrar, de cualquier banco, mismas llaves y valor: conciliado")
+    void conciliado() {
+        PartidaCandidata suya = partida(10, "25.50", "777", "4521", "99881");
+
+        List<ResultadoDeCruce> resultados = CruceEnCascada.cruzar(
+                List.of(vale(1, "25.50", "777", "4521", "99881")),
+                List.of(suya, partida(11, "25.50", "777", "4522", "99881")),
+                UN_NIVEL);
+
+        assertThat(resultados).containsExactly(new Conciliado(1, suya, "vale-cxc"));
+    }
+
+    @Test
+    @DisplayName("CP-036-01-1 Sin ninguna cuenta por cobrar con sus llaves: sin registro")
+    void sinRegistro() {
+        assertThat(CruceEnCascada.cruzar(
+                        List.of(vale(1, "25.50", "777", "4521", "99881")),
+                        List.of(partida(10, "25.50", "777", "4521", "99882")),
+                        UN_NIVEL))
+                .containsExactly(new SinRegistro(1));
+    }
+
+    @Test
+    @DisplayName(
+            "AP-191 Mismas llaves y otro valor: no se concilia, y queda la diferencia exacta, liquidador − ERP, de cualquier importe")
+    void diferenciaDeValor() {
+        PartidaCandidata centavo = partida(10, "25.51", "777", "4521", "99881");
+        PartidaCandidata dolares = partida(11, "10.00", "888", "1", "2");
+
+        assertThat(CruceEnCascada.cruzar(
+                        List.of(vale(1, "25.50", "777", "4521", "99881"), vale(2, "15.00", "888", "1", "2")),
+                        List.of(centavo, dolares),
+                        UN_NIVEL))
+                .containsExactly(
+                        new DiferenciaDeValor(1, centavo, Money.de("-0.01"), "vale-cxc"),
+                        new DiferenciaDeValor(2, dolares, Money.de("5.00"), "vale-cxc"));
+    }
+
+    @Test
+    @DisplayName("CP-021-01-1 Un vale con dos cuentas por cobrar candidatas no se concilia: colisión, con las dos")
+    void dosCandidatas() {
+        PartidaCandidata una = partida(11, "25.50", "777", "4521", "99881");
+        PartidaCandidata otra = partida(10, "25.50", "777", "4521", "99881");
+
+        List<ResultadoDeCruce> resultados =
+                CruceEnCascada.cruzar(List.of(vale(1, "25.50", "777", "4521", "99881")), List.of(una, otra), UN_NIVEL);
+
+        assertThat(resultados)
+                .singleElement()
+                .isInstanceOfSatisfying(
+                        Colision.class,
+                        colision -> assertThat(colision.candidatos())
+                                .as("en orden de id: el resultado no depende del orden de llegada")
+                                .containsExactly(otra, una));
+    }
+
+    @Test
+    @DisplayName("CP-021-01-2 Una cuenta por cobrar repetida en el reporte nunca se concilia sola: colisión, con ella")
+    void partidaRepetidaEnElReporte() {
+        PartidaCandidata sola = repetida(10, "25.50", "777", "4521", "99881");
+
+        assertThat(CruceEnCascada.cruzar(List.of(vale(1, "25.50", "777", "4521", "99881")), List.of(sola), DOS_NIVELES))
+                .as("su gemela pudo quedar fuera del universo: el motor no elige (DEC-006 p. 2)")
+                .containsExactly(new Colision(1, List.of(sola), "vale-cxc"));
+    }
+
+    @Test
+    @DisplayName("CP-019-03-1 Una cuenta por cobrar candidata de dos vales no se asigna a ninguno: colisión (RB-33)")
+    void unaPartidaParaDosVales() {
+        PartidaCandidata compartida = partida(10, "25.50", "777", "4521", "99881");
+
+        List<ResultadoDeCruce> resultados = CruceEnCascada.cruzar(
+                List.of(vale(2, "25.50", "777", "4521", "99881"), vale(1, "25.50", "777", "4521", "99881")),
+                List.of(compartida),
+                UN_NIVEL);
+
+        assertThat(resultados).extracting(ResultadoDeCruce::voucherId).containsExactly(1L, 2L);
+        assertThat(resultados)
+                .allSatisfy(resultado -> assertThat(resultado)
+                        .isInstanceOfSatisfying(
+                                Colision.class,
+                                colision -> assertThat(colision.candidatos()).containsExactly(compartida)));
+    }
+
+    @Test
+    @DisplayName("AP-191 Un vale con una llave vacía no busca: sin registro, aunque haya partidas con llaves vacías")
+    void llaveIncompleta() {
+        assertThat(CruceEnCascada.cruzar(
+                        List.of(vale(1, "25.50", "777", null, "99881"), vale(2, "25.50", "777", "", "99881")),
+                        List.of(partida(10, "25.50", "777", null, "99881"), partida(11, "25.50", "777", "", "99881")),
+                        UN_NIVEL))
+                .containsExactly(new SinRegistro(1), new SinRegistro(2));
+    }
+
+    @Test
+    @DisplayName("CP-021-02-1 Con los registros en cualquier orden, el resultado es el mismo")
+    void mismoResultadoEnCualquierOrden() {
+        List<VoucherACruzar> vales = new ArrayList<>();
+        List<PartidaCandidata> partidas = new ArrayList<>();
+        for (int i = 1; i <= 60; i++) {
+            String voucher = Integer.toString(1000 + i % 45);
+            vales.add(vale(i, i % 7 == 0 ? "9.99" : "10.00", "777", voucher, "5"));
+            if (i % 5 != 0) {
+                partidas.add(partida(100 + i, "10.00", "777", voucher, i % 11 == 0 ? "6" : "5"));
+            }
+        }
+        List<ResultadoDeCruce> esperado = CruceEnCascada.cruzar(vales, partidas, DOS_NIVELES);
+
+        Random azar = new Random(7);
+        for (int vuelta = 0; vuelta < 5; vuelta++) {
+            List<VoucherACruzar> otrosVales = new ArrayList<>(vales);
+            List<PartidaCandidata> otrasPartidas = new ArrayList<>(partidas);
+            Collections.shuffle(otrosVales, azar);
+            Collections.shuffle(otrasPartidas, azar);
+
+            assertThat(CruceEnCascada.cruzar(otrosVales, otrasPartidas, DOS_NIVELES))
+                    .isEqualTo(esperado);
+        }
+        assertThat(esperado)
+                .extracting(resultado -> resultado.getClass().getSimpleName())
+                .contains("Conciliado", "Propuesto", "Colision", "SinRegistro", "DiferenciaDeValor");
+    }
+
+    @Test
+    @DisplayName("CP-019-03-2 Ninguna cuenta por cobrar queda cruzada con dos vales, en ningún nivel")
+    void ningunaPartidaDosVeces() {
+        List<VoucherACruzar> vales = new ArrayList<>();
+        List<PartidaCandidata> partidas = new ArrayList<>();
+        // Vouchers 2 a 16 con dos cuentas por cobrar; 1 y 17 a 25 con una; 26 a 40 con ninguna
+        for (int i = 1; i <= 40; i++) {
+            vales.add(vale(i, "10.00", "1", Integer.toString(i), Integer.toString(i % 3)));
+            partidas.add(partida(100 + i, "10.00", "1", Integer.toString(i % 25 + 1), "1"));
+        }
+
+        List<Long> asignadas = new ArrayList<>();
+        for (ResultadoDeCruce resultado : CruceEnCascada.cruzar(vales, partidas, DOS_NIVELES)) {
+            if (resultado instanceof Conciliado conciliado) {
+                asignadas.add(conciliado.partida().id());
+            } else if (resultado instanceof Propuesto propuesto) {
+                asignadas.add(propuesto.partida().id());
+            }
+        }
+
+        assertThat(asignadas).hasSize(10).doesNotHaveDuplicates();
+    }
+
+    @Test
+    @DisplayName("HU-019 Las llaves comparan su valor normalizado: '0777' no es '777' si el pack no lo normaliza")
+    void llavesSeComparanTalCual() {
+        assertThat(new LlaveDeCruce(List.of("777", "1")).equals(new LlaveDeCruce(List.of("0777", "1"))))
+                .isFalse();
+        assertThat(new LlaveDeCruce(List.of("777", "1"))).isEqualTo(new LlaveDeCruce(List.of("777", "1")));
+        assertThat(new LlaveDeCruce(List.of("777", " ")).completa()).isFalse();
+    }
+
+    @Test
+    @DisplayName("HU-019 Un nivel sin id o sin llaves no es un nivel; uno débil siempre pide confirmación (D-3)")
+    void nivelesNoValidos() {
+        List<String> llaves = List.of("lote");
+        assertThatThrownBy(() -> new NivelDeCruce(null, false, llaves, false))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new NivelDeCruce(" ", false, llaves, false))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new NivelDeCruce("sin-llaves", false, List.of(), false))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new NivelDeCruce("debil", true, llaves, false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("confirmación");
+        assertThat(new NivelDeCruce("debil", true, llaves, true).requiereConfirmacion())
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("CP-019-02-1 Un vale que no cruza con el primer nivel se busca con el siguiente, y guarda su nivel")
+    void segundoNivel() {
+        PartidaCandidata exacta = partida(10, "25.50", "777", "4521", "99881");
+        PartidaCandidata otraAutorizacion = partida(11, "40.00", "777", "4600", "11111");
+
+        assertThat(CruceEnCascada.cruzar(
+                        List.of(vale(1, "25.50", "777", "4521", "99881"), vale(2, "40.00", "777", "4600", "22222")),
+                        List.of(exacta, otraAutorizacion),
+                        DOS_NIVELES))
+                .containsExactly(
+                        new Conciliado(1, exacta, "vale-cxc"),
+                        new Propuesto(2, otraAutorizacion, "vale-cxc-por-fecha"));
+    }
+
+    @Test
+    @DisplayName("CP-019-02-2 Un nivel que pide confirmación nunca concilia solo: propone (RB-26)")
+    void nivelConConfirmacionPropone() {
+        NivelDeCruce conConfirmacion = new NivelDeCruce("exacto-revisado", false, EXACTO.llaves(), true);
+        PartidaCandidata suya = partida(10, "25.50", "777", "4521", "99881");
+
+        assertThat(CruceEnCascada.cruzar(
+                        List.of(vale(1, "25.50", "777", "4521", "99881")), List.of(suya), List.of(conConfirmacion)))
+                .containsExactly(new Propuesto(1, suya, "exacto-revisado"));
+    }
+
+    @Test
+    @DisplayName("CP-019-02-3 El segundo nivel exige el mismo valor y la misma fecha: sin tolerancia")
+    void segundoNivelSinTolerancia() {
+        assertThat(CruceEnCascada.cruzar(
+                        List.of(
+                                vale(1, "40.00", "777", "4600", "22222"),
+                                valeDel(2, "55.00", "2026-11-18", "777", "4700", "22222")),
+                        List.of(
+                                partida(10, "40.01", "777", "4600", "11111"),
+                                partidaDel(11, "55.00", "2026-11-17", "777", "4700", "11111")),
+                        DOS_NIVELES))
+                .containsExactly(new SinRegistro(1), new SinRegistro(2));
+    }
+
+    @Test
+    @DisplayName("CP-019-02-4 Una cuenta por cobrar cruzada en un nivel no se ofrece en el siguiente")
+    void loCruzadoNoPasaAlSiguienteNivel() {
+        PartidaCandidata unica = partida(10, "25.50", "777", "4521", "99881");
+
+        assertThat(CruceEnCascada.cruzar(
+                        List.of(vale(1, "25.50", "777", "4521", "99881"), vale(2, "25.50", "777", "4521", "55555")),
+                        List.of(unica),
+                        DOS_NIVELES))
+                .containsExactly(new Conciliado(1, unica, "vale-cxc"), new SinRegistro(2));
+    }
+
+    @Test
+    @DisplayName(
+            "CP-019-02-5 Un vale con candidatas en un nivel no baja al siguiente: su colisión o su diferencia quedan")
+    void conCandidatasNoBaja() {
+        PartidaCandidata otroValor = partida(10, "30.00", "777", "4521", "99881");
+        PartidaCandidata mismoValor = partida(11, "25.50", "777", "4521", "11111");
+
+        assertThat(CruceEnCascada.cruzar(
+                        List.of(vale(1, "25.50", "777", "4521", "99881")), List.of(otroValor, mismoValor), DOS_NIVELES))
+                .as("la autorización señala una cuenta por cobrar de otro valor: lo decide una persona")
+                .containsExactly(new DiferenciaDeValor(1, otroValor, Money.de("-4.50"), "vale-cxc"));
+    }
+
+    @Test
+    @DisplayName("CP-019-02-6 La candidata de un vale sin resolver no se ofrece a otro vale en un nivel más débil")
+    void candidataReservada() {
+        PartidaCandidata disputada = partida(10, "30.00", "777", "4521", "99881");
+
+        assertThat(CruceEnCascada.cruzar(
+                        List.of(vale(1, "25.50", "777", "4521", "99881"), vale(2, "30.00", "777", "4521", "55555")),
+                        List.of(disputada),
+                        DOS_NIVELES))
+                .containsExactly(
+                        new DiferenciaDeValor(1, disputada, Money.de("-4.50"), "vale-cxc"), new SinRegistro(2));
+    }
+
+    @Test
+    @DisplayName("CP-021-01-3 Dos candidatas en el segundo nivel: colisión, con las dos y su nivel")
+    void colisionEnElSegundoNivel() {
+        PartidaCandidata una = partida(10, "40.00", "777", "4600", "11111");
+        PartidaCandidata otra = partida(11, "40.00", "777", "4600", "33333");
+
+        assertThat(CruceEnCascada.cruzar(
+                        List.of(vale(1, "40.00", "777", "4600", "22222")), List.of(otra, una), DOS_NIVELES))
+                .containsExactly(new Colision(1, List.of(una, otra), "vale-cxc-por-fecha"));
+    }
+
+    @Test
+    @DisplayName("HU-019 Sin niveles no hay cruce: es un error de configuración, no un resultado")
+    void sinNiveles() {
+        assertThatThrownBy(() -> CruceEnCascada.cruzar(List.of(), List.of(), List.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+}

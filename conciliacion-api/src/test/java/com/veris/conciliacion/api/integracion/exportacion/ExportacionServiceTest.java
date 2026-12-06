@@ -179,6 +179,32 @@ class ExportacionServiceTest {
     }
 
     @Test
+    @DisplayName("CP-020-01-1 Un vale con una propuesta sin confirmar no entra en el archivo, y las opciones lo avisan")
+    void propuestaSinConfirmar() throws IOException {
+        Escenario escenario = escenarios().preparar(salida);
+        escenarios().cargarReporteConNovedadesDeCaja(escenario);
+        escenarios().conciliar(escenario);
+        long propuesto = jdbc.queryForObject(
+                "SELECT id FROM transacciones_canonicas WHERE corte_id = ? AND estado = 'PROPUESTA_DEBIL'",
+                Long.class,
+                escenario.corteId());
+
+        assertThat(exportaciones.opciones(escenario.corteId()).debilesPendientes())
+                .isOne();
+        ArchivoGenerado archivo = generar(escenario);
+
+        assertThat(archivo.totalLineas()).isEqualTo(CONCILIADOS - 2);
+        assertThat(contar(
+                        "SELECT count(*) FROM exportacion_detalle WHERE exportacion_id = ? AND transaccion_id = ?",
+                        archivo.id(),
+                        propuesto))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                        "SELECT estado FROM transacciones_canonicas WHERE id = ?", String.class, propuesto))
+                .isEqualTo("PROPUESTA_DEBIL");
+    }
+
+    @Test
     @DisplayName("CP-043-04-1 Generarlo otra vez no se admite y ningún voucher queda en dos archivos")
     void sinRepetir() throws IOException {
         Escenario escenario = conciliado();

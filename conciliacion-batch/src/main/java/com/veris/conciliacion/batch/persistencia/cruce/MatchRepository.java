@@ -15,14 +15,23 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class MatchRepository {
 
-    /** Un cruce exacto: queda confirmado, porque el exacto no necesita a una persona (D-3). */
-    public record CruceExactoNuevo(
+    /**
+     * Un cruce que deja la corrida.
+     *
+     * @param debil si su nivel es débil: se guarda como {@code DEBIL} y no como {@code EXACTO}
+     * @param regla el nivel del pack con que se obtuvo (CA-019-02)
+     * @param propuesto si espera la confirmación de una persona ({@code PROPUESTO}); si no, nace {@code CONFIRMADO},
+     *     que solo vale para un nivel exacto ({@code ck_match_confirmacion_humana}; D-3)
+     */
+    public record CruceNuevo(
             long transaccionId,
             long partidaErpId,
             String identidadHash,
+            boolean debil,
             String regla,
             long bankPackId,
-            long corridaId) {}
+            long corridaId,
+            boolean propuesto) {}
 
     /**
      * Un vale ya cruzado no se cruza otra vez ({@code ux_match_tx_vivo}): repetir el paso no duplica nada. Una identidad
@@ -31,7 +40,7 @@ public class MatchRepository {
     private static final String INSERTAR = """
             INSERT INTO matches (transaccion_id, partida_erp_id, identidad_hash, tipo, regla_aplicada, bank_pack_id,
                                  corrida_id, diferencia_valor, estado)
-            VALUES (:transaccion, :partida, :identidad, 'EXACTO', :regla, :pack, :corrida, 0, 'CONFIRMADO')
+            VALUES (:transaccion, :partida, :identidad, :tipo, :regla, :pack, :corrida, 0, :estado)
             ON CONFLICT (transaccion_id) WHERE estado IN ('PROPUESTO','CONFIRMADO') DO NOTHING
             """;
 
@@ -58,15 +67,17 @@ public class MatchRepository {
         return partidas;
     }
 
-    public void insertarExactos(List<CruceExactoNuevo> cruces) {
+    public void insertar(List<CruceNuevo> cruces) {
         SqlParameterSource[] lote = cruces.stream()
                 .map(cruce -> new MapSqlParameterSource()
                         .addValue("transaccion", cruce.transaccionId())
                         .addValue("partida", cruce.partidaErpId())
                         .addValue("identidad", cruce.identidadHash())
+                        .addValue("tipo", cruce.debil() ? "DEBIL" : "EXACTO")
                         .addValue("regla", cruce.regla())
                         .addValue("pack", cruce.bankPackId())
-                        .addValue("corrida", cruce.corridaId()))
+                        .addValue("corrida", cruce.corridaId())
+                        .addValue("estado", cruce.propuesto() ? "PROPUESTO" : "CONFIRMADO"))
                 .toArray(SqlParameterSource[]::new);
         plantilla.batchUpdate(INSERTAR, lote);
     }

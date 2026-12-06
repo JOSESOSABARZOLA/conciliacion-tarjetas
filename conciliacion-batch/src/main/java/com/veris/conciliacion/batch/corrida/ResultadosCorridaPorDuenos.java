@@ -6,6 +6,7 @@ import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.CorridaSellada;
 import com.veris.conciliacion.batch.aplicacion.cruce.CruceQueryService;
 import com.veris.conciliacion.batch.aplicacion.cruce.CruceService;
+import com.veris.conciliacion.batch.aplicacion.cruce.CruceService.CruceDeCorrida;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionService;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionService.CruceDelVale;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionService.ErrorDeCorrida;
@@ -14,7 +15,9 @@ import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.VoucherDeCorrida;
 import com.veris.conciliacion.core.matching.ErrorDelVoucher;
 import com.veris.conciliacion.core.matching.MotivoDeError;
+import com.veris.conciliacion.core.matching.NivelDeCruce;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.Conciliado;
+import com.veris.conciliacion.core.matching.ResultadoDeCruce.Propuesto;
 import com.veris.conciliacion.core.puertos.ResultadosCorrida;
 import java.util.List;
 import java.util.Map;
@@ -61,13 +64,18 @@ public class ResultadosCorridaPorDuenos implements ResultadosCorrida {
 
     @Override
     public void conciliar(long corridaId, List<Conciliado> bloque) {
-        CorridaSellada corrida = corridas.sellada(corridaId);
-        String regla = corrida.pack()
-                .pack()
-                .nivelExacto()
-                .orElseThrow(() -> new IllegalStateException("El pack de la corrida no tiene nivel exacto"));
-        cruces.registrarExactos(corridaId, corrida.pack().bankPackId(), regla, bloque);
+        registrar(
+                corridaId,
+                bloque.stream().map(ResultadosCorridaPorDuenos::deCorrida).toList());
         estados.conciliar(bloque.stream().map(Conciliado::voucherId).toList());
+    }
+
+    @Override
+    public void proponer(long corridaId, List<Propuesto> bloque) {
+        registrar(
+                corridaId,
+                bloque.stream().map(ResultadosCorridaPorDuenos::deCorrida).toList());
+        estados.proponer(bloque.stream().map(Propuesto::voucherId).toList());
     }
 
     @Override
@@ -106,14 +114,40 @@ public class ResultadosCorridaPorDuenos implements ResultadosCorrida {
 
     @Override
     public void conciliarErrores(long corridaId, List<Conciliado> bloque) {
-        CorridaSellada corrida = corridas.sellada(corridaId);
-        String regla = corrida.pack()
-                .pack()
-                .nivelExacto()
-                .orElseThrow(() -> new IllegalStateException("El pack de la corrida no tiene nivel exacto"));
         List<Long> vales = bloque.stream().map(Conciliado::voucherId).toList();
-        cruces.registrarExactos(corridaId, corrida.pack().bankPackId(), regla, bloque);
+        CorridaSellada corrida = registrar(
+                corridaId,
+                bloque.stream().map(ResultadosCorridaPorDuenos::deCorrida).toList());
         estados.conciliarErrores(vales);
+        resolverErrores(vales, corrida);
+    }
+
+    @Override
+    public void proponerErrores(long corridaId, List<Propuesto> bloque) {
+        List<Long> vales = bloque.stream().map(Propuesto::voucherId).toList();
+        CorridaSellada corrida = registrar(
+                corridaId,
+                bloque.stream().map(ResultadosCorridaPorDuenos::deCorrida).toList());
+        estados.proponerErrores(vales);
+        resolverErrores(vales, corrida);
+    }
+
+    @Override
+    public void reabrirErrores(long corridaId, List<ErrorDelVoucher> bloque) {
+        errores.reabrir(bloque);
+    }
+
+    /** Guarda los cruces del bloque con el nivel de cada uno, tomado del pack sellado en la corrida. */
+    private CorridaSellada registrar(long corridaId, List<CruceDeCorrida> bloque) {
+        CorridaSellada corrida = corridas.sellada(corridaId);
+        Map<String, NivelDeCruce> niveles = corrida.pack().pack().nivelesDeCruce().stream()
+                .collect(Collectors.toMap(NivelDeCruce::id, Function.identity()));
+        cruces.registrar(corridaId, corrida.pack().bankPackId(), niveles, bloque);
+        return corrida;
+    }
+
+    /** El error de cada vale queda resuelto por su cruce, confirmado o propuesto: ya no está en la bandeja. */
+    private void resolverErrores(List<Long> vales, CorridaSellada corrida) {
         Map<Long, Long> cruceDelVale = consultasDeCruces.cruceDeCadaVoucher(vales);
         errores.resolverPorCruce(
                 vales.stream()
@@ -123,9 +157,12 @@ public class ResultadosCorridaPorDuenos implements ResultadosCorrida {
                 corrida.creadaPor());
     }
 
-    @Override
-    public void reabrirErrores(long corridaId, List<ErrorDelVoucher> bloque) {
-        errores.reabrir(bloque);
+    private static CruceDeCorrida deCorrida(Conciliado cruce) {
+        return new CruceDeCorrida(cruce.voucherId(), cruce.partida(), cruce.nivel(), false);
+    }
+
+    private static CruceDeCorrida deCorrida(Propuesto cruce) {
+        return new CruceDeCorrida(cruce.voucherId(), cruce.partida(), cruce.nivel(), true);
     }
 
     private Map<Long, VoucherDeCorrida> porId(List<Long> ids) {

@@ -1,9 +1,11 @@
 package com.veris.conciliacion.batch.aplicacion.cruce;
 
 import com.veris.conciliacion.batch.persistencia.cruce.MatchRepository;
-import com.veris.conciliacion.batch.persistencia.cruce.MatchRepository.CruceExactoNuevo;
-import com.veris.conciliacion.core.matching.ResultadoDeCruce.Conciliado;
+import com.veris.conciliacion.batch.persistencia.cruce.MatchRepository.CruceNuevo;
+import com.veris.conciliacion.core.matching.NivelDeCruce;
+import com.veris.conciliacion.core.matching.PartidaCandidata;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,21 +20,44 @@ public class CruceService {
     }
 
     /**
-     * Los cruces exactos de un bloque de la corrida, en su transacción (TRX-04). Cada uno guarda la regla con que se
-     * obtuvo (CA-019-02) y la identidad de la cuenta por cobrar, que ya no podrá cruzarse con otro vale (DEC-006).
+     * Un cruce que sale de la corrida.
      *
-     * @param regla el nivel del pack con que se cruzó
+     * @param nivel el id del nivel del pack con que se obtuvo
+     * @param propuesto si espera la confirmación de una persona (RB-26)
+     */
+    public record CruceDeCorrida(long voucherId, PartidaCandidata partida, String nivel, boolean propuesto) {}
+
+    /**
+     * Los cruces de un bloque de la corrida, en su transacción (TRX-04). Cada uno guarda el nivel con que se obtuvo
+     * (CA-019-02) y la identidad de la cuenta por cobrar, que ya no podrá cruzarse con otro vale (DEC-006). El de un
+     * nivel que pide confirmación queda propuesto; el de un nivel débil nunca nace confirmado (D-3).
+     *
+     * @param niveles los niveles del pack sellado en la corrida, por su id
      */
     @Transactional
-    public void registrarExactos(long corridaId, long bankPackId, String regla, List<Conciliado> cruces) {
-        matches.insertarExactos(cruces.stream()
-                .map(cruce -> new CruceExactoNuevo(
-                        cruce.voucherId(),
-                        cruce.partida().id(),
-                        cruce.partida().identidadHash(),
-                        regla,
-                        bankPackId,
-                        corridaId))
+    public void registrar(
+            long corridaId, long bankPackId, Map<String, NivelDeCruce> niveles, List<CruceDeCorrida> cruces) {
+        matches.insertar(cruces.stream()
+                .map(cruce -> {
+                    NivelDeCruce nivel = niveles.get(cruce.nivel());
+                    if (nivel == null) {
+                        throw new IllegalStateException(
+                                "El nivel " + cruce.nivel() + " no está en el pack sellado en la corrida");
+                    }
+                    if (!cruce.propuesto() && nivel.requiereConfirmacion()) {
+                        throw new IllegalStateException(
+                                "El nivel " + nivel.id() + " pide confirmación: su cruce no puede nacer confirmado");
+                    }
+                    return new CruceNuevo(
+                            cruce.voucherId(),
+                            cruce.partida().id(),
+                            cruce.partida().identidadHash(),
+                            nivel.debil(),
+                            nivel.id(),
+                            bankPackId,
+                            corridaId,
+                            cruce.propuesto());
+                })
                 .toList());
     }
 }

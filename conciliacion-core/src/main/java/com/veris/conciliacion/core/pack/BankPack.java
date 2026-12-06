@@ -6,6 +6,7 @@ import com.veris.conciliacion.core.exporterp.ColumnaContable;
 import com.veris.conciliacion.core.exporterp.FormatoCsv;
 import com.veris.conciliacion.core.exporterp.PlantillaContable;
 import com.veris.conciliacion.core.expresiones.Valor;
+import com.veris.conciliacion.core.matching.NivelDeCruce;
 import com.veris.conciliacion.core.pack.LayoutDelPack.ArchivoDelLayout;
 import com.veris.conciliacion.core.pack.LayoutDelPack.ArchivoDeshabilitado;
 import com.veris.conciliacion.core.pack.LayoutDelPack.CampoDelLayout;
@@ -47,7 +48,7 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
     private static final String CALCULOS = "calculos.yaml";
     private static final String CONTABILIZACION = "contabilizacion.yaml";
     private static final String COMMON = "common.yaml";
-    private static final String NIVEL_EXACTO = "exacto";
+    private static final String NIVEL_DEBIL = "debil";
     private static final int FILA_DE_DATOS_CON_CABECERA = 2;
     private static final Map<String, DayOfWeek> DIAS = Map.of(
             "lunes", DayOfWeek.MONDAY,
@@ -77,25 +78,30 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
         return arbol.isMissingNode() ? Optional.empty() : Optional.of(CamposCanonicos.desde(arbol));
     }
 
-    /** Los campos de las llaves de los niveles exactos del cruce, en su orden y sin repetir. */
-    public List<String> llavesExactas() {
-        Set<String> llaves = new LinkedHashSet<>();
+    /**
+     * Los niveles del cruce, en el orden del pack: la cascada los aplica así (DOC-013 §3.2.3). Un nivel débil siempre
+     * pide la confirmación de una persona (V7).
+     */
+    public List<NivelDeCruce> nivelesDeCruce() {
+        List<NivelDeCruce> niveles = new ArrayList<>();
         for (JsonNode nivel : archivos().path(MATCHING).path("matching").path("niveles")) {
-            if (NIVEL_EXACTO.equals(Recorrido.texto(nivel.path("tipo")))) {
-                nivel.path("llaves").forEach(llave -> llaves.add(Recorrido.texto(llave)));
-            }
+            List<String> llaves = new ArrayList<>();
+            nivel.path("llaves").forEach(llave -> llaves.add(Recorrido.texto(llave)));
+            boolean debil = NIVEL_DEBIL.equals(Recorrido.texto(nivel.path("tipo")));
+            niveles.add(new NivelDeCruce(
+                    Recorrido.texto(nivel.path("id")),
+                    debil,
+                    llaves,
+                    debil || nivel.path("requiere_validacion_manual").asBoolean(false)));
         }
-        return List.copyOf(llaves);
+        return List.copyOf(niveles);
     }
 
-    /** El id del primer nivel exacto del cruce: es la regla con que se registra un cruce exacto ({@code matches}). */
-    public Optional<String> nivelExacto() {
-        for (JsonNode nivel : archivos().path(MATCHING).path("matching").path("niveles")) {
-            if (NIVEL_EXACTO.equals(Recorrido.texto(nivel.path("tipo")))) {
-                return Optional.ofNullable(Recorrido.texto(nivel.path("id")));
-            }
-        }
-        return Optional.empty();
+    /** Los campos de las llaves de todos los niveles del cruce, en su orden y sin repetir. */
+    public List<String> llavesDeCruce() {
+        Set<String> llaves = new LinkedHashSet<>();
+        nivelesDeCruce().forEach(nivel -> llaves.addAll(nivel.llaves()));
+        return List.copyOf(llaves);
     }
 
     /** La condición que da verdadero en un vale rechazado por el liquidador ({@code calculos.rechazos.condicion}). */

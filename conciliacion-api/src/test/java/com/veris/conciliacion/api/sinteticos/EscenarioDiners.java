@@ -39,6 +39,7 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
     private static final int DIAS_DE_LA_SEMANA = 7;
     private static final int CUOTAS_DIFERIDO = 3;
     private static final String CEROS = "00";
+    private static final String DIGITO_DE_MAS = "7";
 
     /** Los bloques de cada archivo: su marca y el caso de cada vale. */
     private record Bloque(GrupoDiners grupo, String marca, List<CasoSintetico> casos) {}
@@ -137,6 +138,62 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
                 .filter(vale -> vale.caso() == CasoSintetico.SIN_REGISTRO)
                 .forEach(vale -> conRegistro.add(igual(vale, conRegistro.size())));
         return List.copyOf(conRegistro);
+    }
+
+    /**
+     * Como {@link #partidasConElRegistroDeCaja()}, pero caja digitó otra autorización en lo que faltaba: esos vales ya
+     * no cruzan por el primer nivel y solo los encuentra el segundo, por lote, voucher, valor y fecha (AP-261).
+     */
+    List<PartidaBcSintetica> partidasConElRegistroDeCajaYOtraAutorizacion() {
+        List<PartidaBcSintetica> conRegistro = new ArrayList<>(partidas);
+        vales.stream()
+                .filter(vale -> vale.caso() == CasoSintetico.SIN_REGISTRO)
+                .forEach(vale -> conRegistro.add(conOtraAutorizacion(igual(vale, conRegistro.size()))));
+        return List.copyOf(conRegistro);
+    }
+
+    /**
+     * Las partidas del reporte con dos novedades de caja sobre vales que cruzaban (AP-261): la del segundo vale exacto
+     * trae otra autorización, y la del tercero está repetida tal cual, con su mismo asiento.
+     */
+    List<PartidaBcSintetica> partidasConNovedadesDeCaja() {
+        List<ValeSintetico> exactos = vales.stream()
+                .filter(vale -> vale.caso() == CasoSintetico.EXACTO)
+                .toList();
+        ValeSintetico malDigitado = exactos.get(1);
+        ValeSintetico repetido = exactos.get(2);
+        List<PartidaBcSintetica> conNovedades = new ArrayList<>();
+        for (PartidaBcSintetica partida : partidas) {
+            if (esLaDe(partida, malDigitado)) {
+                conNovedades.add(conOtraAutorizacion(partida));
+            } else {
+                conNovedades.add(partida);
+                if (esLaDe(partida, repetido)) {
+                    conNovedades.add(partida);
+                }
+            }
+        }
+        return List.copyOf(conNovedades);
+    }
+
+    private static boolean esLaDe(PartidaBcSintetica partida, ValeSintetico vale) {
+        return partida.lote().equals(vale.lote())
+                && partida.voucher().equals(vale.voucher())
+                && partida.autorizacion().equals(vale.autorizacion());
+    }
+
+    /** La misma partida con un dígito de más en la autorización: ya no es la del vale. */
+    private static PartidaBcSintetica conOtraAutorizacion(PartidaBcSintetica partida) {
+        return new PartidaBcSintetica(
+                partida.lote(),
+                partida.voucher(),
+                partida.autorizacion() + DIGITO_DE_MAS,
+                partida.asiento(),
+                partida.perfil(),
+                partida.importe(),
+                partida.fechaVencimiento(),
+                partida.cuenta(),
+                partida.caso());
     }
 
     private static List<PartidaBcSintetica> partidas(List<ValeSintetico> vales, LocalDate corte, Numeros numeros) {

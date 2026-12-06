@@ -4,6 +4,7 @@ import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.Colision;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.Conciliado;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.DiferenciaDeValor;
+import com.veris.conciliacion.core.matching.ResultadoDeCruce.Propuesto;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.SinRegistro;
 import java.util.List;
 import java.util.Optional;
@@ -23,10 +24,11 @@ public record ErrorDelVoucher(long voucherId, MotivoDeError motivo, String detal
         candidatos = List.copyOf(candidatos);
     }
 
-    /** El error de un resultado del cruce; un vale conciliado no tiene. */
+    /** El error de un resultado del cruce; un vale conciliado o con un cruce propuesto no tiene. */
     public static Optional<ErrorDelVoucher> de(ResultadoDeCruce resultado) {
         return switch (resultado) {
             case Conciliado conciliado -> Optional.empty();
+            case Propuesto propuesto -> Optional.empty();
             case SinRegistro sin ->
                 Optional.of(new ErrorDelVoucher(
                         sin.voucherId(),
@@ -37,8 +39,8 @@ public record ErrorDelVoucher(long voucherId, MotivoDeError motivo, String detal
                 Optional.of(new ErrorDelVoucher(
                         colision.voucherId(),
                         MotivoDeError.COLISION,
-                        colision.candidatos().size() + " cuentas por cobrar con sus llaves, o una compartida con otro"
-                                + " vale: lo decide una persona (RB-27)",
+                        colision.candidatos().size() + " cuentas por cobrar con sus llaves, repetidas en el reporte o"
+                                + " compartidas con otro vale: lo decide una persona (RB-27)",
                         colision.candidatos()));
             case DiferenciaDeValor diferencia ->
                 Optional.of(new ErrorDelVoucher(

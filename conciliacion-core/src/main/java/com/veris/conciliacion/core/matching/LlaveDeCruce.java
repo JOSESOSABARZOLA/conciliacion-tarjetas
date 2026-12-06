@@ -3,10 +3,11 @@ package com.veris.conciliacion.core.matching;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Los valores de las llaves del nivel exacto del liquidador, en el orden del pack y ya normalizados a los dos lados
- * (AP-188): un vale y una cuenta por cobrar son candidatos si sus llaves son iguales.
+ * Los valores de las llaves de un nivel del cruce, en el orden del pack y ya normalizados a los dos lados (AP-188): un
+ * vale y una cuenta por cobrar son candidatos en ese nivel si sus llaves son iguales.
  *
  * @param valores un valor por llave; vacío ({@code null}) si el registro no lo trae
  */
@@ -16,8 +17,13 @@ public record LlaveDeCruce(List<String> valores) {
         valores = Collections.unmodifiableList(new ArrayList<>(valores));
     }
 
-    public static LlaveDeCruce de(List<String> valores) {
-        return new LlaveDeCruce(valores);
+    /** La llave de un registro en un nivel: sus valores de las llaves de ese nivel, en su orden. */
+    public static LlaveDeCruce de(Map<String, String> valores, NivelDeCruce nivel) {
+        List<String> delNivel = new ArrayList<>();
+        for (String campo : nivel.llaves()) {
+            delNivel.add(valores.get(campo));
+        }
+        return new LlaveDeCruce(delNivel);
     }
 
     /** Si trae todas las llaves: una llave vacía no busca, porque coincidiría con cualquier otra vacía. */

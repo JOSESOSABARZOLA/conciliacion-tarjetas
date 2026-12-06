@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.veris.conciliacion.core.expresiones.Valor;
+import com.veris.conciliacion.core.matching.NivelDeCruce;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
@@ -580,6 +581,30 @@ class BankPackLoaderTest {
         assertThat(reporte.comun()).isEmpty();
         assertThat(reglas(reporte.deshabilitados().get(BankPackLoader.CARPETA_COMUN)))
                 .contains("V1");
+    }
+
+    @Test
+    @DisplayName("CP-019-02-9 Los niveles del cruce salen del pack en su orden, cada uno con sus llaves y con si pide"
+            + " confirmación; las llaves de todos se normalizan")
+    void nivelesDeCruce() {
+        ContenidoPack pack = cambiar(
+                liquidadorBase(),
+                MATCHING,
+                "  catalogo_motivos_error:",
+                "    - { id: por-valor, tipo: debil, llaves: [lote, voucher, valor_total],"
+                        + " requiere_validacion_manual: true }\n"
+                        + "    - { id: revisado, tipo: exacto, llaves: [valor_pago], requiere_validacion_manual: true }\n"
+                        + "  catalogo_motivos_error:");
+
+        BankPack banco = cargar(pack).habilitados().get(BANCO);
+
+        assertThat(banco.nivelesDeCruce())
+                .containsExactly(
+                        new NivelDeCruce("exacto", false, List.of("lote", "voucher", "autorizacion"), false),
+                        new NivelDeCruce("por-valor", true, List.of("lote", "voucher", "valor_total"), true),
+                        new NivelDeCruce("revisado", false, List.of("valor_pago"), true));
+        assertThat(banco.llavesDeCruce())
+                .containsExactly("lote", "voucher", "autorizacion", "valor_total", "valor_pago");
     }
 
     @Test

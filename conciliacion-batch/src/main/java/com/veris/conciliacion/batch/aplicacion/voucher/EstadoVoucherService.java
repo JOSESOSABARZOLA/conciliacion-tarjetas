@@ -7,13 +7,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * El único que cambia {@code transacciones_canonicas.estado} (COMPONENT_CATALOG §5), con las transiciones de EST-02
- * que hacen falta para el 04-dic: de normalizado a conciliado, no cuadrado o rechazado por el liquidador. Un voucher
+ * que hacen falta hoy: de normalizado a conciliado, propuesto, no cuadrado o rechazado por el liquidador. Un voucher
  * que ya no está normalizado no cambia, así que repetir un paso de la corrida no cambia nada.
  */
 @Service
 public class EstadoVoucherService {
 
     private static final String NORMALIZADA = "NORMALIZADA";
+
+    private static final String PROPUESTA_DEBIL = "PROPUESTA_DEBIL";
 
     private final VoucherRepository vouchers;
 
@@ -30,6 +32,18 @@ public class EstadoVoucherService {
     @Transactional
     public int conciliarErrores(List<Long> ids) {
         return vouchers.cambiarEstado(ids, "NO_CUADRADA", "CONCILIADA");
+    }
+
+    /** Los que cruzaron con un nivel que pide confirmación: esperan a una persona (RB-26; EST-02). */
+    @Transactional
+    public int proponer(List<Long> ids) {
+        return vouchers.cambiarEstado(ids, NORMALIZADA, PROPUESTA_DEBIL);
+    }
+
+    /** Lo mismo en un reproceso (RF-044): de error a propuesta. */
+    @Transactional
+    public int proponerErrores(List<Long> ids) {
+        return vouchers.cambiarEstado(ids, "NO_CUADRADA", PROPUESTA_DEBIL);
     }
 
     @Transactional

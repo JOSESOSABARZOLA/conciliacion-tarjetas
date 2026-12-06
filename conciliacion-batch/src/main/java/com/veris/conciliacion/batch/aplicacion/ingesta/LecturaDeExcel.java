@@ -54,7 +54,7 @@ public class LecturaDeExcel {
      * @throws LecturaNoValida si el pack no tiene layout para el archivo o el archivo no se puede leer con él
      */
     public ResultadoNormalizacion liquidacion(String ruta, String nombre, PackDesplegado pack) {
-        return leer(ruta, nombre, layoutDeLiquidacion(pack, nombre), pack.pack().llavesExactas(), Map.of());
+        return leer(ruta, nombre, layoutDeLiquidacion(pack, nombre), pack.pack().llavesDeCruce(), Map.of());
     }
 
     /**

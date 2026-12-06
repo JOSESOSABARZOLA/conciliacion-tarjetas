@@ -74,11 +74,30 @@ public final class EscenarioDeConciliacion {
 
     /** Caja registró lo que faltaba: se carga un reporte nuevo de BC, que pasa a ser el vigente (RF-018). */
     public long cargarReporteConElRegistroDeCaja(Escenario escenario) {
-        long reporte = recibido(
+        return cargarReporte(
                 "reporte-bc-con-registro.xlsx",
-                TipoInsumo.PARTIDAS_ABIERTAS_ERP,
                 GeneradorDeSinteticos.reporteBcConElRegistroDeCaja(
                         Path.of(ConfiguracionDePrueba.RUTA_PACKS), escenario.fechaCorte(), escenario.semilla()));
+    }
+
+    /** Lo mismo, pero caja digitó otra autorización: esos vales solo cruzan por el segundo nivel (AP-261). */
+    public long cargarReporteConElRegistroDeCajaYOtraAutorizacion(Escenario escenario) {
+        return cargarReporte(
+                "reporte-bc-con-registro-y-otra-autorizacion.xlsx",
+                GeneradorDeSinteticos.reporteBcConElRegistroDeCajaYOtraAutorizacion(
+                        Path.of(ConfiguracionDePrueba.RUTA_PACKS), escenario.fechaCorte(), escenario.semilla()));
+    }
+
+    /** El reporte con una autorización mal digitada y una línea repetida pasa a ser el vigente (AP-261). */
+    public long cargarReporteConNovedadesDeCaja(Escenario escenario) {
+        return cargarReporte(
+                "reporte-bc-con-novedades.xlsx",
+                GeneradorDeSinteticos.reporteBcConNovedadesDeCaja(
+                        Path.of(ConfiguracionDePrueba.RUTA_PACKS), escenario.fechaCorte(), escenario.semilla()));
+    }
+
+    private long cargarReporte(String nombre, byte[] contenido) {
+        long reporte = recibido(nombre, TipoInsumo.PARTIDAS_ABIERTAS_ERP, contenido);
         assertThat(ingesta.validar(reporte)).isEqualTo(EstadoArchivo.VALIDADO);
         assertThat(ingesta.cargarReporteErp(reporte)).isEqualTo(EstadoArchivo.PROCESADO);
         return reporte;

@@ -1,6 +1,7 @@
 # Cruce de Diners contra las cuentas por cobrar abiertas de BC de todos los bancos (PAC-13, GYE-10, INT-08).
-# Para el 04-dic solo hay cruce exacto (AP-186). El débil confirmado de Diners compara los 5 últimos dígitos de la
-# liquidación con el estado de cuenta (DIN-11) y entra con el estado de cuenta, que DEC-059 deja fuera.
+# Los niveles se aplican en este orden y cada uno busca solo lo que el anterior no cruzó (DOC-013 §3.2.3; AP-261). El
+# cruce con el estado de cuenta, por los 5 últimos dígitos de la liquidación (DIN-11), no es un nivel de este archivo:
+# va por liquidación y lo propone el motor para que lo confirme una persona.
 matching:
   universo_contraparte:
     partidas_abiertas_todos_bancos: true
@@ -10,10 +11,20 @@ matching:
     - id: vale-cxc
       tipo: exacto
       # Provisional (G-23; AP-186): lote = EUNREC, voucher = EUNUVA, autorización = EUJ6NB (AP-009). Las tres están
-      # en el archivo y en el reporte de BC; la fecha no, porque en BC es la de vencimiento (RF-014)
+      # en el archivo y en el reporte de BC. Después se compara el total del vale con el importe de la cuenta por
+      # cobrar, al centavo: si difiere, el vale va a la bandeja con la diferencia (AP-191)
       llaves: [lote, voucher, autorizacion]
       requiere_validacion_manual: false
       nota: "Llave provisional hasta los golden files (P-10)"
+    - id: vale-cxc-por-fecha
+      tipo: debil
+      # Para el vale cuya autorización no coincide con la de caja o no viene (AP-261): lote, voucher, el total del vale
+      # y su fecha, todos por igualdad exacta. Es la correspondencia del proceso actual sin la tarjeta, que no es llave
+      # (RB-18). La fecha del vale se compara con la fecha de registro del reporte, que es la de vencimiento. El motor
+      # lo propone y lo confirma una persona (DIN-11, RB-26)
+      llaves: [lote, voucher, valor_total, fecha_vale]
+      requiere_validacion_manual: true
+      nota: "Provisional: falta medir con archivos reales cuántos vales coinciden en la fecha (paso C)"
   # Los vales del corte del día 30 como pendientes legítimos (DIN-18, provisional) esperan la respuesta de VERIS, en
   # una pregunta que falta registrar en OPEN_ISSUES_REGISTER
   catalogo_motivos_error:

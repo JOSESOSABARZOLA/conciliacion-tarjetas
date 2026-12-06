@@ -3,11 +3,13 @@ package com.veris.conciliacion.batch.aplicacion.voucher;
 import com.veris.conciliacion.batch.persistencia.voucher.TransaccionConsultaRepository;
 import com.veris.conciliacion.batch.persistencia.voucher.TransaccionConsultaRepository.FilaDeTransaccion;
 import com.veris.conciliacion.batch.persistencia.voucher.VoucherRepository;
+import com.veris.conciliacion.batch.persistencia.voucher.VoucherRepository.ValeACruzar;
 import com.veris.conciliacion.batch.persistencia.voucher.VoucherRepository.VoucherFila;
 import com.veris.conciliacion.core.calculation.ValorDepositado;
 import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.control.Recuento;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -140,6 +142,51 @@ public class VoucherQueryService {
             boolean esRechazo,
             String estado,
             Map<String, String> raw) {}
+
+    /**
+     * Un vale como lo necesita el cruce, sin su registro original.
+     *
+     * @param llaves sus valores de todo campo que puede ser llave de un nivel, por campo canónico y ya normalizados
+     */
+    public record ValeDelCruce(long id, Map<String, String> llaves, Money valor, boolean esRechazo) {}
+
+    /**
+     * Los vales de unos archivos, para cruzarlos.
+     *
+     * @param llaves los campos canónicos de las llaves de todos los niveles del liquidador
+     * @throws IllegalArgumentException si una llave no es un campo del vale que se pueda comparar
+     */
+    @Transactional(readOnly = true)
+    public List<ValeDelCruce> aCruzarDeLosArchivos(List<Long> archivos, List<String> llaves) {
+        comprobar(llaves);
+        return vouchers.aCruzarDeLosArchivos(archivos).stream()
+                .map(vale -> delCruce(vale, llaves))
+                .toList();
+    }
+
+    /** Unos vales por su id, para cruzarlos; con las mismas llaves que {@link #aCruzarDeLosArchivos}. */
+    @Transactional(readOnly = true)
+    public List<ValeDelCruce> aCruzarPorIds(List<Long> ids, List<String> llaves) {
+        comprobar(llaves);
+        return vouchers.aCruzarPorIds(ids).stream()
+                .map(vale -> delCruce(vale, llaves))
+                .toList();
+    }
+
+    private static void comprobar(List<String> llaves) {
+        llaves.stream()
+                .filter(llave -> !VoucherRepository.LLAVES.containsKey(llave))
+                .findFirst()
+                .ifPresent(llave -> {
+                    throw new IllegalArgumentException("La llave " + llave + " no es un campo del vale que se cruce");
+                });
+    }
+
+    private static ValeDelCruce delCruce(ValeACruzar vale, List<String> llaves) {
+        Map<String, String> delLiquidador = new HashMap<>();
+        llaves.forEach(llave -> delLiquidador.put(llave, vale.llaves().get(llave)));
+        return new ValeDelCruce(vale.id(), delLiquidador, Money.exacto(vale.valorBruto()), vale.esRechazo());
+    }
 
     @Transactional(readOnly = true)
     public List<VoucherDeCorrida> deLosArchivos(List<Long> archivos) {

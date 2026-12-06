@@ -4,6 +4,9 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -66,6 +69,30 @@ public class VoucherRepository {
 
     /** Las columnas de llaves de cruce que se leen de un voucher. */
     public static final List<String> COLUMNAS_DE_LLAVE = List.of("lote", "voucher", "autorizacion", "referencia");
+
+    /**
+     * Un vale con lo que necesita el cruce y nada más: sin su registro original, que el cruce no usa.
+     *
+     * @param llaves sus valores por campo canónico ({@link #LLAVES})
+     */
+    public record ValeACruzar(long id, Map<String, String> llaves, BigDecimal valorBruto, boolean esRechazo) {}
+
+    /**
+     * Con qué se lee, como texto, cada campo canónico que puede ser llave de un nivel del cruce (DOC-013 §3.2.3): las
+     * llaves de texto, tal cual; el total del vale, siempre con dos decimales; y la fecha del vale.
+     */
+    public static final Map<String, String> LLAVES = llaves();
+
+    private static Map<String, String> llaves() {
+        Map<String, String> llaves = new LinkedHashMap<>();
+        llaves.put("lote", "lote");
+        llaves.put("voucher", "voucher");
+        llaves.put("autorizacion", "autorizacion");
+        llaves.put("referencia", "referencia");
+        llaves.put("valor_total", "CAST(valor_bruto AS text)");
+        llaves.put("fecha_vale", "to_char(fecha_transaccion, 'YYYY-MM-DD')");
+        return Collections.unmodifiableMap(llaves);
+    }
 
     /** Cuántos vouchers hay en un estado y cuánto suman. */
     public record RecuentoFila(String estado, long vouchers, BigDecimal valor) {}
@@ -139,6 +166,40 @@ public class VoucherRepository {
     /** Unos vouchers por su id, en orden de id. */
     public List<VoucherFila> porIds(List<Long> ids) {
         return consultar("id", ids);
+    }
+
+    /** Los vales de unos archivos, como los necesita el cruce, en orden de id. */
+    public List<ValeACruzar> aCruzarDeLosArchivos(List<Long> archivos) {
+        return aCruzar("archivo_id", archivos);
+    }
+
+    /** Unos vales por su id, como los necesita el cruce, en orden de id. */
+    public List<ValeACruzar> aCruzarPorIds(List<Long> ids) {
+        return aCruzar("id", ids);
+    }
+
+    private List<ValeACruzar> aCruzar(String filtro, List<Long> valores) {
+        if (valores.isEmpty()) {
+            return List.of();
+        }
+        StringBuilder columnas = new StringBuilder();
+        LLAVES.forEach((llave, expresion) ->
+                columnas.append(", ").append(expresion).append(" AS llave_").append(llave));
+        return jdbc.sql("SELECT id, valor_bruto, es_rechazo" + columnas + " FROM transacciones_canonicas WHERE "
+                        + filtro + " IN (:valores) ORDER BY id")
+                .param("valores", valores)
+                .query((fila, n) -> {
+                    Map<String, String> llaves = new HashMap<>();
+                    for (String llave : LLAVES.keySet()) {
+                        llaves.put(llave, fila.getString("llave_" + llave));
+                    }
+                    return new ValeACruzar(
+                            fila.getLong("id"),
+                            llaves,
+                            fila.getBigDecimal("valor_bruto"),
+                            fila.getBoolean("es_rechazo"));
+                })
+                .list();
     }
 
     private List<VoucherFila> consultar(String filtro, List<Long> valores) {

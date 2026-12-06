@@ -46,7 +46,7 @@ public class BankPackQueryService {
         actual.get()
                 .habilitados()
                 .values()
-                .forEach(pack -> llaves.addAll(pack.pack().llavesExactas()));
+                .forEach(pack -> llaves.addAll(pack.pack().llavesDeCruce()));
         return List.copyOf(llaves);
     }
 

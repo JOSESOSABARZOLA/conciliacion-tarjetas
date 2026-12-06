@@ -309,7 +309,7 @@ class NormalizerTest {
         return normalizer.normalizar(new Normalizer.Entrada(
                 layout,
                 ExcelDePrueba.campos(),
-                ExcelDePrueba.packDelLiquidador().llavesExactas(),
+                ExcelDePrueba.packDelLiquidador().llavesDeCruce(),
                 Map.of(),
                 nombre,
                 hoja));

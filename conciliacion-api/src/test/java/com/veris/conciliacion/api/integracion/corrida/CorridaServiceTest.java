@@ -58,6 +58,10 @@ class CorridaServiceTest {
     private static final Map<String, Integer> ESTADOS_ESPERADOS =
             Map.of("CONCILIADA", 14, "NO_CUADRADA", 4, "RECHAZADA", 1);
 
+    /** Con el reporte de las novedades de caja: un vale propuesto por el segundo nivel y otro en colisión (AP-261). */
+    private static final Map<String, Integer> ESTADOS_CON_NOVEDADES =
+            Map.of("CONCILIADA", 12, "PROPUESTA_DEBIL", 1, "NO_CUADRADA", 5, "RECHAZADA", 1);
+
     private static final Map<String, Integer> MOTIVOS_ESPERADOS =
             Map.of("SIN_REGISTRO", 2, "COLISION", 1, "DIF_VALOR_CENTAVOS", 1, "RECHAZO_BANCO", 1);
 
@@ -242,6 +246,83 @@ class CorridaServiceTest {
     }
 
     @Test
+    @DisplayName("CP-019-02-7 Un vale con otra autorización en caja se propone por el segundo nivel y no queda"
+            + " conciliado sin confirmación; la ecuación lo cuenta aparte y cuadra (CP-020-01-1)")
+    void segundoNivel() throws IOException {
+        Escenario escenario = escenario();
+        escenarios().cargarReporteConNovedadesDeCaja(escenario);
+
+        long corrida = conciliar(escenario);
+
+        assertThat(estado(corrida)).isEqualTo("COMPLETADA");
+        assertThat(estadosDeLosVales(escenario)).isEqualTo(ESTADOS_CON_NOVEDADES);
+        assertThat(contar(
+                        "SELECT count(*) FROM matches WHERE corrida_id = ? AND tipo = 'DEBIL' AND estado = 'PROPUESTO'"
+                                + " AND regla_aplicada = 'vale-cxc-por-fecha' AND confirmado_por IS NULL",
+                        corrida))
+                .as("el cruce guarda su nivel y espera a una persona (CA-019-02)")
+                .isOne();
+        assertThat(contar(
+                        "SELECT count(*) FROM matches WHERE corrida_id = ? AND tipo = 'EXACTO'"
+                                + " AND estado = 'CONFIRMADO' AND regla_aplicada = 'vale-cxc'",
+                        corrida))
+                .isEqualTo(12);
+        assertThat(contar(
+                        "SELECT count(*) FROM errores_conciliacion e JOIN transacciones_canonicas t"
+                                + " ON t.id = e.transaccion_id WHERE e.corrida_id = ? AND t.estado = 'PROPUESTA_DEBIL'",
+                        corrida))
+                .as("una propuesta no es un error: no va a la bandeja de errores")
+                .isZero();
+        assertThat(contar(
+                        "SELECT count(*) - count(DISTINCT identidad_hash) FROM matches WHERE corrida_id = ?", corrida))
+                .as("ninguna cuenta por cobrar con dos vales, entre los dos niveles (CA-019-03)")
+                .isZero();
+        Map<String, Object> resultados = jdbc.queryForMap(
+                "SELECT (resultados->>'cuadra_conteo')::boolean AS cuadra_conteo,"
+                        + " (resultados->>'cuadra_monto')::boolean AS cuadra_monto,"
+                        + " (resultados->'conteos'->>'conciliadas')::int AS conciliadas,"
+                        + " (resultados->'conteos'->>'propuestas_debiles')::int AS debiles,"
+                        + " (resultados->'conteos'->>'errores_abiertos')::int AS errores"
+                        + " FROM corridas WHERE id = ?",
+                corrida);
+        assertThat(resultados)
+                .containsEntry("cuadra_conteo", true)
+                .containsEntry("cuadra_monto", true)
+                .containsEntry("conciliadas", 12)
+                .containsEntry("debiles", 1)
+                .containsEntry("errores", 5);
+    }
+
+    @Test
+    @DisplayName(
+            "CP-021-01-4 Una cuenta por cobrar repetida en el reporte deja su vale en colisión, con sus dos líneas")
+    void partidaRepetida() throws IOException {
+        Escenario escenario = escenario();
+        long reporte = escenarios().cargarReporteConNovedadesDeCaja(escenario);
+
+        long corrida = conciliar(escenario);
+
+        assertThat(contar(
+                        "SELECT count(*) FROM partidas_abiertas_erp WHERE archivo_id = ? AND NOT identidad_unica",
+                        reporte))
+                .isEqualTo(2);
+        assertThat(motivosAbiertos(corrida))
+                .as("antes ese vale quedaba sin registro: la línea repetida no entraba en el cruce")
+                .isEqualTo(Map.of("SIN_REGISTRO", 2, "COLISION", 2, "DIF_VALOR_CENTAVOS", 1, "RECHAZO_BANCO", 1));
+        assertThat(contar(
+                        "SELECT count(*) FROM errores_conciliacion WHERE corrida_id = ? AND motivo = 'COLISION'"
+                                + " AND jsonb_array_length(candidatos) = 2",
+                        corrida))
+                .isEqualTo(2);
+        assertThat(contar(
+                        "SELECT count(*) FROM matches m JOIN partidas_abiertas_erp p ON p.id = m.partida_erp_id"
+                                + " WHERE m.corrida_id = ? AND NOT p.identidad_unica",
+                        corrida))
+                .as("una cuenta por cobrar repetida nunca se cruza sola (DEC-006 p. 2)")
+                .isZero();
+    }
+
+    @Test
     @DisplayName("AP-191 Los cálculos de cada vale salen de su archivo, sin tasa, y suman lo de sus liquidaciones")
     void calculos() throws IOException {
         Escenario escenario = escenario();
@@ -306,6 +387,25 @@ class CorridaServiceTest {
                         escenario.zip()))
                 .as("el rechazo lo marca la condición del pack al normalizar (AP-191, decisión 2)")
                 .isOne();
+    }
+
+    @Test
+    @DisplayName("RNF-050 Repetir los pasos de una corrida con propuestas no duplica ni cambia nada (CP-019-02-8)")
+    void pasosRepetiblesConPropuestas() throws IOException {
+        Escenario escenario = escenario();
+        escenarios().cargarReporteConNovedadesDeCaja(escenario);
+        long corrida = conciliar(escenario);
+        int cruces = contar("SELECT count(*) FROM matches WHERE corrida_id = ?", corrida);
+        int errores = contar("SELECT count(*) FROM errores_conciliacion WHERE corrida_id = ?", corrida);
+
+        pasos.cruzar(corrida);
+        pasos.clasificar(corrida);
+
+        assertThat(contar("SELECT count(*) FROM matches WHERE corrida_id = ?", corrida))
+                .isEqualTo(cruces);
+        assertThat(contar("SELECT count(*) FROM errores_conciliacion WHERE corrida_id = ?", corrida))
+                .isEqualTo(errores);
+        assertThat(estadosDeLosVales(escenario)).isEqualTo(ESTADOS_CON_NOVEDADES);
     }
 
     @Test

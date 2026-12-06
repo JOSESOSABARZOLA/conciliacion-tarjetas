@@ -8,7 +8,6 @@ import com.veris.conciliacion.batch.persistencia.ingesta.PartidaAbiertaErpReposi
 import com.veris.conciliacion.batch.persistencia.ingesta.PartidaEstadoCuentaRepository;
 import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.control.Recuento;
-import com.veris.conciliacion.core.matching.LlaveDeCruce;
 import com.veris.conciliacion.core.matching.PartidaCandidata;
 import com.veris.conciliacion.core.puertos.AlmacenArchivos;
 import com.veris.conciliacion.core.puertos.Reloj;
@@ -19,6 +18,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -210,27 +210,33 @@ public class IngestaQueryService {
     }
 
     /**
-     * Las cuentas por cobrar de identidad única de una carga, con las llaves que pide el liquidador (DEC-006).
+     * Las cuentas por cobrar de una carga, con las llaves que pide el liquidador (DEC-006). Las de identidad repetida
+     * salen marcadas: el cruce las reporta como colisión y nunca las cruza solas (HU-021).
      *
-     * @param llaves los campos canónicos de la llave exacta, en el orden del pack
-     * @throws IllegalArgumentException si una llave no es una columna de las cuentas por cobrar
+     * @param llaves los campos canónicos de las llaves de todos los niveles del liquidador
+     * @throws IllegalArgumentException si una llave no tiene con qué compararse en la cuenta por cobrar
      */
     @Transactional(readOnly = true)
     public List<PartidaCandidata> partidasDeLaCarga(long cargaId, List<String> llaves) {
         llaves.stream()
-                .filter(llave -> !PartidaAbiertaErpRepository.COLUMNAS_DE_LLAVE.contains(llave))
+                .filter(llave -> !PartidaAbiertaErpRepository.LLAVES.containsKey(llave))
                 .findFirst()
                 .ifPresent(llave -> {
                     throw new IllegalArgumentException(
                             "La llave " + llave + " no es una columna de la cuenta por cobrar");
                 });
-        return partidas.unicasDeLaCarga(cargaId).stream()
-                .map(partida -> new PartidaCandidata(
-                        partida.id(),
-                        partida.identidadHash(),
-                        LlaveDeCruce.de(
-                                llaves.stream().map(partida.llaves()::get).toList()),
-                        Money.exacto(partida.valor())))
+        return partidas.deLaCarga(cargaId).stream()
+                .map(partida -> {
+                    Map<String, String> delLiquidador = new HashMap<>();
+                    llaves.forEach(
+                            llave -> delLiquidador.put(llave, partida.llaves().get(llave)));
+                    return new PartidaCandidata(
+                            partida.id(),
+                            partida.identidadHash(),
+                            delLiquidador,
+                            Money.exacto(partida.valor()),
+                            partida.identidadUnica());
+                })
                 .toList();
     }
 

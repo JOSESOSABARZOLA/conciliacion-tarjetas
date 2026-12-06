@@ -1,7 +1,9 @@
 package com.veris.conciliacion.batch.persistencia.ingesta;
 
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -56,11 +58,32 @@ public class PartidaAbiertaErpRepository {
             String raw,
             String valoresOriginales) {}
 
-    /** Una cuenta por cobrar que puede cruzarse; {@code llaves} van por nombre de columna. */
-    public record PartidaFila(long id, String identidadHash, Map<String, String> llaves, BigDecimal valor) {}
+    /**
+     * Una cuenta por cobrar de una carga, con lo que necesita el cruce.
+     *
+     * @param llaves sus valores por la llave del vale con que se comparan ({@link #LLAVES})
+     * @param identidadUnica si su identidad no se repite en la carga
+     */
+    public record PartidaFila(
+            long id, String identidadHash, Map<String, String> llaves, BigDecimal valor, boolean identidadUnica) {}
 
-    /** Las columnas de llaves de cruce que se leen de una partida. */
-    public static final List<String> COLUMNAS_DE_LLAVE = List.of("lote", "voucher", "autorizacion", "referencia");
+    /**
+     * Con qué se compara cada llave del vale en la cuenta por cobrar, leído como texto (DOC-013 §3.2.3): las llaves de
+     * texto, tal cual; el total del vale, con el importe de la cuenta por cobrar, siempre con dos decimales; y la fecha
+     * del vale, con la fecha de registro, que en el reporte es la de vencimiento (VERIS: acta §2).
+     */
+    public static final Map<String, String> LLAVES = llaves();
+
+    private static Map<String, String> llaves() {
+        Map<String, String> llaves = new LinkedHashMap<>();
+        llaves.put("lote", "lote");
+        llaves.put("voucher", "voucher");
+        llaves.put("autorizacion", "autorizacion");
+        llaves.put("referencia", "referencia");
+        llaves.put("valor_total", "CAST(valor AS text)");
+        llaves.put("fecha_vale", "to_char(fecha, 'YYYY-MM-DD')");
+        return Collections.unmodifiableMap(llaves);
+    }
 
     /** Lo que quedó de una carga en la base. */
     public record ResumenDeCarga(int partidas, int noUnicas, BigDecimal monto) {}
@@ -120,22 +143,28 @@ public class PartidaAbiertaErpRepository {
     }
 
     /**
-     * Las partidas de una carga cuya identidad es única en ella: las que pueden entrar en el cruce de la corrida que la
-     * selló, sea o no la vigente hoy (DEC-006 p. 2 y 4).
+     * Las partidas de una carga: las que pueden entrar en el cruce de la corrida que la selló, sea o no la vigente hoy
+     * (DEC-006 p. 4). Las de identidad repetida también salen, marcadas: son candidatas, pero no se cruzan solas
+     * (DEC-006 p. 2; HU-021).
      */
-    public List<PartidaFila> unicasDeLaCarga(long archivoId) {
-        return jdbc.sql("""
-                        SELECT id, identidad_hash, lote, voucher, autorizacion, referencia, valor
-                        FROM partidas_abiertas_erp WHERE archivo_id = :archivo AND identidad_unica ORDER BY id
-                        """)
+    public List<PartidaFila> deLaCarga(long archivoId) {
+        StringBuilder columnas = new StringBuilder();
+        LLAVES.forEach((llave, expresion) ->
+                columnas.append(", ").append(expresion).append(" AS llave_").append(llave));
+        return jdbc.sql("SELECT id, identidad_hash, identidad_unica, valor" + columnas
+                        + " FROM partidas_abiertas_erp WHERE archivo_id = :archivo ORDER BY id")
                 .param("archivo", archivoId)
                 .query((fila, n) -> {
-                    Map<String, String> llaves = new TreeMap<>();
-                    for (String columna : COLUMNAS_DE_LLAVE) {
-                        llaves.put(columna, fila.getString(columna));
+                    Map<String, String> llaves = new HashMap<>();
+                    for (String llave : LLAVES.keySet()) {
+                        llaves.put(llave, fila.getString("llave_" + llave));
                     }
                     return new PartidaFila(
-                            fila.getLong("id"), fila.getString("identidad_hash"), llaves, fila.getBigDecimal("valor"));
+                            fila.getLong("id"),
+                            fila.getString("identidad_hash"),
+                            llaves,
+                            fila.getBigDecimal("valor"),
+                            fila.getBoolean("identidad_unica"));
                 })
                 .list();
     }

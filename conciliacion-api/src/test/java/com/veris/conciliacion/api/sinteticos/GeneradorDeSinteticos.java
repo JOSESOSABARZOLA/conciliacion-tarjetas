@@ -138,6 +138,23 @@ public final class GeneradorDeSinteticos {
                 EscenarioDiners.crear(corte, semilla).partidasConElRegistroDeCaja());
     }
 
+    /** Lo mismo, pero con otra autorización en lo que caja registró: solo lo cruza el segundo nivel (AP-261). */
+    public static byte[] reporteBcConElRegistroDeCajaYOtraAutorizacion(Path config, LocalDate corte, long semilla) {
+        return ReporteBcSintetico.escribir(
+                LayoutsDelRepositorio.leer(config).reporteBc().campos(),
+                EscenarioDiners.crear(corte, semilla).partidasConElRegistroDeCajaYOtraAutorizacion());
+    }
+
+    /**
+     * El reporte de BC de la entrega con dos novedades de caja: una autorización mal digitada y una línea repetida
+     * (AP-261).
+     */
+    public static byte[] reporteBcConNovedadesDeCaja(Path config, LocalDate corte, long semilla) {
+        return ReporteBcSintetico.escribir(
+                LayoutsDelRepositorio.leer(config).reporteBc().campos(),
+                EscenarioDiners.crear(corte, semilla).partidasConNovedadesDeCaja());
+    }
+
     /** El estado de cuenta sintético del banco receptor para la entrega de un corte y una semilla (AP-226). */
     public static byte[] estadoDeCuentaDeLaEntrega(LocalDate corte, long semilla) {
         return EstadoCuentaSintetico.escribir(EscenarioDiners.crear(corte, semilla));

@@ -12,6 +12,7 @@ import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.Total
 import com.veris.conciliacion.batch.aplicacion.ingesta.LecturaDeExcel;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.ValeDelCruce;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.VoucherDeCorrida;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherService;
 import com.veris.conciliacion.batch.configuracion.PropiedadesCorrida;
@@ -22,12 +23,13 @@ import com.veris.conciliacion.core.control.EcuacionDeControl;
 import com.veris.conciliacion.core.control.Recuento;
 import com.veris.conciliacion.core.control.TerminoDeControl;
 import com.veris.conciliacion.core.expresiones.Valor;
-import com.veris.conciliacion.core.matching.CruceExacto;
+import com.veris.conciliacion.core.matching.CruceEnCascada;
 import com.veris.conciliacion.core.matching.ErrorDelVoucher;
-import com.veris.conciliacion.core.matching.LlaveDeCruce;
+import com.veris.conciliacion.core.matching.NivelDeCruce;
 import com.veris.conciliacion.core.matching.PartidaCandidata;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.Conciliado;
+import com.veris.conciliacion.core.matching.ResultadoDeCruce.Propuesto;
 import com.veris.conciliacion.core.matching.VoucherACruzar;
 import com.veris.conciliacion.core.pack.LayoutDelPack;
 import com.veris.conciliacion.core.parsing.Normalizer;
@@ -158,16 +160,25 @@ public class PasosDeLaCorrida {
         return registrados;
     }
 
-    /** {@code CRUZAR}: aparta los rechazos del liquidador (DEC-008 §2.4) y concilia los cruces exactos. */
+    /**
+     * {@code CRUZAR}: aparta los rechazos del liquidador (DEC-008 §2.4), concilia los cruces de los niveles que concilian
+     * solos y deja propuestos los de los niveles que piden confirmación (RB-26; AP-261).
+     */
     public void cruzar(long corridaId) {
         DatosDelCruce datos = datosDelCruce(corridaId);
-        List<Conciliado> conciliados = CruceExacto.cruzar(datos.aCruzar(), datos.universo()).stream()
-                .filter(Conciliado.class::isInstance)
-                .map(Conciliado.class::cast)
-                .toList();
-        avance.iniciar(datos.rechazados().size() + conciliados.size());
+        List<Conciliado> conciliados = new ArrayList<>();
+        List<Propuesto> propuestos = new ArrayList<>();
+        for (ResultadoDeCruce resultado : CruceEnCascada.cruzar(datos.aCruzar(), datos.universo(), datos.niveles())) {
+            if (resultado instanceof Conciliado conciliado) {
+                conciliados.add(conciliado);
+            } else if (resultado instanceof Propuesto propuesto) {
+                propuestos.add(propuesto);
+            }
+        }
+        avance.iniciar(datos.rechazados().size() + conciliados.size() + propuestos.size());
         enBloques(datos.rechazados(), bloque -> resultados.apartarRechazos(corridaId, bloque));
         enBloques(conciliados, bloque -> resultados.conciliar(corridaId, bloque));
+        enBloques(propuestos, bloque -> resultados.proponer(corridaId, bloque));
     }
 
     /**
@@ -211,7 +222,7 @@ public class PasosDeLaCorrida {
         DatosDelCruce datos = datosDelCruce(corridaId);
         List<ErrorDelVoucher> errores = new ArrayList<>();
         datos.rechazados().forEach(voucher -> errores.add(ErrorDelVoucher.rechazo(voucher)));
-        for (ResultadoDeCruce resultado : CruceExacto.cruzar(datos.aCruzar(), datos.universo())) {
+        for (ResultadoDeCruce resultado : CruceEnCascada.cruzar(datos.aCruzar(), datos.universo(), datos.niveles())) {
             ErrorDelVoucher.de(resultado).ifPresent(errores::add);
         }
         avance.iniciar(errores.size());
@@ -253,41 +264,35 @@ public class PasosDeLaCorrida {
     }
 
     /**
-     * Lo que necesitan {@code CRUZAR} y {@code CLASIFICAR}, leído igual las dos veces: los vales de la corrida y las
-     * cuentas por cobrar de la carga sellada que no se cruzaron con vales de otros archivos (DEC-006).
+     * Lo que necesitan {@code CRUZAR} y {@code CLASIFICAR}, leído igual las dos veces: los niveles del pack sellado, los
+     * vales de la corrida y las cuentas por cobrar de la carga sellada que no se cruzaron con vales de otros archivos
+     * (DEC-006).
      */
     private DatosDelCruce datosDelCruce(long corridaId) {
         CorridaSellada corrida = consultas.sellada(corridaId);
-        List<String> llaves = corrida.pack().pack().llavesExactas();
+        List<NivelDeCruce> niveles = corrida.pack().pack().nivelesDeCruce();
+        List<String> llaves = corrida.pack().pack().llavesDeCruce();
         Set<String> cruzadas = cruces.identidadesCruzadasFueraDe(corrida.insumos());
         List<PartidaCandidata> universo = ingesta.partidasDeLaCarga(corrida.cargaReporteId(), llaves).stream()
                 .filter(partida -> !cruzadas.contains(partida.identidadHash()))
                 .toList();
         List<Long> rechazados = new ArrayList<>();
         List<VoucherACruzar> aCruzar = new ArrayList<>();
-        for (VoucherDeCorrida voucher : vouchers.deLosArchivos(corrida.insumos())) {
-            if (voucher.esRechazo()) {
-                rechazados.add(voucher.id());
+        for (ValeDelCruce vale : vouchers.aCruzarDeLosArchivos(corrida.insumos(), llaves)) {
+            if (vale.esRechazo()) {
+                rechazados.add(vale.id());
             } else {
-                aCruzar.add(new VoucherACruzar(voucher.id(), llave(voucher, llaves), voucher.valor()));
+                aCruzar.add(new VoucherACruzar(vale.id(), vale.llaves(), vale.valor()));
             }
         }
-        return new DatosDelCruce(rechazados, aCruzar, universo);
-    }
-
-    static LlaveDeCruce llave(VoucherDeCorrida voucher, List<String> llaves) {
-        List<String> valores = new ArrayList<>();
-        for (String llave : llaves) {
-            if (!voucher.llaves().containsKey(llave)) {
-                throw new IllegalStateException("La llave " + llave + " no es una columna del voucher");
-            }
-            valores.add(voucher.llaves().get(llave));
-        }
-        return LlaveDeCruce.de(valores);
+        return new DatosDelCruce(niveles, rechazados, aCruzar, universo);
     }
 
     private record DatosDelCruce(
-            List<Long> rechazados, List<VoucherACruzar> aCruzar, List<PartidaCandidata> universo) {}
+            List<NivelDeCruce> niveles,
+            List<Long> rechazados,
+            List<VoucherACruzar> aCruzar,
+            List<PartidaCandidata> universo) {}
 
     private CamposCanonicos camposCanonicos() {
         return packs.comun()
