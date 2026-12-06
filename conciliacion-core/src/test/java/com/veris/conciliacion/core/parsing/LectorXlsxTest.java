@@ -18,9 +18,11 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.FormulaError;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -57,6 +59,158 @@ class LectorXlsxTest {
     }
 
     @Test
+    @DisplayName("AP-218 Los números salen como los muestra Excel, sin pasar por coma flotante del código (R-09)")
+    void numeros() throws IOException {
+        byte[] libro = libro(hoja -> {
+            fila(hoja, 0, "a", "b", "c", "d", "e");
+            Row datos = hoja.createRow(1);
+            datos.createCell(0).setCellValue(10);
+            datos.createCell(1).setCellValue(new BigDecimal("0.1").doubleValue());
+            datos.createCell(2).setCellValue(new BigDecimal("12345678901").doubleValue());
+            datos.createCell(3).setCellValue(new BigDecimal("1234.56").doubleValue());
+            datos.createCell(4).setCellValue(20261117);
+        });
+
+        HojaLeida leida = LectorXlsx.leer(new ByteArrayInputStream(libro), CON_CABECERA, 10, LIMITES);
+
+        assertThat(leida.filas().getFirst().celdas())
+                .containsExactly("10", "0.1", "12345678901", "1234.56", "20261117");
+    }
+
+    @Test
+    @DisplayName("AP-218 Una celda que falta en medio queda vacía en su posición, y un booleano sale como texto")
+    void huecosYBooleanos() throws IOException {
+        byte[] libro = libro(hoja -> {
+            fila(hoja, 0, "a", "b", "c", "d");
+            Row datos = hoja.createRow(1);
+            datos.createCell(0).setCellValue("uno");
+            datos.createCell(2).setCellValue(true);
+            datos.createCell(3).setBlank();
+        });
+
+        HojaLeida leida = LectorXlsx.leer(new ByteArrayInputStream(libro), CON_CABECERA, 10, LIMITES);
+
+        assertThat(leida.filas().getFirst().celdas()).containsExactly("uno", "", "true", "");
+    }
+
+    @Test
+    @DisplayName("AP-218 Las filas vacías se saltan y cada fila conserva su número en la hoja")
+    void filasVaciasYNumeroDeLinea() throws IOException {
+        byte[] libro = libro(hoja -> {
+            fila(hoja, 0, "a");
+            fila(hoja, 1, "segunda");
+            hoja.createRow(2).createCell(0).setBlank();
+            fila(hoja, 4, "quinta");
+        });
+
+        HojaLeida leida = LectorXlsx.leer(new ByteArrayInputStream(libro), CON_CABECERA, 10, LIMITES);
+
+        assertThat(leida.filas()).extracting(HojaLeida.Fila::linea).containsExactly(2, 5);
+        assertThat(leida.filas()).extracting(fila -> fila.celda(0)).containsExactly("segunda", "quinta");
+    }
+
+    @Test
+    @DisplayName(
+            "AP-218 Sin cabecera, la primera fila ya es de datos; con una fila de datos más abajo, lo de arriba no se lee")
+    void sinCabeceraYDatosMasAbajo() throws IOException {
+        byte[] libro = libro(hoja -> {
+            fila(hoja, 0, "título que no es cabecera");
+            fila(hoja, 1, "a", "b");
+            fila(hoja, 2, "1", "2");
+        });
+        ArchivoDelLayout sinCabecera =
+                new ArchivoDelLayout("xlsx", Optional.empty(), Optional.empty(), 1, false, List.of());
+        ArchivoDelLayout desdeLaTercera =
+                new ArchivoDelLayout("xlsx", Optional.empty(), Optional.empty(), 3, true, List.of());
+
+        HojaLeida todo = LectorXlsx.leer(new ByteArrayInputStream(libro), sinCabecera, 10, LIMITES);
+        HojaLeida abajo = LectorXlsx.leer(new ByteArrayInputStream(libro), desdeLaTercera, 10, LIMITES);
+
+        assertThat(todo.cabecera()).isEmpty();
+        assertThat(todo.filas()).hasSize(3);
+        assertThat(abajo.cabecera()).containsExactly("a", "b");
+        assertThat(abajo.filas()).singleElement().satisfies(fila -> {
+            assertThat(fila.linea()).isEqualTo(3);
+            assertThat(fila.celdas()).containsExactly("1", "2");
+        });
+    }
+
+    @Test
+    @DisplayName("AP-218 El texto escrito dentro de la celda, sin tabla de textos, se lee igual")
+    void textoEnLinea() throws IOException {
+        byte[] libro;
+        try (SXSSFWorkbook enFlujo = new SXSSFWorkbook();
+                ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
+            Sheet hoja = enFlujo.createSheet("Hoja1");
+            fila(hoja, 0, "Num. Lote", "Texto");
+            fila(hoja, 1, "000123", "con <signos> & espacios ");
+            enFlujo.write(salida);
+            libro = salida.toByteArray();
+        }
+
+        HojaLeida leida = LectorXlsx.leer(new ByteArrayInputStream(libro), CON_CABECERA, 10, LIMITES);
+
+        assertThat(leida.cabecera()).containsExactly("Num. Lote", "Texto");
+        assertThat(leida.filas().getFirst().celdas()).containsExactly("000123", "con <signos> & espacios ");
+    }
+
+    @Test
+    @DisplayName("AP-218 Una fecha de un libro con base 1904 se lee con esa base")
+    void fechaConBase1904() throws IOException {
+        byte[] libro = libro(hoja -> {
+            fila(hoja, 0, "Fecha de vencimiento");
+            Row datos = hoja.createRow(1);
+            datos.createCell(0).setCellValue(LocalDate.of(2026, 11, 30));
+            datos.getCell(0).setCellStyle(fecha(hoja.getWorkbook()));
+        });
+        byte[] base1904 = conParte(
+                libro,
+                "xl/workbook.xml",
+                xml -> xml.contains("date1904=")
+                        ? xml.replaceFirst("date1904=\"[a-z0-9]+\"", "date1904=\"1\"")
+                        : xml.replaceFirst("<workbookPr", "<workbookPr date1904=\"1\""));
+
+        HojaLeida leida = LectorXlsx.leer(new ByteArrayInputStream(base1904), CON_CABECERA, 10, LIMITES);
+
+        assertThat(leida.filas().getFirst().celdas())
+                .as("el mismo número de serie cae 1.462 días después")
+                .containsExactly(LocalDate.of(2026, 11, 30).plusDays(1462).toString());
+    }
+
+    @Test
+    @DisplayName("AP-218 El layout elige la hoja; si no la da, el libro debe tener una sola")
+    void hojas() throws IOException {
+        byte[] libro = dosHojas();
+
+        assertThat(LectorXlsx.leer(new ByteArrayInputStream(libro), hoja(1), 10, LIMITES)
+                        .filas()
+                        .getFirst()
+                        .celda(0))
+                .isEqualTo("Dos");
+        assertThatThrownBy(() -> LectorXlsx.leer(new ByteArrayInputStream(libro), hoja(2), 10, LIMITES))
+                .isInstanceOf(LecturaNoValida.class)
+                .hasMessage("El layout pide la hoja 3 y el archivo tiene 2");
+        assertThatThrownBy(() -> LectorXlsx.leer(new ByteArrayInputStream(libro), hoja(null), 10, LIMITES))
+                .isInstanceOf(LecturaNoValida.class)
+                .hasMessage("El layout no dice qué hoja leer y el archivo tiene 2");
+    }
+
+    @Test
+    @DisplayName("CP-SEC052-3 Una celda con error rechaza el .xlsx, y dice dónde está")
+    void celdaConError() throws IOException {
+        byte[] libro = libro(hoja -> {
+            fila(hoja, 0, "a", "b");
+            Row datos = hoja.createRow(1);
+            datos.createCell(0).setCellValue("uno");
+            datos.createCell(1).setCellErrorValue(FormulaError.DIV0.getCode());
+        });
+
+        assertThatThrownBy(() -> LectorXlsx.leer(new ByteArrayInputStream(libro), CON_CABECERA, 10, LIMITES))
+                .isInstanceOf(LecturaNoValida.class)
+                .hasMessage("Hay una celda con error en la fila 2, columna 2");
+    }
+
+    @Test
     @DisplayName("CP-SEC052-2 Una fórmula rechaza el .xlsx, como la fila de totales del reporte de AX")
     void formulas() throws IOException {
         byte[] libro = libro(hoja -> {
@@ -67,7 +221,7 @@ class LectorXlsxTest {
 
         assertThatThrownBy(() -> LectorXlsx.leer(new ByteArrayInputStream(libro), CON_CABECERA, 10, LIMITES))
                 .isInstanceOf(LecturaNoValida.class)
-                .hasMessageContaining("fórmula");
+                .hasMessage("Hay una fórmula en la fila 3, columna 1: no se admiten (SEC-052)");
     }
 
     @Test
@@ -129,6 +283,24 @@ class LectorXlsxTest {
         void escribir(Sheet hoja);
     }
 
+    private static ArchivoDelLayout hoja(Integer indice) {
+        return new ArchivoDelLayout("xlsx", Optional.empty(), Optional.ofNullable(indice), 2, true, List.of());
+    }
+
+    /** Un libro con dos hojas: «Uno» y «Dos», cada una con su cabecera y una fila. */
+    private static byte[] dosHojas() throws IOException {
+        try (XSSFWorkbook libro = new XSSFWorkbook();
+                ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
+            for (String nombre : List.of("Uno", "Dos")) {
+                Sheet hoja = libro.createSheet(nombre);
+                fila(hoja, 0, "Hoja");
+                fila(hoja, 1, nombre);
+            }
+            libro.write(salida);
+            return salida.toByteArray();
+        }
+    }
+
     private static byte[] libro(Contenido contenido) throws IOException {
         try (XSSFWorkbook libro = new XSSFWorkbook();
                 ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
@@ -153,12 +325,17 @@ class LectorXlsxTest {
 
     /** El mismo libro con el XML de su primera hoja cambiado: así se fabrica un .xlsx malicioso. */
     private static byte[] conHoja(byte[] libro, UnaryOperator<String> cambio) throws IOException {
+        return conParte(libro, HOJA, cambio);
+    }
+
+    /** El mismo libro con el XML de una de sus partes cambiado. */
+    private static byte[] conParte(byte[] libro, String parte0, UnaryOperator<String> cambio) throws IOException {
         ByteArrayOutputStream salida = new ByteArrayOutputStream();
         try (ZipInputStream entrada = new ZipInputStream(new ByteArrayInputStream(libro));
                 ZipOutputStream zip = new ZipOutputStream(salida)) {
             for (ZipEntry entrada0 = entrada.getNextEntry(); entrada0 != null; entrada0 = entrada.getNextEntry()) {
                 byte[] parte = entrada.readAllBytes();
-                if (entrada0.getName().equals(HOJA)) {
+                if (entrada0.getName().equals(parte0)) {
                     parte = cambio.apply(new String(parte, StandardCharsets.UTF_8))
                             .getBytes(StandardCharsets.UTF_8);
                 }

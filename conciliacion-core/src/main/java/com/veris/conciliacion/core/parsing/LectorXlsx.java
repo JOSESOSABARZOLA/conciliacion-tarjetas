@@ -5,14 +5,28 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Iterator;
+import javax.xml.parsers.ParserConfigurationException;
 import org.apache.poi.EncryptedDocumentException;
+import org.apache.poi.openxml4j.exceptions.OpenXML4JException;
+import org.apache.poi.openxml4j.opc.OPCPackage;
 import org.apache.poi.openxml4j.util.ZipSecureFile;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.apache.poi.util.XMLHelper;
+import org.apache.poi.xssf.eventusermodel.ReadOnlySharedStringsTable;
+import org.apache.poi.xssf.eventusermodel.XSSFReader;
+import org.xml.sax.Attributes;
+import org.xml.sax.InputSource;
+import org.xml.sax.SAXException;
+import org.xml.sax.XMLReader;
+import org.xml.sax.helpers.DefaultHandler;
 
 /**
  * Lee un Excel 2007+ (XSSF) como texto, con las reglas de {@link LibroExcel} y las de un ZIP no confiable (DEC-014): el
  * contenido descomprimido y la relación de compresión de cada parte están acotados, y POI lee el XML sin entidades
  * externas ni declaraciones de tipo de documento.
+ *
+ * <p>Recorre la hoja en flujo, con la API de eventos de POI, en lugar de cargar el libro entero (AP-261): la memoria
+ * que usa depende del tamaño de las partes del archivo, que está acotado, y no del modelo de objetos del libro.
  */
 public final class LectorXlsx {
 
@@ -44,16 +58,83 @@ public final class LectorXlsx {
                 .divide(BigDecimal.valueOf(limites.relacionMaxima()), ESCALA_DE_LA_RELACION, RoundingMode.UP)
                 .doubleValue());
         ZipSecureFile.setMaxFileCount(PARTES_MAXIMAS);
-        try (XSSFWorkbook libro = new XSSFWorkbook(contenido)) {
-            return LibroExcel.leer(libro, archivo, filasMaximas);
+        OPCPackage paquete = null;
+        try {
+            paquete = OPCPackage.open(contenido);
+            return leer(paquete, archivo, filasMaximas);
         } catch (EncryptedDocumentException e) {
             throw new LecturaNoValida("El Excel está cifrado");
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | OpenXML4JException | SAXException | ParserConfigurationException | RuntimeException e) {
             if (e instanceof LecturaNoValida noValida) {
                 throw noValida;
             }
             throw new LecturaNoValida("No es un Excel 2007 o posterior (.xlsx) que se pueda leer: "
                     + e.getClass().getSimpleName());
+        } finally {
+            if (paquete != null) {
+                // Solo se lee: se suelta sin guardar nada
+                paquete.revert();
+            }
         }
+    }
+
+    private static HojaLeida leer(OPCPackage paquete, ArchivoDelLayout archivo, int filasMaximas)
+            throws IOException, OpenXML4JException, SAXException, ParserConfigurationException {
+        XSSFReader lector = new XSSFReader(paquete);
+        int indice = LibroExcel.indiceDeLaHoja(archivo, contarHojas(lector));
+        HojaEnFlujo manejador = new HojaEnFlujo(
+                archivo,
+                filasMaximas,
+                new ReadOnlySharedStringsTable(paquete, false),
+                lector.getStylesTable(),
+                base1904(lector));
+        try (InputStream hoja = hoja(lector, indice)) {
+            recorrer(hoja, manejador);
+        }
+        return manejador.leida();
+    }
+
+    private static int contarHojas(XSSFReader lector) throws IOException, OpenXML4JException {
+        int hojas = 0;
+        Iterator<InputStream> todas = lector.getSheetsData();
+        while (todas.hasNext()) {
+            todas.next().close();
+            hojas++;
+        }
+        return hojas;
+    }
+
+    /** La hoja en la posición pedida, en el orden del libro. */
+    private static InputStream hoja(XSSFReader lector, int indice) throws IOException, OpenXML4JException {
+        Iterator<InputStream> todas = lector.getSheetsData();
+        for (int i = 0; i < indice; i++) {
+            todas.next().close();
+        }
+        return todas.next();
+    }
+
+    /** Si las fechas del libro cuentan desde 1904, como dice la parte del libro. */
+    private static boolean base1904(XSSFReader lector)
+            throws IOException, OpenXML4JException, SAXException, ParserConfigurationException {
+        boolean[] base1904 = {false};
+        try (InputStream libro = lector.getWorkbookData()) {
+            recorrer(libro, new DefaultHandler() {
+                @Override
+                public void startElement(String uri, String local, String calificado, Attributes atributos) {
+                    if ("workbookPr".equals(local.isEmpty() ? calificado : local)) {
+                        String valor = atributos.getValue("date1904");
+                        base1904[0] = "1".equals(valor) || "true".equals(valor);
+                    }
+                }
+            });
+        }
+        return base1904[0];
+    }
+
+    private static void recorrer(InputStream parte, DefaultHandler manejador)
+            throws IOException, SAXException, ParserConfigurationException {
+        XMLReader xml = XMLHelper.newXMLReader();
+        xml.setContentHandler(manejador);
+        xml.parse(new InputSource(parte));
     }
 }

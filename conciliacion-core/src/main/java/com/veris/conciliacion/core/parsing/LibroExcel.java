@@ -1,6 +1,7 @@
 package com.veris.conciliacion.core.parsing;
 
 import com.veris.conciliacion.core.pack.LayoutDelPack.ArchivoDelLayout;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import org.apache.poi.ss.usermodel.Cell;
@@ -11,10 +12,12 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.NumberToTextConverter;
 
 /**
- * La lectura común de un libro de Excel ya abierto, sea 97-2003 o 2007+: la hoja del layout, la cabecera y las filas,
- * celda a celda y como texto (DEC-014, SEC-052). Una fórmula o una celda con error rechaza el archivo, y también pasar
- * el máximo de filas. Un número se toma tal como lo muestra Excel: nunca pasa por una variable de coma flotante del
- * código (AP-188; R-09).
+ * La lectura de un libro de Excel 97-2003 ya abierto: la hoja del layout, la cabecera y las filas, celda a celda y como
+ * texto (DEC-014, SEC-052). Una fórmula o una celda con error rechaza el archivo, y también pasar el máximo de filas.
+ * Un número se toma tal como lo muestra Excel: nunca pasa por una variable de coma flotante del código (AP-188; R-09).
+ *
+ * <p>Las reglas que no dependen de cómo se abre el libro (qué hoja se lee, cómo se escribe un número o una fecha y los
+ * mensajes de rechazo) las comparte con {@link HojaEnFlujo}, que lee los Excel 2007+ sin cargarlos enteros.
  */
 final class LibroExcel {
 
@@ -40,18 +43,40 @@ final class LibroExcel {
     }
 
     private static Sheet hoja(Workbook libro, ArchivoDelLayout archivo) {
-        int hojas = libro.getNumberOfSheets();
+        return libro.getSheetAt(indiceDeLaHoja(archivo, libro.getNumberOfSheets()));
+    }
+
+    /**
+     * Qué hoja se lee, desde 0: la que da el layout o, si no la da, la única del libro.
+     *
+     * @throws LecturaNoValida si el layout pide una hoja que no existe, o no la da y el libro tiene varias
+     */
+    static int indiceDeLaHoja(ArchivoDelLayout archivo, int hojas) {
         if (archivo.hojaIndice().isPresent()) {
             int indice = archivo.hojaIndice().get();
             if (indice >= hojas) {
                 throw new LecturaNoValida("El layout pide la hoja " + (indice + 1) + " y el archivo tiene " + hojas);
             }
-            return libro.getSheetAt(indice);
+            return indice;
         }
         if (hojas != 1) {
             throw new LecturaNoValida("El layout no dice qué hoja leer y el archivo tiene " + hojas);
         }
-        return libro.getSheetAt(0);
+        return 0;
+    }
+
+    /** Una fecha, en el formato canónico AAAA-MM-DD. */
+    static String fecha(LocalDateTime valor) {
+        return valor.toLocalDate().toString();
+    }
+
+    static LecturaNoValida formula(String donde, int columna) {
+        return new LecturaNoValida(
+                "Hay una fórmula en " + donde + ", columna " + (columna + 1) + ": no se admiten (SEC-052)");
+    }
+
+    static LecturaNoValida celdaConError(String donde, int columna) {
+        return new LecturaNoValida("Hay una celda con error en " + donde + ", columna " + (columna + 1));
     }
 
     private static List<String> textos(Row fila, String donde) {
@@ -73,15 +98,12 @@ final class LibroExcel {
             case STRING -> celda.getStringCellValue();
             case NUMERIC ->
                 DateUtil.isCellDateFormatted(celda)
-                        ? celda.getLocalDateTimeCellValue().toLocalDate().toString()
+                        ? fecha(celda.getLocalDateTimeCellValue())
                         : NumberToTextConverter.toText(celda.getNumericCellValue());
             case BOOLEAN -> Boolean.toString(celda.getBooleanCellValue());
             case BLANK -> "";
-            case FORMULA ->
-                throw new LecturaNoValida(
-                        "Hay una fórmula en " + donde + ", columna " + (columna + 1) + ": no se admiten (SEC-052)");
-            case ERROR, _NONE ->
-                throw new LecturaNoValida("Hay una celda con error en " + donde + ", columna " + (columna + 1));
+            case FORMULA -> throw formula(donde, columna);
+            case ERROR, _NONE -> throw celdaConError(donde, columna);
         };
     }
 }
