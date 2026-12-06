@@ -111,6 +111,14 @@ public final class EscenarioDeConciliacion {
                         Path.of(ConfiguracionDePrueba.RUTA_PACKS), escenario.fechaCorte(), escenario.semilla()));
     }
 
+    /** El reporte con otra cuenta por cobrar de otro importe para un vale exacto pasa a ser el vigente (AP-266). */
+    public long cargarReporteConOtraDeOtroImporte(Escenario escenario) {
+        return cargarReporte(
+                "reporte-bc-con-otra-de-otro-importe.xlsx",
+                GeneradorDeSinteticos.reporteBcConOtraDeOtroImporte(
+                        Path.of(ConfiguracionDePrueba.RUTA_PACKS), escenario.fechaCorte(), escenario.semilla()));
+    }
+
     /** Recibe, valida y carga un reporte de BC, que pasa a ser el vigente. */
     public long cargarReporte(String nombre, byte[] contenido) {
         long reporte = recibido(nombre, TipoInsumo.PARTIDAS_ABIERTAS_ERP, contenido);

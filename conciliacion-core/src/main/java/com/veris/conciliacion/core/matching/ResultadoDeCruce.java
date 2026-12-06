@@ -22,12 +22,30 @@ public sealed interface ResultadoDeCruce
     record Conciliado(long voucherId, PartidaCandidata partida, String nivel) implements ResultadoDeCruce {}
 
     /**
-     * Lo mismo, en un nivel que pide la confirmación de una persona: el cruce se propone y el vale no queda conciliado
-     * hasta que alguien lo confirme (RB-26; CA-019-02).
+     * Una cuenta por cobrar que una persona tiene que confirmar: el vale no queda conciliado hasta entonces (RB-26). Se
+     * propone en dos casos: un nivel que pide confirmación encontró una sola, con sus llaves y su valor (CA-019-02); o un
+     * nivel encontró varias y solo una tiene el importe del vale (AP-266).
      *
      * @param nivel el nivel con que se obtuvo
+     * @param conOtroImporte en el segundo caso, las otras candidatas, en orden de id; vacía en el primero
      */
-    record Propuesto(long voucherId, PartidaCandidata partida, String nivel) implements ResultadoDeCruce {}
+    record Propuesto(long voucherId, PartidaCandidata partida, String nivel, List<PartidaCandidata> conOtroImporte)
+            implements ResultadoDeCruce {
+
+        public Propuesto {
+            conOtroImporte = List.copyOf(conOtroImporte);
+        }
+
+        /** La propuesta de un nivel que pide confirmación. */
+        public Propuesto(long voucherId, PartidaCandidata partida, String nivel) {
+            this(voucherId, partida, nivel, List.of());
+        }
+
+        /** Si se propone para resolver una colisión: solo esta candidata tiene el importe del vale (AP-266). */
+        public boolean porImporte() {
+            return !conOtroImporte.isEmpty();
+        }
+    }
 
     /**
      * Una sola cuenta por cobrar con sus llaves, pero con otro valor (AP-191, decisión 4).

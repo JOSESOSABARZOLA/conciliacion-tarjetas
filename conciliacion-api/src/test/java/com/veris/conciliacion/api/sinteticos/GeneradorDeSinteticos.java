@@ -155,6 +155,16 @@ public final class GeneradorDeSinteticos {
                 EscenarioDiners.crear(corte, semilla).partidasConNovedadesDeCaja());
     }
 
+    /**
+     * El reporte de la entrega con otra cuenta por cobrar para un vale exacto, con sus llaves y otro importe: dos
+     * candidatas y solo una con su importe (AP-266).
+     */
+    public static byte[] reporteBcConOtraDeOtroImporte(Path config, LocalDate corte, long semilla) {
+        return ReporteBcSintetico.escribir(
+                LayoutsDelRepositorio.leer(config).reporteBc().campos(),
+                EscenarioDiners.crear(corte, semilla).partidasConOtraDeOtroImporte());
+    }
+
     /** Lo mismo, con otra cuenta por cobrar candidata para el vale de la autorización mal digitada (AP-264). */
     public static byte[] reporteBcConNovedadesDeCajaYOtraCandidata(Path config, LocalDate corte, long semilla) {
         return ReporteBcSintetico.escribir(

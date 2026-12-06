@@ -20,8 +20,16 @@ import { DatosDeLaEleccion, ElegirCandidata } from './elegir-candidata';
 
 const TAMANO_DE_PAGINA = 50;
 
-/** Cómo se llama en pantalla cada dato que puede no coincidir. */
-const DATOS: Record<string, string> = { autorizacion: 'Autorización', fecha: 'Fecha' };
+/** Cómo se dice en pantalla cada dato que puede no coincidir. */
+const DATOS: Record<string, string> = { autorizacion: 'otra autorización', fecha: 'otra fecha' };
+
+/**
+ * Si el motor lo propone porque varias cuentas por cobrar tienen las llaves del vale y solo esta tiene su importe
+ * (AP-266): todo coincide, y el vale trae autorización.
+ */
+function esPorImporte(cruce: CrucePropuesto): boolean {
+  return cruce.noCoinciden.length === 0 && (cruce.vale.autorizacion ?? '') !== '';
+}
 
 /**
  * SCR-009: los cruces entre un vale y una cuenta por cobrar que el motor propone y una persona confirma, rechaza o
@@ -65,9 +73,14 @@ export class CrucesPropuestos implements OnInit {
   protected readonly puedeOperar = signal(false);
   protected readonly trabajando = signal(false);
 
-  /** Los que se pueden confirmar de una vez: propuestos y sin otra candidata que revisar. */
+  /**
+   * Los que se pueden confirmar de una vez: propuestos y sin otra cuenta por cobrar que revisar. Los propuestos por el
+   * importe tienen otra, de otro importe: se confirman uno a uno (AP-266).
+   */
   protected readonly sinOtraCandidata = computed(() =>
-    (this.pagina()?.content ?? []).filter((cruce) => cruce.estado === 'PROPUESTO' && cruce.candidatasAlternas === 0),
+    (this.pagina()?.content ?? []).filter(
+      (cruce) => cruce.estado === 'PROPUESTO' && cruce.candidatasAlternas === 0 && !esPorImporte(cruce),
+    ),
   );
 
   async ngOnInit(): Promise<void> {
@@ -75,8 +88,14 @@ export class CrucesPropuestos implements OnInit {
     await this.verPagina(0);
   }
 
-  protected noCoincide(cruce: CrucePropuesto): string {
-    return cruce.noCoinciden.length === 0 ? 'Nada' : cruce.noCoinciden.map((dato) => DATOS[dato] ?? dato).join(' y ');
+  /** Por qué el cruce espera a una persona: lo que no coincide, o la otra cuenta por cobrar de otro importe. */
+  protected porQue(cruce: CrucePropuesto): string {
+    if (cruce.noCoinciden.length > 0) {
+      return 'En el ERP tiene ' + cruce.noCoinciden.map((dato) => DATOS[dato] ?? dato).join(' y ');
+    }
+    return esPorImporte(cruce)
+      ? 'Otra cuenta por cobrar tiene su lote, su voucher y su autorización, con otro importe'
+      : 'El vale no trae autorización';
   }
 
   protected async verEstado(estado: EstadoDeCrucePropuesto): Promise<void> {

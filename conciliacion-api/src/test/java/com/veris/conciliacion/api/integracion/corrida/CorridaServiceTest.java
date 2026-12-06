@@ -300,6 +300,54 @@ class CorridaServiceTest {
 
     @Test
     @DisplayName(
+            "CP-021-01-9 Un vale con dos cuentas por cobrar con sus llaves y solo una con su importe queda propuesto,"
+                    + " débil y sin conciliar, para una persona; la otra colisión del corte sigue en la bandeja (AP-266)")
+    void colisionConUnaSolaDeSuImporte() throws IOException {
+        Escenario escenario = escenario();
+        escenarios().cargarReporteConOtraDeOtroImporte(escenario);
+
+        long corrida = conciliar(escenario);
+
+        assertThat(estado(corrida)).isEqualTo("COMPLETADA");
+        assertThat(estadosDeLosVales(escenario))
+                .isEqualTo(Map.of("CONCILIADA", 13, "PROPUESTA_DEBIL", 1, "NO_CUADRADA", 4, "RECHAZADA", 1));
+        assertThat(motivosAbiertos(corrida))
+                .as("la colisión de dos cuentas por cobrar con el mismo importe sigue siendo colisión")
+                .isEqualTo(MOTIVOS_ESPERADOS);
+        assertThat(jdbc.queryForMap(
+                        "SELECT m.tipo, m.regla_aplicada AS regla, m.confirmado_por IS NULL AS sin_persona,"
+                                + " p.valor = t.valor_bruto AS de_su_importe, t.estado AS vale,"
+                                + " (SELECT count(*) FROM partidas_abiertas_erp o WHERE o.archivo_id = p.archivo_id"
+                                + " AND o.lote = p.lote AND o.voucher = p.voucher AND o.autorizacion = p.autorizacion)"
+                                + " AS con_sus_llaves"
+                                + " FROM matches m JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
+                                + " JOIN partidas_abiertas_erp p ON p.id = m.partida_erp_id"
+                                + " WHERE m.corrida_id = ? AND m.estado = 'PROPUESTO'",
+                        corrida))
+                .as("débil aunque su nivel concilie solo: la base exige que lo confirme una persona")
+                .containsEntry("tipo", "DEBIL")
+                .containsEntry("regla", "vale-cxc")
+                .containsEntry("sin_persona", true)
+                .containsEntry("de_su_importe", true)
+                .containsEntry("vale", "PROPUESTA_DEBIL")
+                .containsEntry("con_sus_llaves", 2L);
+        assertThat(jdbc.queryForMap(
+                        "SELECT (resultados->>'cuadra_conteo')::boolean AS cuadra_conteo,"
+                                + " (resultados->>'cuadra_monto')::boolean AS cuadra_monto,"
+                                + " (resultados->'conteos'->>'conciliadas')::int AS conciliadas,"
+                                + " (resultados->'conteos'->>'propuestas_debiles')::int AS debiles,"
+                                + " (resultados->'conteos'->>'errores_abiertos')::int AS errores"
+                                + " FROM corridas WHERE id = ?",
+                        corrida))
+                .containsEntry("cuadra_conteo", true)
+                .containsEntry("cuadra_monto", true)
+                .containsEntry("conciliadas", 13)
+                .containsEntry("debiles", 1)
+                .containsEntry("errores", 4);
+    }
+
+    @Test
+    @DisplayName(
             "CP-021-01-4 Una cuenta por cobrar repetida en el reporte deja su vale en colisión, con sus dos líneas")
     void partidaRepetida() throws IOException {
         Escenario escenario = escenario();

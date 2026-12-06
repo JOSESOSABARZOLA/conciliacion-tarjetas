@@ -200,6 +200,30 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
         return List.copyOf(conOtra);
     }
 
+    /**
+     * Las partidas del reporte y, además, otra cuenta por cobrar para el primer vale exacto: con su lote, su voucher y su
+     * autorización, pero con otro asiento y la mitad de su importe. El vale tiene dos candidatas y solo una con su
+     * importe, como la colisión del DC real (AP-266; HC-01 del paso C).
+     */
+    List<PartidaBcSintetica> partidasConOtraDeOtroImporte() {
+        List<PartidaBcSintetica> conOtra = new ArrayList<>(partidas);
+        ValeSintetico primero = vales.stream()
+                .filter(vale -> vale.caso() == CasoSintetico.EXACTO)
+                .findFirst()
+                .orElseThrow();
+        conOtra.add(new PartidaBcSintetica(
+                primero.lote(),
+                primero.voucher(),
+                primero.autorizacion(),
+                asiento(conOtra.size()),
+                PERFIL_DINERS,
+                primero.total().divide(BigDecimal.TWO, 2, RoundingMode.DOWN),
+                primero.fechaVale(),
+                CUENTA_DINERS,
+                primero.caso()));
+        return List.copyOf(conOtra);
+    }
+
     private static boolean esLaDe(PartidaBcSintetica partida, ValeSintetico vale) {
         return partida.lote().equals(vale.lote())
                 && partida.voucher().equals(vale.voucher())

@@ -371,6 +371,74 @@ class CrucesPropuestosTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    @DisplayName(
+            "CP-021-01-10 La propuesta por el importe se ve con todo coincidente y sin otra candidata que elegir; al"
+                    + " confirmarla quedan quién y cuándo y el vale pasa a conciliado (AP-266)")
+    void propuestaPorImporte() throws Exception {
+        Escenario escenario = conOtraDeOtroImporte();
+        long match = propuesto(escenario);
+        long vale = jdbc.queryForObject("SELECT transaccion_id FROM matches WHERE id = ?", Long.class, match);
+
+        mvc.perform(get(propuestos(escenario)).with(UsuariosDePrueba.sesion(usuarios, AUDITOR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].regla").value("vale-cxc"))
+                .andExpect(jsonPath("$.content[0].noCoinciden.length()").value(0))
+                .andExpect(jsonPath("$.content[0].candidatasAlternas").value(0));
+        mvc.perform(get("/api/v1/matches/" + match + "/candidatas").with(UsuariosDePrueba.sesion(usuarios, AUDITOR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.candidatas.length()").value(1))
+                .andExpect(jsonPath("$.candidatas[0].propuesta").value(true));
+        mvc.perform(confirmar(match, "{}").with(UsuariosDePrueba.sesion(usuarios, ANALISTA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("CONFIRMADO"));
+
+        assertThat(jdbc.queryForMap(
+                        "SELECT tipo, estado, confirmado_por IS NOT NULL AS con_persona FROM matches WHERE id = ?",
+                        match))
+                .containsEntry("tipo", "DEBIL")
+                .containsEntry("estado", "CONFIRMADO")
+                .containsEntry("con_persona", true);
+        assertThat(estadoDelVale(vale)).isEqualTo("CONCILIADA");
+    }
+
+    @Test
+    @DisplayName(
+            "CP-021-01-11 Si una persona rechaza la propuesta por el importe, el reproceso deja el vale con la cuenta"
+                    + " por cobrar de otro importe: diferencia de valor, en la bandeja (AP-266)")
+    void propuestaPorImporteRechazada() throws Exception {
+        Escenario escenario = conOtraDeOtroImporte();
+        long match = propuesto(escenario);
+        long vale = jdbc.queryForObject("SELECT transaccion_id FROM matches WHERE id = ?", Long.class, match);
+
+        mvc.perform(rechazar(match, "{\"motivo\":\"No es la venta de este vale\"}")
+                        .with(UsuariosDePrueba.sesion(usuarios, ANALISTA)))
+                .andExpect(status().isOk());
+        String lanzado = mvc.perform(post("/api/v1/cortes/" + escenario.corteId() + "/reproceso")
+                        .with(UsuariosDePrueba.sesion(usuarios, ANALISTA))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isAccepted())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        escenarios().esperar(((Number) JsonPath.read(lanzado, "$.corridaId")).longValue());
+
+        assertThat(contar(
+                        "SELECT count(*) FROM matches WHERE transaccion_id = ? AND estado IN ('PROPUESTO','CONFIRMADO')",
+                        vale))
+                .isZero();
+        assertThat(estadoDelVale(vale)).isEqualTo("NO_CUADRADA");
+        assertThat(jdbc.queryForObject(
+                        "SELECT motivo FROM errores_conciliacion WHERE transaccion_id = ?"
+                                + " AND estado IN ('ABIERTO','EN_INVESTIGACION','EN_REPROCESO')",
+                        String.class,
+                        vale))
+                .isEqualTo("DIF_VALOR_CENTAVOS");
+    }
+
     private EscenarioDeConciliacion escenarios() {
         return new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
     }
@@ -380,6 +448,15 @@ class CrucesPropuestosTest {
         EscenarioDeConciliacion escenarios = escenarios();
         Escenario escenario = escenarios.preparar(salida);
         escenarios.cargarReporteConNovedadesDeCaja(escenario);
+        escenarios.conciliar(escenario);
+        return escenario;
+    }
+
+    /** Una entrega conciliada con el reporte que trae otra cuenta por cobrar de otro importe para un vale (AP-266). */
+    private Escenario conOtraDeOtroImporte() throws Exception {
+        EscenarioDeConciliacion escenarios = escenarios();
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.cargarReporteConOtraDeOtroImporte(escenario);
         escenarios.conciliar(escenario);
         return escenario;
     }

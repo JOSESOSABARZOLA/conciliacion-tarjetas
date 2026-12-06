@@ -354,6 +354,80 @@ class CruceEnCascadaTest {
     }
 
     @Test
+    @DisplayName("CP-021-01-5 Varias candidatas y solo una con el importe del vale: el motor la propone a una persona,"
+            + " con las otras, aunque el nivel concilie solo; en cualquier orden (AP-266)")
+    void soloUnaConSuImporte() {
+        PartidaCandidata suya = partida(10, "25.50", "777", "4521", "99881");
+        PartidaCandidata menor = partida(11, "12.75", "777", "4521", "99881");
+        PartidaCandidata mayor = partida(12, "30.00", "777", "4521", "99881");
+        VoucherACruzar vale = vale(1, "25.50", "777", "4521", "99881");
+
+        List<ResultadoDeCruce> resultados = cruzar(List.of(vale), List.of(mayor, suya, menor), UN_NIVEL);
+
+        assertThat(resultados).containsExactly(new Propuesto(1, suya, "vale-cxc", List.of(menor, mayor)));
+        assertThat(((Propuesto) resultados.getFirst()).porImporte()).isTrue();
+        assertThat(cruzar(List.of(vale), List.of(menor, mayor, suya), DOS_NIVELES))
+                .as("el mismo resultado con las partidas en otro orden y con más niveles: no baja al siguiente")
+                .isEqualTo(resultados);
+        assertThat(new Propuesto(2, suya, "vale-cxc-por-fecha").porImporte())
+                .as("la propuesta de un nivel con confirmación no viene de una colisión")
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName(
+            "CP-021-01-6 Si ninguna candidata, o más de una, tiene el importe del vale, o la que lo tiene se repite"
+                    + " en el reporte, sigue siendo colisión, con todas")
+    void sinUnaSolaConSuImporte() {
+        PartidaCandidata una = partida(10, "25.50", "777", "4521", "99881");
+        PartidaCandidata otra = partida(11, "25.50", "777", "4521", "99881");
+        PartidaCandidata menor = partida(12, "12.75", "777", "4521", "99881");
+        PartidaCandidata mayor = partida(13, "30.00", "777", "4521", "99881");
+        PartidaCandidata gemela = repetida(14, "25.50", "777", "4521", "99881");
+        List<VoucherACruzar> vale = List.of(vale(1, "25.50", "777", "4521", "99881"));
+
+        assertThat(cruzar(vale, List.of(una, otra, menor), UN_NIVEL))
+                .containsExactly(new Colision(1, List.of(una, otra, menor), "vale-cxc"));
+        assertThat(cruzar(vale, List.of(menor, mayor), UN_NIVEL))
+                .containsExactly(new Colision(1, List.of(menor, mayor), "vale-cxc"));
+        assertThat(cruzar(vale, List.of(gemela, menor), UN_NIVEL))
+                .as("su gemela pudo quedar fuera del universo: el motor no la propone (DEC-006 p. 2)")
+                .containsExactly(new Colision(1, List.of(menor, gemela), "vale-cxc"));
+    }
+
+    @Test
+    @DisplayName("CP-021-01-7 Si las candidatas lo son también de otro vale, colisión para los dos: el importe no"
+            + " reparte cuentas por cobrar entre vales (RB-33)")
+    void candidatasDeOtroVale() {
+        PartidaCandidata diez = partida(10, "10.00", "777", "4521", "99881");
+        PartidaCandidata veinte = partida(11, "20.00", "777", "4521", "99881");
+
+        assertThat(cruzar(
+                        List.of(vale(1, "10.00", "777", "4521", "99881"), vale(2, "20.00", "777", "4521", "99881")),
+                        List.of(diez, veinte),
+                        UN_NIVEL))
+                .containsExactly(
+                        new Colision(1, List.of(diez, veinte), "vale-cxc"),
+                        new Colision(2, List.of(diez, veinte), "vale-cxc"));
+    }
+
+    @Test
+    @DisplayName(
+            "CP-021-01-8 Si una persona rechaza esa propuesta, queda la cuenta por cobrar de otro importe: diferencia"
+                    + " de valor, para la bandeja (AP-264)")
+    void propuestaPorImporteRechazada() {
+        PartidaCandidata suya = partida(10, "25.50", "777", "4521", "99881");
+        PartidaCandidata menor = partida(11, "12.75", "777", "4521", "99881");
+
+        assertThat(CruceEnCascada.cruzar(
+                        List.of(vale(1, "25.50", "777", "4521", "99881")),
+                        List.of(suya, menor),
+                        DOS_NIVELES,
+                        Map.of(1L, Set.of("h10"))))
+                .containsExactly(new DiferenciaDeValor(1, menor, Money.de("12.75"), "vale-cxc"));
+    }
+
+    @Test
     @DisplayName("HU-019 Sin niveles no hay cruce: es un error de configuración, no un resultado")
     void sinNiveles() {
         assertThatThrownBy(() -> cruzar(List.of(), List.of(), List.of())).isInstanceOf(IllegalArgumentException.class);

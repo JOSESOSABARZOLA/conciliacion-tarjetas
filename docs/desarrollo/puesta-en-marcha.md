@@ -118,7 +118,7 @@ El reporte llega por carga manual: la subida desde el panel llega con la pieza 8
   - cruza contra las cuentas por cobrar de la carga sellada, de todos los bancos, por los niveles de `matching.yaml` y en su orden (AP-261). Cada nivel busca solo lo que el anterior no cruzó:
     - **nivel `vale-cxc`** (lote, vale y autorización): un vale con una sola partida de su mismo valor queda `CONCILIADA`;
     - **nivel `vale-cxc-por-fecha`** (lote, vale, total del vale y fecha): para el vale cuya autorización no coincide. Su cruce queda propuesto y el vale `PROPUESTA_DEBIL`, hasta que una persona lo confirme. No entra en el archivo para BC;
-    - un vale con candidatas en un nivel no baja al siguiente. Con varias partidas, con una repetida en el reporte o con una compartida con otro vale, queda `COLISION`; con otro valor, `DIF_VALOR_CENTAVOS`. El que no encuentra partida en ningún nivel queda `SIN_REGISTRO`. Esos tres quedan `NO_CUADRADA`;
+    - un vale con candidatas en un nivel no baja al siguiente. Con varias partidas, con una repetida en el reporte o con una compartida con otro vale, queda `COLISION`; con otro valor, `DIF_VALOR_CENTAVOS`. **Salvo** si tiene varias, ninguna compartida con otro vale, y solo una con su importe que no se repite en el reporte: esa se propone, como cruce débil, y el vale queda `PROPUESTA_DEBIL` (AP-266). El que no encuentra partida en ningún nivel queda `SIN_REGISTRO`. Esos tres quedan `NO_CUADRADA`;
   - guarda la comisión, el IVA y la renta que trae el archivo, sin ninguna tasa, y cuenta los vales que no cumplen DIN-14;
   - calcula la ecuación de control con lo que declara el banco y guarda cada término en `corridas.resultados` (DEC-007). Una corrida que no cuadra se completa, pero queda marcada y no podrá exportarse (CA-024-02).
 - **Si un paso falla,** la corrida queda `FALLIDA` y sus insumos `ERROR_PROCESO`, y otra corrida del corte los retoma con el mismo resultado. Al arrancar, una corrida que quedó en ejecución pasa a `FALLIDA`.
@@ -126,7 +126,7 @@ El reporte llega por carga manual: la subida desde el panel llega con la pieza 8
 
 ### Cruces propuestos (HU-020; AP-264)
 
-Un vale que cruza por un nivel con confirmación queda `PROPUESTA_DEBIL`, con su cruce `PROPUESTO`. Lo resuelve una persona en el panel, en **Corte → Cruces por confirmar** (`/cortes/<corte>/cruces-propuestos`), o por la API (`OPA-030` a `OPA-034`):
+Un vale que cruza por un nivel con confirmación, o cuya colisión se resuelve por el importe (AP-266), queda `PROPUESTA_DEBIL`, con su cruce `PROPUESTO`. El de la colisión se guarda `DEBIL` aunque su nivel no lo sea, así que la base exige que lo confirme una persona; la pantalla dice por qué espera y no lo ofrece en la confirmación en bloque. Lo resuelve una persona en el panel, en **Corte → Cruces por confirmar** (`/cortes/<corte>/cruces-propuestos`), o por la API (`OPA-030` a `OPA-034`):
 
 - **Confirmar:** el cruce queda `CONFIRMADO`, con quién y cuándo, y el vale `CONCILIADA`. De dos confirmaciones a la vez, una sola tiene efecto; la otra recibe `TRANSICION_INVALIDA`.
 - **Elegir otra candidata:** las candidatas son las cuentas por cobrar libres de la carga sellada con el lote, el voucher y el valor del vale. La propuesta queda `RECHAZADO` y el vale cruzado con la elegida, en un cruce `MANUAL` con la regla `eleccion-de-candidata`.
@@ -135,7 +135,7 @@ Un vale que cruza por un nivel con confirmación queda `PROPUESTA_DEBIL`, con su
 
 Ninguna de estas acciones cambia los datos del vale ni los de la cuenta por cobrar (AP-262): solo queda la decisión, en `matches` y en la auditoría (`MATCH_CONFIRMADO`, `MATCH_RECHAZADO`). Solo quien opera puede confirmar o rechazar; quien consulta ve la lista.
 
-**Todavía no se puede** elegir una candidata para un vale en `COLISION`: una colisión es un error de la bandeja, no un cruce propuesto.
+**Todavía no se puede** elegir una candidata para un vale en `COLISION`: una colisión es un error de la bandeja, no un cruce propuesto. Desde AP-266 solo quedan en colisión los vales sin una única candidata de su importe.
 
 ### Archivo de cuentas por cobrar para BC (HU-043; AP-192)
 

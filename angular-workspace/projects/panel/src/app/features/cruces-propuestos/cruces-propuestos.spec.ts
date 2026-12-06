@@ -61,7 +61,7 @@ const CANDIDATAS: CandidataDeCruce[] = [
   },
 ];
 
-async function abrir(opera: boolean) {
+async function abrir(opera: boolean, primera: Pagina<CrucePropuesto> = PAGINA) {
   await TestBed.configureTestingModule({
     imports: [CrucesPropuestos],
     providers: [
@@ -80,7 +80,7 @@ async function abrir(opera: boolean) {
     await fixture.whenStable();
     fixture.detectChanges();
   };
-  http.expectOne(LISTA).flush(PAGINA);
+  http.expectOne(LISTA).flush(primera);
   await estable();
   return { http, estable, elemento: fixture.nativeElement as HTMLElement };
 }
@@ -99,7 +99,7 @@ describe('CrucesPropuestos', () => {
     expect(filas.length).toBe(2);
     expect(filas[0].textContent).toContain('998811');
     expect(filas[0].textContent).toContain('9988117');
-    expect(filas[0].textContent).toContain('Autorización');
+    expect(filas[0].textContent).toContain('En el ERP tiene otra autorización');
     expect(filas[0].textContent).toContain('Por confirmar');
     expect(boton(filas[0], 'Confirmar')).toBeDefined();
     expect(boton(filas[0], 'Elegir otra')).toBeUndefined();
@@ -181,6 +181,27 @@ describe('CrucesPropuestos', () => {
 
     expect(elemento.querySelector('[role="alert"]')?.textContent).toContain('El cruce 41 ya no está propuesto');
     expect(document.body.textContent).toContain('0 cruces confirmados.');
+  });
+
+  it('CP-021-01-12 la propuesta por el importe dice por qué espera, no entra en el bloque y se confirma sola', async () => {
+    const porImporte: CrucePropuesto = {
+      ...SIN_OTRA,
+      matchId: 43,
+      regla: 'vale-cxc',
+      vale: { ...SIN_OTRA.vale, transaccionId: 503, voucher: '450023' },
+      cuentaPorCobrar: { ...SIN_OTRA.cuentaPorCobrar, partidaId: 903, autorizacion: '998811' },
+      noCoinciden: [],
+    };
+    const { http, estable, elemento } = await abrir(true, { ...PAGINA, content: [SIN_OTRA, porImporte], totalElements: 2 });
+
+    const fila = elemento.querySelectorAll('tbody tr')[1];
+    expect(fila.textContent).toContain('Otra cuenta por cobrar tiene su lote, su voucher y su autorización, con otro importe');
+    expect(boton(fila, 'Elegir otra')).toBeUndefined();
+    expect(boton(elemento, 'Confirmar los 1 sin otra candidata')).toBeDefined();
+
+    boton(fila, 'Confirmar').click();
+    await estable();
+    expect(http.expectOne('/api/v1/matches/43/confirmar').request.body).toEqual({});
   });
 
   it('CP-058-01-7 un rol que solo consulta ve los cruces, pero no confirmar ni rechazar', async () => {

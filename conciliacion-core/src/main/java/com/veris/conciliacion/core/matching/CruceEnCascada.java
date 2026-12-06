@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -20,8 +21,11 @@ import java.util.Set;
  * <p>En cada nivel, un vale se resuelve mirando a la vez todos los vales y todas las cuentas por cobrar con su misma
  * llave, así que el resultado no depende del orden de los registros (CA-021-02) y ninguna cuenta por cobrar se asigna a
  * dos vales (RB-33). Solo baja al nivel siguiente el vale que no encontró ninguna candidata. El que encontró alguna
- * queda resuelto en ese nivel: cruzado, en colisión o con diferencia de valor. Sus candidatas quedan reservadas y un
- * nivel más débil no se las ofrece a otro vale: el motor nunca elige entre candidatas (RB-27).
+ * queda resuelto en ese nivel: cruzado, propuesto, en colisión o con diferencia de valor. Sus candidatas quedan
+ * reservadas y un nivel más débil no se las ofrece a otro vale.
+ *
+ * <p>El motor nunca elige solo entre candidatas (RB-27). Si un vale tiene varias y solo una tiene su importe, se la
+ * propone a una persona, con las otras a la vista (AP-266).
  */
 public final class CruceEnCascada {
 
@@ -107,7 +111,8 @@ public final class CruceEnCascada {
 
     /**
      * El resultado de un vale con candidatas en un nivel. Es una colisión si tiene varias, si alguna se repite en el
-     * reporte o si alguna es también candidata de otro vale.
+     * reporte o si alguna es también candidata de otro vale; salvo que tenga varias, ninguna de otro vale, y solo una
+     * con su importe: esa se propone (AP-266).
      */
     private static ResultadoDeCruce resolver(
             VoucherACruzar vale,
@@ -116,6 +121,12 @@ public final class CruceEnCascada {
             Map<Long, Integer> valesDeLaPartida) {
         PartidaCandidata partida = candidatas.getFirst();
         boolean disputada = candidatas.stream().anyMatch(candidata -> valesDeLaPartida.get(candidata.id()) > 1);
+        if (candidatas.size() > 1 && !disputada) {
+            Optional<Propuesto> porImporte = porImporte(vale, nivel, candidatas);
+            if (porImporte.isPresent()) {
+                return porImporte.get();
+            }
+        }
         if (candidatas.size() > 1 || disputada || !partida.identidadUnica()) {
             return new Colision(vale.id(), candidatas, nivel.id());
         }
@@ -125,5 +136,24 @@ public final class CruceEnCascada {
         return nivel.requiereConfirmacion()
                 ? new Propuesto(vale.id(), partida, nivel.id())
                 : new Conciliado(vale.id(), partida, nivel.id());
+    }
+
+    /**
+     * AP-266: de las candidatas de un vale, la única con su importe, si no se repite en el reporte. Se propone aunque el
+     * nivel concilie solo: decide una persona, que ve también las otras.
+     */
+    private static Optional<Propuesto> porImporte(
+            VoucherACruzar vale, NivelDeCruce nivel, List<PartidaCandidata> candidatas) {
+        List<PartidaCandidata> conSuImporte = candidatas.stream()
+                .filter(candidata -> candidata.valor().compareTo(vale.valor()) == 0)
+                .toList();
+        if (conSuImporte.size() != 1 || !conSuImporte.getFirst().identidadUnica()) {
+            return Optional.empty();
+        }
+        PartidaCandidata suya = conSuImporte.getFirst();
+        List<PartidaCandidata> otras = candidatas.stream()
+                .filter(candidata -> candidata.id() != suya.id())
+                .toList();
+        return Optional.of(new Propuesto(vale.id(), suya, nivel.id(), otras));
     }
 }
