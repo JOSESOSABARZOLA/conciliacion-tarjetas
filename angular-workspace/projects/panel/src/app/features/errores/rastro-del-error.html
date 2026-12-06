@@ -1,0 +1,132 @@
+<h2 mat-dialog-title>Rastro del error: {{ rastro.error.etiqueta }}</h2>
+<mat-dialog-content>
+  <section aria-labelledby="rastro-error">
+    <h3 id="rastro-error">El error</h3>
+    <dl>
+      <dt>Estado</dt>
+      <dd><conc-estado dominio="error" [codigo]="rastro.error.estado" /></dd>
+      <dt>Qué pasó</dt>
+      <dd>{{ rastro.error.quePaso ?? '—' }}</dd>
+      <dt>Qué hacer</dt>
+      <dd>{{ rastro.error.queHacer ?? '—' }}</dd>
+      <dt>Abierto el</dt>
+      <dd>{{ rastro.error.abiertoAt | fechaHora }}</dd>
+      <dt>Reprocesos</dt>
+      <dd>{{ rastro.error.intentosReproceso }}</dd>
+    </dl>
+  </section>
+
+  <section aria-labelledby="rastro-origen">
+    <h3 id="rastro-origen">De dónde viene el vale</h3>
+    <dl>
+      <dt>Archivo</dt>
+      <dd>{{ rastro.origen.archivo.nombre }}, recibido el {{ rastro.origen.archivo.recibidoAt | fechaHora }}</dd>
+      @if (rastro.origen.entrega; as entrega) {
+        <dt>Entrega</dt>
+        <dd>{{ entrega.nombre }}</dd>
+      }
+      <dt>Fila</dt>
+      <dd>{{ rastro.origen.fila ?? '—' }}</dd>
+      <dt>Liquidación</dt>
+      <dd>{{ rastro.origen.liquidacion ?? '—' }}</dd>
+    </dl>
+    <table class="tabla">
+      <caption>El registro tal como llegó en el archivo</caption>
+      <thead>
+        <tr>
+          <th scope="col">Columna</th>
+          <th scope="col">Dato del motor</th>
+          <th scope="col">Valor</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (columna of rastro.origen.recibido; track columna.columna) {
+          <tr>
+            <td>{{ columna.columna }}</td>
+            <td>{{ campo(columna.campo) }}</td>
+            <td>{{ columna.valor ?? '—' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+
+  <section aria-labelledby="rastro-busqueda">
+    <h3 id="rastro-busqueda">Con qué lo buscó el motor</h3>
+    <dl>
+      <dt>Corrida</dt>
+      <dd>{{ rastro.busqueda.corridaId ?? '—' }}</dd>
+      <dt>Reporte de AX</dt>
+      <dd>
+        @if (rastro.busqueda.reporteAx; as reporte) {
+          {{ reporte.nombre }}, cargado el {{ reporte.recibidoAt | fechaHora }}
+        } @else {
+          —
+        }
+      </dd>
+      @for (nivel of rastro.busqueda.niveles; track nivel.nivel; let numero = $index) {
+        <dt>Nivel {{ numero + 1 }}</dt>
+        <dd>{{ describirNivel(nivel) }}</dd>
+      }
+    </dl>
+  </section>
+
+  <section aria-labelledby="rastro-encontro">
+    <h3 id="rastro-encontro">Qué encontró</h3>
+    @if (rastro.candidatas.length === 0 && rastro.parecidas.length === 0) {
+      <p>Ninguna cuenta por cobrar del reporte de AX con esos datos.</p>
+    }
+    @for (grupo of grupos; track grupo.titulo) {
+      @if (grupo.cuentas.length > 0) {
+        <table class="tabla">
+          <caption>{{ grupo.titulo }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Asiento</th>
+              <th scope="col">Lote</th>
+              <th scope="col">Voucher</th>
+              <th scope="col">Autorización</th>
+              <th scope="col">Fecha</th>
+              <th scope="col" class="numero">Importe</th>
+              <th scope="col">Perfil</th>
+              <th scope="col">No coincide</th>
+              <th scope="col">Ya cruzada con otro vale</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (cuenta of grupo.cuentas; track cuenta.partidaId) {
+              <tr>
+                <td>{{ cuenta.asiento ?? '—' }}</td>
+                <td>{{ cuenta.lote ?? '—' }}</td>
+                <td>{{ cuenta.voucher ?? '—' }}</td>
+                <td>{{ cuenta.autorizacion ?? '—' }}</td>
+                <td>{{ cuenta.fecha | fecha }}</td>
+                <td class="numero importe">{{ cuenta.valor | importe }}</td>
+                <td>{{ cuenta.perfil ?? '—' }}</td>
+                <td>{{ noCoincide(cuenta) }}</td>
+                <td>{{ cuenta.cruzadaConOtroVale ? 'Sí' : 'No' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    }
+  </section>
+
+  <section aria-labelledby="rastro-historia">
+    <h3 id="rastro-historia">Historia</h3>
+    <ol>
+      @for (hecho of rastro.historia; track $index) {
+        <li>
+          {{ hecho.fecha | fechaHora }} · {{ hecho.quien ?? 'El motor' }} · {{ hecho.accion }}
+          @if (hecho.detalle; as detalle) {
+            : {{ detalle }}
+          }
+        </li>
+      }
+    </ol>
+  </section>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" mat-dialog-close>Cerrar</button>
+</mat-dialog-actions>

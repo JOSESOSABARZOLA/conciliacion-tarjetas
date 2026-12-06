@@ -571,3 +571,57 @@ export interface ResultadoDeConfirmarCruces {
   confirmados: { matchId: number; estado: string }[];
   rechazados: { matchId: number; quePaso: string; porQue: string }[];
 }
+
+/** Un archivo recibido, como lo nombra el rastro de un error (contrato 0.15.0-borrador, AP-276). */
+export interface ArchivoDelRastro {
+  archivoId: number;
+  nombre: string;
+  recibidoAt: string;
+  origen: string;
+}
+
+/** Una cuenta por cobrar del rastro: candidata o parecida, con lo que no coincide con el vale. */
+export interface CuentaPorCobrarDelRastro {
+  partidaId: number;
+  asiento: string | null;
+  lote: string | null;
+  voucher: string | null;
+  autorizacion: string | null;
+  fecha: string | null;
+  valor: Dinero;
+  perfil: string | null;
+  noCoinciden: string[];
+  cruzadaConOtroVale: boolean;
+}
+
+/** `RastroDeError`: de dónde viene el vale de un error, qué buscó el motor, qué encontró y su historia (OPA-081). */
+export interface RastroDeError {
+  error: {
+    errorId: number;
+    estado: string;
+    motivo: string;
+    etiqueta: string;
+    quePaso: string | null;
+    queHacer: string | null;
+    abiertoAt: string;
+    corridaId: number | null;
+    intentosReproceso: number;
+  };
+  origen: {
+    transaccionId: number;
+    archivo: ArchivoDelRastro;
+    entrega: ArchivoDelRastro | null;
+    fila: number | null;
+    liquidacion: string | null;
+    recibido: { columna: string; campo: string | null; valor: string | null }[];
+  };
+  busqueda: {
+    corridaId: number | null;
+    packVersion: string | null;
+    reporteAx: ArchivoDelRastro | null;
+    niveles: { nivel: string; llaves: string[]; conConfirmacion: boolean }[];
+  };
+  candidatas: CuentaPorCobrarDelRastro[];
+  parecidas: CuentaPorCobrarDelRastro[];
+  historia: { fecha: string; quien: string | null; accion: string; detalle: string | null }[];
+}

@@ -31,6 +31,7 @@ import { Sesion } from '../../core/sesion/sesion';
 import { ConfirmarDerivacion } from './confirmar-derivacion';
 import { ConfirmarReproceso } from './confirmar-reproceso';
 import { DescartarErrores } from './descartar-errores';
+import { RastroDelError } from './rastro-del-error';
 
 const TAMANO_DE_PAGINA = 50;
 /** Cada cuánto se pregunta el avance del reproceso: 2 s, y 10 s con la pestaña oculta (DOC-015 §5.6.2). */
@@ -119,6 +120,16 @@ export class Errores implements OnInit {
     await this.recargar();
   }
 
+
+  /** El rastro del error, en un diálogo (OPA-081; AP-276). */
+  protected async verRastro(fila: ErrorDeConciliacion): Promise<void> {
+    try {
+      const rastro = await firstValueFrom(this.erroresApi.rastro(fila.id));
+      this.dialogo.open(RastroDelError, { data: rastro, width: '64rem', maxWidth: '95vw' });
+    } catch (error) {
+      this.error.set(diagnosticoDe(error));
+    }
+  }
 
   protected async verPagina(motivo: string | null, numero: number): Promise<void> {
     this.motivo.set(motivo);

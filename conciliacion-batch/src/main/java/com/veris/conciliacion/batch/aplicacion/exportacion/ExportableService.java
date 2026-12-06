@@ -9,6 +9,9 @@ import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService.CorteDeBa
 import com.veris.conciliacion.batch.aplicacion.cruce.CruceQueryService;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionQueryService;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionQueryService.ErrorDeLaBandeja;
+import com.veris.conciliacion.batch.aplicacion.errores.RastroDeErrorQueryService;
+import com.veris.conciliacion.batch.aplicacion.errores.RastroDeErrorQueryService.Complemento;
+import com.veris.conciliacion.batch.aplicacion.errores.RastroDeErrorQueryService.Hecho;
 import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionNoValida.Motivo;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.PartidaParaExportar;
@@ -24,6 +27,7 @@ import com.veris.conciliacion.batch.persistencia.exportacion.ExportableRepositor
 import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.puertos.AlmacenArchivos;
 import com.veris.conciliacion.core.puertos.AlmacenArchivos.ArchivoAlmacenado;
+import com.veris.conciliacion.core.puertos.Reloj;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -32,6 +36,7 @@ import java.io.UncheckedIOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -68,18 +73,31 @@ public class ExportableService {
             "Estado",
             "Asiento de la cuenta por cobrar",
             "Documento del ERP");
+    /** Las del error de la bandeja, más su rastro (AP-276): de dónde vino, sus candidatas y lo último que se hizo. */
     private static final List<String> COLUMNAS_ERRORES = List.of(
             "Voucher",
             "Lote",
             "Autorización",
+            "Fecha del vale",
+            "Liquidación",
+            "Archivo",
+            "Fila",
             "Valor del liquidador",
             "Valor en el ERP",
             "Diferencia (liquidador − ERP)",
+            "Cuentas por cobrar candidatas",
             "Motivo",
             "Qué pasó",
             "Qué hacer",
             "Estado",
-            "Asignado a");
+            "Asignado a",
+            "Corrida",
+            "Abierto el",
+            "Reprocesos",
+            "Última acción");
+
+    /** Fecha y hora en la zona del negocio, para las columnas del Excel de errores. */
+    private static final DateTimeFormatter FECHA_Y_HORA = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     /** Un exportable listo para descargar. */
     public record Descarga(String nombre, byte[] contenido) {}
@@ -108,6 +126,7 @@ public class ExportableService {
     private final CruceQueryService cruces;
     private final IngestaQueryService ingesta;
     private final ErrorConciliacionQueryService errores;
+    private final RastroDeErrorQueryService rastros;
     private final UsuarioQueryService usuarios;
     private final AlmacenArchivos almacen;
     private final AuditoriaService auditoria;
@@ -122,6 +141,7 @@ public class ExportableService {
             CruceQueryService cruces,
             IngestaQueryService ingesta,
             ErrorConciliacionQueryService errores,
+            RastroDeErrorQueryService rastros,
             UsuarioQueryService usuarios,
             AlmacenArchivos almacen,
             AuditoriaService auditoria) {
@@ -134,6 +154,7 @@ public class ExportableService {
         this.cruces = cruces;
         this.ingesta = ingesta;
         this.errores = errores;
+        this.rastros = rastros;
         this.usuarios = usuarios;
         this.almacen = almacen;
         this.auditoria = auditoria;
@@ -175,20 +196,37 @@ public class ExportableService {
     public Descarga errores(long corteId, long usuarioId) {
         CorteDeBanco corte = corte(corteId);
         List<List<String>> filas = new ArrayList<>();
+        Map<Long, Complemento> complementos = rastros.complementosDelCorte(corteId);
         for (ErrorDeLaBandeja error : errores.todosDelCorte(corteId)) {
+            Optional<Complemento> complemento = Optional.ofNullable(complementos.get(error.id()));
             filas.add(Arrays.asList(
                     error.voucher(),
                     error.lote(),
                     error.autorizacion(),
+                    complemento.map(c -> c.fecha().toString()).orElse(null),
+                    complemento.map(Complemento::liquidacion).orElse(null),
+                    complemento.map(Complemento::archivo).orElse(null),
+                    complemento.flatMap(Complemento::fila).map(String::valueOf).orElse(null),
                     texto(error.valorBanco()),
                     texto(error.valorErp()),
                     texto(error.diferencia()),
+                    complemento.flatMap(Complemento::candidatas).orElse(null),
                     error.etiqueta(),
                     error.detalle(),
                     error.queHacer(),
                     error.estado(),
                     error.asignadoA()
                             .map(ErrorConciliacionQueryService.Asignado::nombre)
+                            .orElse(null),
+                    complemento
+                            .flatMap(Complemento::corridaId)
+                            .map(String::valueOf)
+                            .orElse(null),
+                    complemento.map(c -> enEcuador(c.abiertoAt())).orElse(null),
+                    complemento.map(c -> String.valueOf(c.intentosReproceso())).orElse(null),
+                    complemento
+                            .flatMap(Complemento::ultimaAccion)
+                            .map(ExportableService::ultimaAccion)
                             .orElse(null)));
         }
         return registrar(corte, ERRORES, "errores", "Errores", COLUMNAS_ERRORES, filas, usuarioId);
@@ -303,5 +341,14 @@ public class ExportableService {
 
     private static String texto(Money importe) {
         return importe == null ? null : importe.toString();
+    }
+
+    private static String enEcuador(OffsetDateTime momento) {
+        return momento.atZoneSameInstant(Reloj.ZONA_NEGOCIO).format(FECHA_Y_HORA);
+    }
+
+    /** «Error descartado — Analista, 2026-12-06 10:15»; sin quién, lo hizo el motor. */
+    private static String ultimaAccion(Hecho hecho) {
+        return hecho.accion() + " — " + hecho.quien().orElse("el motor") + ", " + enEcuador(hecho.fecha());
     }
 }

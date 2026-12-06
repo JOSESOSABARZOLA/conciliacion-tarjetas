@@ -261,8 +261,29 @@ class ExportacionCompletaTest {
                 .hasSize(1
                         + jdbc.queryForObject(
                                 "SELECT count(*) FROM errores_conciliacion WHERE corte_id = ?", Integer.class, corte));
-        assertThat(deErrores.stream().skip(1).map(fila -> fila.get(6)))
-                .allSatisfy(motivo -> assertThat(motivo).isNotBlank());
+        List<String> cabecera = deErrores.getFirst();
+        assertThat(cabecera)
+                .as("el rastro de cada error, en el Excel interno (AP-276)")
+                .contains(
+                        "Fecha del vale",
+                        "Liquidación",
+                        "Archivo",
+                        "Fila",
+                        "Cuentas por cobrar candidatas",
+                        "Corrida",
+                        "Abierto el",
+                        "Reprocesos",
+                        "Última acción");
+        for (String columna : List.of("Motivo", "Fecha del vale", "Archivo", "Fila", "Corrida", "Abierto el")) {
+            int indice = cabecera.indexOf(columna);
+            assertThat(deErrores.stream().skip(1).map(fila -> fila.get(indice)))
+                    .as(columna)
+                    .allSatisfy(valor -> assertThat(valor).isNotBlank());
+        }
+        int candidatas = cabecera.indexOf("Cuentas por cobrar candidatas");
+        assertThat(deErrores.stream().skip(1).map(fila -> fila.get(candidatas)))
+                .as("la colisión lleva sus dos candidatas, con su asiento y su importe")
+                .anySatisfy(valor -> assertThat(valor).matches("\\S.* \\(\\d+\\.\\d{2}\\); \\S.* \\(\\d+\\.\\d{2}\\)"));
 
         List<Map<String, Object>> registrados = jdbc.queryForList(
                 "SELECT id, tipo, hash_sha256, total_filas FROM exportables_excel WHERE periodo LIKE ? ORDER BY id",

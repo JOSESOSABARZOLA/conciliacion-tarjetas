@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AccionDeError, ErrorDeConciliacion, ResultadoDeAcciones } from './contrato';
+import { AccionDeError, ErrorDeConciliacion, RastroDeError, ResultadoDeAcciones } from './contrato';
 import { API } from './ruta';
 
 /** Tratar los errores de la bandeja (OPA-027, OPA-028). */
@@ -13,6 +13,11 @@ export class ErroresApi {
   aplicar(errorIds: number[], accion: AccionDeError, justificacion: string | null = null): Observable<ResultadoDeAcciones> {
     const parametros = justificacion === null ? {} : { justificacion };
     return this.http.post<ResultadoDeAcciones>(`${API}/errores/acciones`, { errorIds, accion, parametros });
+  }
+
+  /** El rastro del error: de dónde viene su vale, qué buscó el motor, qué encontró y su historia (OPA-081). */
+  rastro(errorId: number): Observable<RastroDeError> {
+    return this.http.get<RastroDeError>(`${API}/errores/${errorId}/rastro`);
   }
 
   /** Marca el error para investigación y lo asigna a un usuario que opera. */

@@ -164,6 +164,7 @@
           <th scope="col">Estado</th>
           <th scope="col">Asignado a</th>
           <th scope="col">Resuelto en</th>
+          <th scope="col">Rastro</th>
           @if (puedeOperar()) {
             <th scope="col">Acciones</th>
           }
@@ -199,6 +200,16 @@
             <td><conc-estado dominio="error" [codigo]="fila.estado" /></td>
             <td>{{ fila.asignadoA?.nombre ?? '—' }}</td>
             <td>{{ fila.corridaResolucionId === null ? '—' : 'Corrida ' + fila.corridaResolucionId }}</td>
+            <td>
+              <button
+                mat-button
+                type="button"
+                [attr.aria-label]="'Ver el rastro del error del voucher ' + (fila.voucher ?? fila.id)"
+                (click)="verRastro(fila)"
+              >
+                Ver rastro
+              </button>
+            </td>
             @if (puedeOperar()) {
               <td class="acciones">
                 @if (fila.accionesDisponibles.includes('MARCAR_INVESTIGACION')) {

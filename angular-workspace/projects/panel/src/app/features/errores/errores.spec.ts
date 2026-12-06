@@ -4,7 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
-import { ErrorDeConciliacion, Pagina, ResumenDeErrores } from '../../core/api/contrato';
+import { ErrorDeConciliacion, Pagina, RastroDeError, ResumenDeErrores } from '../../core/api/contrato';
 import { Sesion } from '../../core/sesion/sesion';
 import { Errores } from './errores';
 
@@ -41,6 +41,64 @@ const ABIERTO: ErrorDeConciliacion = {
   estado: 'ABIERTO',
   corridaResolucionId: null,
   asignadoA: null,
+};
+
+const RASTRO: RastroDeError = {
+  error: {
+    errorId: 5,
+    estado: 'ABIERTO',
+    motivo: 'SIN_REGISTRO',
+    etiqueta: 'Sin registro contable',
+    quePaso: 'No hay cuenta por cobrar con esas llaves',
+    queHacer: 'Pida a caja el registro que falta',
+    abiertoAt: '2026-11-25T15:00:00Z',
+    corridaId: 20,
+    intentosReproceso: 0,
+  },
+  origen: {
+    transaccionId: 51,
+    archivo: { archivoId: 3, nombre: 'LIQ-SINT-01.XLS', recibidoAt: '2026-11-25T14:00:00Z', origen: 'CARGA_MANUAL' },
+    entrega: { archivoId: 2, nombre: 'entrega.zip', recibidoAt: '2026-11-25T14:00:00Z', origen: 'CARGA_MANUAL' },
+    fila: 12,
+    liquidacion: '12387170',
+    recibido: [
+      { columna: 'EUNREC', campo: 'lote', valor: '0007' },
+      { columna: 'EUNUVA', campo: 'voucher', valor: '004512' },
+    ],
+  },
+  busqueda: {
+    corridaId: 20,
+    packVersion: '0.16.0',
+    reporteAx: { archivoId: 4, nombre: 'reporte-bc.xlsx', recibidoAt: '2026-11-25T14:30:00Z', origen: 'CARGA_MANUAL' },
+    niveles: [
+      { nivel: 'vale-cxc', llaves: ['lote', 'voucher', 'autorizacion'], conConfirmacion: false },
+      { nivel: 'vale-cxc-por-fecha', llaves: ['lote', 'voucher', 'valor_total', 'fecha_vale'], conConfirmacion: true },
+    ],
+  },
+  candidatas: [],
+  parecidas: [
+    {
+      partidaId: 90,
+      asiento: 'AS-SINT-00090',
+      lote: '0007',
+      voucher: '004512',
+      autorizacion: 'A1B2C37',
+      fecha: '2026-11-20',
+      valor: '126.40',
+      perfil: 'TARJETAS DINERS SINTETICO',
+      noCoinciden: ['autorizacion', 'valor'],
+      cruzadaConOtroVale: false,
+    },
+  ],
+  historia: [
+    { fecha: '2026-11-25T15:00:00Z', quien: null, accion: 'Abierto por la corrida 20', detalle: null },
+    {
+      fecha: '2026-11-26T10:00:00Z',
+      quien: 'Analista Sintética',
+      accion: 'Error marcado para investigación',
+      detalle: 'Asignado a Analista Sintética',
+    },
+  ],
 };
 
 const PAGINA: Pagina<ErrorDeConciliacion> = {
@@ -128,6 +186,25 @@ describe('Errores', () => {
     const encabezado = elemento.querySelector('.titulo h2') as HTMLElement;
     expect(encabezado.textContent).toContain('Errores: Sin registro contable');
     expect(encabezado.textContent).not.toContain('SIN_REGISTRO');
+  });
+
+  it('CP-051-01-4 «Ver rastro» abre el rastro del error: de dónde viene, con qué se buscó, qué encontró y su historia', async () => {
+    const { http, estable, elemento } = await abrir(false);
+
+    boton(elemento.querySelectorAll('tbody tr')[0], 'Ver rastro').click();
+    await estable();
+    http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
+    await estable();
+
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.textContent).toContain('Rastro del error: Sin registro contable');
+    expect(dialogo.textContent).toContain('LIQ-SINT-01.XLS');
+    expect(dialogo.textContent).toContain('EUNREC');
+    expect(dialogo.textContent).toContain('lote, voucher y autorización (concilia solo)');
+    expect(dialogo.textContent).toContain('Cuentas por cobrar parecidas');
+    expect(dialogo.textContent).toContain('autorización y valor');
+    expect(dialogo.textContent).toContain('El motor · Abierto por la corrida 20');
+    expect(dialogo.textContent).toContain('Asignado a Analista Sintética');
   });
 
   it('CP-037-03-2 descartar pide la justificación y aplica la acción a los elegidos', async () => {

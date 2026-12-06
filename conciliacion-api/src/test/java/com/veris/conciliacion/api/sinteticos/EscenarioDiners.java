@@ -224,6 +224,30 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
         return List.copyOf(conOtra);
     }
 
+    /**
+     * Las partidas del reporte y, además, una cuenta por cobrar parecida para el primer vale sin registro: con su lote y
+     * su voucher, pero con otra autorización y un dólar más. No es candidata en ningún nivel: el vale sigue sin
+     * registro, y el rastro la muestra como parecida (AP-276, D-T1).
+     */
+    List<PartidaBcSintetica> partidasConUnaParecida() {
+        List<PartidaBcSintetica> conParecida = new ArrayList<>(partidas);
+        ValeSintetico sinRegistro = vales.stream()
+                .filter(vale -> vale.caso() == CasoSintetico.SIN_REGISTRO)
+                .findFirst()
+                .orElseThrow();
+        conParecida.add(new PartidaBcSintetica(
+                sinRegistro.lote(),
+                sinRegistro.voucher(),
+                sinRegistro.autorizacion() + DIGITO_DE_MAS,
+                asiento(conParecida.size()),
+                PERFIL_DINERS,
+                sinRegistro.total().add(BigDecimal.ONE),
+                sinRegistro.fechaVale(),
+                CUENTA_DINERS,
+                sinRegistro.caso()));
+        return List.copyOf(conParecida);
+    }
+
     private static boolean esLaDe(PartidaBcSintetica partida, ValeSintetico vale) {
         return partida.lote().equals(vale.lote())
                 && partida.voucher().equals(vale.voucher())

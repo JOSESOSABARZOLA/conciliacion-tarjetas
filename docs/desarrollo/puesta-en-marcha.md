@@ -137,6 +137,19 @@ Ninguna de estas acciones cambia los datos del vale ni los de la cuenta por cobr
 
 **Todavía no se puede** elegir una candidata para un vale en `COLISION`: una colisión es un error de la bandeja, no un cruce propuesto. Desde AP-266 solo quedan en colisión los vales sin una única candidata de su importe.
 
+### Rastro de un error (HU-040, HU-051; AP-276)
+
+Cada fila de la bandeja tiene **Ver rastro** (`GET /api/v1/errores/{id}/rastro`, OPA-081), que lo ven todos los roles que consultan:
+
+- **de dónde viene el vale:** archivo, entrega (el ZIP), fila, liquidación y el registro tal como llegó (`transacciones_canonicas.raw`), columna por columna con el campo del motor;
+- **con qué lo buscó el motor:** la última corrida que lo clasificó (la del último reproceso o la que lo abrió), su carga de AX y los niveles del pack sellado;
+- **qué encontró:** las candidatas guardadas con el error y, en un `SIN_REGISTRO`, hasta 10 cuentas por cobrar **parecidas** de la misma carga, con su lote y su voucher (D-T1); de cada una, lo que no coincide y si ya está cruzada con otro vale;
+- **su historia:** la apertura, la auditoría del error (investigación, reprocesos, descarte), los cruces propuestos que una persona rechazó y el cruce que lo resolvió.
+
+El modelo de lectura es `RastroDeErrorRepository`, en el área de errores, que lee sin escribir las tablas de otras áreas, como el de los cruces propuestos.
+
+El **Excel de errores** del corte (`/cortes/{id}/exportables/errores.xlsx`) añade fecha del vale, liquidación, archivo, fila, candidatas (asiento e importe), corrida, abierto el, reprocesos y última acción.
+
 ### Archivo de cuentas por cobrar para BC (HU-043; AP-192)
 
 `ExportacionService.generar` genera el archivo de un corte; la llamada desde el panel llega con la pieza 8. `ExportacionService.descargar` lo entrega: la descarga es el canal interino hacia BC (PDA-11).

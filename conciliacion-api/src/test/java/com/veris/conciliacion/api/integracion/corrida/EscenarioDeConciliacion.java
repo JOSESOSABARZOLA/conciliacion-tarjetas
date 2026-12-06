@@ -119,6 +119,14 @@ public final class EscenarioDeConciliacion {
                         Path.of(ConfiguracionDePrueba.RUTA_PACKS), escenario.fechaCorte(), escenario.semilla()));
     }
 
+    /** El reporte con una cuenta por cobrar parecida para un vale sin registro pasa a ser el vigente (AP-276). */
+    public long cargarReporteConUnaParecida(Escenario escenario) {
+        return cargarReporte(
+                "reporte-bc-con-una-parecida.xlsx",
+                GeneradorDeSinteticos.reporteBcConUnaParecida(
+                        Path.of(ConfiguracionDePrueba.RUTA_PACKS), escenario.fechaCorte(), escenario.semilla()));
+    }
+
     /** Recibe, valida y carga un reporte de BC, que pasa a ser el vigente. */
     public long cargarReporte(String nombre, byte[] contenido) {
         long reporte = recibido(nombre, TipoInsumo.PARTIDAS_ABIERTAS_ERP, contenido);
