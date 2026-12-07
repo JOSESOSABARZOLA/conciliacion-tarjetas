@@ -1,0 +1,19 @@
+// La tabla completa es ancha: se desplaza a lo ancho sin mover la página (AP-286).
+.desplazable {
+  overflow-x: auto;
+}
+
+.control h2 {
+  margin-bottom: 0.25rem;
+}
+
+tfoot th,
+tfoot td {
+  font-weight: 600;
+  border-top: 2px solid var(--mat-sys-outline);
+}
+
+.nota {
+  font-weight: normal;
+  color: var(--mat-sys-on-surface-variant);
+}

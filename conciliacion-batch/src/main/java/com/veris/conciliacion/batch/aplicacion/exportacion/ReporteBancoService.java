@@ -155,8 +155,8 @@ public class ReporteBancoService {
                 filas);
     }
 
-    /** La descripción del catálogo, o por qué no la hay (D1 y D3 de AP-280). */
-    static String descripcionDeLaCausal(String causal, Optional<CatalogoDeCausales> catalogo) {
+    /** La descripción del catálogo, o por qué no la hay (D1 y D3 de AP-280). También la usa el libro de cuadre. */
+    public static String descripcionDeLaCausal(String causal, Optional<CatalogoDeCausales> catalogo) {
         return CausalExplicada.de(causal, catalogo)
                 .map(explicada -> switch (explicada) {
                     case EnElCatalogo enElCatalogo -> enElCatalogo.descripcion();

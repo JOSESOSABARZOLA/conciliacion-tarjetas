@@ -8,7 +8,9 @@ import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryS
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.OrigenFechaPago;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resultado;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Semaforo;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Totales;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.MovimientoBancario;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.SumasDeLiquidacion;
 import com.veris.conciliacion.core.canonical.Money;
 import java.time.LocalDate;
 import java.util.List;
@@ -16,7 +18,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-@DisplayName("Estado de cuenta: un crédito con varias liquidaciones (CA-041-03; RC-01, AP-245)")
+@DisplayName("Estado de cuenta: créditos compartidos, semáforo, fecha de pago y control total (CA-041-01, CA-041-03)")
 class EstadoDeCuentaQueryServiceTest {
 
     private static final LocalDate FECHA = LocalDate.of(2026, 11, 19);
@@ -102,9 +104,79 @@ class EstadoDeCuentaQueryServiceTest {
                 .isFalse();
     }
 
-    private static MovimientoBancario credito(long id, String cincoDigitos) {
+    @Test
+    @DisplayName("CP-041-01-8 El control total suma lo esperado de todas las liquidaciones y lo acreditado de cada una,"
+            + " sin el crédito de una rechazada; cuadra solo si la diferencia es cero, y los créditos sin liquidación"
+            + " van aparte (CA-041-01; AP-286)")
+    void totales() {
+        MovimientoBancario conUnCentavoMas = credito(12, "22222", Money.de("250.01"));
+        List<LineaDeLiquidacion> lineas = List.of(
+                linea(1, credito(10, "11111"), Money.CERO, Resultado.POR_CRUZAR),
+                linea(2, conUnCentavoMas, Money.de("0.01"), Resultado.CONFIRMADA_CON_DIFERENCIA),
+                linea(3, credito(13, "33333"), Money.CERO, Resultado.RECHAZADA),
+                sinAcreditacion(4));
+        List<MovimientoBancario> sinLiquidacion =
+                List.of(credito(20, "99999"), credito(21, "88888", Money.de("10.00")));
+
+        Totales totales = Totales.de(lineas, sinLiquidacion);
+
+        assertThat(totales.valorEsperado()).isEqualTo(Money.de("1000.00"));
+        assertThat(totales.acreditado())
+                .as("el crédito rechazado no es el pago de su liquidación: no se suma")
+                .isEqualTo(Money.de("500.01"));
+        assertThat(totales.diferencia()).isEqualTo(Money.de("-499.99"));
+        assertThat(totales.cuadra()).isFalse();
+        assertThat(totales.creditosSinLiquidacion()).isEqualTo(2);
+        assertThat(totales.montoSinLiquidacion()).isEqualTo(Money.de("260.00"));
+        assertThat(Totales.de(List.of(lineas.getFirst()), List.of()).cuadra()).isTrue();
+
+        List<LineaDeLiquidacion> queSeCompensan = List.of(
+                linea(5, credito(14, "44444", Money.de("250.01")), Money.de("0.01"), Resultado.CON_DIFERENCIA),
+                linea(6, credito(15, "55555", Money.de("249.99")), Money.de("-0.01"), Resultado.CON_DIFERENCIA));
+        assertThat(Totales.de(queSeCompensan, List.of()).cuadra())
+                .as("un total que cuadra puede esconder diferencias que se compensan")
+                .isTrue();
+        assertThat(queSeCompensan).extracting(LineaDeLiquidacion::semaforo).containsOnly(Semaforo.AMARILLO);
+    }
+
+    @Test
+    @DisplayName(
+            "CP-041-01-9 Las sumas de una liquidación: total del vale = comisión + valor a pagar (DIN-14) y depósito"
+                    + " esperado = valor a pagar − retención de IVA − retención de renta (DIN-15)")
+    void sumasDeLiquidacion() {
+        SumasDeLiquidacion sumas =
+                new SumasDeLiquidacion(3, Money.de("12.30"), Money.de("487.70"), Money.de("1.11"), Money.de("2.22"));
+
+        assertThat(sumas.totalVale()).isEqualTo(Money.de("500.00"));
+        assertThat(sumas.depositoEsperado()).isEqualTo(Money.de("484.37"));
+        assertThat(SumasDeLiquidacion.SIN_VALES.totalVale()).isEqualTo(Money.CERO);
+        assertThat(SumasDeLiquidacion.SIN_VALES.depositoEsperado()).isEqualTo(Money.CERO);
+    }
+
+    private static MovimientoBancario credito(long id, String cincoDigitos, Money monto) {
         return new MovimientoBancario(
-                id, FECHA, "CREDITO", MONTO, "PAGO SINTETICO " + cincoDigitos, null, cincoDigitos, "PENDIENTE");
+                id, FECHA, "CREDITO", monto, "PAGO SINTETICO " + cincoDigitos, null, cincoDigitos, "PENDIENTE");
+    }
+
+    private static LineaDeLiquidacion sinAcreditacion(long liquidacionId) {
+        return new LineaDeLiquidacion(
+                liquidacionId,
+                1,
+                Optional.of("LIQ-" + liquidacionId),
+                Optional.of(FECHA.minusDays(2)),
+                MONTO,
+                Optional.empty(),
+                Optional.empty(),
+                Resultado.SIN_ACREDITACION,
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                SumasDeLiquidacion.SIN_VALES);
+    }
+
+    private static MovimientoBancario credito(long id, String cincoDigitos) {
+        return credito(id, cincoDigitos, MONTO);
     }
 
     private static LineaDeLiquidacion porCruzar(long liquidacionId, MovimientoBancario credito) {
@@ -128,7 +200,9 @@ class EstadoDeCuentaQueryServiceTest {
                 resultado,
                 Optional.empty(),
                 Optional.empty(),
-                Optional.empty());
+                Optional.empty(),
+                Optional.empty(),
+                SumasDeLiquidacion.SIN_VALES);
     }
 
     private static LineaDeLiquidacion conFechas(
@@ -144,6 +218,8 @@ class EstadoDeCuentaQueryServiceTest {
                 linea.resultado(),
                 linea.cruceBancarioId(),
                 real,
-                delLiquidador);
+                delLiquidador,
+                linea.numeroLiquidacion5d(),
+                linea.sumas());
     }
 }

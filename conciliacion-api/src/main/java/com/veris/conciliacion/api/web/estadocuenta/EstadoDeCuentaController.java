@@ -2,11 +2,14 @@ package com.veris.conciliacion.api.web.estadocuenta;
 
 import com.veris.conciliacion.api.web.comun.ErrorDeLaApi;
 import com.veris.conciliacion.api.web.comun.UsuarioAutenticado;
+import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.CreditosSinLiquidacionResponse;
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.EstadoDeCuentaResponse;
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.LiquidacionResponse;
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.MovimientoResponse;
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.ResumenResponse;
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.SemaforoResponse;
+import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.SumasResponse;
+import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.TotalesResponse;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.FechaDePago;
@@ -14,10 +17,12 @@ import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryS
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resultado;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resumen;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Semaforo;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Totales;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Vista;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaService;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaService.Tratado;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.MovimientoBancario;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.SumasDeLiquidacion;
 import com.veris.conciliacion.core.canonical.Money;
 import jakarta.validation.Valid;
 import java.util.Optional;
@@ -106,6 +111,7 @@ public class EstadoDeCuentaController {
     }
 
     private static ResumenResponse resumen(Resumen resumen) {
+        Totales totales = resumen.totales();
         return new ResumenResponse(
                 resumen.de(Resultado.PROPUESTA),
                 resumen.de(Resultado.CONFIRMADA),
@@ -120,7 +126,25 @@ public class EstadoDeCuentaController {
                         resumen.de(Semaforo.VERDE),
                         resumen.de(Semaforo.AMARILLO),
                         resumen.de(Semaforo.ROJO),
-                        resumen.de(Semaforo.GRIS)));
+                        resumen.de(Semaforo.GRIS)),
+                new TotalesResponse(
+                        totales.valorEsperado().toString(),
+                        totales.acreditado().toString(),
+                        totales.diferencia().toString(),
+                        totales.cuadra()),
+                new CreditosSinLiquidacionResponse(
+                        totales.creditosSinLiquidacion(),
+                        totales.montoSinLiquidacion().toString()));
+    }
+
+    private static SumasResponse sumas(SumasDeLiquidacion sumas) {
+        return new SumasResponse(
+                sumas.vales(),
+                sumas.totalVale().toString(),
+                sumas.comision().toString(),
+                sumas.valorPago().toString(),
+                sumas.retencionIva().toString(),
+                sumas.retencionRenta().toString());
     }
 
     private static LiquidacionResponse liquidacion(LineaDeLiquidacion linea) {
@@ -137,7 +161,9 @@ public class EstadoDeCuentaController {
                 linea.cruceBancarioId().orElse(null),
                 linea.fechaPagoReal().orElse(null),
                 fechaDePago.map(FechaDePago::fecha).orElse(null),
-                fechaDePago.map(fecha -> fecha.origen().name()).orElse(null));
+                fechaDePago.map(fecha -> fecha.origen().name()).orElse(null),
+                linea.numeroLiquidacion5d().orElse(null),
+                sumas(linea.sumas()));
     }
 
     private static MovimientoResponse movimiento(MovimientoBancario movimiento) {

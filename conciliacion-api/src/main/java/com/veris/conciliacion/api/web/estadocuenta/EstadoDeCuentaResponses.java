@@ -3,7 +3,7 @@ package com.veris.conciliacion.api.web.estadocuenta;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Las respuestas de la conciliación contra el estado de cuenta (contrato 0.17.0-borrador; AP-226, AP-277). */
+/** Las respuestas de la conciliación contra el estado de cuenta (contrato 0.19.0-borrador; AP-226, AP-277, AP-286). */
 public final class EstadoDeCuentaResponses {
 
     private EstadoDeCuentaResponses() {}
@@ -19,7 +19,24 @@ public final class EstadoDeCuentaResponses {
             int sinAcreditacion,
             int pendientesLegitimos,
             int confirmadasConDiferencia,
-            SemaforoResponse semaforo) {}
+            SemaforoResponse semaforo,
+            TotalesResponse totales,
+            CreditosSinLiquidacionResponse creditosSinLiquidacion) {}
+
+    /** El control total del corte (AP-286). */
+    public record TotalesResponse(String valorEsperado, String acreditado, String diferencia, boolean cuadra) {}
+
+    /** Los créditos del periodo que no corresponden a ninguna liquidación del corte, y su suma (AP-286). */
+    public record CreditosSinLiquidacionResponse(int conteo, String monto) {}
+
+    /** {@code SumasDeLiquidacion}: las de sus vales sin rechazados ni anulados (AP-286). */
+    public record SumasResponse(
+            int vales,
+            String totalVale,
+            String comision,
+            String valorPago,
+            String retencionIva,
+            String retencionRenta) {}
 
     /** Cuántas liquidaciones hay de cada color del semáforo (AP-277). */
     public record SemaforoResponse(int verde, int amarillo, int rojo, int gris) {}
@@ -41,7 +58,9 @@ public final class EstadoDeCuentaResponses {
             Long cruceBancarioId,
             LocalDate fechaPagoReal,
             LocalDate fechaPago,
-            String origenFechaPago) {}
+            String origenFechaPago,
+            String numeroLiquidacion5d,
+            SumasResponse sumas) {}
 
     /** 200 de {@code GET /cortes/{id}/estado-cuenta}. */
     public record EstadoDeCuentaResponse(

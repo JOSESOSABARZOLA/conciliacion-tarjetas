@@ -7,6 +7,7 @@ import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.Movim
 import com.veris.conciliacion.batch.aplicacion.voucher.LiquidacionQueryService;
 import com.veris.conciliacion.batch.aplicacion.voucher.LiquidacionQueryService.LiquidacionParaBanco;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.SumasDeLiquidacion;
 import com.veris.conciliacion.batch.persistencia.estadocuenta.CruceBancarioRepository;
 import com.veris.conciliacion.batch.persistencia.estadocuenta.CruceBancarioRepository.CruceFila;
 import com.veris.conciliacion.core.canonical.Money;
@@ -87,6 +88,8 @@ public class EstadoDeCuentaQueryService {
      *
      * @param fechaPagoReal la de la acreditación confirmada (DIN-13)
      * @param fechaPagoDelLiquidador la que declara su archivo (AP-285)
+     * @param numeroLiquidacion5d los 5 últimos dígitos del número, con los que busca su crédito (DIN-11)
+     * @param sumas las de sus vales sin rechazados ni anulados, como la tabla dinámica de la analista (AP-286)
      */
     public record LineaDeLiquidacion(
             long liquidacionId,
@@ -99,7 +102,9 @@ public class EstadoDeCuentaQueryService {
             Resultado resultado,
             Optional<Long> cruceBancarioId,
             Optional<LocalDate> fechaPagoReal,
-            Optional<LocalDate> fechaPagoDelLiquidador) {
+            Optional<LocalDate> fechaPagoDelLiquidador,
+            Optional<String> numeroLiquidacion5d,
+            SumasDeLiquidacion sumas) {
 
         /**
          * La fecha de pago que se muestra (AP-285): primero, la de la acreditación confirmada; si no la hay, la del
@@ -127,8 +132,45 @@ public class EstadoDeCuentaQueryService {
         }
     }
 
-    /** Cuántas liquidaciones hay en cada resultado y de cada color. */
-    public record Resumen(Map<Resultado, Integer> porResultado, Map<Semaforo, Integer> porSemaforo) {
+    /**
+     * El control de la analista para todo el corte (AP-286): la suma de lo que se esperaba frente a la suma de lo
+     * acreditado, y aparte los créditos que no corresponden a ninguna liquidación. Un total que cuadra puede esconder
+     * diferencias que se compensan entre liquidaciones: esas las muestra el semáforo de cada una.
+     *
+     * @param acreditado la suma de la acreditación de cada liquidación, salvo la de una RECHAZADA: una persona dijo que
+     *     ese crédito no es su pago
+     */
+    public record Totales(
+            Money valorEsperado, Money acreditado, int creditosSinLiquidacion, Money montoSinLiquidacion) {
+
+        public Money diferencia() {
+            return acreditado.menos(valorEsperado);
+        }
+
+        public boolean cuadra() {
+            return diferencia().esCero();
+        }
+
+        static Totales de(List<LineaDeLiquidacion> lineas, List<MovimientoBancario> sinLiquidacion) {
+            Money esperado = Money.CERO;
+            Money acreditado = Money.CERO;
+            for (LineaDeLiquidacion linea : lineas) {
+                esperado = esperado.mas(linea.valorEsperado());
+                if (linea.resultado() != Resultado.RECHAZADA) {
+                    acreditado = acreditado.mas(
+                            linea.acreditacion().map(MovimientoBancario::valor).orElse(Money.CERO));
+                }
+            }
+            Money sinLiquidar = Money.CERO;
+            for (MovimientoBancario credito : sinLiquidacion) {
+                sinLiquidar = sinLiquidar.mas(credito.valor());
+            }
+            return new Totales(esperado, acreditado, sinLiquidacion.size(), sinLiquidar);
+        }
+    }
+
+    /** Cuántas liquidaciones hay en cada resultado y de cada color, y los totales del corte. */
+    public record Resumen(Map<Resultado, Integer> porResultado, Map<Semaforo, Integer> porSemaforo, Totales totales) {
 
         public int de(Resultado resultado) {
             return porResultado.getOrDefault(resultado, 0);
@@ -139,9 +181,17 @@ public class EstadoDeCuentaQueryService {
         }
     }
 
-    /** La vista del corte: el resumen, las liquidaciones y los créditos que no corresponden a ninguna de ellas. */
+    /**
+     * La vista del corte: el resumen, las liquidaciones y los créditos que no corresponden a ninguna de ellas.
+     *
+     * @param creditosDelPeriodo todos los créditos en las fechas del corte y los días de pago siguientes, para el libro de
+     *     cuadre (AP-286)
+     */
     public record Vista(
-            Resumen resumen, List<LineaDeLiquidacion> liquidaciones, List<MovimientoBancario> sinLiquidacion) {}
+            Resumen resumen,
+            List<LineaDeLiquidacion> liquidaciones,
+            List<MovimientoBancario> sinLiquidacion,
+            List<MovimientoBancario> creditosDelPeriodo) {}
 
     private final CorteQueryService cortes;
     private final LiquidacionQueryService liquidaciones;
@@ -171,7 +221,7 @@ public class EstadoDeCuentaQueryService {
     private Vista vista(CorteDeBanco corte) {
         List<LiquidacionParaBanco> delCorte = liquidaciones.paraBanco(corte.id());
         List<Long> ids = delCorte.stream().map(LiquidacionParaBanco::id).toList();
-        Map<Long, Money> esperado = vouchers.valorDepositadoPorLiquidacion(ids);
+        Map<Long, SumasDeLiquidacion> sumas = vouchers.sumasPorLiquidacion(ids);
         Map<Long, List<CruceFila>> crucesPorLiquidacion =
                 cruces.deLiquidaciones(ids).stream().collect(Collectors.groupingBy(CruceFila::liquidacionId));
         List<MovimientoBancario> creditos =
@@ -194,7 +244,7 @@ public class EstadoDeCuentaQueryService {
         for (LiquidacionParaBanco liquidacion : delCorte) {
             cadaUna.add(linea(
                     liquidacion,
-                    esperado.getOrDefault(liquidacion.id(), Money.CERO),
+                    sumas.getOrDefault(liquidacion.id(), SumasDeLiquidacion.SIN_VALES),
                     crucesPorLiquidacion.getOrDefault(liquidacion.id(), List.of()),
                     porCincoDigitos,
                     tomados,
@@ -216,16 +266,21 @@ public class EstadoDeCuentaQueryService {
             porResultado.merge(linea.resultado(), 1, Integer::sum);
             porSemaforo.merge(linea.semaforo(), 1, Integer::sum);
         });
-        return new Vista(new Resumen(porResultado, porSemaforo), lineas, sinLiquidacion);
+        return new Vista(
+                new Resumen(porResultado, porSemaforo, Totales.de(lineas, sinLiquidacion)),
+                lineas,
+                sinLiquidacion,
+                creditos);
     }
 
     private static LineaDeLiquidacion linea(
             LiquidacionParaBanco liquidacion,
-            Money esperado,
+            SumasDeLiquidacion sumas,
             List<CruceFila> susCruces,
             Map<String, List<MovimientoBancario>> porCincoDigitos,
             Map<Long, Long> tomados,
             Map<Long, MovimientoBancario> movimientos) {
+        Money esperado = sumas.depositoEsperado();
         Optional<CruceFila> vivo = susCruces.stream()
                 .filter(cruce -> PROPUESTO.equals(cruce.estado()) || CONFIRMADO.equals(cruce.estado()))
                 .reduce((primero, segundo) -> segundo);
@@ -243,7 +298,9 @@ public class EstadoDeCuentaQueryService {
                     resultadoDelVivo(vivo.get()),
                     Optional.of(vivo.get().id()),
                     Optional.ofNullable(liquidacion.fechaPagoReal()),
-                    Optional.ofNullable(liquidacion.fechaPagoDelLiquidador()));
+                    Optional.ofNullable(liquidacion.fechaPagoDelLiquidador()),
+                    Optional.ofNullable(liquidacion.numeroLiquidacion5d()),
+                    sumas);
         }
         List<MovimientoBancario> candidatos = Optional.ofNullable(liquidacion.numeroLiquidacion5d())
                 .map(cinco -> porCincoDigitos.getOrDefault(cinco, List.of()))
@@ -255,10 +312,11 @@ public class EstadoDeCuentaQueryService {
             return sinCruce(
                     liquidacion,
                     esperado,
+                    sumas,
                     pendienteLegitima(liquidacion) ? Resultado.PENDIENTE_LEGITIMO : Resultado.SIN_ACREDITACION);
         }
         if (candidatos.size() > 1) {
-            return sinCruce(liquidacion, esperado, Resultado.COLISION);
+            return sinCruce(liquidacion, esperado, sumas, Resultado.COLISION);
         }
         MovimientoBancario credito = candidatos.getFirst();
         Money diferencia = credito.valor().menos(esperado);
@@ -279,7 +337,9 @@ public class EstadoDeCuentaQueryService {
                 resultado,
                 rechazado.map(CruceFila::id),
                 Optional.ofNullable(liquidacion.fechaPagoReal()),
-                Optional.ofNullable(liquidacion.fechaPagoDelLiquidador()));
+                Optional.ofNullable(liquidacion.fechaPagoDelLiquidador()),
+                Optional.ofNullable(liquidacion.numeroLiquidacion5d()),
+                sumas);
     }
 
     /**
@@ -330,10 +390,13 @@ public class EstadoDeCuentaQueryService {
                 Resultado.COLISION,
                 Optional.empty(),
                 linea.fechaPagoReal(),
-                linea.fechaPagoDelLiquidador());
+                linea.fechaPagoDelLiquidador(),
+                linea.numeroLiquidacion5d(),
+                linea.sumas());
     }
 
-    private static LineaDeLiquidacion sinCruce(LiquidacionParaBanco liquidacion, Money esperado, Resultado resultado) {
+    private static LineaDeLiquidacion sinCruce(
+            LiquidacionParaBanco liquidacion, Money esperado, SumasDeLiquidacion sumas, Resultado resultado) {
         return new LineaDeLiquidacion(
                 liquidacion.id(),
                 liquidacion.bancoId(),
@@ -345,7 +408,9 @@ public class EstadoDeCuentaQueryService {
                 resultado,
                 Optional.empty(),
                 Optional.ofNullable(liquidacion.fechaPagoReal()),
-                Optional.ofNullable(liquidacion.fechaPagoDelLiquidador()));
+                Optional.ofNullable(liquidacion.fechaPagoDelLiquidador()),
+                Optional.ofNullable(liquidacion.numeroLiquidacion5d()),
+                sumas);
     }
 
     /** DIN-18 provisional (AP-226, hasta Q-113): el corte de la liquidación cae el último día de su mes. */

@@ -346,7 +346,18 @@ export interface SobrantesDerivados {
  */
 export type SemaforoContraEstadoDeCuenta = 'VERDE' | 'AMARILLO' | 'ROJO' | 'GRIS';
 
-/** `ResumenEstadoDeCuenta` (contrato 0.17.0-borrador; AP-226, AP-277). */
+/**
+ * El control del corte contra el estado de cuenta (contrato 0.19.0-borrador; AP-286): lo que debe llegar, lo acreditado a
+ * sus liquidaciones sin el crédito que una persona rechazó, la diferencia (acreditado − esperado) y si cuadra.
+ */
+export interface TotalesContraEstadoDeCuenta {
+  valorEsperado: Dinero;
+  acreditado: Dinero;
+  diferencia: Dinero;
+  cuadra: boolean;
+}
+
+/** `ResumenEstadoDeCuenta` (contrato 0.19.0-borrador; AP-226, AP-277, AP-286). */
 export interface ResumenEstadoDeCuenta {
   propuestas: number;
   confirmadas: number;
@@ -358,6 +369,20 @@ export interface ResumenEstadoDeCuenta {
   pendientesLegitimos: number;
   confirmadasConDiferencia: number;
   semaforo: { verde: number; amarillo: number; rojo: number; gris: number };
+  totales: TotalesContraEstadoDeCuenta;
+  /** Los créditos del periodo que no son de ninguna liquidación del corte: van aparte del control. */
+  creditosSinLiquidacion: { conteo: number; monto: Dinero };
+}
+
+/** Las sumas de los vales de una liquidación, sin los rechazados ni los anulados (contrato 0.19.0-borrador; AP-286). */
+export interface SumasDeLiquidacion {
+  vales: number;
+  /** Comisión + valor a pagar del liquidador. */
+  totalVale: Dinero;
+  comision: Dinero;
+  valorPago: Dinero;
+  retencionIva: Dinero;
+  retencionRenta: Dinero;
 }
 
 /** `MovimientoDeEstadoDeCuenta`: un crédito del estado de cuenta del banco receptor. */
@@ -388,6 +413,8 @@ export type OrigenFechaPago = 'ESTADO_DE_CUENTA' | 'LIQUIDADOR';
 export interface LiquidacionContraEstadoDeCuenta {
   liquidacionId: number;
   numeroLiquidacion: string | null;
+  /** Los 5 últimos dígitos, los que el banco pone en el concepto del crédito. */
+  numeroLiquidacion5d: string | null;
   fechaCorte: string | null;
   valorEsperado: Dinero;
   acreditacion: MovimientoDeEstadoDeCuenta | null;
@@ -399,6 +426,8 @@ export interface LiquidacionContraEstadoDeCuenta {
   /** La de la acreditación confirmada y, si no la hay, la del archivo del liquidador (AP-285). Solo informativa. */
   fechaPago: string | null;
   origenFechaPago: OrigenFechaPago | null;
+  /** Lo que el banco debe depositar es `valorEsperado`: valor a pagar − retención de IVA − retención de renta. */
+  sumas: SumasDeLiquidacion;
 }
 
 /** 200 de GET /cortes/{id}/estado-cuenta. */

@@ -276,19 +276,40 @@ public class VoucherQueryService {
     }
 
     /**
-     * Lo que el liquidador deposita por cada liquidación (DIN-15): el valor a pagar de sus vales sin rechazados, menos
-     * sus retenciones de IVA y de renta.
+     * Las sumas de los vales de una liquidación sin rechazados ni anulados, como la tabla dinámica de la analista
+     * (AP-286). Los importes son los que trae el archivo del liquidador.
      */
+    public record SumasDeLiquidacion(
+            int vales, Money comision, Money valorPago, Money retencionIva, Money retencionRenta) {
+
+        /** Una liquidación sin vales que sumar: todos sus vales están rechazados o anulados. */
+        public static final SumasDeLiquidacion SIN_VALES =
+                new SumasDeLiquidacion(0, Money.CERO, Money.CERO, Money.CERO, Money.CERO);
+
+        /** La comisión más el valor a pagar: el total de los vales (DIN-14). */
+        public Money totalVale() {
+            return comision.mas(valorPago);
+        }
+
+        /** Lo que el liquidador deposita por la liquidación (DIN-15). */
+        public Money depositoEsperado() {
+            return ValorDepositado.de(new ValorDepositado.Sumas(valorPago, retencionIva, retencionRenta));
+        }
+    }
+
+    /** Por cada liquidación, las sumas de sus vales; una sin vales que sumar no aparece. */
     @Transactional(readOnly = true)
-    public Map<Long, Money> valorDepositadoPorLiquidacion(List<Long> liquidaciones) {
-        Map<Long, Money> valores = new LinkedHashMap<>();
-        vouchers.sumasParaElBancoPorLiquidacion(liquidaciones)
-                .forEach((liquidacion, sumas) -> valores.put(
+    public Map<Long, SumasDeLiquidacion> sumasPorLiquidacion(List<Long> liquidaciones) {
+        Map<Long, SumasDeLiquidacion> sumas = new LinkedHashMap<>();
+        vouchers.sumasPorLiquidacion(liquidaciones)
+                .forEach((liquidacion, deLaBase) -> sumas.put(
                         liquidacion,
-                        ValorDepositado.de(new ValorDepositado.Sumas(
-                                Money.exacto(sumas.valorAPagar()),
-                                Money.exacto(sumas.retencionIva()),
-                                Money.exacto(sumas.retencionRenta())))));
-        return valores;
+                        new SumasDeLiquidacion(
+                                deLaBase.vales(),
+                                Money.exacto(deLaBase.comision()),
+                                Money.exacto(deLaBase.valorPago()),
+                                Money.exacto(deLaBase.retencionIva()),
+                                Money.exacto(deLaBase.retencionRenta()))));
+        return sumas;
     }
 }

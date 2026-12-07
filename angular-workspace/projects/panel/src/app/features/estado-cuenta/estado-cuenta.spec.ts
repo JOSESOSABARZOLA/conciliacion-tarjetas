@@ -10,6 +10,7 @@ import { EstadoCuenta } from './estado-cuenta';
 const PROPUESTA: LiquidacionContraEstadoDeCuenta = {
   liquidacionId: 31,
   numeroLiquidacion: '12387170',
+  numeroLiquidacion5d: '87170',
   fechaCorte: '2026-11-24',
   valorEsperado: '2065.12',
   acreditacion: {
@@ -27,6 +28,14 @@ const PROPUESTA: LiquidacionContraEstadoDeCuenta = {
   fechaPagoReal: null,
   fechaPago: '2026-11-26',
   origenFechaPago: 'LIQUIDADOR',
+  sumas: {
+    vales: 4,
+    totalVale: '2150.00',
+    comision: '82.50',
+    valorPago: '2067.50',
+    retencionIva: '1.24',
+    retencionRenta: '1.14',
+  },
 };
 
 /** Un crédito con un centavo más: con tolerancia cero, lo decide una persona (AP-277). */
@@ -59,6 +68,8 @@ const VISTA: EstadoDeCuenta = {
     pendientesLegitimos: 0,
     confirmadasConDiferencia: 0,
     semaforo: { verde: 1, amarillo: 2, rojo: 0, gris: 0 },
+    totales: { valorEsperado: '6195.36', acreditado: '4130.25', diferencia: '-2065.11', cuadra: false },
+    creditosSinLiquidacion: { conteo: 1, monto: '150.00' },
   },
   liquidaciones: [
     PROPUESTA,
@@ -246,6 +257,114 @@ describe('EstadoCuenta', () => {
     http.expectOne('/api/v1/cortes/7/estado-cuenta').flush(VISTA);
     await estable();
     expect(document.body.textContent).toContain('Liquidación 55567890 conciliada con una diferencia aceptada.');
+  });
+
+  it('CP-041-01-16 muestra el control del corte con las cifras del backend: valor a pagar, acreditado, diferencia y si cuadra', async () => {
+    const { elemento } = await abrir(false);
+
+    const control = elemento.querySelector('.control') as HTMLElement;
+    expect(control.textContent).toContain('No cuadra');
+    expect(control.querySelector('.veredicto')?.classList).toContain('no-cuadra');
+    expect(control.textContent).toContain('USD 6.195,36');
+    expect(control.textContent).toContain('USD 4.130,25');
+    expect(control.textContent).toContain('USD -2.065,11');
+    expect(control.textContent).toContain('1 crédito por USD 150,00');
+    expect(control.querySelector('[role="note"]')).toBeNull();
+  });
+
+  it('CP-041-01-16 un total que cuadra con liquidaciones por decidir avisa que una diferencia puede compensar otra', async () => {
+    const cuadra: EstadoDeCuenta = {
+      ...VISTA,
+      resumen: {
+        ...VISTA.resumen,
+        totales: { valorEsperado: '4130.25', acreditado: '4130.25', diferencia: '0.00', cuadra: true },
+        creditosSinLiquidacion: { conteo: 0, monto: '0.00' },
+      },
+    };
+    const { elemento } = await abrir(false, cuadra);
+
+    const control = elemento.querySelector('.control') as HTMLElement;
+    expect(control.querySelector('.veredicto')?.classList).toContain('cuadra');
+    expect(control.textContent).toContain('Cuadra: lo acreditado es igual');
+    expect(control.querySelector('[role="note"]')?.textContent).toContain('una diferencia puede compensar otra');
+    expect(control.textContent).toContain('Ninguno');
+  });
+
+  it('CP-041-01-16 sin liquidaciones no hay control que mostrar', async () => {
+    const { elemento } = await abrir(false, { ...VISTA, liquidaciones: [] });
+
+    expect(elemento.querySelector('.control')).toBeNull();
+  });
+
+  it('CP-041-01-17 la tabla completa añade las sumas de los vales de cada liquidación y el pie lleva los totales del backend', async () => {
+    const { estable, elemento } = await abrir(true);
+    const tabla = () => elemento.querySelectorAll('table')[0];
+    const encabezados = () => Array.from(tabla().querySelectorAll('thead th')).map((th) => th.textContent?.trim());
+
+    expect(encabezados()).not.toContain('Total del vale');
+    const pie = () => tabla().querySelector('tfoot tr') as HTMLElement;
+    expect(pie().textContent).toContain('Total del corte');
+    expect(pie().textContent).toContain('USD 6.195,36');
+    expect(pie().textContent).toContain('USD 4.130,25');
+    expect(pie().textContent).toContain('No cuadra');
+    const columnasDelPie = () =>
+      Array.from(pie().children).reduce((total, celda) => total + Number(celda.getAttribute('colspan') ?? 1), 0);
+    expect(columnasDelPie()).toBe(encabezados().length);
+
+    const completa = boton(elemento, 'Ver la tabla completa');
+    completa.click();
+    await estable();
+    expect(completa.getAttribute('aria-pressed')).toBe('true');
+    expect(encabezados()).toEqual([
+      'Semáforo',
+      'Liquidación',
+      '5 dígitos',
+      'Fecha de corte',
+      'Vales',
+      'Total del vale',
+      'Comisión',
+      'Valor a pagar del liquidador',
+      'Retención de IVA',
+      'Retención de renta',
+      'Valor a pagar',
+      'Acreditación',
+      'Monto acreditado',
+      'Diferencia',
+      'Resultado',
+      'Fecha de pago',
+      'Acciones',
+    ]);
+    const celdas = Array.from(tabla().querySelectorAll('tbody tr')[0].querySelectorAll('td')).map((td) =>
+      td.textContent?.trim(),
+    );
+    expect(celdas.slice(2, 11)).toEqual([
+      '87170',
+      '24-nov-2026',
+      '4',
+      'USD 2.150,00',
+      'USD 82,50',
+      'USD 2.067,50',
+      'USD 1,24',
+      'USD 1,14',
+      'USD 2.065,12',
+    ]);
+    expect(columnasDelPie()).toBe(encabezados().length);
+    expect(pie().textContent).toContain('en el libro de cuadre');
+
+    boton(elemento.querySelector('[role="group"]') as HTMLElement, 'Decidir').click();
+    await estable();
+    expect(pie().textContent).toContain('sin el filtro');
+    expect(pie().textContent).toContain('USD 6.195,36');
+  });
+
+  it('CP-041-01-18 cualquier rol que ve el estado de cuenta descarga el libro de cuadre del corte', async () => {
+    const { elemento } = await abrir(false);
+
+    const enlace = Array.from(elemento.querySelectorAll('a')).find((a) =>
+      a.textContent?.includes('Descargar el libro de cuadre (Excel)'),
+    ) as HTMLAnchorElement;
+    expect(enlace.getAttribute('href')).toBe('/api/v1/cortes/7/libro-de-cuadre.xlsx');
+    expect(enlace.hasAttribute('download')).toBe(true);
   });
 
   it('CP-058-01-6 un rol que solo consulta no ve cruzar ni confirmar', async () => {

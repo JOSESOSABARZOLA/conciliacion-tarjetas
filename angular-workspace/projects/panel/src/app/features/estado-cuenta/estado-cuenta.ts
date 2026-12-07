@@ -3,6 +3,7 @@ import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
+import { Icono } from '../../shared/icono/icono';
 import { Avisos } from '../../core/avisos/avisos';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -33,7 +34,9 @@ interface ColorDelSemaforo {
  * SCR-011: las liquidaciones del corte frente al estado de cuenta del banco receptor (HU-041; RIP-03; AP-226).
  * Cruzar propone; una persona confirma o rechaza cada cruce (D-3). Tolerancia cero (AP-277): el semáforo del backend dice
  * qué necesita cada liquidación, y una diferencia, aunque sea de un centavo, solo se acepta con su justificación.
- * Regla provisional hasta Q-113.
+ * Regla provisional hasta Q-113. Arriba, el control del corte que hace la analista: lo acreditado contra el valor a pagar de
+ * las liquidaciones, con «cuadra / no cuadra»; la tabla completa suma lo de su tabla dinámica, y el libro de cuadre lo
+ * lleva a Excel (AP-286). Todas las cifras son del backend: la pantalla no suma nada.
  */
 @Component({
   selector: 'conc-estado-cuenta',
@@ -43,11 +46,13 @@ interface ColorDelSemaforo {
     EstadoVacio,
     EtiquetaDeEstado,
     FechaPipe,
+    Icono,
     ImportePipe,
     RouterLink,
     MatButtonModule,
   ],
   templateUrl: './estado-cuenta.html',
+  styleUrl: './estado-cuenta.scss',
 })
 export class EstadoCuenta implements OnInit {
   private readonly api = inject(EstadoDeCuentaApi);
@@ -63,6 +68,9 @@ export class EstadoCuenta implements OnInit {
   protected readonly error = signal<Diagnostico | null>(null);
   protected readonly puedeOperar = signal(false);
   protected readonly trabajando = signal(false);
+  /** Con las sumas de los vales de cada liquidación, como la tabla dinámica de la analista (AP-286). */
+  protected readonly completa = signal(false);
+  protected readonly rutaDelLibro = computed(() => this.api.rutaDelLibroDeCuadre(this.corte()));
 
   protected readonly colores: ColorDelSemaforo[] = [
     { codigo: 'AMARILLO', clave: 'amarillo' },
@@ -70,13 +78,13 @@ export class EstadoCuenta implements OnInit {
     { codigo: 'VERDE', clave: 'verde' },
     { codigo: 'GRIS', clave: 'gris' },
   ];
-  /** El color que se está mirando; sin filtro, todas. */
   /** De dónde sale la fecha de pago que se muestra (AP-285). */
   protected readonly origenes: Record<OrigenFechaPago, string> = {
     ESTADO_DE_CUENTA: 'estado de cuenta',
     LIQUIDADOR: 'archivo del liquidador',
   };
 
+  /** El color que se está mirando; sin filtro, todas. */
   protected readonly filtro = signal<SemaforoContraEstadoDeCuenta | null>(null);
   protected readonly lineas = computed(() => {
     const filtro = this.filtro();

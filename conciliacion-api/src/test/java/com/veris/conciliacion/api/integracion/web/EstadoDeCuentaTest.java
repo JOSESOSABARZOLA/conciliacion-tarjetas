@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
@@ -20,11 +22,20 @@ import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioService;
+import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -38,6 +49,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.RequestBuilder;
 
 @Tag("integracion")
@@ -311,6 +323,151 @@ class EstadoDeCuentaTest {
     }
 
     @Test
+    @DisplayName(
+            "CP-041-01-14 Cada liquidación trae sus 5 dígitos y las sumas de sus vales sin rechazados, y el resumen,"
+                    + " el control total: lo esperado, lo acreditado, la diferencia, si cuadra y los créditos sin liquidación"
+                    + " (CA-041-01; AP-286)")
+    void totalesYSumas() throws Exception {
+        Escenario escenario = conciliadoConEstadoDeCuenta();
+        mvc.perform(cruzar(escenario.corteId(), "ANALISTA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totales.cuadra").isBoolean())
+                .andExpect(jsonPath("$.creditosSinLiquidacion.conteo").isNumber());
+
+        String vista = vista(escenario.corteId());
+        BigDecimal esperado = BigDecimal.ZERO;
+        BigDecimal acreditado = BigDecimal.ZERO;
+        for (Map<String, Object> linea : JsonPath.<List<Map<String, Object>>>read(vista, "$.liquidaciones[*]")) {
+            String numero = (String) linea.get("numeroLiquidacion");
+            Map<?, ?> sumas = (Map<?, ?>) linea.get("sumas");
+            assertThat(linea.get("numeroLiquidacion5d")).isEqualTo(numero.substring(numero.length() - 5));
+            assertThat(sumas.get("vales")).isEqualTo(valesSinRechazo(escenario.corteId(), numero));
+            assertThat(importe(sumas.get("valorPago"))).isEqualByComparingTo(valorAPagar(escenario.corteId(), numero));
+            assertThat(importe(sumas.get("totalVale")))
+                    .as("total del vale = comisión + valor a pagar (DIN-14)")
+                    .isEqualByComparingTo(importe(sumas.get("comision")).add(importe(sumas.get("valorPago"))));
+            assertThat(importe(linea.get("valorEsperado")))
+                    .as("depósito esperado = valor a pagar − retenciones (DIN-15)")
+                    .isEqualByComparingTo(importe(sumas.get("valorPago"))
+                            .subtract(importe(sumas.get("retencionIva")))
+                            .subtract(importe(sumas.get("retencionRenta"))));
+            esperado = esperado.add(importe(linea.get("valorEsperado")));
+            if (linea.get("acreditacion") instanceof Map<?, ?> credito && !"RECHAZADA".equals(linea.get("resultado"))) {
+                acreditado = acreditado.add(importe(credito.get("monto")));
+            }
+        }
+        Map<String, Object> totales = JsonPath.read(vista, "$.resumen.totales");
+        assertThat(importe(totales.get("valorEsperado"))).isEqualByComparingTo(esperado);
+        assertThat(importe(totales.get("acreditado"))).isEqualByComparingTo(acreditado);
+        assertThat(importe(totales.get("diferencia"))).isEqualByComparingTo(acreditado.subtract(esperado));
+        assertThat(totales.get("cuadra"))
+                .as("el escenario tiene liquidaciones sin acreditación: no cuadra")
+                .isEqualTo(false);
+        List<String> sinLiquidacion = JsonPath.read(vista, "$.creditosSinLiquidacion[*].monto");
+        assertThat(JsonPath.<Integer>read(vista, "$.resumen.creditosSinLiquidacion.conteo"))
+                .isEqualTo(sinLiquidacion.size());
+        assertThat(importe(JsonPath.read(vista, "$.resumen.creditosSinLiquidacion.monto")))
+                .isEqualByComparingTo(
+                        sinLiquidacion.stream().map(BigDecimal::new).reduce(BigDecimal.ZERO, BigDecimal::add));
+    }
+
+    @Test
+    @DisplayName("CP-041-01-15 El libro de cuadre se descarga con sus seis hojas: la base normalizada con las columnas"
+            + " originales sin datos personales y los cálculos, los rechazados con su causal, la tabla dinámica con las"
+            + " cifras del panel, el estado de cuenta y cómo se calcula; los importes son números exactos y la descarga"
+            + " queda en la auditoría (AP-286)")
+    void libroDeCuadre() throws Exception {
+        Escenario escenario = conciliadoConEstadoDeCuenta();
+        long corte = escenario.corteId();
+        mvc.perform(cruzar(corte, "ANALISTA")).andExpect(status().isOk());
+        String vista = vista(corte);
+
+        // La descarga es asíncrona: se espera a que termine antes de leer el libro
+        MvcResult iniciada = mvc.perform(get(libro(corte)).with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        byte[] contenido = mvc.perform(asyncDispatch(iniciada))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray();
+
+        try (Workbook excel = new XSSFWorkbook(new ByteArrayInputStream(contenido))) {
+            List<String> nombres = new ArrayList<>();
+            excel.forEach(hoja -> nombres.add(hoja.getSheetName()));
+            assertThat(nombres)
+                    .containsExactly(
+                            "Resumen",
+                            "Base normalizada",
+                            "Rechazados",
+                            "Tabla dinámica",
+                            "Estado de cuenta",
+                            "Cómo se calcula");
+
+            Sheet base = excel.getSheet("Base normalizada");
+            List<String> encabezados = textos(base.getRow(0));
+            assertThat(encabezados)
+                    .contains(
+                            "EUN5NU",
+                            "EUEJNR",
+                            "EUT7VL",
+                            "EUT8VL",
+                            "EUT9VL",
+                            "Total del vale (EUT8VL + EUT9VL)",
+                            "¿Cumple las fórmulas del pack?",
+                            "Liquidación, 5 dígitos (EUEJNR)",
+                            "Depósito esperado (EUT9VL − EUUAVL − EURETE)")
+                    .as("la columna del posible nombre del titular nunca se guarda (AP-188)")
+                    .doesNotContain("EUFKXT");
+            assertThat(base.getLastRowNum()).isEqualTo(vales(corte, false));
+            int comision = encabezados.indexOf("EUT8VL");
+            int totalVale = encabezados.indexOf("Total del vale (EUT8VL + EUT9VL)");
+            BigDecimal sumaDeLaBase = BigDecimal.ZERO;
+            for (int fila = 1; fila <= base.getLastRowNum(); fila++) {
+                assertThat(base.getRow(fila).getCell(comision).getCellType()).isEqualTo(CellType.NUMERIC);
+                sumaDeLaBase = sumaDeLaBase.add(numero(base.getRow(fila).getCell(totalVale)));
+            }
+
+            Sheet rechazados = excel.getSheet("Rechazados");
+            assertThat(rechazados.getLastRowNum()).isEqualTo(vales(corte, true));
+            assertThat(textos(rechazados.getRow(0))).contains("Causal", "Descripción de la causal");
+
+            Sheet tabla = excel.getSheet("Tabla dinámica");
+            int liquidaciones =
+                    JsonPath.<List<Object>>read(vista, "$.liquidaciones[*]").size();
+            assertThat(tabla.getLastRowNum()).isEqualTo(liquidaciones + 1);
+            Row total = tabla.getRow(tabla.getLastRowNum());
+            assertThat(total.getCell(0).getStringCellValue()).isEqualTo("Total");
+            assertThat(numero(total.getCell(4)))
+                    .as("el total del vale de la tabla dinámica es la suma de la base")
+                    .isEqualByComparingTo(sumaDeLaBase);
+            assertThat(numero(total.getCell(9)))
+                    .as("las mismas cifras que el panel")
+                    .isEqualByComparingTo(importe(JsonPath.read(vista, "$.resumen.totales.valorEsperado")));
+            assertThat(numero(total.getCell(13)))
+                    .isEqualByComparingTo(importe(JsonPath.read(vista, "$.resumen.totales.acreditado")));
+            assertThat(total.getCell(15).getStringCellValue()).isEqualTo("No cuadra");
+
+            Sheet banco = excel.getSheet("Estado de cuenta");
+            List<String> liquidacionesDelBanco = new ArrayList<>();
+            for (int fila = 1; fila <= banco.getLastRowNum(); fila++) {
+                liquidacionesDelBanco.add(textos(banco.getRow(fila)).get(5));
+            }
+            assertThat(liquidacionesDelBanco).contains(liquidaciones(escenario).getFirst());
+        }
+
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM auditoria WHERE accion = 'EXPORTABLE_DESCARGADO' AND tabla = 'cortes'"
+                                + " AND registro_id = ? AND contexto->>'reporte' = 'cuadre'",
+                        Integer.class,
+                        corte))
+                .isOne();
+        mvc.perform(get(libro(999_999_999L)).with(UsuariosDePrueba.sesion(usuarios, "ANALISTA")))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(libro(corte))).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     @DisplayName("CP-041-04-1 Un movimiento bancario recibido no se modifica")
     void movimientoInmutable() throws Exception {
         EscenarioDeConciliacion escenarios = escenarios();
@@ -357,6 +514,58 @@ class EstadoDeCuentaTest {
                 BigDecimal.class,
                 corteId,
                 numeroLiquidacion);
+    }
+
+    private String vista(long corteId) throws Exception {
+        return mvc.perform(get("/api/v1/cortes/" + corteId + "/estado-cuenta")
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+    }
+
+    private int valesSinRechazo(long corteId, String numeroLiquidacion) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM transacciones_canonicas t JOIN liquidaciones l ON l.id = t.liquidacion_id"
+                        + " WHERE l.corte_id = ? AND l.numero_liquidacion = ? AND NOT t.es_rechazo"
+                        + " AND t.estado <> 'ANULADA'",
+                Integer.class,
+                corteId,
+                numeroLiquidacion);
+    }
+
+    /** Los vales del corte sin los anulados: los rechazados o los demás. */
+    private int vales(long corteId, boolean rechazados) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM transacciones_canonicas WHERE corte_id = ? AND es_rechazo = ?"
+                        + " AND estado <> 'ANULADA'",
+                Integer.class,
+                corteId,
+                rechazados);
+    }
+
+    private static BigDecimal importe(Object texto) {
+        return new BigDecimal((String) texto);
+    }
+
+    /** El número de la celda, exacto al centavo: falla si Excel no guarda exactamente un importe de dos decimales. */
+    private static BigDecimal numero(Cell celda) {
+        assertThat(celda.getCellType()).isEqualTo(CellType.NUMERIC);
+        return BigDecimal.valueOf(celda.getNumericCellValue()).setScale(2, RoundingMode.UNNECESSARY);
+    }
+
+    private static List<String> textos(Row fila) {
+        DataFormatter formato = new DataFormatter();
+        List<String> textos = new ArrayList<>();
+        for (int columna = 0; columna < fila.getLastCellNum(); columna++) {
+            textos.add(formato.formatCellValue(fila.getCell(columna)));
+        }
+        return textos;
+    }
+
+    private static String libro(long corte) {
+        return "/api/v1/cortes/" + corte + "/libro-de-cuadre.xlsx";
     }
 
     private static Map<String, Object> linea(String vista, String numeroLiquidacion) {

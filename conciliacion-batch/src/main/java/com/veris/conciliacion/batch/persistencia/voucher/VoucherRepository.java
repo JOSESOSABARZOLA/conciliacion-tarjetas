@@ -337,27 +337,35 @@ public class VoucherRepository {
                 .list();
     }
 
-    /** Las sumas de los vales de una liquidación que hacen falta para saber cuánto deposita el liquidador (DIN-15). */
-    public record SumasParaElBanco(BigDecimal valorAPagar, BigDecimal retencionIva, BigDecimal retencionRenta) {}
+    /**
+     * Las sumas de los vales de una liquidación, como la tabla dinámica de la analista (AP-286): cuántos son, su comisión,
+     * su valor a pagar y sus retenciones de IVA y de renta. Con ellas se sabe cuánto deposita el liquidador (DIN-15).
+     */
+    public record SumasDeLiquidacion(
+            int vales, BigDecimal comision, BigDecimal valorPago, BigDecimal retencionIva, BigDecimal retencionRenta) {}
 
     /**
-     * Por cada liquidación, la suma del valor a pagar de sus vales y de sus retenciones de IVA y de renta vigentes, sin
-     * los rechazados ni los anulados (DIN-12, DIN-15; AP-226, AP-260). Las retenciones son los cálculos IVA y RENTA de
-     * cada vale; el LATERAL agregado da una sola fila por vale, así que el valor a pagar no se suma dos veces.
+     * Por cada liquidación, las sumas de sus vales sin los rechazados ni los anulados (DIN-12, DIN-15; AP-226, AP-260,
+     * AP-286). La comisión y las retenciones son los cálculos COMISION, IVA y RENTA vigentes de cada vale; el LATERAL
+     * agregado da una sola fila por vale, así que el valor a pagar no se suma dos veces. Una liquidación sin vales que
+     * sumar no aparece.
      */
-    public Map<Long, SumasParaElBanco> sumasParaElBancoPorLiquidacion(List<Long> liquidaciones) {
-        Map<Long, SumasParaElBanco> sumas = new TreeMap<>();
+    public Map<Long, SumasDeLiquidacion> sumasPorLiquidacion(List<Long> liquidaciones) {
+        Map<Long, SumasDeLiquidacion> sumas = new TreeMap<>();
         if (liquidaciones.isEmpty()) {
             return sumas;
         }
         jdbc.sql("""
                         SELECT t.liquidacion_id,
+                               count(*) AS vales,
+                               coalesce(sum(r.comision), 0) AS comision,
                                coalesce(sum(t.valor_neto), 0) AS valor_a_pagar,
                                coalesce(sum(r.iva), 0) AS retencion_iva,
                                coalesce(sum(r.renta), 0) AS retencion_renta
                         FROM transacciones_canonicas t
                         LEFT JOIN LATERAL (
-                            SELECT sum(c.valor) FILTER (WHERE c.concepto = 'IVA') AS iva,
+                            SELECT sum(c.valor) FILTER (WHERE c.concepto = 'COMISION') AS comision,
+                                   sum(c.valor) FILTER (WHERE c.concepto = 'IVA') AS iva,
                                    sum(c.valor) FILTER (WHERE c.concepto = 'RENTA') AS renta
                             FROM calculos c
                             WHERE c.transaccion_id = t.id AND c.vigente) r ON true
@@ -366,7 +374,9 @@ public class VoucherRepository {
                         """).param("liquidaciones", liquidaciones).query(fila -> {
             sumas.put(
                     fila.getLong("liquidacion_id"),
-                    new SumasParaElBanco(
+                    new SumasDeLiquidacion(
+                            fila.getInt("vales"),
+                            fila.getBigDecimal("comision"),
                             fila.getBigDecimal("valor_a_pagar"),
                             fila.getBigDecimal("retencion_iva"),
                             fila.getBigDecimal("retencion_renta")));

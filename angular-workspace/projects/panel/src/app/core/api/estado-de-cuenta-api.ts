@@ -4,10 +4,15 @@ import { Observable } from 'rxjs';
 import { EstadoDeCuenta, LiquidacionContraEstadoDeCuenta, ResumenEstadoDeCuenta } from './contrato';
 import { API } from './ruta';
 
-/** La conciliación de un corte contra el estado de cuenta (OPA-075 a OPA-078; AP-226, AP-277). */
+/** La conciliación de un corte contra el estado de cuenta (OPA-075 a OPA-078 y OPA-084; AP-226, AP-277, AP-286). */
 @Injectable({ providedIn: 'root' })
 export class EstadoDeCuentaApi {
   private readonly http = inject(HttpClient);
+
+  /** OPA-084 (AP-286): el libro de cuadre del corte en Excel; lo genera el backend al momento y queda en la auditoría. */
+  rutaDelLibroDeCuadre(corteId: number): string {
+    return `${API}/cortes/${corteId}/libro-de-cuadre.xlsx`;
+  }
 
   vista(corteId: number): Observable<EstadoDeCuenta> {
     return this.http.get<EstadoDeCuenta>(`${API}/cortes/${corteId}/estado-cuenta`);
