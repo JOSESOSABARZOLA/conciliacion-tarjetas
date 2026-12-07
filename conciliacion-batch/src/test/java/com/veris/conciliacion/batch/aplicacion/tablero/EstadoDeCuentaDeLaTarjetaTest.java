@@ -83,7 +83,10 @@ class EstadoDeCuentaDeLaTarjetaTest {
             porSemaforo.merge(linea.semaforo(), 1, Integer::sum);
         });
         return new Vista(
-                new Resumen(porResultado, porSemaforo, new Totales(Money.CERO, Money.CERO, 0, Money.CERO)),
+                new Resumen(
+                        porResultado,
+                        porSemaforo,
+                        new Totales(Money.CERO, Money.CERO, 0, Money.CERO, SumasDeLiquidacion.SIN_VALES)),
                 lineas,
                 List.of(),
                 List.of());

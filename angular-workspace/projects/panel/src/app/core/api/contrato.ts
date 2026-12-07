@@ -365,6 +365,8 @@ export interface TotalesContraEstadoDeCuenta {
   acreditado: Dinero;
   diferencia: Dinero;
   cuadra: boolean;
+  /** Las sumas de los vales de todas las liquidaciones del corte, para la fila de totales (AP-287). */
+  sumas: SumasDeLiquidacion;
 }
 
 /** `ResumenEstadoDeCuenta` (contrato 0.19.0-borrador; AP-226, AP-277, AP-286). */

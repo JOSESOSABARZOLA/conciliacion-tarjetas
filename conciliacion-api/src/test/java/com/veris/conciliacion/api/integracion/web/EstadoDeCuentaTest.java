@@ -27,6 +27,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.apache.poi.ss.usermodel.Cell;
@@ -71,6 +72,10 @@ class EstadoDeCuentaTest {
 
     /** Las retenciones de IVA y de renta, inventadas, del primer vale del escenario sintético (AP-260). */
     private static final BigDecimal RETENCIONES_DEL_PRIMER_VALE = new BigDecimal("0.75");
+
+    /** Los importes de `sumas`, de cada liquidación y del corte (AP-286, AP-287). */
+    private static final List<String> IMPORTES_DE_LAS_SUMAS =
+            List.of("totalVale", "comision", "valorPago", "retencionIva", "retencionRenta");
 
     @DynamicPropertySource
     static void baseDeDatos(DynamicPropertyRegistry registro) {
@@ -337,6 +342,8 @@ class EstadoDeCuentaTest {
         String vista = vista(escenario.corteId());
         BigDecimal esperado = BigDecimal.ZERO;
         BigDecimal acreditado = BigDecimal.ZERO;
+        Map<String, BigDecimal> sumasDelCorte = new HashMap<>();
+        int valesDelCorte = 0;
         for (Map<String, Object> linea : JsonPath.<List<Map<String, Object>>>read(vista, "$.liquidaciones[*]")) {
             String numero = (String) linea.get("numeroLiquidacion");
             Map<?, ?> sumas = (Map<?, ?>) linea.get("sumas");
@@ -352,6 +359,10 @@ class EstadoDeCuentaTest {
                             .subtract(importe(sumas.get("retencionIva")))
                             .subtract(importe(sumas.get("retencionRenta"))));
             esperado = esperado.add(importe(linea.get("valorEsperado")));
+            valesDelCorte += (Integer) sumas.get("vales");
+            for (String campo : IMPORTES_DE_LAS_SUMAS) {
+                sumasDelCorte.merge(campo, importe(sumas.get(campo)), BigDecimal::add);
+            }
             if (linea.get("acreditacion") instanceof Map<?, ?> credito && !"RECHAZADA".equals(linea.get("resultado"))) {
                 acreditado = acreditado.add(importe(credito.get("monto")));
             }
@@ -363,6 +374,13 @@ class EstadoDeCuentaTest {
         assertThat(totales.get("cuadra"))
                 .as("el escenario tiene liquidaciones sin acreditación: no cuadra")
                 .isEqualTo(false);
+        Map<?, ?> sumasTotales = (Map<?, ?>) totales.get("sumas");
+        assertThat(sumasTotales.get("vales"))
+                .as("las sumas del corte son las de todas sus liquidaciones (AP-287)")
+                .isEqualTo(valesDelCorte);
+        for (String campo : IMPORTES_DE_LAS_SUMAS) {
+            assertThat(importe(sumasTotales.get(campo))).as(campo).isEqualByComparingTo(sumasDelCorte.get(campo));
+        }
         List<String> sinLiquidacion = JsonPath.read(vista, "$.creditosSinLiquidacion[*].monto");
         assertThat(JsonPath.<Integer>read(vista, "$.resumen.creditosSinLiquidacion.conteo"))
                 .isEqualTo(sinLiquidacion.size());

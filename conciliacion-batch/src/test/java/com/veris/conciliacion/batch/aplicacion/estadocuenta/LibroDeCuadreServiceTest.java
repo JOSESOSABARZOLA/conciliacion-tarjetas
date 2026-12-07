@@ -62,7 +62,10 @@ class LibroDeCuadreServiceTest {
         List<String> total = hoja.filas().getLast();
         assertThat(total.getFirst()).isEqualTo("Total");
         assertThat(total.get(VALES)).isEqualTo("4");
-        assertThat(total.get(DEPOSITO)).isEqualTo("474.00");
+        assertThat(total.subList(4, DEPOSITO + 1))
+                .as("las sumas de todas las liquidaciones, las mismas del pie de SCR-011 (AP-287)")
+                .containsExactly("500.00", "20.00", "480.00", "2.00", "4.00", "474.00");
+        assertThat(vista.resumen().totales().sumas()).isEqualTo(SUMAS.mas(SUMAS));
         assertThat(total.get(MONTO_ACREDITADO)).isEqualTo("237.00");
         assertThat(total.get(DIFERENCIA)).isEqualTo("-237.00");
         assertThat(total.get(RESULTADO)).isEqualTo("No cuadra");

@@ -149,6 +149,11 @@ class EstadoDeCuentaQueryServiceTest {
 
         assertThat(sumas.totalVale()).isEqualTo(Money.de("500.00"));
         assertThat(sumas.depositoEsperado()).isEqualTo(Money.de("484.37"));
+        assertThat(sumas.mas(SumasDeLiquidacion.SIN_VALES)).isEqualTo(sumas);
+        assertThat(sumas.mas(sumas))
+                .as("la fila de totales del corte suma cada campo (AP-287)")
+                .isEqualTo(new SumasDeLiquidacion(
+                        6, Money.de("24.60"), Money.de("975.40"), Money.de("2.22"), Money.de("4.44")));
         assertThat(SumasDeLiquidacion.SIN_VALES.totalVale()).isEqualTo(Money.CERO);
         assertThat(SumasDeLiquidacion.SIN_VALES.depositoEsperado()).isEqualTo(Money.CERO);
     }

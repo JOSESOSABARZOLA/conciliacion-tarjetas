@@ -139,9 +139,15 @@ public class EstadoDeCuentaQueryService {
      *
      * @param acreditado la suma de la acreditación de cada liquidación, salvo la de una RECHAZADA: una persona dijo que
      *     ese crédito no es su pago
+     * @param sumas las sumas de los vales de todas las liquidaciones, con la misma regla que cada una: la fila de
+     *     totales de SCR-011 y del libro de cuadre (AP-287)
      */
     public record Totales(
-            Money valorEsperado, Money acreditado, int creditosSinLiquidacion, Money montoSinLiquidacion) {
+            Money valorEsperado,
+            Money acreditado,
+            int creditosSinLiquidacion,
+            Money montoSinLiquidacion,
+            SumasDeLiquidacion sumas) {
 
         public Money diferencia() {
             return acreditado.menos(valorEsperado);
@@ -154,8 +160,10 @@ public class EstadoDeCuentaQueryService {
         static Totales de(List<LineaDeLiquidacion> lineas, List<MovimientoBancario> sinLiquidacion) {
             Money esperado = Money.CERO;
             Money acreditado = Money.CERO;
+            SumasDeLiquidacion sumas = SumasDeLiquidacion.SIN_VALES;
             for (LineaDeLiquidacion linea : lineas) {
                 esperado = esperado.mas(linea.valorEsperado());
+                sumas = sumas.mas(linea.sumas());
                 if (linea.resultado() != Resultado.RECHAZADA) {
                     acreditado = acreditado.mas(
                             linea.acreditacion().map(MovimientoBancario::valor).orElse(Money.CERO));
@@ -165,7 +173,7 @@ public class EstadoDeCuentaQueryService {
             for (MovimientoBancario credito : sinLiquidacion) {
                 sinLiquidar = sinLiquidar.mas(credito.valor());
             }
-            return new Totales(esperado, acreditado, sinLiquidacion.size(), sinLiquidar);
+            return new Totales(esperado, acreditado, sinLiquidacion.size(), sinLiquidar, sumas);
         }
     }
 

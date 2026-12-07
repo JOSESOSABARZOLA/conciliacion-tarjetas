@@ -215,7 +215,12 @@
               }
             </th>
             @if (completa()) {
-              <td colspan="6" class="nota">Los totales de estas columnas están en el libro de cuadre</td>
+              <td class="numero">{{ datos.resumen.totales.sumas.vales }}</td>
+              <td class="numero importe">{{ datos.resumen.totales.sumas.totalVale | importe }}</td>
+              <td class="numero importe">{{ datos.resumen.totales.sumas.comision | importe }}</td>
+              <td class="numero importe">{{ datos.resumen.totales.sumas.valorPago | importe }}</td>
+              <td class="numero importe">{{ datos.resumen.totales.sumas.retencionIva | importe }}</td>
+              <td class="numero importe">{{ datos.resumen.totales.sumas.retencionRenta | importe }}</td>
             }
             <td class="numero importe">{{ datos.resumen.totales.valorEsperado | importe }}</td>
             <td></td>

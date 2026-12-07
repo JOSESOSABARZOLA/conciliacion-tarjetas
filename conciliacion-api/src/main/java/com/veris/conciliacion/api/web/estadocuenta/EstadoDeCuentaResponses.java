@@ -23,8 +23,9 @@ public final class EstadoDeCuentaResponses {
             TotalesResponse totales,
             CreditosSinLiquidacionResponse creditosSinLiquidacion) {}
 
-    /** El control total del corte (AP-286). */
-    public record TotalesResponse(String valorEsperado, String acreditado, String diferencia, boolean cuadra) {}
+    /** El control total del corte (AP-286), con las sumas de los vales de todas sus liquidaciones (AP-287). */
+    public record TotalesResponse(
+            String valorEsperado, String acreditado, String diferencia, boolean cuadra, SumasResponse sumas) {}
 
     /** Los créditos del periodo que no corresponden a ninguna liquidación del corte, y su suma (AP-286). */
     public record CreditosSinLiquidacionResponse(int conteo, String monto) {}

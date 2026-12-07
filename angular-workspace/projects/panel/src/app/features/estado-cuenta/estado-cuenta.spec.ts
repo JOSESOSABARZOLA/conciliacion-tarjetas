@@ -68,7 +68,20 @@ const VISTA: EstadoDeCuenta = {
     pendientesLegitimos: 0,
     confirmadasConDiferencia: 0,
     semaforo: { verde: 1, amarillo: 2, rojo: 0, gris: 0 },
-    totales: { valorEsperado: '6195.36', acreditado: '4130.25', diferencia: '-2065.11', cuadra: false },
+    totales: {
+      valorEsperado: '6195.36',
+      acreditado: '4130.25',
+      diferencia: '-2065.11',
+      cuadra: false,
+      sumas: {
+        vales: 12,
+        totalVale: '6450.00',
+        comision: '247.50',
+        valorPago: '6202.50',
+        retencionIva: '3.72',
+        retencionRenta: '3.42',
+      },
+    },
     creditosSinLiquidacion: { conteo: 1, monto: '150.00' },
   },
   liquidaciones: [
@@ -277,7 +290,7 @@ describe('EstadoCuenta', () => {
       ...VISTA,
       resumen: {
         ...VISTA.resumen,
-        totales: { valorEsperado: '4130.25', acreditado: '4130.25', diferencia: '0.00', cuadra: true },
+        totales: { ...VISTA.resumen.totales, valorEsperado: '4130.25', diferencia: '0.00', cuadra: true },
         creditosSinLiquidacion: { conteo: 0, monto: '0.00' },
       },
     };
@@ -296,7 +309,7 @@ describe('EstadoCuenta', () => {
     expect(elemento.querySelector('.control')).toBeNull();
   });
 
-  it('CP-041-01-17 la tabla completa añade las sumas de los vales de cada liquidación y el pie lleva los totales del backend', async () => {
+  it('CP-041-01-17 la tabla completa añade las sumas de los vales de cada liquidación y el pie lleva los totales del backend, también los de las sumas', async () => {
     const { estable, elemento } = await abrir(true);
     const tabla = () => elemento.querySelectorAll('table')[0];
     const encabezados = () => Array.from(tabla().querySelectorAll('thead th')).map((th) => th.textContent?.trim());
@@ -349,7 +362,17 @@ describe('EstadoCuenta', () => {
       'USD 2.065,12',
     ]);
     expect(columnasDelPie()).toBe(encabezados().length);
-    expect(pie().textContent).toContain('en el libro de cuadre');
+    const pieCompleto = Array.from(pie().children).map((celda) => celda.textContent?.trim());
+    // Las sumas del corte que da el backend, cada una en su columna (AP-287)
+    expect(pieCompleto.slice(1, 8)).toEqual([
+      '12',
+      'USD 6.450,00',
+      'USD 247,50',
+      'USD 6.202,50',
+      'USD 3,72',
+      'USD 3,42',
+      'USD 6.195,36',
+    ]);
 
     boton(elemento.querySelector('[role="group"]') as HTMLElement, 'Decidir').click();
     await estable();

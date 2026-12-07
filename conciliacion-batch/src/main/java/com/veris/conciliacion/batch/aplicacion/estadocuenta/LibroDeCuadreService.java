@@ -499,12 +499,12 @@ public class LibroDeCuadreService {
         tipos.addAll(Collections.nCopies(2, TipoDeColumna.IMPORTE));
         tipos.addAll(Collections.nCopies(4, TipoDeColumna.TEXTO));
         List<List<String>> filas = new ArrayList<>();
-        SumasDeLiquidacion total = SumasDeLiquidacion.SIN_VALES;
         for (LineaDeLiquidacion linea : vista.liquidaciones()) {
             filas.add(liquidacion(linea, conEstadoDeCuenta));
-            total = sumar(total, linea.sumas());
         }
-        filas.add(totales(total, vista.resumen().totales(), conEstadoDeCuenta));
+        // Los mismos totales que la fila de totales de SCR-011 (AP-287)
+        Totales totales = vista.resumen().totales();
+        filas.add(totales(totales.sumas(), totales, conEstadoDeCuenta));
         return new Hoja("Tabla dinámica", encabezados, filas, tipos);
     }
 
@@ -542,15 +542,6 @@ public class LibroDeCuadreService {
                             case LIQUIDADOR -> "Archivo del liquidador";
                         })
                         .orElse(null));
-    }
-
-    private static SumasDeLiquidacion sumar(SumasDeLiquidacion una, SumasDeLiquidacion otra) {
-        return new SumasDeLiquidacion(
-                una.vales() + otra.vales(),
-                una.comision().mas(otra.comision()),
-                una.valorPago().mas(otra.valorPago()),
-                una.retencionIva().mas(otra.retencionIva()),
-                una.retencionRenta().mas(otra.retencionRenta()));
     }
 
     /**

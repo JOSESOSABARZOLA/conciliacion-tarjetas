@@ -286,6 +286,16 @@ public class VoucherQueryService {
         public static final SumasDeLiquidacion SIN_VALES =
                 new SumasDeLiquidacion(0, Money.CERO, Money.CERO, Money.CERO, Money.CERO);
 
+        /** Las sumas de dos liquidaciones juntas: la fila de totales del corte (AP-287). */
+        public SumasDeLiquidacion mas(SumasDeLiquidacion otra) {
+            return new SumasDeLiquidacion(
+                    vales + otra.vales,
+                    comision.mas(otra.comision),
+                    valorPago.mas(otra.valorPago),
+                    retencionIva.mas(otra.retencionIva),
+                    retencionRenta.mas(otra.retencionRenta));
+        }
+
         /** La comisión más el valor a pagar: el total de los vales (DIN-14). */
         public Money totalVale() {
             return comision.mas(valorPago);

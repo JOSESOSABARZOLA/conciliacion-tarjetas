@@ -131,7 +131,8 @@ public class EstadoDeCuentaController {
                         totales.valorEsperado().toString(),
                         totales.acreditado().toString(),
                         totales.diferencia().toString(),
-                        totales.cuadra()),
+                        totales.cuadra(),
+                        sumas(totales.sumas())),
                 new CreditosSinLiquidacionResponse(
                         totales.creditosSinLiquidacion(),
                         totales.montoSinLiquidacion().toString()));
