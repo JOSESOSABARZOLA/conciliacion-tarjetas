@@ -1,8 +1,10 @@
 package com.veris.conciliacion.api.integracion.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
@@ -51,6 +53,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 /**
  * Las filas observadas de un archivo y el reporte para el liquidador (SCR-003, SCR-006; OPA-082, OPA-083; AP-276),
@@ -200,7 +203,11 @@ class ReporteBancoTest {
         rechazado("LIQUIDADOS_" + "DI.XLS", otroDc, hasta.plusDays(1));
         rechazado("LIQUIDADOS_FUERA.XLS", libroSinElLayout("FUERA"), hasta.plusDays(9));
 
-        byte[] reporte = mvc.perform(get(reporte(corte)).with(UsuariosDePrueba.sesion(usuarios, "ANALISTA")))
+        // La descarga es asíncrona: se espera a que termine antes de leer el libro (AP-287)
+        MvcResult iniciada = mvc.perform(get(reporte(corte)).with(UsuariosDePrueba.sesion(usuarios, "ANALISTA")))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        byte[] reporte = mvc.perform(asyncDispatch(iniciada))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()
