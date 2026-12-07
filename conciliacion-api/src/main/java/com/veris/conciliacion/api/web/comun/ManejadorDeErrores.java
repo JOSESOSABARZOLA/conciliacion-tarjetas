@@ -67,7 +67,7 @@ public class ManejadorDeErrores {
             case BANCO_DESCONOCIDO, CORTE_DE_OTRO_BANCO ->
                 responder(400, PETICION_INVALIDA, error.getMessage(), List.of());
             case CORTE_NO_ABIERTO -> responder(409, "PERIODO_CERRADO", error.getMessage(), List.of());
-            case SIN_PACK, SIN_INSUMOS, SIN_REPORTE_ERP, SIN_CONCILIACION_PREVIA ->
+            case SIN_PACK, SIN_INSUMOS, INSUMO_CON_OTRO_PACK, SIN_REPORTE_ERP, SIN_CONCILIACION_PREVIA ->
                 responder(409, TRANSICION_INVALIDA, error.getMessage(), List.of());
             // El contrato documenta un 422 sin código para el reproceso sin errores abiertos (OPA-029)
             case SIN_ERRORES_ABIERTOS -> responder(422, "SIN_ERRORES_ABIERTOS", error.getMessage(), List.of());

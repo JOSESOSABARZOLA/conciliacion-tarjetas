@@ -23,6 +23,7 @@ El pack común (`config/common/`) lleva `common.yaml`, `campos-canonicos.yaml`, 
 - **Valores provisionales, solo para datos sintéticos.** Junto a un `origen` o un `formato` `POR_CONFIRMAR`, `origen_provisional` y `formato_provisional` dicen con qué nombre de columna o con qué formato se lee mientras tanto (AP-188, decisión 2). Junto a la `fuente` `POR_CONFIRMAR` de una columna de plantilla, `fuente_provisional` dice con qué se llena (AP-192). Cada uno lleva su fuente o la marca de inventado. V4 comprueba que la fuente provisional sea un campo canónico o una constante; V6 avisa de todos y no deja pasar el pack a producción.
 - **Cada dato con su fuente**, en un comentario: la regla (`DIN-10`), la pregunta abierta (`Q-46`) o el documento.
 - **`pack_version`** es una versión semántica y sube en cada cambio. Un pack empieza en `0.9.0`, en `modo: borrador`.
+- **Desplegar una versión nueva con archivos ya cargados.** Una liquidación que se validó con la versión anterior y todavía no se concilió se vuelve a validar con la nueva al lanzar la corrida de su corte. La corrida lo avisa en su resultado. Si el archivo ya no pasa, la corrida no se lanza (AP-282). Un cambio de layout que rechace archivos ya recibidos obliga a anularlos.
 
 ## Validaciones
 

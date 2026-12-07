@@ -25,6 +25,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -116,6 +117,8 @@ public class CorridaService {
         if (corridas.hayEnEjecucion(bancoId, corteId)) {
             throw new CorridaEnCurso(bancoCodigo, corteId);
         }
+        // Antes de contar los insumos: volver a validar uno puede llevarlo a otro corte
+        List<Long> revalidados = revalidarInsumos(bancoCodigo, bancoId, corteId, pack, usuarioId);
         List<Long> insumos = ingestaConsultas.insumosDelCorte(bancoId, corteId);
         if (insumos.isEmpty()) {
             throw new LanzamientoNoValido(
@@ -142,6 +145,8 @@ public class CorridaService {
             throw new CorridaEnCurso(bancoCodigo, corteId);
         }
         corridas.anotarArchivos(corridaId, insumos);
+        ingesta.anotarRevalidacion(
+                corridaId, revalidados.stream().filter(insumos::contains).toList());
         auditoria.registrar(
                 usuarioId,
                 "CORRIDA_INICIADA",
@@ -152,10 +157,48 @@ public class CorridaService {
                         "corte_id", Long.toString(corteId),
                         "carga_reporte_id", Long.toString(carga.archivoId()),
                         "insumos", Integer.toString(insumos.size())));
-        List<String> avisos = avisosDeLaCarga(carga, corte);
+        List<String> avisos = new ArrayList<>();
+        ingestaConsultas.revalidadosEn(corridaId, insumos).forEach(revalidado -> avisos.add(revalidado.aviso()));
+        avisos.addAll(avisosDeLaCarga(carga, corte));
         avisos.forEach(aviso -> LOG.warn("Corrida {}: {}", corridaId, aviso));
         eventos.publishEvent(new CorridaLanzada(corridaId, false));
         return new Lanzamiento(corridaId, avisos);
+    }
+
+    /**
+     * La corrida se ejecuta con su pack (DOC-013 §3.1.6): un insumo que se validó con un pack que ya no está desplegado
+     * se vuelve a validar con el habilitado antes de lanzarla (HC-08; AP-282). Si ya no pasa, o si sus vales ya se
+     * normalizaron con el otro pack en una corrida que falló (D2 de AP-282), la corrida no se lanza.
+     *
+     * @return los insumos que se volvieron a validar
+     */
+    private List<Long> revalidarInsumos(
+            String bancoCodigo, long bancoId, long corteId, PackDesplegado pack, long usuarioId) {
+        String habilitado = pack.pack().ref().packVersion();
+        List<Long> revalidados = new ArrayList<>();
+        for (IngestaQueryService.InsumoConOtroPack insumo :
+                ingestaConsultas.insumosConOtroPack(bancoId, corteId, pack.bankPackId())) {
+            String anterior = packs.versionDe(insumo.bankPackId());
+            String archivo = "El archivo «" + insumo.nombre() + "»";
+            if (insumo.normalizado()) {
+                throw new LanzamientoNoValido(
+                        Motivo.INSUMO_CON_OTRO_PACK,
+                        archivo + " ya se normalizó con el pack " + anterior + " de " + bancoCodigo
+                                + " en una corrida que falló, y el habilitado es el " + habilitado
+                                + ": sus vales no se vuelven a normalizar. Para conciliar este corte, vuelva a"
+                                + " desplegar el pack " + anterior);
+            }
+            Optional<String> noPasa = ingesta.revalidar(insumo.archivoId(), pack, usuarioId);
+            if (noPasa.isPresent()) {
+                throw new LanzamientoNoValido(
+                        Motivo.INSUMO_CON_OTRO_PACK,
+                        archivo + " se validó con el pack " + anterior + " de " + bancoCodigo
+                                + " y no pasa con el habilitado, el " + habilitado + ": " + noPasa.get()
+                                + ". Anúlelo para conciliar el corte sin él");
+            }
+            revalidados.add(insumo.archivoId());
+        }
+        return revalidados;
     }
 
     /**

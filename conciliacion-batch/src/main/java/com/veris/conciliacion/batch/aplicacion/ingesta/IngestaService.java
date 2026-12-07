@@ -305,37 +305,122 @@ public class IngestaService {
 
     /**
      * Una liquidación se lee con el layout de su pack. Se rechaza si no se puede leer con él (CA-015-03) o si un bloque
-     * no cuadra (AP-188 b); si no, se le asegura el corte de la semana de su vale más reciente (AP-188). Las filas
-     * apartadas u observadas quedan en {@code metadatos}, con línea y motivo y sin su contenido (BDD-39; AP-189).
+     * no cuadra (AP-188 b); si no, se le asegura el corte de la semana de su vale más reciente (AP-188).
      */
     private EstadoArchivo validarLiquidacion(ArchivoIngestado archivo, PackDesplegado pack) {
+        return switch (leerLiquidacion(archivo, pack)) {
+            case LiquidacionNoValida noValida -> rechazar(archivo, noValida.motivo());
+            case LiquidacionLeida leida ->
+                aceptar(archivo, pack, Map.of(IngestaQueryService.CORTE, Long.toString(anotarLectura(archivo, leida))));
+        };
+    }
+
+    /**
+     * Vuelve a validar con el pack habilitado una liquidación que se validó con otro y que todavía no se normalizó, al
+     * lanzar la corrida de su corte (HC-08; AP-282). Es la misma comprobación que al recibirla, sobre la copia
+     * guardada: lo recibido no cambia (AP-262). Si pasa, queda sellada con el pack habilitado, con su corte y sus filas
+     * apartadas u observadas de nuevo, y conserva su estado. Si no pasa, no cambia nada.
+     *
+     * @param usuarioId quien lanza la corrida
+     * @return por qué ya no pasa; vacío si pasó
+     * @throws IllegalStateException si no es una liquidación validada sin normalizar
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<String> revalidar(long archivoId, PackDesplegado pack, long usuarioId) {
+        ArchivoIngestado archivo = archivos.findById(archivoId)
+                .orElseThrow(() -> new IllegalArgumentException("No existe el archivo " + archivoId));
+        EstadoArchivo estado = EstadoArchivo.valueOf(archivo.getEstado());
+        boolean pendiente = TipoInsumo.LIQUIDACION.name().equals(archivo.getTipo())
+                && (estado == EstadoArchivo.VALIDADO || estado == EstadoArchivo.ERROR_PROCESO)
+                && archivo.getTotalRegistros() == null;
+        if (!pendiente) {
+            throw new IllegalStateException("El archivo " + archivoId
+                    + " no es una liquidación validada sin normalizar: no se vuelve a validar");
+        }
+        Long anterior = archivo.getBankPackId();
+        return switch (leerLiquidacion(archivo, pack)) {
+            case LiquidacionNoValida noValida -> Optional.of(noValida.motivo());
+            case LiquidacionLeida leida -> {
+                long corteId = anotarLectura(archivo, leida);
+                ObjectNode metadatos = (ObjectNode) JSON.readTree(archivo.getMetadatos());
+                metadatos
+                        .putObject(IngestaQueryService.REVALIDACION)
+                        .put("pack_anterior", packs.versionDe(anterior))
+                        .put("pack", pack.pack().ref().packVersion());
+                archivo.anotarMetadatos(metadatos.toString());
+                archivo.sellarConPack(pack.bankPackId());
+                Map<String, String> contexto = new LinkedHashMap<>();
+                contexto.put(IngestaQueryService.CORTE, Long.toString(corteId));
+                contexto.put("bank_pack_id", Long.toString(pack.bankPackId()));
+                contexto.put("pack_anterior", String.valueOf(anterior));
+                contexto.put("tipo", archivo.getTipo());
+                auditoria.registrar(usuarioId, "ARCHIVO_VALIDADO", TABLA, archivo.getId(), contexto);
+                yield Optional.empty();
+            }
+        };
+    }
+
+    /**
+     * Anota en cada liquidación que se volvió a validar la corrida que la usa, para que esa corrida lo avise en su
+     * resultado y un reproceso del corte no lo repita (AP-282).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void anotarRevalidacion(long corridaId, List<Long> archivoIds) {
+        for (ArchivoIngestado archivo : archivos.findByIdInOrderById(archivoIds)) {
+            ObjectNode metadatos = (ObjectNode) JSON.readTree(archivo.getMetadatos());
+            if (metadatos.get(IngestaQueryService.REVALIDACION) instanceof ObjectNode revalidacion) {
+                revalidacion.put("corrida_id", corridaId);
+                archivo.anotarMetadatos(metadatos.toString());
+            }
+        }
+    }
+
+    /** Lo que dejó leer una liquidación con el layout de un pack: lista para aceptar, o el motivo para no hacerlo. */
+    private sealed interface LecturaDeLiquidacion permits LiquidacionLeida, LiquidacionNoValida {}
+
+    private record LiquidacionLeida(ResultadoNormalizacion resultado, SemanaDeCorte semana)
+            implements LecturaDeLiquidacion {}
+
+    private record LiquidacionNoValida(String motivo) implements LecturaDeLiquidacion {}
+
+    private LecturaDeLiquidacion leerLiquidacion(ArchivoIngestado archivo, PackDesplegado pack) {
         Optional<String> deshabilitado = motivoDeshabilitado(pack, archivo.getNombreOriginal());
         if (deshabilitado.isPresent()) {
-            return rechazar(archivo, MOTIVO_DESHABILITADO + " (AP-253): " + deshabilitado.get());
+            return new LiquidacionNoValida(MOTIVO_DESHABILITADO + " (AP-253): " + deshabilitado.get());
         }
         ResultadoNormalizacion resultado;
         try {
             resultado = lectura.liquidacion(archivo.getRutaAlmacen(), archivo.getNombreOriginal(), pack);
         } catch (LecturaNoValida e) {
-            return rechazar(archivo, e.getMessage());
+            return new LiquidacionNoValida(e.getMessage());
         }
         if (!resultado.cuadra()) {
-            return rechazar(
-                    archivo,
-                    "El total de un bloque no cuadra con su detalle (AP-188 b): "
-                            + String.join("; ", resultado.descuadres()));
+            return new LiquidacionNoValida("El total de un bloque no cuadra con su detalle (AP-188 b): "
+                    + String.join("; ", resultado.descuadres()));
         }
         Optional<LocalDate> fecha = resultado.fechaMasReciente(FECHA_DEL_VALE);
         if (fecha.isEmpty()) {
-            return rechazar(archivo, "El archivo no trae ningún voucher con fecha del vale que se pueda normalizar");
+            return new LiquidacionNoValida(
+                    "El archivo no trae ningún voucher con fecha del vale que se pueda normalizar");
         }
         Optional<DayOfWeek> dia = pack.pack().diaDeCorte();
         if (dia.isEmpty()) {
-            return rechazar(archivo, "El pack del banco no declara su día de corte (calendario.corte.dia)");
+            return new LiquidacionNoValida("El pack del banco no declara su día de corte (calendario.corte.dia)");
         }
-        SemanaDeCorte semana = SemanaDeCorte.que(fecha.get(), dia.get());
-        long corteId = cortes.asegurarCorte(archivo.getBancoId(), semana);
-        archivo.anotarMetadatos(metadatosDeLectura(resultado, corteId, semana).toString());
+        return new LiquidacionLeida(resultado, SemanaDeCorte.que(fecha.get(), dia.get()));
+    }
+
+    /**
+     * Le asegura a la liquidación el corte de la semana de su vale más reciente (AP-188) y deja en {@code metadatos}
+     * sus filas apartadas u observadas, con línea y motivo y sin su contenido (BDD-39; AP-189).
+     *
+     * @return el corte
+     */
+    private long anotarLectura(ArchivoIngestado archivo, LiquidacionLeida leida) {
+        ResultadoNormalizacion resultado = leida.resultado();
+        long corteId = cortes.asegurarCorte(archivo.getBancoId(), leida.semana());
+        archivo.anotarMetadatos(
+                metadatosDeLectura(resultado, corteId, leida.semana()).toString());
         if (!resultado.apartados().isEmpty() || !resultado.observadas().isEmpty()) {
             LOG.warn(
                     "El archivo {} tiene {} filas apartadas y {} observadas: constan en sus metadatos",
@@ -343,7 +428,7 @@ public class IngestaService {
                     resultado.apartados().size(),
                     resultado.observadas().size());
         }
-        return aceptar(archivo, pack, Map.of(IngestaQueryService.CORTE, Long.toString(corteId)));
+        return corteId;
     }
 
     private static ObjectNode metadatosDeLectura(ResultadoNormalizacion resultado, long corteId, SemanaDeCorte semana) {

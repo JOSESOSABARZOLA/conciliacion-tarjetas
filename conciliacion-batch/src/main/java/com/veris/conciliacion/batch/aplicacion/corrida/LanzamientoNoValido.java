@@ -12,6 +12,8 @@ public class LanzamientoNoValido extends RuntimeException {
         CORTE_DE_OTRO_BANCO,
         CORTE_NO_ABIERTO,
         SIN_INSUMOS,
+        /** Un insumo se validó con un pack que ya no está desplegado y no se puede volver a validar (AP-282). */
+        INSUMO_CON_OTRO_PACK,
         SIN_REPORTE_ERP,
         SIN_CONCILIACION_PREVIA,
         SIN_ERRORES_ABIERTOS

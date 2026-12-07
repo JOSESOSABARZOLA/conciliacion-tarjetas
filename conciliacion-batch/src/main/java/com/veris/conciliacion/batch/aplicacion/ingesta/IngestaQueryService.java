@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +34,9 @@ import tools.jackson.databind.json.JsonMapper;
 public class IngestaQueryService {
 
     static final String CORTE = "corte_id";
+    /** En los metadatos de una liquidación, que se volvió a validar con otro pack al lanzar una corrida (AP-282). */
+    static final String REVALIDACION = "revalidacion";
+
     static final String REGISTROS = "registros";
     static final String DECLARADO = "declarado";
     /** El importe del total que declara el banco: el de la ecuación de control (AP-191, decisión 6). */
@@ -185,6 +189,55 @@ public class IngestaQueryService {
         return archivos.insumosDelCorte(bancoId, corteId).stream()
                 .map(ArchivoIngestado::getId)
                 .toList();
+    }
+
+    /**
+     * Un insumo del corte que se validó con otro pack que el habilitado (HC-08; AP-282).
+     *
+     * @param normalizado si sus vales ya se normalizaron en una corrida que falló
+     */
+    public record InsumoConOtroPack(long archivoId, String nombre, Long bankPackId, boolean normalizado) {}
+
+    /** Los insumos del corte que se validaron con otro pack que el que sellará la corrida. */
+    @Transactional(readOnly = true)
+    public List<InsumoConOtroPack> insumosConOtroPack(long bancoId, long corteId, long bankPackId) {
+        return archivos.insumosDelCorte(bancoId, corteId).stream()
+                .filter(archivo -> !Objects.equals(archivo.getBankPackId(), bankPackId))
+                .map(archivo -> new InsumoConOtroPack(
+                        archivo.getId(),
+                        archivo.getNombreOriginal(),
+                        archivo.getBankPackId(),
+                        archivo.getTotalRegistros() != null))
+                .toList();
+    }
+
+    /** Un insumo que se volvió a validar con el pack habilitado al lanzar su corrida (HC-08; AP-282). */
+    public record InsumoRevalidado(String nombre, String packAnterior, String pack) {
+
+        /** Lo que avisa el resultado de la corrida. */
+        public String aviso() {
+            return "El archivo «" + nombre + "» se volvió a validar con el pack " + pack + ": se había validado con el "
+                    + packAnterior + ", que ya no está desplegado";
+        }
+    }
+
+    /** Los insumos que se volvieron a validar al lanzar esa corrida; no los de otra, como un reproceso del corte. */
+    @Transactional(readOnly = true)
+    public List<InsumoRevalidado> revalidadosEn(long corridaId, List<Long> ids) {
+        List<InsumoRevalidado> revalidados = new ArrayList<>();
+        for (ArchivoIngestado archivo : archivos.findByIdInOrderById(ids)) {
+            JsonNode revalidacion = archivo.getMetadatos() == null
+                    ? JSON.missingNode()
+                    : JSON.readTree(archivo.getMetadatos()).path(REVALIDACION);
+            JsonNode corrida = revalidacion.path("corrida_id");
+            if (corrida.isNumber() && corrida.longValue() == corridaId) {
+                revalidados.add(new InsumoRevalidado(
+                        archivo.getNombreOriginal(),
+                        revalidacion.path("pack_anterior").stringValue(),
+                        revalidacion.path("pack").stringValue()));
+            }
+        }
+        return revalidados;
     }
 
     /** Una carga del reporte de BC, si terminó. */

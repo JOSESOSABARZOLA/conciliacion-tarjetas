@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -167,6 +168,148 @@ class CorridaServiceTest {
                                 + " AND accion IN ('CORRIDA_INICIADA','CORRIDA_FINALIZADA')",
                         corrida))
                 .isEqualTo(2);
+    }
+
+    /** Una versión anterior del pack de Diners en {@code bank_packs}, que ya no está desplegada (HC-08). */
+    private long packAnterior(PackDesplegado habilitado, String version) {
+        Map<String, Object> vigente = jdbc.queryForMap(
+                "SELECT banco_id, config::text AS config FROM bank_packs WHERE id = ?", habilitado.bankPackId());
+        return jdbc.queryForObject(
+                "INSERT INTO bank_packs (ambito, banco_id, pack_version, git_commit, pack_hash, schema_version, config,"
+                        + " desplegado_at) VALUES ('LIQUIDADOR', ?, ?, 'prueba', ?, 1, CAST(? AS jsonb),"
+                        + " now() - interval '1 day') RETURNING id",
+                Long.class,
+                vigente.get("banco_id"),
+                version,
+                (UUID.randomUUID().toString() + UUID.randomUUID()).replace("-", ""),
+                vigente.get("config"));
+    }
+
+    private static String versionAnterior() {
+        return "0.0.1-anterior-" + UUID.randomUUID();
+    }
+
+    private long primeraLiquidacion(Escenario escenario) {
+        return jdbc.queryForObject(
+                "SELECT min(id) FROM archivos_ingestados WHERE archivo_padre_id = ? AND tipo = 'LIQUIDACION'",
+                Long.class,
+                escenario.zip());
+    }
+
+    @Test
+    @DisplayName(
+            "CP-019-01-4 Tras una corrida fallida por un pack que ya no está desplegado, relanzarla vuelve a validar"
+                    + " los insumos con el habilitado, lo avisa en el resultado y concilia igual (HC-08; AP-282)")
+    void insumosConUnPackAnterior() throws IOException {
+        Escenario escenario = escenario();
+        PackDesplegado habilitado = packs.packDe(DINERS).orElseThrow();
+        String version = versionAnterior();
+        long anterior = packAnterior(habilitado, version);
+        int liquidaciones = jdbc.update(
+                "UPDATE archivos_ingestados SET bank_pack_id = ?, estado = 'ERROR_PROCESO'"
+                        + " WHERE archivo_padre_id = ? AND tipo = 'LIQUIDACION'",
+                anterior,
+                escenario.zip());
+
+        long corrida = conciliar(escenario);
+
+        assertThat(estado(corrida)).isEqualTo("COMPLETADA");
+        assertThat(estadosDeLosVales(escenario)).isEqualTo(ESTADOS_ESPERADOS);
+        assertThat(contar(
+                        "SELECT count(*) FROM archivos_ingestados WHERE archivo_padre_id = ? AND tipo = 'LIQUIDACION'"
+                                + " AND bank_pack_id = ? AND estado = 'PROCESADO'",
+                        escenario.zip(),
+                        habilitado.bankPackId()))
+                .as("cada insumo quedó sellado con el pack habilitado")
+                .isEqualTo(liquidaciones);
+        assertThat(jdbc.queryForList(
+                        "SELECT aviso FROM corridas, jsonb_array_elements_text(resultados->'avisos') AS aviso"
+                                + " WHERE id = ? AND aviso LIKE '%se volvió a validar%'",
+                        String.class, corrida))
+                .hasSize(liquidaciones)
+                .allSatisfy(aviso -> assertThat(aviso)
+                        .contains("con el pack " + habilitado.pack().ref().packVersion())
+                        .contains("se había validado con el " + version));
+        assertThat(contar(
+                        "SELECT count(*) FROM auditoria WHERE accion = 'ARCHIVO_VALIDADO'"
+                                + " AND contexto->>'pack_anterior' = ?",
+                        Long.toString(anterior)))
+                .isEqualTo(liquidaciones);
+    }
+
+    @Test
+    @DisplayName("CP-019-01-5 Un insumo validado con un pack que ya no está desplegado y que no pasa con el habilitado"
+            + " impide lanzar la corrida, y no cambia nada (AP-282)")
+    void insumoQueYaNoPasa() throws IOException {
+        Escenario escenario = escenario();
+        PackDesplegado habilitado = packs.packDe(DINERS).orElseThrow();
+        long anterior = packAnterior(habilitado, versionAnterior());
+        long archivo = primeraLiquidacion(escenario);
+        Map<String, Object> antes = jdbc.queryForMap(
+                "SELECT nombre_original, CAST(metadatos AS text) AS metadatos FROM archivos_ingestados WHERE id = ?",
+                archivo);
+        int corridasDelCorte = contar("SELECT count(*) FROM corridas WHERE corte_id = ?", escenario.corteId());
+        // El nombre de un archivo deshabilitado en el pack habilitado (AP-253): ya no pasa su validación
+        jdbc.update(
+                "UPDATE archivos_ingestados SET bank_pack_id = ?, nombre_original = ? WHERE id = ?",
+                anterior,
+                "LIQUIDADOS_" + "DI.XLS",
+                archivo);
+        try {
+            assertThatThrownBy(() -> corridas.lanzar(DINERS, escenario.corteId(), usuarios.idDelSistema()))
+                    .isInstanceOfSatisfying(
+                            LanzamientoNoValido.class,
+                            error -> assertThat(error.motivo())
+                                    .isEqualTo(LanzamientoNoValido.Motivo.INSUMO_CON_OTRO_PACK))
+                    .hasMessageContaining("no pasa con el habilitado")
+                    .hasMessageContaining("Anúlelo");
+            assertThat(jdbc.queryForMap(
+                            "SELECT bank_pack_id, CAST(metadatos AS text) AS metadatos FROM archivos_ingestados"
+                                    + " WHERE id = ?",
+                            archivo))
+                    .as("el archivo sigue como estaba")
+                    .containsEntry("bank_pack_id", anterior)
+                    .containsEntry("metadatos", antes.get("metadatos"));
+            assertThat(contar("SELECT count(*) FROM corridas WHERE corte_id = ?", escenario.corteId()))
+                    .isEqualTo(corridasDelCorte);
+        } finally {
+            jdbc.update(
+                    "UPDATE archivos_ingestados SET bank_pack_id = ?, nombre_original = ? WHERE id = ?",
+                    habilitado.bankPackId(),
+                    antes.get("nombre_original"),
+                    archivo);
+        }
+    }
+
+    @Test
+    @DisplayName("CP-019-01-6 Un insumo ya normalizado con un pack que ya no está desplegado, en una corrida que falló,"
+            + " impide lanzar la corrida: sus vales no se vuelven a normalizar (D2 de AP-282)")
+    void insumoYaNormalizadoConOtroPack() throws IOException {
+        Escenario escenario = escenario();
+        PackDesplegado habilitado = packs.packDe(DINERS).orElseThrow();
+        String version = versionAnterior();
+        long anterior = packAnterior(habilitado, version);
+        long archivo = primeraLiquidacion(escenario);
+        jdbc.update(
+                "UPDATE archivos_ingestados SET bank_pack_id = ?, estado = 'ERROR_PROCESO', total_registros = 0"
+                        + " WHERE id = ?",
+                anterior,
+                archivo);
+        try {
+            assertThatThrownBy(() -> corridas.lanzar(DINERS, escenario.corteId(), usuarios.idDelSistema()))
+                    .isInstanceOf(LanzamientoNoValido.class)
+                    .hasMessageContaining("ya se normalizó con el pack " + version)
+                    .hasMessageContaining("vuelva a desplegar el pack " + version);
+            assertThat(jdbc.queryForObject(
+                            "SELECT bank_pack_id FROM archivos_ingestados WHERE id = ?", Long.class, archivo))
+                    .isEqualTo(anterior);
+        } finally {
+            jdbc.update(
+                    "UPDATE archivos_ingestados SET bank_pack_id = ?, estado = 'VALIDADO', total_registros = NULL"
+                            + " WHERE id = ?",
+                    habilitado.bankPackId(),
+                    archivo);
+        }
     }
 
     @Test

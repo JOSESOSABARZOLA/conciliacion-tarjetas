@@ -258,6 +258,7 @@ public class PasosDeLaCorrida {
                 terminos.merge(termino, recuento, Recuento::mas);
             }
         });
+        ingesta.revalidadosEn(corridaId, corrida.insumos()).forEach(revalidado -> avisos.add(revalidado.aviso()));
         TotalesDeclarados declarados = ingesta.declarados(corrida.insumos());
         if (!declarados.sinDeclarar().isEmpty()) {
             avisos.add("Los archivos " + declarados.sinDeclarar() + " no tienen el total declarado por el banco");
