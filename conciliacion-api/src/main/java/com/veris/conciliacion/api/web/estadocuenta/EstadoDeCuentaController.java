@@ -9,6 +9,7 @@ import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.Resum
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.SemaforoResponse;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.FechaDePago;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.LineaDeLiquidacion;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resultado;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resumen;
@@ -123,6 +124,7 @@ public class EstadoDeCuentaController {
     }
 
     private static LiquidacionResponse liquidacion(LineaDeLiquidacion linea) {
+        Optional<FechaDePago> fechaDePago = linea.fechaDePago();
         return new LiquidacionResponse(
                 linea.liquidacionId(),
                 linea.numeroLiquidacion().orElse(null),
@@ -133,7 +135,9 @@ public class EstadoDeCuentaController {
                 linea.resultado().name(),
                 linea.semaforo().name(),
                 linea.cruceBancarioId().orElse(null),
-                linea.fechaPagoReal().orElse(null));
+                linea.fechaPagoReal().orElse(null),
+                fechaDePago.map(FechaDePago::fecha).orElse(null),
+                fechaDePago.map(fecha -> fecha.origen().name()).orElse(null));
     }
 
     private static MovimientoResponse movimiento(MovimientoBancario movimiento) {

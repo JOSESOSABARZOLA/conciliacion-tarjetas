@@ -72,6 +72,7 @@ class ReporteBancoAcreditacionesTest {
                 Optional.ofNullable(diferencia),
                 resultado,
                 Optional.empty(),
+                Optional.empty(),
                 Optional.empty());
     }
 }

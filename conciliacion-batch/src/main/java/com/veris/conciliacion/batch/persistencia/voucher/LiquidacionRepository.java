@@ -91,7 +91,10 @@ public class LiquidacionRepository {
                 .optional();
     }
 
-    /** Una liquidación del corte con lo que necesita su conciliación contra el estado de cuenta (AP-226). */
+    /**
+     * Una liquidación del corte con lo que necesita su conciliación contra el estado de cuenta (AP-226), y la fecha de
+     * pago que declara su archivo (AP-285).
+     */
     public record LiquidacionParaBanco(
             long id,
             long bancoId,
@@ -99,12 +102,13 @@ public class LiquidacionRepository {
             String numeroLiquidacion5d,
             LocalDate fechaCorte,
             LocalDate fechaPagoReal,
+            LocalDate fechaPagoTeorica,
             String estado) {}
 
     public List<LiquidacionParaBanco> paraBanco(long corteId) {
         return jdbc.sql("""
                         SELECT id, banco_id, numero_liquidacion, numero_liquidacion_5d, fecha_corte, fecha_pago_real,
-                               estado
+                               fecha_pago_teorica, estado
                         FROM liquidaciones WHERE corte_id = :corte AND estado <> 'ANULADA'
                         ORDER BY numero_liquidacion NULLS LAST, id
                         """)
@@ -116,6 +120,7 @@ public class LiquidacionRepository {
                         fila.getString("numero_liquidacion_5d"),
                         fila.getObject("fecha_corte", LocalDate.class),
                         fila.getObject("fecha_pago_real", LocalDate.class),
+                        fila.getObject("fecha_pago_teorica", LocalDate.class),
                         fila.getString("estado")))
                 .list();
     }

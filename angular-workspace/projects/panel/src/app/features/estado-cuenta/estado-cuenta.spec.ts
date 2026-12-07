@@ -25,6 +25,8 @@ const PROPUESTA: LiquidacionContraEstadoDeCuenta = {
   semaforo: 'VERDE',
   cruceBancarioId: 77,
   fechaPagoReal: null,
+  fechaPago: '2026-11-26',
+  origenFechaPago: 'LIQUIDADOR',
 };
 
 /** Un crédito con un centavo más: con tolerancia cero, lo decide una persona (AP-277). */
@@ -84,7 +86,7 @@ const VISTA: EstadoDeCuenta = {
   ],
 };
 
-async function abrir(opera: boolean) {
+async function abrir(opera: boolean, vista: EstadoDeCuenta = VISTA) {
   await TestBed.configureTestingModule({
     imports: [EstadoCuenta],
     providers: [
@@ -103,7 +105,7 @@ async function abrir(opera: boolean) {
     await fixture.whenStable();
     fixture.detectChanges();
   };
-  http.expectOne('/api/v1/cortes/7/estado-cuenta').flush(VISTA);
+  http.expectOne('/api/v1/cortes/7/estado-cuenta').flush(vista);
   await estable();
   return { http, estable, elemento: fixture.nativeElement as HTMLElement };
 }
@@ -126,6 +128,34 @@ describe('EstadoCuenta', () => {
     expect(boton(filas[1], 'Confirmar')).toBeUndefined();
     expect(elemento.querySelectorAll('table')[1].textContent).toContain('TRANSFERENCIA SINTETICA SIN LIQUIDACION');
     expect(elemento.textContent).toContain('Q-113');
+  });
+
+  it('AP-285 muestra la fecha de pago con su origen, y un guion si no hay ninguna', async () => {
+    const confirmada: LiquidacionContraEstadoDeCuenta = {
+      ...PROPUESTA,
+      liquidacionId: 34,
+      resultado: 'CONFIRMADA',
+      fechaPagoReal: '2026-11-27',
+      fechaPago: '2026-11-27',
+      origenFechaPago: 'ESTADO_DE_CUENTA',
+    };
+    const sinFecha: LiquidacionContraEstadoDeCuenta = {
+      ...PROPUESTA,
+      liquidacionId: 35,
+      fechaPago: null,
+      origenFechaPago: null,
+    };
+    const { elemento } = await abrir(false, { ...VISTA, liquidaciones: [PROPUESTA, confirmada, sinFecha] });
+
+    const celdas = Array.from(elemento.querySelectorAll('table')[0].querySelectorAll('tbody tr')).map(
+      (fila) => fila.querySelectorAll('td')[8].textContent?.trim(),
+    );
+    expect(celdas[0]).toContain('26-nov-2026');
+    expect(celdas[0]).toContain('archivo del liquidador');
+    expect(celdas[1]).toContain('27-nov-2026');
+    expect(celdas[1]).toContain('estado de cuenta');
+    expect(celdas[1]).not.toContain('liquidador');
+    expect(celdas[2]).toBe('—');
   });
 
   it('CP-041-02-2 confirmar un cruce lo envía y vuelve a leer el estado de cuenta', async () => {

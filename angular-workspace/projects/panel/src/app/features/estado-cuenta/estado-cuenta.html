@@ -76,7 +76,12 @@
           <th scope="col" class="numero">Monto acreditado</th>
           <th scope="col" class="numero">Diferencia</th>
           <th scope="col">Resultado</th>
-          <th scope="col">Fecha de pago</th>
+          <th
+            scope="col"
+            title="La de la acreditación confirmada en el estado de cuenta; si no la hay, la que declara el archivo del liquidador. Solo informativa"
+          >
+            Fecha de pago
+          </th>
           @if (puedeOperar()) {
             <th scope="col">Acciones</th>
           }
@@ -99,7 +104,13 @@
             <td class="numero importe">{{ linea.acreditacion?.monto | importe }}</td>
             <td class="numero importe">{{ linea.diferencia | importe }}</td>
             <td><conc-estado dominio="estado-cuenta" [codigo]="linea.resultado" /></td>
-            <td>{{ linea.fechaPagoReal | fecha }}</td>
+            <td>
+              @if (linea.fechaPago && linea.origenFechaPago) {
+                {{ linea.fechaPago | fecha }} · {{ origenes[linea.origenFechaPago] }}
+              } @else {
+                —
+              }
+            </td>
             @if (puedeOperar()) {
               <td class="acciones">
                 @if (linea.resultado === 'PROPUESTA' && linea.semaforo === 'AMARILLO') {

@@ -171,6 +171,7 @@ El **Excel de errores** del corte (`/cortes/{id}/exportables/errores.xlsx`) aña
   | `GRIS` | Pendiente legítimo de fin de mes |
 
   El panel lo muestra en una columna, cuenta cuántas liquidaciones hay de cada color y permite filtrar por color. En la fila amarilla ofrece «Aceptar con diferencia» y «No es este pago». Elegir entre varias acreditaciones posibles queda para después: no hay operación.
+- **Fecha de pago** (`LineaDeLiquidacion.fechaDePago()`; AP-285): la de la acreditación confirmada (`fecha_pago_real`, origen `ESTADO_DE_CUENTA`) y, si no la hay, la que declara el liquidador en el registro de inicio de su bloque (`fecha_pago_teorica`, origen `LIQUIDADOR`). Se guarda en el paso `NORMALIZAR` de la corrida, con el `campo_fecha_pago` del cuadre por bloque del pack; en Diners, `EUOENU` del registro 1. Solo informativa: no interviene en el cruce, el resultado, el semáforo, DIN-18 ni la exportación. El panel la muestra en la columna «Fecha de pago» con su origen.
 
 ### Archivo de cuentas por cobrar para BC (HU-043; AP-192)
 

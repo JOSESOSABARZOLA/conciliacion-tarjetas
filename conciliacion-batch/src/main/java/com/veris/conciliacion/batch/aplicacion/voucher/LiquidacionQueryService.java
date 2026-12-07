@@ -27,7 +27,12 @@ public class LiquidacionQueryService {
                 .toList();
     }
 
-    /** Una liquidación del corte frente al estado de cuenta: su número, sus 5 dígitos, sus fechas y su estado. */
+    /**
+     * Una liquidación del corte frente al estado de cuenta: su número, sus 5 dígitos, sus fechas y su estado.
+     *
+     * @param fechaPagoReal la de la acreditación confirmada (DIN-13)
+     * @param fechaPagoDelLiquidador la que declara su archivo en el registro de inicio de su bloque (AP-285)
+     */
     public record LiquidacionParaBanco(
             long id,
             long bancoId,
@@ -35,6 +40,7 @@ public class LiquidacionQueryService {
             String numeroLiquidacion5d,
             LocalDate fechaCorte,
             LocalDate fechaPagoReal,
+            LocalDate fechaPagoDelLiquidador,
             String estado) {}
 
     @Transactional(readOnly = true)
@@ -47,6 +53,7 @@ public class LiquidacionQueryService {
                         fila.numeroLiquidacion5d(),
                         fila.fechaCorte(),
                         fila.fechaPagoReal(),
+                        fila.fechaPagoTeorica(),
                         fila.estado()))
                 .toList();
     }

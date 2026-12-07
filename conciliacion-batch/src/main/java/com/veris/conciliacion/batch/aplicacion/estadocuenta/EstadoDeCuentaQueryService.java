@@ -71,7 +71,23 @@ public class EstadoDeCuentaQueryService {
         GRIS
     }
 
-    /** Una liquidación del corte frente al estado de cuenta. */
+    /** De dónde sale la fecha de pago que se muestra de una liquidación (AP-285). */
+    public enum OrigenFechaPago {
+        /** La fecha de la acreditación confirmada en el estado de cuenta del banco receptor. */
+        ESTADO_DE_CUENTA,
+        /** La que declara el liquidador en el registro de inicio de su archivo. */
+        LIQUIDADOR
+    }
+
+    /** La fecha de pago que se muestra de una liquidación, con su origen (AP-285). Solo informativa. */
+    public record FechaDePago(LocalDate fecha, OrigenFechaPago origen) {}
+
+    /**
+     * Una liquidación del corte frente al estado de cuenta.
+     *
+     * @param fechaPagoReal la de la acreditación confirmada (DIN-13)
+     * @param fechaPagoDelLiquidador la que declara su archivo (AP-285)
+     */
     public record LineaDeLiquidacion(
             long liquidacionId,
             long bancoId,
@@ -82,7 +98,18 @@ public class EstadoDeCuentaQueryService {
             Optional<Money> diferencia,
             Resultado resultado,
             Optional<Long> cruceBancarioId,
-            Optional<LocalDate> fechaPagoReal) {
+            Optional<LocalDate> fechaPagoReal,
+            Optional<LocalDate> fechaPagoDelLiquidador) {
+
+        /**
+         * La fecha de pago que se muestra (AP-285): primero, la de la acreditación confirmada; si no la hay, la del
+         * liquidador. No interviene en el resultado ni en el semáforo.
+         */
+        public Optional<FechaDePago> fechaDePago() {
+            return fechaPagoReal
+                    .map(fecha -> new FechaDePago(fecha, OrigenFechaPago.ESTADO_DE_CUENTA))
+                    .or(() -> fechaPagoDelLiquidador.map(fecha -> new FechaDePago(fecha, OrigenFechaPago.LIQUIDADOR)));
+        }
 
         /** Si el monto acreditado difiere de lo esperado, aunque sea un centavo. */
         public boolean conDiferencia() {
@@ -215,7 +242,8 @@ public class EstadoDeCuentaQueryService {
                     acreditacion.map(credito -> credito.valor().menos(esperado)),
                     resultadoDelVivo(vivo.get()),
                     Optional.of(vivo.get().id()),
-                    Optional.ofNullable(liquidacion.fechaPagoReal()));
+                    Optional.ofNullable(liquidacion.fechaPagoReal()),
+                    Optional.ofNullable(liquidacion.fechaPagoDelLiquidador()));
         }
         List<MovimientoBancario> candidatos = Optional.ofNullable(liquidacion.numeroLiquidacion5d())
                 .map(cinco -> porCincoDigitos.getOrDefault(cinco, List.of()))
@@ -250,7 +278,8 @@ public class EstadoDeCuentaQueryService {
                 Optional.of(diferencia),
                 resultado,
                 rechazado.map(CruceFila::id),
-                Optional.ofNullable(liquidacion.fechaPagoReal()));
+                Optional.ofNullable(liquidacion.fechaPagoReal()),
+                Optional.ofNullable(liquidacion.fechaPagoDelLiquidador()));
     }
 
     /**
@@ -300,7 +329,8 @@ public class EstadoDeCuentaQueryService {
                 Optional.empty(),
                 Resultado.COLISION,
                 Optional.empty(),
-                linea.fechaPagoReal());
+                linea.fechaPagoReal(),
+                linea.fechaPagoDelLiquidador());
     }
 
     private static LineaDeLiquidacion sinCruce(LiquidacionParaBanco liquidacion, Money esperado, Resultado resultado) {
@@ -314,7 +344,8 @@ public class EstadoDeCuentaQueryService {
                 Optional.empty(),
                 resultado,
                 Optional.empty(),
-                Optional.ofNullable(liquidacion.fechaPagoReal()));
+                Optional.ofNullable(liquidacion.fechaPagoReal()),
+                Optional.ofNullable(liquidacion.fechaPagoDelLiquidador()));
     }
 
     /** DIN-18 provisional (AP-226, hasta Q-113): el corte de la liquidación cae el último día de su mes. */

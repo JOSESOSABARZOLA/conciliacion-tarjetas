@@ -39,7 +39,9 @@ public final class EstadoDeCuentaResponses {
             String resultado,
             String semaforo,
             Long cruceBancarioId,
-            LocalDate fechaPagoReal) {}
+            LocalDate fechaPagoReal,
+            LocalDate fechaPago,
+            String origenFechaPago) {}
 
     /** 200 de {@code GET /cortes/{id}/estado-cuenta}. */
     public record EstadoDeCuentaResponse(

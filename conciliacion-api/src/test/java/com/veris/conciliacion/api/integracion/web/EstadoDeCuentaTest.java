@@ -156,7 +156,15 @@ class EstadoDeCuentaTest {
         assertThat(primera)
                 .containsEntry("resultado", "PROPUESTA")
                 .containsEntry("diferencia", "0.00")
-                .containsEntry("semaforo", "VERDE");
+                .containsEntry("semaforo", "VERDE")
+                .containsEntry("fechaPagoReal", null);
+        assertThat(JsonPath.<List<String>>read(vista, "$.liquidaciones[*].origenFechaPago"))
+                .as("sin acreditación confirmada, la fecha de pago es la que declara el liquidador (AP-285)")
+                .hasSize(total)
+                .containsOnly("LIQUIDADOR");
+        assertThat(JsonPath.<List<String>>read(vista, "$.liquidaciones[*].fechaPago"))
+                .containsOnly(GeneradorDeSinteticos.fechaDePago(escenario.fechaCorte())
+                        .toString());
         assertThat(((Map<?, ?>) primera.get("acreditacion")).get("monto")).isEqualTo(primera.get("valorEsperado"));
         assertThat(primera.get("valorEsperado")).isEqualTo(esperado(escenario, liquidaciones.getFirst()));
         assertThat(primera.get("valorEsperado"))
@@ -204,7 +212,10 @@ class EstadoDeCuentaTest {
                 .andExpect(jsonPath("$.resultado").value("CONFIRMADA"))
                 .andExpect(jsonPath("$.semaforo").value("VERDE"))
                 .andExpect(jsonPath("$.fechaPagoReal")
-                        .value(escenario.fechaCorte().plusDays(2).toString()));
+                        .value(escenario.fechaCorte().plusDays(2).toString()))
+                .andExpect(jsonPath("$.fechaPago")
+                        .value(escenario.fechaCorte().plusDays(2).toString()))
+                .andExpect(jsonPath("$.origenFechaPago").value("ESTADO_DE_CUENTA"));
 
         Map<String, Object> estados = jdbc.queryForMap(
                 "SELECT c.estado AS cruce, q.estado AS liquidacion, q.fecha_pago_real, p.estado_conciliacion AS movimiento"

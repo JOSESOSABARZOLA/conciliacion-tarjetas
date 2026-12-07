@@ -381,6 +381,9 @@ export type ResultadoContraEstadoDeCuenta =
   | 'SIN_ACREDITACION'
   | 'PENDIENTE_LEGITIMO';
 
+/** De dónde sale la fecha de pago de una liquidación (AP-285). */
+export type OrigenFechaPago = 'ESTADO_DE_CUENTA' | 'LIQUIDADOR';
+
 /** `LiquidacionContraEstadoDeCuenta`. */
 export interface LiquidacionContraEstadoDeCuenta {
   liquidacionId: number;
@@ -393,6 +396,9 @@ export interface LiquidacionContraEstadoDeCuenta {
   semaforo: SemaforoContraEstadoDeCuenta;
   cruceBancarioId: number | null;
   fechaPagoReal: string | null;
+  /** La de la acreditación confirmada y, si no la hay, la del archivo del liquidador (AP-285). Solo informativa. */
+  fechaPago: string | null;
+  origenFechaPago: OrigenFechaPago | null;
 }
 
 /** 200 de GET /cortes/{id}/estado-cuenta. */

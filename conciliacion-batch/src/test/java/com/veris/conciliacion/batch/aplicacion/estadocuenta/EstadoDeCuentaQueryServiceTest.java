@@ -3,7 +3,9 @@ package com.veris.conciliacion.batch.aplicacion.estadocuenta;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.FechaDePago;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.LineaDeLiquidacion;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.OrigenFechaPago;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resultado;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Semaforo;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.MovimientoBancario;
@@ -44,6 +46,26 @@ class EstadoDeCuentaQueryServiceTest {
         assertThat(resultado.get(0).valorEsperado()).isEqualTo(MONTO);
         assertThat(resultado.get(2)).isSameAs(lineas.get(2));
         assertThat(resultado.get(3).acreditacion()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("AP-285 La fecha de pago que se muestra es la de la acreditación confirmada y, si no la hay, la del"
+            + " liquidador; sin ninguna, no hay fecha. No cambia el resultado ni el semáforo")
+    void fechaDePago() {
+        LineaDeLiquidacion base = linea(1, credito(10, "12345"), Money.CERO, Resultado.POR_CRUZAR);
+        LocalDate acreditada = FECHA.plusDays(1);
+
+        LineaDeLiquidacion conLasDos = conFechas(base, Optional.of(acreditada), Optional.of(FECHA));
+        LineaDeLiquidacion soloLiquidador = conFechas(base, Optional.empty(), Optional.of(FECHA));
+        LineaDeLiquidacion soloReal = conFechas(base, Optional.of(acreditada), Optional.empty());
+
+        assertThat(conLasDos.fechaDePago()).contains(new FechaDePago(acreditada, OrigenFechaPago.ESTADO_DE_CUENTA));
+        assertThat(soloLiquidador.fechaDePago()).contains(new FechaDePago(FECHA, OrigenFechaPago.LIQUIDADOR));
+        assertThat(soloReal.fechaDePago()).contains(new FechaDePago(acreditada, OrigenFechaPago.ESTADO_DE_CUENTA));
+        assertThat(base.fechaDePago()).isEmpty();
+        assertThat(List.of(conLasDos, soloLiquidador, soloReal))
+                .extracting(LineaDeLiquidacion::resultado, LineaDeLiquidacion::semaforo)
+                .containsOnly(tuple(base.resultado(), base.semaforo()));
     }
 
     @Test
@@ -105,6 +127,23 @@ class EstadoDeCuentaQueryServiceTest {
                 Optional.of(diferencia),
                 resultado,
                 Optional.empty(),
+                Optional.empty(),
                 Optional.empty());
+    }
+
+    private static LineaDeLiquidacion conFechas(
+            LineaDeLiquidacion linea, Optional<LocalDate> real, Optional<LocalDate> delLiquidador) {
+        return new LineaDeLiquidacion(
+                linea.liquidacionId(),
+                linea.bancoId(),
+                linea.numeroLiquidacion(),
+                linea.fechaCorte(),
+                linea.valorEsperado(),
+                linea.acreditacion(),
+                linea.diferencia(),
+                linea.resultado(),
+                linea.cruceBancarioId(),
+                real,
+                delLiquidador);
     }
 }

@@ -12,6 +12,7 @@ import { firstValueFrom } from 'rxjs';
 import {
   EstadoDeCuenta as EstadoDeCuentaDeLaApi,
   LiquidacionContraEstadoDeCuenta,
+  OrigenFechaPago,
   SemaforoContraEstadoDeCuenta,
 } from '../../core/api/contrato';
 import { EstadoDeCuentaApi } from '../../core/api/estado-de-cuenta-api';
@@ -70,6 +71,12 @@ export class EstadoCuenta implements OnInit {
     { codigo: 'GRIS', clave: 'gris' },
   ];
   /** El color que se está mirando; sin filtro, todas. */
+  /** De dónde sale la fecha de pago que se muestra (AP-285). */
+  protected readonly origenes: Record<OrigenFechaPago, string> = {
+    ESTADO_DE_CUENTA: 'estado de cuenta',
+    LIQUIDADOR: 'archivo del liquidador',
+  };
+
   protected readonly filtro = signal<SemaforoContraEstadoDeCuenta | null>(null);
   protected readonly lineas = computed(() => {
     const filtro = this.filtro();
