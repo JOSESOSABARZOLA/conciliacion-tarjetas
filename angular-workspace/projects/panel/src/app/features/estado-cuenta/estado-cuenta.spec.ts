@@ -125,7 +125,7 @@ describe('EstadoCuenta', () => {
     expect(filas[1].textContent).toContain('Varias acreditaciones posibles');
     expect(boton(filas[1], 'Confirmar')).toBeUndefined();
     expect(elemento.querySelectorAll('table')[1].textContent).toContain('TRANSFERENCIA SINTETICA SIN LIQUIDACION');
-    expect(elemento.textContent).toContain('Q-98');
+    expect(elemento.textContent).toContain('Q-113');
   });
 
   it('CP-041-02-2 confirmar un cruce lo envía y vuelve a leer el estado de cuenta', async () => {

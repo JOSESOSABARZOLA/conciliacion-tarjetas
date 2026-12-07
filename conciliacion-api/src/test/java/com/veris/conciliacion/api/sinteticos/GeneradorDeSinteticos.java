@@ -101,7 +101,7 @@ public final class GeneradorDeSinteticos {
         Path reporte = escribir(
                 salida.resolve("reporte-bc").resolve("reporte-bc-sintetico-" + fecha + ".xlsx"),
                 ReporteBcSintetico.escribir(layouts.reporteBc().campos(), escenario.partidas()));
-        // El estado de cuenta del banco receptor de la semana, con el layout provisional del pack común (AP-226,
+        // El estado de cuenta del banco receptor de la semana, con el layout del pack común (AP-226,
         // AP-233)
         Path estadoDeCuenta = escribir(
                 salida.resolve("estado-cuenta").resolve("estado-cuenta-sintetico-" + fecha + ".xlsx"),

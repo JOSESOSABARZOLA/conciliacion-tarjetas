@@ -84,7 +84,7 @@ public class LecturaDeExcel {
     }
 
     /**
-     * El estado de cuenta del banco receptor, con el layout del pack común (AP-226; provisional hasta Q-98).
+     * El estado de cuenta del banco receptor, con el layout del pack común (AP-226; confirmado en AP-278).
      *
      * @throws LecturaNoValida si el pack común no tiene un único layout del estado de cuenta en Excel, o el archivo no
      *     se puede leer con él

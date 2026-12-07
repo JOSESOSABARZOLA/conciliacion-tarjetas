@@ -37,7 +37,7 @@ export class Carga implements OnInit {
   protected readonly tipos: { valor: TipoDeArchivo; etiqueta: string }[] = [
     { valor: 'LIQUIDACION', etiqueta: 'Liquidación del liquidador (ZIP o Excel)' },
     { valor: 'PARTIDAS_ABIERTAS_ERP', etiqueta: 'Reporte de cuentas por cobrar del ERP' },
-    { valor: 'ESTADO_CUENTA', etiqueta: 'Estado de cuenta del banco receptor (provisional)' },
+    { valor: 'ESTADO_CUENTA', etiqueta: 'Estado de cuenta del banco receptor' },
   ];
   protected readonly tipo = new FormControl<TipoDeArchivo>('LIQUIDACION', { nonNullable: true });
   protected readonly banco = new FormControl<number | null>(null);

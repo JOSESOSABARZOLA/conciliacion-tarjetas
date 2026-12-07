@@ -447,7 +447,7 @@ public class IngestaService {
     }
 
     /**
-     * Un estado de cuenta se lee con el layout provisional del pack común (AP-226) y tiene que traer al menos un
+     * Un estado de cuenta se lee con el layout del pack común (AP-226, AP-278) y tiene que traer al menos un
      * movimiento; llega con su banco receptor, que tiene que tener una cuenta registrada.
      */
     private EstadoArchivo validarEstadoCuenta(ArchivoIngestado archivo, PackDesplegado comun) {

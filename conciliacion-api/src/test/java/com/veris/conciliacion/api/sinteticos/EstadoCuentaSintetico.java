@@ -14,7 +14,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 /**
- * El estado de cuenta sintético del banco receptor de una entrega de Diners, con el layout provisional del pack común
+ * El estado de cuenta sintético del banco receptor de una entrega de Diners, con el layout del pack común
  * (AP-226): la primera liquidación tiene su acreditación exacta, la segunda una con un centavo de más, la tercera dos
  * acreditaciones con sus mismos dígitos, y las demás ninguna. Lleva además un crédito de Diners cuya liquidación no es
  * del corte, y dos movimientos que no son de Diners (una comisión y una transferencia con el mismo código que los

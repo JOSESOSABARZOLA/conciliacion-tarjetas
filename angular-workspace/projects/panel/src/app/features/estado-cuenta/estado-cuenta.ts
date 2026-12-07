@@ -32,7 +32,7 @@ interface ColorDelSemaforo {
  * SCR-011: las liquidaciones del corte frente al estado de cuenta del banco receptor (HU-041; RIP-03; AP-226).
  * Cruzar propone; una persona confirma o rechaza cada cruce (D-3). Tolerancia cero (AP-277): el semáforo del backend dice
  * qué necesita cada liquidación, y una diferencia, aunque sea de un centavo, solo se acepta con su justificación.
- * Reglas provisionales hasta Q-98 y Q-113.
+ * Regla provisional hasta Q-113.
  */
 @Component({
   selector: 'conc-estado-cuenta',

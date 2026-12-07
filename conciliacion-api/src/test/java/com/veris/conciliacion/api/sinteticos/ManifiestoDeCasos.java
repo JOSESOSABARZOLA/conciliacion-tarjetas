@@ -64,8 +64,7 @@ final class ManifiestoDeCasos {
                                 p.caso().esperado()))
                         .append(" |\n"));
         texto.append("\n## Estado de cuenta del banco receptor\n\n")
-                .append(
-                        "`estado-cuenta/estado-cuenta-sintetico-<corte>.xlsx`, con el layout provisional del pack común")
+                .append("`estado-cuenta/estado-cuenta-sintetico-<corte>.xlsx`, con el layout del pack común")
                 .append(" (AP-226, Q-98). Se carga como estado de cuenta, eligiendo el banco receptor Banco Pichincha")
                 .append(
                         " (cuenta sintética del perfil `local`), y se cruza desde el corte. Las acreditaciones llegan dos")

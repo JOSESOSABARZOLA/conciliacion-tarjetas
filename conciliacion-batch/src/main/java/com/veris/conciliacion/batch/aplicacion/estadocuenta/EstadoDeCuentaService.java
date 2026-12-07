@@ -36,7 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class EstadoDeCuentaService {
 
-    /** La regla con que se propone el crédito del mismo monto, provisional hasta Q-98 (AP-226). */
+    /** La regla con que se propone el crédito del mismo monto (DIN-11, DIN-14; AP-226). */
     static final String REGLA = "liquidacion-5-digitos-y-monto (DIN-11, DIN-14; provisional AP-226)";
 
     /** La regla con que se propone el crédito con otro monto, para que una persona decida (AP-277). */

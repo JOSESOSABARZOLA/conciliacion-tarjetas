@@ -640,11 +640,11 @@ class NormalizerTest {
     }
 
     /**
-     * El estado de cuenta del banco receptor con el layout provisional del pack común (AP-226): la llave débil sale del
-     * concepto con las transformaciones del layout. Valores inventados; pendiente de validar con real (Q-98).
+     * El estado de cuenta del banco receptor con el layout del pack común (AP-226, AP-278): la llave débil sale del
+     * concepto con las transformaciones del layout. Valores inventados; el layout se validó con el real en el paso C (AP-267).
      */
     @Nested
-    @DisplayName("Estado de cuenta con el layout provisional del pack común (HU-041)")
+    @DisplayName("Estado de cuenta con el layout del pack común (HU-041)")
     class EstadoDeCuenta {
 
         private static final List<Object> CABECERA =

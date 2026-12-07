@@ -1,44 +1,44 @@
 # Estado de cuenta del banco receptor de Diners (Banco Pichincha): las acreditaciones con que el liquidador paga cada
-# liquidación (DIN-09, DIN-11 a DIN-13). PROVISIONAL (AP-226): VERIS aún no lo ha entregado (Q-98). En las capturas
-# documentadas el archivo del banco no muestra cabecera (doc 22 §2.2.4); los nombres de columna son los de la tabla de
-# cruce que arma hoy el analista con sus movimientos (doc 22 §2.5). Se leen como origen_provisional, solo en borrador y
-# con el estado de cuenta sintético (V6 no deja pasar el pack a producción con ellos).
+# liquidación (DIN-09, DIN-11 a DIN-13).
+#
+# Confirmado (AP-278, 06-dic-2026) con el estado de cuenta real que entregó VERIS el 03-dic-2026, leído solo en su
+# estructura (AP-260, paso B-02; evidencias/2026-12-04_paso-a-estructura-dc.md §3), y con lo que VERIS respondió de Q-98
+# por medio del líder técnico: un área de VERIS lo envía por correo a la analista de conciliación de Diners, que lo
+# descarga y lo carga en el panel. Siguen abiertos con qué frecuencia llega y qué periodo cubre (Q-98).
+#
+# El archivo trae cabecera y 8 columnas, todas con celdas de texto. El lector lee cada celda como texto, así que `Monto` y
+# `Fecha` se convierten con el tipo y el formato de su campo. `Saldo` no se usa.
 #
 # El concepto trae el número de la liquidación al final (p. ej. "NNNNNNNN-<LIQUIDADOR>-<referencia y liquidación>"):
-# los 5 últimos dígitos de ese número son la llave débil del cruce (DIN-11).
-#
-# Estado de cuenta real (AP-260, paso B-02): el que entregó VERIS el 03-dic-2026, leído solo en su estructura
-# (evidencias/2026-12-04_paso-a-estructura-dc.md §3). Trae cabecera y 8 columnas, todas con celdas de texto; el lector
-# lee cada celda como texto, así que `Monto` y `Fecha` se convierten con el tipo y el formato de su campo. `Saldo` no se
-# usa. El código de transacción no distingue a Diners: el de sus créditos también es el de las transferencias por
-# internet. Por eso, como hace la analista, solo entran los movimientos cuyo concepto es de DINERS y termina en el
-# número de la liquidación; los demás se excluyen y se cuentan (PM-01, evidencias/2026-12-05_proceso-manual-diners.md).
+# los 5 últimos dígitos de ese número son la llave débil del cruce (DIN-11). El código de transacción no distingue a
+# Diners: el de sus créditos también es el de las transferencias por internet. Por eso, como hace la analista, solo entran
+# los movimientos cuyo concepto es de DINERS y termina en el número de la liquidación; los demás se excluyen y se cuentan
+# (PM-01, evidencias/2026-12-05_proceso-manual-diners.md).
 layout:
   id: estado-cuenta-pichincha
-  descripcion: "Estado de cuenta del banco receptor de Diners, en Excel, con el layout de la tabla de cruce actual"
+  descripcion: "Estado de cuenta del banco receptor de Diners, en Excel, tal como lo recibe la analista"
   rol: estado_cuenta
   inmutable: true                               # un movimiento bancario no se modifica (RF-051; PAC-17)
 fuente:
-  canal: POR_CONFIRMAR                          # hoy lo provee otra área de VERIS (DIN-09; Q-98)
+  canal: correo                                 # un área de VERIS lo envía a la analista, que lo carga (Q-98; AP-278)
 archivo:
-  formato: POR_CONFIRMAR
-  formato_provisional: xlsx
-  encoding: POR_CONFIRMAR
+  formato: xlsx
+  encoding: "n/a"
   hoja: 0
-  tiene_cabecera: true                          # las capturas no muestran la del banco: por confirmar (Q-98)
+  tiene_cabecera: true
 campos:
-  - { origen: POR_CONFIRMAR, destino: fecha_acreditacion, tipo: fecha, obligatorio: true,
-      origen_provisional: "Fecha", formato_origen: "DD/MM/AAAA" }        # fecha de pago real (DIN-13)
-  - { origen: POR_CONFIRMAR, destino: ignorar, tipo: string, origen_provisional: "Codigo" }   # código de transacción
-  - { origen: POR_CONFIRMAR, destino: concepto, tipo: string, obligatorio: true, origen_provisional: "Concepto" }
-  - { origen: POR_CONFIRMAR, destino: numero_liquidacion_corto, tipo: string, origen_provisional: "Concepto",
+  - { origen: "Fecha", destino: fecha_acreditacion, tipo: fecha, obligatorio: true,
+      formato_origen: "DD/MM/AAAA" }                                      # fecha de pago real (DIN-13)
+  - { origen: "Codigo", destino: ignorar, tipo: string }                  # código de transacción
+  - { origen: "Concepto", destino: concepto, tipo: string, obligatorio: true }
+  - { origen: "Concepto", destino: numero_liquidacion_corto, tipo: string,
       transformaciones: [ { tipo: regex_extraer, parametros: { patron: "DINERS.*-([0-9]+)\\s*$" } },
                           { tipo: ultimos_n_digitos, parametros: { n: "5" } } ] }   # DIN-11
-  - { origen: POR_CONFIRMAR, destino: tipo_movimiento, tipo: string, obligatorio: true, origen_provisional: "Tipo" }
-  - { origen: POR_CONFIRMAR, destino: referencia_bancaria, tipo: string, origen_provisional: "Documento" }
-  - { origen: POR_CONFIRMAR, destino: ignorar, tipo: string, origen_provisional: "Oficina" }   # agencia
-  - { origen: POR_CONFIRMAR, destino: monto_movimiento, tipo: decimal, obligatorio: true, origen_provisional: "Monto" }
-  - { origen: POR_CONFIRMAR, destino: ignorar, tipo: string, origen_provisional: "Saldo" }    # saldo de la cuenta
+  - { origen: "Tipo", destino: tipo_movimiento, tipo: string, obligatorio: true }
+  - { origen: "Documento", destino: referencia_bancaria, tipo: string }
+  - { origen: "Oficina", destino: ignorar, tipo: string }                 # agencia
+  - { origen: "Monto", destino: monto_movimiento, tipo: decimal, obligatorio: true }
+  - { origen: "Saldo", destino: ignorar, tipo: string }                   # saldo de la cuenta
 filtros_exclusion:
   # Sin número de liquidación es que el concepto no es de un pago de Diners: transferencias, depósitos, comisiones
   - { id: no-es-del-liquidador, condicion: "numero_liquidacion_corto == null",
