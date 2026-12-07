@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.18.0-borrador
-  description: '**0.18.0-borrador (AP-285, 07-dic-2026):** la fecha de pago de una liquidación en el estado de cuenta del corte (SCR-011). `LiquidacionContraEstadoDeCuenta` suma `fechaPago` y `origenFechaPago`: la fecha de la acreditación confirmada y, si no la hay, la que declara el liquidador en su archivo. Solo informativa. `fechaPagoReal` no cambia.
+  version: 0.19.0-borrador
+  description: '**0.19.0-borrador (AP-286, 07-dic-2026):** el cuadre con el banco a la vista (SCR-011, SCR-002). `LiquidacionContraEstadoDeCuenta` suma `numeroLiquidacion5d` y `sumas` (vales, total del vale, comisión, valor a pagar y retenciones, sin rechazados ni anulados). `ResumenEstadoDeCuenta` suma `totales` (esperado, acreditado, diferencia y si cuadra) y `creditosSinLiquidacion` (conteo y monto). La tarjeta de `getDashboard` (OPA-004) suma `estadoCuenta`. `getCortesXLibroDeCuadreXlsx` (OPA-084) genera el libro de cuadre del corte en Excel. Campos nuevos; ninguno cambia de significado.
+
+  **0.18.0-borrador (AP-285, 07-dic-2026):** la fecha de pago de una liquidación en el estado de cuenta del corte (SCR-011). `LiquidacionContraEstadoDeCuenta` suma `fechaPago` y `origenFechaPago`: la fecha de la acreditación confirmada y, si no la hay, la que declara el liquidador en su archivo. Solo informativa. `fechaPagoReal` no cambia.
 
   **0.17.1-borrador (AP-278, 06-dic-2026):** solo descripción: `valorEsperado` de `LiquidacionContraEstadoDeCuenta` es el valor a pagar de los vales sin rechazados menos sus retenciones de IVA y de renta, como se calcula desde AP-260 (DIN-15). La interfaz no cambia.
 
@@ -381,6 +383,11 @@ paths:
                           - string
                           - 'null'
                           description: Número del documento del ERP de la última exportación del corte; nulo mientras no se registre (SCR-013)
+                        estadoCuenta:
+                          anyOf:
+                          - $ref: '#/components/schemas/EstadoDeCuentaDeLaTarjeta'
+                          - type: 'null'
+                          description: Cómo va el corte frente al estado de cuenta (AP-286); nulo si no hay ningún estado de cuenta cargado o el corte no tiene liquidaciones
                       required:
                       - bancoId
                       - semaforo
@@ -393,6 +400,7 @@ paths:
                       - debiles
                       - sobrantes
                       - numeroDiarioAx
+                      - estadoCuenta
                   trabajoPendiente:
                     type: array
                     items:
@@ -5720,6 +5728,82 @@ paths:
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
+  /cortes/{id}/libro-de-cuadre.xlsx:
+    get:
+      operationId: getCortesXLibroDeCuadreXlsx
+      tags:
+      - Estado de cuenta
+      summary: Libro de cuadre del corte
+      x-id: OPA-084
+      x-estado: propuesto
+      x-fuente: AP-286 (líder técnico, 07-dic-2026)
+      x-roles: AN, CO, AU, AD
+      x-pantallas: SCR-011
+      x-historias: HU-041, HU-009
+      description: 'El trabajo que hoy hace a mano la analista, en un Excel generado al momento con lo que tiene el motor (AP-286). Seis hojas: Resumen (corte, archivos, versión del pack, conteos y el control total del estado de cuenta); Base normalizada (una fila por vale válido, sin rechazados ni anulados, con todas sus columnas originales en el orden del layout salvo las de datos personales, y las calculadas: total del vale, si coincide con el total declarado según la fórmula del pack, los 5 dígitos de la liquidación y el depósito esperado); Rechazados (las mismas columnas, con la causal y su descripción del pack); Tabla dinámica (una fila por liquidación, con sus sumas, su acreditación, la diferencia, el resultado, el semáforo y la fecha de pago, y una fila de totales); Estado de cuenta (los créditos en las fechas del corte, con los 5 dígitos de su concepto y la liquidación con que cruzaron); y Cómo se calcula. Los importes son celdas numéricas con dos decimales (D-L1); no hay fórmulas (D-L2). Las cifras son las mismas de `getCortesXEstadoCuenta`. Sin estado de cuenta cargado, el libro se genera sin la parte del banco (D-L6). No se guarda; la descarga queda en la auditoría (D-L4)'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '400':
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '403':
+          description: 'El rol no tiene permiso: `ROL_SIN_PERMISO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '404':
+          description: 'Recurso inexistente: `RECURSO_NO_ENCONTRADO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
   /exportables:
     get:
       operationId: getExportables
@@ -8880,6 +8964,38 @@ components:
           - amarillo
           - rojo
           - gris
+        totales:
+          type: object
+          description: 'El control de la analista, «suma de los créditos = suma de lo que deposita el liquidador», para todo el corte (AP-286). Un total que cuadra puede esconder diferencias que se compensan entre liquidaciones: esas se ven en el semáforo de cada una'
+          properties:
+            valorEsperado:
+              $ref: '#/components/schemas/Dinero'
+              description: Suma de `valorEsperado` de las liquidaciones del corte
+            acreditado:
+              $ref: '#/components/schemas/Dinero'
+              description: Suma del monto de la acreditación que se muestra en `acreditacion` de cada liquidación, salvo la de una liquidación RECHAZADA, porque una persona dijo que ese crédito no es su pago; una liquidación sin acreditación suma cero
+            diferencia:
+              $ref: '#/components/schemas/Dinero'
+              description: Acreditado menos esperado
+            cuadra:
+              type: boolean
+              description: Verdadero si la diferencia es cero, al centavo
+          required:
+          - valorEsperado
+          - acreditado
+          - diferencia
+          - cuadra
+        creditosSinLiquidacion:
+          type: object
+          description: Cuántos créditos del estado de cuenta en las fechas del corte no corresponden a ninguna de sus liquidaciones, y su suma (AP-286)
+          properties:
+            conteo:
+              type: integer
+            monto:
+              $ref: '#/components/schemas/Dinero'
+          required:
+          - conteo
+          - monto
       required:
       - propuestas
       - confirmadas
@@ -8890,6 +9006,63 @@ components:
       - sinAcreditacion
       - pendientesLegitimos
       - confirmadasConDiferencia
+      - semaforo
+      - totales
+      - creditosSinLiquidacion
+    SumasDeLiquidacion:
+      type: object
+      description: 'Las sumas de los vales de una liquidación, sin los rechazados ni los anulados, como la tabla dinámica de la analista (AP-286). Los importes son los que trae el archivo del liquidador'
+      properties:
+        vales:
+          type: integer
+        totalVale:
+          $ref: '#/components/schemas/Dinero'
+          description: Suma de comisión más valor a pagar de cada vale (DIN-14)
+        comision:
+          $ref: '#/components/schemas/Dinero'
+        valorPago:
+          $ref: '#/components/schemas/Dinero'
+          description: El valor a pagar, ya sin la comisión
+        retencionIva:
+          $ref: '#/components/schemas/Dinero'
+        retencionRenta:
+          $ref: '#/components/schemas/Dinero'
+      required:
+      - vales
+      - totalVale
+      - comision
+      - valorPago
+      - retencionIva
+      - retencionRenta
+    EstadoDeCuentaDeLaTarjeta:
+      type: object
+      description: Las liquidaciones del corte frente al estado de cuenta, para la tarjeta del tablero (AP-286)
+      properties:
+        liquidaciones:
+          type: integer
+        conciliadas:
+          type: integer
+          description: Confirmadas, con o sin una diferencia aceptada
+        semaforo:
+          type: object
+          description: Cuántas liquidaciones hay de cada color, como en `ResumenEstadoDeCuenta`
+          properties:
+            verde:
+              type: integer
+            amarillo:
+              type: integer
+            rojo:
+              type: integer
+            gris:
+              type: integer
+          required:
+          - verde
+          - amarillo
+          - rojo
+          - gris
+      required:
+      - liquidaciones
+      - conciliadas
       - semaforo
     MovimientoDeEstadoDeCuenta:
       type: object
@@ -8934,11 +9107,18 @@ components:
           type:
           - string
           - 'null'
+        numeroLiquidacion5d:
+          type:
+          - string
+          - 'null'
+          description: Los 5 últimos dígitos del número, con los que se busca su crédito en el estado de cuenta (DIN-11; AP-286)
         fechaCorte:
           type:
           - string
           - 'null'
           format: date
+        sumas:
+          $ref: '#/components/schemas/SumasDeLiquidacion'
         valorEsperado:
           $ref: '#/components/schemas/Dinero'
           description: 'Lo que se debía pagar, lo que deposita el liquidador por la liquidación (DIN-15; AP-260): el valor a pagar de sus vales sin rechazados ni anulados, ya sin la comisión, menos sus retenciones de IVA y de renta'
@@ -9012,6 +9192,8 @@ components:
       - fechaPagoReal
       - fechaPago
       - origenFechaPago
+      - numeroLiquidacion5d
+      - sumas
     Exportacion:
       type: object
       description: Un archivo al ERP con su estado (EST-07; AP-228)
