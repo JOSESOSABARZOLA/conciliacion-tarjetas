@@ -338,7 +338,10 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
                 Recorrido.texto(cuadre.path("tipo_inicio")),
                 Recorrido.texto(cuadre.path("tipo_detalle")),
                 Recorrido.texto(cuadre.path("tipo_total")),
-                importes));
+                importes,
+                Optional.of(cuadre.path("campo_fecha_pago"))
+                        .filter(campo -> !campo.isMissingNode())
+                        .map(Recorrido::texto)));
     }
 
     /** Un valor de parámetro ya validado por el esquema: texto, verdadero o falso, o una lista de textos. */

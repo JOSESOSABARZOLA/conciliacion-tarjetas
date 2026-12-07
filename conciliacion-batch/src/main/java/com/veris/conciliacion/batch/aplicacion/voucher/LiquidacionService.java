@@ -59,7 +59,8 @@ public class LiquidacionService {
                     liquidacion.totalComision().valor(),
                     liquidacion.totalIva().valor(),
                     liquidacion.totalRenta().valor(),
-                    liquidacion.totalNeto().valor()));
+                    liquidacion.totalNeto().valor(),
+                    liquidacion.fechaPago().orElse(null)));
             long id = nueva.orElseGet(() -> existente(destino, liquidacion.numeroLiquidacion(), marca));
             ids.put(clave(liquidacion.numeroLiquidacion(), liquidacion.marca()), id);
         }

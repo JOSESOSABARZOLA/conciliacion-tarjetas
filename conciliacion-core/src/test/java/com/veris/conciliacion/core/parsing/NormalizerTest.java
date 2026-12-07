@@ -2,6 +2,7 @@ package com.veris.conciliacion.core.parsing;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.expresiones.EvaluadorPropio;
@@ -25,6 +26,8 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * El parser declarativo con el layout real del pack de liquidación en Excel (HU-015 a HU-017). Los Excel los escribe
@@ -335,6 +338,121 @@ class NormalizerTest {
         assertThat(resultado.cuadra()).isTrue();
         assertThat(liquidacion.totalBruto()).isEqualTo(Money.de("0.30"));
         assertThat(liquidacion.totalBruto().valor().scale()).isEqualTo(2);
+    }
+
+    @Nested
+    @DisplayName("AP-285 La fecha de pago del registro de inicio del bloque")
+    class FechaDePago {
+
+        private static final int FECHA_DE_PAGO = 20261126;
+        private static final int LINEA_DEL_INICIO = 2;
+
+        @Test
+        @DisplayName("AP-285-1 La liquidación toma la fecha de pago de su registro de inicio; el vale, la suya")
+        void delRegistroDeInicio() {
+            ResultadoNormalizacion resultado = normalizar(conPago(FECHA_DE_PAGO, vale("4521", "10.10")));
+
+            assertThat(resultado.liquidaciones())
+                    .singleElement()
+                    .extracting(LiquidacionNormalizada::fechaPago)
+                    .isEqualTo(Optional.of(LocalDate.of(2026, 11, 26)));
+            assertThat(resultado.vouchers().getFirst().fecha("fecha_vale")).contains(LocalDate.of(2026, 11, 24));
+            assertThat(resultado.avisos()).isEmpty();
+        }
+
+        @ParameterizedTest(name = "AP-285-2 Sin fecha de pago en el registro de inicio: «{0}»")
+        @ValueSource(strings = {"", "0"})
+        void sinFecha(String valor) {
+            Object fecha = valor.isEmpty() ? "" : Integer.valueOf(valor);
+
+            ResultadoNormalizacion resultado = normalizar(conPago(fecha, vale("4521", "10.10")));
+
+            assertThat(resultado.liquidaciones())
+                    .singleElement()
+                    .satisfies(
+                            liquidacion -> assertThat(liquidacion.fechaPago()).isEmpty());
+            assertThat(resultado.avisos()).isEmpty();
+            assertThat(resultado.observadas()).isEmpty();
+        }
+
+        @Test
+        @DisplayName(
+                "AP-285-3 Una fecha de pago que no es una fecha deja la liquidación sin ella y avisa, sin observar")
+        void noEsFecha() {
+            List<List<Object>> filas = conPago(20261340, vale("4521", "10.10"));
+
+            ResultadoNormalizacion resultado = normalizar(filas);
+
+            assertThat(resultado.liquidaciones())
+                    .singleElement()
+                    .satisfies(
+                            liquidacion -> assertThat(liquidacion.fechaPago()).isEmpty());
+            assertThat(resultado.avisos()).singleElement().satisfies(aviso -> {
+                assertThat(aviso.linea()).isEqualTo(LINEA_DEL_INICIO);
+                assertThat(aviso.motivo()).contains("fecha de pago").doesNotContain("20261340");
+            });
+            assertThat(resultado.observadas()).isEmpty();
+            assertThat(resultado.vouchers()).hasSize(1);
+            assertThat(resultado.vouchers().size() + resultado.totalExcluidos()).isEqualTo(resultado.registrosLeidos());
+        }
+
+        @Test
+        @DisplayName("AP-285-4 Dos bloques de la misma liquidación con la misma fecha de pago la conservan")
+        void mismaFechaEnDosBloques() {
+            List<List<Object>> filas = new ArrayList<>(conPago(FECHA_DE_PAGO, vale("4521", "10.10")));
+            filas.addAll(conPago(FECHA_DE_PAGO, vale("4522", "20.20")));
+
+            ResultadoNormalizacion resultado = normalizar(filas);
+
+            assertThat(resultado.liquidaciones()).singleElement().satisfies(liquidacion -> {
+                assertThat(liquidacion.vouchers()).isEqualTo(2);
+                assertThat(liquidacion.fechaPago()).contains(LocalDate.of(2026, 11, 26));
+            });
+            assertThat(resultado.avisos()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("AP-285-5 Dos bloques de la misma liquidación con fechas de pago distintas la dejan sin ninguna")
+        void fechasDistintas() {
+            List<List<Object>> filas = new ArrayList<>(conPago(FECHA_DE_PAGO, vale("4521", "10.10")));
+            filas.addAll(conPago(20261127, vale("4522", "20.20")));
+            filas.addAll(conPago(20261127, vale("4523", "30.30")));
+
+            ResultadoNormalizacion resultado = normalizar(filas);
+
+            assertThat(resultado.liquidaciones())
+                    .singleElement()
+                    .satisfies(
+                            liquidacion -> assertThat(liquidacion.fechaPago()).isEmpty());
+            // Un solo aviso por liquidación, en el primer bloque que la contradice
+            assertThat(resultado.avisos())
+                    .singleElement()
+                    .extracting(ResultadoNormalizacion.Anotacion::linea)
+                    .isEqualTo(5);
+        }
+
+        @Test
+        @DisplayName("AP-285-6 Cada liquidación toma la fecha de pago de su propio bloque")
+        void porLiquidacion() {
+            List<List<Object>> filas = new ArrayList<>(conPago(FECHA_DE_PAGO, vale("4521", "10.10")));
+            filas.addAll(bloque(OTRA_LIQUIDACION, vale("4600", "5.00")));
+
+            ResultadoNormalizacion resultado = normalizar(filas);
+
+            assertThat(resultado.liquidaciones())
+                    .extracting(LiquidacionNormalizada::numeroLiquidacion, LiquidacionNormalizada::fechaPago)
+                    .containsExactlyInAnyOrder(
+                            tuple(LIQUIDACION, Optional.of(LocalDate.of(2026, 11, 26))),
+                            tuple(OTRA_LIQUIDACION, Optional.empty()));
+        }
+
+        /** Un bloque de {@link #LIQUIDACION} con esta fecha de pago en la columna de su registro de inicio. */
+        @SafeVarargs
+        private List<List<Object>> conPago(Object fechaDePago, Map<String, Object>... vales) {
+            List<List<Object>> filas = bloque(LIQUIDACION, vales);
+            filas.getFirst().set(columnaDe(cuadre.campoFechaPago().orElseThrow()), fechaDePago);
+            return filas;
+        }
     }
 
     private ResultadoNormalizacion normalizar(List<List<Object>> filas) {

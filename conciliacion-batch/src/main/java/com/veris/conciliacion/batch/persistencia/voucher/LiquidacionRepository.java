@@ -23,7 +23,8 @@ public class LiquidacionRepository {
             BigDecimal totalComision,
             BigDecimal totalIva,
             BigDecimal totalRenta,
-            BigDecimal totalNeto) {}
+            BigDecimal totalNeto,
+            LocalDate fechaPagoTeorica) {}
 
     /** Una liquidación ya registrada: su id y el archivo del que salió. */
     public record LiquidacionExistente(long id, long archivoId) {}
@@ -42,9 +43,10 @@ public class LiquidacionRepository {
     public Optional<Long> insertarSiNoExiste(NuevaLiquidacion liquidacion) {
         return jdbc.sql("""
                         INSERT INTO liquidaciones (banco_id, archivo_id, corte_id, numero_liquidacion, marca, fecha_corte,
-                                                   total_bruto, total_comision, total_iva, total_renta, total_neto, estado)
+                                                   fecha_pago_teorica, total_bruto, total_comision, total_iva,
+                                                   total_renta, total_neto, estado)
                         VALUES (:banco, :archivo, :corte, :numero, :marca, :fecha,
-                                :bruto, :comision, :iva, :renta, :neto, 'ABIERTA')
+                                :pagoTeorica, :bruto, :comision, :iva, :renta, :neto, 'ABIERTA')
                         ON CONFLICT DO NOTHING
                         RETURNING id
                         """)
@@ -54,6 +56,7 @@ public class LiquidacionRepository {
                 .param("numero", liquidacion.numeroLiquidacion())
                 .param("marca", liquidacion.marca())
                 .param("fecha", liquidacion.fechaCorte())
+                .param("pagoTeorica", liquidacion.fechaPagoTeorica())
                 .param("bruto", liquidacion.totalBruto())
                 .param("comision", liquidacion.totalComision())
                 .param("iva", liquidacion.totalIva())

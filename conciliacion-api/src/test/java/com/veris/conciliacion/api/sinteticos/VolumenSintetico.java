@@ -74,7 +74,7 @@ public final class VolumenSintetico {
                     CasoSintetico.PARTIDA_SIN_VALE));
         }
         return new Entrega(
-                zip(layouts, todos),
+                zip(layouts, todos, EscenarioDiners.fechaDePago(corte)),
                 ReporteBcSintetico.escribirEnFlujo(layouts.reporteBc().campos(), partidas),
                 vales,
                 valesConPartida,
@@ -149,13 +149,17 @@ public final class VolumenSintetico {
         return BigDecimal.valueOf(CENTAVOS_MINIMOS + azar.nextInt(CENTAVOS_RANGO), 2);
     }
 
-    private static byte[] zip(LayoutsDelRepositorio layouts, List<ValeSintetico> vales) {
+    private static byte[] zip(LayoutsDelRepositorio layouts, List<ValeSintetico> vales, LocalDate fechaDePago) {
         ByteArrayOutputStream salida = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(salida)) {
             for (GrupoDiners grupo : GrupoDiners.values()) {
                 zip.putNextEntry(new ZipEntry(grupo.archivo()));
                 zip.write(ExcelDinersSintetico.escribir(
-                        grupo, layouts.liquidacionDiners().campos(), vales, ExcelDinersSintetico.Variante.NORMAL));
+                        grupo,
+                        layouts.liquidacionDiners().campos(),
+                        vales,
+                        ExcelDinersSintetico.Variante.NORMAL,
+                        fechaDePago));
                 zip.closeEntry();
             }
         } catch (IOException e) {

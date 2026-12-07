@@ -164,7 +164,12 @@
         "tipo_inicio": { "$ref": "#/$defs/texto" },
         "tipo_detalle": { "$ref": "#/$defs/texto" },
         "tipo_total": { "$ref": "#/$defs/texto" },
-        "importes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" } }
+        "importes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" } },
+        "campo_fecha_pago": {
+          "description": "Campo de tipo fecha del layout cuya columna, en el registro de inicio, trae la fecha de pago del bloque (AP-285)",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        }
       }
     },
     "validaciones": {

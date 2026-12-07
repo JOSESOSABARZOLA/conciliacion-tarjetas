@@ -32,6 +32,8 @@ public class FilasObservadasQueryService {
 
     public static final String OBSERVADA = "OBSERVADA";
     public static final String APARTADA = "APARTADA";
+    /** Dónde guardan los metadatos del archivo los avisos de su lectura (AP-285). */
+    static final String AVISOS = "avisos";
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Map<String, RolLayout> ROL_DEL_TIPO = Map.of(
@@ -94,7 +96,11 @@ public class FilasObservadasQueryService {
                         .toList());
     }
 
-    /** Las filas observadas y las apartadas de los metadatos, en orden de línea. */
+    /**
+     * Las filas observadas y las apartadas de los metadatos, en orden de línea. Una fila con un aviso de la lectura (por
+     * ejemplo, una fecha de pago que no es una fecha; AP-285) se muestra como observada: la analista tiene que verla,
+     * aunque para la ecuación de registros ya cuente en otro sitio.
+     */
     private static List<FilaObservada> marcadas(String metadatos) {
         List<FilaObservada> filas = new ArrayList<>();
         if (metadatos == null) {
@@ -103,6 +109,7 @@ public class FilasObservadasQueryService {
         JsonNode registros = JSON.readTree(metadatos).path("registros");
         agregar(filas, registros.path("observadas"), OBSERVADA);
         agregar(filas, registros.path("apartados"), APARTADA);
+        agregar(filas, registros.path(AVISOS), OBSERVADA);
         filas.sort(Comparator.comparingInt(FilaObservada::fila));
         return filas;
     }

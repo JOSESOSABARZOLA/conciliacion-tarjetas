@@ -31,6 +31,8 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
 
     static final String CUENTA_DINERS = "CXC-SINTETICA-DINERS";
     static final String CUENTA_OTRO_BANCO = "CXC-SINTETICA-PACIFICARD";
+    /** Días del corte al pago: el jueves, cuando se acredita en el banco receptor (sintético). */
+    private static final int DIAS_HASTA_EL_PAGO = 2;
 
     private static final BigDecimal COMISION_SINTETICA = new BigDecimal("0.0450");
     private static final BigDecimal UN_CENTAVO = new BigDecimal("0.01");
@@ -76,6 +78,15 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
                             CasoSintetico.EXACTO,
                             CasoSintetico.EXACTO,
                             CasoSintetico.SIN_REGISTRO)));
+
+    /** La fecha de pago de las liquidaciones del corte, la misma en su registro de cabecera y en el banco. */
+    LocalDate fechaDePago() {
+        return fechaDePago(corte);
+    }
+
+    static LocalDate fechaDePago(LocalDate corte) {
+        return corte.plusDays(DIAS_HASTA_EL_PAGO);
+    }
 
     static EscenarioDiners crear(LocalDate corte, long semilla) {
         if (corte.getDayOfWeek() != DayOfWeek.TUESDAY) {

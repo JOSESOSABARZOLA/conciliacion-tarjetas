@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.veris.conciliacion.api.integracion.BaseDeDatosDePrueba;
 import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
 import com.veris.conciliacion.api.integracion.corrida.EscenarioDeConciliacion.Escenario;
+import com.veris.conciliacion.api.sinteticos.GeneradorDeSinteticos;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaEnCurso;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
 import com.veris.conciliacion.batch.aplicacion.corrida.LanzamientoNoValido;
@@ -624,6 +625,14 @@ class CorridaServiceTest {
                                 + " FROM transacciones_canonicas t WHERE t.liquidacion_id = l.id)",
                         escenario.zip()))
                 .as("cada liquidación suma sus vouchers (CP-016-01-2)")
+                .isEqualTo(LIQUIDACIONES);
+        assertThat(contar(
+                        "SELECT count(*) FROM liquidaciones l JOIN archivos_ingestados a ON a.id = l.archivo_id"
+                                + " WHERE a.archivo_padre_id = ? AND l.fecha_pago_teorica = ?::date",
+                        escenario.zip(),
+                        GeneradorDeSinteticos.fechaDePago(escenario.fechaCorte())
+                                .toString()))
+                .as("cada liquidación guarda la fecha de pago de su registro de inicio (AP-285)")
                 .isEqualTo(LIQUIDACIONES);
         assertThat(contarPor(
                         "SELECT coalesce(t.marca, 'SIN_MARCA'), count(*) FROM transacciones_canonicas t"

@@ -19,6 +19,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("Carga y validación de los packs (TSK-015)")
 class BankPackLoaderTest {
@@ -232,6 +234,20 @@ class BankPackLoaderTest {
                 .anySatisfy(e -> {
                     assertThat(e.reglaId()).isEqualTo("V3");
                     assertThat(e.jsonPointer()).isEqualTo("/cuadre_por_bloque/importes/1");
+                });
+    }
+
+    @ParameterizedTest(name = "AP-285 V3 La fecha de pago del cuadre tiene que ser un campo fecha del layout: {0}")
+    @ValueSource(strings = {"lote", "fecha_vale"})
+    void fechaDePagoDelCuadre(String campo) {
+        String filtros = "filtros_exclusion:";
+        String cuadre = "cuadre_por_bloque: { campo_tipo: tipo_registro, tipo_inicio: \"1\", tipo_detalle: \"2\","
+                + " tipo_total: \"3\", importes: [valor_total], campo_fecha_pago: " + campo + " }\nfiltros_exclusion:";
+
+        assertThat(errores(cargar(cambiar(liquidadorBase(), LAYOUT, filtros, cuadre)), BANCO))
+                .anySatisfy(e -> {
+                    assertThat(e.reglaId()).isEqualTo("V3");
+                    assertThat(e.jsonPointer()).isEqualTo("/cuadre_por_bloque/campo_fecha_pago");
                 });
     }
 

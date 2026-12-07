@@ -76,6 +76,9 @@ class ReporteBancoTest {
 
     private static final String DC = "LIQUIDADOS_DC.XLS";
     private static final String DATO_SUELTO = "DATO-SUELTO";
+    /** El mes 13 no existe. */
+    private static final int FECHA_QUE_NO_ES_FECHA = 20261340;
+
     private static final Duration ESPERA = Duration.ofSeconds(60);
 
     @DynamicPropertySource
@@ -141,6 +144,42 @@ class ReporteBancoTest {
         mvc.perform(get("/api/v1/archivos/999999999/filas-observadas")
                         .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("AP-285 Un registro de inicio con una fecha de pago que no es una fecha se ve en las filas observadas"
+            + " del archivo, con su contenido, sin contar dos veces en la ecuación de registros")
+    void fechaDePagoQueNoEsFecha() throws Exception {
+        Path packs = Path.of(ConfiguracionDePrueba.RUTA_PACKS);
+        Map<String, byte[]> exceles = new LinkedHashMap<>(GeneradorDeSinteticos.excelesDeLaEntrega(
+                packs, ArchivosSinteticos.nuevoCorte(), ArchivosSinteticos.nuevaSemilla()));
+        int[] linea = new int[1];
+        exceles.put(DC, conFechaDePagoQueNoEsFecha(exceles.get(DC), linea));
+        long zip = escenarios().recibirEntrega(zip(exceles));
+        long dc = jdbc.queryForObject(
+                "SELECT id FROM archivos_ingestados WHERE archivo_padre_id = ? AND nombre_original = ?",
+                Long.class,
+                zip,
+                DC);
+
+        String filas = mvc.perform(get("/api/v1/archivos/" + dc + "/filas-observadas")
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.filas[0].fila").value(linea[0]))
+                .andExpect(jsonPath("$.filas[0].tipo").value("OBSERVADA"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(JsonPath.<String>read(filas, "$.filas[0].motivo")).contains("fecha de pago");
+        assertThat(JsonPath.<List<String>>read(filas, "$.filas[0].contenido[*].columna"))
+                .contains("EUOENU");
+        assertThat(jdbc.queryForObject(
+                        "SELECT metadatos->'registros'->'observadas' FROM archivos_ingestados WHERE id = ?",
+                        String.class,
+                        dc))
+                .as("la fila ya cuenta como excluida: no se observa dos veces (CA-016-02)")
+                .isEqualTo("[]");
     }
 
     @Test
@@ -268,6 +307,37 @@ class ReporteBancoTest {
                                         .trim())
                         && sinCausal(formato.formatCellValue(fila.getCell(causal)))) {
                     fila.createCell(cabecera.getLastCellNum()).setCellValue(DATO_SUELTO);
+                    linea[0] = numero + 1;
+                    break;
+                }
+            }
+            excel.write(salida);
+            return salida.toByteArray();
+        }
+    }
+
+    /** Pone en EUOENU del primer registro de inicio (tipo 1) un número que no es una fecha AAAAMMDD. */
+    private static byte[] conFechaDePagoQueNoEsFecha(byte[] libro, int[] linea) throws IOException {
+        try (Workbook excel = new HSSFWorkbook(new ByteArrayInputStream(libro));
+                ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
+            Sheet hoja = excel.getSheetAt(0);
+            int tipo = -1;
+            int fecha = -1;
+            for (Cell celda : hoja.getRow(0)) {
+                if ("EUN5NU".equals(celda.getStringCellValue())) {
+                    tipo = celda.getColumnIndex();
+                } else if ("EUOENU".equals(celda.getStringCellValue())) {
+                    fecha = celda.getColumnIndex();
+                }
+            }
+            DataFormatter formato = new DataFormatter();
+            for (int numero = 1; numero <= hoja.getLastRowNum(); numero++) {
+                Row fila = hoja.getRow(numero);
+                if (fila != null
+                        && "1"
+                                .equals(formato.formatCellValue(fila.getCell(tipo))
+                                        .trim())) {
+                    fila.getCell(fecha).setCellValue(FECHA_QUE_NO_ES_FECHA);
                     linea[0] = numero + 1;
                     break;
                 }

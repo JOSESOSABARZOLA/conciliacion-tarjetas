@@ -26,6 +26,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -71,6 +72,7 @@ public final class Normalizer {
     private static final String TIPO_ENUM = "enum";
     private static final Pattern SOLO_DIGITOS = Pattern.compile("[0-9]+");
     private static final Pattern CEROS_A_LA_IZQUIERDA = Pattern.compile("^0+(?=[0-9])");
+    private static final Pattern CERO = Pattern.compile("0+(\\.0+)?");
 
     private final EvaluadorExpresiones evaluador;
 
@@ -94,7 +96,12 @@ public final class Normalizer {
                 .forEach(derivado -> derivados.put(derivado.destino(), compilar(derivado.expresion(), tipos)));
         Optional<String> marcaDelArchivo = layout.archivo().marcaDe(entrada.nombreArchivo());
 
-        Acumulado acumulado = new Acumulado(layout.cuadre());
+        Optional<CampoDelLayout> campoFechaPago = layout.cuadre()
+                .flatMap(CuadrePorBloque::campoFechaPago)
+                .flatMap(destino -> layout.campos().stream()
+                        .filter(campo -> campo.destino().equals(destino))
+                        .findFirst());
+        Acumulado acumulado = new Acumulado(layout.cuadre(), campoFechaPago, entrada.campos());
         for (HojaLeida.Fila fila : entrada.hoja().filas()) {
             Map<String, String> textos = textosPorDestino(layout, posiciones, fila);
             acumulado.seguirBloques(fila.linea(), textos);
@@ -449,18 +456,26 @@ public final class Normalizer {
     private static final class Acumulado {
 
         private final Optional<CuadrePorBloque> cuadre;
+        private final Optional<CampoDelLayout> campoFechaPago;
+        private final CamposCanonicos campos;
+        private final Map<List<String>, LocalDate> fechasDePago = new HashMap<>();
+        private final Set<List<String>> conFechasDePagoDistintas = new HashSet<>();
         private final List<VoucherNormalizado> vouchers = new ArrayList<>();
         private final Map<String, Integer> excluidos = new TreeMap<>();
         private final List<Anotacion> apartados = new ArrayList<>();
         private final List<Anotacion> observadas = new ArrayList<>();
         private final List<String> descuadres = new ArrayList<>();
+        private final List<Anotacion> avisos = new ArrayList<>();
         private final Map<String, Money> declarados = new LinkedHashMap<>();
         private Map<String, Money> sumasDelBloque;
         private int lineaDelBloque;
+        private Optional<LocalDate> fechaPagoDelBloque = Optional.empty();
         private int registrosDeDetalle;
 
-        Acumulado(Optional<CuadrePorBloque> cuadre) {
+        Acumulado(Optional<CuadrePorBloque> cuadre, Optional<CampoDelLayout> campoFechaPago, CamposCanonicos campos) {
             this.cuadre = cuadre;
+            this.campoFechaPago = campoFechaPago;
+            this.campos = campos;
         }
 
         String tipoDe(Map<String, String> textos) {
@@ -488,8 +503,36 @@ public final class Normalizer {
                 sumasDelBloque = new LinkedHashMap<>();
                 cuadre.get().importes().forEach(importe -> sumasDelBloque.put(importe, Money.CERO));
                 lineaDelBloque = linea;
+                fechaPagoDelBloque = fechaDePago(linea, textos);
             } else if (tipo.equals(cuadre.get().tipoTotal())) {
                 comprobarTotal(linea, textos);
+                fechaPagoDelBloque = Optional.empty();
+            }
+        }
+
+        /**
+         * La fecha de pago que declara el registro de inicio (AP-285), con la conversión de su columna en el layout.
+         * Vacía si el layout no la pide, o si viene vacía o en cero; si no es una fecha, además se avisa. La fila sigue
+         * excluida por su filtro: no se observa, porque cada fila acaba en un solo sitio (CA-016-02).
+         */
+        private Optional<LocalDate> fechaDePago(int linea, Map<String, String> textos) {
+            if (campoFechaPago.isEmpty()) {
+                return Optional.empty();
+            }
+            CampoDelLayout campo = campoFechaPago.get();
+            String texto = textos.getOrDefault(campo.destino(), "").strip();
+            if (texto.isEmpty() || CERO.matcher(texto).matches()) {
+                return Optional.empty();
+            }
+            try {
+                return convertir(campo, texto, campos, List.of(), new HashMap<>()) instanceof Valor.Fecha fecha
+                        ? Optional.of(fecha.valor())
+                        : Optional.empty();
+            } catch (IllegalArgumentException | DateTimeException e) {
+                avisos.add(new Anotacion(
+                        linea,
+                        "La fecha de pago del registro de inicio no es una fecha: su liquidación queda sin ella"));
+                return Optional.empty();
             }
         }
 
@@ -549,6 +592,23 @@ public final class Normalizer {
 
         void agregar(VoucherNormalizado voucher) {
             vouchers.add(voucher);
+            fechaPagoDelBloque.ifPresent(fecha -> anotarFechaDePago(claveDeLiquidacion(voucher), fecha));
+        }
+
+        /** Una liquidación con bloques que declaran fechas de pago distintas se queda sin ninguna, y se avisa. */
+        private void anotarFechaDePago(List<String> liquidacion, LocalDate fecha) {
+            LocalDate anterior = fechasDePago.putIfAbsent(liquidacion, fecha);
+            if (anterior != null && !anterior.equals(fecha) && conFechasDePagoDistintas.add(liquidacion)) {
+                avisos.add(new Anotacion(
+                        lineaDelBloque,
+                        "El bloque declara otra fecha de pago para una liquidación que ya tenía una: queda sin ella"));
+            }
+        }
+
+        private static List<String> claveDeLiquidacion(VoucherNormalizado voucher) {
+            return List.of(
+                    voucher.texto(CAMPO_LIQUIDACION).orElse(""),
+                    voucher.texto(CAMPO_MARCA).orElse(""));
         }
 
         ResultadoNormalizacion resultado(int leidos) {
@@ -560,16 +620,15 @@ public final class Normalizer {
                     apartados,
                     observadas,
                     List.copyOf(new LinkedHashSet<>(descuadres)),
-                    cuadre.map(c -> new ResultadoNormalizacion.TotalDeclarado(registrosDeDetalle, declarados)));
+                    cuadre.map(c -> new ResultadoNormalizacion.TotalDeclarado(registrosDeDetalle, declarados)),
+                    avisos);
         }
 
         private List<LiquidacionNormalizada> liquidaciones() {
             Map<List<String>, List<VoucherNormalizado>> grupos = new LinkedHashMap<>();
             for (VoucherNormalizado voucher : vouchers) {
-                List<String> clave = List.of(
-                        voucher.texto(CAMPO_LIQUIDACION).orElse(""),
-                        voucher.texto(CAMPO_MARCA).orElse(""));
-                grupos.computeIfAbsent(clave, c -> new ArrayList<>()).add(voucher);
+                grupos.computeIfAbsent(claveDeLiquidacion(voucher), c -> new ArrayList<>())
+                        .add(voucher);
             }
             List<LiquidacionNormalizada> liquidaciones = new ArrayList<>();
             grupos.forEach((clave, delGrupo) -> liquidaciones.add(new LiquidacionNormalizada(
@@ -580,7 +639,10 @@ public final class Normalizer {
                     suma(delGrupo, CAMPO_COMISION),
                     suma(delGrupo, CAMPO_IVA),
                     suma(delGrupo, CAMPO_RENTA),
-                    suma(delGrupo, CAMPO_NETO))));
+                    suma(delGrupo, CAMPO_NETO),
+                    conFechasDePagoDistintas.contains(clave)
+                            ? Optional.empty()
+                            : Optional.ofNullable(fechasDePago.get(clave)))));
             return liquidaciones;
         }
 

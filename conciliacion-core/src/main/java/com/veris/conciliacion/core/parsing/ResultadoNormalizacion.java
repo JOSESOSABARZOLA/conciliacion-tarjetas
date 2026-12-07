@@ -21,6 +21,8 @@ import java.util.Optional;
  * @param descuadres los bloques cuyo total no es la suma de su detalle (AP-188 b); con alguno, el archivo se rechaza
  * @param declarado lo que declara el archivo en sus registros de total, si el layout tiene cuadre por bloque: es el
  *     total del banco de la ecuación de control (AP-191, decisión 6)
+ * @param avisos lo que conviene saber de una fila sin que cambie el sitio donde acaba: por ejemplo, una fecha de pago
+ *     del registro de inicio que no es una fecha (AP-285). No cuentan en {@link #registrosLeidos()}
  */
 public record ResultadoNormalizacion(
         int registrosLeidos,
@@ -30,7 +32,8 @@ public record ResultadoNormalizacion(
         List<Anotacion> apartados,
         List<Anotacion> observadas,
         List<String> descuadres,
-        Optional<TotalDeclarado> declarado) {
+        Optional<TotalDeclarado> declarado,
+        List<Anotacion> avisos) {
 
     /** Una fila que no llega a voucher, con su motivo y sin su contenido. */
     public record Anotacion(int linea, String motivo) {}
@@ -76,6 +79,8 @@ public record ResultadoNormalizacion(
      * Una liquidación del archivo: los vouchers de un mismo número de liquidación y una misma marca.
      *
      * @param marca la de sus vouchers, o vacía si el archivo no la da
+     * @param fechaPago la que declara el liquidador en el registro de inicio de su bloque (AP-285); vacía si no la trae,
+     *     si no es una fecha o si sus bloques declaran fechas distintas
      */
     public record LiquidacionNormalizada(
             String numeroLiquidacion,
@@ -85,7 +90,8 @@ public record ResultadoNormalizacion(
             Money totalComision,
             Money totalIva,
             Money totalRenta,
-            Money totalNeto) {}
+            Money totalNeto,
+            Optional<LocalDate> fechaPago) {}
 
     /**
      * Lo que declara el archivo del banco, independiente de lo que se pudo normalizar: una fila de detalle que no llega
@@ -108,6 +114,7 @@ public record ResultadoNormalizacion(
         apartados = List.copyOf(apartados);
         observadas = List.copyOf(observadas);
         descuadres = List.copyOf(descuadres);
+        avisos = List.copyOf(avisos);
     }
 
     public boolean cuadra() {

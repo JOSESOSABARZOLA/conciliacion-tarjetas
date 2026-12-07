@@ -34,7 +34,6 @@ final class EstadoCuentaSintetico {
     private static final BigDecimal SIN_LIQUIDACION_DEL_CORTE = new BigDecimal("75.25");
     private static final String CODIGO_DE_CREDITO = "001045";
     private static final String SALDO = "0.00";
-    private static final int DIAS_HASTA_EL_PAGO = 2;
 
     private EstadoCuentaSintetico() {}
 
@@ -85,7 +84,7 @@ final class EstadoCuentaSintetico {
     }
 
     static byte[] escribir(EscenarioDiners escenario) {
-        LocalDate pago = escenario.corte().plusDays(DIAS_HASTA_EL_PAGO);
+        LocalDate pago = escenario.fechaDePago();
         List<List<Object>> filas = new ArrayList<>();
         int orden = 0;
         for (Map.Entry<String, BigDecimal> liquidacion :

@@ -179,6 +179,14 @@ public final class GeneradorDeSinteticos {
                 EscenarioDiners.crear(corte, semilla).partidasConNovedadesDeCajaYOtraCandidata());
     }
 
+    /**
+     * La fecha de pago de las liquidaciones de la entrega de un corte: la de su registro de cabecera y la de su crédito
+     * en el estado de cuenta sintético (AP-285).
+     */
+    public static LocalDate fechaDePago(LocalDate corte) {
+        return EscenarioDiners.fechaDePago(corte);
+    }
+
     /** El estado de cuenta sintético del banco receptor para la entrega de un corte y una semilla (AP-226). */
     public static byte[] estadoDeCuentaDeLaEntrega(LocalDate corte, long semilla) {
         return EstadoCuentaSintetico.escribir(EscenarioDiners.crear(corte, semilla));
@@ -199,7 +207,11 @@ public final class GeneradorDeSinteticos {
             exceles.put(
                     grupo.archivo(),
                     ExcelDinersSintetico.escribir(
-                            grupo, layouts.liquidacionDiners().campos(), escenario.vales(), delGrupo));
+                            grupo,
+                            layouts.liquidacionDiners().campos(),
+                            escenario.vales(),
+                            delGrupo,
+                            escenario.fechaDePago()));
         }
         return exceles;
     }

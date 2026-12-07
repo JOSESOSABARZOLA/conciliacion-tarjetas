@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,9 +22,10 @@ import org.apache.poi.ss.usermodel.Sheet;
  * la cabecera en la fila 1 con las columnas del layout en su orden, y bloques de cabecera (tipo 1), detalle (tipo 2) y
  * total (tipo 3). Las llaves, la fecha y los importes van en celdas numéricas, como en los reales; el resto, en texto.
  *
- * <p>Del registro de total solo consta que trae la suma del detalle en las tres columnas de importe (AP-009 §4.1): es
- * lo único que se rellena, con el tipo, la liquidación y el lote. Qué más llevan las cabeceras y los totales no consta;
- * pendiente de validar con real.
+ * <p>Del registro de total consta que trae la suma del detalle en las tres columnas de importe (AP-009 §4.1), y de la
+ * cabecera y el total, que su {@code EUOENU} es la fecha de pago y no la del vale (catálogo de formato del SFTP; AP-285):
+ * es lo único que se rellena, con el tipo, la liquidación y el lote. Qué más llevan no consta; pendiente de validar con
+ * real.
  */
 final class ExcelDinersSintetico {
 
@@ -61,7 +63,11 @@ final class ExcelDinersSintetico {
     private ExcelDinersSintetico() {}
 
     static byte[] escribir(
-            GrupoDiners grupo, List<CampoDelLayout> campos, List<ValeSintetico> vales, Variante variante) {
+            GrupoDiners grupo,
+            List<CampoDelLayout> campos,
+            List<ValeSintetico> vales,
+            Variante variante,
+            LocalDate fechaDePago) {
         try (HSSFWorkbook libro = LibroSintetico.nuevo();
                 ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
             Sheet hoja = libro.createSheet(grupo.hoja());
@@ -82,7 +88,7 @@ final class ExcelDinersSintetico {
                                     .map(c -> (Celda) new Celda.Texto(c))
                                     .toList());
                 }
-                escribirBloque(hoja, columnas, bloque, variante.totalDescuadrado() && primero);
+                escribirBloque(hoja, columnas, bloque, variante.totalDescuadrado() && primero, fechaDePago);
                 primero = false;
             }
             libro.write(salida);
@@ -93,11 +99,16 @@ final class ExcelDinersSintetico {
     }
 
     private static void escribirBloque(
-            Sheet hoja, List<String> columnas, List<ValeSintetico> bloque, boolean totalDescuadrado) {
+            Sheet hoja,
+            List<String> columnas,
+            List<ValeSintetico> bloque,
+            boolean totalDescuadrado,
+            LocalDate fechaDePago) {
         ValeSintetico primero = bloque.getFirst();
         Map<String, Celda> comunes = Map.of(
                 "EUEJNR", numero(primero.liquidacion()),
-                "EUNREC", numero(primero.lote()));
+                "EUNREC", numero(primero.lote()),
+                "EUOENU", numero(fechaDePago.format(AAAAMMDD)));
         escribirFila(hoja, resumen(columnas, TIPO_CABECERA, comunes, Map.of()));
         for (ValeSintetico vale : bloque) {
             escribirFila(

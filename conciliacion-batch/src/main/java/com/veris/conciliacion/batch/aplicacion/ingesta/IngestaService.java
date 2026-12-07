@@ -421,12 +421,15 @@ public class IngestaService {
         long corteId = cortes.asegurarCorte(archivo.getBancoId(), leida.semana());
         archivo.anotarMetadatos(
                 metadatosDeLectura(resultado, corteId, leida.semana()).toString());
-        if (!resultado.apartados().isEmpty() || !resultado.observadas().isEmpty()) {
+        if (!resultado.apartados().isEmpty()
+                || !resultado.observadas().isEmpty()
+                || !resultado.avisos().isEmpty()) {
             LOG.warn(
-                    "El archivo {} tiene {} filas apartadas y {} observadas: constan en sus metadatos",
+                    "El archivo {} tiene {} filas apartadas, {} observadas y {} avisos: constan en sus metadatos",
                     archivo.getId(),
                     resultado.apartados().size(),
-                    resultado.observadas().size());
+                    resultado.observadas().size(),
+                    resultado.avisos().size());
         }
         return corteId;
     }
@@ -444,7 +447,8 @@ public class IngestaService {
 
     /**
      * Cuántos registros se leyeron y qué fue de ellos: los útiles (vouchers o partidas), los excluidos por filtro, y los
-     * apartados y observados con línea y motivo, sin su contenido (BDD-39).
+     * apartados y observados con línea y motivo, sin su contenido (BDD-39). Los avisos van aparte, porque su fila ya
+     * acabó en otro sitio (AP-285).
      */
     private static void anotarRegistros(ObjectNode metadatos, ResultadoNormalizacion resultado, String utiles) {
         ObjectNode registros = metadatos.putObject(IngestaQueryService.REGISTROS);
@@ -460,6 +464,12 @@ public class IngestaService {
         resultado
                 .observadas()
                 .forEach(o -> observadas.addObject().put("linea", o.linea()).put("motivo", o.motivo()));
+        if (!resultado.avisos().isEmpty()) {
+            ArrayNode avisos = registros.putArray(FilasObservadasQueryService.AVISOS);
+            resultado
+                    .avisos()
+                    .forEach(a -> avisos.addObject().put("linea", a.linea()).put("motivo", a.motivo()));
+        }
         resultado.declarado().ifPresent(declarado -> {
             ObjectNode nodo = registros.putObject(IngestaQueryService.DECLARADO);
             nodo.put("registros", declarado.registrosDeDetalle());

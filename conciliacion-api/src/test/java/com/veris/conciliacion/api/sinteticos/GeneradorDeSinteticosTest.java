@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -91,6 +92,28 @@ class GeneradorDeSinteticosTest {
         }
         assertThat(numero(detalle, "EUN5NU")).isEqualTo("2");
         assertThat(textoDe(detalle, "EUPHXT")).startsWith("999999").hasSize(16);
+    }
+
+    @Test
+    @DisplayName("AP-285 En la cabecera y el total de cada bloque, EUOENU es la fecha de pago, después del corte; en el"
+            + " detalle, la fecha del vale")
+    void fechaDePagoEnLosRegistrosDeBloque() throws IOException {
+        String pago = GeneradorDeSinteticos.fechaDePago(CORTE).format(DateTimeFormatter.BASIC_ISO_DATE);
+        assertThat(GeneradorDeSinteticos.fechaDePago(CORTE)).isAfter(CORTE);
+
+        for (String archivo : List.of("LIQUIDADOS_DC.XLS", "LIQUIDADOS_ID.XLS", "LIQUIDADOS_IDMC.XLS")) {
+            for (Row fila : filas(hoja(archivo))) {
+                if (fila.getCell(indice("EUN5NU")).getCellType() != CellType.NUMERIC) {
+                    continue;
+                }
+                String tipo = numero(fila, "EUN5NU");
+                if (tipo.equals("1") || tipo.equals("3")) {
+                    assertThat(numero(fila, "EUOENU")).as(archivo).isEqualTo(pago);
+                } else {
+                    assertThat(numero(fila, "EUOENU")).as(archivo).isNotEqualTo(pago);
+                }
+            }
+        }
     }
 
     @Test

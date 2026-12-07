@@ -140,12 +140,21 @@ public record LayoutDelPack(
     /**
      * Los bloques del archivo (AP-188 b): cada uno empieza con un registro de inicio, sigue con el detalle y termina con
      * un total, que trae la suma del detalle en los campos de {@code importes}.
+     *
+     * @param campoFechaPago el campo cuya columna, en el registro de inicio, trae la fecha de pago del bloque; vacío si
+     *     el archivo no la trae (AP-285)
      */
     public record CuadrePorBloque(
-            String campoTipo, String tipoInicio, String tipoDetalle, String tipoTotal, List<String> importes) {
+            String campoTipo,
+            String tipoInicio,
+            String tipoDetalle,
+            String tipoTotal,
+            List<String> importes,
+            Optional<String> campoFechaPago) {
 
         public CuadrePorBloque {
             importes = List.copyOf(importes);
+            Objects.requireNonNull(campoFechaPago, "campoFechaPago");
         }
     }
 

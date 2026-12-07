@@ -31,6 +31,7 @@ final class ReglasDelPack {
     private static final String MARCA = "marca";
     private static final String NIVELES = "/matching/niveles/";
     private static final String CAMPO_MARCA = "marca";
+    private static final String TIPO_FECHA = "fecha";
 
     private ReglasDelPack() {}
 
@@ -178,13 +179,17 @@ final class ReglasDelPack {
             for (int i = 0; i < union.size(); i++) {
                 canonico(Recorrido.texto(union.get(i)), archivo, "/union/llaves/" + i, campos, hallazgos);
             }
-            v3Cuadre(arbol.path("cuadre_por_bloque"), archivo, campos, hallazgos);
+            v3Cuadre(arbol.path("cuadre_por_bloque"), columnas, archivo, campos, hallazgos);
             v3MarcaPorArchivo(pack, arbol.path("archivo").path("marca_por_archivo"), archivo, campos, hallazgos);
         }
     }
 
-    /** El campo del tipo de registro y los importes del cuadre por bloque son campos canónicos (AP-188 b). */
-    private static void v3Cuadre(JsonNode cuadre, String archivo, CamposCanonicos campos, Hallazgos hallazgos) {
+    /**
+     * El campo del tipo de registro y los importes del cuadre por bloque son campos canónicos (AP-188 b). El de la fecha
+     * de pago, además, es un campo de tipo fecha del layout, porque se lee con la conversión de su columna (AP-285).
+     */
+    private static void v3Cuadre(
+            JsonNode cuadre, JsonNode columnas, String archivo, CamposCanonicos campos, Hallazgos hallazgos) {
         if (cuadre.isMissingNode()) {
             return;
         }
@@ -198,6 +203,24 @@ final class ReglasDelPack {
         for (int i = 0; i < importes.size(); i++) {
             canonico(Recorrido.texto(importes.get(i)), archivo, "/cuadre_por_bloque/importes/" + i, campos, hallazgos);
         }
+        JsonNode fechaPago = cuadre.path("campo_fecha_pago");
+        if (!fechaPago.isMissingNode() && !esCampoFecha(Recorrido.texto(fechaPago), columnas)) {
+            hallazgos.error(
+                    "V3",
+                    archivo,
+                    "/cuadre_por_bloque/campo_fecha_pago",
+                    "'" + Recorrido.texto(fechaPago) + "' no es un campo de tipo fecha de este layout");
+        }
+    }
+
+    private static boolean esCampoFecha(String destino, JsonNode columnas) {
+        for (JsonNode columna : columnas) {
+            if (destino.equals(Recorrido.texto(columna.path("destino")))
+                    && TIPO_FECHA.equals(Recorrido.texto(columna.path("tipo")))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
