@@ -4,7 +4,7 @@ openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
   version: 0.19.0-borrador
-  description: '**0.19.0-borrador (AP-286, 07-dic-2026):** el cuadre con el banco a la vista (SCR-011, SCR-002). `LiquidacionContraEstadoDeCuenta` suma `numeroLiquidacion5d` y `sumas` (vales, total del vale, comisión, valor a pagar y retenciones, sin rechazados ni anulados). `ResumenEstadoDeCuenta` suma `totales` (esperado, acreditado, diferencia y si cuadra) y `creditosSinLiquidacion` (conteo y monto). La tarjeta de `getDashboard` (OPA-004) suma `estadoCuenta`. `getCortesXLibroDeCuadreXlsx` (OPA-084) genera el libro de cuadre del corte en Excel. Campos nuevos; ninguno cambia de significado.
+  description: '**0.19.0-borrador (AP-286, 07-dic-2026):** el cuadre con el banco a la vista (SCR-011, SCR-002). `LiquidacionContraEstadoDeCuenta` suma `numeroLiquidacion5d` y `sumas` (vales, total del vale, comisión, valor a pagar y retenciones, sin rechazados ni anulados). `ResumenEstadoDeCuenta` suma `totales` (esperado, acreditado, diferencia, si cuadra y, por AP-287, las `sumas` de los vales de todas las liquidaciones) y `creditosSinLiquidacion` (conteo y monto). La tarjeta de `getDashboard` (OPA-004) suma `estadoCuenta`. `getCortesXLibroDeCuadreXlsx` (OPA-084) genera el libro de cuadre del corte en Excel. Campos nuevos; ninguno cambia de significado.
 
   **0.18.0-borrador (AP-285, 07-dic-2026):** la fecha de pago de una liquidación en el estado de cuenta del corte (SCR-011). `LiquidacionContraEstadoDeCuenta` suma `fechaPago` y `origenFechaPago`: la fecha de la acreditación confirmada y, si no la hay, la que declara el liquidador en su archivo. Solo informativa. `fechaPagoReal` no cambia.
 
@@ -8980,11 +8980,15 @@ components:
             cuadra:
               type: boolean
               description: Verdadero si la diferencia es cero, al centavo
+            sumas:
+              $ref: '#/components/schemas/SumasDeLiquidacion'
+              description: Las `sumas` de todas las liquidaciones del corte, con la misma regla que cada una (sin vales rechazados ni anulados), para la fila de totales de SCR-011 sin que el panel sume (AP-287)
           required:
           - valorEsperado
           - acreditado
           - diferencia
           - cuadra
+          - sumas
         creditosSinLiquidacion:
           type: object
           description: Cuántos créditos del estado de cuenta en las fechas del corte no corresponden a ninguna de sus liquidaciones, y su suma (AP-286)
