@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.17.0-borrador
-  description: '**0.17.0-borrador (AP-277, 06-dic-2026):** tolerancia cero y semáforo en el estado de cuenta del corte (SCR-011). `postCortesXEstadoCuentaCruzar` (OPA-075) también propone el crédito con otro monto, con su diferencia. `postCrucesBancariosXConfirmar` (OPA-077) admite `justificacion` y la exige si el monto acreditado difiere de lo esperado (`422` `JUSTIFICACION_OBLIGATORIA`); la liquidación queda `CONFIRMADA_CON_DIFERENCIA`. `LiquidacionContraEstadoDeCuenta` añade `semaforo` y `ResumenEstadoDeCuenta`, `confirmadasConDiferencia` y `semaforo` con cuántas hay de cada color.
+  version: 0.17.1-borrador
+  description: '**0.17.1-borrador (AP-278, 06-dic-2026):** solo descripción: `valorEsperado` de `LiquidacionContraEstadoDeCuenta` es el valor a pagar de los vales sin rechazados menos sus retenciones de IVA y de renta, como se calcula desde AP-260 (DIN-15). La interfaz no cambia.
+
+  **0.17.0-borrador (AP-277, 06-dic-2026):** tolerancia cero y semáforo en el estado de cuenta del corte (SCR-011). `postCortesXEstadoCuentaCruzar` (OPA-075) también propone el crédito con otro monto, con su diferencia. `postCrucesBancariosXConfirmar` (OPA-077) admite `justificacion` y la exige si el monto acreditado difiere de lo esperado (`422` `JUSTIFICACION_OBLIGATORIA`); la liquidación queda `CONFIRMADA_CON_DIFERENCIA`. `LiquidacionContraEstadoDeCuenta` añade `semaforo` y `ResumenEstadoDeCuenta`, `confirmadasConDiferencia` y `semaforo` con cuántas hay de cada color.
 
   **0.16.0-borrador (AP-276, 06-dic-2026):** las filas observadas de un archivo y el reporte para el liquidador. `getArchivosXFilasObservadas` (OPA-082) devuelve el esquema `FilasObservadas`, con el contenido de cada fila leído del archivo original. `getCortesXReporteBancoXlsx` (OPA-083) genera el Excel para el liquidador, solo para los roles que operan.
 
@@ -8937,7 +8939,7 @@ components:
           format: date
         valorEsperado:
           $ref: '#/components/schemas/Dinero'
-          description: Lo que se debía pagar, el valor del vale menos la comisión de sus vales sin rechazados (DIN-14)
+          description: 'Lo que se debía pagar, lo que deposita el liquidador por la liquidación (DIN-15; AP-260): el valor a pagar de sus vales sin rechazados ni anulados, ya sin la comisión, menos sus retenciones de IVA y de renta'
         acreditacion:
           anyOf:
           - $ref: '#/components/schemas/MovimientoDeEstadoDeCuenta'
