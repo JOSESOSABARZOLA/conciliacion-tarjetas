@@ -468,6 +468,40 @@ class EstadoDeCuentaTest {
     }
 
     @Test
+    @DisplayName(
+            "CP-050-01-14 La tarjeta del tablero dice cuántas liquidaciones del corte concilió una persona y cuántas"
+                    + " hay de cada color, con las mismas cifras que SCR-011 (CA-050-01; AP-286)")
+    void tablero() throws Exception {
+        Escenario escenario = conciliadoConEstadoDeCuenta();
+        long corte = escenario.corteId();
+        mvc.perform(cruzar(corte, "ANALISTA")).andExpect(status().isOk());
+        mvc.perform(tratar(propuesto(escenario, "0.00"), "confirmar", "{}", "ANALISTA"))
+                .andExpect(status().isOk());
+        String vista = vista(corte);
+        String semana = jdbc.queryForObject("SELECT fecha_desde FROM cortes WHERE id = ?", String.class, corte);
+
+        String tablero = mvc.perform(get("/api/v1/dashboard")
+                        .param("semana", semana)
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        List<Map<String, Object>> cuentas =
+                JsonPath.read(tablero, "$.tarjetas[?(@.corteId == " + corte + ")].estadoCuenta");
+        assertThat(cuentas).hasSize(1);
+        Map<String, Object> cuenta = cuentas.getFirst();
+        assertThat(cuenta)
+                .containsEntry(
+                        "liquidaciones",
+                        JsonPath.<List<Object>>read(vista, "$.liquidaciones[*]").size())
+                .containsEntry("conciliadas", 1)
+                .containsEntry("semaforo", JsonPath.read(vista, "$.resumen.semaforo"));
+        assertThat(JsonPath.<Integer>read(vista, "$.resumen.confirmadas")).isOne();
+    }
+
+    @Test
     @DisplayName("CP-041-04-1 Un movimiento bancario recibido no se modifica")
     void movimientoInmutable() throws Exception {
         EscenarioDeConciliacion escenarios = escenarios();

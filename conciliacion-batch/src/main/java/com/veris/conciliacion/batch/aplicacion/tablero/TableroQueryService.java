@@ -9,6 +9,11 @@ import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.Ultim
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService.CorteDeBanco;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionQueryService;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resultado;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resumen;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Vista;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
 import com.veris.conciliacion.core.control.TerminoDeControl;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -16,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,19 +42,30 @@ public class TableroQueryService {
     private final CorteQueryService cortes;
     private final CorridaQueryService corridas;
     private final ErrorConciliacionQueryService errores;
+    private final EstadoDeCuentaQueryService estadosDeCuenta;
+    private final IngestaQueryService ingesta;
 
     public TableroQueryService(
             CatalogoQueryService catalogos,
             CorteQueryService cortes,
             CorridaQueryService corridas,
-            ErrorConciliacionQueryService errores) {
+            ErrorConciliacionQueryService errores,
+            EstadoDeCuentaQueryService estadosDeCuenta,
+            IngestaQueryService ingesta) {
         this.catalogos = catalogos;
         this.cortes = cortes;
         this.corridas = corridas;
         this.errores = errores;
+        this.estadosDeCuenta = estadosDeCuenta;
+        this.ingesta = ingesta;
     }
 
-    /** El estado del corte de un liquidador. El porcentaje de cruce y los recuentos salen de su última corrida. */
+    /**
+     * El estado del corte de un liquidador. El porcentaje de cruce y los recuentos salen de su última corrida.
+     *
+     * @param estadoCuenta cómo van sus liquidaciones frente al estado de cuenta (AP-286); vacío si no hay ningún estado
+     *     de cuenta cargado o el corte no tiene liquidaciones
+     */
     public record TarjetaDeBanco(
             long bancoId,
             Semaforo semaforo,
@@ -59,7 +76,38 @@ public class TableroQueryService {
             Optional<BigDecimal> pctCruce,
             long errores,
             long debiles,
-            long sobrantes) {}
+            long sobrantes,
+            Optional<EstadoDeCuentaDeLaTarjeta> estadoCuenta) {}
+
+    /**
+     * Las liquidaciones del corte frente al estado de cuenta, para la tarjeta (SCR-002; AP-286): cuántas hay, cuántas
+     * concilió una persona (con o sin una diferencia aceptada) y cuántas hay de cada color del semáforo de SCR-011.
+     */
+    public record EstadoDeCuentaDeLaTarjeta(
+            int liquidaciones, int conciliadas, int verde, int amarillo, int rojo, int gris) {
+
+        /**
+         * @param hayEstadoDeCuenta si hay algún estado de cuenta cargado; sin él, la vista no se calcula
+         * @param vista la del corte en SCR-011, la misma que ve la analista
+         */
+        static Optional<EstadoDeCuentaDeLaTarjeta> de(boolean hayEstadoDeCuenta, Supplier<Optional<Vista>> vista) {
+            if (!hayEstadoDeCuenta) {
+                return Optional.empty();
+            }
+            return vista.get()
+                    .filter(delCorte -> !delCorte.liquidaciones().isEmpty())
+                    .map(delCorte -> {
+                        Resumen resumen = delCorte.resumen();
+                        return new EstadoDeCuentaDeLaTarjeta(
+                                delCorte.liquidaciones().size(),
+                                resumen.de(Resultado.CONFIRMADA) + resumen.de(Resultado.CONFIRMADA_CON_DIFERENCIA),
+                                resumen.de(EstadoDeCuentaQueryService.Semaforo.VERDE),
+                                resumen.de(EstadoDeCuentaQueryService.Semaforo.AMARILLO),
+                                resumen.de(EstadoDeCuentaQueryService.Semaforo.ROJO),
+                                resumen.de(EstadoDeCuentaQueryService.Semaforo.GRIS));
+                    });
+        }
+    }
 
     /** Un pendiente del tablero: de qué tipo, de qué corte y cuántos. */
     public record TrabajoPendiente(String tipo, long bancoId, long corteId, long cantidad) {}
@@ -72,9 +120,10 @@ public class TableroQueryService {
      */
     @Transactional(readOnly = true)
     public Tablero tablero(Optional<LocalDate> semana) {
+        boolean hayEstadoDeCuenta = ingesta.hayEstadoDeCuenta();
         List<TarjetaDeBanco> tarjetas = catalogos.bancos().stream()
                 .flatMap(banco -> corteDeLaSemana(banco.id(), semana).stream())
-                .map(this::tarjeta)
+                .map(corte -> tarjeta(corte, hayEstadoDeCuenta))
                 .sorted(Comparator.comparingInt(
                                 (TarjetaDeBanco tarjeta) -> tarjeta.semaforo().urgencia())
                         .reversed()
@@ -94,7 +143,7 @@ public class TableroQueryService {
                 .findFirst();
     }
 
-    private TarjetaDeBanco tarjeta(CorteDeBanco corte) {
+    private TarjetaDeBanco tarjeta(CorteDeBanco corte, boolean hayEstadoDeCuenta) {
         Optional<UltimaCorrida> completada = corridas.ultimaCompletada(corte.id());
         Optional<ResultadosDeCorrida> resultados =
                 completada.flatMap(corrida -> corridas.detalle(corrida.id())).flatMap(DetalleDeCorrida::resultados);
@@ -117,7 +166,8 @@ public class TableroQueryService {
                         .orElse(0L),
                 resultados
                         .map(r -> r.conteo(TerminoDeControl.SOBRANTES.clave()))
-                        .orElse(0L));
+                        .orElse(0L),
+                EstadoDeCuentaDeLaTarjeta.de(hayEstadoDeCuenta, () -> estadosDeCuenta.vista(corte.id())));
     }
 
     /** Los errores por corregir y los cruces débiles por confirmar de cada tarjeta, en el mismo orden. */

@@ -207,6 +207,16 @@ export interface TarjetaDeBanco {
   sobrantes: number;
   /** Nulo mientras no se registre el documento del ERP de la exportación. */
   numeroDiarioAx: string | null;
+  /** Nulo si no hay ningún estado de cuenta cargado o el corte no tiene liquidaciones (AP-286). */
+  estadoCuenta: EstadoDeCuentaDeLaTarjeta | null;
+}
+
+/** Las liquidaciones del corte frente al estado de cuenta, para la tarjeta del tablero (contrato 0.19.0-borrador). */
+export interface EstadoDeCuentaDeLaTarjeta {
+  liquidaciones: number;
+  /** Confirmadas por una persona, con o sin una diferencia aceptada. */
+  conciliadas: number;
+  semaforo: { verde: number; amarillo: number; rojo: number; gris: number };
 }
 
 export interface TrabajoPendiente {

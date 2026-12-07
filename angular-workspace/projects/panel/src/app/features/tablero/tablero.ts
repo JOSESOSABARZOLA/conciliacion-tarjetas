@@ -13,8 +13,24 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { BancosApi } from '../../core/api/bancos-api';
-import { Banco, Tablero as TableroDeLaApi } from '../../core/api/contrato';
+import {
+  Banco,
+  EstadoDeCuentaDeLaTarjeta,
+  SemaforoContraEstadoDeCuenta,
+  Tablero as TableroDeLaApi,
+} from '../../core/api/contrato';
 import { TableroApi } from '../../core/api/tablero-api';
+
+/**
+ * Los colores del semáforo del estado de cuenta, del que más urge revisar al que menos (AP-286): falta el pago, decidir,
+ * se paga el mes siguiente, cuadra.
+ */
+const PEOR_PRIMERO: { codigo: SemaforoContraEstadoDeCuenta; clave: keyof EstadoDeCuentaDeLaTarjeta['semaforo'] }[] = [
+  { codigo: 'ROJO', clave: 'rojo' },
+  { codigo: 'AMARILLO', clave: 'amarillo' },
+  { codigo: 'GRIS', clave: 'gris' },
+  { codigo: 'VERDE', clave: 'verde' },
+];
 
 const NOMBRE_DEL_PENDIENTE: Record<string, string> = {
   ERRORES: 'Errores por corregir',
@@ -84,6 +100,11 @@ export class Tablero implements OnInit {
       this.fallo.set(true);
     }
     await this.cargar();
+  }
+
+  /** El color de la tarjeta: el de la liquidación que más urge revisar en SCR-011. */
+  protected peorColor(cuenta: EstadoDeCuentaDeLaTarjeta): SemaforoContraEstadoDeCuenta {
+    return PEOR_PRIMERO.find((color) => cuenta.semaforo[color.clave] > 0)?.codigo ?? 'VERDE';
   }
 
   protected nombreDelBanco(bancoId: number): string {

@@ -14,6 +14,8 @@ public record TableroResponse(List<Object> alertas, List<Tarjeta> tarjetas, List
     /**
      * @param numeroDiarioAx el número del documento del ERP de la última exportación del corte; nulo hasta que se
      *     registre (SCR-013)
+     * @param estadoCuenta cómo van sus liquidaciones frente al estado de cuenta (contrato 0.19.0-borrador; AP-286);
+     *     nulo si no hay ningún estado de cuenta cargado o el corte no tiene liquidaciones
      */
     public record Tarjeta(
             long bancoId,
@@ -26,7 +28,13 @@ public record TableroResponse(List<Object> alertas, List<Tarjeta> tarjetas, List
             long errores,
             long debiles,
             long sobrantes,
-            String numeroDiarioAx) {}
+            String numeroDiarioAx,
+            EstadoDeCuenta estadoCuenta) {}
+
+    /** {@code EstadoDeCuentaDeLaTarjeta}: las liquidaciones, las conciliadas y cuántas hay de cada color. */
+    public record EstadoDeCuenta(int liquidaciones, int conciliadas, Semaforo semaforo) {}
+
+    public record Semaforo(int verde, int amarillo, int rojo, int gris) {}
 
     public record Pendiente(String tipo, long bancoId, long corteId, long cantidad) {}
 }

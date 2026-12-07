@@ -29,6 +29,7 @@ const CON_UN_CORTE: TableroDeLaApi = {
       debiles: 0,
       sobrantes: 0,
       numeroDiarioAx: null,
+      estadoCuenta: null,
     },
   ],
   trabajoPendiente: [{ tipo: 'ERRORES', bancoId: 1, corteId: 7, cantidad: 5 }],
@@ -52,6 +53,38 @@ async function abrir(): Promise<{ elemento: HTMLElement; http: HttpTestingContro
 }
 
 describe('Tablero', () => {
+  it('CP-050-01-15 la tarjeta dice cuántas liquidaciones están conciliadas con el banco, con el color que más urge, y lleva al estado de cuenta', async () => {
+    const { elemento, http, estable } = await abrir();
+    const tarjeta = CON_UN_CORTE.tarjetas[0];
+    const conCuenta: TableroDeLaApi = {
+      ...CON_UN_CORTE,
+      tarjetas: [
+        {
+          ...tarjeta,
+          estadoCuenta: { liquidaciones: 12, conciliadas: 9, semaforo: { verde: 9, amarillo: 2, rojo: 0, gris: 1 } },
+        },
+        {
+          ...tarjeta,
+          bancoId: 2,
+          corteId: 8,
+          estadoCuenta: { liquidaciones: 1, conciliadas: 0, semaforo: { verde: 0, amarillo: 0, rojo: 1, gris: 0 } },
+        },
+        { ...tarjeta, bancoId: 3, corteId: 9 },
+      ],
+    };
+    http.expectOne((peticion) => peticion.url === '/api/v1/dashboard').flush(conCuenta);
+    await estable();
+
+    const lineas = Array.from(elemento.querySelectorAll('mat-card .estado-de-cuenta')) as HTMLElement[];
+    expect(lineas[0].textContent).toContain('9 de 12 liquidaciones conciliadas');
+    expect(lineas[0].textContent).toContain('Decidir');
+    expect(lineas[0].querySelector('a')?.getAttribute('href')).toBe('/cortes/7/estado-cuenta');
+    expect(lineas[1].textContent).toContain('0 de 1 liquidación conciliada');
+    expect(lineas[1].textContent).toContain('Falta el pago');
+    expect(lineas[2].textContent?.trim()).toBe('Sin estado de cuenta');
+    expect(lineas[2].querySelector('a')).toBeNull();
+  });
+
   it('CP-050-01-10 muestra la tarjeta del liquidador con las cifras del backend y su trabajo pendiente', async () => {
     const { elemento, http, estable } = await abrir();
 

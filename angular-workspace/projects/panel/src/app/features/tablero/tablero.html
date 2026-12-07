@@ -65,6 +65,18 @@
               <dd class="numero">{{ tarjeta.sobrantes }}</dd>
               <dt>Diario del ERP</dt>
               <dd>{{ tarjeta.numeroDiarioAx ?? 'Sin registrar' }}</dd>
+              <dt>Estado de cuenta</dt>
+              <dd class="estado-de-cuenta">
+                @if (tarjeta.estadoCuenta; as cuenta) {
+                  <conc-estado dominio="semaforo-estado-cuenta" [codigo]="peorColor(cuenta)" />
+                  <a [routerLink]="['/cortes', tarjeta.corteId, 'estado-cuenta']">
+                    {{ cuenta.conciliadas }} de {{ cuenta.liquidaciones }}
+                    {{ cuenta.liquidaciones === 1 ? 'liquidación conciliada' : 'liquidaciones conciliadas' }}
+                  </a>
+                } @else {
+                  Sin estado de cuenta
+                }
+              </dd>
             </dl>
           </mat-card-content>
           <mat-card-actions>

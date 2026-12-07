@@ -67,3 +67,11 @@
     background: var(--conc-marca);
   }
 }
+
+// La línea del estado de cuenta (AP-286): el color que más urge revisar y el enlace a SCR-011.
+.estado-de-cuenta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}

@@ -1,6 +1,7 @@
 package com.veris.conciliacion.api.web.tablero;
 
 import com.veris.conciliacion.batch.aplicacion.tablero.TableroQueryService;
+import com.veris.conciliacion.batch.aplicacion.tablero.TableroQueryService.EstadoDeCuentaDeLaTarjeta;
 import com.veris.conciliacion.batch.aplicacion.tablero.TableroQueryService.Tablero;
 import com.veris.conciliacion.batch.aplicacion.tablero.TableroQueryService.TarjetaDeBanco;
 import com.veris.conciliacion.batch.aplicacion.tablero.TableroQueryService.TrabajoPendiente;
@@ -48,7 +49,15 @@ public class TableroController {
                 tarjeta.errores(),
                 tarjeta.debiles(),
                 tarjeta.sobrantes(),
-                null);
+                null,
+                tarjeta.estadoCuenta().map(TableroController::estadoCuenta).orElse(null));
+    }
+
+    private static TableroResponse.EstadoDeCuenta estadoCuenta(EstadoDeCuentaDeLaTarjeta cuenta) {
+        return new TableroResponse.EstadoDeCuenta(
+                cuenta.liquidaciones(),
+                cuenta.conciliadas(),
+                new TableroResponse.Semaforo(cuenta.verde(), cuenta.amarillo(), cuenta.rojo(), cuenta.gris()));
     }
 
     private static TableroResponse.Pendiente pendiente(TrabajoPendiente pendiente) {
