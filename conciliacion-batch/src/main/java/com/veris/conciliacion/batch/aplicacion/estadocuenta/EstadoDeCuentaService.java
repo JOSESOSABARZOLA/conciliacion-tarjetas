@@ -17,25 +17,33 @@ import com.veris.conciliacion.batch.aplicacion.voucher.LiquidacionService;
 import com.veris.conciliacion.batch.persistencia.estadocuenta.CruceBancarioRepository;
 import com.veris.conciliacion.batch.persistencia.estadocuenta.CruceBancarioRepository.CruceFila;
 import com.veris.conciliacion.batch.persistencia.estadocuenta.CruceBancarioRepository.PropuestaNueva;
+import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.puertos.Reloj;
 import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * El dueño de {@code cruces_bancarios} (CMP-EST): propone el cruce de cada liquidación con su acreditación, que una
  * persona confirma o rechaza (D-3; HU-041; AP-226). Al confirmar, la liquidación queda conciliada con el banco con la
- * fecha de pago real de la acreditación (DIN-13) y el movimiento, conciliado.
+ * fecha de pago real de la acreditación (DIN-13) y el movimiento, conciliado. Tolerancia cero (AP-277): el crédito con
+ * otro monto también se propone, y quien lo acepta deja su justificación; no genera ningún asiento contable.
  */
 @Service
 public class EstadoDeCuentaService {
 
-    /** La regla con que se propone, provisional hasta Q-98 y Q-38 (AP-226). */
+    /** La regla con que se propone el crédito del mismo monto, provisional hasta Q-98 (AP-226). */
     static final String REGLA = "liquidacion-5-digitos-y-monto (DIN-11, DIN-14; provisional AP-226)";
 
+    /** La regla con que se propone el crédito con otro monto, para que una persona decida (AP-277). */
+    static final String REGLA_CON_OTRO_MONTO = "liquidacion-5-digitos-con-otro-monto (DIN-11; tolerancia cero AP-277)";
+
     private static final String TABLA = "cruces_bancarios";
+    private static final String PROPUESTO = "PROPUESTO";
 
     /** Lo que queda tras confirmar o rechazar: la liquidación y su corte, para volver a mostrarla. */
     public record Tratado(long liquidacionId, long corteId) {}
@@ -78,8 +86,9 @@ public class EstadoDeCuentaService {
     }
 
     /**
-     * Propone el cruce de cada liquidación que tiene un único crédito con sus 5 dígitos y el mismo monto (OPA-075). Lo
-     * ya propuesto, confirmado o rechazado no cambia.
+     * Propone el cruce de cada liquidación que tiene un único crédito con sus 5 dígitos, con el mismo monto o con otro
+     * (OPA-075; AP-277). No propone el de una liquidación que no debía recibir nada: el cruce pide importes mayores que
+     * cero. Lo ya propuesto, confirmado o rechazado no cambia.
      *
      * @return cuántas liquidaciones quedan en cada resultado
      * @throws EstadoDeCuentaNoValido si el corte está cerrado o no hay ningún estado de cuenta cargado
@@ -97,14 +106,15 @@ public class EstadoDeCuentaService {
                 .orElseThrow(() -> new IllegalStateException("El banco del corte no tiene un pack habilitado"))
                 .bankPackId();
         List<LineaDeLiquidacion> porCruzar = consultas.vista(corteId).orElseThrow().liquidaciones().stream()
-                .filter(linea -> linea.resultado() == Resultado.POR_CRUZAR)
+                .filter(EstadoDeCuentaQueryService::porProponer)
+                .filter(EstadoDeCuentaService::importesPositivos)
                 .toList();
         for (LineaDeLiquidacion linea : porCruzar) {
             MovimientoBancario credito = linea.acreditacion().orElseThrow();
             cruces.proponer(new PropuestaNueva(
                     linea.bancoId(),
                     bankPackId,
-                    REGLA,
+                    linea.resultado() == Resultado.POR_CRUZAR ? REGLA : REGLA_CON_OTRO_MONTO,
                     linea.liquidacionId(),
                     credito.id(),
                     linea.valorEsperado().valor(),
@@ -113,17 +123,32 @@ public class EstadoDeCuentaService {
         return consultas.vista(corteId).orElseThrow().resumen();
     }
 
+    private static boolean importesPositivos(LineaDeLiquidacion linea) {
+        return linea.valorEsperado().compareTo(Money.CERO) > 0
+                && linea.acreditacion().orElseThrow().valor().compareTo(Money.CERO) > 0;
+    }
+
     /**
      * Confirma un cruce propuesto (OPA-077): la liquidación queda conciliada con el banco, con la fecha de su
-     * acreditación como fecha de pago real (DIN-13), y el movimiento, conciliado.
+     * acreditación como fecha de pago real (DIN-13), y el movimiento, conciliado. Si el crédito tiene otro monto, quien
+     * confirma acepta la diferencia con su justificación, que queda en la auditoría con la diferencia (AP-277).
      *
-     * @throws EstadoDeCuentaNoValido si el corte está cerrado o el cruce ya no está propuesto
+     * @param justificacion por qué se acepta la diferencia; obligatoria si la hay
+     * @throws EstadoDeCuentaNoValido si el corte está cerrado, el cruce ya no está propuesto o falta la justificación
      */
     @Transactional
-    public Tratado confirmar(long cruceId, long usuarioId) {
+    public Tratado confirmar(long cruceId, Optional<String> justificacion, long usuarioId) {
         CruceFila cruce = cruces.porId(cruceId).orElseThrow();
         long corteId = liquidacionesConsulta.corteDe(cruce.liquidacionId()).orElseThrow();
         abierto(corteId);
+        Optional<String> porQue = justificacion.map(String::strip).filter(texto -> !texto.isEmpty());
+        boolean conDiferencia = cruce.diferencia() != null && cruce.diferencia().signum() != 0;
+        if (conDiferencia && porQue.isEmpty() && PROPUESTO.equals(cruce.estado())) {
+            throw new EstadoDeCuentaNoValido(
+                    Motivo.JUSTIFICACION_OBLIGATORIA,
+                    "El monto acreditado difiere en " + Money.exacto(cruce.diferencia())
+                            + " de lo que se debía pagar: escriba por qué acepta la diferencia");
+        }
         if (!cruces.confirmar(cruceId, usuarioId, reloj.ahora().atOffset(ZoneOffset.UTC))) {
             throw noPropuesto(cruceId, cruce.estado());
         }
@@ -132,15 +157,15 @@ public class EstadoDeCuentaService {
                 .getFirst();
         liquidaciones.conciliarConBanco(cruce.liquidacionId(), credito.fecha());
         ingesta.conciliarMovimiento(cruce.partidaId());
-        auditoria.registrar(
-                usuarioId,
-                "CRUCE_BANCARIO_CONFIRMADO",
-                TABLA,
-                cruceId,
-                Map.of(
-                        "liquidacion_id", Long.toString(cruce.liquidacionId()),
-                        "partida_estado_cuenta_id", Long.toString(cruce.partidaId()),
-                        "fecha_pago_real", credito.fecha().toString()));
+        Map<String, String> detalle = new LinkedHashMap<>();
+        detalle.put("liquidacion_id", Long.toString(cruce.liquidacionId()));
+        detalle.put("partida_estado_cuenta_id", Long.toString(cruce.partidaId()));
+        detalle.put("fecha_pago_real", credito.fecha().toString());
+        if (conDiferencia) {
+            detalle.put("diferencia", Money.exacto(cruce.diferencia()).toString());
+        }
+        porQue.ifPresent(texto -> detalle.put("justificacion", texto));
+        auditoria.registrar(usuarioId, "CRUCE_BANCARIO_CONFIRMADO", TABLA, cruceId, detalle);
         return new Tratado(cruce.liquidacionId(), corteId);
     }
 

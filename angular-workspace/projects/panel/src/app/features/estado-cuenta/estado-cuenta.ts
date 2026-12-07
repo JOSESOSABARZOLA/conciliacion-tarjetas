@@ -12,17 +12,27 @@ import { firstValueFrom } from 'rxjs';
 import {
   EstadoDeCuenta as EstadoDeCuentaDeLaApi,
   LiquidacionContraEstadoDeCuenta,
+  SemaforoContraEstadoDeCuenta,
 } from '../../core/api/contrato';
 import { EstadoDeCuentaApi } from '../../core/api/estado-de-cuenta-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
+import { AceptarConDiferencia } from './aceptar-con-diferencia';
 import { RechazarCruce } from './rechazar-cruce';
+
+/** Un color del semáforo, con lo que se ve en el filtro y cuántas liquidaciones tiene en el resumen. */
+interface ColorDelSemaforo {
+  codigo: SemaforoContraEstadoDeCuenta;
+  clave: 'verde' | 'amarillo' | 'rojo' | 'gris';
+}
 
 /**
  * SCR-011: las liquidaciones del corte frente al estado de cuenta del banco receptor (HU-041; RIP-03; AP-226).
- * Cruzar propone; una persona confirma o rechaza cada cruce (D-3). Reglas provisionales hasta Q-98, Q-38 y Q-113.
+ * Cruzar propone; una persona confirma o rechaza cada cruce (D-3). Tolerancia cero (AP-277): el semáforo del backend dice
+ * qué necesita cada liquidación, y una diferencia, aunque sea de un centavo, solo se acepta con su justificación.
+ * Reglas provisionales hasta Q-98 y Q-113.
  */
 @Component({
   selector: 'conc-estado-cuenta',
@@ -53,6 +63,20 @@ export class EstadoCuenta implements OnInit {
   protected readonly puedeOperar = signal(false);
   protected readonly trabajando = signal(false);
 
+  protected readonly colores: ColorDelSemaforo[] = [
+    { codigo: 'AMARILLO', clave: 'amarillo' },
+    { codigo: 'ROJO', clave: 'rojo' },
+    { codigo: 'VERDE', clave: 'verde' },
+    { codigo: 'GRIS', clave: 'gris' },
+  ];
+  /** El color que se está mirando; sin filtro, todas. */
+  protected readonly filtro = signal<SemaforoContraEstadoDeCuenta | null>(null);
+  protected readonly lineas = computed(() => {
+    const filtro = this.filtro();
+    const liquidaciones = this.vista()?.liquidaciones ?? [];
+    return filtro === null ? liquidaciones : liquidaciones.filter((linea) => linea.semaforo === filtro);
+  });
+
   async ngOnInit(): Promise<void> {
     this.puedeOperar.set(this.sesion.tieneRol(OPERAN));
     await this.cargar();
@@ -71,6 +95,30 @@ export class EstadoCuenta implements OnInit {
     await this.hacer(async () => {
       const tratada = await firstValueFrom(this.api.confirmar(linea.cruceBancarioId as number));
       this.avisos.exito(`Liquidación ${tratada.numeroLiquidacion ?? tratada.liquidacionId} conciliada con el banco.`);
+    });
+  }
+
+  protected filtrar(color: SemaforoContraEstadoDeCuenta | null): void {
+    this.filtro.set(this.filtro() === color ? null : color);
+  }
+
+  protected async aceptarConDiferencia(linea: LiquidacionContraEstadoDeCuenta): Promise<void> {
+    const justificacion = await firstValueFrom(
+      this.dialogo
+        .open<AceptarConDiferencia, LiquidacionContraEstadoDeCuenta, string>(AceptarConDiferencia, {
+          width: '36rem',
+          data: linea,
+        })
+        .afterClosed(),
+    );
+    if (!justificacion) {
+      return;
+    }
+    await this.hacer(async () => {
+      const tratada = await firstValueFrom(this.api.confirmar(linea.cruceBancarioId as number, justificacion));
+      this.avisos.exito(
+        `Liquidación ${tratada.numeroLiquidacion ?? tratada.liquidacionId} conciliada con una diferencia aceptada.`,
+      );
     });
   }
 

@@ -126,8 +126,9 @@ class EstadoDeCuentaTest {
 
     @Test
     @DisplayName(
-            "CP-041-03-1 Cruzar propone solo la liquidación con un único crédito de sus 5 dígitos y el mismo monto;"
-                    + " una con varios créditos es colisión y no se asigna sin confirmación (CA-041-03)")
+            "CP-041-03-1 Cruzar propone la liquidación con un único crédito de sus 5 dígitos, con el mismo monto en"
+                    + " verde y con otro en amarillo (tolerancia cero, AP-277); una con varios créditos es colisión y"
+                    + " no se asigna sin confirmación (CA-041-03)")
     void cruzar() throws Exception {
         Escenario escenario = conciliadoConEstadoDeCuenta();
         List<String> liquidaciones = liquidaciones(escenario);
@@ -135,10 +136,13 @@ class EstadoDeCuentaTest {
 
         mvc.perform(cruzar(escenario.corteId(), "ANALISTA"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.propuestas").value(1))
-                .andExpect(jsonPath("$.conDiferencia").value(1))
+                .andExpect(jsonPath("$.propuestas").value(2))
+                .andExpect(jsonPath("$.conDiferencia").value(0))
                 .andExpect(jsonPath("$.colisiones").value(1))
-                .andExpect(jsonPath("$.porCruzar").value(0));
+                .andExpect(jsonPath("$.porCruzar").value(0))
+                .andExpect(jsonPath("$.confirmadasConDiferencia").value(0))
+                .andExpect(jsonPath("$.semaforo.verde").value(1))
+                .andExpect(jsonPath("$.semaforo.amarillo").value(2));
 
         String vista = mvc.perform(get("/api/v1/cortes/" + escenario.corteId() + "/estado-cuenta")
                         .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
@@ -149,7 +153,10 @@ class EstadoDeCuentaTest {
                 .getResponse()
                 .getContentAsString();
         Map<String, Object> primera = linea(vista, liquidaciones.getFirst());
-        assertThat(primera).containsEntry("resultado", "PROPUESTA").containsEntry("diferencia", "0.00");
+        assertThat(primera)
+                .containsEntry("resultado", "PROPUESTA")
+                .containsEntry("diferencia", "0.00")
+                .containsEntry("semaforo", "VERDE");
         assertThat(((Map<?, ?>) primera.get("acreditacion")).get("monto")).isEqualTo(primera.get("valorEsperado"));
         assertThat(primera.get("valorEsperado")).isEqualTo(esperado(escenario, liquidaciones.getFirst()));
         assertThat(primera.get("valorEsperado"))
@@ -158,20 +165,29 @@ class EstadoDeCuentaTest {
                         .subtract(RETENCIONES_DEL_PRIMER_VALE)
                         .toPlainString());
         assertThat(linea(vista, liquidaciones.get(1)))
-                .containsEntry("resultado", "CON_DIFERENCIA")
-                .containsEntry("diferencia", "0.01");
+                .as("un centavo de diferencia no se acepta solo: lo decide una persona")
+                .containsEntry("resultado", "PROPUESTA")
+                .containsEntry("diferencia", "0.01")
+                .containsEntry("semaforo", "AMARILLO");
         assertThat(linea(vista, liquidaciones.get(2)))
                 .containsEntry("resultado", "COLISION")
+                .containsEntry("semaforo", "AMARILLO")
                 .containsEntry("acreditacion", null)
                 .containsEntry("cruceBancarioId", null);
         int sinPago = JsonPath.<List<Object>>read(
                         vista, "$.liquidaciones[?(@.resultado in ['SIN_ACREDITACION','PENDIENTE_LEGITIMO'])]")
                 .size();
         assertThat(sinPago).isEqualTo(total - 3);
+        assertThat(JsonPath.<List<String>>read(vista, "$.liquidaciones[?(@.resultado == 'SIN_ACREDITACION')].semaforo"))
+                .containsOnly("ROJO");
+        assertThat(JsonPath.<List<String>>read(
+                        vista, "$.liquidaciones[?(@.resultado == 'PENDIENTE_LEGITIMO')].semaforo"))
+                .as("el escenario puede no tener pendientes de fin de mes; los que haya, en gris")
+                .allMatch("GRIS"::equals);
 
         mvc.perform(cruzar(escenario.corteId(), "ANALISTA"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.propuestas").value(1));
+                .andExpect(jsonPath("$.propuestas").value(2));
         mvc.perform(cruzar(escenario.corteId(), "AUDITOR")).andExpect(status().isForbidden());
     }
 
@@ -181,11 +197,12 @@ class EstadoDeCuentaTest {
     void confirmar() throws Exception {
         Escenario escenario = conciliadoConEstadoDeCuenta();
         mvc.perform(cruzar(escenario.corteId(), "ANALISTA")).andExpect(status().isOk());
-        long cruce = propuesto(escenario);
+        long cruce = propuesto(escenario, "0.00");
 
         mvc.perform(tratar(cruce, "confirmar", "{}", "CONTADORA"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.resultado").value("CONFIRMADA"))
+                .andExpect(jsonPath("$.semaforo").value("VERDE"))
                 .andExpect(jsonPath("$.fechaPagoReal")
                         .value(escenario.fechaCorte().plusDays(2).toString()));
 
@@ -211,23 +228,67 @@ class EstadoDeCuentaTest {
     }
 
     @Test
+    @DisplayName("CP-041-01-4 Tolerancia cero: un crédito con otro monto no se confirma sin justificación; con ella, la"
+            + " liquidación queda conciliada con diferencia, en verde, y la diferencia y la justificación quedan en la"
+            + " auditoría (CA-041-01; AP-277)")
+    void aceptarConDiferencia() throws Exception {
+        Escenario escenario = conciliadoConEstadoDeCuenta();
+        mvc.perform(cruzar(escenario.corteId(), "ANALISTA")).andExpect(status().isOk());
+        long cruce = propuesto(escenario, "0.01");
+
+        mvc.perform(tratar(cruce, "confirmar", "{}", "ANALISTA"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.codigo").value("JUSTIFICACION_OBLIGATORIA"));
+        mvc.perform(tratar(cruce, "confirmar", "{\"justificacion\":\"   \"}", "ANALISTA"))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(tratar(cruce, "confirmar", "{\"justificacion\":\"" + "x".repeat(501) + "\"}", "ANALISTA"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(tratar(cruce, "confirmar", "{\"justificacion\":\" Redondeo del liquidador \"}", "ANALISTA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultado").value("CONFIRMADA_CON_DIFERENCIA"))
+                .andExpect(jsonPath("$.semaforo").value("VERDE"))
+                .andExpect(jsonPath("$.diferencia").value("0.01"))
+                .andExpect(jsonPath("$.fechaPagoReal").isNotEmpty());
+
+        mvc.perform(get("/api/v1/cortes/" + escenario.corteId() + "/estado-cuenta")
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resumen.confirmadasConDiferencia").value(1))
+                .andExpect(jsonPath("$.resumen.semaforo.verde").value(2))
+                .andExpect(jsonPath("$.resumen.semaforo.amarillo").value(1));
+        assertThat(jdbc.queryForMap(
+                        "SELECT contexto->>'diferencia' AS diferencia, contexto->>'justificacion' AS justificacion"
+                                + " FROM auditoria WHERE accion = 'CRUCE_BANCARIO_CONFIRMADO' AND registro_id = ?",
+                        cruce))
+                .containsEntry("diferencia", "0.01")
+                .containsEntry("justificacion", "Redondeo del liquidador");
+        assertThat(jdbc.queryForObject(
+                        "SELECT q.estado FROM cruce_bancario_liquidaciones l JOIN liquidaciones q ON q.id = l.liquidacion_id"
+                                + " WHERE l.cruce_bancario_id = ?",
+                        String.class,
+                        cruce))
+                .isEqualTo("CONCILIADA_BANCO");
+    }
+
+    @Test
     @DisplayName(
             "CP-041-03-2 Un cruce rechazado queda con su motivo, el movimiento sigue pendiente y cruzar otra vez no"
                     + " lo vuelve a proponer")
     void rechazar() throws Exception {
         Escenario escenario = conciliadoConEstadoDeCuenta();
         mvc.perform(cruzar(escenario.corteId(), "ANALISTA")).andExpect(status().isOk());
-        long cruce = propuesto(escenario);
+        long cruce = propuesto(escenario, "0.00");
 
         mvc.perform(tratar(cruce, "rechazar", "{}", "ANALISTA")).andExpect(status().isBadRequest());
         mvc.perform(tratar(cruce, "rechazar", "{\"motivo\":\"No es el pago de esta liquidación\"}", "ANALISTA"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.resultado").value("RECHAZADA"))
+                .andExpect(jsonPath("$.semaforo").value("ROJO"))
                 .andExpect(jsonPath("$.cruceBancarioId").value(cruce));
 
         mvc.perform(cruzar(escenario.corteId(), "ANALISTA"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.propuestas").value(0))
+                .andExpect(jsonPath("$.propuestas").value(1))
                 .andExpect(jsonPath("$.rechazadas").value(1));
         assertThat(jdbc.queryForObject(
                         "SELECT p.estado_conciliacion FROM cruce_bancario_partidas d"
@@ -294,13 +355,17 @@ class EstadoDeCuentaTest {
         return lineas.getFirst();
     }
 
-    private long propuesto(Escenario escenario) throws Exception {
+    /** El cruce propuesto con esa diferencia: el escenario tiene uno del mismo monto y otro con un centavo más. */
+    private long propuesto(Escenario escenario, String diferencia) throws Exception {
         String vista = mvc.perform(get("/api/v1/cortes/" + escenario.corteId() + "/estado-cuenta")
                         .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        List<Number> ids = JsonPath.read(vista, "$.liquidaciones[?(@.resultado == 'PROPUESTA')].cruceBancarioId");
+        List<Number> ids = JsonPath.read(
+                vista,
+                "$.liquidaciones[?(@.resultado == 'PROPUESTA' && @.diferencia == '" + diferencia
+                        + "')].cruceBancarioId");
         assertThat(ids).hasSize(1);
         return ids.getFirst().longValue();
     }

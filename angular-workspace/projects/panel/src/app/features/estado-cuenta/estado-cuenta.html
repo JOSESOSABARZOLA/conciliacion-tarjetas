@@ -10,8 +10,9 @@
   </div>
 </div>
 <p role="note">
-  Reglas provisionales: el formato del estado de cuenta (Q-98), la tolerancia de las diferencias (Q-38) y los pendientes
-  del corte de fin de mes (Q-113) están por confirmar con VERIS. Cada cruce lo confirma una persona.
+  Tolerancia cero: toda diferencia, aunque sea de un centavo, la decide una persona, y aceptarla pide su justificación
+  (AP-277). Reglas provisionales: el formato del estado de cuenta (Q-98) y los pendientes del corte de fin de mes (Q-113)
+  están por confirmar con VERIS. Cada cruce lo confirma una persona.
 </p>
 
 @if (error(); as diagnostico) {
@@ -24,6 +25,8 @@
     <dd class="numero">{{ datos.resumen.propuestas }}</dd>
     <dt>Conciliadas con el banco</dt>
     <dd class="numero">{{ datos.resumen.confirmadas }}</dd>
+    <dt>Conciliadas con diferencia</dt>
+    <dd class="numero">{{ datos.resumen.confirmadasConDiferencia }}</dd>
     <dt>Por cruzar</dt>
     <dd class="numero">{{ datos.resumen.porCruzar }}</dd>
     <dt>Con otro monto</dt>
@@ -38,13 +41,34 @@
     <dd class="numero">{{ datos.resumen.rechazadas }}</dd>
   </dl>
 
+  <div class="acciones" role="group" aria-label="Filtrar las liquidaciones por semáforo">
+    <span>Semáforo:</span>
+    @for (color of colores; track color.codigo) {
+      <button
+        mat-stroked-button
+        type="button"
+        [attr.aria-pressed]="filtro() === color.codigo"
+        (click)="filtrar(color.codigo)"
+      >
+        <conc-estado dominio="semaforo-estado-cuenta" [codigo]="color.codigo" />
+        <span class="numero">{{ datos.resumen.semaforo[color.clave] }}</span>
+      </button>
+    }
+    @if (filtro() !== null) {
+      <button mat-button type="button" (click)="filtrar(null)">Ver todas</button>
+    }
+  </div>
+
   @if (datos.liquidaciones.length === 0) {
     <conc-estado-vacio mensaje="El corte aún no tiene liquidaciones leídas." />
+  } @else if (lineas().length === 0) {
+    <conc-estado-vacio mensaje="Ninguna liquidación tiene ese color del semáforo." />
   } @else {
     <table class="tabla">
       <caption>Liquidaciones del corte frente al estado de cuenta</caption>
       <thead>
         <tr>
+          <th scope="col">Semáforo</th>
           <th scope="col">Liquidación</th>
           <th scope="col">Fecha de corte</th>
           <th scope="col" class="numero">Valor a pagar</th>
@@ -59,8 +83,9 @@
         </tr>
       </thead>
       <tbody>
-        @for (linea of datos.liquidaciones; track linea.liquidacionId) {
+        @for (linea of lineas(); track linea.liquidacionId) {
           <tr>
+            <td><conc-estado dominio="semaforo-estado-cuenta" [codigo]="linea.semaforo" /></td>
             <td>{{ linea.numeroLiquidacion ?? '—' }}</td>
             <td>{{ linea.fechaCorte | fecha }}</td>
             <td class="numero importe">{{ linea.valorEsperado | importe }}</td>
@@ -77,7 +102,14 @@
             <td>{{ linea.fechaPagoReal | fecha }}</td>
             @if (puedeOperar()) {
               <td class="acciones">
-                @if (linea.resultado === 'PROPUESTA') {
+                @if (linea.resultado === 'PROPUESTA' && linea.semaforo === 'AMARILLO') {
+                  <button mat-button type="button" [disabled]="trabajando()" (click)="aceptarConDiferencia(linea)">
+                    Aceptar con diferencia
+                  </button>
+                  <button mat-button type="button" [disabled]="trabajando()" (click)="rechazar(linea)">
+                    No es este pago
+                  </button>
+                } @else if (linea.resultado === 'PROPUESTA') {
                   <button mat-button type="button" [disabled]="trabajando()" (click)="confirmar(linea)">Confirmar</button>
                   <button mat-button type="button" [disabled]="trabajando()" (click)="rechazar(linea)">Rechazar</button>
                 }

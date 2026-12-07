@@ -6,9 +6,9 @@ import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService.CorteDeBanco;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.LineaDeLiquidacion;
-import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resultado;
 import com.veris.conciliacion.batch.aplicacion.ingesta.FilasObservadasQueryService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.FilasObservadasQueryService.FilaObservada;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.MovimientoBancario;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
 import com.veris.conciliacion.batch.excel.LibroDeSalida;
 import com.veris.conciliacion.batch.persistencia.exportacion.ReporteBancoRepository;
@@ -46,6 +46,7 @@ public class ReporteBancoService {
 
     private static final String TABLA = "cortes";
     private static final String DESCARGADO = "EXPORTABLE_DESCARGADO";
+    private static final String SIN_ACREDITACION = "Sin acreditación";
     private static final DateTimeFormatter FECHA_Y_HORA = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final Map<String, String> TIPOS = Map.of(
             FilasObservadasQueryService.OBSERVADA, "Observada", FilasObservadasQueryService.APARTADA, "Apartada");
@@ -177,9 +178,7 @@ public class ReporteBancoService {
         List<List<String>> filas = estadoDeCuenta
                 .vista(corte.id())
                 .map(vista -> vista.liquidaciones().stream()
-                        .filter(linea -> linea.resultado() == Resultado.CON_DIFERENCIA
-                                || linea.resultado() == Resultado.SIN_ACREDITACION)
-                        .map(ReporteBancoService::acreditacion)
+                        .flatMap(linea -> situacion(linea).map(situacion -> acreditacion(linea, situacion)).stream())
                         .toList())
                 .orElse(List.of());
         return new LibroDeSalida.Hoja(
@@ -194,14 +193,32 @@ public class ReporteBancoService {
                 filas);
     }
 
-    private static List<String> acreditacion(LineaDeLiquidacion linea) {
+    /**
+     * Lo que se reclama al liquidador (AP-277): la acreditación con otro monto, la decida o no una persona, y la
+     * liquidación sin pago, también cuando se rechazó el único crédito posible. Lo demás no va.
+     */
+    static Optional<String> situacion(LineaDeLiquidacion linea) {
+        return switch (linea.resultado()) {
+            case SIN_ACREDITACION, RECHAZADA -> Optional.of(SIN_ACREDITACION);
+            case CONFIRMADA_CON_DIFERENCIA -> Optional.of("Aceptada con diferencia");
+            case CON_DIFERENCIA, PROPUESTA -> linea.conDiferencia() ? Optional.of("Con diferencia") : Optional.empty();
+            case CONFIRMADA, POR_CRUZAR, COLISION, PENDIENTE_LEGITIMO -> Optional.empty();
+        };
+    }
+
+    /** Sin acreditación no lleva el crédito: si hubo uno, se rechazó porque no era el suyo. */
+    static List<String> acreditacion(LineaDeLiquidacion linea, String situacion) {
+        Optional<MovimientoBancario> credito =
+                SIN_ACREDITACION.equals(situacion) ? Optional.empty() : linea.acreditacion();
         return Arrays.asList(
                 linea.numeroLiquidacion().orElse(null),
                 linea.valorEsperado().toString(),
-                linea.acreditacion().map(credito -> credito.valor().toString()).orElse(null),
-                linea.diferencia().map(Money::toString).orElse(null),
-                linea.acreditacion().map(credito -> credito.fecha().toString()).orElse(null),
-                linea.resultado() == Resultado.CON_DIFERENCIA ? "Con diferencia" : "Sin acreditación");
+                credito.map(movimiento -> movimiento.valor().toString()).orElse(null),
+                credito.flatMap(movimiento -> linea.diferencia())
+                        .map(Money::toString)
+                        .orElse(null),
+                credito.map(movimiento -> movimiento.fecha().toString()).orElse(null),
+                situacion);
     }
 
     private static byte[] libro(List<LibroDeSalida.Hoja> hojas) {

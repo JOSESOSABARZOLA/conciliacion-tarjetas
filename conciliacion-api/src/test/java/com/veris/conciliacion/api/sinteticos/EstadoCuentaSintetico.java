@@ -51,7 +51,11 @@ final class EstadoCuentaSintetico {
             String[] caso = switch (orden) {
                 case 0 ->
                     new String[] {"Una acreditación por el valor depositado", "Propuesta: se confirma o se rechaza"};
-                case 1 -> new String[] {"Una acreditación con un centavo de más", "Con diferencia"};
+                case 1 ->
+                    new String[] {
+                        "Una acreditación con un centavo de más",
+                        "Propuesta en amarillo: se acepta con su justificación o se rechaza (tolerancia cero, AP-277)"
+                    };
                 case 2 -> new String[] {"Dos acreditaciones con sus mismos 5 dígitos", "Colisión"};
                 default ->
                     new String[] {

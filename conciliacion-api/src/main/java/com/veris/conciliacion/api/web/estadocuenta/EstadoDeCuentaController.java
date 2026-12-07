@@ -6,17 +6,20 @@ import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.Estad
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.LiquidacionResponse;
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.MovimientoResponse;
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.ResumenResponse;
+import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.SemaforoResponse;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.LineaDeLiquidacion;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resultado;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resumen;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Semaforo;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Vista;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaService;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaService.Tratado;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.MovimientoBancario;
 import com.veris.conciliacion.core.canonical.Money;
 import jakarta.validation.Valid;
+import java.util.Optional;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -64,9 +67,12 @@ public class EstadoDeCuentaController {
 
     @PostMapping("/api/v1/cruces-bancarios/{id}/confirmar")
     public LiquidacionResponse confirmar(
-            @PathVariable("id") long cruceId, @AuthenticationPrincipal UsuarioAutenticado usuario) {
+            @PathVariable("id") long cruceId,
+            @Valid @RequestBody(required = false) CruceConfirmarRequest peticion,
+            @AuthenticationPrincipal UsuarioAutenticado usuario) {
         cruceExistente(cruceId);
-        return lineaDe(estadoDeCuenta.confirmar(cruceId, usuario.id()));
+        Optional<String> justificacion = Optional.ofNullable(peticion).map(CruceConfirmarRequest::justificacion);
+        return lineaDe(estadoDeCuenta.confirmar(cruceId, justificacion, usuario.id()));
     }
 
     @PostMapping("/api/v1/cruces-bancarios/{id}/rechazar")
@@ -107,7 +113,13 @@ public class EstadoDeCuentaController {
                 resumen.de(Resultado.CON_DIFERENCIA),
                 resumen.de(Resultado.COLISION),
                 resumen.de(Resultado.SIN_ACREDITACION),
-                resumen.de(Resultado.PENDIENTE_LEGITIMO));
+                resumen.de(Resultado.PENDIENTE_LEGITIMO),
+                resumen.de(Resultado.CONFIRMADA_CON_DIFERENCIA),
+                new SemaforoResponse(
+                        resumen.de(Semaforo.VERDE),
+                        resumen.de(Semaforo.AMARILLO),
+                        resumen.de(Semaforo.ROJO),
+                        resumen.de(Semaforo.GRIS)));
     }
 
     private static LiquidacionResponse liquidacion(LineaDeLiquidacion linea) {
@@ -119,6 +131,7 @@ public class EstadoDeCuentaController {
                 linea.acreditacion().map(EstadoDeCuentaController::movimiento).orElse(null),
                 linea.diferencia().map(Money::toString).orElse(null),
                 linea.resultado().name(),
+                linea.semaforo().name(),
                 linea.cruceBancarioId().orElse(null),
                 linea.fechaPagoReal().orElse(null));
     }

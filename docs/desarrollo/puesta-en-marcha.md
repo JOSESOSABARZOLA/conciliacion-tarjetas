@@ -153,7 +153,23 @@ El **Excel de errores** del corte (`/cortes/{id}/exportables/errores.xlsx`) aña
 ### Filas observadas y reporte para el liquidador (HU-015, HU-052; AP-276)
 
 - **Filas observadas de un archivo** (`GET /api/v1/archivos/{id}/filas-observadas`, OPA-082), en el detalle de cada archivo recibido: la línea y el motivo vienen de los metadatos; el contenido se lee del archivo original guardado (`LecturaDeExcel.filas`), sin las columnas que el layout marca con `dato_personal` (PM-08). Hasta 500 filas, con el total.
-- **Reporte para el liquidador** (`GET /api/v1/cortes/{id}/reporte-banco.xlsx`, OPA-083), con el enlace «Reporte para el banco» del corte, solo para los roles que operan (D-T2). Cinco hojas: el corte; los vales rechazados, con su causal; las filas observadas o apartadas de sus archivos; sus archivos rechazados recibidos en los 7 días siguientes al cierre del corte (provisional, porque un archivo rechazado no tiene corte; no entran los que el pack deshabilita); y las liquidaciones con la acreditación con diferencia o sin acreditación. **Solo datos del liquidador:** ni asientos, ni perfiles, ni cuentas, ni los errores internos (D-T3). Se genera al momento y no se guarda; la descarga queda en la auditoría como `EXPORTABLE_DESCARGADO` sobre la tabla `cortes` (D-T4).
+- **Reporte para el liquidador** (`GET /api/v1/cortes/{id}/reporte-banco.xlsx`, OPA-083), con el enlace «Reporte para el banco» del corte, solo para los roles que operan (D-T2). Cinco hojas: el corte; los vales rechazados, con su causal; las filas observadas o apartadas de sus archivos; sus archivos rechazados recibidos en los 7 días siguientes al cierre del corte (provisional, porque un archivo rechazado no tiene corte; no entran los que el pack deshabilita); y las liquidaciones con la acreditación con diferencia («Con diferencia» o, si una persona la aceptó, «Aceptada con diferencia») o sin acreditación, también cuando se rechazó su único crédito (AP-277). **Solo datos del liquidador:** ni asientos, ni perfiles, ni cuentas, ni los errores internos (D-T3). Se genera al momento y no se guarda; la descarga queda en la auditoría como `EXPORTABLE_DESCARGADO` sobre la tabla `cortes` (D-T4).
+
+### Estado de cuenta: tolerancia cero y semáforo (HU-041; AP-226, AP-277)
+
+- **Tolerancia cero:** el pago del banco se compara, por liquidación, con lo que se debía pagar (`ValorDepositado`), al centavo. Ninguna diferencia se acepta sola.
+- **Cruzar** (OPA-075) propone el único crédito con los 5 dígitos de la liquidación, con el mismo monto (regla `liquidacion-5-digitos-y-monto`) o con otro (`liquidacion-5-digitos-con-otro-monto`). No propone si lo que se debía pagar no es mayor que cero.
+- **Confirmar** (OPA-077) un cruce con diferencia exige `justificacion` (`422` `JUSTIFICACION_OBLIGATORIA`). La liquidación queda `CONFIRMADA_CON_DIFERENCIA`, y la diferencia y la justificación van al contexto de `CRUCE_BANCARIO_CONFIRMADO` en la auditoría. **No genera asiento contable:** a qué cuenta iría la diferencia sigue sin definir.
+- **Semáforo** (`LineaDeLiquidacion.semaforo()`), calculado en el backend:
+
+  | Color | Cuándo |
+  |---|---|
+  | `VERDE` | Cuadra, o una persona aceptó la diferencia |
+  | `AMARILLO` | Hay que decidir: propuesta con otro monto, o varias acreditaciones posibles |
+  | `ROJO` | Sin acreditación, o se rechazó la única posible |
+  | `GRIS` | Pendiente legítimo de fin de mes |
+
+  El panel lo muestra en una columna, cuenta cuántas liquidaciones hay de cada color y permite filtrar por color. En la fila amarilla ofrece «Aceptar con diferencia» y «No es este pago». Elegir entre varias acreditaciones posibles queda para después: no hay operación.
 
 ### Archivo de cuentas por cobrar para BC (HU-043; AP-192)
 

@@ -22,13 +22,32 @@ const PROPUESTA: LiquidacionContraEstadoDeCuenta = {
   },
   diferencia: '0.00',
   resultado: 'PROPUESTA',
+  semaforo: 'VERDE',
   cruceBancarioId: 77,
   fechaPagoReal: null,
 };
 
+/** Un crédito con un centavo más: con tolerancia cero, lo decide una persona (AP-277). */
+const CON_OTRO_MONTO: LiquidacionContraEstadoDeCuenta = {
+  ...PROPUESTA,
+  liquidacionId: 33,
+  numeroLiquidacion: '55567890',
+  acreditacion: {
+    partidaId: 502,
+    fecha: '2026-11-26',
+    monto: '2065.13',
+    concepto: '00000002-DINERS SINTETICO-N2-55567890',
+    documento: 'DOC-SINT-1',
+    liquidacion5d: '67890',
+  },
+  diferencia: '0.01',
+  semaforo: 'AMARILLO',
+  cruceBancarioId: 78,
+};
+
 const VISTA: EstadoDeCuenta = {
   resumen: {
-    propuestas: 1,
+    propuestas: 2,
     confirmadas: 0,
     rechazadas: 0,
     porCruzar: 0,
@@ -36,6 +55,8 @@ const VISTA: EstadoDeCuenta = {
     colisiones: 1,
     sinAcreditacion: 0,
     pendientesLegitimos: 0,
+    confirmadasConDiferencia: 0,
+    semaforo: { verde: 1, amarillo: 2, rojo: 0, gris: 0 },
   },
   liquidaciones: [
     PROPUESTA,
@@ -46,8 +67,10 @@ const VISTA: EstadoDeCuenta = {
       acreditacion: null,
       diferencia: null,
       resultado: 'COLISION',
+      semaforo: 'AMARILLO',
       cruceBancarioId: null,
     },
+    CON_OTRO_MONTO,
   ],
   creditosSinLiquidacion: [
     {
@@ -127,7 +150,7 @@ describe('EstadoCuenta', () => {
     await estable();
     http.expectOne('/api/v1/cortes/7/estado-cuenta').flush(VISTA);
     await estable();
-    expect(document.body.textContent).toContain('1 cruce propuesto por confirmar.');
+    expect(document.body.textContent).toContain('2 cruces propuestos por confirmar.');
     // El botón se habilita cuando termina de leer otra vez el estado de cuenta
     await estable();
     expect(boton(elemento, 'Rechazar').disabled).toBe(false);
@@ -145,10 +168,61 @@ describe('EstadoCuenta', () => {
     expect(peticion.request.body).toEqual({ motivo: 'No es su pago' });
   });
 
+  it('CP-041-01-6 muestra el semáforo de cada liquidación y filtra por color', async () => {
+    const { estable, elemento } = await abrir(true);
+
+    const tabla = () => elemento.querySelectorAll('table')[0];
+    expect(tabla().querySelectorAll('tbody tr')[0].textContent).toContain('Cuadra');
+    expect(tabla().querySelectorAll('tbody tr')[2].textContent).toContain('Decidir');
+    expect(boton(tabla().querySelectorAll('tbody tr')[2], 'Aceptar con diferencia')).toBeDefined();
+    expect(boton(tabla().querySelectorAll('tbody tr')[2], 'Confirmar')).toBeUndefined();
+
+    const decidir = boton(elemento.querySelector('[role="group"]') as HTMLElement, 'Decidir');
+    expect(decidir.textContent).toContain('2');
+    decidir.click();
+    await estable();
+    expect(decidir.getAttribute('aria-pressed')).toBe('true');
+    const filas = tabla().querySelectorAll('tbody tr');
+    expect(filas.length).toBe(2);
+    expect(Array.from(filas).every((fila) => fila.textContent?.includes('Decidir'))).toBe(true);
+
+    boton(elemento, 'Ver todas').click();
+    await estable();
+    expect(tabla().querySelectorAll('tbody tr').length).toBe(3);
+  });
+
+  it('CP-041-01-7 aceptar con diferencia pide la justificación y la envía', async () => {
+    const { http, estable, elemento } = await abrir(true);
+
+    boton(elemento, 'Aceptar con diferencia').click();
+    await estable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.textContent).toContain('No se registra ningún asiento contable');
+    boton(dialogo, 'Aceptar con diferencia').click();
+    await estable();
+    expect(dialogo.textContent).toContain('Escriba por qué acepta la diferencia.');
+    http.expectNone('/api/v1/cruces-bancarios/78/confirmar');
+
+    const justificacion = dialogo.querySelector('textarea') as HTMLTextAreaElement;
+    justificacion.value = 'Redondeo del liquidador';
+    justificacion.dispatchEvent(new Event('input'));
+    boton(dialogo, 'Aceptar con diferencia').click();
+    await estable();
+
+    const peticion = http.expectOne('/api/v1/cruces-bancarios/78/confirmar');
+    expect(peticion.request.body).toEqual({ justificacion: 'Redondeo del liquidador' });
+    peticion.flush({ ...CON_OTRO_MONTO, resultado: 'CONFIRMADA_CON_DIFERENCIA', semaforo: 'VERDE' });
+    await estable();
+    http.expectOne('/api/v1/cortes/7/estado-cuenta').flush(VISTA);
+    await estable();
+    expect(document.body.textContent).toContain('Liquidación 55567890 conciliada con una diferencia aceptada.');
+  });
+
   it('CP-058-01-6 un rol que solo consulta no ve cruzar ni confirmar', async () => {
     const { elemento } = await abrir(false);
 
     expect(boton(elemento, 'Cruzar con el estado de cuenta')).toBeUndefined();
     expect(boton(elemento, 'Confirmar')).toBeUndefined();
+    expect(boton(elemento, 'Aceptar con diferencia')).toBeUndefined();
   });
 });

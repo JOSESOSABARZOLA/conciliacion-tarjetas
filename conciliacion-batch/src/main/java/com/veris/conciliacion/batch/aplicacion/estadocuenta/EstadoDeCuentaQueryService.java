@@ -29,7 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Las liquidaciones de un corte frente al estado de cuenta del banco receptor (SCR-011; RIP-03; HU-041). Solo lee. La
  * regla es provisional (AP-226): cada liquidación busca los créditos con sus 5 últimos dígitos (DIN-11) y compara el
  * monto con lo que deposita el liquidador: el valor a pagar de sus vales sin rechazados, menos sus retenciones de IVA
- * y de renta (DIN-12, DIN-15; AP-260).
+ * y de renta (DIN-12, DIN-15; AP-260). Tolerancia cero (AP-277): una diferencia, aunque sea de un centavo, la decide
+ * una persona, y el semáforo dice qué necesita cada liquidación.
  */
 @Service
 public class EstadoDeCuentaQueryService {
@@ -44,16 +45,30 @@ public class EstadoDeCuentaQueryService {
     private static final String PROPUESTO = "PROPUESTO";
     private static final String RECHAZADO = "RECHAZADO";
 
-    /** Cómo está una liquidación frente al estado de cuenta (contrato 0.11.0-borrador). */
+    /** Cómo está una liquidación frente al estado de cuenta (contrato 0.17.0-borrador). */
     public enum Resultado {
         PROPUESTA,
         CONFIRMADA,
+        /** Conciliada con una diferencia que aceptó una persona, con su justificación (AP-277). */
+        CONFIRMADA_CON_DIFERENCIA,
         RECHAZADA,
         POR_CRUZAR,
         CON_DIFERENCIA,
         COLISION,
         SIN_ACREDITACION,
         PENDIENTE_LEGITIMO
+    }
+
+    /** Qué necesita una liquidación frente al estado de cuenta (AP-277). */
+    public enum Semaforo {
+        /** Cuadra al centavo, o una persona aceptó su diferencia. */
+        VERDE,
+        /** Una persona debe decidir: otro monto, o varias acreditaciones posibles. */
+        AMARILLO,
+        /** Falta el pago: sin acreditación, o se rechazó la única posible. */
+        ROJO,
+        /** Pendiente legítimo de fin de mes: nada que hacer por ahora. */
+        GRIS
     }
 
     /** Una liquidación del corte frente al estado de cuenta. */
@@ -67,13 +82,33 @@ public class EstadoDeCuentaQueryService {
             Optional<Money> diferencia,
             Resultado resultado,
             Optional<Long> cruceBancarioId,
-            Optional<LocalDate> fechaPagoReal) {}
+            Optional<LocalDate> fechaPagoReal) {
 
-    /** Cuántas liquidaciones hay en cada resultado. */
-    public record Resumen(Map<Resultado, Integer> porResultado) {
+        /** Si el monto acreditado difiere de lo esperado, aunque sea un centavo. */
+        public boolean conDiferencia() {
+            return diferencia.filter(monto -> !monto.esCero()).isPresent();
+        }
+
+        public Semaforo semaforo() {
+            return switch (resultado) {
+                case CONFIRMADA, CONFIRMADA_CON_DIFERENCIA, POR_CRUZAR -> Semaforo.VERDE;
+                case PROPUESTA -> conDiferencia() ? Semaforo.AMARILLO : Semaforo.VERDE;
+                case CON_DIFERENCIA, COLISION -> Semaforo.AMARILLO;
+                case SIN_ACREDITACION, RECHAZADA -> Semaforo.ROJO;
+                case PENDIENTE_LEGITIMO -> Semaforo.GRIS;
+            };
+        }
+    }
+
+    /** Cuántas liquidaciones hay en cada resultado y de cada color. */
+    public record Resumen(Map<Resultado, Integer> porResultado, Map<Semaforo, Integer> porSemaforo) {
 
         public int de(Resultado resultado) {
             return porResultado.getOrDefault(resultado, 0);
+        }
+
+        public int de(Semaforo semaforo) {
+            return porSemaforo.getOrDefault(semaforo, 0);
         }
     }
 
@@ -149,8 +184,12 @@ public class EstadoDeCuentaQueryService {
                 .filter(credito -> !cincoDigitosDelCorte.contains(credito.liquidacion5d()))
                 .toList();
         Map<Resultado, Integer> porResultado = new EnumMap<>(Resultado.class);
-        lineas.forEach(linea -> porResultado.merge(linea.resultado(), 1, Integer::sum));
-        return new Vista(new Resumen(porResultado), lineas, sinLiquidacion);
+        Map<Semaforo, Integer> porSemaforo = new EnumMap<>(Semaforo.class);
+        lineas.forEach(linea -> {
+            porResultado.merge(linea.resultado(), 1, Integer::sum);
+            porSemaforo.merge(linea.semaforo(), 1, Integer::sum);
+        });
+        return new Vista(new Resumen(porResultado, porSemaforo), lineas, sinLiquidacion);
     }
 
     private static LineaDeLiquidacion linea(
@@ -174,7 +213,7 @@ public class EstadoDeCuentaQueryService {
                     esperado,
                     acreditacion,
                     acreditacion.map(credito -> credito.valor().menos(esperado)),
-                    CONFIRMADO.equals(vivo.get().estado()) ? Resultado.CONFIRMADA : Resultado.PROPUESTA,
+                    resultadoDelVivo(vivo.get()),
                     Optional.of(vivo.get().id()),
                     Optional.ofNullable(liquidacion.fechaPagoReal()));
         }
@@ -198,9 +237,9 @@ public class EstadoDeCuentaQueryService {
         Optional<CruceFila> rechazado = susCruces.stream()
                 .filter(cruce -> RECHAZADO.equals(cruce.estado()) && cruce.partidaId() == credito.id())
                 .reduce((primero, segundo) -> segundo);
-        Resultado resultado = !diferencia.esCero()
-                ? Resultado.CON_DIFERENCIA
-                : rechazado.isPresent() ? Resultado.RECHAZADA : Resultado.POR_CRUZAR;
+        Resultado resultado = rechazado.isPresent()
+                ? Resultado.RECHAZADA
+                : diferencia.esCero() ? Resultado.POR_CRUZAR : Resultado.CON_DIFERENCIA;
         return new LineaDeLiquidacion(
                 liquidacion.id(),
                 liquidacion.bancoId(),
@@ -215,20 +254,35 @@ public class EstadoDeCuentaQueryService {
     }
 
     /**
-     * Un crédito que es el único candidato de más de una liquidación, con sus 5 dígitos y el mismo monto, no se asigna a
-     * ninguna: todas quedan en colisión, igual que una liquidación con varios créditos (CA-041-03). Si no, el primer cruce
-     * propuesto tomaría el crédito y el segundo chocaría con el de la base, que no deja usarlo dos veces (RC-01, AP-245).
+     * Un crédito que es el único candidato de más de una liquidación, con sus 5 dígitos, con el mismo monto o con otro, no
+     * se asigna a ninguna: todas quedan en colisión, igual que una liquidación con varios créditos (CA-041-03). Si no, el
+     * primer cruce propuesto tomaría el crédito y el segundo chocaría con el de la base, que no deja usarlo dos veces
+     * (RC-01, AP-245; AP-277).
      */
     static List<LineaDeLiquidacion> conCreditosCompartidosEnColision(List<LineaDeLiquidacion> lineas) {
         Map<Long, Long> liquidacionesPorCredito = lineas.stream()
-                .filter(linea -> linea.resultado() == Resultado.POR_CRUZAR)
+                .filter(EstadoDeCuentaQueryService::porProponer)
                 .collect(Collectors.groupingBy(EstadoDeCuentaQueryService::creditoDe, Collectors.counting()));
         return lineas.stream()
-                .map(linea ->
-                        linea.resultado() == Resultado.POR_CRUZAR && liquidacionesPorCredito.get(creditoDe(linea)) > 1
-                                ? enColision(linea)
-                                : linea)
+                .map(linea -> porProponer(linea) && liquidacionesPorCredito.get(creditoDe(linea)) > 1
+                        ? enColision(linea)
+                        : linea)
                 .toList();
+    }
+
+    /** Las que tienen un único crédito sin cruce: con el mismo monto o con otro (AP-277). */
+    static boolean porProponer(LineaDeLiquidacion linea) {
+        return linea.resultado() == Resultado.POR_CRUZAR || linea.resultado() == Resultado.CON_DIFERENCIA;
+    }
+
+    /** Un cruce confirmado con una diferencia, la que se propuso y una persona aceptó, es CONFIRMADA_CON_DIFERENCIA. */
+    private static Resultado resultadoDelVivo(CruceFila vivo) {
+        if (!CONFIRMADO.equals(vivo.estado())) {
+            return Resultado.PROPUESTA;
+        }
+        return vivo.diferencia() != null && vivo.diferencia().signum() != 0
+                ? Resultado.CONFIRMADA_CON_DIFERENCIA
+                : Resultado.CONFIRMADA;
     }
 
     private static long creditoDe(LineaDeLiquidacion linea) {

@@ -3,7 +3,7 @@ package com.veris.conciliacion.api.web.estadocuenta;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Las respuestas de la conciliación contra el estado de cuenta (contrato 0.11.0-borrador, AP-226). */
+/** Las respuestas de la conciliación contra el estado de cuenta (contrato 0.17.0-borrador; AP-226, AP-277). */
 public final class EstadoDeCuentaResponses {
 
     private EstadoDeCuentaResponses() {}
@@ -17,7 +17,12 @@ public final class EstadoDeCuentaResponses {
             int conDiferencia,
             int colisiones,
             int sinAcreditacion,
-            int pendientesLegitimos) {}
+            int pendientesLegitimos,
+            int confirmadasConDiferencia,
+            SemaforoResponse semaforo) {}
+
+    /** Cuántas liquidaciones hay de cada color del semáforo (AP-277). */
+    public record SemaforoResponse(int verde, int amarillo, int rojo, int gris) {}
 
     /** {@code MovimientoDeEstadoDeCuenta}. */
     public record MovimientoResponse(
@@ -32,6 +37,7 @@ public final class EstadoDeCuentaResponses {
             MovimientoResponse acreditacion,
             String diferencia,
             String resultado,
+            String semaforo,
             Long cruceBancarioId,
             LocalDate fechaPagoReal) {}
 

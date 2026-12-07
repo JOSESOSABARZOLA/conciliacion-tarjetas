@@ -80,6 +80,8 @@ public class ManejadorDeErrores {
             case CORTE_CERRADO -> responder(409, "PERIODO_CERRADO", error.getMessage(), List.of());
             case SIN_ESTADO_DE_CUENTA, CRUCE_NO_PROPUESTO ->
                 responder(409, TRANSICION_INVALIDA, error.getMessage(), List.of());
+            case JUSTIFICACION_OBLIGATORIA ->
+                responder(422, "JUSTIFICACION_OBLIGATORIA", error.getMessage(), List.of());
         };
     }
 

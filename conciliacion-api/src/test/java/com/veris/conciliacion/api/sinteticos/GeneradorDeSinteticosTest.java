@@ -354,7 +354,7 @@ class GeneradorDeSinteticosTest {
         assertThat(Files.readString(resultado.casos()))
                 .contains("## Estado de cuenta del banco receptor")
                 .contains("Colisión")
-                .contains("Con diferencia");
+                .contains("Propuesta en amarillo: se acepta con su justificación");
     }
 
     private String textoDe(Row fila, String columna) {

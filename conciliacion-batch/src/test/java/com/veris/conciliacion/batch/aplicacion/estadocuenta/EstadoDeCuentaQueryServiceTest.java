@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.LineaDeLiquidacion;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resultado;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Semaforo;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.MovimientoBancario;
 import com.veris.conciliacion.core.canonical.Money;
 import java.time.LocalDate;
@@ -21,8 +22,8 @@ class EstadoDeCuentaQueryServiceTest {
 
     @Test
     @DisplayName(
-            "CP-041-03-5 Un crédito que es el único candidato de dos liquidaciones no se propone a ninguna: las dos"
-                    + " quedan en colisión, sin acreditación, y las demás no cambian")
+            "CP-041-03-5 Un crédito que es el único candidato de varias liquidaciones, con el mismo monto o con otro,"
+                    + " no se propone a ninguna: todas quedan en colisión, sin acreditación, y las demás no cambian")
     void creditoCompartido() {
         MovimientoBancario compartido = credito(10, "12345");
         MovimientoBancario propio = credito(11, "67890");
@@ -37,12 +38,46 @@ class EstadoDeCuentaQueryServiceTest {
                         tuple(1L, Resultado.COLISION),
                         tuple(2L, Resultado.COLISION),
                         tuple(3L, Resultado.POR_CRUZAR),
-                        tuple(4L, Resultado.CON_DIFERENCIA));
+                        tuple(4L, Resultado.COLISION));
         assertThat(resultado.get(0).acreditacion()).isEmpty();
         assertThat(resultado.get(0).diferencia()).isEmpty();
         assertThat(resultado.get(0).valorEsperado()).isEqualTo(MONTO);
         assertThat(resultado.get(2)).isSameAs(lineas.get(2));
-        assertThat(resultado.get(3)).isSameAs(lineas.get(3));
+        assertThat(resultado.get(3).acreditacion()).isEmpty();
+    }
+
+    @Test
+    @DisplayName(
+            "CP-041-01-5 Semáforo con tolerancia cero: verde si cuadra al centavo o una persona aceptó la diferencia;"
+                    + " amarillo si hay que decidir; rojo si falta el pago; gris si se paga el mes siguiente (AP-277)")
+    void semaforo() {
+        MovimientoBancario credito = credito(10, "12345");
+        Money centavo = Money.de("0.01");
+
+        assertThat(linea(1, credito, Money.CERO, Resultado.POR_CRUZAR).semaforo())
+                .isEqualTo(Semaforo.VERDE);
+        assertThat(linea(1, credito, Money.CERO, Resultado.PROPUESTA).semaforo())
+                .isEqualTo(Semaforo.VERDE);
+        assertThat(linea(1, credito, Money.CERO, Resultado.CONFIRMADA).semaforo())
+                .isEqualTo(Semaforo.VERDE);
+        assertThat(linea(1, credito, centavo, Resultado.CONFIRMADA_CON_DIFERENCIA)
+                        .semaforo())
+                .isEqualTo(Semaforo.VERDE);
+        assertThat(linea(1, credito, centavo, Resultado.PROPUESTA).semaforo()).isEqualTo(Semaforo.AMARILLO);
+        assertThat(linea(1, credito, centavo.negado(), Resultado.PROPUESTA).semaforo())
+                .isEqualTo(Semaforo.AMARILLO);
+        assertThat(linea(1, credito, centavo, Resultado.CON_DIFERENCIA).semaforo())
+                .isEqualTo(Semaforo.AMARILLO);
+        assertThat(linea(1, credito, Money.CERO, Resultado.COLISION).semaforo()).isEqualTo(Semaforo.AMARILLO);
+        assertThat(linea(1, credito, Money.CERO, Resultado.SIN_ACREDITACION).semaforo())
+                .isEqualTo(Semaforo.ROJO);
+        assertThat(linea(1, credito, centavo, Resultado.RECHAZADA).semaforo()).isEqualTo(Semaforo.ROJO);
+        assertThat(linea(1, credito, Money.CERO, Resultado.PENDIENTE_LEGITIMO).semaforo())
+                .isEqualTo(Semaforo.GRIS);
+        assertThat(linea(1, credito, centavo, Resultado.PROPUESTA).conDiferencia())
+                .isTrue();
+        assertThat(linea(1, credito, Money.CERO, Resultado.PROPUESTA).conDiferencia())
+                .isFalse();
     }
 
     private static MovimientoBancario credito(long id, String cincoDigitos) {

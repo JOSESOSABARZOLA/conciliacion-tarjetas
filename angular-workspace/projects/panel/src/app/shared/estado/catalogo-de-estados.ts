@@ -16,7 +16,8 @@ export type DominioDeEstado =
   | 'estado-cuenta'
   | 'cruce'
   | 'descarga'
-  | 'semaforo';
+  | 'semaforo'
+  | 'semaforo-estado-cuenta';
 
 export interface EstadoLegible {
   etiqueta: string;
@@ -95,9 +96,10 @@ const CATALOGO: Record<DominioDeEstado, Record<string, EstadoLegible>> = {
   'estado-cuenta': {
     PROPUESTA: e('Por confirmar', 'advertencia', 'interrogacion'),
     CONFIRMADA: e('Conciliada con el banco', 'exito', 'verificacion'),
+    CONFIRMADA_CON_DIFERENCIA: e('Conciliada con diferencia', 'exito', 'verificacion'),
     RECHAZADA: e('Cruce rechazado', 'neutro', 'cruz'),
     POR_CRUZAR: e('Por cruzar', 'informacion', 'reloj'),
-    CON_DIFERENCIA: e('Acreditación con otro monto', 'peligro', 'exclamacion'),
+    CON_DIFERENCIA: e('Acreditación con otro monto', 'advertencia', 'exclamacion'),
     COLISION: e('Varias acreditaciones posibles', 'advertencia', 'exclamacion'),
     SIN_ACREDITACION: e('Sin acreditación', 'peligro', 'exclamacion'),
     PENDIENTE_LEGITIMO: e('Pendiente legítimo: se paga el mes siguiente', 'informacion', 'reloj'),
@@ -118,6 +120,13 @@ const CATALOGO: Record<DominioDeEstado, Record<string, EstadoLegible>> = {
     VERDE: e('Al día', 'exito', 'verificacion'),
     AMARILLO: e('Con pendientes', 'advertencia', 'reloj'),
     ROJO: e('Requiere atención', 'peligro', 'exclamacion'),
+  },
+  // Tolerancia cero (AP-277): el color dice qué necesita la liquidación, no si el importe es grande
+  'semaforo-estado-cuenta': {
+    VERDE: e('Cuadra', 'exito', 'verificacion'),
+    AMARILLO: e('Decidir', 'advertencia', 'interrogacion'),
+    ROJO: e('Falta el pago', 'peligro', 'exclamacion'),
+    GRIS: e('Se paga el mes siguiente', 'neutro', 'reloj'),
   },
 };
 

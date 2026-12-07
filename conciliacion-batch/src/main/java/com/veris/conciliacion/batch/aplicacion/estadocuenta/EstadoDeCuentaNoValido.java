@@ -9,7 +9,9 @@ public class EstadoDeCuentaNoValido extends RuntimeException {
     public enum Motivo {
         CORTE_CERRADO,
         SIN_ESTADO_DE_CUENTA,
-        CRUCE_NO_PROPUESTO
+        CRUCE_NO_PROPUESTO,
+        /** El crédito tiene otro monto y quien confirma no dijo por qué acepta la diferencia (AP-277). */
+        JUSTIFICACION_OBLIGATORIA
     }
 
     private final Motivo motivo;

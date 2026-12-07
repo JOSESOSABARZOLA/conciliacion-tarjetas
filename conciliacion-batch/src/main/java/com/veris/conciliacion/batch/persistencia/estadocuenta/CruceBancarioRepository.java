@@ -34,11 +34,15 @@ public class CruceBancarioRepository {
             BigDecimal importeLiquidacion,
             BigDecimal importeMovimiento) {}
 
-    /** Un cruce con su liquidación y su movimiento. */
-    public record CruceFila(long id, long liquidacionId, long partidaId, String estado) {}
+    /**
+     * Un cruce con su liquidación y su movimiento.
+     *
+     * @param diferencia el monto del movimiento menos el de la liquidación, tal como se propuso
+     */
+    public record CruceFila(long id, long liquidacionId, long partidaId, String estado, BigDecimal diferencia) {}
 
     private static final String COLUMNAS = """
-            SELECT c.id, l.liquidacion_id, p.partida_estado_cuenta_id, c.estado
+            SELECT c.id, l.liquidacion_id, p.partida_estado_cuenta_id, c.estado, c.diferencia
             FROM cruces_bancarios c
             JOIN cruce_bancario_liquidaciones l ON l.cruce_bancario_id = c.id
             JOIN cruce_bancario_partidas p ON p.cruce_bancario_id = c.id
@@ -150,6 +154,7 @@ public class CruceBancarioRepository {
                 fila.getLong("id"),
                 fila.getLong("liquidacion_id"),
                 fila.getLong("partida_estado_cuenta_id"),
-                fila.getString("estado"));
+                fila.getString("estado"),
+                fila.getBigDecimal("diferencia"));
     }
 }

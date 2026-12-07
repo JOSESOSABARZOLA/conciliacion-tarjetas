@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { EstadoDeCuenta, LiquidacionContraEstadoDeCuenta, ResumenEstadoDeCuenta } from './contrato';
 import { API } from './ruta';
 
-/** La conciliación de un corte contra el estado de cuenta (OPA-075 a OPA-078; AP-226). */
+/** La conciliación de un corte contra el estado de cuenta (OPA-075 a OPA-078; AP-226, AP-277). */
 @Injectable({ providedIn: 'root' })
 export class EstadoDeCuentaApi {
   private readonly http = inject(HttpClient);
@@ -18,8 +18,12 @@ export class EstadoDeCuentaApi {
     return this.http.post<ResumenEstadoDeCuenta>(`${API}/cortes/${corteId}/estado-cuenta/cruzar`, {});
   }
 
-  confirmar(cruceId: number): Observable<LiquidacionContraEstadoDeCuenta> {
-    return this.http.post<LiquidacionContraEstadoDeCuenta>(`${API}/cruces-bancarios/${cruceId}/confirmar`, {});
+  /** Con otro monto, la justificación es obligatoria: quien confirma acepta la diferencia (AP-277). */
+  confirmar(cruceId: number, justificacion?: string): Observable<LiquidacionContraEstadoDeCuenta> {
+    return this.http.post<LiquidacionContraEstadoDeCuenta>(
+      `${API}/cruces-bancarios/${cruceId}/confirmar`,
+      justificacion === undefined ? {} : { justificacion },
+    );
   }
 
   rechazar(cruceId: number, motivo: string): Observable<LiquidacionContraEstadoDeCuenta> {

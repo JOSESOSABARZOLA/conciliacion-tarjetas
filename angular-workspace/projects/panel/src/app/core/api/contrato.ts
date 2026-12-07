@@ -339,7 +339,14 @@ export interface SobrantesDerivados {
   derivados: { sobranteId: number; estado: string }[];
 }
 
-/** `ResumenEstadoDeCuenta` (contrato 0.11.0-borrador, AP-226). */
+/**
+ * El semáforo de una liquidación frente al estado de cuenta, con tolerancia cero (contrato 0.17.0-borrador, AP-277):
+ * VERDE cuadra o una persona aceptó su diferencia; AMARILLO hay que decidir; ROJO falta el pago; GRIS se paga el mes
+ * siguiente.
+ */
+export type SemaforoContraEstadoDeCuenta = 'VERDE' | 'AMARILLO' | 'ROJO' | 'GRIS';
+
+/** `ResumenEstadoDeCuenta` (contrato 0.17.0-borrador; AP-226, AP-277). */
 export interface ResumenEstadoDeCuenta {
   propuestas: number;
   confirmadas: number;
@@ -349,6 +356,8 @@ export interface ResumenEstadoDeCuenta {
   colisiones: number;
   sinAcreditacion: number;
   pendientesLegitimos: number;
+  confirmadasConDiferencia: number;
+  semaforo: { verde: number; amarillo: number; rojo: number; gris: number };
 }
 
 /** `MovimientoDeEstadoDeCuenta`: un crédito del estado de cuenta del banco receptor. */
@@ -364,6 +373,7 @@ export interface MovimientoDeEstadoDeCuenta {
 export type ResultadoContraEstadoDeCuenta =
   | 'PROPUESTA'
   | 'CONFIRMADA'
+  | 'CONFIRMADA_CON_DIFERENCIA'
   | 'RECHAZADA'
   | 'POR_CRUZAR'
   | 'CON_DIFERENCIA'
@@ -380,6 +390,7 @@ export interface LiquidacionContraEstadoDeCuenta {
   acreditacion: MovimientoDeEstadoDeCuenta | null;
   diferencia: Dinero | null;
   resultado: ResultadoContraEstadoDeCuenta;
+  semaforo: SemaforoContraEstadoDeCuenta;
   cruceBancarioId: number | null;
   fechaPagoReal: string | null;
 }
