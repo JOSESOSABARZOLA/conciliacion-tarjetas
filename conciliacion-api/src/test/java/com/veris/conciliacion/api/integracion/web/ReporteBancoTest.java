@@ -176,7 +176,11 @@ class ReporteBancoTest {
                         "Archivos rechazados",
                         "Acreditaciones");
         assertThat(hojas.get("Vales rechazados")).hasSize(2);
-        assertThat(hojas.get("Vales rechazados").get(1).get(6)).as("la causal").isNotBlank();
+        assertThat(hojas.get("Vales rechazados").get(0).subList(6, 8))
+                .containsExactly("Causal", "Descripción de la causal");
+        assertThat(hojas.get("Vales rechazados").get(1).subList(6, 8))
+                .as("la causal y su descripción en el catálogo del pack de Diners (CA-035-02; AP-280)")
+                .containsExactly("1", "PRODUCTO ESPECIAL");
         assertThat(hojas.get("Filas con observaciones")).hasSize(2);
         assertThat(hojas.get("Filas con observaciones").get(1))
                 .contains(DC, String.valueOf(preparado.lineaObservada()), "Observada");

@@ -115,6 +115,7 @@ public final class BankPackLoader {
         ModoPack modo = ModoPack.desdeYaml(Recorrido.texto(modo(leido)));
         ReglasDelPack.semanticas(leido, comun, campos, hallazgos);
         PendientesDelPack.revisar(leido, comun, campos, modo, hallazgos);
+        CausalesDelPack.revisar(leido, campos, hallazgos);
         return new Validacion(leido, hallazgos, modo, campos);
     }
 

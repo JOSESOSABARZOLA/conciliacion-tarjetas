@@ -10,6 +10,7 @@ import static com.veris.conciliacion.core.pack.PacksDePrueba.sin;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.veris.conciliacion.core.calculation.CatalogoDeCausales;
 import com.veris.conciliacion.core.expresiones.Valor;
 import com.veris.conciliacion.core.matching.NivelDeCruce;
 import java.util.List;
@@ -634,6 +635,87 @@ class BankPackLoaderTest {
             assertThat(e.reglaId()).isEqualTo("V9");
             assertThat(e.jsonPointer()).isEqualTo("/matching/ecuacion_control");
         });
+    }
+
+    @Nested
+    @DisplayName("El catálogo de causales de rechazo (HU-035; AP-280)")
+    class CatalogoDeCausalesDelPack {
+
+        private static final String RECHAZOS =
+                "  rechazos: { columna_causal: causal_rechazo, catalogo_causales: \"Catálogo de prueba\","
+                        + " tratamiento: \"Separar\" }";
+        private static final String CONDICION = "causal_rechazo != null and causal_rechazo != '0'";
+
+        private ContenidoPack conCatalogo(String... causales) {
+            StringBuilder lista = new StringBuilder();
+            for (String causal : causales) {
+                lista.append("        - ").append(causal).append('\n');
+            }
+            return cambiar(
+                    liquidadorBase(),
+                    CALCULOS,
+                    RECHAZOS,
+                    "  rechazos:\n    columna_causal: causal_rechazo\n    condicion: \"" + CONDICION + "\"\n"
+                            + "    catalogo_causales:\n      fuente: \"Catálogo sintético\"\n      causales:\n"
+                            + lista
+                            + "    tratamiento: \"Separar\"");
+        }
+
+        @Test
+        @DisplayName("CP-035-02-8 Un catálogo válido se despliega con sus textos; uno en texto no es catálogo")
+        void valido() {
+            BankPack pack = cargar(conCatalogo(
+                            "{ codigo: \"1\", descripcion: \"PRODUCTO ESPECIAL\", abreviada: \"PROD. ESPECIAL\" }",
+                            "{ codigo: \"28\", descripcion: \"Autorizacion negada\" }"))
+                    .habilitados()
+                    .get(BANCO);
+
+            assertThat(pack.catalogoDeCausales()).hasValueSatisfying(catalogo -> {
+                assertThat(catalogo.causales().keySet()).containsExactly("1", "28");
+                assertThat(catalogo.buscar("28"))
+                        .map(CatalogoDeCausales.Causal::descripcion)
+                        .contains("Autorizacion negada");
+            });
+            assertThat(cargar(liquidadorBase()).habilitados().get(BANCO).catalogoDeCausales())
+                    .as("el catálogo en texto (por ejemplo, POR_CONFIRMAR) no explica causales")
+                    .isEmpty();
+        }
+
+        @Test
+        @DisplayName("CP-035-02-9 V1 Un código repetido, también con ceros a la izquierda, deshabilita el pack")
+        void repetido() {
+            ContenidoPack pack = conCatalogo(
+                    "{ codigo: \"28\", descripcion: \"Autorizacion negada\" }",
+                    "{ codigo: \"028\", descripcion: \"Otra\" }");
+            assertThat(errores(cargar(pack), BANCO)).anySatisfy(e -> {
+                assertThat(e.reglaId()).isEqualTo("V1");
+                assertThat(e.jsonPointer()).isEqualTo("/calculos/rechazos/catalogo_causales/causales/1/codigo");
+            });
+        }
+
+        @Test
+        @DisplayName("CP-035-02-10 V1 El código es un número escrito como texto, según el esquema")
+        void codigoNoNumerico() {
+            ContenidoPack pack = conCatalogo("{ codigo: \"A1\", descripcion: \"Letra\" }");
+            assertThat(errores(cargar(pack), BANCO)).anySatisfy(e -> {
+                assertThat(e.reglaId()).isEqualTo("V1");
+                assertThat(e.jsonPointer()).startsWith("/calculos/rechazos/catalogo_causales");
+            });
+        }
+
+        @Test
+        @DisplayName(
+                "CP-035-02-11 V10 Una causal del catálogo que no cumple la condición de rechazo deshabilita el pack")
+        void contradiceLaCondicion() {
+            ContenidoPack pack = conCatalogo(
+                    "{ codigo: \"28\", descripcion: \"Autorizacion negada\" }",
+                    "{ codigo: \"0\", descripcion: \"Sin rechazo\" }");
+            assertThat(errores(cargar(pack), BANCO)).anySatisfy(e -> {
+                assertThat(e.reglaId()).isEqualTo("V10");
+                assertThat(e.jsonPointer()).isEqualTo("/calculos/rechazos/catalogo_causales/causales/1/codigo");
+                assertThat(e.mensaje()).contains("no cumple la condición de rechazo");
+            });
+        }
     }
 
     @Nested

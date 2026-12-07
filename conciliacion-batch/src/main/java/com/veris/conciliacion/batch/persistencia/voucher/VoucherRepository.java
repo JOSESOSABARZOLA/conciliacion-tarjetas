@@ -173,6 +173,20 @@ public class VoucherRepository {
         return aCruzar("archivo_id", archivos);
     }
 
+    /** La causal de rechazo de unos vales, por su id; un vale sin causal no aparece (AP-280). */
+    public Map<Long, String> causalesDeRechazo(List<Long> ids) {
+        Map<Long, String> causales = new HashMap<>();
+        if (ids.isEmpty()) {
+            return causales;
+        }
+        jdbc.sql("SELECT id, causal_rechazo FROM transacciones_canonicas"
+                        + " WHERE id IN (:ids) AND causal_rechazo IS NOT NULL")
+                .param("ids", ids)
+                .query((fila, n) -> causales.put(fila.getLong("id"), fila.getString("causal_rechazo")))
+                .list();
+        return causales;
+    }
+
     /** Unos vales por su id, como los necesita el cruce, en orden de id. */
     public List<ValeACruzar> aCruzarPorIds(List<Long> ids) {
         return aCruzar("id", ids);

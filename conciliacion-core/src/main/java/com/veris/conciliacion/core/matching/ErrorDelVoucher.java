@@ -1,5 +1,10 @@
 package com.veris.conciliacion.core.matching;
 
+import com.veris.conciliacion.core.calculation.CausalExplicada;
+import com.veris.conciliacion.core.calculation.CausalExplicada.EnElCatalogo;
+import com.veris.conciliacion.core.calculation.CausalExplicada.FueraDelCatalogo;
+import com.veris.conciliacion.core.calculation.CausalExplicada.SinCatalogo;
+import com.veris.conciliacion.core.calculation.CausalExplicada.SinDescripcion;
 import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.Colision;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.Conciliado;
@@ -22,6 +27,9 @@ import java.util.stream.Collectors;
  * @param candidatos las cuentas por cobrar candidatas, si las hubo
  */
 public record ErrorDelVoucher(long voucherId, MotivoDeError motivo, String detalle, List<PartidaCandidata> candidatos) {
+
+    private static final String RECHAZADO = "Rechazado por el liquidador";
+    private static final String FUERA_DEL_CRUCE = ": no entra en el cruce";
 
     /** Cómo se nombra cada llave del cruce en un mensaje para la analista (AP-271). */
     private static final Map<String, String> NOMBRES_DE_LLAVES = Map.of(
@@ -149,9 +157,29 @@ public record ErrorDelVoucher(long voucherId, MotivoDeError motivo, String detal
                 + diferencia + ").";
     }
 
-    /** Un vale que rechazó el liquidador: no entra en el cruce (DEC-008 §2.4). */
-    public static ErrorDelVoucher rechazo(long voucherId) {
+    /**
+     * Un vale que rechazó el liquidador: no entra en el cruce (DEC-008 §2.4). El detalle dice su causal y lo que el
+     * catálogo del liquidador dice de ella (HU-035; CA-035-02 y CA-035-03; AP-280).
+     *
+     * @param causal la causal explicada; vacía si el pack decide el rechazo con otro campo
+     */
+    public static ErrorDelVoucher rechazo(long voucherId, Optional<CausalExplicada> causal) {
         return new ErrorDelVoucher(
-                voucherId, MotivoDeError.RECHAZO_BANCO, "Rechazado por el liquidador: no entra en el cruce", List.of());
+                voucherId,
+                MotivoDeError.RECHAZO_BANCO,
+                causal.map(ErrorDelVoucher::detalleDelRechazo).orElse(RECHAZADO + FUERA_DEL_CRUCE),
+                List.of());
+    }
+
+    private static String detalleDelRechazo(CausalExplicada causal) {
+        String conCausal = RECHAZADO + " con la causal " + causal.codigo();
+        return switch (causal) {
+            case EnElCatalogo enElCatalogo -> conCausal + ", «" + enElCatalogo.descripcion() + "»" + FUERA_DEL_CRUCE;
+            case SinDescripcion sinDescripcion -> conCausal + " (sin descripción en el catálogo)" + FUERA_DEL_CRUCE;
+            case FueraDelCatalogo fuera ->
+                conCausal + ", que no está en su catálogo de causales" + FUERA_DEL_CRUCE
+                        + ". Confírmela con el liquidador";
+            case SinCatalogo sinCatalogo -> conCausal + FUERA_DEL_CRUCE;
+        };
     }
 }

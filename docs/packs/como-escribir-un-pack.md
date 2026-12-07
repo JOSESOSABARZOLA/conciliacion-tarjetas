@@ -9,7 +9,7 @@ Un pack es la configuración de un liquidador en YAML: qué archivos llegan, con
 | `bank.yaml` | Identidad, marcas, bancos receptores, calendario y facturación de comisiones | `config/schema/bank.schema.json` |
 | `layouts/<insumo>.yaml` | Un insumo: canal, formato, columnas y su campo canónico, exclusiones y derivados | `layout.schema.json` |
 | `matching.yaml` | Niveles de cruce, sus llaves y el catálogo de motivos de error | `matching.schema.json` |
-| `calculos.yaml` | Fórmulas que se verifican, comisión, impuestos con vigencias y rechazos. `rechazos.condicion` es la expresión que dice qué vale rechazó el liquidador: la corrida lo aparta del cruce (DEC-008 §2.4; AP-191) | `calculos.schema.json` |
+| `calculos.yaml` | Fórmulas que se verifican, comisión, impuestos con vigencias y rechazos. `rechazos.condicion` es la expresión que dice qué vale rechazó el liquidador: la corrida lo aparta del cruce (DEC-008 §2.4; AP-191). `rechazos.catalogo_causales` es un texto mientras no se tenga, o la lista de causales del liquidador (`codigo`, `descripcion` y `abreviada`, con sus textos sin reescribir): explica la causal en la bandeja de errores y en el reporte para el liquidador, pero no decide el rechazo (AP-280) | `calculos.schema.json` |
 | `contabilizacion.yaml` | El archivo para Business Central. Su contrato es provisional | `contabilizacion.schema.json` |
 
 El pack común (`config/common/`) lleva `common.yaml`, `campos-canonicos.yaml`, `feriados-<país>.yaml` y sus `layouts/`. En `common.yaml`, `parametros` da el valor por omisión de los parámetros que usan sus layouts con `parametro('clave')`, con su fuente: hoy, `perfiles_excluidos` del reporte de BC (RB-12). Es un texto, `true` o `false`, o una lista de textos; nunca un número, por R-09. Serán editables con HU-054 (D-9); mientras tanto, cambiar uno es una versión nueva del pack (AP-190).
@@ -30,7 +30,7 @@ Se ejecutan en la construcción, sobre el `config/` real, y al arrancar la aplic
 
 | Regla | Qué comprueba | Estado |
 |---|---|---|
-| V1 | Cada archivo se lee como YAML (sin claves repetidas) y cumple su esquema. Están todos los archivos obligatorios, ninguno ajeno, y cada `layout.id` es único | Activa |
+| V1 | Cada archivo se lee como YAML (sin claves repetidas) y cumple su esquema. Están todos los archivos obligatorios, ninguno ajeno, y cada `layout.id` es único. En el catálogo de causales de rechazo ningún código se repite, tampoco con ceros a la izquierda (AP-280) | Activa |
 | V2 | `banco.id` es igual a la carpeta, y `schema_version` es una de las que admite el motor (hoy, la 1) | Activa |
 | V3 | Las llaves de cruce, los destinos y derivados de los layouts, las llaves de unión, los campos del cuadre por bloque y los de los cálculos existen en `campos-canonicos.yaml`. La marca por archivo es un valor del campo canónico `marca` y una de las de `banco.marcas` | Activa |
 | V4 | Cada columna de una plantilla del archivo para BC es un campo canónico, una constante (`'TEXTO'` o un número) o una expresión | Activa |
@@ -39,7 +39,7 @@ Se ejecutan en la construcción, sobre el `config/` real, y al arrancar la aplic
 | V7 | Todo nivel débil tiene `requiere_validacion_manual: true` (D-3) | Activa |
 | V8 | Cada `parser_plugin` declarado existe | Al desplegar, en `conciliacion-batch`. Todavía no hay plugins (llegan con TSK-013), así que un layout que declara uno deshabilita su pack |
 | V9 | `matching.yaml` no declara `ecuacion_control` ni `estados`, que son del núcleo (D-6) | Activa |
-| V10 | Cada expresión compila en el evaluador propio (DEC-009, DEC-061), y cada condición da verdadero o falso | Activa. Una expresión que no compila deshabilita el pack en cualquier modo |
+| V10 | Cada expresión compila en el evaluador propio (DEC-009, DEC-061), y cada condición da verdadero o falso. Cada causal del catálogo de causales, sola, cumple la condición de rechazo (AP-280) | Activa. Una expresión que no compila, o una causal que contradice la condición, deshabilita el pack en cualquier modo |
 | V11 | Todo estado de cuenta es inmutable, y todo complemento declara `union.llaves` | Activa |
 | V12 | `calendario.feriados_ref` es un calendario del pack común. Los `layout_ref` hacia el común llegarán con la versión 2 del esquema (D-4) | Activa |
 | VF-20 | La marca no es llave de cruce: se reclasifica | Activa |

@@ -69,7 +69,34 @@
               "description": "Expresión que da verdadero en un vale rechazado por el liquidador: no entra en el cruce (DEC-008 §2.4; AP-191)",
               "$ref": "#/$defs/texto"
             },
-            "catalogo_causales": { "$ref": "#/$defs/texto" },
+            "catalogo_causales": {
+              "description": "El catálogo de causales del liquidador (AP-280), o un texto mientras no se tenga (POR_CONFIRMAR). Explica la causal de un vale rechazado; el rechazo lo decide la condición",
+              "oneOf": [
+                { "$ref": "#/$defs/texto" },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["fuente", "causales"],
+                  "properties": {
+                    "fuente": { "$ref": "#/$defs/texto" },
+                    "causales": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["codigo", "descripcion"],
+                        "properties": {
+                          "codigo": { "type": "string", "pattern": "^[0-9]+$" },
+                          "descripcion": { "type": "string", "minLength": 1 },
+                          "abreviada": { "type": "string", "minLength": 1 }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
             "tratamiento": { "$ref": "#/$defs/texto" }
           }
         },

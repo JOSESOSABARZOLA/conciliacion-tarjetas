@@ -204,6 +204,24 @@ class CorridaServiceTest {
     }
 
     @Test
+    @DisplayName("CP-035-02-12 El rechazo del liquidador dice su causal y lo que dice de ella el catálogo del pack"
+            + " (AP-280)")
+    void rechazoConSuCausal() throws IOException {
+        Escenario escenario = escenario();
+
+        long corrida = conciliar(escenario);
+
+        assertThat(jdbc.queryForObject(
+                        "SELECT e.detalle FROM errores_conciliacion e JOIN transacciones_canonicas t"
+                                + " ON t.id = e.transaccion_id"
+                                + " WHERE e.corrida_id = ? AND e.motivo = 'RECHAZO_BANCO' AND t.causal_rechazo = '1'",
+                        String.class,
+                        corrida))
+                .as("la causal sintética 1 está en el catálogo que entregó VERIS")
+                .isEqualTo("Rechazado por el liquidador con la causal 1, «PRODUCTO ESPECIAL»: no entra en el cruce");
+    }
+
+    @Test
     @DisplayName("CP-036-01-3 Todo vale no cruzado queda con su motivo, y los errores se agrupan por motivo")
     void erroresConMotivo() throws IOException {
         Escenario escenario = escenario();

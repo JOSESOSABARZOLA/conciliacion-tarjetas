@@ -1,5 +1,6 @@
 package com.veris.conciliacion.core.pack;
 
+import com.veris.conciliacion.core.calculation.CatalogoDeCausales;
 import com.veris.conciliacion.core.calculation.Formula;
 import com.veris.conciliacion.core.canonical.CamposCanonicos;
 import com.veris.conciliacion.core.exporterp.ColumnaContable;
@@ -112,6 +113,30 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
                         .path("rechazos")
                         .path("condicion")))
                 .filter(LayoutDelPack::confirmado);
+    }
+
+    /**
+     * El catálogo de causales de rechazo del liquidador ({@code calculos.rechazos.catalogo_causales.causales};
+     * AP-280). Vacío si el pack no lo trae o lo tiene por confirmar.
+     */
+    public Optional<CatalogoDeCausales> catalogoDeCausales() {
+        JsonNode lista = archivos()
+                .path(CALCULOS)
+                .path("calculos")
+                .path("rechazos")
+                .path("catalogo_causales")
+                .path("causales");
+        if (!lista.isArray()) {
+            return Optional.empty();
+        }
+        List<CatalogoDeCausales.Causal> causales = new ArrayList<>();
+        for (JsonNode causal : lista) {
+            causales.add(new CatalogoDeCausales.Causal(
+                    Recorrido.texto(causal.path("codigo")),
+                    Recorrido.texto(causal.path("descripcion")),
+                    Recorrido.texto(causal.path("abreviada"))));
+        }
+        return Optional.of(CatalogoDeCausales.de(causales));
     }
 
     /** Las fórmulas que se verifican en cada voucher ({@code calculos.formulas} con {@code verificar: true}). */

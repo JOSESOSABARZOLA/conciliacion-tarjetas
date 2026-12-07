@@ -2,6 +2,8 @@ package com.veris.conciliacion.core.matching;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.veris.conciliacion.core.calculation.CatalogoDeCausales;
+import com.veris.conciliacion.core.calculation.CausalExplicada;
 import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.Colision;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.Conciliado;
@@ -10,7 +12,9 @@ import com.veris.conciliacion.core.matching.ResultadoDeCruce.Propuesto;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.SinRegistro;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /** Lo no cruzado, con su motivo del catálogo y sin datos del registro (HU-036). Valores inventados. */
@@ -104,11 +108,71 @@ class ErrorDelVoucherTest {
     @Test
     @DisplayName("DEC-008 §2.4 Un vale rechazado por el liquidador queda con su motivo, sin candidatos")
     void rechazo() {
-        ErrorDelVoucher error = ErrorDelVoucher.rechazo(5);
+        ErrorDelVoucher error = ErrorDelVoucher.rechazo(5, Optional.empty());
 
         assertThat(error.voucherId()).isEqualTo(5);
         assertThat(error.motivo()).isEqualTo(MotivoDeError.RECHAZO_BANCO);
         assertThat(error.candidatos()).isEmpty();
+        assertThat(error.detalle())
+                .as("sin causal, el pack decide el rechazo con otro campo")
+                .isEqualTo("Rechazado por el liquidador: no entra en el cruce");
+    }
+
+    @Nested
+    @DisplayName("HU-035 El detalle del rechazo explica su causal con el catálogo del liquidador (AP-280)")
+    class CausalDelRechazo {
+
+        private final Optional<CatalogoDeCausales> catalogo = Optional.of(CatalogoDeCausales.de(List.of(
+                new CatalogoDeCausales.Causal("1", "PRODUCTO ESPECIAL", "PROD. ESPECIAL"),
+                new CatalogoDeCausales.Causal("18", ".", "."),
+                new CatalogoDeCausales.Causal("28", "Autorizacion negada", "AUTORIZA.NEGADA"))));
+
+        private String detalle(String causal, Optional<CatalogoDeCausales> catalogoDelPack) {
+            return ErrorDelVoucher.rechazo(5, CausalExplicada.de(causal, catalogoDelPack))
+                    .detalle();
+        }
+
+        @Test
+        @DisplayName(
+                "CP-035-02-1 Una causal del catálogo lleva su descripción, tal como la escribió el liquidador (D2)")
+        void enElCatalogo() {
+            assertThat(detalle("28", catalogo))
+                    .isEqualTo("Rechazado por el liquidador con la causal 28, «Autorizacion negada»: no entra en el"
+                            + " cruce");
+            assertThat(detalle(" 01 ", catalogo))
+                    .as("el código se compara sin espacios ni ceros a la izquierda; se muestra como vino")
+                    .isEqualTo("Rechazado por el liquidador con la causal 01, «PRODUCTO ESPECIAL»: no entra en el"
+                            + " cruce");
+        }
+
+        @Test
+        @DisplayName("CP-035-02-2 Una causal del catálogo sin descripción lo dice (D3)")
+        void sinDescripcion() {
+            assertThat(detalle("18", catalogo))
+                    .isEqualTo("Rechazado por el liquidador con la causal 18 (sin descripción en el catálogo): no"
+                            + " entra en el cruce");
+        }
+
+        @Test
+        @DisplayName("CP-035-03-1 Una causal fuera del catálogo se rechaza igual y queda observada (D1)")
+        void fueraDelCatalogo() {
+            ErrorDelVoucher error = ErrorDelVoucher.rechazo(5, CausalExplicada.de("26", catalogo));
+
+            assertThat(error.motivo()).isEqualTo(MotivoDeError.RECHAZO_BANCO);
+            assertThat(error.detalle())
+                    .isEqualTo("Rechazado por el liquidador con la causal 26, que no está en su catálogo de causales:"
+                            + " no entra en el cruce. Confírmela con el liquidador");
+        }
+
+        @Test
+        @DisplayName("CP-035-02-3 Un pack sin catálogo dice la causal sin describirla")
+        void sinCatalogo() {
+            assertThat(detalle("26", Optional.empty()))
+                    .isEqualTo("Rechazado por el liquidador con la causal 26: no entra en el cruce");
+            assertThat(CausalExplicada.de("  ", catalogo))
+                    .as("una causal en blanco no es una causal")
+                    .isEmpty();
+        }
     }
 
     @Test

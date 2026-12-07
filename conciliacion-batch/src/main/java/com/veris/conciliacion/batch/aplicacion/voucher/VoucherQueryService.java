@@ -26,6 +26,8 @@ public class VoucherQueryService {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final TypeReference<Map<String, String>> TEXTOS = new TypeReference<>() {};
+    /** Cuántos ids van en una consulta, lejos del límite de parámetros de PostgreSQL. */
+    private static final int VALES_POR_CONSULTA = 1_000;
 
     /** Los estados que puede tener un voucher (EST-02), para validar los filtros. */
     public static final Set<String> ESTADOS = Set.of(
@@ -162,6 +164,17 @@ public class VoucherQueryService {
         return vouchers.aCruzarDeLosArchivos(archivos).stream()
                 .map(vale -> delCruce(vale, llaves))
                 .toList();
+    }
+
+    /** La causal de rechazo de unos vales, por su id, para explicarla en su error (AP-280). */
+    @Transactional(readOnly = true)
+    public Map<Long, String> causalesDeRechazo(List<Long> ids) {
+        Map<Long, String> causales = new HashMap<>();
+        for (int desde = 0; desde < ids.size(); desde += VALES_POR_CONSULTA) {
+            causales.putAll(
+                    vouchers.causalesDeRechazo(ids.subList(desde, Math.min(ids.size(), desde + VALES_POR_CONSULTA))));
+        }
+        return causales;
     }
 
     /** Unos vales por su id, para cruzarlos; con las mismas llaves que {@link #aCruzarDeLosArchivos}. */

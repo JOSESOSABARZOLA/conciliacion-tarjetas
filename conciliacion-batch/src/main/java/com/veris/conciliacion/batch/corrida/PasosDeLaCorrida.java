@@ -17,6 +17,8 @@ import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.Vouch
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherService;
 import com.veris.conciliacion.batch.configuracion.PropiedadesCorrida;
 import com.veris.conciliacion.core.calculation.CalculosDelArchivo;
+import com.veris.conciliacion.core.calculation.CatalogoDeCausales;
+import com.veris.conciliacion.core.calculation.CausalExplicada;
 import com.veris.conciliacion.core.calculation.VerificacionDeFormulas;
 import com.veris.conciliacion.core.canonical.CamposCanonicos;
 import com.veris.conciliacion.core.control.EcuacionDeControl;
@@ -42,6 +44,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
@@ -222,7 +225,12 @@ public class PasosDeLaCorrida {
     public void clasificar(long corridaId) {
         DatosDelCruce datos = datosDelCruce(corridaId);
         List<ErrorDelVoucher> errores = new ArrayList<>();
-        datos.rechazados().forEach(voucher -> errores.add(ErrorDelVoucher.rechazo(voucher)));
+        Optional<CatalogoDeCausales> catalogo =
+                consultas.sellada(corridaId).pack().pack().catalogoDeCausales();
+        Map<Long, String> causales = vouchers.causalesDeRechazo(datos.rechazados());
+        datos.rechazados()
+                .forEach(voucher -> errores.add(
+                        ErrorDelVoucher.rechazo(voucher, CausalExplicada.de(causales.get(voucher), catalogo))));
         for (ResultadoDeCruce resultado :
                 CruceEnCascada.cruzar(datos.aCruzar(), datos.universo(), datos.niveles(), datos.rechazadas())) {
             ErrorDelVoucher.de(resultado, datos.niveles()).ifPresent(errores::add);

@@ -10,8 +10,15 @@ import com.veris.conciliacion.batch.aplicacion.ingesta.FilasObservadasQueryServi
 import com.veris.conciliacion.batch.aplicacion.ingesta.FilasObservadasQueryService.FilaObservada;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.MovimientoBancario;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
+import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.excel.LibroDeSalida;
 import com.veris.conciliacion.batch.persistencia.exportacion.ReporteBancoRepository;
+import com.veris.conciliacion.core.calculation.CatalogoDeCausales;
+import com.veris.conciliacion.core.calculation.CausalExplicada;
+import com.veris.conciliacion.core.calculation.CausalExplicada.EnElCatalogo;
+import com.veris.conciliacion.core.calculation.CausalExplicada.FueraDelCatalogo;
+import com.veris.conciliacion.core.calculation.CausalExplicada.SinCatalogo;
+import com.veris.conciliacion.core.calculation.CausalExplicada.SinDescripcion;
 import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.puertos.Reloj;
 import java.io.ByteArrayOutputStream;
@@ -56,6 +63,7 @@ public class ReporteBancoService {
     private final CatalogoQueryService catalogos;
     private final EstadoDeCuentaQueryService estadoDeCuenta;
     private final FilasObservadasQueryService filasObservadas;
+    private final BankPackQueryService packs;
     private final AuditoriaService auditoria;
     private final Reloj reloj;
 
@@ -65,6 +73,7 @@ public class ReporteBancoService {
             CatalogoQueryService catalogos,
             EstadoDeCuentaQueryService estadoDeCuenta,
             FilasObservadasQueryService filasObservadas,
+            BankPackQueryService packs,
             AuditoriaService auditoria,
             Reloj reloj) {
         this.reporte = reporte;
@@ -72,6 +81,7 @@ public class ReporteBancoService {
         this.catalogos = catalogos;
         this.estadoDeCuenta = estadoDeCuenta;
         this.filasObservadas = filasObservadas;
+        this.packs = packs;
         this.auditoria = auditoria;
         this.reloj = reloj;
     }
@@ -90,7 +100,7 @@ public class ReporteBancoService {
             String banco = catalogos.codigoDeBanco(corte.bancoId()).orElse("liquidador");
             byte[] contenido = libro(List.of(
                     portada(corte, banco),
-                    rechazos(corte),
+                    rechazos(corte, banco),
                     observadas(corte),
                     archivosRechazados(corte),
                     acreditaciones(corte)));
@@ -110,7 +120,12 @@ public class ReporteBancoService {
                         List.of("Generado el", enEcuador(reloj.ahora().atOffset(ZoneOffset.UTC)))));
     }
 
-    private LibroDeSalida.Hoja rechazos(CorteDeBanco corte) {
+    /**
+     * Los vales rechazados, con su causal y lo que dice de ella el catálogo vigente del liquidador (CA-035-02; AP-280).
+     */
+    private LibroDeSalida.Hoja rechazos(CorteDeBanco corte, String banco) {
+        Optional<CatalogoDeCausales> catalogo =
+                packs.packDe(banco).flatMap(pack -> pack.pack().catalogoDeCausales());
         List<List<String>> filas = reporte.rechazos(corte.id()).stream()
                 .map(rechazo -> Arrays.asList(
                         rechazo.liquidacion(),
@@ -120,6 +135,7 @@ public class ReporteBancoService {
                         texto(rechazo.fecha()),
                         Money.exacto(rechazo.valor()).toString(),
                         rechazo.causal(),
+                        descripcionDeLaCausal(rechazo.causal(), catalogo),
                         rechazo.archivo(),
                         texto(rechazo.fila())))
                 .toList();
@@ -133,9 +149,22 @@ public class ReporteBancoService {
                         "Fecha del vale",
                         "Valor",
                         "Causal",
+                        "Descripción de la causal",
                         "Archivo",
                         "Fila"),
                 filas);
+    }
+
+    /** La descripción del catálogo, o por qué no la hay (D1 y D3 de AP-280). */
+    static String descripcionDeLaCausal(String causal, Optional<CatalogoDeCausales> catalogo) {
+        return CausalExplicada.de(causal, catalogo)
+                .map(explicada -> switch (explicada) {
+                    case EnElCatalogo enElCatalogo -> enElCatalogo.descripcion();
+                    case SinDescripcion sinDescripcion -> "Sin descripción en el catálogo";
+                    case FueraDelCatalogo fuera -> "Fuera del catálogo";
+                    case SinCatalogo sinCatalogo -> "Sin catálogo de causales";
+                })
+                .orElse("");
     }
 
     private LibroDeSalida.Hoja observadas(CorteDeBanco corte) {

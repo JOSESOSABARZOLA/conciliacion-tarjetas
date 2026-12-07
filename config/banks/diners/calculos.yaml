@@ -21,7 +21,73 @@ calculos:
     # La celda es numérica y el lector la da como texto sin decimales: "0" en un vale sin rechazo (AP-187). EUTVAL = 2
     # dice lo mismo según el catálogo, pero no es lo que mira la analista
     condicion: "causal_rechazo != null and causal_rechazo != '0'"
-    catalogo_causales: POR_CONFIRMAR       # P-JUL-02
+    # El catálogo de causales que entregó VERIS el 03-dic-2026 (hoja «DINERS CLUB»; inventario IR-10; P-JUL-02; AP-280),
+    # con sus textos tal como vienen (D2). Explica la causal en la bandeja de errores y en el reporte al banco; el rechazo
+    # lo decide la condición, y V10 comprueba que cada causal la cumple. Las 59 vienen marcadas «R» (rechazo) en
+    # RECH/COBRO. No se copian CORR/DIF ni MANUAL/AUTOM hasta saber qué significan (Q-118). La 18 no tiene descripción
+    # (Q-117).
+    catalogo_causales:
+      fuente: "VERIS: catálogo de causales de rechazo de vales de Diners Club, entregado el 03-dic-2026 (IR-10; P-JUL-02; AP-280)"
+      causales:
+      - { codigo: "1", descripcion: "PRODUCTO ESPECIAL", abreviada: "PROD. ESPECIAL" }
+      - { codigo: "2", descripcion: "Vale Dif.<parametros", abreviada: "VALE DIF<PARAM." }
+      - { codigo: "9", descripcion: "Vale magnet. duplic.", abreviada: "VALE MAG.DUPLIC" }
+      - { codigo: "10", descripcion: "Vale duplicado", abreviada: "VALE DUPLICADO" }
+      - { codigo: "11", descripcion: "Socio no Diners", abreviada: "SOCIO NO DINERS" }
+      - { codigo: "12", descripcion: "Vale copia", abreviada: "VALE COPIA" }
+      - { codigo: "13", descripcion: "Tarjeta a mano", abreviada: "TARJETA A MANO" }
+      - { codigo: "14", descripcion: "Socio no consume dif", abreviada: "SOCIO NO DIFERI" }
+      - { codigo: "15", descripcion: "Mnda.no corresp.tarj", abreviada: "MNDA.NO CORRESP" }
+      - { codigo: "16", descripcion: "Tarjeta convenio", abreviada: "TARJ. CONVENIO" }
+      - { codigo: "17", descripcion: "Socio cancelado", abreviada: "SOCIO CANCELADO" }
+      - { codigo: "18", descripcion: ".", abreviada: "." }
+      - { codigo: "19", descripcion: "Boletin por cartera", abreviada: "BOLETXCARTERA" }
+      - { codigo: "20", descripcion: "Cr.no valido p'fecha", abreviada: "CR.NO VAL.FECHA" }
+      - { codigo: "21", descripcion: "Aut.p'otro tipo/cred", abreviada: "AUT.OTRO T/CRED" }
+      - { codigo: "22", descripcion: "Vale sin firma", abreviada: "VALE SIN FIRMA" }
+      - { codigo: "23", descripcion: "Boletin por perdida", abreviada: "BOLXPERDIDA" }
+      - { codigo: "24", descripcion: "Intereses mal calcul", abreviada: "INTER.MAL CALCU" }
+      - { codigo: "25", descripcion: "Tarjeta de prueba", abreviada: "TARJ.DE PRUEBA" }
+      - { codigo: "27", descripcion: "Tarjeta sin vigencia", abreviada: "TARJ.CADUCADA" }
+      - { codigo: "28", descripcion: "Autorizacion negada", abreviada: "AUTORIZA.NEGADA" }
+      - { codigo: "29", descripcion: "Vale extemporaneo", abreviada: "VALE EXTEMPORAN" }
+      - { codigo: "30", descripcion: "No desagrega I.V.A.", abreviada: "NO DESAGREG IVA" }
+      - { codigo: "31", descripcion: "Modalidad incorrecta", abreviada: "MODALIDAD INCOR" }
+      - { codigo: "33", descripcion: "Plazo incorrecto", abreviada: "PLAZO INCORRECT" }
+      - { codigo: "34", descripcion: "Vale alterado", abreviada: "VALE ALTERADO" }
+      - { codigo: "36", descripcion: "Sin calculo de inter", abreviada: "SIN CALC.INTER." }
+      - { codigo: "37", descripcion: "Vale de otra tarjeta", abreviada: "OTRA TARJ.CREDI" }
+      - { codigo: "38", descripcion: "DiSi Err.Cod.Moneder", abreviada: "DiSi ERR.MONEDE" }
+      - { codigo: "41", descripcion: "Tipo autoriz.dif.val", abreviada: "AUTOR.DIF.VALE" }
+      - { codigo: "48", descripcion: "Socio no existe", abreviada: "SOCIO NO EXISTE" }
+      - { codigo: "49", descripcion: "Division de cargos", abreviada: "DIVISION CARGOS" }
+      - { codigo: "50", descripcion: "Vale mal elaborado", abreviada: "VAL.MAL ELABORA" }
+      - { codigo: "51", descripcion: "Sin autorizacion", abreviada: "SIN AUTORIZACIO" }
+      - { codigo: "70", descripcion: "Vlr.Iva >= Tot.bruto", abreviada: "IVA>=TOT.BRUTO" }
+      - { codigo: "71", descripcion: "Establec.no existe", abreviada: "ESTAB.NO EXISTE" }
+      - { codigo: "72", descripcion: "Recap ya ingresado", abreviada: "REC.YA INGRESAD" }
+      - { codigo: "73", descripcion: "Recap hist.existe", abreviada: "EXISTE REC.HIST" }
+      - { codigo: "74", descripcion: "F.recap > F.sistema", abreviada: "F.REC>F.SISTEMA" }
+      - { codigo: "75", descripcion: "Recap extemporaneo", abreviada: "REC.EXTEMPORANE" }
+      - { codigo: "76", descripcion: "Recap en est.cancel.", abreviada: "REC.ESTAB.CANC." }
+      - { codigo: "77", descripcion: "Tipo cred.no existe", abreviada: "T.CRED.NO EXIST" }
+      - { codigo: "78", descripcion: "Vlr.Iva > Consumo", abreviada: "IVA > Q'CONSUMO" }
+      - { codigo: "79", descripcion: "Consumo requerido", abreviada: "CONS.REQUERIDO" }
+      - { codigo: "80", descripcion: "Registro sin fecha", abreviada: "REG.SIN FECHA" }
+      - { codigo: "81", descripcion: "Fech.vale>fech.actua", abreviada: "FECH.VAL>ACTUAL" }
+      - { codigo: "82", descripcion: "Numero vale requerid", abreviada: "N°VALE REQUERID" }
+      - { codigo: "83", descripcion: "Tip.credito bloquead", abreviada: "T.CRED.BLOQUEAD" }
+      - { codigo: "84", descripcion: "Moneda no corr.t.cre", abreviada: "MON NO TIP.CRED" }
+      - { codigo: "85", descripcion: "Dígito verif.errado", abreviada: "DIGITO V.ERRADO" }
+      - { codigo: "86", descripcion: "F.v.>f.recap o<f.afi", abreviada: "FV>FR O<F.AFIL." }
+      - { codigo: "87", descripcion: "%tarifa incorrecto", abreviada: "%TARIF.INCORRE." }
+      - { codigo: "88", descripcion: "Frecuencia incorrect", abreviada: "FREC.INCORRECTA" }
+      - { codigo: "89", descripcion: "Valor comis.incorrec", abreviada: "COMIS.INCORRECT" }
+      - { codigo: "90", descripcion: "Autorizac. m.magnet.", abreviada: "AUT.MED.MAGNET." }
+      - { codigo: "91", descripcion: "N° vales incorrecto", abreviada: "N° VALES INCORR." }
+      - { codigo: "92", descripcion: "Socio int. no difie.", abreviada: "INT.NO DIFIERE" }
+      - { codigo: "93", descripcion: "Total vale errado", abreviada: "TOT.VALE ERRADO" }
+      - { codigo: "99", descripcion: "Fec/Valor Dolariz.Er", abreviada: "FEC/VALOR DO.ER" }
     tratamiento: "Se separan del cruce; el banco los debita y la comisión se cobra igual (DIN-16)"
   tolerancias:
     acreditacion: POR_CONFIRMAR            # Q-38, P-JUL-14
