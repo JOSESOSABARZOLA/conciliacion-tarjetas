@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.16.0-borrador
-  description: '**0.16.0-borrador (AP-276, 06-dic-2026):** las filas observadas de un archivo y el reporte para el liquidador. `getArchivosXFilasObservadas` (OPA-082) devuelve el esquema `FilasObservadas`, con el contenido de cada fila leído del archivo original. `getCortesXReporteBancoXlsx` (OPA-083) genera el Excel para el liquidador, solo para los roles que operan.
+  version: 0.17.0-borrador
+  description: '**0.17.0-borrador (AP-277, 06-dic-2026):** tolerancia cero y semáforo en el estado de cuenta del corte (SCR-011). `postCortesXEstadoCuentaCruzar` (OPA-075) también propone el crédito con otro monto, con su diferencia. `postCrucesBancariosXConfirmar` (OPA-077) admite `justificacion` y la exige si el monto acreditado difiere de lo esperado (`422` `JUSTIFICACION_OBLIGATORIA`); la liquidación queda `CONFIRMADA_CON_DIFERENCIA`. `LiquidacionContraEstadoDeCuenta` añade `semaforo` y `ResumenEstadoDeCuenta`, `confirmadasConDiferencia` y `semaforo` con cuántas hay de cada color.
+
+  **0.16.0-borrador (AP-276, 06-dic-2026):** las filas observadas de un archivo y el reporte para el liquidador. `getArchivosXFilasObservadas` (OPA-082) devuelve el esquema `FilasObservadas`, con el contenido de cada fila leído del archivo original. `getCortesXReporteBancoXlsx` (OPA-083) genera el Excel para el liquidador, solo para los roles que operan.
 
   **0.15.0-borrador (AP-276, 06-dic-2026):** el rastro de un error de la bandeja (SCR-008; HU-040, HU-051). `getErroresXRastro` (OPA-081) devuelve el esquema `RastroDeError`: el error, de dónde viene el vale con su registro tal como llegó, qué buscó el motor, las cuentas por cobrar candidatas y las parecidas, y su historia. El Excel de errores (OPA-048) añade fecha del vale, liquidación, archivo y fila, candidatas, corrida, apertura, reprocesos y última acción.
 
@@ -3329,7 +3331,7 @@ paths:
       x-roles: AN, CO, AD
       x-pantallas: SCR-011
       x-historias: HU-041
-      description: 'Propone, para confirmar por una persona (D-3), el cruce de cada liquidación con el único crédito del estado de cuenta que tiene sus 5 últimos dígitos y el monto igual a lo que se debía pagar (DIN-11, DIN-12, DIN-14). No vuelve a proponer un par rechazado. Regla provisional hasta Q-98 y Q-38 (AP-226)'
+      description: 'Propone, para confirmar por una persona (D-3), el cruce de cada liquidación con el único crédito del estado de cuenta que tiene sus 5 últimos dígitos (DIN-11, DIN-12, DIN-14). Tolerancia cero (AP-277): si el monto es igual a lo que se debía pagar, al centavo, cuadra; si no, se propone igual, con su diferencia, para que una persona la acepte o la rechace. No se propone si lo que se debía pagar no es mayor que cero. No vuelve a proponer un par rechazado. Regla provisional hasta Q-98 (AP-226)'
       parameters:
       - name: id
         in: path
@@ -3498,11 +3500,12 @@ paths:
       summary: Confirmar un cruce con el estado de cuenta
       x-id: OPA-077
       x-estado: propuesto
-      x-fuente: AP-226 (01-dic-2026); SCREEN_API_MAPPING.md RIP-03
+      x-fuente: AP-226 (01-dic-2026); AP-277 (06-dic-2026); SCREEN_API_MAPPING.md RIP-03
       x-roles: AN, CO, AD
       x-pantallas: SCR-011
       x-historias: HU-041
-      description: 'La liquidación queda conciliada con el banco, con la fecha de pago real de la acreditación (DIN-13), y el movimiento conciliado (AP-226)'
+      x-validaciones: 'Justificación obligatoria si el monto acreditado difiere de lo esperado (tolerancia cero, AP-277)'
+      description: 'La liquidación queda conciliada con el banco, con la fecha de pago real de la acreditación (DIN-13), y el movimiento conciliado (AP-226). Si el monto acreditado difiere de lo que se debía pagar, aunque sea un centavo, una persona la acepta con su justificación: la liquidación queda `CONFIRMADA_CON_DIFERENCIA` y la diferencia y la justificación quedan en la auditoría. No genera ningún asiento contable (AP-277)'
       parameters:
       - name: id
         in: path
@@ -3516,7 +3519,13 @@ paths:
           application/json:
             schema:
               type: object
-              properties: {}
+              properties:
+                justificacion:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 500
+                  description: Por qué se acepta la diferencia; obligatoria si la hay (AP-277)
       responses:
         '200':
           description: Correcto
@@ -3565,6 +3574,15 @@ paths:
               $ref: '#/components/headers/XRequestId'
         '409':
           description: 'Conflicto de estado: `TRANSICION_INVALIDA` si el cruce ya no está propuesto'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '422':
+          description: 'Regla de negocio: `JUSTIFICACION_OBLIGATORIA` si el monto acreditado difiere de lo esperado y no hay justificación'
           content:
             application/problem+json:
               schema:
@@ -8838,6 +8856,26 @@ components:
           type: integer
         pendientesLegitimos:
           type: integer
+        confirmadasConDiferencia:
+          type: integer
+          description: Conciliadas con una diferencia que aceptó una persona (AP-277)
+        semaforo:
+          type: object
+          description: Cuántas liquidaciones hay de cada color del semáforo (AP-277)
+          properties:
+            verde:
+              type: integer
+            amarillo:
+              type: integer
+            rojo:
+              type: integer
+            gris:
+              type: integer
+          required:
+          - verde
+          - amarillo
+          - rojo
+          - gris
       required:
       - propuestas
       - confirmadas
@@ -8847,6 +8885,8 @@ components:
       - colisiones
       - sinAcreditacion
       - pendientesLegitimos
+      - confirmadasConDiferencia
+      - semaforo
     MovimientoDeEstadoDeCuenta:
       type: object
       description: Un crédito del estado de cuenta del banco receptor; no se modifica (RF-051)
@@ -8913,13 +8953,22 @@ components:
           enum:
           - PROPUESTA
           - CONFIRMADA
+          - CONFIRMADA_CON_DIFERENCIA
           - RECHAZADA
           - POR_CRUZAR
           - CON_DIFERENCIA
           - COLISION
           - SIN_ACREDITACION
           - PENDIENTE_LEGITIMO
-          description: PENDIENTE_LEGITIMO es la regla provisional de DIN-18 (sin acreditación y fecha de corte el último día del mes, hasta Q-113)
+          description: PENDIENTE_LEGITIMO es la regla provisional de DIN-18 (sin acreditación y fecha de corte el último día del mes, hasta Q-113). CONFIRMADA_CON_DIFERENCIA, conciliada con una diferencia que aceptó una persona (AP-277)
+        semaforo:
+          type: string
+          enum:
+          - VERDE
+          - AMARILLO
+          - ROJO
+          - GRIS
+          description: 'Qué necesita la liquidación, con tolerancia cero (AP-277). VERDE: cuadra al centavo o una persona aceptó su diferencia. AMARILLO: una persona debe decidir (otro monto, o varias acreditaciones posibles). ROJO: falta el pago (sin acreditación, o se rechazó la única posible). GRIS: pendiente legítimo de fin de mes'
         cruceBancarioId:
           type:
           - integer
@@ -8940,6 +8989,7 @@ components:
       - acreditacion
       - diferencia
       - resultado
+      - semaforo
       - cruceBancarioId
       - fechaPagoReal
     Exportacion:
