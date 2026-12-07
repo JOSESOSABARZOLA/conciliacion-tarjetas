@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.17.1-borrador
-  description: '**0.17.1-borrador (AP-278, 06-dic-2026):** solo descripción: `valorEsperado` de `LiquidacionContraEstadoDeCuenta` es el valor a pagar de los vales sin rechazados menos sus retenciones de IVA y de renta, como se calcula desde AP-260 (DIN-15). La interfaz no cambia.
+  version: 0.18.0-borrador
+  description: '**0.18.0-borrador (AP-285, 07-dic-2026):** la fecha de pago de una liquidación en el estado de cuenta del corte (SCR-011). `LiquidacionContraEstadoDeCuenta` suma `fechaPago` y `origenFechaPago`: la fecha de la acreditación confirmada y, si no la hay, la que declara el liquidador en su archivo. Solo informativa. `fechaPagoReal` no cambia.
+
+  **0.17.1-borrador (AP-278, 06-dic-2026):** solo descripción: `valorEsperado` de `LiquidacionContraEstadoDeCuenta` es el valor a pagar de los vales sin rechazados menos sus retenciones de IVA y de renta, como se calcula desde AP-260 (DIN-15). La interfaz no cambia.
 
   **0.17.0-borrador (AP-277, 06-dic-2026):** tolerancia cero y semáforo en el estado de cuenta del corte (SCR-011). `postCortesXEstadoCuentaCruzar` (OPA-075) también propone el crédito con otro monto, con su diferencia. `postCrucesBancariosXConfirmar` (OPA-077) admite `justificacion` y la exige si el monto acreditado difiere de lo esperado (`422` `JUSTIFICACION_OBLIGATORIA`); la liquidación queda `CONFIRMADA_CON_DIFERENCIA`. `LiquidacionContraEstadoDeCuenta` añade `semaforo` y `ResumenEstadoDeCuenta`, `confirmadasConDiferencia` y `semaforo` con cuántas hay de cada color.
 
@@ -8983,6 +8985,20 @@ components:
           - 'null'
           format: date
           description: La fecha de la acreditación confirmada (DIN-13)
+        fechaPago:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: 'La fecha de pago que se muestra (AP-285): la de la acreditación confirmada y, si no la hay, la que declara el liquidador en el registro de inicio de su archivo; nula si no hay ninguna. Solo informativa: no interviene en el cruce, el semáforo ni la exportación'
+        origenFechaPago:
+          anyOf:
+          - type: string
+            enum:
+            - ESTADO_DE_CUENTA
+            - LIQUIDADOR
+          - type: 'null'
+          description: 'De dónde sale `fechaPago`: ESTADO_DE_CUENTA, de la acreditación confirmada; LIQUIDADOR, del archivo del liquidador. Nulo si no hay fecha'
       required:
       - liquidacionId
       - numeroLiquidacion
@@ -8994,6 +9010,8 @@ components:
       - semaforo
       - cruceBancarioId
       - fechaPagoReal
+      - fechaPago
+      - origenFechaPago
     Exportacion:
       type: object
       description: Un archivo al ERP con su estado (EST-07; AP-228)
