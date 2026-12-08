@@ -6,11 +6,19 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { firstValueFrom } from 'rxjs';
 
-/** Lo que se confirma: título con la acción, la consecuencia y, si hace falta, el motivo (CUI-29). */
+/** Un dato de lo que se confirma, ya formateado: la etiqueta y su valor. */
+export interface DatoDelResumen {
+  etiqueta: string;
+  valor: string;
+}
+
+/** Lo que se confirma: título con la acción, la consecuencia, el resumen si hace falta y el motivo (CUI-29). */
 export interface DatosDeConfirmacion {
   titulo: string;
   consecuencia: string;
   accion: string;
+  /** Sobre qué se actúa, para no confirmar a ciegas (DLG-07: el resumen de la propuesta). */
+  resumen?: DatoDelResumen[];
   destructiva?: boolean;
   /** Si se pide el motivo, con qué etiqueta; se queda guardado en la auditoría de la acción. */
   motivo?: string;
@@ -29,6 +37,14 @@ export interface Confirmada {
     <h2 mat-dialog-title>{{ datos.titulo }}</h2>
     <form [formGroup]="formulario" (ngSubmit)="confirmar()">
       <mat-dialog-content>
+        @if (datos.resumen?.length) {
+          <dl class="resumen">
+            @for (dato of datos.resumen; track dato.etiqueta) {
+              <dt>{{ dato.etiqueta }}</dt>
+              <dd>{{ dato.valor }}</dd>
+            }
+          </dl>
+        }
         <p>{{ datos.consecuencia }}</p>
         @if (datos.motivo) {
           <mat-form-field appearance="outline" class="campo">
@@ -47,6 +63,18 @@ export interface Confirmada {
     </form>
   `,
   styles: `
+    .resumen {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: 0.25rem 1rem;
+      margin: 0 0 1rem;
+    }
+    .resumen dt {
+      font-weight: 600;
+    }
+    .resumen dd {
+      margin: 0;
+    }
     .destructiva {
       background: var(--mat-sys-error);
       color: var(--mat-sys-on-error);

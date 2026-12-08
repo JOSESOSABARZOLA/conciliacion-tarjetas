@@ -1,12 +1,10 @@
 <div class="titulo">
   <h1 class="encabezado">Cruces por confirmar del corte {{ corte() }}</h1>
+  @if (porRevisar() !== null) {
+    <p class="contador" role="status">{{ porRevisar() }} por revisar</p>
+  }
   <div class="acciones">
     <a mat-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
-    @if (puedeOperar() && sinOtraCandidata().length > 0) {
-      <button mat-flat-button type="button" [disabled]="trabajando()" (click)="confirmarTodos()">
-        Confirmar los {{ sinOtraCandidata().length }} sin otra candidata
-      </button>
-    }
   </div>
 </div>
 <p role="note">
@@ -45,6 +43,15 @@
 }
 
 @if (pagina(); as resultado) {
+  @if (puedeOperar() && seleccion().size > 0) {
+    <div class="acciones" role="toolbar" aria-label="Acciones sobre los cruces elegidos">
+      <span>{{ seleccion().size }} {{ seleccion().size === 1 ? 'elegido' : 'elegidos' }}</span>
+      <button mat-flat-button type="button" [disabled]="trabajando()" (click)="confirmarSeleccionados()">
+        Confirmar seleccionados
+      </button>
+    </div>
+  }
+
   @if (resultado.content.length === 0) {
     <conc-estado-vacio
       [tipo]="estado() === 'PROPUESTO' ? 'exito' : 'vacio'"
@@ -58,14 +65,27 @@
       </caption>
       <thead>
         <tr>
+          @if (puedeOperar() && estado() === 'PROPUESTO') {
+            <th scope="col">
+              <mat-checkbox
+                [checked]="todosElegidos()"
+                [disabled]="sinOtraCandidata().length === 0"
+                (change)="elegirTodos($event.checked)"
+                aria-label="Elegir todos los cruces que se pueden confirmar juntos"
+              />
+            </th>
+          }
           <th scope="col">Liquidación</th>
           <th scope="col">Lote</th>
           <th scope="col">Voucher</th>
           <th scope="col">Fecha del vale</th>
-          <th scope="col" class="numero">Valor</th>
+          <th scope="col" class="numero">Valor del vale</th>
           <th scope="col">Autorización del vale</th>
+          <th scope="col" class="inicio-erp">Asiento en el ERP</th>
+          <th scope="col">Fecha contable</th>
+          <th scope="col" class="numero">Valor contable</th>
           <th scope="col">Autorización en el ERP</th>
-          <th scope="col">Asiento</th>
+          <th scope="col">Regla</th>
           <th scope="col">Por qué espera a una persona</th>
           <th scope="col" class="numero">Otras candidatas</th>
           <th scope="col">Estado</th>
@@ -77,14 +97,37 @@
       <tbody>
         @for (cruce of resultado.content; track cruce.matchId) {
           <tr>
+            @if (puedeOperar() && estado() === 'PROPUESTO') {
+              <td>
+                <mat-checkbox
+                  [checked]="seleccion().has(cruce.matchId)"
+                  [disabled]="!seConfirmaEnLote(cruce)"
+                  (change)="elegir(cruce, $event.checked)"
+                  [aria-label]="'Elegir el cruce del voucher ' + (cruce.vale.voucher ?? cruce.matchId)"
+                />
+              </td>
+            }
             <td>{{ cruce.vale.liquidacion ?? '—' }}</td>
             <td>{{ cruce.vale.lote ?? '—' }}</td>
             <td>{{ cruce.vale.voucher ?? '—' }}</td>
             <td>{{ cruce.vale.fecha | fecha }}</td>
             <td class="numero importe">{{ cruce.vale.valor | importe }}</td>
             <td>{{ cruce.vale.autorizacion ?? '—' }}</td>
-            <td>{{ cruce.cuentaPorCobrar.autorizacion ?? '—' }}</td>
-            <td>{{ cruce.cuentaPorCobrar.asiento ?? '—' }}</td>
+            <td class="inicio-erp">{{ cruce.cuentaPorCobrar.asiento ?? '—' }}</td>
+            <td [class.difiere]="noCoincide(cruce, 'fecha')">
+              {{ cruce.cuentaPorCobrar.fecha | fecha }}
+              @if (noCoincide(cruce, 'fecha')) {
+                <span class="solo-lector">(no coincide con el vale)</span>
+              }
+            </td>
+            <td class="numero importe">{{ cruce.cuentaPorCobrar.valor | importe }}</td>
+            <td [class.difiere]="noCoincide(cruce, 'autorizacion')">
+              {{ cruce.cuentaPorCobrar.autorizacion ?? '—' }}
+              @if (noCoincide(cruce, 'autorizacion')) {
+                <span class="solo-lector">(no coincide con el vale)</span>
+              }
+            </td>
+            <td>{{ cruce.regla }}</td>
             <td>{{ porQue(cruce) }}</td>
             <td class="numero">{{ cruce.candidatasAlternas }}</td>
             <td><conc-estado dominio="cruce" [codigo]="cruce.estado" /></td>

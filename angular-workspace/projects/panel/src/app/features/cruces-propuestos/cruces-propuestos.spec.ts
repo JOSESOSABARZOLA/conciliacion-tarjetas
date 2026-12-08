@@ -85,6 +85,10 @@ async function abrir(opera: boolean, primera: Pagina<CrucePropuesto> = PAGINA) {
   return { http, estable, elemento: fixture.nativeElement as HTMLElement };
 }
 
+function casilla(raiz: ParentNode): HTMLInputElement {
+  return raiz.querySelector('input[type="checkbox"]') as HTMLInputElement;
+}
+
 function boton(raiz: ParentNode, texto: string): HTMLButtonElement {
   return Array.from(raiz.querySelectorAll('button')).find((candidato) =>
     candidato.textContent?.includes(texto),
@@ -101,6 +105,13 @@ describe('CrucesPropuestos', () => {
     expect(filas[0].textContent).toContain('9988117');
     expect(filas[0].textContent).toContain('En el ERP tiene otra autorización');
     expect(filas[0].textContent).toContain('Por confirmar');
+    const celdas = Array.from(filas[0].querySelectorAll('td')).map((td) => td.textContent?.trim() ?? '');
+    expect(celdas).toContain('AS-SINT-00003');
+    expect(celdas).toContain('vale-cxc-por-fecha');
+    expect(celdas.filter((celda) => celda === '17-nov-2026').length).toBe(2);
+    expect(celdas.filter((celda) => celda.includes('125,40')).length).toBe(2);
+    expect(celdas).toContain('9988117 (no coincide con el vale)');
+    expect(elemento.querySelector('[role="status"]')?.textContent?.trim()).toBe('2 por revisar');
     expect(boton(filas[0], 'Confirmar')).toBeDefined();
     expect(boton(filas[0], 'Elegir otra')).toBeUndefined();
     expect(boton(filas[1], 'Elegir otra')).toBeDefined();
@@ -119,7 +130,9 @@ describe('CrucesPropuestos', () => {
     http.expectOne(LISTA).flush({ ...PAGINA, content: [CON_OTRA], totalElements: 1 });
     await estable();
 
-    expect(document.body.textContent).toContain('Cruce del voucher 450021 confirmado.');
+    expect(document.body.textContent).toContain(
+      'Cruce del voucher 450021 confirmado por Prueba ANALISTA el 06-dic-2026 10:00.',
+    );
     expect(elemento.querySelectorAll('tbody tr').length).toBe(1);
   });
 
@@ -165,7 +178,11 @@ describe('CrucesPropuestos', () => {
   it('CP-020-02-9 en bloque se envían solo los que no tienen otra candidata, y se muestra el que no se confirmó', async () => {
     const { http, estable, elemento } = await abrir(true);
 
-    boton(elemento, 'Confirmar los 1 sin otra candidata').click();
+    expect(boton(elemento, 'Confirmar seleccionados')).toBeUndefined();
+    casilla(elemento.querySelector('thead') as HTMLElement).click();
+    await estable();
+    expect(elemento.querySelector('[role="toolbar"]')?.textContent).toContain('1 elegido');
+    boton(elemento, 'Confirmar seleccionados').click();
     await estable();
     boton(document.querySelector('mat-dialog-container') as HTMLElement, 'Confirmar').click();
     await estable();
@@ -197,11 +214,70 @@ describe('CrucesPropuestos', () => {
     const fila = elemento.querySelectorAll('tbody tr')[1];
     expect(fila.textContent).toContain('Otra cuenta por cobrar tiene su lote, su voucher y su autorización, con otro importe');
     expect(boton(fila, 'Elegir otra')).toBeUndefined();
-    expect(boton(elemento, 'Confirmar los 1 sin otra candidata')).toBeDefined();
+    expect(casilla(fila).disabled).toBe(true);
+    expect(casilla(elemento.querySelectorAll('tbody tr')[0]).disabled).toBe(false);
 
     boton(fila, 'Confirmar').click();
     await estable();
     expect(http.expectOne('/api/v1/matches/43/confirmar').request.body).toEqual({});
+  });
+
+  it('CP-020-02-10 el contador del encabezado cuenta los propuestos aunque se vean los confirmados', async () => {
+    const { http, estable, elemento } = await abrir(true);
+
+    boton(elemento, 'Confirmados').click();
+    await estable();
+    http
+      .expectOne('/api/v1/cortes/7/matches-debiles?estado=CONFIRMADO&page=0&size=50')
+      .flush({ ...PAGINA, content: [{ ...SIN_OTRA, estado: 'CONFIRMADO' }], totalElements: 1 });
+    await estable();
+    http.expectOne('/api/v1/cortes/7/matches-debiles?estado=PROPUESTO&page=0&size=1').flush({ ...PAGINA, totalElements: 2 });
+    await estable();
+
+    expect(elemento.querySelector('[role="status"]')?.textContent?.trim()).toBe('2 por revisar');
+    expect(casilla(elemento)).toBeNull();
+  });
+
+  it('CP-020-02-11 se elige qué cruces confirmar y solo esos se envían', async () => {
+    const otroSinCandidata: CrucePropuesto = {
+      ...SIN_OTRA,
+      matchId: 44,
+      vale: { ...SIN_OTRA.vale, transaccionId: 504, voucher: '450024' },
+    };
+    const { http, estable, elemento } = await abrir(true, {
+      ...PAGINA,
+      content: [SIN_OTRA, otroSinCandidata, CON_OTRA],
+      totalElements: 3,
+    });
+
+    const filas = elemento.querySelectorAll('tbody tr');
+    expect(casilla(filas[2]).disabled).toBe(true);
+    casilla(filas[1]).click();
+    await estable();
+    boton(elemento, 'Confirmar seleccionados').click();
+    await estable();
+    boton(document.querySelector('mat-dialog-container') as HTMLElement, 'Confirmar').click();
+    await estable();
+
+    expect(http.expectOne('/api/v1/matches/confirmar-lote').request.body).toEqual({ matchIds: [44] });
+  });
+
+  it('CP-020-02-12 el diálogo de rechazo (DLG-07) resume el par: los dos lados, la regla y por qué espera', async () => {
+    const { estable, elemento } = await abrir(true);
+
+    boton(elemento.querySelectorAll('tbody tr')[0], 'Rechazar').click();
+    await estable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    const resumen = Object.fromEntries(
+      Array.from(dialogo.querySelectorAll('dt')).map((dt) => [dt.textContent?.trim(), dt.nextElementSibling?.textContent?.trim()]),
+    );
+    expect(resumen['Voucher']).toBe('450021, lote 777001');
+    expect(resumen['Vale']).toBe('17-nov-2026, USD 125,40, autorización 998811');
+    expect(resumen['Cuenta por cobrar en el ERP']).toBe('asiento AS-SINT-00003, 17-nov-2026, USD 125,40, autorización 9988117');
+    expect(resumen['Regla']).toBe('vale-cxc-por-fecha');
+    expect(resumen['Por qué espera a una persona']).toBe('En el ERP tiene otra autorización');
+    boton(dialogo, 'Cancelar').click();
+    await estable();
   });
 
   it('CP-058-01-7 un rol que solo consulta ve los cruces, pero no confirmar ni rechazar', async () => {
@@ -210,5 +286,6 @@ describe('CrucesPropuestos', () => {
     expect(elemento.querySelectorAll('tbody tr').length).toBe(2);
     expect(boton(elemento, 'Confirmar')).toBeUndefined();
     expect(boton(elemento, 'Rechazar')).toBeUndefined();
+    expect(casilla(elemento)).toBeNull();
   });
 });

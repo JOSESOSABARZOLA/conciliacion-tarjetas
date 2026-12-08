@@ -38,6 +38,39 @@ describe('Confirmacion (CUI-29)', () => {
     expect(await respuesta).toEqual({ motivo: 'Llegó el registro de caja' });
   });
 
+  it('muestra el resumen de lo que se confirma, con cada dato y su etiqueta', async () => {
+    const respuesta = confirmar(TestBed.inject(MatDialog), {
+      titulo: 'Rechazar el cruce propuesto',
+      consecuencia: 'El vale vuelve a la bandeja de errores.',
+      accion: 'Rechazar',
+      resumen: [
+        { etiqueta: 'Voucher', valor: '450021' },
+        { etiqueta: 'Regla', valor: 'vale-cxc-por-fecha' },
+      ],
+    });
+    await Promise.resolve();
+    TestBed.tick();
+    const etiquetas = Array.from(document.querySelectorAll('conc-confirmacion dt')).map((dt) => dt.textContent?.trim());
+    const valores = Array.from(document.querySelectorAll('conc-confirmacion dd')).map((dd) => dd.textContent?.trim());
+    expect(etiquetas).toEqual(['Voucher', 'Regla']);
+    expect(valores).toEqual(['450021', 'vale-cxc-por-fecha']);
+    boton('Cancelar').click();
+    expect(await respuesta).toBeNull();
+  });
+
+  it('sin resumen, no hay lista de datos', async () => {
+    const respuesta = confirmar(TestBed.inject(MatDialog), {
+      titulo: 'Marcar entregado',
+      consecuencia: 'El archivo queda entregado al ERP.',
+      accion: 'Marcar entregado',
+    });
+    await Promise.resolve();
+    TestBed.tick();
+    expect(document.querySelector('conc-confirmacion dl')).toBeNull();
+    boton('Cancelar').click();
+    expect(await respuesta).toBeNull();
+  });
+
   it('cancelar devuelve nulo', async () => {
     const respuesta = confirmar(TestBed.inject(MatDialog), {
       titulo: 'Marcar entregado',

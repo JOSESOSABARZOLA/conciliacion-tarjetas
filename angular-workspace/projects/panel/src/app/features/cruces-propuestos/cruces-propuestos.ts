@@ -1,20 +1,22 @@
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { CrucePropuesto, EstadoDeCrucePropuesto, Pagina } from '../../core/api/contrato';
+import { CruceConfirmado, CrucePropuesto, EstadoDeCrucePropuesto, Pagina } from '../../core/api/contrato';
 import { CrucesPropuestosApi } from '../../core/api/cruces-propuestos-api';
 import { Avisos } from '../../core/avisos/avisos';
 import { diagnosticoDe } from '../../core/http/problema';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { Cargando } from '../../shared/cargando/cargando';
-import { confirmar } from '../../shared/confirmacion/confirmacion';
+import { confirmar, DatoDelResumen } from '../../shared/confirmacion/confirmacion';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
+import { formatearFecha, formatearFechaHora, formatearImporte } from '../../shared/formato/formatos';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { DatosDeLaEleccion, ElegirCandidata } from './elegir-candidata';
 
@@ -29,6 +31,21 @@ const DATOS: Record<string, string> = { autorizacion: 'otra autorización', fech
  */
 function esPorImporte(cruce: CrucePropuesto): boolean {
   return cruce.noCoinciden.length === 0 && (cruce.vale.autorizacion ?? '') !== '';
+}
+
+/** Si se puede confirmar junto con otros: propuesto y sin otra cuenta por cobrar que revisar (AP-266). */
+function seConfirmaEnLote(cruce: CrucePropuesto): boolean {
+  return cruce.estado === 'PROPUESTO' && cruce.candidatasAlternas === 0 && !esPorImporte(cruce);
+}
+
+/** El voucher con que se nombra el cruce en los avisos. */
+function nombreDelVoucher(cruce: CrucePropuesto): string | number {
+  return cruce.vale.voucher ?? cruce.vale.transaccionId;
+}
+
+/** «por quién y cuándo»: lo que devuelve el backend al confirmar (OPA-032). */
+function quienYCuando(confirmado: CruceConfirmado): string {
+  return `por ${confirmado.confirmadoPor} el ${formatearFechaHora(confirmado.confirmadoAt)}`;
 }
 
 /**
@@ -47,8 +64,21 @@ function esPorImporte(cruce: CrucePropuesto): boolean {
     ImportePipe,
     RouterLink,
     MatButtonModule,
+    MatCheckboxModule,
   ],
   templateUrl: './cruces-propuestos.html',
+  styles: `
+    .contador {
+      font: var(--mat-sys-title-medium);
+      margin: 0;
+    }
+    .inicio-erp {
+      border-inline-start: 2px solid var(--mat-sys-outline-variant);
+    }
+    .difiere {
+      font-weight: 600;
+    }
+  `,
 })
 export class CrucesPropuestos implements OnInit {
   private readonly api = inject(CrucesPropuestosApi);
@@ -68,6 +98,9 @@ export class CrucesPropuestos implements OnInit {
   protected readonly corte = computed(() => Number(this.corteId()));
   protected readonly estado = signal<EstadoDeCrucePropuesto>('PROPUESTO');
   protected readonly pagina = signal<Pagina<CrucePropuesto> | null>(null);
+  /** Los propuestos del corte, sea cual sea la vista: el contador «N por revisar» del encabezado. */
+  protected readonly porRevisar = signal<number | null>(null);
+  protected readonly seleccion = signal<ReadonlySet<number>>(new Set());
   protected readonly error = signal<Diagnostico | null>(null);
   protected readonly noConfirmados = signal<{ matchId: number; porQue: string }[]>([]);
   protected readonly puedeOperar = signal(false);
@@ -77,11 +110,11 @@ export class CrucesPropuestos implements OnInit {
    * Los que se pueden confirmar de una vez: propuestos y sin otra cuenta por cobrar que revisar. Los propuestos por el
    * importe tienen otra, de otro importe: se confirman uno a uno (AP-266).
    */
-  protected readonly sinOtraCandidata = computed(() =>
-    (this.pagina()?.content ?? []).filter(
-      (cruce) => cruce.estado === 'PROPUESTO' && cruce.candidatasAlternas === 0 && !esPorImporte(cruce),
-    ),
+  protected readonly sinOtraCandidata = computed(() => (this.pagina()?.content ?? []).filter(seConfirmaEnLote));
+  protected readonly todosElegidos = computed(
+    () => this.sinOtraCandidata().length > 0 && this.sinOtraCandidata().every((cruce) => this.seleccion().has(cruce.matchId)),
   );
+  protected readonly seConfirmaEnLote = seConfirmaEnLote;
 
   async ngOnInit(): Promise<void> {
     this.puedeOperar.set(this.sesion.tieneRol(OPERAN));
@@ -104,18 +137,53 @@ export class CrucesPropuestos implements OnInit {
     await this.verPagina(0);
   }
 
+  /** Si lo que el vale y la cuenta por cobrar tienen en ese dato no coincide. */
+  protected noCoincide(cruce: CrucePropuesto, dato: string): boolean {
+    return cruce.noCoinciden.includes(dato);
+  }
+
   protected async verPagina(numero: number): Promise<void> {
+    this.seleccion.set(new Set());
     try {
-      this.pagina.set(await firstValueFrom(this.api.delCorte(this.corte(), this.estado(), numero, TAMANO_DE_PAGINA)));
+      const pagina = await firstValueFrom(this.api.delCorte(this.corte(), this.estado(), numero, TAMANO_DE_PAGINA));
+      this.pagina.set(pagina);
+      if (this.estado() === 'PROPUESTO') {
+        this.porRevisar.set(pagina.totalElements);
+      } else {
+        await this.contarPorRevisar();
+      }
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     }
   }
 
+  protected elegir(cruce: CrucePropuesto, elegido: boolean): void {
+    const nueva = new Set(this.seleccion());
+    if (elegido) {
+      nueva.add(cruce.matchId);
+    } else {
+      nueva.delete(cruce.matchId);
+    }
+    this.seleccion.set(nueva);
+  }
+
+  protected elegirTodos(elegidos: boolean): void {
+    this.seleccion.set(elegidos ? new Set(this.sinOtraCandidata().map((cruce) => cruce.matchId)) : new Set());
+  }
+
+  /** Fuera de la vista «Por confirmar», el contador se pide aparte: basta el total de una página de uno. */
+  private async contarPorRevisar(): Promise<void> {
+    try {
+      this.porRevisar.set((await firstValueFrom(this.api.delCorte(this.corte(), 'PROPUESTO', 0, 1))).totalElements);
+    } catch {
+      this.porRevisar.set(null);
+    }
+  }
+
   protected async confirmar(cruce: CrucePropuesto): Promise<void> {
     await this.hacer(async () => {
-      await firstValueFrom(this.api.confirmar(cruce.matchId));
-      this.avisos.exito(`Cruce del voucher ${cruce.vale.voucher ?? cruce.vale.transaccionId} confirmado.`);
+      const confirmado = await firstValueFrom(this.api.confirmar(cruce.matchId));
+      this.avisos.exito(`Cruce del voucher ${nombreDelVoucher(cruce)} confirmado ${quienYCuando(confirmado)}.`);
     });
   }
 
@@ -136,8 +204,10 @@ export class CrucesPropuestos implements OnInit {
       return;
     }
     await this.hacer(async () => {
-      await firstValueFrom(this.api.confirmar(cruce.matchId, elegida));
-      this.avisos.exito(`Voucher ${cruce.vale.voucher ?? cruce.vale.transaccionId} cruzado con la cuenta por cobrar elegida.`);
+      const confirmado = await firstValueFrom(this.api.confirmar(cruce.matchId, elegida));
+      this.avisos.exito(
+        `Voucher ${nombreDelVoucher(cruce)} cruzado con la cuenta por cobrar elegida ${quienYCuando(confirmado)}.`,
+      );
     });
   }
 
@@ -147,6 +217,7 @@ export class CrucesPropuestos implements OnInit {
       consecuencia:
         'El vale vuelve a la bandeja de errores y este par no se vuelve a proponer. Queda quién lo rechazó y por qué.',
       accion: 'Rechazar',
+      resumen: this.resumen(cruce),
       motivo: 'Por qué no es su cuenta por cobrar',
     });
     if (!respuesta?.motivo) {
@@ -155,12 +226,15 @@ export class CrucesPropuestos implements OnInit {
     const motivo = respuesta.motivo;
     await this.hacer(async () => {
       await firstValueFrom(this.api.rechazar(cruce.matchId, motivo));
-      this.avisos.exito(`Cruce del voucher ${cruce.vale.voucher ?? cruce.vale.transaccionId} rechazado.`);
+      this.avisos.exito(`Cruce del voucher ${nombreDelVoucher(cruce)} rechazado.`);
     });
   }
 
-  protected async confirmarTodos(): Promise<void> {
-    const cruces = this.sinOtraCandidata();
+  protected async confirmarSeleccionados(): Promise<void> {
+    const cruces = this.sinOtraCandidata().filter((cruce) => this.seleccion().has(cruce.matchId));
+    if (cruces.length === 0) {
+      return;
+    }
     const respuesta = await confirmar(this.dialogo, {
       titulo: `Confirmar ${cruces.length} ${cruces.length === 1 ? 'cruce' : 'cruces'}`,
       consecuencia:
@@ -176,6 +250,27 @@ export class CrucesPropuestos implements OnInit {
       const confirmados = resultado.confirmados.length;
       this.avisos.exito(`${confirmados} ${confirmados === 1 ? 'cruce confirmado' : 'cruces confirmados'}.`);
     });
+  }
+
+  /** DLG-07: el par que se rechaza, con los dos lados tal como llegan del backend. */
+  private resumen(cruce: CrucePropuesto): DatoDelResumen[] {
+    const { vale, cuentaPorCobrar } = cruce;
+    return [
+      { etiqueta: 'Voucher', valor: `${vale.voucher ?? '—'}, lote ${vale.lote ?? '—'}` },
+      { etiqueta: 'Liquidación', valor: vale.liquidacion ?? '—' },
+      {
+        etiqueta: 'Vale',
+        valor: `${formatearFecha(vale.fecha)}, ${formatearImporte(vale.valor)}, autorización ${vale.autorizacion ?? '—'}`,
+      },
+      {
+        etiqueta: 'Cuenta por cobrar en el ERP',
+        valor:
+          `asiento ${cuentaPorCobrar.asiento ?? '—'}, ${formatearFecha(cuentaPorCobrar.fecha)}, ` +
+          `${formatearImporte(cuentaPorCobrar.valor)}, autorización ${cuentaPorCobrar.autorizacion ?? '—'}`,
+      },
+      { etiqueta: 'Regla', valor: cruce.regla },
+      { etiqueta: 'Por qué espera a una persona', valor: this.porQue(cruce) },
+    ];
   }
 
   private async hacer(accion: () => Promise<void>): Promise<void> {
