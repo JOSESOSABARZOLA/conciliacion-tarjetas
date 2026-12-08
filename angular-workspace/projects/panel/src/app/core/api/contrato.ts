@@ -305,7 +305,7 @@ export interface CorteDetalle {
   corridas: CorridaResumen[];
 }
 
-/** Las tres etapas del corte (`etapas`, contrato 0.20.0-borrador, AP-293). */
+/** Las tres etapas del corte (`etapas`, contrato 0.20.0-borrador, AP-293; 0.21.0-borrador, AP-296). */
 export interface EtapasDelCorte {
   /** Hay una preparación completada y ningún archivo validado del corte espera la suya. */
   preparada: boolean;
@@ -313,6 +313,8 @@ export interface EtapasDelCorte {
   bancoListo: boolean;
   /** Por cruzar, propuestas o con otro monto; varias acreditaciones no cuenta (AP-295). */
   liquidacionesPorDecidir: number;
+  /** Con varias acreditaciones posibles: no frenan la etapa 3, pero sus vales esperan al banco (AP-296). */
+  liquidacionesPorRevisar: number;
   /** Hay una conciliación completada después de la última preparación. */
   conciliada: boolean;
   valesEsperandoBanco: number;
@@ -457,6 +459,11 @@ export interface LiquidacionContraEstadoDeCuenta {
   fechaCorte: string | null;
   valorEsperado: Dinero;
   acreditacion: MovimientoDeEstadoDeCuenta | null;
+  /**
+   * Sus créditos cuando son más de uno (0.21.0-borrador, AP-296): los posibles (`COLISION`), los del pago en varios
+   * créditos o los descartados (`SIN_ACREDITACION` o `PENDIENTE_LEGITIMO`). Nulo si no: el único va en `acreditacion`.
+   */
+  creditos: CreditosDeLaLiquidacion | null;
   diferencia: Dinero | null;
   resultado: ResultadoContraEstadoDeCuenta;
   semaforo: SemaforoContraEstadoDeCuenta;
@@ -468,6 +475,19 @@ export interface LiquidacionContraEstadoDeCuenta {
   /** Lo que el banco debe depositar es `valorEsperado`: valor a pagar − retención de IVA − retención de renta. */
   sumas: SumasDeLiquidacion;
 }
+
+/** `CreditosDeLaLiquidacion` (0.21.0-borrador, AP-296): la suma y la diferencia las calcula el backend. */
+export interface CreditosDeLaLiquidacion {
+  movimientos: MovimientoDeEstadoDeCuenta[];
+  suma: Dinero;
+  /** La suma menos lo que se debía pagar. */
+  diferencia: Dinero;
+}
+
+/** Qué decide una persona sobre una liquidación con varias acreditaciones posibles (OPA-085, AP-296). */
+export type DecisionDeAcreditacion =
+  | { decision: 'ELEGIR'; partidas: number[]; justificacion?: string }
+  | { decision: 'NINGUNA'; motivo: string };
 
 /** 200 de GET /cortes/{id}/estado-cuenta. */
 export interface EstadoDeCuenta {

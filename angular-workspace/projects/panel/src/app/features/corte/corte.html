@@ -49,6 +49,16 @@
         <span class="detalle">{{ etapas.conciliada ? 'Conciliado' : 'Por conciliar' }}</span>
       </li>
     </ol>
+    @if (etapas.liquidacionesPorRevisar > 0) {
+      <p class="nota" role="note">
+        {{
+          etapas.liquidacionesPorRevisar === 1
+            ? '1 liquidación tiene varias acreditaciones posibles'
+            : etapas.liquidacionesPorRevisar + ' liquidaciones tienen varias acreditaciones posibles'
+        }}: no frenan la conciliación, pero sus vales esperan al banco hasta que una persona decida, en el estado de
+        cuenta, cuál es el pago.
+      </p>
+    }
     @if (etapas.valesEsperandoBanco > 0) {
       <p class="nota" role="note">
         {{ etapas.valesEsperandoBanco === 1 ? '1 vale espera' : etapas.valesEsperandoBanco + ' vales esperan' }} al

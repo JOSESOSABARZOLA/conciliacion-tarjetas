@@ -1,0 +1,124 @@
+import { FechaPipe } from '../../shared/formato/fecha-pipe';
+import { ImportePipe } from '../../shared/formato/importe-pipe';
+import { Component, inject, signal } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { LiquidacionContraEstadoDeCuenta } from '../../core/api/contrato';
+
+/** Lo elegido: los créditos que son el pago y, si lo hay, por qué se acepta la diferencia. */
+export interface PagoElegido {
+  partidas: number[];
+  justificacion?: string;
+}
+
+/**
+ * Elegir el pago de una liquidación con varias acreditaciones posibles (OPA-085; AP-296): uno o varios de sus créditos,
+ * también cuando el liquidador partió el pago en varios depósitos. La pantalla no suma lo elegido (R-10): si no suma lo
+ * que se debía pagar, el backend pide la justificación y dice la diferencia.
+ */
+@Component({
+  selector: 'conc-elegir-el-pago',
+  imports: [
+    FechaPipe,
+    ImportePipe,
+    ReactiveFormsModule,
+    MatDialogModule,
+    MatButtonModule,
+    MatCheckboxModule,
+    MatFormFieldModule,
+    MatInputModule,
+  ],
+  template: `
+    <h2 mat-dialog-title>Elegir el pago</h2>
+    <form [formGroup]="formulario" (ngSubmit)="elegir()">
+      <mat-dialog-content>
+        <dl class="datos">
+          <dt>Liquidación</dt>
+          <dd>{{ linea.numeroLiquidacion ?? linea.liquidacionId }}</dd>
+          <dt>Valor a pagar</dt>
+          <dd class="importe">{{ linea.valorEsperado | importe }}</dd>
+        </dl>
+        <p>
+          Marque el crédito que es el pago de esta liquidación. Si el liquidador partió el pago en varios depósitos,
+          márquelos todos: la fecha de pago será la del último.
+        </p>
+        <fieldset class="creditos" [attr.aria-describedby]="sinEleccion() ? 'sin-eleccion' : null">
+          <legend>Créditos posibles</legend>
+          @for (credito of linea.creditos?.movimientos ?? []; track credito.partidaId) {
+            <mat-checkbox [formControl]="marcas[credito.partidaId]">
+              {{ credito.fecha | fecha }} · {{ credito.documento ?? 'sin documento' }} ·
+              <span class="importe">{{ credito.monto | importe }}</span>
+              @if (credito.concepto) {
+                <span class="concepto">{{ credito.concepto }}</span>
+              }
+            </mat-checkbox>
+          }
+        </fieldset>
+        @if (sinEleccion()) {
+          <p id="sin-eleccion" class="error" role="alert">Elija al menos un crédito.</p>
+        }
+        <mat-form-field appearance="outline" class="campo">
+          <mat-label>Justificación (si lo elegido no suma el valor a pagar)</mat-label>
+          <textarea matInput formControlName="justificacion" rows="3" maxlength="500"></textarea>
+          <mat-hint>Tolerancia cero: una diferencia, aunque sea de un centavo, se acepta con su justificación.</mat-hint>
+        </mat-form-field>
+      </mat-dialog-content>
+      <mat-dialog-actions align="end">
+        <button mat-button type="button" mat-dialog-close>Cancelar</button>
+        <button mat-flat-button type="submit">Elegir como pago</button>
+      </mat-dialog-actions>
+    </form>
+  `,
+  styles: `
+    .creditos {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      border: none;
+      padding: 0;
+      margin: 0 0 1rem;
+    }
+    .concepto {
+      display: block;
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .error {
+      color: var(--mat-sys-error);
+    }
+  `,
+})
+export class ElegirElPago {
+  private readonly dialogo = inject<MatDialogRef<ElegirElPago, PagoElegido>>(MatDialogRef);
+  protected readonly linea = inject<LiquidacionContraEstadoDeCuenta>(MAT_DIALOG_DATA);
+
+  /** Una marca por cada crédito posible, por su id. */
+  protected readonly marcas: Record<number, FormControl<boolean>> = Object.fromEntries(
+    (this.linea.creditos?.movimientos ?? []).map((credito) => [
+      credito.partidaId,
+      new FormControl(false, { nonNullable: true }),
+    ]),
+  );
+  protected readonly justificacion = new FormControl('', { nonNullable: true, validators: [Validators.maxLength(500)] });
+  /** Con su grupo: un formulario sin [formGroup] se enviaría de forma nativa y recargaría la página. */
+  protected readonly formulario = new FormGroup({
+    justificacion: this.justificacion,
+    creditos: new FormGroup(this.marcas),
+  });
+  protected readonly sinEleccion = signal(false);
+
+  protected elegir(): void {
+    const partidas = Object.entries(this.marcas)
+      .filter(([, marca]) => marca.value)
+      .map(([partida]) => Number(partida));
+    this.sinEleccion.set(partidas.length === 0);
+    if (this.sinEleccion() || this.justificacion.invalid) {
+      return;
+    }
+    const texto = this.justificacion.value.trim();
+    this.dialogo.close(texto === '' ? { partidas } : { partidas, justificacion: texto });
+  }
+}

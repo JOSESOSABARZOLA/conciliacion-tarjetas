@@ -26,7 +26,7 @@ const CORTE: CorteDetalle = {
     transitoriaCero: null,
     valesEsperandoBanco: 0,
   },
-  etapas: { preparada: true, bancoListo: true, liquidacionesPorDecidir: 0, conciliada: true, valesEsperandoBanco: 0 },
+  etapas: { preparada: true, bancoListo: true, liquidacionesPorDecidir: 0, liquidacionesPorRevisar: 0, conciliada: true, valesEsperandoBanco: 0 },
   corridas: [
     {
       id: 12,
@@ -247,10 +247,31 @@ describe('Corte', () => {
     http.expectOne('/api/v1/cortes/7').flush(CORTE);
   });
 
+  it('CP-019-01-13 con el banco listo, la etapa 2 dice cuántas liquidaciones tienen varias acreditaciones por revisar y que sus vales esperan (AP-296)', async () => {
+    const porRevisar: CorteDetalle = {
+      ...CORTE,
+      etapas: {
+        preparada: true,
+        bancoListo: true,
+        liquidacionesPorDecidir: 0,
+        liquidacionesPorRevisar: 1,
+        conciliada: false,
+        valesEsperandoBanco: 4,
+      },
+    };
+    const { elemento } = await abrir(porRevisar);
+
+    const etapas = Array.from(elemento.querySelectorAll('[aria-labelledby="titulo-etapas"] .pasos li'));
+    expect(etapas[1].querySelector('.detalle')?.textContent?.trim()).toBe('Lista · 1 por revisar');
+    const notas = Array.from(elemento.querySelectorAll('.etapas [role="note"]')).map((nota) => nota.textContent);
+    expect(notas[0]).toContain('1 liquidación tiene varias acreditaciones posibles: no frenan la conciliación');
+    expect(notas[1]).toContain('4 vales esperan al banco');
+  });
+
   it('CP-019-01-10 sin preparar, se prepara el corte y conciliar con las cuentas por cobrar dice por qué todavía no', async () => {
     const sinPreparar: CorteDetalle = {
       ...CORTE,
-      etapas: { preparada: false, bancoListo: false, liquidacionesPorDecidir: 0, conciliada: false, valesEsperandoBanco: 0 },
+      etapas: { preparada: false, bancoListo: false, liquidacionesPorDecidir: 0, liquidacionesPorRevisar: 0, conciliada: false, valesEsperandoBanco: 0 },
       corridas: [],
     };
     const { fixture, http, elemento } = await abrir(sinPreparar);
@@ -281,7 +302,7 @@ describe('Corte', () => {
     const preparado: CorteDetalle = {
       ...CORTE,
       checklistCierre: { ...CORTE.checklistCierre, valesEsperandoBanco: 18 },
-      etapas: { preparada: true, bancoListo: false, liquidacionesPorDecidir: 3, conciliada: false, valesEsperandoBanco: 18 },
+      etapas: { preparada: true, bancoListo: false, liquidacionesPorDecidir: 3, liquidacionesPorRevisar: 0, conciliada: false, valesEsperandoBanco: 18 },
       corridas: [{ ...CORTE.corridas[0], tipo: 'PREPARACION', pctCruce: null }],
     };
     const { elemento } = await abrir(preparado);

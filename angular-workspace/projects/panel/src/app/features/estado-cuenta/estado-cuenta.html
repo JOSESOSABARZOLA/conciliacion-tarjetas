@@ -50,10 +50,69 @@
             datos.resumen.colisiones === 1
               ? '1 liquidación tiene varias acreditaciones posibles'
               : datos.resumen.colisiones + ' liquidaciones tienen varias acreditaciones posibles'
-          }}: no frenan la etapa, pero sus vales esperan al banco hasta que se decida cuál es el pago (AP-295).
+          }}: no frenan la etapa, pero sus vales esperan al banco hasta que una persona decida cuál es el pago. Revíselas
+          en «Varias acreditaciones por revisar».
         </p>
       }
     </section>
+
+    @if (porRevisar().length > 0) {
+      <section class="revisar" aria-labelledby="titulo-revisar">
+        <h2 id="titulo-revisar">Varias acreditaciones por revisar</h2>
+        <p>
+          El estado de cuenta trae más de un crédito con los 5 dígitos de estas liquidaciones. Elija cuál es el pago, uno o
+          varios si el liquidador lo partió en varios depósitos, o diga que ninguno lo es.
+        </p>
+        @for (linea of porRevisar(); track linea.liquidacionId) {
+          @if (linea.creditos; as creditos) {
+            <table class="tabla">
+              <caption>
+                Liquidación {{ linea.numeroLiquidacion ?? linea.liquidacionId }} · valor a pagar
+                <span class="importe">{{ linea.valorEsperado | importe }}</span>
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Fecha</th>
+                  <th scope="col">Concepto</th>
+                  <th scope="col">Documento</th>
+                  <th scope="col" class="numero">Monto</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (credito of creditos.movimientos; track credito.partidaId) {
+                  <tr>
+                    <td>{{ credito.fecha | fecha }}</td>
+                    <td>{{ credito.concepto ?? '—' }}</td>
+                    <td>{{ credito.documento ?? '—' }}</td>
+                    <td class="numero importe">{{ credito.monto | importe }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row" colspan="3">Suma de los créditos posibles</th>
+                  <td class="numero importe">{{ creditos.suma | importe }}</td>
+                </tr>
+                <tr>
+                  <th scope="row" colspan="3">Diferencia con el valor a pagar (suma − valor a pagar)</th>
+                  <td class="numero importe">{{ creditos.diferencia | importe }}</td>
+                </tr>
+              </tfoot>
+            </table>
+            @if (puedeOperar()) {
+              <div class="acciones" role="group" [attr.aria-label]="'Decidir el pago de la liquidación ' + (linea.numeroLiquidacion ?? linea.liquidacionId)">
+                <button mat-flat-button type="button" [disabled]="trabajando()" (click)="elegirElPago(linea)">
+                  Elegir el pago
+                </button>
+                <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="ningunoEsElPago(linea)">
+                  Ninguno es el pago
+                </button>
+              </div>
+            }
+          }
+        }
+      </section>
+    }
 
     <section class="control" aria-labelledby="titulo-control">
       <h2 id="titulo-control">Control del corte</h2>
@@ -207,11 +266,22 @@
               <td>
                 @if (linea.acreditacion; as acreditacion) {
                   {{ acreditacion.fecha | fecha }} · {{ acreditacion.documento ?? 'sin documento' }}
+                } @else if (linea.creditos; as creditos) {
+                  @if (linea.resultado === 'COLISION') {
+                    {{ creditos.movimientos.length }} créditos posibles: por revisar
+                  } @else if (descartados(linea)) {
+                    — ({{ creditos.movimientos.length }} descartados)
+                  } @else {
+                    Pago en {{ creditos.movimientos.length }} créditos:
+                    @for (credito of creditos.movimientos; track credito.partidaId; let ultimo = $last) {
+                      {{ credito.fecha | fecha }} · {{ credito.documento ?? 'sin documento' }}{{ ultimo ? '' : ';' }}
+                    }
+                  }
                 } @else {
                   —
                 }
               </td>
-              <td class="numero importe">{{ linea.acreditacion?.monto | importe }}</td>
+              <td class="numero importe">{{ montoAcreditado(linea) | importe }}</td>
               <td class="numero importe">{{ linea.diferencia | importe }}</td>
               <td><conc-estado dominio="estado-cuenta" [codigo]="linea.resultado" /></td>
               <td>
@@ -233,6 +303,13 @@
                   } @else if (linea.resultado === 'PROPUESTA') {
                     <button mat-button type="button" [disabled]="trabajando()" (click)="confirmar(linea)">Confirmar</button>
                     <button mat-button type="button" [disabled]="trabajando()" (click)="rechazar(linea)">Rechazar</button>
+                  } @else if (linea.resultado === 'COLISION' && linea.creditos) {
+                    <button mat-button type="button" [disabled]="trabajando()" (click)="elegirElPago(linea)">
+                      Elegir el pago
+                    </button>
+                    <button mat-button type="button" [disabled]="trabajando()" (click)="ningunoEsElPago(linea)">
+                      Ninguno es el pago
+                    </button>
                   }
                 </td>
               }
@@ -257,7 +334,7 @@
             }
             <td class="numero importe">{{ datos.resumen.totales.valorEsperado | importe }}</td>
             <td></td>
-            <td class="numero importe" title="Sin el crédito que una persona rechazó">
+            <td class="numero importe" title="Sin los créditos que una persona rechazó o descartó, ni los solo posibles">
               {{ datos.resumen.totales.acreditado | importe }}
             </td>
             <td class="numero importe">{{ datos.resumen.totales.diferencia | importe }}</td>

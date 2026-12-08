@@ -200,14 +200,19 @@ export class Corte implements OnInit {
 
   /** Qué dice la etapa 2 del corte. */
   protected estadoDelBanco(corte: CorteDetalle): string {
-    const { preparada, bancoListo, liquidacionesPorDecidir } = corte.etapas;
+    const { preparada, bancoListo, liquidacionesPorDecidir, liquidacionesPorRevisar } = corte.etapas;
     if (!preparada) {
       return 'Espera la preparación';
     }
+    // Las de varias acreditaciones no frenan la etapa, pero se ven (AP-296)
+    const porRevisar = liquidacionesPorRevisar === 0 ? '' : ` · ${liquidacionesPorRevisar} por revisar`;
     if (bancoListo) {
-      return 'Lista';
+      return `Lista${porRevisar}`;
     }
-    return liquidacionesPorDecidir === 1 ? '1 liquidación por decidir' : `${liquidacionesPorDecidir} por decidir`;
+    return (
+      (liquidacionesPorDecidir === 1 ? '1 liquidación por decidir' : `${liquidacionesPorDecidir} por decidir`) +
+      porRevisar
+    );
   }
 
   protected resultado(corrida: CorridaResumen): string {

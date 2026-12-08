@@ -1,10 +1,18 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { EstadoDeCuenta, LiquidacionContraEstadoDeCuenta, ResumenEstadoDeCuenta } from './contrato';
+import {
+  DecisionDeAcreditacion,
+  EstadoDeCuenta,
+  LiquidacionContraEstadoDeCuenta,
+  ResumenEstadoDeCuenta,
+} from './contrato';
 import { API } from './ruta';
 
-/** La conciliación de un corte contra el estado de cuenta (OPA-075 a OPA-078 y OPA-084; AP-226, AP-277, AP-286). */
+/**
+ * La conciliación de un corte contra el estado de cuenta (OPA-075 a OPA-078, OPA-084 y OPA-085; AP-226, AP-277, AP-286,
+ * AP-296).
+ */
 @Injectable({ providedIn: 'root' })
 export class EstadoDeCuentaApi {
   private readonly http = inject(HttpClient);
@@ -33,5 +41,16 @@ export class EstadoDeCuentaApi {
 
   rechazar(cruceId: number, motivo: string): Observable<LiquidacionContraEstadoDeCuenta> {
     return this.http.post<LiquidacionContraEstadoDeCuenta>(`${API}/cruces-bancarios/${cruceId}/rechazar`, { motivo });
+  }
+
+  /** OPA-085 (AP-296): cuál de sus créditos posibles es el pago de la liquidación, uno o varios, o ninguno. */
+  decidirAcreditacion(
+    liquidacionId: number,
+    decision: DecisionDeAcreditacion,
+  ): Observable<LiquidacionContraEstadoDeCuenta> {
+    return this.http.post<LiquidacionContraEstadoDeCuenta>(
+      `${API}/liquidaciones/${liquidacionId}/decidir-acreditacion`,
+      decision,
+    );
   }
 }

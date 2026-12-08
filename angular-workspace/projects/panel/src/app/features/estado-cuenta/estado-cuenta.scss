@@ -4,7 +4,8 @@
 }
 
 .control h2,
-.etapa h2 {
+.etapa h2,
+.revisar h2 {
   margin-bottom: 0.25rem;
 }
 
@@ -17,4 +18,9 @@ tfoot td {
 .nota {
   font-weight: normal;
   color: var(--mat-sys-on-surface-variant);
+}
+
+// Cada liquidación por revisar, con sus créditos y sus acciones debajo (AP-296).
+.revisar .tabla {
+  margin-top: 1rem;
 }

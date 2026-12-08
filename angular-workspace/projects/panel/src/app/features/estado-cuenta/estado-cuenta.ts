@@ -11,6 +11,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
+  Dinero,
   EstadoDeCuenta as EstadoDeCuentaDeLaApi,
   LiquidacionContraEstadoDeCuenta,
   OrigenFechaPago,
@@ -22,6 +23,8 @@ import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diag
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { AceptarConDiferencia } from './aceptar-con-diferencia';
+import { ElegirElPago, PagoElegido } from './elegir-el-pago';
+import { NingunoEsElPago } from './ninguno-es-el-pago';
 import { RechazarCruce } from './rechazar-cruce';
 
 /** Un color del semáforo, con lo que se ve en el filtro y cuántas liquidaciones tiene en el resumen. */
@@ -36,7 +39,8 @@ interface ColorDelSemaforo {
  * qué necesita cada liquidación, y una diferencia, aunque sea de un centavo, solo se acepta con su justificación.
  * Regla provisional hasta Q-113. Arriba, el control del corte que hace la analista: lo acreditado contra el valor a pagar de
  * las liquidaciones, con «cuadra / no cuadra»; la tabla completa suma lo de su tabla dinámica, y el libro de cuadre lo
- * lleva a Excel (AP-286). Todas las cifras son del backend: la pantalla no suma nada.
+ * lleva a Excel (AP-286). La liquidación con varias acreditaciones posibles muestra sus créditos, y una persona elige
+ * cuál es el pago, uno o varios, o dice que ninguno (AP-296). Todas las cifras son del backend: la pantalla no suma nada.
  */
 @Component({
   selector: 'conc-estado-cuenta',
@@ -91,6 +95,10 @@ export class EstadoCuenta implements OnInit {
     const liquidaciones = this.vista()?.liquidaciones ?? [];
     return filtro === null ? liquidaciones : liquidaciones.filter((linea) => linea.semaforo === filtro);
   });
+  /** Las que tienen varias acreditaciones posibles, con sus créditos, para que una persona decida (AP-296). */
+  protected readonly porRevisar = computed(() =>
+    (this.vista()?.liquidaciones ?? []).filter((linea) => linea.resultado === 'COLISION' && linea.creditos !== null),
+  );
 
   async ngOnInit(): Promise<void> {
     this.puedeOperar.set(this.sesion.tieneRol(OPERAN));
@@ -147,6 +155,58 @@ export class EstadoCuenta implements OnInit {
     await this.hacer(async () => {
       await firstValueFrom(this.api.rechazar(linea.cruceBancarioId as number, motivo));
       this.avisos.exito(`Cruce de la liquidación ${linea.numeroLiquidacion ?? linea.liquidacionId} rechazado.`);
+    });
+  }
+
+  /** El pago llegó en varios créditos, propuestos o confirmados (AP-296). */
+  protected pagoEnVarios(linea: LiquidacionContraEstadoDeCuenta): boolean {
+    return linea.creditos !== null && linea.resultado !== 'COLISION' && !this.descartados(linea);
+  }
+
+  /** Una persona dijo que ninguno de sus créditos posibles es el pago (AP-296). */
+  protected descartados(linea: LiquidacionContraEstadoDeCuenta): boolean {
+    return linea.creditos !== null && (linea.resultado === 'SIN_ACREDITACION' || linea.resultado === 'PENDIENTE_LEGITIMO');
+  }
+
+  /** Lo acreditado que se muestra: el único crédito o la suma del pago en varios, ambos del backend. */
+  protected montoAcreditado(linea: LiquidacionContraEstadoDeCuenta): Dinero | null {
+    if (linea.acreditacion) {
+      return linea.acreditacion.monto;
+    }
+    return this.pagoEnVarios(linea) ? (linea.creditos?.suma ?? null) : null;
+  }
+
+  protected async elegirElPago(linea: LiquidacionContraEstadoDeCuenta): Promise<void> {
+    const elegido = await firstValueFrom(
+      this.dialogo
+        .open<ElegirElPago, LiquidacionContraEstadoDeCuenta, PagoElegido>(ElegirElPago, { width: '40rem', data: linea })
+        .afterClosed(),
+    );
+    if (!elegido) {
+      return;
+    }
+    await this.hacer(async () => {
+      const tratada = await firstValueFrom(
+        this.api.decidirAcreditacion(linea.liquidacionId, { decision: 'ELEGIR', ...elegido }),
+      );
+      this.avisos.exito(`Liquidación ${tratada.numeroLiquidacion ?? tratada.liquidacionId} conciliada con el banco.`);
+    });
+  }
+
+  protected async ningunoEsElPago(linea: LiquidacionContraEstadoDeCuenta): Promise<void> {
+    const motivo = await firstValueFrom(
+      this.dialogo
+        .open<NingunoEsElPago, LiquidacionContraEstadoDeCuenta, string>(NingunoEsElPago, { width: '36rem', data: linea })
+        .afterClosed(),
+    );
+    if (!motivo) {
+      return;
+    }
+    await this.hacer(async () => {
+      await firstValueFrom(this.api.decidirAcreditacion(linea.liquidacionId, { decision: 'NINGUNA', motivo }));
+      this.avisos.exito(
+        `Créditos descartados para la liquidación ${linea.numeroLiquidacion ?? linea.liquidacionId}: sus vales esperan al banco.`,
+      );
     });
   }
 

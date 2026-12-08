@@ -21,6 +21,7 @@ const PROPUESTA: LiquidacionContraEstadoDeCuenta = {
     documento: 'DOC-SINT-0',
     liquidacion5d: '87170',
   },
+  creditos: null,
   diferencia: '0.00',
   resultado: 'PROPUESTA',
   semaforo: 'VERDE',
@@ -111,6 +112,45 @@ const VISTA: EstadoDeCuenta = {
     },
   ],
 };
+
+/** Dos créditos posibles con los 5 dígitos de la liquidación: la suma y la diferencia son del backend (AP-296). */
+const DOS_CREDITOS = {
+  movimientos: [
+    {
+      partidaId: 601,
+      fecha: '2026-11-26',
+      monto: '1000.00',
+      concepto: '00000002-DINERS SINTETICO-N2-55512345',
+      documento: 'DOC-SINT-202',
+      liquidacion5d: '12345',
+    },
+    {
+      partidaId: 602,
+      fecha: '2026-11-27',
+      monto: '1065.12',
+      concepto: '00000002-DINERS SINTETICO-N2-55512345',
+      documento: 'DOC-SINT-302',
+      liquidacion5d: '12345',
+    },
+  ],
+  suma: '2065.12',
+  diferencia: '0.00',
+};
+
+const CON_VARIAS: LiquidacionContraEstadoDeCuenta = {
+  ...PROPUESTA,
+  liquidacionId: 32,
+  numeroLiquidacion: '55512345',
+  acreditacion: null,
+  creditos: DOS_CREDITOS,
+  diferencia: null,
+  resultado: 'COLISION',
+  semaforo: 'AMARILLO',
+  cruceBancarioId: null,
+};
+
+/** La vista con la liquidación de varias acreditaciones y sus créditos posibles (AP-296). */
+const POR_REVISAR: EstadoDeCuenta = { ...VISTA, liquidaciones: [PROPUESTA, CON_VARIAS, CON_OTRO_MONTO] };
 
 async function abrir(opera: boolean, vista: EstadoDeCuenta = VISTA) {
   await TestBed.configureTestingModule({
@@ -421,11 +461,127 @@ describe('EstadoCuenta', () => {
     expect(enlace.hasAttribute('download')).toBe(true);
   });
 
+  it('CP-041-01-29 una liquidación con varias acreditaciones posibles muestra sus créditos, su suma y su diferencia del backend, con las acciones para decidir (AP-296)', async () => {
+    const { elemento } = await abrir(true, POR_REVISAR);
+
+    const revisar = elemento.querySelector('.revisar') as HTMLElement;
+    expect(revisar.querySelector('h2')?.textContent).toContain('Varias acreditaciones por revisar');
+    const tabla = revisar.querySelector('table') as HTMLTableElement;
+    expect(tabla.querySelector('caption')?.textContent).toContain('Liquidación 55512345');
+    expect(tabla.querySelectorAll('tbody tr').length).toBe(2);
+    expect(tabla.querySelector('tbody')?.textContent).toContain('DOC-SINT-202');
+    expect(tabla.querySelector('tbody')?.textContent).toContain('DOC-SINT-302');
+    expect(tabla.querySelector('tfoot')?.textContent).toContain('USD 2.065,12');
+    expect(tabla.querySelector('tfoot')?.textContent).toContain('USD 0,00');
+    expect(boton(revisar, 'Elegir el pago')).toBeDefined();
+    expect(boton(revisar, 'Ninguno es el pago')).toBeDefined();
+
+    const principal = elemento.querySelectorAll('table')[1];
+    expect(principal.querySelectorAll('tbody tr')[1].textContent).toContain('2 créditos posibles: por revisar');
+  });
+
+  it('CP-041-01-30 elegir el pago pide al menos un crédito y envía los elegidos con la justificación', async () => {
+    const { http, estable, elemento } = await abrir(true, POR_REVISAR);
+
+    boton(elemento.querySelector('.revisar') as HTMLElement, 'Elegir el pago').click();
+    await estable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.textContent).toContain('la fecha de pago será la del último');
+    boton(dialogo, 'Elegir como pago').click();
+    await estable();
+    expect(dialogo.textContent).toContain('Elija al menos un crédito.');
+    http.expectNone('/api/v1/liquidaciones/32/decidir-acreditacion');
+
+    dialogo.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((marca) => marca.click());
+    const justificacion = dialogo.querySelector('textarea') as HTMLTextAreaElement;
+    justificacion.value = 'El liquidador partió el pago';
+    justificacion.dispatchEvent(new Event('input'));
+    boton(dialogo, 'Elegir como pago').click();
+    await estable();
+
+    const peticion = http.expectOne('/api/v1/liquidaciones/32/decidir-acreditacion');
+    expect(peticion.request.body).toEqual({
+      decision: 'ELEGIR',
+      partidas: [601, 602],
+      justificacion: 'El liquidador partió el pago',
+    });
+    peticion.flush({ ...CON_VARIAS, resultado: 'CONFIRMADA', semaforo: 'VERDE' });
+    await estable();
+    http.expectOne('/api/v1/cortes/7/estado-cuenta').flush(VISTA);
+    await estable();
+    expect(document.body.textContent).toContain('Liquidación 55512345 conciliada con el banco.');
+  });
+
+  it('CP-041-01-31 ninguno es el pago pide el motivo y lo envía', async () => {
+    const { http, estable, elemento } = await abrir(true, POR_REVISAR);
+
+    boton(elemento.querySelector('.revisar') as HTMLElement, 'Ninguno es el pago').click();
+    await estable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.textContent).toContain('Los 2 créditos posibles quedan descartados');
+    boton(dialogo, 'Ninguno es el pago').click();
+    await estable();
+    expect(dialogo.textContent).toContain('Escriba por qué ninguno es el pago.');
+    http.expectNone('/api/v1/liquidaciones/32/decidir-acreditacion');
+
+    const motivo = dialogo.querySelector('textarea') as HTMLTextAreaElement;
+    motivo.value = 'Son de otra liquidación';
+    motivo.dispatchEvent(new Event('input'));
+    boton(dialogo, 'Ninguno es el pago').click();
+    await estable();
+
+    const peticion = http.expectOne('/api/v1/liquidaciones/32/decidir-acreditacion');
+    expect(peticion.request.body).toEqual({ decision: 'NINGUNA', motivo: 'Son de otra liquidación' });
+    peticion.flush({ ...CON_VARIAS, resultado: 'SIN_ACREDITACION', semaforo: 'ROJO' });
+    await estable();
+    http.expectOne('/api/v1/cortes/7/estado-cuenta').flush(VISTA);
+    await estable();
+    expect(document.body.textContent).toContain('Créditos descartados para la liquidación 55512345');
+  });
+
+  it('CP-041-01-32 el pago en varios créditos muestra sus créditos y la suma del backend; los descartados, sin monto (AP-296)', async () => {
+    const pagada: LiquidacionContraEstadoDeCuenta = {
+      ...CON_VARIAS,
+      resultado: 'CONFIRMADA',
+      semaforo: 'VERDE',
+      diferencia: '0.00',
+      cruceBancarioId: 90,
+    };
+    const descartada: LiquidacionContraEstadoDeCuenta = {
+      ...CON_VARIAS,
+      liquidacionId: 36,
+      resultado: 'SIN_ACREDITACION',
+      semaforo: 'ROJO',
+      cruceBancarioId: 91,
+    };
+    const { elemento } = await abrir(true, { ...VISTA, liquidaciones: [pagada, descartada] });
+
+    expect(elemento.querySelector('.revisar')).toBeNull();
+    const filas = elemento.querySelectorAll('table')[0].querySelectorAll('tbody tr');
+    const celdas = (fila: Element) => Array.from(fila.querySelectorAll('td')).map((celda) => celda.textContent?.trim());
+    expect(celdas(filas[0])[4]).toContain('Pago en 2 créditos');
+    expect(celdas(filas[0])[4]).toContain('DOC-SINT-202');
+    expect(celdas(filas[0])[4]).toContain('DOC-SINT-302');
+    expect(celdas(filas[0])[5]).toContain('USD 2.065,12');
+    expect(celdas(filas[1])[4]).toContain('2 descartados');
+    expect(celdas(filas[1])[5]).not.toContain('USD');
+    expect(boton(filas[0], 'Elegir el pago')).toBeUndefined();
+    expect(boton(filas[1], 'Elegir el pago')).toBeUndefined();
+  });
+
   it('CP-058-01-6 un rol que solo consulta no ve cruzar ni confirmar', async () => {
     const { elemento } = await abrir(false);
 
     expect(boton(elemento, 'Cruzar con el estado de cuenta')).toBeUndefined();
     expect(boton(elemento, 'Confirmar')).toBeUndefined();
     expect(boton(elemento, 'Aceptar con diferencia')).toBeUndefined();
+  });
+
+  it('CP-058-01-6 un rol que solo consulta ve los créditos posibles pero no decide el pago (AP-296)', async () => {
+    const { elemento } = await abrir(false, POR_REVISAR);
+
+    expect(elemento.querySelector('.revisar table')).not.toBeNull();
+    expect(boton(elemento, 'Elegir el pago')).toBeUndefined();
+    expect(boton(elemento, 'Ninguno es el pago')).toBeUndefined();
   });
 });
