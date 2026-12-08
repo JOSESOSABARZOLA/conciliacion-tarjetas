@@ -151,6 +151,17 @@ El modelo de lectura es `RastroDeErrorRepository`, en el área de errores, que l
 
 El **Excel de errores** del corte (`/cortes/{id}/exportables/errores.xlsx`) añade fecha del vale, liquidación, archivo, fila, candidatas (asiento e importe), corrida, abierto el, reprocesos y última acción.
 
+### Detalle de un voucher (HU-051; AP-302)
+
+SCR-007 es una página, `/cortes/{corteId}/vouchers/{transaccionId}`, que se abre con **Ver detalle** desde el corte y con **Ver voucher** desde la bandeja. Lee `GET /api/v1/transacciones/{id}` (OPA-086), que ven los cuatro roles; OPA-022 da el `transaccionId` de cada vale.
+
+- **Datos:** cada campo que una transformación del pack cambió, con su valor original (`transacciones_canonicas.valores_originales`) y el que quedó en la columna del vale; la reclasificación de la marca o del liquidador; y el registro tal como llegó, con el mismo método que el rastro (`RastroDeErrorQueryService.comoLlego`).
+- **Cruce:** el cruce vivo (propuesto o confirmado), con su cuenta por cobrar como está en el ERP, la regla, la corrida, la diferencia de valor y quién lo confirmó y cuándo.
+- **Cálculos:** los vigentes del vale, con la versión del pack de la corrida que los hizo.
+- **Historia:** el error abierto o el último (con **Ir al error**, que abre la bandeja con `?rastro={errorId}`), el sobrante, el documento del ERP y los hechos en orden: la recepción, los errores con su auditoría, los cruces (propuestos, confirmados, rechazados o deshechos) y el sobrante con la suya.
+
+El modelo de lectura es `DetalleDeVoucherRepository`, en el área de vouchers. No calcula nada. **Todavía no:** el valor acreditado (POR_CONFIRMAR), «Ver en auditoría» (RIP-06, con SCR-017 en el H4) ni el voucher anterior y el siguiente.
+
 ### Filas observadas y reporte para el liquidador (HU-015, HU-052; AP-276)
 
 - **Filas observadas de un archivo** (`GET /api/v1/archivos/{id}/filas-observadas`, OPA-082), en el detalle de cada archivo recibido: la línea y el motivo vienen de los metadatos; el contenido se lee del archivo original guardado (`LecturaDeExcel.filas`), sin las columnas que el layout marca con `dato_personal` (PM-08). Hasta 500 filas, con el total.
