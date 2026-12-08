@@ -55,11 +55,26 @@ public final class EscenarioDeConciliacion {
     public record Escenario(long zip, long reporte, long corteId, LocalDate fechaCorte, long semilla) {}
 
     public Escenario preparar(Path salida) throws IOException {
+        return preparar(salida, false);
+    }
+
+    /**
+     * Lo mismo, con una entrega en la que un vale exacto no cumple DIN-14 (AP-293, D-P2 a): su voucher lo da
+     * {@link GeneradorDeSinteticos#voucherQueNoCumpleLasFormulas}.
+     */
+    public Escenario prepararConUnValeQueNoCumpleLasFormulas(Path salida) throws IOException {
+        return preparar(salida, true);
+    }
+
+    private Escenario preparar(Path salida, boolean conUnValeQueNoCumpleLasFormulas) throws IOException {
         LocalDate fechaCorte = ArchivosSinteticos.nuevoCorte();
         long semilla = ArchivosSinteticos.nuevaSemilla();
-        GeneradorDeSinteticos.Resultado sinteticos =
-                GeneradorDeSinteticos.generar(Path.of(ConfiguracionDePrueba.RUTA_PACKS), salida, fechaCorte, semilla);
-        long zip = recibirEntrega(Files.readAllBytes(sinteticos.entrega()));
+        Path packs = Path.of(ConfiguracionDePrueba.RUTA_PACKS);
+        GeneradorDeSinteticos.Resultado sinteticos = GeneradorDeSinteticos.generar(packs, salida, fechaCorte, semilla);
+        long zip = recibirEntrega(
+                conUnValeQueNoCumpleLasFormulas
+                        ? GeneradorDeSinteticos.entregaConUnValeQueNoCumpleLasFormulas(packs, fechaCorte, semilla)
+                        : Files.readAllBytes(sinteticos.entrega()));
         long reporte = cargarReporte("reporte-bc.xlsx", Files.readAllBytes(sinteticos.reporteBc()));
         return new Escenario(zip, reporte, corteDe(zip), fechaCorte, semilla);
     }

@@ -44,6 +44,26 @@ public record ErrorDelVoucher(long voucherId, MotivoDeError motivo, String detal
         candidatos = List.copyOf(candidatos);
     }
 
+    /**
+     * El vale cuyas cifras no cumplen las fórmulas de su pack (DIN-14; AP-293, D-P2 a). El detalle nombra las fórmulas,
+     * no las cifras.
+     *
+     * @param formulas los identificadores de las fórmulas del pack que no cumple, al menos una
+     */
+    public static ErrorDelVoucher formulaIncumplida(long voucherId, List<String> formulas) {
+        if (formulas.isEmpty()) {
+            throw new IllegalArgumentException("Un vale que no cumple las fórmulas incumple al menos una");
+        }
+        String cuales = formulas.stream().map(formula -> "«" + formula + "»").collect(Collectors.joining(", "));
+        return new ErrorDelVoucher(
+                voucherId,
+                MotivoDeError.FORMULA_INCUMPLIDA,
+                "Las cifras de este vale en el archivo del liquidador no cumplen "
+                        + (formulas.size() == 1 ? "la fórmula " : "las fórmulas ") + cuales
+                        + " del pack: suma en lo que paga el banco, pero no entra en el cruce con AX.",
+                List.of());
+    }
+
     /** El error de un resultado del cruce, sin los niveles: «Sin registro» lo dice con una frase general. */
     public static Optional<ErrorDelVoucher> de(ResultadoDeCruce resultado) {
         return de(resultado, List.of());

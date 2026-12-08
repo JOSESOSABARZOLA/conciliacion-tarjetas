@@ -1,6 +1,7 @@
 package com.veris.conciliacion.core.matching;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.veris.conciliacion.core.calculation.CatalogoDeCausales;
 import com.veris.conciliacion.core.calculation.CausalExplicada;
@@ -103,6 +104,24 @@ class ErrorDelVoucherTest {
                 .as("sin los niveles, una frase general")
                 .isEqualTo(
                         "No hay en el reporte de AX ninguna cuenta por cobrar sin cruzar que coincida con este vale.");
+    }
+
+    @Test
+    @DisplayName("CP-036-01-5 El vale que no cumple las fórmulas del pack queda con su motivo, que nombra las fórmulas"
+            + " y no las cifras, sin candidatos (AP-293, D-P2 a)")
+    void formulaIncumplida() {
+        ErrorDelVoucher una = ErrorDelVoucher.formulaIncumplida(7L, List.of("total-vale"));
+        ErrorDelVoucher dos = ErrorDelVoucher.formulaIncumplida(8L, List.of("total-vale", "otra"));
+
+        assertThat(una.motivo()).isEqualTo(MotivoDeError.FORMULA_INCUMPLIDA);
+        assertThat(una.candidatos()).isEmpty();
+        assertThat(una.detalle())
+                .isEqualTo("Las cifras de este vale en el archivo del liquidador no cumplen la fórmula «total-vale»"
+                        + " del pack: suma en lo que paga el banco, pero no entra en el cruce con AX.")
+                .doesNotContainPattern("[0-9]");
+        assertThat(dos.detalle()).contains("no cumplen las fórmulas «total-vale», «otra» del pack");
+        assertThatThrownBy(() -> ErrorDelVoucher.formulaIncumplida(9L, List.of()))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

@@ -176,12 +176,12 @@ public class ErrorConciliacionRepository {
 
     /**
      * Los errores que puede volver a cruzar un reproceso: los que una persona puede tratar, salvo los rechazos del
-     * liquidador, que nunca cruzan (DEC-008 §2.4).
+     * liquidador (DEC-008 §2.4) y los vales que no cumplen las fórmulas del pack (AP-293, D-P2 a), que nunca cruzan.
      */
     public List<ErrorDeVale> reprocesables(long corteId) {
         return plantilla.query(
                 "SELECT id, transaccion_id FROM errores_conciliacion WHERE corte_id = :corte AND estado IN " + TRATABLES
-                        + " AND motivo <> 'RECHAZO_BANCO' ORDER BY id",
+                        + " AND motivo NOT IN ('RECHAZO_BANCO','FORMULA_INCUMPLIDA') ORDER BY id",
                 new MapSqlParameterSource("corte", corteId),
                 (fila, n) -> new ErrorDeVale(fila.getLong("id"), fila.getLong("transaccion_id")));
     }

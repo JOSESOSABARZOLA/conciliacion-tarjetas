@@ -89,10 +89,10 @@ class MigracionesTest {
     }
 
     @Test
-    @DisplayName("TSK-021 Las semillas (AP-184): 7 marcas, 9 motivos, 8 bancos y el usuario SISTEMA")
+    @DisplayName("TSK-021 Las semillas (AP-184): 7 marcas, 10 motivos, 8 bancos y el usuario SISTEMA")
     void semillas() {
         assertThat(contar("SELECT count(*) FROM marcas")).isEqualTo(7);
-        assertThat(contar("SELECT count(*) FROM motivos_error")).isEqualTo(9);
+        assertThat(contar("SELECT count(*) FROM motivos_error")).isEqualTo(10);
         assertThat(contar("SELECT count(*) FROM bancos")).isEqualTo(8);
         assertThat(contar("SELECT count(*) FROM bancos WHERE codigo = 'diners' AND es_adquirente"))
                 .isEqualTo(1);

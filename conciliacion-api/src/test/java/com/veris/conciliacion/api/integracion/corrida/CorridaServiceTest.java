@@ -13,6 +13,8 @@ import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
 import com.veris.conciliacion.batch.aplicacion.corrida.Etapa;
 import com.veris.conciliacion.batch.aplicacion.corrida.LanzamientoNoValido;
 import com.veris.conciliacion.batch.aplicacion.cruce.CruceQueryService;
+import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionService;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
@@ -99,6 +101,12 @@ class CorridaServiceTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private EstadoDeCuentaQueryService estadoDeCuenta;
+
+    @Autowired
+    private ErrorConciliacionService errores;
 
     @TempDir
     private Path salida;
@@ -905,5 +913,74 @@ class CorridaServiceTest {
         assertThat(estadosDeLosVales(escenario))
                 .as("en dos conciliaciones, lo mismo que en una")
                 .isEqualTo(ESTADOS_ESPERADOS);
+    }
+
+    @Test
+    @DisplayName(
+            "CP-036-01-6 El vale que no cumple DIN-14 va a la bandeja en la preparación con su motivo; sigue sumando"
+                    + " en lo que paga el banco, no cruza con AX y no se reprocesa (AP-293, D-P2 a)")
+    void valeQueNoCumpleLasFormulas() throws IOException {
+        Escenario escenario = escenarios().prepararConUnValeQueNoCumpleLasFormulas(salida);
+        long corteId = escenario.corteId();
+
+        long preparacion = escenarios().prepararElCorte(escenario);
+
+        assertThat(estado(preparacion)).isEqualTo("COMPLETADA");
+        Map<String, Object> error = jdbc.queryForMap(
+                "SELECT e.transaccion_id AS vale, e.corrida_id AS corrida, e.detalle, t.voucher, t.estado,"
+                        + " t.liquidacion_id AS liquidacion FROM errores_conciliacion e"
+                        + " JOIN transacciones_canonicas t ON t.id = e.transaccion_id"
+                        + " WHERE e.corte_id = ? AND e.motivo = 'FORMULA_INCUMPLIDA' AND e.estado = 'ABIERTO'",
+                corteId);
+        long vale = ((Number) error.get("vale")).longValue();
+        assertThat(((Number) error.get("corrida")).longValue()).isEqualTo(preparacion);
+        assertThat(error).containsEntry("estado", "NO_CUADRADA");
+        assertThat(Long.parseLong((String) error.get("voucher")))
+                .isEqualTo(Long.parseLong(GeneradorDeSinteticos.voucherQueNoCumpleLasFormulas(
+                        escenario.fechaCorte(), escenario.semilla())));
+        assertThat((String) error.get("detalle")).contains("«total-vale»");
+        assertThat(jdbc.queryForMap(
+                        "SELECT (resultados->'conteos'->>'esperando_banco')::int AS esperando,"
+                                + " (resultados->'conteos'->>'errores_abiertos')::int AS errores,"
+                                + " (resultados->'conteos'->>'rechazadas')::int AS rechazadas,"
+                                + " (resultados->>'cuadra_conteo')::boolean AND (resultados->>'cuadra_monto')::boolean"
+                                + " AS cuadra, resultados->>'avisos' AS avisos FROM corridas WHERE id = ?",
+                        preparacion))
+                .containsEntry("esperando", VALES - 2)
+                .containsEntry("errores", 1)
+                .containsEntry("rechazadas", 1)
+                .containsEntry("cuadra", true)
+                .hasEntrySatisfying(
+                        "avisos",
+                        avisos -> assertThat((String) avisos)
+                                .contains("1 vales no cumplen las fórmulas del pack (DIN-14)"));
+        long liquidacion = ((Number) error.get("liquidacion")).longValue();
+        String numero = jdbc.queryForObject(
+                "SELECT numero_liquidacion FROM liquidaciones WHERE id = ?", String.class, liquidacion);
+        assertThat(estadoDeCuenta.vista(corteId).orElseThrow().liquidaciones().stream()
+                        .filter(linea -> linea.liquidacionId() == liquidacion)
+                        .findFirst()
+                        .orElseThrow()
+                        .valorEsperado()
+                        .toString())
+                .as("su liquidación espera del banco lo mismo, con ese vale")
+                .isEqualTo(
+                        GeneradorDeSinteticos.valorDepositadoPorLiquidacion(escenario.fechaCorte(), escenario.semilla())
+                                .get(numero)
+                                .toPlainString());
+
+        escenarios().darPorPagadas(corteId);
+        long conciliacion = escenarios().conciliarConLasCuentasPorCobrar(corteId);
+
+        assertThat(estado(conciliacion)).isEqualTo("COMPLETADA");
+        assertThat(contar("SELECT count(*) FROM matches WHERE transaccion_id = ?", vale))
+                .as("no cruza con AX aunque su cuenta por cobrar esté")
+                .isZero();
+        assertThat(estadosDeLosVales(escenario)).isEqualTo(Map.of("CONCILIADA", 13, "NO_CUADRADA", 5, "RECHAZADA", 1));
+        assertThat(motivosAbiertos(conciliacion)).containsEntry("FORMULA_INCUMPLIDA", 1);
+        assertThat(errores.reprocesables(corteId))
+                .extracting(ErrorConciliacionService.ErrorDeReproceso::voucherId)
+                .isNotEmpty()
+                .doesNotContain(vale);
     }
 }

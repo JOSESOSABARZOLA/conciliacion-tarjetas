@@ -58,7 +58,10 @@ public class ErrorConciliacionQueryService {
             "RECHAZO_BANCO",
             "Gestione la recuperación con el liquidador y descarte el error con su justificación",
             "SOBRANTE_CANDIDATO",
-            "Agote la búsqueda y, si no hay cuenta por cobrar en ningún banco, derive a sobrante");
+            "Agote la búsqueda y, si no hay cuenta por cobrar en ningún banco, derive a sobrante",
+            "FORMULA_INCUMPLIDA",
+            "Revise las cifras del vale con el liquidador: el motor no lo cruza con AX ni lo reprocesa. Descarte el"
+                    + " error con su justificación cuando sepa qué pasó");
 
     private final ErrorConciliacionRepository errores;
     private final VoucherQueryService vouchers;

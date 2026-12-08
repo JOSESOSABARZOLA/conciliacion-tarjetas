@@ -16,7 +16,8 @@ INSERT INTO motivos_error (codigo, nombre, grupo_v4) VALUES
   ('PARTIDA_EN_VARIAS_LINEAS','Partida en varias líneas','DIFERENCIA_VALOR'),
   ('RECHAZO_BANCO','Rechazado por el liquidador','RECHAZO'),
   ('SOBRANTE_CANDIDATO','Candidato a sobrante','SOBRANTE'),
-  ('OTRO','Otro','SIN_COINCIDENCIA')
+  ('OTRO','Otro','SIN_COINCIDENCIA'),
+  ('FORMULA_INCUMPLIDA','Cifras del vale que no cumplen sus fórmulas','DIFERENCIA_VALOR')         -- AP-293 (D-P2 a): DIN-14
 ON CONFLICT (codigo) DO UPDATE SET nombre = EXCLUDED.nombre, grupo_v4 = EXCLUDED.grupo_v4;
 
 INSERT INTO acciones_auditoria (codigo, descripcion, evento_minimo) VALUES

@@ -124,6 +124,55 @@ public final class GeneradorDeSinteticos {
                 ExcelDinersSintetico.Variante.NORMAL);
     }
 
+    /**
+     * La entrega de un corte y una semilla con un vale que no cumple DIN-14: el primer vale exacto lleva un centavo más
+     * de comisión, también en el total de su bloque, que así sigue cuadrando (AP-293, D-P2 a). Lo demás, igual.
+     */
+    public static byte[] entregaConUnValeQueNoCumpleLasFormulas(Path config, LocalDate corte, long semilla) {
+        EscenarioDiners escenario = EscenarioDiners.crear(corte, semilla);
+        ValeSintetico objetivo = valeQueNoCumpleLasFormulas(escenario);
+        List<ValeSintetico> vales = escenario.vales().stream()
+                .map(vale -> vale == objetivo ? conUnCentavoMasDeComision(vale) : vale)
+                .toList();
+        return zip(
+                LayoutsDelRepositorio.leer(config),
+                new EscenarioDiners(escenario.corte(), vales, escenario.partidas()),
+                ExcelDinersSintetico.Variante.NORMAL,
+                corte);
+    }
+
+    /** El voucher del vale que no cumple DIN-14 en {@link #entregaConUnValeQueNoCumpleLasFormulas}. */
+    public static String voucherQueNoCumpleLasFormulas(LocalDate corte, long semilla) {
+        return valeQueNoCumpleLasFormulas(EscenarioDiners.crear(corte, semilla)).voucher();
+    }
+
+    private static ValeSintetico valeQueNoCumpleLasFormulas(EscenarioDiners escenario) {
+        return escenario.vales().stream()
+                .filter(vale -> vale.caso() == CasoSintetico.EXACTO && !vale.rechazado())
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static ValeSintetico conUnCentavoMasDeComision(ValeSintetico vale) {
+        return new ValeSintetico(
+                vale.grupo(),
+                vale.marca(),
+                vale.bloque(),
+                vale.liquidacion(),
+                vale.lote(),
+                vale.voucher(),
+                vale.autorizacion(),
+                vale.fechaVale(),
+                vale.total(),
+                vale.comision().add(new BigDecimal("0.01")),
+                vale.valorPago(),
+                vale.retencionIva(),
+                vale.retencionRenta(),
+                vale.cuotas(),
+                vale.rechazado(),
+                vale.caso());
+    }
+
     /** El reporte de BC de la entrega de un corte y una semilla, sin escribir nada en disco: para las pruebas. */
     public static byte[] reporteBcDeLaEntrega(Path config, LocalDate corte, long semilla) {
         return ReporteBcSintetico.escribir(

@@ -231,9 +231,11 @@ public class PasosDeLaCorrida {
 
     /**
      * {@code CALCULAR}: la comisión, el IVA y la renta que trae el archivo, desde el registro original, y las fórmulas
-     * del pack (AP-191, decisión 5).
+     * del pack (AP-191, decisión 5). El vale que no cumple alguna va a la bandeja con el motivo
+     * {@code FORMULA_INCUMPLIDA} y deja de esperar al banco: no cruzará con AX, aunque sus cálculos sí sumen en lo que
+     * paga el banco (AP-293, D-P2 a). Se puede repetir: un vale tiene un solo error abierto.
      *
-     * @return cuántos vales no cumplen alguna fórmula
+     * @return cuántos vales no cumplen alguna fórmula, incluidos los rechazados
      */
     public int calcular(long corridaId) {
         CorridaSellada corrida = consultas.sellada(corridaId);
@@ -245,17 +247,24 @@ public class PasosDeLaCorrida {
                 .forEach((archivo, nombre) ->
                         layouts.put(archivo, LecturaDeExcel.layoutDeLiquidacion(corrida.pack(), nombre)));
         List<CalculosDeUnVoucher> calculos = new ArrayList<>();
+        List<ErrorDelVoucher> errores = new ArrayList<>();
         int incumplidas = 0;
         for (VoucherDeCorrida voucher : vouchers.deLosArchivos(corrida.insumos())) {
             Map<String, Valor> delRegistro = Normalizer.camposDelRegistro(
                     layouts.get(voucher.archivoId()), campos, voucher.raw(), CAMPOS_DEL_CALCULO);
             calculos.add(new CalculosDeUnVoucher(voucher.id(), CalculosDelArchivo.de(delRegistro, voucher.valor())));
-            if (!formulas.incumplidas(delRegistro).isEmpty()) {
+            List<String> deEste = formulas.incumplidas(delRegistro);
+            if (!deEste.isEmpty()) {
                 incumplidas++;
+                // El rechazo del liquidador ya tiene su error; los demás van a la bandeja y no cruzan con AX (D-P2 a)
+                if (!voucher.esRechazo()) {
+                    errores.add(ErrorDelVoucher.formulaIncumplida(voucher.id(), deEste));
+                }
             }
         }
         avance.iniciar(calculos.size());
         enBloques(calculos, bloque -> resultados.registrarCalculos(corridaId, bloque));
+        enBloquesSinAvance(errores, bloque -> resultados.registrarErrores(corridaId, bloque));
         if (incumplidas > 0) {
             LOG.error(
                     "ALERTA: en la corrida {}, {} vales no cumplen las fórmulas del pack (DIN-14)",

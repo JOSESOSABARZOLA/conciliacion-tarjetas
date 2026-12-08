@@ -37,3 +37,6 @@ matching:
     - { id: RECHAZO_BANCO,            descripcion: "Rechazado por el liquidador" }
     - { id: SOBRANTE_CANDIDATO,       descripcion: "Candidato a sobrante" }
     - { id: OTRO,                     descripcion: "Otro" }
+    # AP-293 (D-P2 a): el vale cuyas cifras no cumplen las fórmulas de calculos.yaml (DIN-14). Va a la bandeja, no
+    # cruza con AX ni se reprocesa, y sí suma en lo que paga el banco
+    - { id: FORMULA_INCUMPLIDA,       descripcion: "No cumple las fórmulas del pack (DIN-14)" }
