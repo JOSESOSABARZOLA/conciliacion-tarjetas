@@ -26,7 +26,11 @@ public record CorridaResponse(
         Desglose desglose,
         List<Insumo> insumos) {
 
-    /** Cada término de la ecuación de control en registros, el total declarado y si cuadra. */
+    /**
+     * Cada término de la ecuación de control en registros, el total declarado y si cuadra.
+     *
+     * @param esperandoBanco los vales de liquidaciones que el banco no pagó; cero en las corridas anteriores (AP-293)
+     */
     public record Resultados(
             long conciliadas,
             long pendientesLegitimas,
@@ -35,6 +39,7 @@ public record CorridaResponse(
             long excluidos,
             long rechazadas,
             long propuestasDebiles,
+            long esperandoBanco,
             long totalRegistros,
             String totalMonto,
             Diferencia diferencia,
@@ -49,7 +54,8 @@ public record CorridaResponse(
             String sobrantes,
             String excluidos,
             String rechazadas,
-            String propuestasDebiles) {}
+            String propuestasDebiles,
+            String esperandoBanco) {}
 
     /** Lo declarado menos la suma de los términos: cero si cuadra. */
     public record Diferencia(long conteo, String monto) {}

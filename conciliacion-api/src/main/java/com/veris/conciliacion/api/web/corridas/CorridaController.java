@@ -67,7 +67,8 @@ public class CorridaController {
         String banco = catalogos
                 .codigoDeBanco(cuerpo.bancoId())
                 .orElseThrow(() -> ErrorDeLaApi.campoNoValido("bancoId", "no existe el banco " + cuerpo.bancoId()));
-        long corridaId = corridas.lanzar(banco, cuerpo.corteId(), usuario.id()).corridaId();
+        long corridaId = corridas.lanzar(banco, cuerpo.corteId(), cuerpo.etapaPedida(), usuario.id())
+                .corridaId();
         return new CorridaCrearResponse(corridaId, EN_EJECUCION);
     }
 
@@ -197,6 +198,7 @@ public class CorridaController {
         filas.add(termino(resultados, "Débiles por confirmar", TerminoDeControl.PROPUESTAS_DEBILES.clave()));
         filas.add(termino(resultados, "Sobrantes", TerminoDeControl.SOBRANTES.clave()));
         filas.add(termino(resultados, "Rechazados por el liquidador", TerminoDeControl.RECHAZADAS.clave()));
+        filas.add(termino(resultados, "Esperando al banco", TerminoDeControl.ESPERANDO_BANCO.clave()));
         filas.add(termino(resultados, "Excluidos", "excluidas"));
         filas.add(List.of(
                 "Diferencia",
@@ -291,7 +293,8 @@ public class CorridaController {
                 resultados.monto(TerminoDeControl.SOBRANTES.clave()).toString(),
                 resultados.monto("excluidas").toString(),
                 resultados.monto(TerminoDeControl.RECHAZADAS.clave()).toString(),
-                resultados.monto(TerminoDeControl.PROPUESTAS_DEBILES.clave()).toString());
+                resultados.monto(TerminoDeControl.PROPUESTAS_DEBILES.clave()).toString(),
+                resultados.monto(TerminoDeControl.ESPERANDO_BANCO.clave()).toString());
     }
 
     private static CorridaResponse.Resultados resultados(ResultadosDeCorrida resultados) {
@@ -303,6 +306,7 @@ public class CorridaController {
                 resultados.conteo("excluidas"),
                 resultados.conteo("rechazadas"),
                 resultados.conteo("propuestas_debiles"),
+                resultados.conteo(TerminoDeControl.ESPERANDO_BANCO.clave()),
                 resultados.conteo("total"),
                 resultados.monto("total").toString(),
                 new CorridaResponse.Diferencia(

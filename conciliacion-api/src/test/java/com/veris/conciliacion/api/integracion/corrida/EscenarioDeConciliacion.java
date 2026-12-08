@@ -6,6 +6,7 @@ import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
 import com.veris.conciliacion.api.integracion.ingesta.ArchivosSinteticos;
 import com.veris.conciliacion.api.sinteticos.GeneradorDeSinteticos;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
+import com.veris.conciliacion.batch.aplicacion.corrida.Etapa;
 import com.veris.conciliacion.batch.aplicacion.ingesta.EntradaArchivo;
 import com.veris.conciliacion.batch.aplicacion.ingesta.EstadoArchivo;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
@@ -163,6 +164,14 @@ public final class EscenarioDeConciliacion {
         while (estado(corrida).equals("EN_EJECUCION") && Instant.now().isBefore(limite)) {
             esperarUnPoco();
         }
+    }
+
+    /** Lanza la preparación del corte (etapa 1; AP-293) y espera a que termine. */
+    public long prepararElCorte(Escenario escenario) {
+        long corrida = corridas.lanzar(DINERS, escenario.corteId(), Etapa.PREPARAR, usuarios.idDelSistema())
+                .corridaId();
+        esperar(corrida);
+        return corrida;
     }
 
     /** Lanza la corrida y espera a que su job termine, como el panel mira el avance (HU-026). */

@@ -71,8 +71,12 @@ public class PasosDeLaCorrida {
     private static final Set<String> CAMPOS_DEL_CALCULO =
             Set.of("valor_total", "valor_pago", "comision", "iva", "retencion_renta");
 
-    /** El término de la ecuación de cada estado del vale (EST-02). */
+    /**
+     * El término de la ecuación de cada estado del vale (EST-02). Un vale que sigue normalizado espera al banco: en la
+     * preparación, todos los válidos; en la conciliación, los de liquidaciones que el banco no pagó (AP-293).
+     */
     private static final Map<String, TerminoDeControl> TERMINO_DEL_ESTADO = Map.of(
+            "NORMALIZADA", TerminoDeControl.ESPERANDO_BANCO,
             "CONCILIADA", TerminoDeControl.CONCILIADAS,
             "PENDIENTE_LEGITIMA", TerminoDeControl.PENDIENTES_LEGITIMAS,
             "PROPUESTA_DEBIL", TerminoDeControl.PROPUESTAS_DEBILES,
@@ -161,6 +165,33 @@ public class PasosDeLaCorrida {
             avance.sumar(1);
         }
         return registrados;
+    }
+
+    /**
+     * Separa los rechazos del liquidador al preparar el corte (AP-293): quedan rechazados y en la bandeja con su causal,
+     * como los apartaba la conciliación (DEC-008 §2.4). Va al final de {@code NORMALIZAR}, sin anotar avance: son pocos.
+     * Repetirlo no cambia nada.
+     *
+     * @return cuántos vales rechazó el liquidador
+     */
+    public int separarRechazos(long corridaId) {
+        CorridaSellada corrida = consultas.sellada(corridaId);
+        List<Long> rechazados =
+                vouchers
+                        .aCruzarDeLosArchivos(
+                                corrida.insumos(), corrida.pack().pack().llavesDeCruce())
+                        .stream()
+                        .filter(ValeDelCruce::esRechazo)
+                        .map(ValeDelCruce::id)
+                        .toList();
+        Optional<CatalogoDeCausales> catalogo = corrida.pack().pack().catalogoDeCausales();
+        Map<Long, String> causales = vouchers.causalesDeRechazo(rechazados);
+        List<ErrorDelVoucher> errores = rechazados.stream()
+                .map(vale -> ErrorDelVoucher.rechazo(vale, CausalExplicada.de(causales.get(vale), catalogo)))
+                .toList();
+        enBloquesSinAvance(rechazados, bloque -> resultados.apartarRechazos(corridaId, bloque));
+        enBloquesSinAvance(errores, bloque -> resultados.registrarErrores(corridaId, bloque));
+        return rechazados.size();
     }
 
     /**
@@ -266,7 +297,8 @@ public class PasosDeLaCorrida {
         if (formulasIncumplidas > 0) {
             avisos.add(formulasIncumplidas + " vales no cumplen las fórmulas del pack (DIN-14)");
         }
-        ingesta.cargaDelReporte(corrida.cargaReporteId())
+        Optional.ofNullable(corrida.cargaReporteId())
+                .flatMap(ingesta::cargaDelReporte)
                 .ifPresent(carga -> cortes.porId(corrida.corteId())
                         .ifPresent(corte -> avisos.addAll(CorridaService.avisosDeLaCarga(carga, corte))));
         corridas.completar(
@@ -326,6 +358,14 @@ public class PasosDeLaCorrida {
             List<T> bloque = elementos.subList(desde, Math.min(desde + propiedades.bloque(), elementos.size()));
             transaccion.executeWithoutResult(estado -> accion.accept(bloque));
             avance.sumar(bloque.size());
+        }
+    }
+
+    /** Igual, para lo que se hace dentro de otro paso sin cambiar su avance. */
+    private <T> void enBloquesSinAvance(List<T> elementos, Consumer<List<T>> accion) {
+        for (int desde = 0; desde < elementos.size(); desde += propiedades.bloque()) {
+            List<T> bloque = elementos.subList(desde, Math.min(desde + propiedades.bloque(), elementos.size()));
+            transaccion.executeWithoutResult(estado -> accion.accept(bloque));
         }
     }
 }

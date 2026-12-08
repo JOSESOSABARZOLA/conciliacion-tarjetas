@@ -1,8 +1,10 @@
 package com.veris.conciliacion.api.integracion.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -32,6 +34,7 @@ import org.springframework.batch.infrastructure.item.ExecutionContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -149,6 +152,48 @@ class CorteYCorridasTest {
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(corrida))
                 .andExpect(jsonPath("$.content[0].cuadra").value(true));
+    }
+
+    @Test
+    @DisplayName("CP-019-01-8 OPA-013 con la etapa PREPARAR lanza la preparación, que publica los vales que esperan al"
+            + " banco; una etapa desconocida es una petición inválida (AP-293)")
+    void preparacionPorLaApi() throws Exception {
+        EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
+        Escenario escenario = escenarios.preparar(salida);
+        long diners = jdbc.queryForObject("SELECT id FROM bancos WHERE codigo = 'diners'", Long.class);
+        var analista = UsuariosDePrueba.sesion(usuarios, "ANALISTA");
+
+        mvc.perform(post("/api/v1/corridas")
+                        .with(analista)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bancoId\": " + diners + ", \"corteId\": " + escenario.corteId()
+                                + ", \"etapa\": \"OTRA\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("PETICION_INVALIDA"));
+        String lanzada = mvc.perform(post("/api/v1/corridas")
+                        .with(analista)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bancoId\": " + diners + ", \"corteId\": " + escenario.corteId()
+                                + ", \"etapa\": \"PREPARAR\"}"))
+                .andExpect(status().isAccepted())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        long corrida = ((Number) JsonPath.read(lanzada, "$.corridaId")).longValue();
+        escenarios.esperar(corrida);
+
+        mvc.perform(get("/api/v1/corridas/" + corrida).with(analista))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tipo").value("PREPARACION"))
+                .andExpect(jsonPath("$.estado").value("COMPLETADA"))
+                .andExpect(jsonPath("$.resultados.esperandoBanco").value(18))
+                .andExpect(jsonPath("$.resultados.conciliadas").value(0))
+                .andExpect(jsonPath("$.resultados.rechazadas").value(1))
+                .andExpect(jsonPath("$.resultados.ecuacionOk").value(true))
+                .andExpect(jsonPath("$.montos.esperandoBanco").isString())
+                .andExpect(jsonPath("$.pctCruce").value("0.00"));
     }
 
     @Test

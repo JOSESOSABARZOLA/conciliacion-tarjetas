@@ -25,6 +25,7 @@ public class LanzadorCorrida {
     private static final Logger LOG = LoggerFactory.getLogger(LanzadorCorrida.class);
 
     private final JobOperator operador;
+    private final Job preparacion;
     private final Job conciliacion;
     private final Job reproceso;
     private final CorridaService corridas;
@@ -32,10 +33,12 @@ public class LanzadorCorrida {
 
     public LanzadorCorrida(
             JobOperator operador,
+            @Qualifier(PreparacionJob.NOMBRE) Job preparacion,
             @Qualifier(ConciliacionJob.NOMBRE) Job conciliacion,
             @Qualifier(ReprocesoJob.NOMBRE) Job reproceso,
             CorridaService corridas) {
         this.operador = operador;
+        this.preparacion = preparacion;
         this.conciliacion = conciliacion;
         this.reproceso = reproceso;
         this.corridas = corridas;
@@ -43,7 +46,11 @@ public class LanzadorCorrida {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void alConfirmarse(CorridaLanzada lanzada) {
-        Job job = lanzada.reproceso() ? reproceso : conciliacion;
+        Job job = switch (lanzada.tipo()) {
+            case PREPARACION -> preparacion;
+            case CONCILIACION -> conciliacion;
+            case REPROCESO_ERRORES -> reproceso;
+        };
         ejecutor.execute(() -> ejecutar(job, lanzada.corridaId()));
     }
 

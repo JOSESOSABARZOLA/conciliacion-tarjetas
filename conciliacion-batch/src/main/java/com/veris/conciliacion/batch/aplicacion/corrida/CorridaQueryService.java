@@ -80,13 +80,14 @@ public class CorridaQueryService {
      * Lo que se selló en una corrida, para sus pasos.
      *
      * @param pack el pack sellado, que tiene que seguir desplegado
+     * @param cargaReporteId vacío en la preparación, que no lleva el reporte del ERP (AP-293)
      * @param insumos los archivos que concilia
      */
     public record CorridaSellada(
             long id,
             long bancoId,
             PackDesplegado pack,
-            long cargaReporteId,
+            Long cargaReporteId,
             long corteId,
             String estado,
             List<Long> insumos,

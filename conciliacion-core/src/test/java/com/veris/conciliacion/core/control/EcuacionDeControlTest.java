@@ -112,6 +112,21 @@ class EcuacionDeControlTest {
     }
 
     @Test
+    @DisplayName("CP-024-01-11 Los vales que esperan al banco suman en la ecuación con su propio término (AP-293)")
+    void esperandoAlBanco() {
+        Map<TerminoDeControl, Recuento> terminos = new EnumMap<>(TerminoDeControl.class);
+        terminos.put(TerminoDeControl.CONCILIADAS, recuento(6, "60.00"));
+        terminos.put(TerminoDeControl.RECHAZADAS, recuento(1, "4.00"));
+        terminos.put(TerminoDeControl.ESPERANDO_BANCO, recuento(3, "30.00"));
+
+        ResultadoDeControl resultado = EcuacionDeControl.calcular(terminos, Recuento.CERO, recuento(10, "94.00"));
+
+        assertThat(resultado.cuadra()).isTrue();
+        assertThat(resultado.termino(TerminoDeControl.ESPERANDO_BANCO)).isEqualTo(recuento(3, "30.00"));
+        assertThat(TerminoDeControl.ESPERANDO_BANCO.clave()).isEqualTo("esperando_banco");
+    }
+
+    @Test
     @DisplayName("RNF-040 Un recuento suma exacto al centavo y no admite un importe vacío")
     void recuentoValido() {
         assertThatThrownBy(() -> new Recuento(1, null)).isInstanceOf(NullPointerException.class);

@@ -24,16 +24,20 @@ public class CorridaRepository {
             String gitCommit,
             String packHash,
             int schemaVersion,
-            long cargaReporteId,
+            Long cargaReporteId,
             long corteId,
             long creadaPor) {}
 
-    /** Una corrida, con su sello. */
+    /**
+     * Una corrida, con su sello.
+     *
+     * @param cargaReporteId vacío en la preparación, que no lleva el reporte del ERP (V007; AP-293)
+     */
     public record CorridaFila(
             long id,
             long bancoId,
             long bankPackId,
-            long cargaReporteId,
+            Long cargaReporteId,
             long corteId,
             String estado,
             Long jobInstanceId,
@@ -48,17 +52,19 @@ public class CorridaRepository {
     /**
      * Crea la corrida {@code EN_EJECUCION}.
      *
+     * @param tipo {@code PREPARACION}, sin carga del reporte, o {@code CONCILIACION}, con ella ({@code ck_corr_carga})
      * @throws org.springframework.dao.DuplicateKeyException si ya hay una en ejecución del mismo banco y corte
      *     ({@code ux_corr_en_ejecucion})
      */
-    public long crear(CorridaNueva corrida) {
+    public long crear(CorridaNueva corrida, String tipo) {
         return jdbc.sql("""
                         INSERT INTO corridas (banco_id, bank_pack_id, pack_version, git_commit, pack_hash, schema_version,
                                               carga_reporte_id, corte_id, tipo, estado, created_by)
-                        VALUES (:banco, :pack, :version, :commit, :hash, :esquema, :carga, :corte, 'CONCILIACION',
+                        VALUES (:banco, :pack, :version, :commit, :hash, :esquema, :carga, :corte, :tipo,
                                 'EN_EJECUCION', :usuario)
                         RETURNING id
                         """)
+                .param("tipo", tipo)
                 .param("banco", corrida.bancoId())
                 .param("pack", corrida.bankPackId())
                 .param("version", corrida.packVersion())
@@ -120,7 +126,7 @@ public class CorridaRepository {
                         fila.getLong("id"),
                         fila.getLong("banco_id"),
                         fila.getLong("bank_pack_id"),
-                        fila.getLong("carga_reporte_id"),
+                        fila.getObject("carga_reporte_id", Long.class),
                         fila.getLong("corte_id"),
                         fila.getString("estado"),
                         fila.getObject("job_instance_id", Long.class),
@@ -301,11 +307,15 @@ public class CorridaRepository {
     /** La última corrida completada de un corte y si cuadra, según su resultado (DEC-007). */
     public record CorridaCompletada(long id, boolean cuadra) {}
 
+    /**
+     * La última conciliación o reproceso completado del corte: la preparación no cuenta, porque no cruza con las cuentas
+     * por cobrar (AP-293).
+     */
     public Optional<CorridaCompletada> ultimaCompletada(long corteId) {
         return jdbc.sql("""
                         SELECT id, coalesce((resultados->>'cuadra_conteo')::boolean, false)
                                    AND coalesce((resultados->>'cuadra_monto')::boolean, false) AS cuadra
-                        FROM corridas WHERE corte_id = :corte AND estado = 'COMPLETADA'
+                        FROM corridas WHERE corte_id = :corte AND estado = 'COMPLETADA' AND tipo <> 'PREPARACION'
                         ORDER BY id DESC LIMIT 1
                         """)
                 .param("corte", corteId)

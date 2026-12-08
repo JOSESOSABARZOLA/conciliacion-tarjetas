@@ -12,7 +12,12 @@ public enum TerminoDeControl {
     PROPUESTAS_DEBILES,
     ERRORES_ABIERTOS,
     RECHAZADAS,
-    SOBRANTES;
+    SOBRANTES,
+    /**
+     * Los vales de liquidaciones que el banco todavía no pagó: no se cruzan con las cuentas por cobrar hasta que se
+     * confirme su pago (AP-293, D-P3). En la preparación son todos los vales válidos.
+     */
+    ESPERANDO_BANCO;
 
     /** La clave del término en {@code corridas.resultados}. */
     public String clave() {

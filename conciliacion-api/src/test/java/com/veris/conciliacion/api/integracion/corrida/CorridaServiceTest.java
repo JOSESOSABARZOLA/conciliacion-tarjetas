@@ -8,6 +8,7 @@ import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
 import com.veris.conciliacion.api.integracion.corrida.EscenarioDeConciliacion.Escenario;
 import com.veris.conciliacion.api.sinteticos.GeneradorDeSinteticos;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaEnCurso;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
 import com.veris.conciliacion.batch.aplicacion.corrida.LanzamientoNoValido;
 import com.veris.conciliacion.batch.aplicacion.cruce.CruceQueryService;
@@ -79,6 +80,9 @@ class CorridaServiceTest {
 
     @Autowired
     private CorridaService corridas;
+
+    @Autowired
+    private CorridaQueryService consultas;
 
     @Autowired
     private PasosDeLaCorrida pasos;
@@ -169,6 +173,52 @@ class CorridaServiceTest {
                                 + " AND accion IN ('CORRIDA_INICIADA','CORRIDA_FINALIZADA')",
                         corrida))
                 .isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("CP-019-01-7 La preparación normaliza, separa los rechazados y calcula sin el reporte del ERP: los"
+            + " vales válidos esperan al banco y la ecuación cuadra (AP-293)")
+    void preparacion() throws IOException {
+        Escenario escenario = escenario();
+
+        long corrida = escenarios().prepararElCorte(escenario);
+
+        assertThat(estado(corrida)).isEqualTo("COMPLETADA");
+        Map<String, Object> sello =
+                jdbc.queryForMap("SELECT tipo, carga_reporte_id FROM corridas WHERE id = ?", corrida);
+        assertThat(sello).containsEntry("tipo", "PREPARACION");
+        assertThat(sello.get("carga_reporte_id")).isNull();
+        assertThat(estadosDeLosVales(escenario)).isEqualTo(Map.of("NORMALIZADA", VALES - 1, "RECHAZADA", 1));
+        assertThat(motivosAbiertos(corrida)).isEqualTo(Map.of("RECHAZO_BANCO", 1));
+        assertThat(contar("SELECT count(DISTINCT transaccion_id) FROM calculos WHERE corrida_id = ?", corrida))
+                .isEqualTo(VALES);
+        assertThat(jdbc.queryForMap(
+                        "SELECT (resultados->'conteos'->>'esperando_banco')::int AS esperando,"
+                                + " (resultados->'conteos'->>'rechazadas')::int AS rechazadas,"
+                                + " (resultados->'conteos'->>'conciliadas')::int AS conciliadas,"
+                                + " (resultados->>'cuadra_conteo')::boolean AND (resultados->>'cuadra_monto')::boolean"
+                                + " AS cuadra FROM corridas WHERE id = ?",
+                        corrida))
+                .containsEntry("esperando", VALES - 1)
+                .containsEntry("rechazadas", 1)
+                .containsEntry("conciliadas", 0)
+                .containsEntry("cuadra", true);
+        assertThat(jdbc.queryForList(
+                        "SELECT DISTINCT estado FROM archivos_ingestados WHERE archivo_padre_id = ?",
+                        String.class,
+                        escenario.zip()))
+                .containsExactly("PROCESADO");
+        assertThat(consultas.ultimaCompletada(escenario.corteId()))
+                .as("la preparación no cuenta como conciliación para exportar ni para el tablero")
+                .isEmpty();
+        assertThatThrownBy(() -> jdbc.update(
+                        "INSERT INTO corridas (banco_id, bank_pack_id, pack_version, git_commit, pack_hash,"
+                                + " schema_version, corte_id, tipo, estado, created_by)"
+                                + " SELECT banco_id, bank_pack_id, pack_version, git_commit, pack_hash, schema_version,"
+                                + " corte_id, 'CONCILIACION', 'FALLIDA', created_by FROM corridas WHERE id = ?",
+                        corrida))
+                .as("solo la preparación va sin el reporte del ERP (V007)")
+                .hasMessageContaining("ck_corr_carga");
     }
 
     /** Una versión anterior del pack de Diners en {@code bank_packs}, que ya no está desplegada (HC-08). */

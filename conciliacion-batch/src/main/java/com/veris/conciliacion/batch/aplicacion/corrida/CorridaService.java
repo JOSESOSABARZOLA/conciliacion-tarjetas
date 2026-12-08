@@ -23,6 +23,7 @@ import com.veris.conciliacion.core.puertos.Reloj;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -88,15 +89,22 @@ public class CorridaService {
      */
     public record Lanzamiento(long corridaId, List<String> avisos) {}
 
+    /** La conciliación del corte (etapa 3). */
+    @Transactional
+    public Lanzamiento lanzar(String bancoCodigo, long corteId, long usuarioId) {
+        return lanzar(bancoCodigo, corteId, Etapa.CONCILIAR, usuarioId);
+    }
+
     /**
-     * TRX-03: comprueba el corte y los insumos, sella el pack y la última carga del reporte de BC (DEC-006 p. 4), crea
-     * la corrida y, al confirmarse, lanza su job (§7.2).
+     * TRX-03: comprueba el corte y los insumos, sella el pack y, si concilia, la última carga del reporte de BC (DEC-006
+     * p. 4), crea la corrida y, al confirmarse, lanza su job (§7.2). La preparación (etapa 1) no lleva el reporte del
+     * ERP: normaliza, separa los rechazados y calcula (AP-293, D-P1).
      *
-     * @throws LanzamientoNoValido si falta algo para conciliar, con el motivo
+     * @throws LanzamientoNoValido si falta algo para la etapa, con el motivo
      * @throws CorridaEnCurso si ya hay una del mismo banco y corte (CA-019-04)
      */
     @Transactional
-    public Lanzamiento lanzar(String bancoCodigo, long corteId, long usuarioId) {
+    public Lanzamiento lanzar(String bancoCodigo, long corteId, Etapa etapa, long usuarioId) {
         long bancoId = catalogos
                 .idDeBanco(bancoCodigo)
                 .orElseThrow(() -> new LanzamientoNoValido(
@@ -124,44 +132,46 @@ public class CorridaService {
             throw new LanzamientoNoValido(
                     Motivo.SIN_INSUMOS, "El corte " + corteId + " no tiene liquidaciones validadas por conciliar");
         }
-        CargaDelReporte carga = ingestaConsultas
-                .ultimaCargaDelReporte()
-                .orElseThrow(() -> new LanzamientoNoValido(
-                        Motivo.SIN_REPORTE_ERP, "No hay ningún reporte de BC cargado: cárguelo antes"));
+        TipoDeCorrida tipo = etapa == Etapa.PREPARAR ? TipoDeCorrida.PREPARACION : TipoDeCorrida.CONCILIACION;
+        Optional<CargaDelReporte> carga = tipo == TipoDeCorrida.PREPARACION
+                ? Optional.empty()
+                : Optional.of(ingestaConsultas
+                        .ultimaCargaDelReporte()
+                        .orElseThrow(() -> new LanzamientoNoValido(
+                                Motivo.SIN_REPORTE_ERP, "No hay ningún reporte de BC cargado: cárguelo antes")));
         BankPackRef ref = pack.pack().ref();
         long corridaId;
         try {
-            corridaId = corridas.crear(new CorridaNueva(
-                    bancoId,
-                    pack.bankPackId(),
-                    ref.packVersion(),
-                    ref.gitCommit(),
-                    ref.packHash(),
-                    ref.schemaVersion(),
-                    carga.archivoId(),
-                    corteId,
-                    usuarioId));
+            corridaId = corridas.crear(
+                    new CorridaNueva(
+                            bancoId,
+                            pack.bankPackId(),
+                            ref.packVersion(),
+                            ref.gitCommit(),
+                            ref.packHash(),
+                            ref.schemaVersion(),
+                            carga.map(CargaDelReporte::archivoId).orElse(null),
+                            corteId,
+                            usuarioId),
+                    tipo.name());
         } catch (DuplicateKeyException e) {
             throw new CorridaEnCurso(bancoCodigo, corteId);
         }
         corridas.anotarArchivos(corridaId, insumos);
         ingesta.anotarRevalidacion(
                 corridaId, revalidados.stream().filter(insumos::contains).toList());
-        auditoria.registrar(
-                usuarioId,
-                "CORRIDA_INICIADA",
-                TABLA,
-                corridaId,
-                Map.of(
-                        "banco", bancoCodigo,
-                        "corte_id", Long.toString(corteId),
-                        "carga_reporte_id", Long.toString(carga.archivoId()),
-                        "insumos", Integer.toString(insumos.size())));
+        Map<String, String> detalle = new LinkedHashMap<>();
+        detalle.put("banco", bancoCodigo);
+        detalle.put("corte_id", Long.toString(corteId));
+        detalle.put("tipo", tipo.name());
+        carga.ifPresent(cargada -> detalle.put("carga_reporte_id", Long.toString(cargada.archivoId())));
+        detalle.put("insumos", Integer.toString(insumos.size()));
+        auditoria.registrar(usuarioId, "CORRIDA_INICIADA", TABLA, corridaId, detalle);
         List<String> avisos = new ArrayList<>();
         ingestaConsultas.revalidadosEn(corridaId, insumos).forEach(revalidado -> avisos.add(revalidado.aviso()));
-        avisos.addAll(avisosDeLaCarga(carga, corte));
+        carga.ifPresent(cargada -> avisos.addAll(avisosDeLaCarga(cargada, corte)));
         avisos.forEach(aviso -> LOG.warn("Corrida {}: {}", corridaId, aviso));
-        eventos.publishEvent(new CorridaLanzada(corridaId, false));
+        eventos.publishEvent(new CorridaLanzada(corridaId, tipo));
         return new Lanzamiento(corridaId, avisos);
     }
 
@@ -282,7 +292,7 @@ public class CorridaService {
                         "corrida_origen_id", Long.toString(origen),
                         "carga_reporte_id", Long.toString(carga.archivoId()),
                         "alcance", Integer.toString(alcance.size())));
-        eventos.publishEvent(new CorridaLanzada(corridaId, true));
+        eventos.publishEvent(new CorridaLanzada(corridaId, TipoDeCorrida.REPROCESO_ERRORES));
         return new Reproceso(corridaId, alcance.size());
     }
 
