@@ -2,10 +2,12 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
+import { provideRouter } from '@angular/router';
 import { Pagina, TransaccionDelCorte } from '../../core/api/contrato';
 import { TransaccionesDelCorte } from './transacciones-del-corte';
 
 const VOUCHER: TransaccionDelCorte = {
+  transaccionId: 501,
   liquidacion: '000123',
   voucher: '004512',
   lote: '0007',
@@ -18,7 +20,7 @@ const VOUCHER: TransaccionDelCorte = {
 };
 
 const UNA_PAGINA: Pagina<TransaccionDelCorte> = {
-  content: [VOUCHER, { ...VOUCHER, voucher: null, comision: null, estado: 'NO_CUADRADA' }],
+  content: [VOUCHER, { ...VOUCHER, transaccionId: 502, voucher: null, comision: null, estado: 'NO_CUADRADA' }],
   page: 0,
   size: 50,
   totalElements: 2,
@@ -28,7 +30,7 @@ const UNA_PAGINA: Pagina<TransaccionDelCorte> = {
 async function abrir() {
   await TestBed.configureTestingModule({
     imports: [TransaccionesDelCorte],
-    providers: [provideHttpClient(), provideHttpClientTesting()],
+    providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
   }).compileComponents();
   const fixture = TestBed.createComponent(TransaccionesDelCorte);
   fixture.componentRef.setInput('corteId', 7);
@@ -91,20 +93,15 @@ describe('TransaccionesDelCorte', () => {
     );
   });
 
-  it('CP-051-01-1 ver detalle abre el voucher con sus datos y avisa que el cruce llega con su API', async () => {
+  it('CP-051-01-1 ver detalle lleva a la página del voucher, por su id (SCR-007; AP-302)', async () => {
     const { http, estable, elemento } = await abrir();
     http.expectOne(delCorte).flush(UNA_PAGINA);
     await estable();
 
-    const verDetalle = elemento.querySelector('tbody tr button') as HTMLButtonElement;
-    verDetalle.click();
-    await estable();
-
-    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
-    expect(dialogo.textContent).toContain('Voucher 004512');
-    expect(dialogo.textContent).toContain('A1B2C3');
-    expect(dialogo.textContent).toContain('USD 5,02');
-    expect(dialogo.textContent).toContain('Sin contabilizar');
-    expect(dialogo.textContent).toContain('RIP-02');
+    const enlaces = Array.from(elemento.querySelectorAll<HTMLAnchorElement>('tbody tr a')).filter((enlace) =>
+      enlace.textContent?.includes('Ver detalle'),
+    );
+    expect(enlaces.map((enlace) => enlace.getAttribute('href'))).toEqual(['/cortes/7/vouchers/501', '/cortes/7/vouchers/502']);
+    expect(enlaces[0].getAttribute('aria-label')).toBe('Ver el detalle del voucher 004512');
   });
 });

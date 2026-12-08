@@ -164,7 +164,7 @@
           <th scope="col">Estado</th>
           <th scope="col">Asignado a</th>
           <th scope="col">Resuelto en</th>
-          <th scope="col">Rastro</th>
+          <th scope="col">Rastro y voucher</th>
           @if (puedeOperar()) {
             <th scope="col">Acciones</th>
           }
@@ -209,6 +209,12 @@
               >
                 Ver rastro
               </button>
+              <a
+                mat-button
+                [routerLink]="['/cortes', corteId(), 'vouchers', fila.transaccionId]"
+                [attr.aria-label]="'Ver el voucher ' + (fila.voucher ?? fila.id)"
+                >Ver voucher</a
+              >
             </td>
             @if (puedeOperar()) {
               <td class="acciones">

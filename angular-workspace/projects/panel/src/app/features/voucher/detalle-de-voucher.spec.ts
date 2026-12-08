@@ -1,0 +1,168 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { DetalleDeVoucher as Detalle } from '../../core/api/contrato';
+import { DetalleDeVoucher } from './detalle-de-voucher';
+
+const DETALLE: Detalle = {
+  vale: {
+    transaccionId: 501,
+    corteId: 7,
+    bancoId: 3,
+    liquidacion: '12387170',
+    lote: '777001',
+    voucher: '450021',
+    autorizacion: '998811',
+    marca: 'DINERS',
+    fecha: '2026-11-17',
+    valor: '125.40',
+    estado: 'CONCILIADA',
+    esRechazo: false,
+  },
+  origen: {
+    transaccionId: 501,
+    archivo: { archivoId: 3, nombre: 'LIQ-SINT-01.XLS', recibidoAt: '2026-11-25T14:00:00Z', origen: 'CARGA_MANUAL' },
+    entrega: { archivoId: 2, nombre: 'entrega.zip', recibidoAt: '2026-11-25T14:00:00Z', origen: 'CARGA_MANUAL' },
+    fila: 12,
+    liquidacion: '12387170',
+    recibido: [
+      { columna: 'EUNREC', campo: 'lote', valor: '777001' },
+      { columna: 'EUFEVA', campo: 'fecha_vale', valor: '20261117' },
+      { columna: 'EUOTRA', campo: null, valor: 'X' },
+    ],
+  },
+  cambios: [{ campo: 'fecha_vale', original: '20261117', transformado: '2026-11-17' }],
+  cruce: {
+    matchId: 41,
+    tipo: 'DEBIL',
+    estado: 'CONFIRMADO',
+    regla: 'vale-cxc-por-fecha',
+    corridaId: 20,
+    cuentaPorCobrar: {
+      partidaId: 901,
+      lote: '00777001',
+      voucher: '00450021',
+      autorizacion: '9988117',
+      fecha: '2026-11-17',
+      valor: '125.40',
+      asiento: 'AS-SINT-00003',
+      perfil: 'TARJETAS DINERS SINTETICO',
+    },
+    diferenciaValor: '0.00',
+    confirmadoPor: 'Prueba ANALISTA',
+    confirmadoAt: '2026-12-06T15:00:00Z',
+  },
+  calculos: [
+    {
+      concepto: 'COMISION',
+      base: '125.40',
+      tasa: '4.0000',
+      valor: '5.02',
+      regla: 'comision-diners',
+      corridaId: 20,
+      packVersion: '0.16.0',
+    },
+    { concepto: 'IVA', base: '5.02', tasa: null, valor: '0.75', regla: 'iva', corridaId: 20, packVersion: '0.16.0' },
+  ],
+  error: { errorId: 5, estado: 'RESUELTO_MATCH', motivo: 'SIN_REGISTRO', etiqueta: 'Sin registro contable' },
+  sobrante: null,
+  documentoDelErp: null,
+  historia: [
+    { fecha: '2026-11-25T14:00:00Z', quien: null, accion: 'Recibido', detalle: 'En el archivo LIQ-SINT-01.XLS, fila 12' },
+    { fecha: '2026-12-06T15:00:00Z', quien: 'Prueba ANALISTA', accion: 'Confirmó el cruce', detalle: 'Con el asiento AS-SINT-00003' },
+  ],
+};
+
+async function abrir(transaccionId = '501') {
+  await TestBed.configureTestingModule({
+    imports: [DetalleDeVoucher],
+    providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+  }).compileComponents();
+  const fixture = TestBed.createComponent(DetalleDeVoucher);
+  fixture.componentRef.setInput('corteId', '7');
+  fixture.componentRef.setInput('transaccionId', transaccionId);
+  fixture.detectChanges();
+  const http = TestBed.inject(HttpTestingController);
+  const estable = async (): Promise<void> => {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  return { http, estable, elemento: fixture.nativeElement as HTMLElement };
+}
+
+function seccion(elemento: HTMLElement, titulo: string): HTMLElement {
+  return Array.from(elemento.querySelectorAll('section')).find(
+    (candidata) => candidata.querySelector('h2')?.textContent?.trim() === titulo,
+  ) as HTMLElement;
+}
+
+describe('DetalleDeVoucher (SCR-007)', () => {
+  it('CP-051-01-9 muestra contra qué cuenta por cobrar cruzó, con qué regla y quién lo confirmó, los cálculos, lo que cambió y la historia', async () => {
+    const { http, estable, elemento } = await abrir();
+    http.expectOne('/api/v1/transacciones/501').flush(DETALLE);
+    await estable();
+
+    expect(elemento.querySelector('h1')?.textContent).toContain('Voucher 450021');
+    expect(Array.from(elemento.querySelectorAll('h2')).map((h2) => h2.textContent?.trim())).toEqual([
+      'Datos',
+      'Cruce',
+      'Cálculos',
+      'Historia',
+    ]);
+
+    const cruce = seccion(elemento, 'Cruce').textContent ?? '';
+    expect(cruce).toContain('Asiento AS-SINT-00003');
+    expect(cruce).toContain('vale-cxc-por-fecha');
+    expect(cruce).toContain('Propuesto por el motor');
+    expect(cruce).toContain('Prueba ANALISTA, el 06-dic-2026 10:00');
+
+    const filas = seccion(elemento, 'Cálculos').querySelectorAll('tbody tr');
+    expect(filas[0].textContent).toContain('Comisión');
+    expect(filas[0].textContent).toContain('4,0000 %');
+    expect(filas[0].textContent).toContain('USD 5,02');
+    expect(filas[0].textContent).toContain('0.16.0');
+    expect(filas[1].textContent).toContain('Viene en el archivo');
+
+    const datos = seccion(elemento, 'Datos');
+    const cambio = datos.querySelector('tbody tr')?.textContent ?? '';
+    expect(cambio).toContain('fecha del vale');
+    expect(cambio).toContain('20261117');
+    expect(cambio).toContain('2026-11-17');
+    expect(datos.textContent).toContain('entrega.zip');
+
+    const historia = seccion(elemento, 'Historia');
+    expect(historia.textContent).toContain('Sin registro contable');
+    expect(historia.textContent).toContain('No es sobrante');
+    expect(historia.textContent).toContain('Sin contabilizar');
+    expect(historia.querySelectorAll('ol li').length).toBe(2);
+    const irAlError = Array.from(historia.querySelectorAll('a')).find((enlace) =>
+      enlace.textContent?.includes('Ir al error'),
+    ) as HTMLAnchorElement;
+    expect(irAlError.getAttribute('href')).toBe('/errores/7?rastro=5');
+  });
+
+  it('CP-051-01-10 sin cruce ni cálculos, cada sección lo dice', async () => {
+    const { http, estable, elemento } = await abrir();
+    http
+      .expectOne('/api/v1/transacciones/501')
+      .flush({ ...DETALLE, cruce: null, calculos: [], cambios: [], error: null });
+    await estable();
+
+    expect(seccion(elemento, 'Cruce').textContent).toContain('Sin cruce con una cuenta por cobrar.');
+    expect(seccion(elemento, 'Cálculos').textContent).toContain('Sin cálculos para este voucher.');
+    expect(seccion(elemento, 'Datos').textContent).toContain('Ningún dato cambió al normalizarlo.');
+    expect(seccion(elemento, 'Historia').textContent).toContain('Ninguno');
+  });
+
+  it('CP-051-01-11 un voucher que no existe dice que no se encontró y lleva de vuelta al corte', async () => {
+    const { http, estable, elemento } = await abrir('999');
+    http
+      .expectOne('/api/v1/transacciones/999')
+      .flush({ codigo: 'RECURSO_NO_ENCONTRADO' }, { status: 404, statusText: 'Not Found' });
+    await estable();
+
+    expect(elemento.querySelector('[role="alert"]')?.textContent).toContain('No se encontró el voucher.');
+    expect(elemento.querySelector('a')?.getAttribute('href')).toBe('/cortes/7');
+  });
+});

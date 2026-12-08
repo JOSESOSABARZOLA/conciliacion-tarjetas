@@ -4,16 +4,15 @@ import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { RouterLink } from '@angular/router';
 import { debounceTime, firstValueFrom } from 'rxjs';
 import { FiltrosDeTransacciones, Pagina, TransaccionDelCorte } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
-import { DetalleDeVoucher } from './detalle-de-voucher';
 import { ESTADOS_DEL_VOUCHER } from './estados-del-voucher';
 
 /** Espera tras la última tecla de la búsqueda, para no pedir una página por letra. */
@@ -21,7 +20,7 @@ const ESPERA_DE_BUSQUEDA_MS = 300;
 
 /**
  * SCR-006, detalle voucher a voucher: paginado en el servidor, con filtros por estado y marca, búsqueda, exportación a
- * Excel con los mismos filtros y el detalle de cada voucher (SCR-007).
+ * Excel con los mismos filtros y el enlace al detalle de cada voucher (SCR-007; AP-302).
  */
 @Component({
   selector: 'conc-transacciones-del-corte',
@@ -35,6 +34,7 @@ const ESPERA_DE_BUSQUEDA_MS = 300;
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    RouterLink,
   ],
   templateUrl: './transacciones-del-corte.html',
 })
@@ -45,7 +45,6 @@ export class TransaccionesDelCorte {
   readonly version = input(0);
 
   private readonly cortes = inject(CortesApi);
-  private readonly dialogo = inject(MatDialog);
 
   protected readonly estados = ESTADOS_DEL_VOUCHER;
   protected readonly ordenes = [
@@ -100,9 +99,5 @@ export class TransaccionesDelCorte {
 
   protected limpiar(): void {
     this.filtros.reset();
-  }
-
-  protected verDetalle(voucher: TransaccionDelCorte): void {
-    this.dialogo.open(DetalleDeVoucher, { data: voucher, width: '36rem' });
   }
 }

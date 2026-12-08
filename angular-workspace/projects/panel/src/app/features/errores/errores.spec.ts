@@ -120,7 +120,7 @@ const PAGINA: Pagina<ErrorDeConciliacion> = {
   totalPages: 1,
 };
 
-async function abrir(opera: boolean) {
+async function abrir(opera: boolean, rastro?: string) {
   await TestBed.configureTestingModule({
     imports: [Errores],
     providers: [
@@ -137,6 +137,9 @@ async function abrir(opera: boolean) {
   }).compileComponents();
   const fixture = TestBed.createComponent(Errores);
   fixture.componentRef.setInput('corteId', '7');
+  if (rastro !== undefined) {
+    fixture.componentRef.setInput('rastro', rastro);
+  }
   fixture.detectChanges();
   const http = TestBed.inject(HttpTestingController);
   const estable = async (): Promise<void> => {
@@ -205,6 +208,20 @@ describe('Errores', () => {
     expect(dialogo.textContent).toContain('autorización y valor');
     expect(dialogo.textContent).toContain('El motor · Abierto por la corrida 20');
     expect(dialogo.textContent).toContain('Asignado a Analista Sintética');
+  });
+
+  it('CP-051-01-8 cada error lleva al detalle de su voucher, y desde «Ir al error» del voucher se abre su rastro', async () => {
+    const { http, estable, elemento } = await abrir(false, '5');
+
+    http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
+    await estable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.textContent).toContain('Rastro del error: Sin registro contable');
+
+    const enlace = Array.from(elemento.querySelectorAll<HTMLAnchorElement>('tbody tr a')).find((candidato) =>
+      candidato.textContent?.includes('Ver voucher'),
+    ) as HTMLAnchorElement;
+    expect(enlace.getAttribute('href')).toBe('/cortes/7/vouchers/51');
   });
 
   it('CP-037-03-2 descartar pide la justificación y aplica la acción a los elegidos', async () => {

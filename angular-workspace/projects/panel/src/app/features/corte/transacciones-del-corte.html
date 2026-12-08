@@ -81,7 +81,12 @@
             <td><conc-estado dominio="voucher" [codigo]="voucher.estado" /></td>
             <td>{{ voucher.numeroDiarioAx ?? '—' }}</td>
             <td class="acciones">
-              <button mat-button type="button" (click)="verDetalle(voucher)">Ver detalle</button>
+              <a
+                mat-button
+                [routerLink]="['/cortes', corteId(), 'vouchers', voucher.transaccionId]"
+                [attr.aria-label]="'Ver el detalle del voucher ' + (voucher.voucher ?? 'sin número')"
+                >Ver detalle</a
+              >
             </td>
           </tr>
         }

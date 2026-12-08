@@ -43,6 +43,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/corte/corte').then((m) => m.Corte),
   },
   {
+    path: 'cortes/:corteId/vouchers/:transaccionId',
+    data: { modulo: 'Conciliación' },
+    title: 'Detalle del voucher',
+    canActivate: [conRol(CONSULTAN)],
+    loadComponent: () => import('./features/voucher/detalle-de-voucher').then((m) => m.DetalleDeVoucher),
+  },
+  {
     path: 'cortes/:corteId/estado-cuenta',
     data: { modulo: 'Conciliación' },
     title: 'Estado de cuenta del corte',

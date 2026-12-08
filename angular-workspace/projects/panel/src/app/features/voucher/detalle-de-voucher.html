@@ -1,0 +1,199 @@
+@if (noEncontrado()) {
+  <h1 class="encabezado">Detalle del voucher</h1>
+  <p role="alert">No se encontró el voucher.</p>
+  <a mat-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
+} @else if (error(); as diagnostico) {
+  <h1 class="encabezado">Detalle del voucher</h1>
+  <conc-diagnostico [diagnostico]="diagnostico" />
+  <a mat-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
+} @else if (detalle(); as d) {
+  <div class="titulo">
+    <h1 class="encabezado">Voucher {{ d.vale.voucher ?? 'sin número' }}</h1>
+    <div class="acciones">
+      <a mat-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
+    </div>
+  </div>
+  <dl aria-label="El voucher">
+    <dt>Estado</dt>
+    <dd><conc-estado dominio="voucher" [codigo]="d.vale.estado" /></dd>
+    <dt>Liquidación</dt>
+    <dd>{{ d.vale.liquidacion ?? '—' }}</dd>
+    <dt>Lote</dt>
+    <dd>{{ d.vale.lote ?? '—' }}</dd>
+    <dt>Autorización</dt>
+    <dd>{{ d.vale.autorizacion ?? '—' }}</dd>
+    <dt>Marca</dt>
+    <dd>{{ d.vale.marca ?? '—' }}</dd>
+    <dt>Fecha del vale</dt>
+    <dd>{{ d.vale.fecha | fecha }}</dd>
+    <dt>Valor</dt>
+    <dd class="importe">{{ d.vale.valor | importe }}</dd>
+    @if (d.vale.esRechazo) {
+      <dt>Rechazo</dt>
+      <dd>El liquidador lo marca como rechazo</dd>
+    }
+  </dl>
+
+  <section aria-labelledby="voucher-datos">
+    <h2 id="voucher-datos">Datos</h2>
+    @if (d.cambios.length === 0) {
+      <p>Ningún dato cambió al normalizarlo.</p>
+    } @else {
+      <table class="tabla">
+        <caption>Lo que cambió al normalizarlo o al reclasificarlo</caption>
+        <thead>
+          <tr>
+            <th scope="col">Dato</th>
+            <th scope="col">Como llegó</th>
+            <th scope="col">Con el que se concilia</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (cambio of d.cambios; track cambio.campo) {
+            <tr>
+              <th scope="row">{{ dato(cambio.campo) }}</th>
+              <td>{{ cambio.original ?? '—' }}</td>
+              <td>{{ cambio.transformado ?? 'No se guarda como dato del vale' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+    <dl>
+      <dt>Archivo</dt>
+      <dd>{{ d.origen.archivo.nombre }}, recibido el {{ d.origen.archivo.recibidoAt | fechaHora }}</dd>
+      @if (d.origen.entrega; as entrega) {
+        <dt>Entrega</dt>
+        <dd>{{ entrega.nombre }}</dd>
+      }
+      <dt>Fila</dt>
+      <dd>{{ d.origen.fila ?? '—' }}</dd>
+    </dl>
+    <table class="tabla">
+      <caption>El registro tal como llegó en el archivo</caption>
+      <thead>
+        <tr>
+          <th scope="col">Columna</th>
+          <th scope="col">Dato del motor</th>
+          <th scope="col">Valor</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (columna of d.origen.recibido; track columna.columna) {
+          <tr>
+            <td>{{ columna.columna }}</td>
+            <td>{{ dato(columna.campo) }}</td>
+            <td>{{ columna.valor ?? '—' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+
+  <section aria-labelledby="voucher-cruce">
+    <h2 id="voucher-cruce">Cruce</h2>
+    @if (d.cruce; as cruce) {
+      <dl>
+        <dt>Cuenta por cobrar</dt>
+        <dd>Asiento {{ cruce.cuentaPorCobrar.asiento ?? '—' }}</dd>
+        <dt>Lote, voucher y autorización en el ERP</dt>
+        <dd>
+          {{ cruce.cuentaPorCobrar.lote ?? '—' }} · {{ cruce.cuentaPorCobrar.voucher ?? '—' }} ·
+          {{ cruce.cuentaPorCobrar.autorizacion ?? '—' }}
+        </dd>
+        <dt>Fecha contable</dt>
+        <dd>{{ cruce.cuentaPorCobrar.fecha | fecha }}</dd>
+        <dt>Valor contable</dt>
+        <dd class="importe">{{ cruce.cuentaPorCobrar.valor | importe }}</dd>
+        <dt>Diferencia de valor</dt>
+        <dd class="importe">{{ cruce.diferenciaValor | importe }}</dd>
+        <dt>Cómo se cruzó</dt>
+        <dd>{{ tipo(cruce) }}</dd>
+        <dt>Regla</dt>
+        <dd>{{ cruce.regla }}</dd>
+        <dt>Corrida</dt>
+        <dd>{{ cruce.corridaId ?? '—' }}</dd>
+        <dt>Estado</dt>
+        <dd><conc-estado dominio="cruce" [codigo]="cruce.estado" /></dd>
+        @if (cruce.confirmadoPor) {
+          <dt>Confirmado por</dt>
+          <dd>{{ cruce.confirmadoPor }}, el {{ cruce.confirmadoAt | fechaHora }}</dd>
+        }
+      </dl>
+    } @else {
+      <p>Sin cruce con una cuenta por cobrar.</p>
+    }
+  </section>
+
+  <section aria-labelledby="voucher-calculos">
+    <h2 id="voucher-calculos">Cálculos</h2>
+    @if (d.calculos.length === 0) {
+      <p>Sin cálculos para este voucher.</p>
+    } @else {
+      <table class="tabla">
+        <caption>Los cálculos vigentes, con la versión del pack de la corrida que los hizo</caption>
+        <thead>
+          <tr>
+            <th scope="col">Concepto</th>
+            <th scope="col" class="numero">Base</th>
+            <th scope="col" class="numero">Tasa</th>
+            <th scope="col" class="numero">Valor</th>
+            <th scope="col">Regla</th>
+            <th scope="col">Corrida</th>
+            <th scope="col">Versión del pack</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (calculo of d.calculos; track calculo.concepto) {
+            <tr>
+              <th scope="row">{{ concepto(calculo) }}</th>
+              <td class="numero importe">{{ calculo.base | importe }}</td>
+              <td class="numero">{{ tasa(calculo) }}</td>
+              <td class="numero importe">{{ calculo.valor | importe }}</td>
+              <td>{{ calculo.regla }}</td>
+              <td>{{ calculo.corridaId }}</td>
+              <td>{{ calculo.packVersion }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </section>
+
+  <section aria-labelledby="voucher-historia">
+    <h2 id="voucher-historia">Historia</h2>
+    <dl>
+      <dt>Error</dt>
+      <dd>
+        @if (d.error; as error) {
+          {{ error.etiqueta }} · <conc-estado dominio="error" [codigo]="error.estado" />
+          <a mat-button [routerLink]="['/errores', corte()]" [queryParams]="{ rastro: error.errorId }">Ir al error</a>
+        } @else {
+          Ninguno
+        }
+      </dd>
+      <dt>Sobrante</dt>
+      <dd>
+        @if (d.sobrante; as sobrante) {
+          <conc-estado dominio="sobrante" [codigo]="sobrante.estado" /> · {{ sobrante.valor | importe }}
+        } @else {
+          No es sobrante
+        }
+      </dd>
+      <dt>Documento del ERP</dt>
+      <dd>{{ d.documentoDelErp ?? 'Sin contabilizar' }}</dd>
+    </dl>
+    <ol>
+      @for (hecho of d.historia; track $index) {
+        <li>
+          {{ hecho.fecha | fechaHora }} · {{ hecho.quien ?? 'El motor' }} · {{ hecho.accion }}
+          @if (hecho.detalle; as detalle) {
+            : {{ detalle }}
+          }
+        </li>
+      }
+    </ol>
+  </section>
+} @else {
+  <conc-cargando [lineas]="6" texto="Cargando el detalle del voucher" />
+}

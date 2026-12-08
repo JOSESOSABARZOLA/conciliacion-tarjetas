@@ -338,6 +338,8 @@ export interface Progreso {
 
 /** Una fila de GET /cortes/{id}/transacciones (contrato 0.8.0-borrador). */
 export interface TransaccionDelCorte {
+  /** Para abrir su detalle (OPA-086; contrato 0.22.0-borrador, AP-302). */
+  transaccionId: number;
   liquidacion: string | null;
   voucher: string | null;
   lote: string | null;
@@ -729,6 +731,64 @@ export interface RastroDeError {
   candidatas: CuentaPorCobrarDelRastro[];
   parecidas: CuentaPorCobrarDelRastro[];
   historia: { fecha: string; quien: string | null; accion: string; detalle: string | null }[];
+}
+
+/** `CambioDelVale`: un campo que cambió al normalizar el vale o al reclasificarlo (contrato 0.22.0-borrador). */
+export interface CambioDelVale {
+  campo: string;
+  original: string | null;
+  /** Nulo si el campo no se guarda como dato del vale. */
+  transformado: string | null;
+}
+
+/** `CruceDelVale`: el cruce vivo del vale con una cuenta por cobrar. */
+export interface CruceDelVale {
+  matchId: number;
+  tipo: 'EXACTO' | 'DEBIL' | 'MANUAL';
+  estado: 'PROPUESTO' | 'CONFIRMADO';
+  regla: string;
+  corridaId: number | null;
+  cuentaPorCobrar: CuentaPorCobrarDelCruce;
+  diferenciaValor: Dinero;
+  confirmadoPor: string | null;
+  confirmadoAt: string | null;
+}
+
+/** `CalculoDelVale`: un cálculo vigente; la tasa es nula si el valor viene en el archivo. */
+export interface CalculoDelVale {
+  concepto: 'COMISION' | 'IVA' | 'RENTA' | 'FINANCIAMIENTO_EXCLUIDO' | 'AJUSTE_CENTAVOS';
+  base: Dinero;
+  tasa: string | null;
+  valor: Dinero;
+  regla: string;
+  corridaId: number;
+  packVersion: string;
+}
+
+/** `DetalleDeVoucher`: contra qué cruzó un vale, con qué regla y qué le pasó (OPA-086; contrato 0.22.0-borrador). */
+export interface DetalleDeVoucher {
+  vale: {
+    transaccionId: number;
+    corteId: number;
+    bancoId: number;
+    liquidacion: string | null;
+    lote: string | null;
+    voucher: string | null;
+    autorizacion: string | null;
+    marca: string | null;
+    fecha: string;
+    valor: Dinero;
+    estado: string;
+    esRechazo: boolean;
+  };
+  origen: RastroDeError['origen'];
+  cambios: CambioDelVale[];
+  cruce: CruceDelVale | null;
+  calculos: CalculoDelVale[];
+  error: { errorId: number; estado: string; motivo: string; etiqueta: string } | null;
+  sobrante: { sobranteId: number; estado: string; valor: Dinero } | null;
+  documentoDelErp: string | null;
+  historia: RastroDeError['historia'];
 }
 
 /** `FilasObservadas`: las filas de un archivo que la lectura dejó observadas o apartadas (contrato 0.16.0-borrador, OPA-082). */

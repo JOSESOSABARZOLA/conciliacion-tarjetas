@@ -83,6 +83,8 @@ export class Errores implements OnInit {
 
   /** El corte de la ruta {@code errores/:corteId}. */
   readonly corteId = input.required<string>();
+  /** El error cuyo rastro se abre al entrar, desde «Ir al error» del detalle de un voucher (SCR-007; AP-302). */
+  readonly rastro = input<string>();
 
   protected readonly corte = computed(() => Number(this.corteId()));
   protected readonly resumen = signal<ResumenDeErrores | null>(null);
@@ -118,13 +120,21 @@ export class Errores implements OnInit {
   async ngOnInit(): Promise<void> {
     this.puedeOperar.set(this.sesion.tieneRol(OPERAN));
     await this.recargar();
+    const rastro = Number(this.rastro());
+    if (Number.isInteger(rastro) && rastro > 0) {
+      await this.abrirRastro(rastro);
+    }
   }
 
 
   /** El rastro del error, en un diálogo (OPA-081; AP-276). */
   protected async verRastro(fila: ErrorDeConciliacion): Promise<void> {
+    await this.abrirRastro(fila.id);
+  }
+
+  private async abrirRastro(errorId: number): Promise<void> {
     try {
-      const rastro = await firstValueFrom(this.erroresApi.rastro(fila.id));
+      const rastro = await firstValueFrom(this.erroresApi.rastro(errorId));
       this.dialogo.open(RastroDelError, { data: rastro, width: '64rem', maxWidth: '95vw' });
     } catch (error) {
       this.error.set(diagnosticoDe(error));
