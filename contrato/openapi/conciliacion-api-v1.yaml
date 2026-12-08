@@ -1,10 +1,12 @@
-# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). 0.8.0-borrador: porcentaje y error del avance de la corrida (AP-221), nulos del avance y de las transacciones del corte (D-01). 0.9.0-borrador: aplicados y asignadoA de la bandeja de errores (AP-223), nulos del error (D-01). 0.10.0-borrador: verificacion de los sobrantes y derivados (AP-225). 0.11.0-borrador: conciliación contra el estado de cuenta (AP-226). 0.12.0-borrador: líneas de la vista previa, Exportacion y Exportable (AP-228). 0.13.0-borrador: consulta, OPA-079 y OPA-080 (AP-231). 0.20.0-borrador: el proceso en tres etapas (AP-293). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
+# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). 0.8.0-borrador: porcentaje y error del avance de la corrida (AP-221), nulos del avance y de las transacciones del corte (D-01). 0.9.0-borrador: aplicados y asignadoA de la bandeja de errores (AP-223), nulos del error (D-01). 0.10.0-borrador: verificacion de los sobrantes y derivados (AP-225). 0.11.0-borrador: conciliación contra el estado de cuenta (AP-226). 0.12.0-borrador: líneas de la vista previa, Exportacion y Exportable (AP-228). 0.13.0-borrador: consulta, OPA-079 y OPA-080 (AP-231). 0.20.0-borrador: el proceso en tres etapas (AP-293). 0.22.0-borrador: detalle del voucher, OPA-086 (AP-302). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
 # Generado a partir de DOC-015 §5.4.3 y SCREEN_API_MAPPING.md §4 (PROMPT 11).
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.21.1-borrador
-  description: '**0.21.1-borrador (AP-299, 08-dic-2026):** solo descripción: los 409 de `postCorridas` (OPA-013) y de `postExportaciones` (OPA-040) dicen todos los códigos que devuelve el backend, entre ellos `TRANSICION_INVALIDA` y su motivo. La interfaz no cambia.
+  version: 0.22.0-borrador
+  description: '**0.22.0-borrador (AP-302, 08-dic-2026):** el detalle de un voucher (RIP-02; HU-051; SCR-007). `getCortesXTransacciones` (OPA-022) suma `transaccionId` en cada vale, para abrir su detalle. `getTransaccionesX` (OPA-086, nueva) da el vale, cómo llegó (`OrigenDelVale`, la estructura del rastro), lo que cambió al normalizarlo, su cruce con quién y cuándo lo confirmó, sus cálculos vigentes con la versión del pack, su error o su sobrante, el documento del ERP y su historia en orden. Sin el valor acreditado (POR_CONFIRMAR) ni los filtros de la auditoría por objeto (RIP-06, para SCR-017). Solo suma: nada de lo anterior cambia.
+
+  **0.21.1-borrador (AP-299, 08-dic-2026):** solo descripción: los 409 de `postCorridas` (OPA-013) y de `postExportaciones` (OPA-040) dicen todos los códigos que devuelve el backend, entre ellos `TRANSICION_INVALIDA` y su motivo. La interfaz no cambia.
 
   **0.21.0-borrador (AP-296, 08-dic-2026):** la liquidación con varias acreditaciones posibles, a la vista y decidida por una persona. `LiquidacionContraEstadoDeCuenta` suma `creditos`: los créditos de la liquidación cuando son más de uno (los posibles, los del pago en varios créditos o los que una persona descartó), con su suma y su diferencia con lo esperado. `postLiquidacionesXDecidirAcreditacion` (OPA-085) elige el pago, uno o varios créditos, o dice que ninguno lo es. `getCortesX` (OPA-021) suma `etapas.liquidacionesPorRevisar`. Campos nuevos.
 
@@ -2477,6 +2479,10 @@ paths:
                       items:
                         type: object
                         properties:
+                          transaccionId:
+                            type: integer
+                            format: int64
+                            description: El vale, para abrir su detalle (OPA-086; AP-302)
                           liquidacion:
                             type:
                             - string
@@ -2517,6 +2523,7 @@ paths:
                             - 'null'
                             description: Número del documento del ERP de la exportación que incluyó la transacción; nulo mientras no se registre (SCR-013)
                         required:
+                        - transaccionId
                         - liquidacion
                         - voucher
                         - lote
@@ -8301,6 +8308,73 @@ paths:
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
+  /transacciones/{id}:
+    get:
+      operationId: getTransaccionesX
+      tags:
+      - Corridas y cortes
+      summary: Detalle de un voucher
+      x-id: OPA-086
+      x-estado: propuesto
+      x-fuente: AP-302 (líder técnico, 08-dic-2026); RIP-02
+      x-roles: AN, CO, AU, AD
+      x-pantallas: SCR-007
+      x-historias: HU-051, HU-017, HU-022, HU-034, HU-045
+      description: 'Contra qué cruzó un vale, con qué regla y qué le pasó (SCR-007; RF-064). El registro va tal como llegó en su archivo (AP-262) y, aparte, cada campo que una transformación del pack cambió, con su valor original y el que quedó. Los cálculos son los vigentes del vale, con la versión del pack de la corrida que los hizo. La historia une la recepción, los errores del vale con su auditoría, sus cruces (propuestos, confirmados, rechazados o deshechos) y su sobrante, en orden. Sin el valor acreditado, que es de la liquidación y está POR_CONFIRMAR, ni los filtros de la auditoría por objeto (RIP-06)'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: El `transaccionId` del vale (OPA-022)
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetalleDeVoucher'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '400':
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '404':
+          description: 'Recurso inexistente: `RECURSO_NO_ENCONTRADO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
 components:
   schemas:
     UsuarioActual:
@@ -8715,6 +8789,258 @@ components:
       - quien
       - accion
       - detalle
+    DetalleDeVoucher:
+      type: object
+      description: Contra qué cruzó un vale, con qué regla y qué le pasó (OPA-086; AP-302)
+      properties:
+        vale:
+          $ref: '#/components/schemas/ValeDelDetalle'
+        origen:
+          $ref: '#/components/schemas/OrigenDelVale'
+        cambios:
+          type: array
+          description: Cada campo que una transformación del pack cambió al normalizar el vale, y la reclasificación de la marca o del liquidador; vacío si nada cambió
+          items:
+            $ref: '#/components/schemas/CambioDelVale'
+        cruce:
+          anyOf:
+          - $ref: '#/components/schemas/CruceDelVale'
+          - type: 'null'
+          description: El cruce vivo del vale, propuesto o confirmado; nulo si no tiene
+        calculos:
+          type: array
+          description: Los cálculos vigentes del vale, en orden de concepto; vacío si ninguna corrida lo calculó
+          items:
+            $ref: '#/components/schemas/CalculoDelVale'
+        error:
+          anyOf:
+          - $ref: '#/components/schemas/ErrorDelVale'
+          - type: 'null'
+          description: El error abierto del vale o, si no tiene, el último; nulo si nunca tuvo
+        sobrante:
+          anyOf:
+          - $ref: '#/components/schemas/SobranteDelVale'
+          - type: 'null'
+          description: El sobrante vivo del vale o, si no tiene, el último; nulo si nunca fue sobrante
+        documentoDelErp:
+          type:
+          - string
+          - 'null'
+          description: El número del documento del ERP de la exportación que lo incluyó; nulo mientras no se contabilice
+        historia:
+          type: array
+          description: Lo que pasó con el vale, en orden
+          items:
+            $ref: '#/components/schemas/HechoDelRastro'
+      required:
+      - vale
+      - origen
+      - cambios
+      - cruce
+      - calculos
+      - error
+      - sobrante
+      - documentoDelErp
+      - historia
+    ValeDelDetalle:
+      type: object
+      description: El vale normalizado. Los textos son nulos si el archivo del liquidador no los trae (D-01)
+      properties:
+        transaccionId:
+          type: integer
+          format: int64
+        corteId:
+          type: integer
+          format: int64
+        bancoId:
+          type: integer
+          format: int64
+        liquidacion:
+          type:
+          - string
+          - 'null'
+        lote:
+          type:
+          - string
+          - 'null'
+        voucher:
+          type:
+          - string
+          - 'null'
+        autorizacion:
+          type:
+          - string
+          - 'null'
+        marca:
+          type:
+          - string
+          - 'null'
+          description: La marca con que se concilia; la reclasificada si se reclasificó (PMD-05)
+        fecha:
+          type: string
+          format: date
+        valor:
+          $ref: '#/components/schemas/Dinero'
+        estado:
+          type: string
+        esRechazo:
+          type: boolean
+          description: Si el pack lo marca como rechazo del liquidador (AP-191)
+      required:
+      - transaccionId
+      - corteId
+      - bancoId
+      - liquidacion
+      - lote
+      - voucher
+      - autorizacion
+      - marca
+      - fecha
+      - valor
+      - estado
+      - esRechazo
+    CambioDelVale:
+      type: object
+      description: Un campo del vale que cambió al normalizarlo (RB-7) o al reclasificarlo (PMD-05)
+      properties:
+        campo:
+          type: string
+          description: El campo del motor, como lo nombra el layout del pack; `marca` o `liquidador` en una reclasificación
+        original:
+          type:
+          - string
+          - 'null'
+          description: El valor como llegó
+        transformado:
+          type:
+          - string
+          - 'null'
+          description: El valor con que se concilia; nulo si el campo no se guarda como dato del vale
+      required:
+      - campo
+      - original
+      - transformado
+    CruceDelVale:
+      type: object
+      description: El cruce vivo del vale con una cuenta por cobrar
+      properties:
+        matchId:
+          type: integer
+          format: int64
+        tipo:
+          type: string
+          enum:
+          - EXACTO
+          - DEBIL
+          - MANUAL
+        estado:
+          type: string
+          enum:
+          - PROPUESTO
+          - CONFIRMADO
+        regla:
+          type: string
+          description: El nivel del pack con que se obtuvo, o la regla del cruce manual (CA-019-02)
+        corridaId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: La corrida que lo hizo; nula en un cruce manual (DEC-058)
+        cuentaPorCobrar:
+          $ref: '#/components/schemas/CuentaPorCobrarDelCruce'
+        diferenciaValor:
+          $ref: '#/components/schemas/Dinero'
+        confirmadoPor:
+          type:
+          - string
+          - 'null'
+          description: Quién lo confirmó; nulo en un cruce exacto, que no necesita confirmación, o mientras esté propuesto
+        confirmadoAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - matchId
+      - tipo
+      - estado
+      - regla
+      - corridaId
+      - cuentaPorCobrar
+      - diferenciaValor
+      - confirmadoPor
+      - confirmadoAt
+    CalculoDelVale:
+      type: object
+      properties:
+        concepto:
+          type: string
+          enum:
+          - COMISION
+          - IVA
+          - RENTA
+          - FINANCIAMIENTO_EXCLUIDO
+          - AJUSTE_CENTAVOS
+        base:
+          $ref: '#/components/schemas/Dinero'
+        tasa:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d+\.\d{4}$
+          description: Porcentaje como texto decimal con escala 4; nulo si el valor viene en el archivo
+        valor:
+          $ref: '#/components/schemas/Dinero'
+        regla:
+          type: string
+        corridaId:
+          type: integer
+          format: int64
+        packVersion:
+          type: string
+          description: La versión del pack de la corrida que lo calculó
+      required:
+      - concepto
+      - base
+      - tasa
+      - valor
+      - regla
+      - corridaId
+      - packVersion
+    ErrorDelVale:
+      type: object
+      properties:
+        errorId:
+          type: integer
+          format: int64
+          description: Para abrir su rastro (OPA-081)
+        estado:
+          type: string
+        motivo:
+          type: string
+        etiqueta:
+          type: string
+          description: El motivo en palabras de la analista
+      required:
+      - errorId
+      - estado
+      - motivo
+      - etiqueta
+    SobranteDelVale:
+      type: object
+      properties:
+        sobranteId:
+          type: integer
+          format: int64
+        estado:
+          type: string
+        valor:
+          $ref: '#/components/schemas/Dinero'
+      required:
+      - sobranteId
+      - estado
+      - valor
     FilasObservadas:
       type: object
       description: Las filas de un archivo que la lectura dejó observadas o apartadas (AP-276)
