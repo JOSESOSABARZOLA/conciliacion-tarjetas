@@ -94,8 +94,8 @@ public class CorridaQueryService {
      * @param preparada hay una preparación completada y ningún archivo validado del corte espera la suya
      * @param archivosSinPreparar los archivos validados del corte, o de una corrida que falló, que esperan su preparación
      * @param bancoListo el corte está preparado y ninguna liquidación espera una decisión frente al estado de cuenta
-     * @param liquidacionesPorDecidir las liquidaciones sin pagar por cruzar, propuestas, con otro monto o con varias
-     *     acreditaciones
+     * @param liquidacionesPorDecidir las liquidaciones sin pagar por cruzar, propuestas o con otro monto (AP-295: varias
+     *     acreditaciones no cuenta)
      * @param conciliada hay una conciliación completada después de la última preparación
      * @param valesEsperandoBanco los vales del corte de liquidaciones que el banco todavía no pagó
      */

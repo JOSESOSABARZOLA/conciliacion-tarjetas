@@ -179,13 +179,16 @@ public class EstadoDeCuentaQueryService {
     }
 
     /**
-     * Los resultados que esperan una decisión de una persona: por cruzar, propuesta, con otro monto o con varias
-     * acreditaciones. Mientras una liquidación del corte esté en uno de ellos, el banco no está listo y no se concilia
-     * con las cuentas por cobrar (AP-293, D-O1). Las demás ya tienen la suya: pagada, rechazada, sin acreditación o
-     * pendiente de fin de mes.
+     * Los resultados que esperan una decisión de una persona: por cruzar, propuesta o con otro monto. Mientras una
+     * liquidación del corte esté en uno de ellos, el banco no está listo y no se concilia con las cuentas por cobrar
+     * (AP-293, D-O1). Las demás ya tienen la suya: pagada, rechazada, sin acreditación o pendiente de fin de mes.
+     *
+     * <p>Varias acreditaciones posibles ({@link Resultado#COLISION}) no espera una decisión: ninguna acción del panel la
+     * resuelve todavía, y bloquearía el corte entero. Sus vales esperan al banco, como los de una liquidación sin pago,
+     * y la liquidación sigue en amarillo (AP-295).
      */
     public static final Set<Resultado> POR_DECIDIR =
-            EnumSet.of(Resultado.POR_CRUZAR, Resultado.PROPUESTA, Resultado.CON_DIFERENCIA, Resultado.COLISION);
+            EnumSet.of(Resultado.POR_CRUZAR, Resultado.PROPUESTA, Resultado.CON_DIFERENCIA);
 
     private static final String PAGADA = "CONCILIADA_BANCO";
 

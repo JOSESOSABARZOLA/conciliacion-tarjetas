@@ -105,6 +105,16 @@ class EstadoDeCuentaQueryServiceTest {
     }
 
     @Test
+    @DisplayName(
+            "CP-041-01-23 Esperan una decisión las liquidaciones por cruzar, propuestas o con otro monto; varias"
+                    + " acreditaciones posibles no, porque ninguna acción la resuelve todavía y bloquearía el corte entero (AP-295)")
+    void porDecidir() {
+        assertThat(EstadoDeCuentaQueryService.POR_DECIDIR)
+                .containsExactlyInAnyOrder(Resultado.POR_CRUZAR, Resultado.PROPUESTA, Resultado.CON_DIFERENCIA)
+                .doesNotContain(Resultado.COLISION);
+    }
+
+    @Test
     @DisplayName("CP-041-01-8 El control total suma lo esperado de todas las liquidaciones y lo acreditado de cada una,"
             + " sin el crédito de una rechazada; cuadra solo si la diferencia es cero, y los créditos sin liquidación"
             + " van aparte (CA-041-01; AP-286)")

@@ -2329,7 +2329,7 @@ paths:
                         description: El corte está preparado y ninguna liquidación espera una decisión frente al estado de cuenta
                       liquidacionesPorDecidir:
                         type: integer
-                        description: Liquidaciones por cruzar, propuestas, con otro monto o con varias acreditaciones
+                        description: Liquidaciones por cruzar, propuestas o con otro monto. Varias acreditaciones no cuenta: sus vales esperan al banco (AP-295)
                       conciliada:
                         type: boolean
                         description: Hay una corrida de conciliación completada después de la última preparación
@@ -9052,7 +9052,7 @@ components:
           description: Ninguna liquidación espera una decisión; con el corte preparado, habilita la etapa 3 (AP-293)
         liquidacionesPorDecidir:
           type: integer
-          description: Liquidaciones por cruzar, propuestas, con otro monto o con varias acreditaciones (AP-293)
+          description: Liquidaciones por cruzar, propuestas o con otro monto (AP-293). Varias acreditaciones no cuenta: sus vales esperan al banco (AP-295)
       required:
       - propuestas
       - confirmadas

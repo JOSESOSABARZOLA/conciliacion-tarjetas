@@ -625,10 +625,12 @@ class EstadoDeCuentaTest {
                 .isZero();
         escenarios.cargarEstadoDeCuenta(escenario);
 
+        // Las dos propuestas esperan una decisión; la liquidación con varias acreditaciones no (AP-295)
         mvc.perform(cruzar(corteId, "ANALISTA"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.bancoListo").value(false))
-                .andExpect(jsonPath("$.liquidacionesPorDecidir").value(3));
+                .andExpect(jsonPath("$.liquidacionesPorDecidir").value(2))
+                .andExpect(jsonPath("$.colisiones").value(1));
         mvc.perform(post("/api/v1/corridas")
                         .with(UsuariosDePrueba.sesion(usuarios, "ANALISTA"))
                         .with(csrf())
@@ -649,10 +651,29 @@ class EstadoDeCuentaTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.etapas.preparada").value(true))
                 .andExpect(jsonPath("$.etapas.bancoListo").value(false))
-                .andExpect(jsonPath("$.etapas.liquidacionesPorDecidir").value(3))
+                .andExpect(jsonPath("$.etapas.liquidacionesPorDecidir").value(2))
                 .andExpect(jsonPath("$.etapas.conciliada").value(true))
                 .andExpect(jsonPath("$.etapas.valesEsperandoBanco").value(18));
 
+        mvc.perform(tratar(propuesto(escenario, "0.00"), "confirmar", "{}", "ANALISTA"))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/v1/cortes/" + corteId + "/estado-cuenta")
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resumen.liquidacionesPorDecidir").value(1))
+                .andExpect(jsonPath("$.resumen.bancoListo").value(false));
+    }
+
+    @Test
+    @DisplayName("CP-041-01-22 Una liquidación con varias acreditaciones posibles no bloquea el corte: con las demás"
+            + " decididas, el banco está listo, la conciliación con las cuentas por cobrar cruza lo que el banco"
+            + " pagó y sus vales siguen esperando al banco, en amarillo (AP-295)")
+    void variasAcreditacionesNoBloquean() throws Exception {
+        Escenario escenario = preparadoConEstadoDeCuenta();
+        long corteId = escenario.corteId();
+        String conVarias = liquidaciones(escenario).get(2);
+        mvc.perform(cruzar(corteId, "ANALISTA")).andExpect(status().isOk());
         mvc.perform(tratar(propuesto(escenario, "0.00"), "confirmar", "{}", "ANALISTA"))
                 .andExpect(status().isOk());
         mvc.perform(tratar(
@@ -662,11 +683,43 @@ class EstadoDeCuentaTest {
                         "ANALISTA"))
                 .andExpect(status().isOk());
 
-        mvc.perform(get("/api/v1/cortes/" + corteId + "/estado-cuenta")
-                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+        String vista = vista(corteId);
+        assertThat(linea(vista, conVarias))
+                .containsEntry("resultado", "COLISION")
+                .containsEntry("semaforo", "AMARILLO");
+        assertThat(JsonPath.<Integer>read(vista, "$.resumen.colisiones")).isEqualTo(1);
+        assertThat(JsonPath.<Integer>read(vista, "$.resumen.liquidacionesPorDecidir"))
+                .isZero();
+        assertThat(JsonPath.<Boolean>read(vista, "$.resumen.bancoListo")).isTrue();
+
+        long corrida = escenarios().conciliarConLasCuentasPorCobrar(corteId);
+        assertThat(jdbc.queryForObject("SELECT estado FROM corridas WHERE id = ?", String.class, corrida))
+                .isEqualTo("COMPLETADA");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM matches WHERE corrida_id = ?", Integer.class, corrida))
+                .as("cruza los vales de las dos liquidaciones confirmadas")
+                .isPositive();
+        assertThat(jdbc.queryForList(
+                        "SELECT DISTINCT t.estado FROM transacciones_canonicas t"
+                                + " JOIN liquidaciones l ON l.id = t.liquidacion_id"
+                                + " WHERE l.corte_id = ? AND l.numero_liquidacion = ? AND NOT t.es_rechazo",
+                        String.class,
+                        corteId,
+                        conVarias))
+                .as("los vales de la liquidación con varias acreditaciones esperan al banco")
+                .containsExactly("NORMALIZADA");
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM matches m JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
+                                + " JOIN liquidaciones l ON l.id = t.liquidacion_id"
+                                + " WHERE m.corrida_id = ? AND l.numero_liquidacion = ?",
+                        Integer.class,
+                        corrida,
+                        conVarias))
+                .isZero();
+        mvc.perform(get("/api/v1/cortes/" + corteId).with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.resumen.liquidacionesPorDecidir").value(1))
-                .andExpect(jsonPath("$.resumen.bancoListo").value(false));
+                .andExpect(jsonPath("$.etapas.bancoListo").value(true))
+                .andExpect(jsonPath("$.etapas.liquidacionesPorDecidir").value(0))
+                .andExpect(jsonPath("$.etapas.conciliada").value(true));
     }
 
     private long diners() {
