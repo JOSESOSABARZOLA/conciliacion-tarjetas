@@ -1,10 +1,12 @@
-# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). 0.8.0-borrador: porcentaje y error del avance de la corrida (AP-221), nulos del avance y de las transacciones del corte (D-01). 0.9.0-borrador: aplicados y asignadoA de la bandeja de errores (AP-223), nulos del error (D-01). 0.10.0-borrador: verificacion de los sobrantes y derivados (AP-225). 0.11.0-borrador: conciliación contra el estado de cuenta (AP-226). 0.12.0-borrador: líneas de la vista previa, Exportacion y Exportable (AP-228). 0.13.0-borrador: consulta, OPA-079 y OPA-080 (AP-231). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
+# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). 0.8.0-borrador: porcentaje y error del avance de la corrida (AP-221), nulos del avance y de las transacciones del corte (D-01). 0.9.0-borrador: aplicados y asignadoA de la bandeja de errores (AP-223), nulos del error (D-01). 0.10.0-borrador: verificacion de los sobrantes y derivados (AP-225). 0.11.0-borrador: conciliación contra el estado de cuenta (AP-226). 0.12.0-borrador: líneas de la vista previa, Exportacion y Exportable (AP-228). 0.13.0-borrador: consulta, OPA-079 y OPA-080 (AP-231). 0.20.0-borrador: el proceso en tres etapas (AP-293). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
 # Generado a partir de DOC-015 §5.4.3 y SCREEN_API_MAPPING.md §4 (PROMPT 11).
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.19.0-borrador
-  description: '**0.19.0-borrador (AP-286, 07-dic-2026):** el cuadre con el banco a la vista (SCR-011, SCR-002). `LiquidacionContraEstadoDeCuenta` suma `numeroLiquidacion5d` y `sumas` (vales, total del vale, comisión, valor a pagar y retenciones, sin rechazados ni anulados). `ResumenEstadoDeCuenta` suma `totales` (esperado, acreditado, diferencia, si cuadra y, por AP-287, las `sumas` de los vales de todas las liquidaciones) y `creditosSinLiquidacion` (conteo y monto). La tarjeta de `getDashboard` (OPA-004) suma `estadoCuenta`. `getCortesXLibroDeCuadreXlsx` (OPA-084) genera el libro de cuadre del corte en Excel. Campos nuevos; ninguno cambia de significado.
+  version: 0.20.0-borrador
+  description: '**0.20.0-borrador (AP-293, 07-dic-2026):** el proceso en tres etapas, con el banco antes que las cuentas por cobrar. `postCorridas` (OPA-013) recibe `etapa`: `PREPARAR` normaliza, separa los rechazados y calcula sin el reporte del ERP (corrida de tipo `PREPARACION`); `CONCILIAR` cruza con el reporte del ERP solo los vales de liquidaciones pagadas y se niega con 422 `CORTE_SIN_PREPARAR` o `BANCO_PENDIENTE`. El resultado de una corrida suma `esperandoBanco`, en registros y en monto. `getCortesX` (OPA-021) suma `etapas` y `checklistCierre.valesEsperandoBanco`. `ResumenEstadoDeCuenta` suma `bancoListo` y `liquidacionesPorDecidir`. Generar el archivo para el ERP (OPA-040) se niega con 409 `BANCO_PENDIENTE`. Campos nuevos; `etapa` es opcional y vale `CONCILIAR` si falta.
+
+  **0.19.0-borrador (AP-286, 07-dic-2026):** el cuadre con el banco a la vista (SCR-011, SCR-002). `LiquidacionContraEstadoDeCuenta` suma `numeroLiquidacion5d` y `sumas` (vales, total del vale, comisión, valor a pagar y retenciones, sin rechazados ni anulados). `ResumenEstadoDeCuenta` suma `totales` (esperado, acreditado, diferencia, si cuadra y, por AP-287, las `sumas` de los vales de todas las liquidaciones) y `creditosSinLiquidacion` (conteo y monto). La tarjeta de `getDashboard` (OPA-004) suma `estadoCuenta`. `getCortesXLibroDeCuadreXlsx` (OPA-084) genera el libro de cuadre del corte en Excel. Campos nuevos; ninguno cambia de significado.
 
   **0.18.0-borrador (AP-285, 07-dic-2026):** la fecha de pago de una liquidación en el estado de cuenta del corte (SCR-011). `LiquidacionContraEstadoDeCuenta` suma `fechaPago` y `origenFechaPago`: la fecha de la acreditación confirmada y, si no la hay, la que declara el liquidador en su archivo. Solo informativa. `fechaPagoReal` no cambia.
 
@@ -1298,6 +1300,13 @@ paths:
                 corteId:
                   type: integer
                   format: int64
+                etapa:
+                  type: string
+                  enum:
+                  - PREPARAR
+                  - CONCILIAR
+                  default: CONCILIAR
+                  description: '`PREPARAR` (etapa 1) normaliza los archivos validados del corte, separa los rechazados y calcula, sin el reporte del ERP. `CONCILIAR` (etapa 3) cruza con el reporte del ERP los vales de las liquidaciones pagadas: exige el corte preparado y ninguna liquidación esperando una decisión frente al estado de cuenta (AP-293)'
               required:
               - bancoId
               - corteId
@@ -1357,7 +1366,7 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '422':
-          description: Regla de negocio incumplida
+          description: 'Regla de negocio incumplida: `CORTE_SIN_PREPARAR` (hay archivos validados del corte sin preparar, o ninguna preparación completada), `BANCO_PENDIENTE` (alguna liquidación espera una decisión frente al estado de cuenta) (AP-293)'
           content:
             application/problem+json:
               schema:
@@ -1566,6 +1575,9 @@ paths:
                       propuestasDebiles:
                         type: integer
                         description: Cruces débiles propuestos sin confirmar (AP-192)
+                      esperandoBanco:
+                        type: integer
+                        description: Vales de liquidaciones que el banco todavía no pagó; no se cruzan con el reporte del ERP (AP-293). Cero en las corridas anteriores
                       totalRegistros:
                         type: integer
                       totalMonto:
@@ -1596,6 +1608,7 @@ paths:
                     - excluidos
                     - rechazadas
                     - propuestasDebiles
+                    - esperandoBanco
                     - totalRegistros
                     - totalMonto
                     - diferencia
@@ -1621,6 +1634,8 @@ paths:
                         $ref: '#/components/schemas/Dinero'
                       propuestasDebiles:
                         $ref: '#/components/schemas/Dinero'
+                      esperandoBanco:
+                        $ref: '#/components/schemas/Dinero'
                     required:
                     - conciliadas
                     - pendientesLegitimas
@@ -1629,6 +1644,7 @@ paths:
                     - excluidos
                     - rechazadas
                     - propuestasDebiles
+                    - esperandoBanco
                   pctCruce:
                     type:
                     - string
@@ -2291,12 +2307,40 @@ paths:
                         - boolean
                         - 'null'
                         description: Nulo mientras la cuenta transitoria no se calcule (D-01)
+                      valesEsperandoBanco:
+                        type: integer
+                        description: Vales de liquidaciones que el banco todavía no pagó; el corte no se cierra con ellos (AP-293, D-P4, provisional hasta Q-113)
                     required:
                     - erroresAbiertos
                     - debilesPendientes
                     - sobrantesSinExportar
                     - exportacionesContabilizadas
                     - transitoriaCero
+                    - valesEsperandoBanco
+                  etapas:
+                    type: object
+                    description: Las tres etapas del corte (AP-293)
+                    properties:
+                      preparada:
+                        type: boolean
+                        description: Hay una preparación completada y ningún archivo validado del corte espera la suya
+                      bancoListo:
+                        type: boolean
+                        description: El corte está preparado y ninguna liquidación espera una decisión frente al estado de cuenta
+                      liquidacionesPorDecidir:
+                        type: integer
+                        description: Liquidaciones por cruzar, propuestas, con otro monto o con varias acreditaciones
+                      conciliada:
+                        type: boolean
+                        description: Hay una corrida de conciliación completada después de la última preparación
+                      valesEsperandoBanco:
+                        type: integer
+                    required:
+                    - preparada
+                    - bancoListo
+                    - liquidacionesPorDecidir
+                    - conciliada
+                    - valesEsperandoBanco
                   corridas:
                     type: array
                     description: Las corridas del corte, de la más reciente a la más antigua (AP-220)
@@ -2313,6 +2357,7 @@ paths:
                 - numeroDiarioAx
                 - liquidaciones
                 - checklistCierre
+                - etapas
                 - corridas
           headers:
             X-Request-Id:
@@ -2686,7 +2731,7 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '409':
-          description: 'Conflicto de estado: `ERRORES_ABIERTOS`, `TRANSITORIA_NO_CERO`, `DIARIO_NO_REGISTRADO`'
+          description: 'Conflicto de estado: `ERRORES_ABIERTOS`, `TRANSITORIA_NO_CERO`, `DIARIO_NO_REGISTRADO`, `VALES_ESPERANDO_BANCO` (AP-293)'
           content:
             application/problem+json:
               schema:
@@ -4935,7 +4980,7 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '409':
-          description: 'Conflicto de estado: `EXPORTACION_VIVA_EXISTENTE`'
+          description: 'Conflicto de estado: `EXPORTACION_VIVA_EXISTENTE`, `BANCO_PENDIENTE` (alguna liquidación del corte espera una decisión frente al estado de cuenta; AP-293)'
           content:
             application/problem+json:
               schema:
@@ -8680,8 +8725,10 @@ components:
         tipo:
           type: string
           enum:
+          - PREPARACION
           - CONCILIACION
           - REPROCESO_ERRORES
+          description: '`PREPARACION`: la etapa 1 (AP-293)'
         estado:
           type: string
           enum:
@@ -9000,6 +9047,12 @@ components:
           required:
           - conteo
           - monto
+        bancoListo:
+          type: boolean
+          description: Ninguna liquidación espera una decisión; con el corte preparado, habilita la etapa 3 (AP-293)
+        liquidacionesPorDecidir:
+          type: integer
+          description: Liquidaciones por cruzar, propuestas, con otro monto o con varias acreditaciones (AP-293)
       required:
       - propuestas
       - confirmadas
@@ -9013,6 +9066,8 @@ components:
       - semaforo
       - totales
       - creditosSinLiquidacion
+      - bancoListo
+      - liquidacionesPorDecidir
     SumasDeLiquidacion:
       type: object
       description: 'Las sumas de los vales de una liquidación, sin los rechazados ni los anulados, como la tabla dinámica de la analista (AP-286). Los importes son los que trae el archivo del liquidador'
