@@ -81,10 +81,13 @@ public class ManejadorDeErrores {
     public ResponseEntity<Problema> estadoDeCuenta(EstadoDeCuentaNoValido error) {
         return switch (error.motivo()) {
             case CORTE_CERRADO -> responder(409, "PERIODO_CERRADO", error.getMessage(), List.of());
-            case SIN_ESTADO_DE_CUENTA, CRUCE_NO_PROPUESTO ->
+            case SIN_ESTADO_DE_CUENTA, CRUCE_NO_PROPUESTO, SIN_VARIAS_ACREDITACIONES ->
                 responder(409, TRANSICION_INVALIDA, error.getMessage(), List.of());
             case JUSTIFICACION_OBLIGATORIA ->
                 responder(422, "JUSTIFICACION_OBLIGATORIA", error.getMessage(), List.of());
+            // Decidir el pago entre varias acreditaciones (OPA-085; AP-296)
+            case ACREDITACION_NO_VALIDA -> responder(422, "ACREDITACION_NO_VALIDA", error.getMessage(), List.of());
+            case MOTIVO_OBLIGATORIO -> responder(422, "MOTIVO_OBLIGATORIO", error.getMessage(), List.of());
         };
     }
 

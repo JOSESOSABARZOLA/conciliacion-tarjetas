@@ -241,6 +241,14 @@ public final class GeneradorDeSinteticos {
         return EstadoCuentaSintetico.escribir(EscenarioDiners.crear(corte, semilla));
     }
 
+    /**
+     * Un segundo estado de cuenta con el pago de la tercera liquidación partido en dos depósitos, que juntos suman lo
+     * que se debía pagar (AP-296).
+     */
+    public static byte[] estadoDeCuentaConPagoPartido(LocalDate corte, long semilla) {
+        return EstadoCuentaSintetico.pagoPartido(EscenarioDiners.crear(corte, semilla));
+    }
+
     /** Lo que el liquidador deposita por cada liquidación de la entrega, por número de liquidación (DIN-15). */
     public static Map<String, BigDecimal> valorDepositadoPorLiquidacion(LocalDate corte, long semilla) {
         return EstadoCuentaSintetico.depositadoPorLiquidacion(EscenarioDiners.crear(corte, semilla));

@@ -2,6 +2,7 @@ package com.veris.conciliacion.api.web.estadocuenta;
 
 import com.veris.conciliacion.api.web.comun.ErrorDeLaApi;
 import com.veris.conciliacion.api.web.comun.UsuarioAutenticado;
+import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.CreditosResponse;
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.CreditosSinLiquidacionResponse;
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.EstadoDeCuentaResponse;
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.LiquidacionResponse;
@@ -20,11 +21,13 @@ import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryS
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Totales;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Vista;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaService;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaService.DecisionDeAcreditacion;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaService.Tratado;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.MovimientoBancario;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.SumasDeLiquidacion;
 import com.veris.conciliacion.core.canonical.Money;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,7 +38,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * La conciliación de las liquidaciones de un corte contra el estado de cuenta del banco receptor (SCR-011; RIP-03;
- * HU-041): cruzar, consultar, confirmar y rechazar (OPA-075 a OPA-078; AP-226).
+ * HU-041): cruzar, consultar, confirmar y rechazar (OPA-075 a OPA-078; AP-226), y decidir el pago de una liquidación
+ * con varias acreditaciones posibles (OPA-085; AP-296).
  */
 @RestController
 public class EstadoDeCuentaController {
@@ -88,6 +92,22 @@ public class EstadoDeCuentaController {
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
         cruceExistente(cruceId);
         return lineaDe(estadoDeCuenta.rechazar(cruceId, peticion.motivo().strip(), usuario.id()));
+    }
+
+    @PostMapping("/api/v1/liquidaciones/{id}/decidir-acreditacion")
+    public LiquidacionResponse decidirAcreditacion(
+            @PathVariable("id") long liquidacionId,
+            @Valid @RequestBody AcreditacionDecidirRequest peticion,
+            @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        if (!estadoDeCuenta.existeLiquidacion(liquidacionId)) {
+            throw ErrorDeLaApi.noEncontrado("No existe la liquidación " + liquidacionId);
+        }
+        DecisionDeAcreditacion decision =
+                DecisionDeAcreditacion.valueOf(peticion.decision().name());
+        Optional<String> texto = Optional.ofNullable(
+                decision == DecisionDeAcreditacion.ELEGIR ? peticion.justificacion() : peticion.motivo());
+        List<Long> partidas = Optional.ofNullable(peticion.partidas()).orElse(List.of());
+        return lineaDe(estadoDeCuenta.decidirAcreditacion(liquidacionId, decision, partidas, texto, usuario.id()));
     }
 
     private void existe(long corteId) {
@@ -158,6 +178,7 @@ public class EstadoDeCuentaController {
                 linea.fechaCorte().orElse(null),
                 linea.valorEsperado().toString(),
                 linea.acreditacion().map(EstadoDeCuentaController::movimiento).orElse(null),
+                creditos(linea),
                 linea.diferencia().map(Money::toString).orElse(null),
                 linea.resultado().name(),
                 linea.semaforo().name(),
@@ -167,6 +188,23 @@ public class EstadoDeCuentaController {
                 fechaDePago.map(fecha -> fecha.origen().name()).orElse(null),
                 linea.numeroLiquidacion5d().orElse(null),
                 sumas(linea.sumas()));
+    }
+
+    /** Sus créditos cuando son más de uno, con su suma y su diferencia, calculadas aquí y no en el panel (R-10). */
+    private static CreditosResponse creditos(LineaDeLiquidacion linea) {
+        if (linea.creditos().isEmpty()) {
+            return null;
+        }
+        Money suma = Money.CERO;
+        for (MovimientoBancario credito : linea.creditos()) {
+            suma = suma.mas(credito.valor());
+        }
+        return new CreditosResponse(
+                linea.creditos().stream()
+                        .map(EstadoDeCuentaController::movimiento)
+                        .toList(),
+                suma.toString(),
+                suma.menos(linea.valorEsperado()).toString());
     }
 
     private static MovimientoResponse movimiento(MovimientoBancario movimiento) {

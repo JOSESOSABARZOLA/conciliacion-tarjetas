@@ -4,8 +4,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Las respuestas de la conciliación contra el estado de cuenta (contrato 0.20.0-borrador; AP-226, AP-277, AP-286,
- * AP-293).
+ * Las respuestas de la conciliación contra el estado de cuenta (contrato 0.21.0-borrador; AP-226, AP-277, AP-286,
+ * AP-293, AP-296).
  */
 public final class EstadoDeCuentaResponses {
 
@@ -58,6 +58,7 @@ public final class EstadoDeCuentaResponses {
             LocalDate fechaCorte,
             String valorEsperado,
             MovimientoResponse acreditacion,
+            CreditosResponse creditos,
             String diferencia,
             String resultado,
             String semaforo,
@@ -67,6 +68,12 @@ public final class EstadoDeCuentaResponses {
             String origenFechaPago,
             String numeroLiquidacion5d,
             SumasResponse sumas) {}
+
+    /**
+     * {@code CreditosDeLaLiquidacion}: sus créditos cuando son más de uno, con su suma y la diferencia con lo esperado
+     * (AP-296).
+     */
+    public record CreditosResponse(List<MovimientoResponse> movimientos, String suma, String diferencia) {}
 
     /** 200 de {@code GET /cortes/{id}/estado-cuenta}. */
     public record EstadoDeCuentaResponse(

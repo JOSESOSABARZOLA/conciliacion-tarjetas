@@ -722,6 +722,250 @@ class EstadoDeCuentaTest {
                 .andExpect(jsonPath("$.etapas.conciliada").value(true));
     }
 
+    @Test
+    @DisplayName(
+            "CP-041-01-24 Una liquidación con varias acreditaciones posibles muestra sus créditos, con su suma y su"
+                    + " diferencia con lo esperado, y el corte dice cuántas hay por revisar (AP-296)")
+    void variasAcreditacionesALaVista() throws Exception {
+        Escenario escenario = preparadoConEstadoDeCuenta();
+        long corteId = escenario.corteId();
+        String conVarias = liquidaciones(escenario).get(2);
+        BigDecimal esperado = new BigDecimal(esperado(escenario, conVarias));
+        mvc.perform(cruzar(corteId, "ANALISTA")).andExpect(status().isOk());
+
+        String vista = vista(corteId);
+        Map<String, Object> linea = linea(vista, conVarias);
+        assertThat(linea).containsEntry("resultado", "COLISION").containsEntry("acreditacion", null);
+        List<String> documentos = JsonPath.read(
+                vista,
+                "$.liquidaciones[?(@.numeroLiquidacion == '" + conVarias + "')].creditos.movimientos[*].documento");
+        assertThat(documentos).containsExactly("DOC-SINT-2", "DOC-SINT-102");
+        Map<String, Object> creditos = creditos(vista, conVarias);
+        assertThat(importe(creditos.get("suma"))).isEqualByComparingTo(esperado.add(esperado));
+        assertThat(importe(creditos.get("diferencia"))).isEqualByComparingTo(esperado);
+        assertThat(linea(vista, liquidaciones(escenario).get(0)))
+                .as("con un solo crédito, va en acreditacion")
+                .containsEntry("creditos", null);
+        mvc.perform(get("/api/v1/cortes/" + corteId).with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.etapas.liquidacionesPorRevisar").value(1));
+    }
+
+    @Test
+    @DisplayName(
+            "CP-041-01-25 Elegir uno de los créditos posibles como el pago concilia la liquidación con el banco con"
+                    + " la fecha de ese crédito, concilia el movimiento y queda en la auditoría; no se decide dos veces, y"
+                    + " el auditor no decide (AP-296)")
+    void elegirUnCredito() throws Exception {
+        Escenario escenario = preparadoConEstadoDeCuenta();
+        long corteId = escenario.corteId();
+        String conVarias = liquidaciones(escenario).get(2);
+        mvc.perform(cruzar(corteId, "ANALISTA")).andExpect(status().isOk());
+        String vista = vista(corteId);
+        long liquidacion = liquidacionId(vista, conVarias);
+        long segundo = partida(vista, conVarias, "DOC-SINT-102");
+
+        mvc.perform(decidir(liquidacion, "{\"decision\":\"ELEGIR\",\"partidas\":[" + segundo + "]}", "AUDITOR"))
+                .andExpect(status().isForbidden());
+        mvc.perform(decidir(liquidacion, "{\"decision\":\"ELEGIR\",\"partidas\":[" + segundo + "]}", "ANALISTA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultado").value("CONFIRMADA"))
+                .andExpect(jsonPath("$.semaforo").value("VERDE"))
+                .andExpect(jsonPath("$.acreditacion.documento").value("DOC-SINT-102"))
+                .andExpect(jsonPath("$.creditos").doesNotExist())
+                .andExpect(jsonPath("$.fechaPagoReal")
+                        .value(escenario.fechaCorte().plusDays(3).toString()));
+
+        assertThat(jdbc.queryForObject("SELECT estado FROM liquidaciones WHERE id = ?", String.class, liquidacion))
+                .isEqualTo("CONCILIADA_BANCO");
+        assertThat(jdbc.queryForObject(
+                        "SELECT estado_conciliacion FROM partidas_estado_cuenta WHERE id = ?", String.class, segundo))
+                .isEqualTo("CONCILIADA");
+        Map<String, Object> cruce = jdbc.queryForMap(
+                "SELECT c.id, c.tipo, c.estado FROM cruces_bancarios c"
+                        + " JOIN cruce_bancario_liquidaciones l ON l.cruce_bancario_id = c.id"
+                        + " WHERE l.liquidacion_id = ?",
+                liquidacion);
+        assertThat(cruce).containsEntry("tipo", "MANUAL").containsEntry("estado", "CONFIRMADO");
+        assertThat(jdbc.queryForObject(
+                        "SELECT contexto->>'decision' FROM auditoria WHERE accion = 'CRUCE_BANCARIO_CONFIRMADO'"
+                                + " AND registro_id = ?",
+                        String.class,
+                        cruce.get("id")))
+                .isEqualTo("ELEGIR");
+        mvc.perform(decidir(liquidacion, "{\"decision\":\"ELEGIR\",\"partidas\":[" + segundo + "]}", "ANALISTA"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("TRANSICION_INVALIDA"));
+        mvc.perform(get("/api/v1/cortes/" + corteId).with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.etapas.liquidacionesPorRevisar").value(0));
+        mvc.perform(decidir(999_999_999L, "{\"decision\":\"NINGUNA\",\"motivo\":\"x\"}", "ANALISTA"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("CP-041-01-26 El pago partido en varios créditos se elige junto: sin diferencia no pide justificación;"
+            + " la fecha de pago es la del último crédito; lo elegido debe ser de los posibles, sin repetir; y en el"
+            + " libro todos cruzan y la liquidación se suma una vez (AP-296)")
+    void pagoEnVariosCreditos() throws Exception {
+        Escenario escenario = preparadoConEstadoDeCuenta();
+        long corteId = escenario.corteId();
+        escenarios().cargarEstadoDeCuentaConPagoPartido(escenario);
+        String conVarias = liquidaciones(escenario).get(2);
+        BigDecimal esperado = new BigDecimal(esperado(escenario, conVarias));
+        mvc.perform(cruzar(corteId, "ANALISTA")).andExpect(status().isOk());
+        String vista = vista(corteId);
+        long liquidacion = liquidacionId(vista, conVarias);
+        long entero = partida(vista, conVarias, "DOC-SINT-2");
+        long primeraParte = partida(vista, conVarias, "DOC-SINT-202");
+        long segundaParte = partida(vista, conVarias, "DOC-SINT-302");
+        List<Number> deOtra = JsonPath.read(
+                vista,
+                "$.liquidaciones[?(@.numeroLiquidacion == '"
+                        + liquidaciones(escenario).get(0) + "')].acreditacion.partidaId");
+        assertThat(deOtra).hasSize(1);
+
+        mvc.perform(decidir(liquidacion, "{\"decision\":\"ELEGIR\",\"partidas\":[]}", "ANALISTA"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.codigo").value("ACREDITACION_NO_VALIDA"));
+        mvc.perform(decidir(
+                        liquidacion,
+                        "{\"decision\":\"ELEGIR\",\"partidas\":[" + primeraParte + "," + primeraParte + "]}",
+                        "ANALISTA"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.codigo").value("ACREDITACION_NO_VALIDA"));
+        mvc.perform(decidir(
+                        liquidacion, "{\"decision\":\"ELEGIR\",\"partidas\":[" + deOtra.getFirst() + "]}", "ANALISTA"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.codigo").value("ACREDITACION_NO_VALIDA"));
+        mvc.perform(decidir(
+                        liquidacion,
+                        "{\"decision\":\"ELEGIR\",\"partidas\":[" + entero + "," + primeraParte + "]}",
+                        "ANALISTA"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.codigo").value("JUSTIFICACION_OBLIGATORIA"));
+
+        String elegida = mvc.perform(decidir(
+                        liquidacion,
+                        "{\"decision\":\"ELEGIR\",\"partidas\":[" + segundaParte + "," + primeraParte + "]}",
+                        "CONTADORA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultado").value("CONFIRMADA"))
+                .andExpect(jsonPath("$.semaforo").value("VERDE"))
+                .andExpect(jsonPath("$.acreditacion").doesNotExist())
+                .andExpect(jsonPath("$.creditos.movimientos[*].documento")
+                        .value(org.hamcrest.Matchers.contains("DOC-SINT-202", "DOC-SINT-302")))
+                .andExpect(jsonPath("$.fechaPagoReal")
+                        .value(escenario.fechaCorte().plusDays(5).toString()))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(importe(JsonPath.read(elegida, "$.creditos.suma"))).isEqualByComparingTo(esperado);
+        assertThat(importe(JsonPath.read(elegida, "$.creditos.diferencia"))).isZero();
+        assertThat(importe(JsonPath.read(elegida, "$.diferencia"))).isZero();
+        assertThat(jdbc.queryForList(
+                        "SELECT estado_conciliacion FROM partidas_estado_cuenta WHERE id IN (?, ?, ?)",
+                        String.class,
+                        primeraParte,
+                        segundaParte,
+                        entero))
+                .containsExactlyInAnyOrder("CONCILIADA", "CONCILIADA", "PENDIENTE");
+
+        String despues = vista(corteId);
+        try (Workbook excel = new XSSFWorkbook(new ByteArrayInputStream(libroDescargado(corteId)))) {
+            Sheet banco = excel.getSheet("Estado de cuenta");
+            List<List<String>> delPago = new ArrayList<>();
+            BigDecimal bancoDeLosQueCruzan = BigDecimal.ZERO;
+            for (int fila = 1; fila < banco.getLastRowNum(); fila++) {
+                List<String> textos = textos(banco.getRow(fila));
+                if ("Sí".equals(textos.get(6)) && conVarias.equals(textos.get(7))) {
+                    delPago.add(textos);
+                }
+                if ("Sí".equals(textos.get(6)) && !textos.get(8).isEmpty()) {
+                    bancoDeLosQueCruzan =
+                            bancoDeLosQueCruzan.add(numero(banco.getRow(fila).getCell(8)));
+                }
+            }
+            assertThat(delPago).as("los dos créditos del pago cruzan").hasSize(2);
+            assertThat(delPago.get(0).get(13)).startsWith("Confirmado. Pago en 2 créditos");
+            assertThat(delPago.get(1).get(8)).as("las sumas van una vez").isEmpty();
+            assertThat(delPago.get(1).get(13)).startsWith("Parte del mismo pago");
+            Row total = banco.getRow(banco.getLastRowNum());
+            assertThat(numero(total.getCell(4)))
+                    .as("lo acreditado del panel, con el pago entero")
+                    .isEqualByComparingTo(importe(JsonPath.read(despues, "$.resumen.totales.acreditado")));
+            assertThat(numero(total.getCell(8))).isEqualByComparingTo(bancoDeLosQueCruzan);
+            Sheet dinamica = excel.getSheet("Tabla dinámica");
+            Row suya = null;
+            for (int fila = 1; fila <= dinamica.getLastRowNum(); fila++) {
+                if (conVarias.equals(textos(dinamica.getRow(fila)).get(0))) {
+                    suya = dinamica.getRow(fila);
+                }
+            }
+            assertThat(suya).isNotNull();
+            assertThat(textos(suya).get(10))
+                    .as("la fecha del último crédito")
+                    .isEqualTo(escenario.fechaCorte().plusDays(5).toString());
+            assertThat(textos(suya).get(12)).isEqualTo("DOC-SINT-202 + DOC-SINT-302");
+            assertThat(numero(suya.getCell(13))).isEqualByComparingTo(esperado);
+        }
+    }
+
+    @Test
+    @DisplayName("CP-041-01-27 Si ninguno de los créditos posibles es el pago, se descartan con su motivo, obligatorio:"
+            + " la liquidación queda sin acreditación, sus vales esperan al banco y el libro dice para quién se"
+            + " descartaron (AP-296)")
+    void ningunoEsElPago() throws Exception {
+        Escenario escenario = preparadoConEstadoDeCuenta();
+        long corteId = escenario.corteId();
+        String conVarias = liquidaciones(escenario).get(2);
+        mvc.perform(cruzar(corteId, "ANALISTA")).andExpect(status().isOk());
+        long liquidacion = liquidacionId(vista(corteId), conVarias);
+
+        mvc.perform(decidir(liquidacion, "{\"decision\":\"NINGUNA\",\"motivo\":\"  \"}", "ANALISTA"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.codigo").value("MOTIVO_OBLIGATORIO"));
+        mvc.perform(decidir(
+                        liquidacion,
+                        "{\"decision\":\"NINGUNA\",\"motivo\":\"Son de otra liquidación del liquidador\"}",
+                        "ANALISTA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultado")
+                        .value(org.hamcrest.Matchers.oneOf("SIN_ACREDITACION", "PENDIENTE_LEGITIMO")))
+                .andExpect(jsonPath("$.acreditacion").doesNotExist())
+                .andExpect(jsonPath("$.creditos.movimientos.length()").value(2))
+                .andExpect(jsonPath("$.cruceBancarioId").isNumber());
+        assertThat(jdbc.queryForObject("SELECT estado FROM liquidaciones WHERE id = ?", String.class, liquidacion))
+                .isNotEqualTo("CONCILIADA_BANCO");
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM auditoria a JOIN cruce_bancario_liquidaciones l"
+                                + " ON l.cruce_bancario_id = a.registro_id"
+                                + " WHERE a.accion = 'CRUCE_BANCARIO_RECHAZADO' AND l.liquidacion_id = ?"
+                                + " AND a.contexto->>'motivo' = 'Son de otra liquidación del liquidador'",
+                        Integer.class,
+                        liquidacion))
+                .isEqualTo(1);
+        mvc.perform(decidir(liquidacion, "{\"decision\":\"NINGUNA\",\"motivo\":\"otra vez\"}", "ANALISTA"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("TRANSICION_INVALIDA"));
+        mvc.perform(get("/api/v1/cortes/" + corteId).with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.etapas.liquidacionesPorRevisar").value(0));
+
+        try (Workbook excel = new XSSFWorkbook(new ByteArrayInputStream(libroDescargado(corteId)))) {
+            Sheet banco = excel.getSheet("Estado de cuenta");
+            List<String> descartados = new ArrayList<>();
+            for (int fila = 1; fila < banco.getLastRowNum(); fila++) {
+                String observacion = textos(banco.getRow(fila)).get(13);
+                if (observacion.equals(
+                        "Descartado para la liquidación " + conVarias + ": Son de otra liquidación del liquidador")) {
+                    descartados.add(observacion);
+                }
+            }
+            assertThat(descartados).hasSize(2);
+        }
+    }
+
     private long diners() {
         return jdbc.queryForObject("SELECT id FROM bancos WHERE codigo = 'diners'", Long.class);
     }
@@ -843,6 +1087,33 @@ class EstadoDeCuentaTest {
 
     private RequestBuilder tratar(long cruce, String accion, String cuerpo, String rol) {
         return post("/api/v1/cruces-bancarios/" + cruce + "/" + accion)
+                .with(UsuariosDePrueba.sesion(usuarios, rol))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(cuerpo);
+    }
+
+    private static long liquidacionId(String vista, String numeroLiquidacion) {
+        return ((Number) linea(vista, numeroLiquidacion).get("liquidacionId")).longValue();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> creditos(String vista, String numeroLiquidacion) {
+        return (Map<String, Object>) linea(vista, numeroLiquidacion).get("creditos");
+    }
+
+    /** El crédito posible de una liquidación con varias acreditaciones, por su documento (AP-296). */
+    private static long partida(String vista, String numeroLiquidacion, String documento) {
+        List<Number> ids = JsonPath.read(
+                vista,
+                "$.liquidaciones[?(@.numeroLiquidacion == '" + numeroLiquidacion + "')].creditos.movimientos[?(@"
+                        + ".documento == '" + documento + "')].partidaId");
+        assertThat(ids).hasSize(1);
+        return ids.getFirst().longValue();
+    }
+
+    private RequestBuilder decidir(long liquidacion, String cuerpo, String rol) {
+        return post("/api/v1/liquidaciones/" + liquidacion + "/decidir-acreditacion")
                 .with(UsuariosDePrueba.sesion(usuarios, rol))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)

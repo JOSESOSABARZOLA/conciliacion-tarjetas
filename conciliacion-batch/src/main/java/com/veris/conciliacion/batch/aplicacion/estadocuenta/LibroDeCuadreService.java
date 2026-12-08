@@ -42,6 +42,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -50,6 +51,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -385,7 +387,8 @@ public class LibroDeCuadreService {
                 "Acreditado a las liquidaciones",
                 null,
                 totales.acreditado(),
-                "Sin el crédito de una liquidación rechazada: una persona dijo que no era su pago"));
+                "Sin el crédito de una liquidación rechazada ni los descartados: una persona dijo que no eran su pago."
+                        + " Tampoco los posibles de una liquidación con varias acreditaciones, hasta que se decida"));
         filas.add(dato("Diferencia", null, totales.diferencia(), "Acreditado menos esperado"));
         filas.add(dato(
                 "Control",
@@ -513,10 +516,11 @@ public class LibroDeCuadreService {
 
     private static List<String> liquidacion(LineaDeLiquidacion linea, boolean conEstadoDeCuenta) {
         SumasDeLiquidacion sumas = linea.sumas();
-        // El crédito que una persona rechazó no es su pago: no se muestra ni se suma (como en el reporte al liquidador)
-        Optional<MovimientoBancario> credito = !conEstadoDeCuenta || linea.resultado() == Resultado.RECHAZADA
-                ? Optional.empty()
-                : linea.acreditacion();
+        // El crédito que una persona rechazó no es su pago: no se muestra ni se suma (como en el reporte al
+        // liquidador).
+        // El pago en varios créditos va en una fila: la fecha del último, los conceptos y documentos de todos y la suma
+        // (AP-296)
+        List<MovimientoBancario> pago = conEstadoDeCuenta ? linea.pagadaCon() : List.of();
         Optional<FechaDePago> fechaDePago = linea.fechaDePago();
         return Arrays.asList(
                 linea.numeroLiquidacion().orElse(null),
@@ -529,13 +533,15 @@ public class LibroDeCuadreService {
                 sumas.retencionIva().toString(),
                 sumas.retencionRenta().toString(),
                 linea.valorEsperado().toString(),
-                credito.map(movimiento -> movimiento.fecha().toString()).orElse(null),
-                credito.map(MovimientoBancario::concepto).orElse(null),
-                credito.map(MovimientoBancario::documento).orElse(null),
-                credito.map(movimiento -> movimiento.valor().toString()).orElse(null),
-                credito.flatMap(movimiento -> linea.diferencia())
-                        .map(Money::toString)
+                pago.stream()
+                        .map(MovimientoBancario::fecha)
+                        .max(Comparator.naturalOrder())
+                        .map(Object::toString)
                         .orElse(null),
+                unidos(pago, MovimientoBancario::concepto),
+                unidos(pago, MovimientoBancario::documento),
+                pago.isEmpty() ? null : linea.acreditado().toString(),
+                pago.isEmpty() ? null : linea.diferencia().map(Money::toString).orElse(null),
                 conEstadoDeCuenta ? RESULTADOS.get(linea.resultado()) : null,
                 conEstadoDeCuenta ? COLORES.get(linea.semaforo()) : null,
                 fechaDePago.map(fecha -> fecha.fecha().toString()).orElse(null),
@@ -545,6 +551,13 @@ public class LibroDeCuadreService {
                             case LIQUIDADOR -> "Archivo del liquidador";
                         })
                         .orElse(null));
+    }
+
+    /** Los textos de los créditos de un pago, separados por « + »; nulo si no hay ninguno. */
+    private static String unidos(List<MovimientoBancario> pago, Function<MovimientoBancario, String> texto) {
+        return pago.isEmpty()
+                ? null
+                : pago.stream().map(texto).map(String::valueOf).collect(Collectors.joining(" + "));
     }
 
     /**
@@ -578,13 +591,22 @@ public class LibroDeCuadreService {
      * El estado de cuenta como lo arma la analista (paso 5; AP-291): cada movimiento del liquidador, cruce o no. Al que
      * cruza con una liquidación de la tabla dinámica se le copian las sumas de esa liquidación, como su BUSCARV, y
      * Observaciones dice qué pasa con cada uno. Al pie, el total de los que cruzan: «suma de los créditos = suma de
-     * BANCO». El crédito que una persona rechazó no cruza, porque no es el pago de esa liquidación.
+     * BANCO». El crédito que una persona rechazó o descartó no cruza, porque no es el pago de esa liquidación. Si el
+     * pago llegó en varios créditos (AP-296), todos cruzan: el primero lleva las sumas de la liquidación y la diferencia
+     * del pago entero, y los demás dicen de qué pago son; al pie, la liquidación se suma una sola vez.
      */
     static Hoja estadoDeCuenta(Columnas columnas, Vista vista, MovimientosDelLibro movimientos) {
         Map<Long, LineaDeLiquidacion> porCredito = new HashMap<>();
+        Map<Long, LineaDeLiquidacion> rechazadoPara = new HashMap<>();
         Map<String, List<LineaDeLiquidacion>> porCincoDigitos = new HashMap<>();
         for (LineaDeLiquidacion linea : vista.liquidaciones()) {
-            linea.acreditacion().ifPresent(credito -> porCredito.put(credito.id(), linea));
+            linea.pagadaCon().forEach(credito -> porCredito.put(credito.id(), linea));
+            if (linea.resultado() == Resultado.RECHAZADA) {
+                linea.acreditacion().ifPresent(credito -> rechazadoPara.put(credito.id(), linea));
+            }
+            if (linea.creditosDescartados()) {
+                linea.creditos().forEach(credito -> rechazadoPara.put(credito.id(), linea));
+            }
             linea.numeroLiquidacion5d()
                     .ifPresent(cinco -> porCincoDigitos
                             .computeIfAbsent(cinco, clave -> new ArrayList<>())
@@ -596,20 +618,34 @@ public class LibroDeCuadreService {
         Money acreditado = Money.CERO;
         SumasDeLiquidacion sumas = SumasDeLiquidacion.SIN_VALES;
         int cruzan = 0;
+        Map<Long, MovimientoBancario> primeroDelPago = new HashMap<>();
         for (MovimientoBancario movimiento : movimientos.movimientos()) {
             Optional<LineaDeLiquidacion> linea =
                     Optional.ofNullable(porCredito.get(movimiento.id())).filter(suya -> esCredito(movimiento));
-            if (linea.isPresent() && linea.get().resultado() != Resultado.RECHAZADA) {
+            if (linea.isPresent()) {
                 LineaDeLiquidacion suya = linea.get();
-                filas.add(filaDelBanco(
-                        movimiento,
-                        SI,
-                        suya.numeroLiquidacion().orElse(null),
-                        Optional.of(suya.sumas()),
-                        Optional.of(movimiento.valor().menos(suya.sumas().depositoEsperado())),
-                        observacionDelCruce(suya, movimientos.textos())));
+                MovimientoBancario primero = primeroDelPago.putIfAbsent(suya.liquidacionId(), movimiento);
+                if (primero == null) {
+                    // La liquidación se suma una vez: con su único crédito o con el primero de su pago
+                    filas.add(filaDelBanco(
+                            movimiento,
+                            SI,
+                            suya.numeroLiquidacion().orElse(null),
+                            Optional.of(suya.sumas()),
+                            Optional.of(suya.acreditado().menos(suya.sumas().depositoEsperado())),
+                            observacionDelCruce(suya, movimientos.textos())));
+                    sumas = sumas.mas(suya.sumas());
+                } else {
+                    filas.add(filaDelBanco(
+                            movimiento,
+                            SI,
+                            suya.numeroLiquidacion().orElse(null),
+                            Optional.empty(),
+                            Optional.empty(),
+                            "Parte del mismo pago: sus sumas y su diferencia van en el crédito del " + primero.fecha()
+                                    + ", documento " + primero.documento()));
+                }
                 acreditado = acreditado.mas(movimiento.valor());
-                sumas = sumas.mas(suya.sumas());
                 cruzan++;
             } else {
                 filas.add(filaDelBanco(
@@ -618,7 +654,13 @@ public class LibroDeCuadreService {
                         null,
                         Optional.empty(),
                         Optional.empty(),
-                        observacionSinCruce(movimiento, linea, porCincoDigitos, movimientos, delPeriodo)));
+                        observacionSinCruce(
+                                movimiento,
+                                Optional.ofNullable(rechazadoPara.get(movimiento.id()))
+                                        .filter(suya -> esCredito(movimiento)),
+                                porCincoDigitos,
+                                movimientos,
+                                delPeriodo)));
             }
         }
         Money diferencia = acreditado.menos(sumas.depositoEsperado());
@@ -693,6 +735,14 @@ public class LibroDeCuadreService {
 
     /** Qué pasa con el crédito de una liquidación del corte, con lo que escribió quien lo decidió. */
     static String observacionDelCruce(LineaDeLiquidacion linea, Map<Long, String> textos) {
+        String observacion = observacionDelResultado(linea, textos);
+        return linea.pagoEnVariosCreditos()
+                ? observacion + ". Pago en " + linea.creditos().size() + " créditos que suman " + linea.acreditado()
+                        + ": la diferencia es la del pago entero"
+                : observacion;
+    }
+
+    private static String observacionDelResultado(LineaDeLiquidacion linea, Map<Long, String> textos) {
         Optional<String> texto = linea.cruceBancarioId().map(textos::get);
         return switch (linea.resultado()) {
             case POR_CRUZAR -> "Cuadra: falta lanzar el cruce con el estado de cuenta";
@@ -724,7 +774,8 @@ public class LibroDeCuadreService {
         }
         if (rechazada.isPresent()) {
             LineaDeLiquidacion linea = rechazada.get();
-            return "Rechazado para la liquidación " + linea.numeroLiquidacion().orElse("sin número")
+            return (linea.creditosDescartados() ? "Descartado para la liquidación " : "Rechazado para la liquidación ")
+                    + linea.numeroLiquidacion().orElse("sin número")
                     + linea.cruceBancarioId()
                             .map(movimientos.textos()::get)
                             .map(motivo -> ": " + motivo)
@@ -748,7 +799,7 @@ public class LibroDeCuadreService {
         if (linea.resultado() == Resultado.COLISION) {
             return "Varios créditos para la misma liquidación";
         }
-        return linea.acreditacion().isPresent()
+        return linea.acreditacion().isPresent() || !linea.pagadaCon().isEmpty()
                 ? "Otro crédito para una liquidación que ya tiene el suyo"
                 : "Con los 5 dígitos de una liquidación del corte, fuera de sus fechas de pago";
     }
@@ -794,12 +845,14 @@ public class LibroDeCuadreService {
                         "¿Cruza? y las sumas de la hoja «Estado de cuenta»",
                         "Sí, si el crédito es el de una liquidación de la tabla dinámica por sus 5 dígitos y nadie lo"
                                 + " rechazó. Se le copian las sumas de esa liquidación, como el BUSCARV de la analista",
-                        "DIN-11; AP-291",
-                        "Observaciones dice por qué no cruza cada uno de los demás"),
+                        "DIN-11; AP-291; AP-296",
+                        "Observaciones dice por qué no cruza cada uno de los demás. Si una persona eligió varios"
+                                + " créditos como el pago, todos cruzan y las sumas van en el primero"),
                 List.of(
                         "Total de los que cruzan",
-                        "Suma del monto y de cada suma de los movimientos que cruzan; cuadra si la diferencia es cero",
-                        "AP-291",
+                        "Suma del monto de los movimientos que cruzan y de las sumas de cada liquidación, una vez;"
+                                + " cuadra si la diferencia es cero",
+                        "AP-291; AP-296",
                         "Es el control de la analista. El de la hoja «Resumen» cuenta además las liquidaciones sin"
                                 + " crédito"),
                 List.of(

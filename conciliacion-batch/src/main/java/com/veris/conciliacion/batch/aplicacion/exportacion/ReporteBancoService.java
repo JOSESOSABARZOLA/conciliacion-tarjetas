@@ -29,6 +29,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -235,18 +236,22 @@ public class ReporteBancoService {
         };
     }
 
-    /** Sin acreditación no lleva el crédito: si hubo uno, se rechazó porque no era el suyo. */
+    /**
+     * Sin acreditación no lleva el crédito: si hubo uno, se rechazó o se descartó porque no era el suyo. El pago en
+     * varios créditos (AP-296) lleva su suma y la fecha del último.
+     */
     static List<String> acreditacion(LineaDeLiquidacion linea, String situacion) {
-        Optional<MovimientoBancario> credito =
-                SIN_ACREDITACION.equals(situacion) ? Optional.empty() : linea.acreditacion();
+        List<MovimientoBancario> pago = SIN_ACREDITACION.equals(situacion) ? List.of() : linea.pagadaCon();
         return Arrays.asList(
                 linea.numeroLiquidacion().orElse(null),
                 linea.valorEsperado().toString(),
-                credito.map(movimiento -> movimiento.valor().toString()).orElse(null),
-                credito.flatMap(movimiento -> linea.diferencia())
-                        .map(Money::toString)
+                pago.isEmpty() ? null : linea.acreditado().toString(),
+                pago.isEmpty() ? null : linea.diferencia().map(Money::toString).orElse(null),
+                pago.stream()
+                        .map(MovimientoBancario::fecha)
+                        .max(Comparator.naturalOrder())
+                        .map(Object::toString)
                         .orElse(null),
-                credito.map(movimiento -> movimiento.fecha().toString()).orElse(null),
                 situacion);
     }
 

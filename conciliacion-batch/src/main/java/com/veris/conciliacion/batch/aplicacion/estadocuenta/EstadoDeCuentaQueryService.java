@@ -14,6 +14,7 @@ import com.veris.conciliacion.core.canonical.Money;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -46,6 +47,10 @@ public class EstadoDeCuentaQueryService {
     private static final String CONFIRMADO = "CONFIRMADO";
     private static final String PROPUESTO = "PROPUESTO";
     private static final String RECHAZADO = "RECHAZADO";
+
+    /** Los créditos de una liquidación, del más antiguo al más reciente (AP-296). */
+    private static final Comparator<MovimientoBancario> POR_FECHA =
+            Comparator.comparing(MovimientoBancario::fecha).thenComparing(MovimientoBancario::id);
 
     /** Cómo está una liquidación frente al estado de cuenta (contrato 0.17.0-borrador). */
     public enum Resultado {
@@ -91,6 +96,10 @@ public class EstadoDeCuentaQueryService {
      * @param fechaPagoDelLiquidador la que declara su archivo (AP-285)
      * @param numeroLiquidacion5d los 5 últimos dígitos del número, con los que busca su crédito (DIN-11)
      * @param sumas las de sus vales sin rechazados ni anulados, como la tabla dinámica de la analista (AP-286)
+     * @param creditos los créditos de la liquidación cuando son más de uno, o cuando una persona los descartó (AP-296):
+     *     los posibles ({@link Resultado#COLISION}), los del pago confirmado o propuesto en varios créditos, o los
+     *     descartados ({@link Resultado#SIN_ACREDITACION} o {@link Resultado#PENDIENTE_LEGITIMO} con su cruce
+     *     rechazado). Vacío en los demás casos: el único crédito va en {@code acreditacion}
      */
     public record LineaDeLiquidacion(
             long liquidacionId,
@@ -105,7 +114,77 @@ public class EstadoDeCuentaQueryService {
             Optional<LocalDate> fechaPagoReal,
             Optional<LocalDate> fechaPagoDelLiquidador,
             Optional<String> numeroLiquidacion5d,
-            SumasDeLiquidacion sumas) {
+            SumasDeLiquidacion sumas,
+            List<MovimientoBancario> creditos) {
+
+        public LineaDeLiquidacion {
+            creditos = List.copyOf(creditos);
+        }
+
+        /** Una línea con un crédito como mucho, el caso de siempre: sin {@code creditos}. */
+        public LineaDeLiquidacion(
+                long liquidacionId,
+                long bancoId,
+                Optional<String> numeroLiquidacion,
+                Optional<LocalDate> fechaCorte,
+                Money valorEsperado,
+                Optional<MovimientoBancario> acreditacion,
+                Optional<Money> diferencia,
+                Resultado resultado,
+                Optional<Long> cruceBancarioId,
+                Optional<LocalDate> fechaPagoReal,
+                Optional<LocalDate> fechaPagoDelLiquidador,
+                Optional<String> numeroLiquidacion5d,
+                SumasDeLiquidacion sumas) {
+            this(
+                    liquidacionId,
+                    bancoId,
+                    numeroLiquidacion,
+                    fechaCorte,
+                    valorEsperado,
+                    acreditacion,
+                    diferencia,
+                    resultado,
+                    cruceBancarioId,
+                    fechaPagoReal,
+                    fechaPagoDelLiquidador,
+                    numeroLiquidacion5d,
+                    sumas,
+                    List.of());
+        }
+
+        /** El pago llegó en varios créditos, propuesto o confirmado (AP-296). */
+        public boolean pagoEnVariosCreditos() {
+            return !creditos.isEmpty()
+                    && EnumSet.of(Resultado.PROPUESTA, Resultado.CONFIRMADA, Resultado.CONFIRMADA_CON_DIFERENCIA)
+                            .contains(resultado);
+        }
+
+        /** Una persona dijo que ninguno de sus créditos posibles es el pago (AP-296). */
+        public boolean creditosDescartados() {
+            return !creditos.isEmpty()
+                    && (resultado == Resultado.SIN_ACREDITACION || resultado == Resultado.PENDIENTE_LEGITIMO);
+        }
+
+        /**
+         * Los créditos que son, o se proponen como, el pago de la liquidación: el único, o los del pago en varios
+         * créditos. Ninguno si no tiene, si son solo posibles o si una persona los rechazó.
+         */
+        public List<MovimientoBancario> pagadaCon() {
+            if (resultado == Resultado.RECHAZADA || resultado == Resultado.COLISION || creditosDescartados()) {
+                return List.of();
+            }
+            return pagoEnVariosCreditos() ? creditos : acreditacion.stream().toList();
+        }
+
+        /** Lo acreditado a la liquidación: la suma de {@link #pagadaCon()}. */
+        public Money acreditado() {
+            Money suma = Money.CERO;
+            for (MovimientoBancario credito : pagadaCon()) {
+                suma = suma.mas(credito.valor());
+            }
+            return suma;
+        }
 
         /**
          * La fecha de pago que se muestra (AP-285): primero, la de la acreditación confirmada; si no la hay, la del
@@ -138,8 +217,8 @@ public class EstadoDeCuentaQueryService {
      * acreditado, y aparte los créditos que no corresponden a ninguna liquidación. Un total que cuadra puede esconder
      * diferencias que se compensan entre liquidaciones: esas las muestra el semáforo de cada una.
      *
-     * @param acreditado la suma de la acreditación de cada liquidación, salvo la de una RECHAZADA: una persona dijo que
-     *     ese crédito no es su pago
+     * @param acreditado la suma de lo acreditado a cada liquidación ({@link LineaDeLiquidacion#acreditado()}): no
+     *     cuenta el crédito de una RECHAZADA, porque una persona dijo que no es su pago, ni los solo posibles
      * @param sumas las sumas de los vales de todas las liquidaciones, con la misma regla que cada una: la fila de
      *     totales de SCR-011 y del libro de cuadre (AP-287)
      */
@@ -165,10 +244,7 @@ public class EstadoDeCuentaQueryService {
             for (LineaDeLiquidacion linea : lineas) {
                 esperado = esperado.mas(linea.valorEsperado());
                 sumas = sumas.mas(linea.sumas());
-                if (linea.resultado() != Resultado.RECHAZADA) {
-                    acreditado = acreditado.mas(
-                            linea.acreditacion().map(MovimientoBancario::valor).orElse(Money.CERO));
-                }
+                acreditado = acreditado.mas(linea.acreditado());
             }
             Money sinLiquidar = Money.CERO;
             for (MovimientoBancario credito : sinLiquidacion) {
@@ -275,10 +351,28 @@ public class EstadoDeCuentaQueryService {
         return cortes.porId(corteId).map(this::vista);
     }
 
+    /**
+     * Lo que el banco tiene pendiente en un corte.
+     *
+     * @param porDecidir las liquidaciones que esperan una decisión frente al estado de cuenta (AP-293, D-O1)
+     * @param porRevisar las que tienen varias acreditaciones posibles: no frenan la etapa 3, pero sus vales esperan al
+     *     banco hasta que una persona decida cuál es el pago (AP-296)
+     */
+    public record PendientesDelBanco(int porDecidir, int porRevisar) {}
+
     /** Cuántas liquidaciones del corte esperan una decisión frente al estado de cuenta (AP-293, D-O1). */
     @Transactional(readOnly = true)
     public int liquidacionesPorDecidir(long corteId) {
-        return vista(corteId).map(vista -> vista.resumen().porDecidir()).orElse(0);
+        return pendientesDelBanco(corteId).porDecidir();
+    }
+
+    /** Lo pendiente del banco en el corte, con una sola lectura del estado de cuenta. */
+    @Transactional(readOnly = true)
+    public PendientesDelBanco pendientesDelBanco(long corteId) {
+        return vista(corteId)
+                .map(vista -> new PendientesDelBanco(
+                        vista.resumen().porDecidir(), vista.resumen().de(Resultado.COLISION)))
+                .orElse(new PendientesDelBanco(0, 0));
     }
 
     private Vista vista(CorteDeBanco corte) {
@@ -356,8 +450,32 @@ public class EstadoDeCuentaQueryService {
                 .filter(cruce -> PROPUESTO.equals(cruce.estado()) || CONFIRMADO.equals(cruce.estado()))
                 .reduce((primero, segundo) -> segundo);
         if (vivo.isPresent()) {
-            Optional<MovimientoBancario> acreditacion =
-                    Optional.ofNullable(movimientos.get(vivo.get().partidaId()));
+            long cruceVivo = vivo.get().id();
+            List<MovimientoBancario> delCruce = susCruces.stream()
+                    .filter(cruce -> cruce.id() == cruceVivo)
+                    .map(cruce -> movimientos.get(cruce.partidaId()))
+                    .filter(Objects::nonNull)
+                    .sorted(POR_FECHA)
+                    .toList();
+            if (delCruce.size() > 1) {
+                // El pago llegó en varios créditos y una persona los eligió (AP-296)
+                return new LineaDeLiquidacion(
+                        liquidacion.id(),
+                        liquidacion.bancoId(),
+                        Optional.ofNullable(liquidacion.numeroLiquidacion()),
+                        Optional.ofNullable(liquidacion.fechaCorte()),
+                        esperado,
+                        Optional.empty(),
+                        Optional.of(suma(delCruce).menos(esperado)),
+                        resultadoDelVivo(vivo.get()),
+                        Optional.of(cruceVivo),
+                        Optional.ofNullable(liquidacion.fechaPagoReal()),
+                        Optional.ofNullable(liquidacion.fechaPagoDelLiquidador()),
+                        Optional.ofNullable(liquidacion.numeroLiquidacion5d()),
+                        sumas,
+                        delCruce);
+            }
+            Optional<MovimientoBancario> acreditacion = delCruce.stream().findFirst();
             return new LineaDeLiquidacion(
                     liquidacion.id(),
                     liquidacion.bancoId(),
@@ -387,7 +505,55 @@ public class EstadoDeCuentaQueryService {
                     pendienteLegitima(liquidacion) ? Resultado.PENDIENTE_LEGITIMO : Resultado.SIN_ACREDITACION);
         }
         if (candidatos.size() > 1) {
-            return sinCruce(liquidacion, esperado, sumas, Resultado.COLISION);
+            // Los que una persona descartó para esta liquidación ya no son posibles (AP-296)
+            Map<Long, Long> descartadosPor = new HashMap<>();
+            susCruces.stream()
+                    .filter(cruce -> RECHAZADO.equals(cruce.estado()))
+                    .forEach(cruce -> descartadosPor.merge(cruce.partidaId(), cruce.id(), Math::max));
+            List<MovimientoBancario> posibles = candidatos.stream()
+                    .filter(credito -> !descartadosPor.containsKey(credito.id()))
+                    .sorted(POR_FECHA)
+                    .toList();
+            if (posibles.isEmpty()) {
+                List<MovimientoBancario> descartados =
+                        candidatos.stream().sorted(POR_FECHA).toList();
+                Optional<Long> descarte = descartados.stream()
+                        .map(credito -> descartadosPor.get(credito.id()))
+                        .max(Long::compare);
+                return new LineaDeLiquidacion(
+                        liquidacion.id(),
+                        liquidacion.bancoId(),
+                        Optional.ofNullable(liquidacion.numeroLiquidacion()),
+                        Optional.ofNullable(liquidacion.fechaCorte()),
+                        esperado,
+                        Optional.empty(),
+                        Optional.empty(),
+                        pendienteLegitima(liquidacion) ? Resultado.PENDIENTE_LEGITIMO : Resultado.SIN_ACREDITACION,
+                        descarte,
+                        Optional.ofNullable(liquidacion.fechaPagoReal()),
+                        Optional.ofNullable(liquidacion.fechaPagoDelLiquidador()),
+                        Optional.ofNullable(liquidacion.numeroLiquidacion5d()),
+                        sumas,
+                        descartados);
+            }
+            if (posibles.size() > 1) {
+                return new LineaDeLiquidacion(
+                        liquidacion.id(),
+                        liquidacion.bancoId(),
+                        Optional.ofNullable(liquidacion.numeroLiquidacion()),
+                        Optional.ofNullable(liquidacion.fechaCorte()),
+                        esperado,
+                        Optional.empty(),
+                        Optional.empty(),
+                        Resultado.COLISION,
+                        Optional.empty(),
+                        Optional.ofNullable(liquidacion.fechaPagoReal()),
+                        Optional.ofNullable(liquidacion.fechaPagoDelLiquidador()),
+                        Optional.ofNullable(liquidacion.numeroLiquidacion5d()),
+                        sumas,
+                        posibles);
+            }
+            candidatos = posibles;
         }
         MovimientoBancario credito = candidatos.getFirst();
         Money diferencia = credito.valor().menos(esperado);
@@ -463,7 +629,16 @@ public class EstadoDeCuentaQueryService {
                 linea.fechaPagoReal(),
                 linea.fechaPagoDelLiquidador(),
                 linea.numeroLiquidacion5d(),
-                linea.sumas());
+                linea.sumas(),
+                linea.acreditacion().stream().toList());
+    }
+
+    static Money suma(List<MovimientoBancario> creditos) {
+        Money suma = Money.CERO;
+        for (MovimientoBancario credito : creditos) {
+            suma = suma.mas(credito.valor());
+        }
+        return suma;
     }
 
     private static LineaDeLiquidacion sinCruce(

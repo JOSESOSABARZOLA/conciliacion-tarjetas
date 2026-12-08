@@ -34,8 +34,28 @@ public class CruceBancarioRepository {
             BigDecimal importeLiquidacion,
             BigDecimal importeMovimiento) {}
 
+    /** Un crédito de un cruce manual con lo que aporta (AP-296). */
+    public record CreditoAplicado(long partidaId, BigDecimal importe) {}
+
     /**
-     * Un cruce con su liquidación y su movimiento.
+     * Un cruce que decide una persona entre los créditos posibles de una liquidación (AP-296): uno o varios créditos,
+     * cuando el liquidador partió el pago en varios depósitos.
+     */
+    public record CruceManual(
+            long bancoId,
+            long bankPackId,
+            String regla,
+            long liquidacionId,
+            BigDecimal importeLiquidacion,
+            List<CreditoAplicado> creditos) {
+
+        public CruceManual {
+            creditos = List.copyOf(creditos);
+        }
+    }
+
+    /**
+     * Un cruce con su liquidación y su movimiento: una fila por cada crédito del cruce.
      *
      * @param diferencia el monto del movimiento menos el de la liquidación, tal como se propuso
      */
@@ -92,6 +112,55 @@ public class CruceBancarioRepository {
                         .addValue("partida", propuesta.partidaId())
                         .addValue("importe", propuesta.importeMovimiento()));
         return cruce;
+    }
+
+    /**
+     * Un cruce manual propuesto (AP-296), con su liquidación y todos sus créditos. Quien lo crea lo confirma o lo rechaza
+     * en la misma transacción; la base comprueba al confirmarla que la cabecera cuadra con sus líneas (tg_cb_cuadra).
+     *
+     * @return su id
+     */
+    public long proponerManual(CruceManual cruce) {
+        BigDecimal movimientos =
+                cruce.creditos().stream().map(CreditoAplicado::importe).reduce(BigDecimal.ZERO, BigDecimal::add);
+        Long id = jdbc.queryForObject(
+                """
+                INSERT INTO cruces_bancarios (banco_id, naturaleza, tipo, regla_aplicada, bank_pack_id,
+                                              importe_liquidaciones, importe_movimientos, estado)
+                VALUES (:banco, :naturaleza, 'MANUAL', :regla, :pack, :liquidacion, :movimiento, 'PROPUESTO')
+                RETURNING id
+                """,
+                new MapSqlParameterSource("banco", cruce.bancoId())
+                        .addValue("naturaleza", NATURALEZA)
+                        .addValue("regla", cruce.regla())
+                        .addValue("pack", cruce.bankPackId())
+                        .addValue("liquidacion", cruce.importeLiquidacion())
+                        .addValue("movimiento", movimientos),
+                Long.class);
+        long nuevo = id == null ? 0 : id;
+        jdbc.update(
+                """
+                INSERT INTO cruce_bancario_liquidaciones (cruce_bancario_id, naturaleza, estado, liquidacion_id,
+                                                          importe_aplicado)
+                VALUES (:cruce, :naturaleza, 'PROPUESTO', :liquidacion, :importe)
+                """,
+                new MapSqlParameterSource("cruce", nuevo)
+                        .addValue("naturaleza", NATURALEZA)
+                        .addValue("liquidacion", cruce.liquidacionId())
+                        .addValue("importe", cruce.importeLiquidacion()));
+        for (CreditoAplicado credito : cruce.creditos()) {
+            jdbc.update(
+                    """
+                    INSERT INTO cruce_bancario_partidas (cruce_bancario_id, naturaleza, estado,
+                                                         partida_estado_cuenta_id, importe_aplicado)
+                    VALUES (:cruce, :naturaleza, 'PROPUESTO', :partida, :importe)
+                    """,
+                    new MapSqlParameterSource("cruce", nuevo)
+                            .addValue("naturaleza", NATURALEZA)
+                            .addValue("partida", credito.partidaId())
+                            .addValue("importe", credito.importe()));
+        }
+        return nuevo;
     }
 
     /** Los cruces de unas liquidaciones, en cualquier estado, del más antiguo al más reciente. */

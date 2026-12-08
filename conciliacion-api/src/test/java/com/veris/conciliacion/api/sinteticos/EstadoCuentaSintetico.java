@@ -3,6 +3,7 @@ package com.veris.conciliacion.api.sinteticos;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -124,6 +125,23 @@ final class EstadoCuentaSintetico {
                 TRANSFERENCIA,
                 SALDO));
         return libro(filas);
+    }
+
+    /**
+     * Un segundo estado de cuenta en que el liquidador pagó la liquidación de la colisión (la tercera) en dos depósitos
+     * que juntos suman su valor depositado, dos y tres días después del pago (AP-296). Solo esos dos créditos.
+     */
+    static byte[] pagoPartido(EscenarioDiners escenario) {
+        LocalDate pago = escenario.fechaDePago();
+        Map.Entry<String, BigDecimal> liquidacion = depositadoPorLiquidacion(escenario).entrySet().stream()
+                .skip(2)
+                .findFirst()
+                .orElseThrow();
+        String concepto = "00000002-DINERS SINTETICO-N2-" + liquidacion.getKey();
+        BigDecimal primero = liquidacion.getValue().divide(BigDecimal.TWO, 2, RoundingMode.DOWN);
+        return libro(List.of(
+                credito(pago.plusDays(2), concepto, primero, 202),
+                credito(pago.plusDays(3), concepto, liquidacion.getValue().subtract(primero), 302)));
     }
 
     private static List<Object> credito(LocalDate fecha, String concepto, BigDecimal monto, int orden) {

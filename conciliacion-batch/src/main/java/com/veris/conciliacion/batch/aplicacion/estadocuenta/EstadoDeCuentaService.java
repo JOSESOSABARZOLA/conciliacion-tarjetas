@@ -15,15 +15,23 @@ import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.voucher.LiquidacionQueryService;
 import com.veris.conciliacion.batch.aplicacion.voucher.LiquidacionService;
 import com.veris.conciliacion.batch.persistencia.estadocuenta.CruceBancarioRepository;
+import com.veris.conciliacion.batch.persistencia.estadocuenta.CruceBancarioRepository.CreditoAplicado;
 import com.veris.conciliacion.batch.persistencia.estadocuenta.CruceBancarioRepository.CruceFila;
+import com.veris.conciliacion.batch.persistencia.estadocuenta.CruceBancarioRepository.CruceManual;
 import com.veris.conciliacion.batch.persistencia.estadocuenta.CruceBancarioRepository.PropuestaNueva;
 import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.puertos.Reloj;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,6 +49,20 @@ public class EstadoDeCuentaService {
 
     /** La regla con que se propone el crédito con otro monto, para que una persona decida (AP-277). */
     static final String REGLA_CON_OTRO_MONTO = "liquidacion-5-digitos-con-otro-monto (DIN-11; tolerancia cero AP-277)";
+
+    /** La regla del cruce manual: una persona eligió el pago entre los créditos posibles (AP-296). */
+    static final String REGLA_ELEGIDA = "elegido-entre-varias-acreditaciones (AP-296)";
+
+    /** La regla del cruce manual rechazado: ninguno de los créditos posibles es el pago (AP-296). */
+    static final String REGLA_NINGUNA = "ninguna-de-las-acreditaciones-posibles (AP-296)";
+
+    /** Qué decide una persona sobre una liquidación con varias acreditaciones posibles (OPA-085; AP-296). */
+    public enum DecisionDeAcreditacion {
+        /** Uno o varios de sus créditos posibles son el pago. */
+        ELEGIR,
+        /** Ninguno lo es. */
+        NINGUNA
+    }
 
     private static final String TABLA = "cruces_bancarios";
     private static final String PROPUESTO = "PROPUESTO";
@@ -100,11 +122,7 @@ public class EstadoDeCuentaService {
             throw new EstadoDeCuentaNoValido(
                     Motivo.SIN_ESTADO_DE_CUENTA, "No hay ningún estado de cuenta cargado: cárguelo en la ingesta");
         }
-        long bankPackId = catalogos
-                .codigoDeBanco(corte.bancoId())
-                .flatMap(packs::packDe)
-                .orElseThrow(() -> new IllegalStateException("El banco del corte no tiene un pack habilitado"))
-                .bankPackId();
+        long bankPackId = packDelBanco(corte);
         List<LineaDeLiquidacion> porCruzar = consultas.vista(corteId).orElseThrow().liquidaciones().stream()
                 .filter(EstadoDeCuentaQueryService::porProponer)
                 .filter(EstadoDeCuentaService::importesPositivos)
@@ -189,6 +207,178 @@ public class EstadoDeCuentaService {
                 cruceId,
                 Map.of("liquidacion_id", Long.toString(cruce.liquidacionId()), "motivo", motivo));
         return new Tratado(cruce.liquidacionId(), corteId);
+    }
+
+    /**
+     * Decide cuál es el pago de una liquidación con varias acreditaciones posibles (OPA-085; AP-296). ELEGIR crea un
+     * cruce manual confirmado con los créditos elegidos, uno o varios: la liquidación queda conciliada con el banco con
+     * la fecha del último (D-B3) y cada movimiento, conciliado; si su suma difiere de lo esperado, quien decide deja su
+     * justificación (D-B1; tolerancia cero, AP-277). NINGUNA crea el cruce manual con todos los posibles y lo rechaza con
+     * el motivo: quedan descartados para esa liquidación, y sus vales siguen esperando al banco (D-B2). La decisión
+     * queda en la auditoría como la de confirmar o rechazar un cruce, con lo que escribió quien decidió.
+     *
+     * @param partidas con ELEGIR, los créditos elegidos de entre los posibles
+     * @param texto la justificación (ELEGIR) o el motivo (NINGUNA)
+     * @throws EstadoDeCuentaNoValido si el corte está cerrado, la liquidación ya no tiene varias acreditaciones
+     *     posibles, lo elegido no es válido o falta la justificación o el motivo
+     */
+    @Transactional
+    public Tratado decidirAcreditacion(
+            long liquidacionId,
+            DecisionDeAcreditacion decision,
+            List<Long> partidas,
+            Optional<String> texto,
+            long usuarioId) {
+        long corteId = liquidacionesConsulta.corteDe(liquidacionId).orElseThrow();
+        CorteDeBanco corte = abierto(corteId);
+        LineaDeLiquidacion linea = consultas.vista(corteId).orElseThrow().liquidaciones().stream()
+                .filter(candidata -> candidata.liquidacionId() == liquidacionId)
+                .findFirst()
+                .orElseThrow();
+        String numero = linea.numeroLiquidacion().orElse(Long.toString(liquidacionId));
+        if (linea.resultado() != Resultado.COLISION) {
+            throw new EstadoDeCuentaNoValido(
+                    Motivo.SIN_VARIAS_ACREDITACIONES,
+                    "La liquidación " + numero + " ya no tiene varias acreditaciones posibles: está "
+                            + linea.resultado());
+        }
+        if (linea.valorEsperado().compareTo(Money.CERO) <= 0) {
+            throw new EstadoDeCuentaNoValido(
+                    Motivo.ACREDITACION_NO_VALIDA,
+                    "La liquidación " + numero + " no debía recibir nada: no se cruza con el estado de cuenta");
+        }
+        Optional<String> porQue = texto.map(String::strip).filter(escrito -> !escrito.isEmpty());
+        long bankPackId = packDelBanco(corte);
+        OffsetDateTime ahora = reloj.ahora().atOffset(ZoneOffset.UTC);
+        return switch (decision) {
+            case ELEGIR -> elegir(linea, numero, corteId, bankPackId, partidas, porQue, usuarioId, ahora);
+            case NINGUNA -> ninguna(linea, numero, corteId, bankPackId, porQue, usuarioId, ahora);
+        };
+    }
+
+    private Tratado elegir(
+            LineaDeLiquidacion linea,
+            String numero,
+            long corteId,
+            long bankPackId,
+            List<Long> partidas,
+            Optional<String> porQue,
+            long usuarioId,
+            OffsetDateTime ahora) {
+        if (partidas.isEmpty()) {
+            throw new EstadoDeCuentaNoValido(
+                    Motivo.ACREDITACION_NO_VALIDA, "Elija al menos un crédito como pago de la liquidación " + numero);
+        }
+        Set<Long> pedidos = new HashSet<>(partidas);
+        if (pedidos.size() != partidas.size()) {
+            throw new EstadoDeCuentaNoValido(
+                    Motivo.ACREDITACION_NO_VALIDA, "Un crédito no puede ir dos veces en el mismo pago");
+        }
+        Set<Long> posibles =
+                linea.creditos().stream().map(MovimientoBancario::id).collect(Collectors.toSet());
+        Optional<Long> ajeno =
+                partidas.stream().filter(id -> !posibles.contains(id)).findFirst();
+        if (ajeno.isPresent()) {
+            throw new EstadoDeCuentaNoValido(
+                    Motivo.ACREDITACION_NO_VALIDA,
+                    "El crédito " + ajeno.get() + " no es uno de los posibles de la liquidación " + numero);
+        }
+        List<MovimientoBancario> elegidos = linea.creditos().stream()
+                .filter(credito -> pedidos.contains(credito.id()))
+                .toList();
+        Money suma = EstadoDeCuentaQueryService.suma(elegidos);
+        Money diferencia = suma.menos(linea.valorEsperado());
+        if (!diferencia.esCero() && porQue.isEmpty()) {
+            throw new EstadoDeCuentaNoValido(
+                    Motivo.JUSTIFICACION_OBLIGATORIA,
+                    "Lo elegido suma " + suma + " y se debía pagar " + linea.valorEsperado() + ": la diferencia es "
+                            + diferencia + ". Escriba por qué la acepta");
+        }
+        long cruce = cruces.proponerManual(new CruceManual(
+                linea.bancoId(),
+                bankPackId,
+                REGLA_ELEGIDA,
+                linea.liquidacionId(),
+                linea.valorEsperado().valor(),
+                elegidos.stream()
+                        .map(credito -> new CreditoAplicado(
+                                credito.id(), credito.valor().valor()))
+                        .toList()));
+        if (!cruces.confirmar(cruce, usuarioId, ahora)) {
+            throw new IllegalStateException("El cruce manual " + cruce + " no se pudo confirmar");
+        }
+        // Con varios créditos, el pago se completa con el último (D-B3)
+        LocalDate fechaDePago = elegidos.stream()
+                .map(MovimientoBancario::fecha)
+                .max(Comparator.naturalOrder())
+                .orElseThrow();
+        liquidaciones.conciliarConBanco(linea.liquidacionId(), fechaDePago);
+        elegidos.forEach(credito -> ingesta.conciliarMovimiento(credito.id()));
+        Map<String, String> detalle = new LinkedHashMap<>();
+        detalle.put("decision", DecisionDeAcreditacion.ELEGIR.name());
+        detalle.put("liquidacion_id", Long.toString(linea.liquidacionId()));
+        detalle.put("partidas_estado_cuenta_id", ids(elegidos));
+        detalle.put("suma", suma.toString());
+        detalle.put("fecha_pago_real", fechaDePago.toString());
+        if (!diferencia.esCero()) {
+            detalle.put("diferencia", diferencia.toString());
+        }
+        porQue.ifPresent(escrito -> detalle.put("justificacion", escrito));
+        auditoria.registrar(usuarioId, "CRUCE_BANCARIO_CONFIRMADO", TABLA, cruce, detalle);
+        return new Tratado(linea.liquidacionId(), corteId);
+    }
+
+    private Tratado ninguna(
+            LineaDeLiquidacion linea,
+            String numero,
+            long corteId,
+            long bankPackId,
+            Optional<String> motivo,
+            long usuarioId,
+            OffsetDateTime ahora) {
+        if (motivo.isEmpty()) {
+            throw new EstadoDeCuentaNoValido(
+                    Motivo.MOTIVO_OBLIGATORIO,
+                    "Escriba por qué ninguno de los créditos posibles es el pago de la liquidación " + numero);
+        }
+        long cruce = cruces.proponerManual(new CruceManual(
+                linea.bancoId(),
+                bankPackId,
+                REGLA_NINGUNA,
+                linea.liquidacionId(),
+                linea.valorEsperado().valor(),
+                linea.creditos().stream()
+                        .map(credito -> new CreditoAplicado(
+                                credito.id(), credito.valor().valor()))
+                        .toList()));
+        if (!cruces.rechazar(cruce, usuarioId, ahora)) {
+            throw new IllegalStateException("El cruce manual " + cruce + " no se pudo rechazar");
+        }
+        Map<String, String> detalle = new LinkedHashMap<>();
+        detalle.put("decision", DecisionDeAcreditacion.NINGUNA.name());
+        detalle.put("liquidacion_id", Long.toString(linea.liquidacionId()));
+        detalle.put("partidas_estado_cuenta_id", ids(linea.creditos()));
+        detalle.put("motivo", motivo.get());
+        auditoria.registrar(usuarioId, "CRUCE_BANCARIO_RECHAZADO", TABLA, cruce, detalle);
+        return new Tratado(linea.liquidacionId(), corteId);
+    }
+
+    private static String ids(List<MovimientoBancario> creditos) {
+        return creditos.stream().map(credito -> Long.toString(credito.id())).collect(Collectors.joining(","));
+    }
+
+    /** Si existe la liquidación: el controlador responde 404 si no. */
+    @Transactional(readOnly = true)
+    public boolean existeLiquidacion(long liquidacionId) {
+        return liquidacionesConsulta.corteDe(liquidacionId).isPresent();
+    }
+
+    private long packDelBanco(CorteDeBanco corte) {
+        return catalogos
+                .codigoDeBanco(corte.bancoId())
+                .flatMap(packs::packDe)
+                .orElseThrow(() -> new IllegalStateException("El banco del corte no tiene un pack habilitado"))
+                .bankPackId();
     }
 
     /** Si existe el cruce: el controlador responde 404 si no. */

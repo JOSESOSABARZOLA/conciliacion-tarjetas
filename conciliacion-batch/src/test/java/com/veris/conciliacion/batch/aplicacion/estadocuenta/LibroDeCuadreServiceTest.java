@@ -21,7 +21,7 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-@DisplayName("Libro de cuadre: tabla dinámica y estado de cuenta (CA-041-01; AP-286, AP-291)")
+@DisplayName("Libro de cuadre: tabla dinámica y estado de cuenta (CA-041-01; AP-286, AP-291, AP-296)")
 class LibroDeCuadreServiceTest {
 
     private static final LocalDate FECHA = LocalDate.of(2026, 11, 10);
@@ -198,6 +198,111 @@ class LibroDeCuadreServiceTest {
         assertThat(total.subList(SUMA_DE_BANCO, OBSERVACIONES))
                 .containsExactly("474.00", "20.00", "2.00", "500.00", "0.01");
         assertThat(total.get(OBSERVACIONES)).isEqualTo("No cuadra: 2 movimientos cruzan");
+    }
+
+    @Test
+    @DisplayName("CP-041-01-28 El pago elegido en varios créditos: en la tabla dinámica va en una fila con la fecha del"
+            + " último y la suma; en el estado de cuenta todos cruzan, el primero con las sumas, y al pie la"
+            + " liquidación cuenta una vez. Los descartados no cruzan y dicen para quién, y los posibles no suman"
+            + " (AP-296)")
+    void pagoEnVariosCreditosYDescartados() {
+        MovimientoBancario primeraParte = credito(20, "11111", "100.00");
+        MovimientoBancario segundaParte = new MovimientoBancario(
+                21,
+                FECHA.plusDays(4),
+                "CREDITO",
+                Money.de("137.00"),
+                "PAGO SINTETICO-11111",
+                "D21",
+                "11111",
+                "PENDIENTE");
+        MovimientoBancario descartado = credito(22, "22222", "237.00");
+        MovimientoBancario otroDescartado = credito(23, "22222", "237.00");
+        MovimientoBancario posible = credito(24, "33333", "237.00");
+        MovimientoBancario otroPosible = credito(25, "33333", "237.00");
+        LineaDeLiquidacion partida =
+                conCreditos(sinCredito(1, "000011111", Resultado.CONFIRMADA), List.of(primeraParte, segundaParte), 6);
+        LineaDeLiquidacion ninguna = conCreditos(
+                sinCredito(2, "000022222", Resultado.SIN_ACREDITACION), List.of(descartado, otroDescartado), 7);
+        LineaDeLiquidacion varias =
+                conCreditos(sinCredito(3, "000033333", Resultado.COLISION), List.of(posible, otroPosible), null);
+        List<LineaDeLiquidacion> lineas = List.of(partida, ninguna, varias);
+        List<MovimientoBancario> todos =
+                List.of(primeraParte, segundaParte, descartado, otroDescartado, posible, otroPosible);
+
+        assertThat(partida.pagoEnVariosCreditos()).isTrue();
+        assertThat(partida.acreditado()).isEqualTo(Money.de("237.00"));
+        assertThat(ninguna.creditosDescartados()).isTrue();
+        assertThat(ninguna.acreditado()).isEqualTo(Money.CERO);
+        assertThat(varias.acreditado()).isEqualTo(Money.CERO);
+        assertThat(Totales.de(lineas, List.of()).acreditado())
+                .as("solo el pago elegido")
+                .isEqualTo(Money.de("237.00"));
+
+        List<String> deLaTabla = LibroDeCuadreService.tablaDinamica(columnas(), vista(lineas, List.of()), true)
+                .filas()
+                .getFirst();
+        assertThat(deLaTabla.subList(10, DIFERENCIA + 1))
+                .containsExactly(
+                        FECHA.plusDays(4).toString(),
+                        "PAGO SINTETICO-11111 + PAGO SINTETICO-11111",
+                        "D20 + D21",
+                        "237.00",
+                        "0.00");
+
+        Hoja hoja = LibroDeCuadreService.estadoDeCuenta(
+                columnas(),
+                new Vista(resumen(lineas), lineas, List.of(), todos),
+                new MovimientosDelLibro(
+                        todos, Set.of(20L, 21L), Map.of(6L, "Confirmado por la analista", 7L, "No son su pago")));
+
+        List<String> primera = hoja.filas().get(0);
+        assertThat(primera.get(CRUZA)).isEqualTo("Sí");
+        assertThat(primera.subList(SUMA_DE_BANCO, OBSERVACIONES))
+                .containsExactly("237.00", "10.00", "1.00", "250.00", "0.00");
+        assertThat(primera.get(OBSERVACIONES))
+                .isEqualTo("Confirmado. Pago en 2 créditos que suman 237.00: la diferencia es la del pago entero");
+        List<String> segunda = hoja.filas().get(1);
+        assertThat(segunda.get(CRUZA)).isEqualTo("Sí");
+        assertThat(segunda.get(LIQUIDACION)).isEqualTo("000011111");
+        assertThat(segunda.subList(SUMA_DE_BANCO, OBSERVACIONES)).containsOnlyNulls();
+        assertThat(segunda.get(OBSERVACIONES))
+                .isEqualTo("Parte del mismo pago: sus sumas y su diferencia van en el crédito del " + FECHA.plusDays(2)
+                        + ", documento D20");
+        assertThat(hoja.filas().subList(2, 4))
+                .extracting(fila -> fila.get(CRUZA), fila -> fila.get(OBSERVACIONES))
+                .containsOnly(tuple("No", "Descartado para la liquidación 000022222: No son su pago"));
+        assertThat(hoja.filas().subList(4, 6))
+                .extracting(fila -> fila.get(CRUZA), fila -> fila.get(OBSERVACIONES))
+                .containsOnly(tuple("No", "Varios créditos para la misma liquidación"));
+        List<String> total = hoja.filas().getLast();
+        assertThat(total.get(MONTO)).isEqualTo("237.00");
+        assertThat(total.subList(SUMA_DE_BANCO, OBSERVACIONES))
+                .as("la liquidación cuenta una vez")
+                .containsExactly("237.00", "10.00", "1.00", "250.00", "0.00");
+        assertThat(total.get(OBSERVACIONES)).isEqualTo("Cuadra: 2 movimientos cruzan");
+    }
+
+    /** La misma línea con varios créditos (AP-296) y, si lo hay, el cruce que los decidió. */
+    private static LineaDeLiquidacion conCreditos(
+            LineaDeLiquidacion linea, List<MovimientoBancario> creditos, Integer cruce) {
+        Money suma = creditos.stream().map(MovimientoBancario::valor).reduce(Money.CERO, Money::mas);
+        boolean pagada = linea.resultado() == Resultado.CONFIRMADA;
+        return new LineaDeLiquidacion(
+                linea.liquidacionId(),
+                linea.bancoId(),
+                linea.numeroLiquidacion(),
+                linea.fechaCorte(),
+                linea.valorEsperado(),
+                Optional.empty(),
+                pagada ? Optional.of(suma.menos(linea.valorEsperado())) : Optional.empty(),
+                linea.resultado(),
+                Optional.ofNullable(cruce).map(Integer::longValue),
+                pagada ? Optional.of(FECHA.plusDays(4)) : Optional.empty(),
+                linea.fechaPagoDelLiquidador(),
+                linea.numeroLiquidacion5d(),
+                linea.sumas(),
+                creditos);
     }
 
     private static LibroDeCuadreService.Columnas columnas() {

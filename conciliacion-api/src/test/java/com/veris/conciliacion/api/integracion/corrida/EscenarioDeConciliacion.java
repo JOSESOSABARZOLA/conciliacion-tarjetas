@@ -173,6 +173,18 @@ public final class EscenarioDeConciliacion {
         return estado;
     }
 
+    /** Un segundo estado de cuenta: el pago de la tercera liquidación partido en dos depósitos (AP-296). */
+    public long cargarEstadoDeCuentaConPagoPartido(Escenario escenario) {
+        long estado = recibido(
+                "estado-cuenta-pago-partido-" + escenario.fechaCorte() + ".xlsx",
+                TipoInsumo.ESTADO_CUENTA,
+                GeneradorDeSinteticos.estadoDeCuentaConPagoPartido(escenario.fechaCorte(), escenario.semilla()),
+                "pichincha");
+        assertThat(ingesta.validar(estado)).isEqualTo(EstadoArchivo.VALIDADO);
+        ingesta.cargarEstadoCuenta(estado);
+        return estado;
+    }
+
     /** Espera a que la corrida termine, como el panel mira el avance (HU-026). */
     public void esperar(long corrida) {
         esperar(corrida, ESPERA_MAXIMA);

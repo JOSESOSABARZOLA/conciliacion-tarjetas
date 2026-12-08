@@ -33,11 +33,12 @@ public record CorteDetalleResponse(
             Boolean transitoriaCero,
             long valesEsperandoBanco) {}
 
-    /** Las tres etapas del corte (contrato 0.20.0-borrador; AP-293). */
+    /** Las tres etapas del corte (contrato 0.21.0-borrador; AP-293, AP-296). */
     public record Etapas(
             boolean preparada,
             boolean bancoListo,
             int liquidacionesPorDecidir,
+            int liquidacionesPorRevisar,
             boolean conciliada,
             long valesEsperandoBanco) {}
 }

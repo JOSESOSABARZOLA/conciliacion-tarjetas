@@ -4,6 +4,7 @@ import com.veris.conciliacion.batch.aplicacion.calculo.CalculoQueryService;
 import com.veris.conciliacion.batch.aplicacion.corrida.AvanceDelPaso.AvanceLeido;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.PendientesDelBanco;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.DescripcionDeArchivo;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
@@ -96,6 +97,7 @@ public class CorridaQueryService {
      * @param bancoListo el corte está preparado y ninguna liquidación espera una decisión frente al estado de cuenta
      * @param liquidacionesPorDecidir las liquidaciones sin pagar por cruzar, propuestas o con otro monto (AP-295: varias
      *     acreditaciones no cuenta)
+     * @param liquidacionesPorRevisar las que tienen varias acreditaciones posibles: no frenan la etapa 3 (AP-296)
      * @param conciliada hay una conciliación completada después de la última preparación
      * @param valesEsperandoBanco los vales del corte de liquidaciones que el banco todavía no pagó
      */
@@ -104,6 +106,7 @@ public class CorridaQueryService {
             int archivosSinPreparar,
             boolean bancoListo,
             int liquidacionesPorDecidir,
+            int liquidacionesPorRevisar,
             boolean conciliada,
             long valesEsperandoBanco) {}
 
@@ -114,7 +117,8 @@ public class CorridaQueryService {
                 .orElse(0);
         Optional<Long> preparacion = corridas.ultimaCompletadaDeTipo(corteId, TipoDeCorrida.PREPARACION.name());
         boolean preparada = preparacion.isPresent() && sinPreparar == 0;
-        int porDecidir = estadoDeCuenta.liquidacionesPorDecidir(corteId);
+        PendientesDelBanco delBanco = estadoDeCuenta.pendientesDelBanco(corteId);
+        int porDecidir = delBanco.porDecidir();
         boolean conciliada = preparacion
                 .flatMap(ultima -> corridas.ultimaCompletadaDeTipo(corteId, TipoDeCorrida.CONCILIACION.name())
                         .map(conciliacion -> conciliacion > ultima))
@@ -124,6 +128,7 @@ public class CorridaQueryService {
                 sinPreparar,
                 preparada && porDecidir == 0,
                 porDecidir,
+                delBanco.porRevisar(),
                 conciliada,
                 vouchers.esperandoAlBanco(corteId));
     }

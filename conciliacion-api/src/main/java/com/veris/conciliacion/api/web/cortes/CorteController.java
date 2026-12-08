@@ -84,6 +84,7 @@ public class CorteController {
                         etapas.preparada(),
                         etapas.bancoListo(),
                         etapas.liquidacionesPorDecidir(),
+                        etapas.liquidacionesPorRevisar(),
                         etapas.conciliada(),
                         etapas.valesEsperandoBanco()),
                 corridas.delCorte(id).stream().map(CorridaController::resumen).toList());
