@@ -1,7 +1,9 @@
 package com.veris.conciliacion.api.web.errores;
 
+import com.veris.conciliacion.batch.aplicacion.errores.RastroDeErrorQueryService;
 import com.veris.conciliacion.batch.aplicacion.errores.RastroDeErrorQueryService.Archivo;
 import com.veris.conciliacion.batch.aplicacion.errores.RastroDeErrorQueryService.CuentaPorCobrar;
+import com.veris.conciliacion.batch.aplicacion.errores.RastroDeErrorQueryService.Hecho;
 import com.veris.conciliacion.batch.aplicacion.errores.RastroDeErrorQueryService.Rastro;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -73,16 +75,7 @@ public record RastroDeErrorResponse(
                         error.abiertoAt(),
                         error.corridaId().orElse(null),
                         error.intentosReproceso()),
-                new OrigenDelVale(
-                        origen.transaccionId(),
-                        archivo(origen.archivo()),
-                        origen.entrega().map(RastroDeErrorResponse::archivo).orElse(null),
-                        origen.fila().orElse(null),
-                        origen.liquidacion(),
-                        origen.recibido().stream()
-                                .map(columna -> new Columna(
-                                        columna.columna(), columna.campo().orElse(null), columna.valor()))
-                                .toList()),
+                origen(origen),
                 new BusquedaDelMotor(
                         busqueda.corridaId().orElse(null),
                         busqueda.packVersion().orElse(null),
@@ -92,13 +85,30 @@ public record RastroDeErrorResponse(
                                 .toList()),
                 rastro.candidatas().stream().map(RastroDeErrorResponse::cuenta).toList(),
                 rastro.parecidas().stream().map(RastroDeErrorResponse::cuenta).toList(),
-                rastro.historia().stream()
-                        .map(hecho -> new HechoDelRastro(
-                                hecho.fecha(),
-                                hecho.quien().orElse(null),
-                                hecho.accion(),
-                                hecho.detalle().orElse(null)))
+                rastro.historia().stream().map(RastroDeErrorResponse::hecho).toList());
+    }
+
+    /** De dónde viene un vale; también en su detalle (OPA-086). */
+    public static OrigenDelVale origen(RastroDeErrorQueryService.OrigenDelVale origen) {
+        return new OrigenDelVale(
+                origen.transaccionId(),
+                archivo(origen.archivo()),
+                origen.entrega().map(RastroDeErrorResponse::archivo).orElse(null),
+                origen.fila().orElse(null),
+                origen.liquidacion(),
+                origen.recibido().stream()
+                        .map(columna ->
+                                new Columna(columna.columna(), columna.campo().orElse(null), columna.valor()))
                         .toList());
+    }
+
+    /** Algo que pasó con un error o con un vale; también en el detalle del vale (OPA-086). */
+    public static HechoDelRastro hecho(Hecho hecho) {
+        return new HechoDelRastro(
+                hecho.fecha(),
+                hecho.quien().orElse(null),
+                hecho.accion(),
+                hecho.detalle().orElse(null));
     }
 
     private static ArchivoDelRastro archivo(Archivo archivo) {

@@ -91,6 +91,14 @@ public class RastroDeErrorRepository {
             String perfil,
             boolean cruzadaConOtroVale) {}
 
+    /**
+     * Un error de un vale.
+     *
+     * @param abierto si sigue en la bandeja: ni resuelto ni descartado
+     */
+    public record ErrorDelValeFila(
+            long id, String estado, String motivo, OffsetDateTime abiertoAt, Long corridaId, boolean abierto) {}
+
     /** Un evento de la auditoría sobre el error, con quién lo hizo y su contexto en JSON. */
     public record EventoFila(OffsetDateTime fecha, String quien, String accion, String descripcion, String contexto) {}
 
@@ -192,6 +200,23 @@ public class RastroDeErrorRepository {
                 .param("vale", transaccionId)
                 .param("maximo", maximo)
                 .query((fila, n) -> partida(fila))
+                .list();
+    }
+
+    /** Los errores de un vale, del primero al último (OPA-086). */
+    public List<ErrorDelValeFila> erroresDelVale(long transaccionId) {
+        return jdbc.sql("""
+                        SELECT id, estado, motivo, created_at, corrida_id,
+                               estado NOT IN ('RESUELTO_MATCH','RESUELTO_SOBRANTE','DESCARTADO') AS abierto
+                        FROM errores_conciliacion WHERE transaccion_id = :vale ORDER BY id""")
+                .param("vale", transaccionId)
+                .query((fila, n) -> new ErrorDelValeFila(
+                        fila.getLong("id"),
+                        fila.getString("estado"),
+                        fila.getString("motivo"),
+                        fila.getObject("created_at", OffsetDateTime.class),
+                        fila.getObject("corrida_id", Long.class),
+                        fila.getBoolean("abierto")))
                 .list();
     }
 

@@ -2,11 +2,14 @@ package com.veris.conciliacion.batch.aplicacion.errores;
 
 import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
+import com.veris.conciliacion.batch.aplicacion.ingesta.ColumnasNormalizadas;
 import com.veris.conciliacion.batch.aplicacion.ingesta.LecturaDeExcel;
+import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
 import com.veris.conciliacion.batch.persistencia.errores.RastroDeErrorRepository;
 import com.veris.conciliacion.batch.persistencia.errores.RastroDeErrorRepository.ArchivoFila;
 import com.veris.conciliacion.batch.persistencia.errores.RastroDeErrorRepository.ComplementoFila;
+import com.veris.conciliacion.batch.persistencia.errores.RastroDeErrorRepository.ErrorDelValeFila;
 import com.veris.conciliacion.batch.persistencia.errores.RastroDeErrorRepository.ErrorYVale;
 import com.veris.conciliacion.batch.persistencia.errores.RastroDeErrorRepository.EventoFila;
 import com.veris.conciliacion.batch.persistencia.errores.RastroDeErrorRepository.PartidaFila;
@@ -25,13 +28,13 @@ import java.util.Objects;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * El rastro de un error de la bandeja (OPA-081; HU-040, HU-051; AP-276): de dónde viene su vale, con qué lo buscó el
- * motor, qué encontró y qué se ha hecho con él, para que la analista lo resuelva. Y lo que el Excel de errores añade a
- * cada error (OPA-048).
+ * motor, qué encontró y qué se ha hecho con él, para que la analista lo resuelva. Lo que el Excel de errores añade a
+ * cada error (OPA-048). Y, para el detalle de un voucher (OPA-086; AP-302), su registro tal como llegó y los errores que
+ * tuvo con su historia.
  */
 @Service
 public class RastroDeErrorQueryService {
@@ -49,12 +52,17 @@ public class RastroDeErrorQueryService {
     private final RastroDeErrorRepository rastros;
     private final CorridaQueryService corridas;
     private final CatalogoQueryService catalogos;
+    private final BankPackQueryService packs;
 
     public RastroDeErrorQueryService(
-            RastroDeErrorRepository rastros, CorridaQueryService corridas, CatalogoQueryService catalogos) {
+            RastroDeErrorRepository rastros,
+            CorridaQueryService corridas,
+            CatalogoQueryService catalogos,
+            BankPackQueryService packs) {
         this.rastros = rastros;
         this.corridas = corridas;
         this.catalogos = catalogos;
+        this.packs = packs;
     }
 
     public record Rastro(
@@ -110,6 +118,15 @@ public class RastroDeErrorQueryService {
     /** Algo que pasó con el error o con su vale; sin quién, lo hizo el motor. */
     public record Hecho(OffsetDateTime fecha, Optional<String> quien, String accion, Optional<String> detalle) {}
 
+    /** Un error de un vale, con su motivo en palabras de la analista (OPA-086). */
+    public record ErrorDelVale(long errorId, String estado, String motivo, String etiqueta, boolean abierto) {}
+
+    /**
+     * Los errores que tuvo un vale, del primero al último, y lo que pasó con cada uno: su apertura y su auditoría (OPA-086;
+     * AP-302). Los cruces del vale no van aquí: los cuenta su detalle.
+     */
+    public record ErroresDelVale(List<ErrorDelVale> errores, List<Hecho> historia) {}
+
     /**
      * Lo que el Excel de errores añade a un error (OPA-048; AP-276).
      *
@@ -130,6 +147,29 @@ public class RastroDeErrorQueryService {
     @Transactional(readOnly = true)
     public Optional<Rastro> rastro(long errorId) {
         return rastros.errorYVale(errorId).map(this::rastroDe);
+    }
+
+    @Transactional(readOnly = true)
+    public ErroresDelVale erroresDelVale(long transaccionId) {
+        Map<String, String> etiquetas = catalogos.etiquetasDeMotivos();
+        List<ErrorDelVale> errores = new ArrayList<>();
+        List<Hecho> historia = new ArrayList<>();
+        for (ErrorDelValeFila fila : rastros.erroresDelVale(transaccionId)) {
+            String etiqueta = etiquetas.getOrDefault(fila.motivo(), fila.motivo());
+            errores.add(new ErrorDelVale(fila.id(), fila.estado(), fila.motivo(), etiqueta, fila.abierto()));
+            historia.add(apertura(fila.abiertoAt(), fila.corridaId(), Optional.of(etiqueta)));
+            rastros.eventos(fila.id()).forEach(evento -> historia.add(hecho(evento)));
+        }
+        return new ErroresDelVale(List.copyOf(errores), List.copyOf(historia));
+    }
+
+    /**
+     * El registro de un vale tal como llegó, en el orden del layout del pack con que se normalizó (OPA-086); si ese pack
+     * ya no está desplegado, en el orden de sus columnas.
+     */
+    @Transactional(readOnly = true)
+    public List<Columna> comoLlego(String raw, String nombreDelArchivo, long bankPackId) {
+        return recibido(raw, nombreDelArchivo, packs.porId(bankPackId));
     }
 
     /** Lo que el Excel de errores añade a cada error del corte, por id del error. */
@@ -199,7 +239,7 @@ public class RastroDeErrorQueryService {
                         error.entrega().map(RastroDeErrorQueryService::archivo),
                         Optional.ofNullable(error.fila()),
                         error.liquidacion(),
-                        recibido(error, pack)),
+                        recibido(error.raw(), error.archivo().nombre(), pack)),
                 new BusquedaDelMotor(
                         corridaDeBusqueda,
                         corrida.map(RastroDeErrorRepository.CorridaFila::packVersion),
@@ -236,10 +276,9 @@ public class RastroDeErrorQueryService {
     }
 
     /** El registro tal como llegó, en el orden del layout; las columnas que el layout no nombra, al final. */
-    private static List<Columna> recibido(ErrorYVale error, Optional<PackDesplegado> pack) {
-        Map<String, String> raw = contexto(error.raw());
-        Optional<LayoutDelPack> layout =
-                pack.flatMap(desplegado -> layout(desplegado, error.archivo().nombre()));
+    private static List<Columna> recibido(String registro, String nombreDelArchivo, Optional<PackDesplegado> pack) {
+        Map<String, String> raw = contexto(registro);
+        Optional<LayoutDelPack> layout = pack.flatMap(desplegado -> layout(desplegado, nombreDelArchivo));
         List<Columna> columnas = new ArrayList<>();
         layout.ifPresent(delPack -> delPack.campos()
                 .forEach(campo -> campo.columna()
@@ -298,15 +337,8 @@ public class RastroDeErrorQueryService {
     /** La historia: la apertura, la auditoría del error, los cruces rechazados y el cruce que lo resolvió. */
     private List<Hecho> historia(ErrorYVale error, List<EventoFila> eventos) {
         List<Hecho> historia = new ArrayList<>();
-        historia.add(new Hecho(
-                error.abiertoAt(),
-                Optional.empty(),
-                error.corridaId() == null ? "Abierto" : "Abierto por la corrida " + error.corridaId(),
-                Optional.empty()));
-        for (EventoFila evento : eventos) {
-            historia.add(new Hecho(
-                    evento.fecha(), Optional.ofNullable(evento.quien()), evento.descripcion(), detalleDe(evento)));
-        }
+        historia.add(apertura(error.abiertoAt(), error.corridaId(), Optional.empty()));
+        eventos.forEach(evento -> historia.add(hecho(evento)));
         rastros.rechazos(error.transaccionId())
                 .forEach(rechazo -> historia.add(new Hecho(
                         rechazo.fecha(),
@@ -325,6 +357,18 @@ public class RastroDeErrorQueryService {
         }
         historia.sort(Comparator.comparing(Hecho::fecha));
         return historia;
+    }
+
+    private static Hecho apertura(OffsetDateTime abiertoAt, Long corridaId, Optional<String> detalle) {
+        return new Hecho(
+                abiertoAt,
+                Optional.empty(),
+                corridaId == null ? "Abierto" : "Abierto por la corrida " + corridaId,
+                detalle);
+    }
+
+    private Hecho hecho(EventoFila evento) {
+        return new Hecho(evento.fecha(), Optional.ofNullable(evento.quien()), evento.descripcion(), detalleDe(evento));
     }
 
     private Optional<String> detalleDe(EventoFila evento) {
@@ -360,15 +404,6 @@ public class RastroDeErrorQueryService {
      * nulo queda nulo.
      */
     private static Map<String, String> contexto(String json) {
-        Map<String, String> valores = new LinkedHashMap<>();
-        if (json == null) {
-            return valores;
-        }
-        for (Map.Entry<String, JsonNode> campo : JSON.readTree(json).properties()) {
-            JsonNode valor = campo.getValue();
-            valores.put(
-                    campo.getKey(), valor.isNull() ? null : valor.isString() ? valor.stringValue() : valor.toString());
-        }
-        return valores;
+        return ColumnasNormalizadas.textos(json);
     }
 }

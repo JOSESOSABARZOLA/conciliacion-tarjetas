@@ -3,6 +3,7 @@ package com.veris.conciliacion.batch.aplicacion.ingesta;
 import com.veris.conciliacion.core.expresiones.Valor;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -36,5 +37,23 @@ public final class ColumnasNormalizadas {
         Map<String, String> limpios = new LinkedHashMap<>();
         valores.forEach((clave, valor) -> limpios.put(clave, valor.replace(NULO, "")));
         return JSON.writeValueAsString(limpios);
+    }
+
+    /**
+     * Un objeto JSON guardado por {@link #json(Map)} u otro de textos (el registro original, los valores originales, el
+     * contexto de la auditoría), en el orden en que viene; un valor nulo queda nulo y uno que no es texto, como JSON.
+     * Vacío si no hay JSON.
+     */
+    public static Map<String, String> textos(String json) {
+        Map<String, String> valores = new LinkedHashMap<>();
+        if (json == null) {
+            return valores;
+        }
+        for (Map.Entry<String, JsonNode> campo : JSON.readTree(json).properties()) {
+            JsonNode valor = campo.getValue();
+            valores.put(
+                    campo.getKey(), valor.isNull() ? null : valor.isString() ? valor.stringValue() : valor.toString());
+        }
+        return valores;
     }
 }

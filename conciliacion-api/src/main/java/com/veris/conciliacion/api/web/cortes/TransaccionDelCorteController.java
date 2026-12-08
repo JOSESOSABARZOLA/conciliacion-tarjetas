@@ -161,6 +161,7 @@ public class TransaccionDelCorteController {
         Map<Long, String> documentos = exportaciones.documentosDelErp(ids);
         return transacciones.stream()
                 .map(transaccion -> new TransaccionResponse(
+                        transaccion.id(),
                         transaccion.liquidacion(),
                         transaccion.voucher(),
                         transaccion.lote(),
