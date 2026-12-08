@@ -1,15 +1,16 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Corrida, CorridaLanzada, Progreso } from './contrato';
+import { Corrida, CorridaLanzada, EtapaDeCorrida, Progreso } from './contrato';
 import { API } from './ruta';
 
 @Injectable({ providedIn: 'root' })
 export class CorridasApi {
   private readonly http = inject(HttpClient);
 
-  lanzar(bancoId: number, corteId: number): Observable<CorridaLanzada> {
-    return this.http.post<CorridaLanzada>(`${API}/corridas`, { bancoId, corteId });
+  /** Lanza la etapa 1 (preparar) o la 3 (conciliar con AX) del corte (OPA-013; AP-293). */
+  lanzar(bancoId: number, corteId: number, etapa: EtapaDeCorrida): Observable<CorridaLanzada> {
+    return this.http.post<CorridaLanzada>(`${API}/corridas`, { bancoId, corteId, etapa });
   }
 
   corrida(id: number): Observable<Corrida> {

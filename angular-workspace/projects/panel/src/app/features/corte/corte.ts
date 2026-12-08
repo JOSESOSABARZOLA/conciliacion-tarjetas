@@ -10,7 +10,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { BancosApi } from '../../core/api/bancos-api';
-import { Banco, Corrida, CorridaResumen, CorteDetalle, Progreso } from '../../core/api/contrato';
+import { Banco, Corrida, CorridaResumen, CorteDetalle, EtapaDeCorrida, Progreso } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
 import { CorridasApi } from '../../core/api/corridas-api';
 import { ExportablesApi } from '../../core/api/exportables-api';
@@ -25,6 +25,13 @@ import { TransaccionesDelCorte } from './transacciones-del-corte';
 const SONDEO_MS = 2000;
 const SONDEO_OCULTA_MS = 10000;
 
+/** Cómo se nombra cada tipo de corrida en la pantalla (AP-293: la preparación es la etapa 1). */
+const NOMBRE_DEL_TIPO: Record<CorridaResumen['tipo'], { historial: string; enCurso: string; fallo: string }> = {
+  PREPARACION: { historial: 'Preparación', enCurso: 'Preparación en curso', fallo: 'La última preparación falló' },
+  CONCILIACION: { historial: 'Conciliación', enCurso: 'Conciliación en curso', fallo: 'La última conciliación falló' },
+  REPROCESO_ERRORES: { historial: 'Reproceso', enCurso: 'Reproceso en curso', fallo: 'El último reproceso falló' },
+};
+
 /** Un paso de la lista para cerrar el corte, leído de `checklistCierre`. */
 interface PasoDelCierre {
   texto: string;
@@ -33,8 +40,9 @@ interface PasoDelCierre {
 }
 
 /**
- * SCR-006: un corte con sus liquidaciones, lo que falta para cerrarlo, su historial de corridas, el avance de la que
- * está en curso y el detalle voucher a voucher (HU-024, HU-026).
+ * SCR-006: un corte con sus tres etapas (preparar, banco, conciliar con AX; AP-293), sus liquidaciones, lo que falta
+ * para cerrarlo, su historial de corridas, el avance de la que está en curso y el detalle voucher a voucher (HU-024,
+ * HU-026). Los botones de cada etapa dicen por qué no se pueden usar todavía, con lo que da el backend en `etapas`.
  */
 @Component({
   selector: 'conc-corte',
@@ -73,6 +81,8 @@ export class Corte implements OnInit {
   protected readonly enEjecucion = computed(() =>
     (this.corte()?.corridas ?? []).some((corrida) => corrida.estado === 'EN_EJECUCION'),
   );
+  /** Los nombres de la más reciente, para el aviso de avance o de fallo. */
+  protected readonly nombreDeLaUltima = computed(() => NOMBRE_DEL_TIPO[this.corte()?.corridas[0]?.tipo ?? 'CONCILIACION']);
   /** El avance de la corrida en curso, o el de la última si falló. */
   protected readonly progreso = signal<Progreso | null>(null);
   protected readonly sinConexion = signal(false);
@@ -92,8 +102,14 @@ export class Corte implements OnInit {
     if (!lista) {
       return [];
     }
-    const { erroresAbiertos, debilesPendientes, sobrantesSinExportar, exportacionesContabilizadas, transitoriaCero } =
-      lista;
+    const {
+      erroresAbiertos,
+      debilesPendientes,
+      sobrantesSinExportar,
+      exportacionesContabilizadas,
+      transitoriaCero,
+      valesEsperandoBanco,
+    } = lista;
     return [
       {
         texto: 'Errores abiertos',
@@ -109,6 +125,12 @@ export class Corte implements OnInit {
         texto: 'Sobrantes sin exportar',
         listo: sobrantesSinExportar === 0,
         detalle: sobrantesSinExportar === 0 ? 'Ninguno' : `${sobrantesSinExportar} por exportar`,
+      },
+      {
+        // D-P4: el corte no se cierra con vales esperando al banco (provisional, Q-113)
+        texto: 'Vales esperando al banco',
+        listo: valesEsperandoBanco === 0,
+        detalle: valesEsperandoBanco === 0 ? 'Ninguno' : `${valesEsperandoBanco} esperan su pago`,
       },
       {
         texto: 'Exportaciones contabilizadas',
@@ -143,7 +165,49 @@ export class Corte implements OnInit {
   }
 
   protected tipo(corrida: CorridaResumen): string {
-    return corrida.tipo === 'CONCILIACION' ? 'Total' : 'Reproceso';
+    return NOMBRE_DEL_TIPO[corrida.tipo]?.historial ?? corrida.tipo;
+  }
+
+  /**
+   * Por qué no se puede preparar el corte, o nulo si se puede. Sin archivos validados por preparar, el backend responde
+   * 422 con su motivo, que se muestra.
+   */
+  protected motivoParaPreparar(corte: CorteDetalle): string | null {
+    if (this.enEjecucion()) {
+      return 'Hay una corrida en curso.';
+    }
+    return corte.etapas.preparada
+      ? 'El corte ya está preparado. Se vuelve a preparar cuando llegue otro archivo validado.'
+      : null;
+  }
+
+  /** Por qué no se puede conciliar con las cuentas por cobrar, o nulo si se puede (AP-293). */
+  protected motivoParaConciliar(corte: CorteDetalle): string | null {
+    const { preparada, bancoListo, liquidacionesPorDecidir } = corte.etapas;
+    if (this.enEjecucion()) {
+      return 'Hay una corrida en curso.';
+    }
+    if (!preparada) {
+      return 'Primero prepare el corte.';
+    }
+    if (!bancoListo) {
+      return liquidacionesPorDecidir === 1
+        ? 'Falta por decidir 1 liquidación frente al estado de cuenta.'
+        : `Faltan por decidir ${liquidacionesPorDecidir} liquidaciones frente al estado de cuenta.`;
+    }
+    return null;
+  }
+
+  /** Qué dice la etapa 2 del corte. */
+  protected estadoDelBanco(corte: CorteDetalle): string {
+    const { preparada, bancoListo, liquidacionesPorDecidir } = corte.etapas;
+    if (!preparada) {
+      return 'Espera la preparación';
+    }
+    if (bancoListo) {
+      return 'Lista';
+    }
+    return liquidacionesPorDecidir === 1 ? '1 liquidación por decidir' : `${liquidacionesPorDecidir} por decidir`;
   }
 
   protected resultado(corrida: CorridaResumen): string {
@@ -228,10 +292,11 @@ export class Corte implements OnInit {
     return segundos < 60 ? `faltan unos ${segundos} s` : `faltan unos ${Math.ceil(segundos / 60)} min`;
   }
 
-  protected async conciliar(corte: CorteDetalle): Promise<void> {
+  protected async lanzar(corte: CorteDetalle, etapa: EtapaDeCorrida): Promise<void> {
     this.lanzando.set(true);
+    this.error.set(null);
     try {
-      await firstValueFrom(this.corridas.lanzar(corte.bancoId, corte.corteId));
+      await firstValueFrom(this.corridas.lanzar(corte.bancoId, corte.corteId, etapa));
       await this.cargar();
     } catch (error) {
       this.error.set(diagnosticoDe(error));

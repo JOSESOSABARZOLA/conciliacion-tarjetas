@@ -24,7 +24,10 @@ import { ResultadoDeCorrida } from './resultado-de-corrida';
 const SONDEO_VISIBLE_MS = 2_000;
 const SONDEO_OCULTO_MS = 10_000;
 
-/** Los cortes de un banco, lanzar su corrida y ver su avance y su resultado (HU-019, HU-024, HU-026). */
+/**
+ * Los cortes de un banco, preparar los que tienen archivos validados y ver el avance y el resultado de su corrida
+ * (HU-019, HU-024, HU-026). La conciliación con AX se lanza desde el corte, donde se ven sus tres etapas (AP-293).
+ */
 @Component({
   selector: 'conc-corridas',
   imports: [
@@ -106,7 +109,8 @@ export class Corridas implements OnInit {
     return acciones;
   }
 
-  protected sePuedeConciliar(corte: CorteDeBanco): boolean {
+  /** Preparar es la etapa 1 (AP-293): hay archivos validados del corte que esperan su preparación. */
+  protected sePuedePreparar(corte: CorteDeBanco): boolean {
     return (
       this.puedeOperar() &&
       corte.estado === 'ABIERTO' &&
@@ -115,14 +119,14 @@ export class Corridas implements OnInit {
     );
   }
 
-  protected async conciliar(corte: CorteDeBanco): Promise<void> {
+  protected async preparar(corte: CorteDeBanco): Promise<void> {
     const banco = this.banco.value;
     if (banco === null) {
       return;
     }
     this.error.set(null);
     try {
-      const lanzada = await firstValueFrom(this.corridasApi.lanzar(banco, corte.corteId));
+      const lanzada = await firstValueFrom(this.corridasApi.lanzar(banco, corte.corteId, 'PREPARAR'));
       await this.ver(lanzada.corridaId);
     } catch (error) {
       this.error.set(diagnosticoDe(error));

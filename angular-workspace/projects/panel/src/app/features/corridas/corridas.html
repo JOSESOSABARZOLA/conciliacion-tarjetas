@@ -19,7 +19,7 @@
       <th scope="col">Desde</th>
       <th scope="col">Hasta</th>
       <th scope="col">Estado</th>
-      <th scope="col" class="numero">Insumos por conciliar</th>
+      <th scope="col" class="numero">Archivos por preparar</th>
       <th scope="col">Última corrida</th>
       <th scope="col">Acciones</th>
     </tr>
@@ -39,8 +39,8 @@
           }
         </td>
         <td class="acciones">
-          @if (sePuedeConciliar(corte)) {
-            <button mat-flat-button type="button" (click)="conciliar(corte)">Conciliar</button>
+          @if (sePuedePreparar(corte)) {
+            <button mat-flat-button type="button" (click)="preparar(corte)">Preparar</button>
           }
           <conc-acciones-de-fila [acciones]="acciones(corte)" [fila]="'el corte del ' + (corte.fechaHasta | fecha)" />
         </td>
@@ -57,7 +57,7 @@
 
 @if (corrida(); as actual) {
   @if (actual.estado === 'EN_EJECUCION') {
-    <mat-progress-bar mode="indeterminate" aria-label="Conciliación en curso" />
+    <mat-progress-bar mode="indeterminate" aria-label="Corrida en curso" />
   }
   <conc-resultado-de-corrida [corrida]="actual" />
 }

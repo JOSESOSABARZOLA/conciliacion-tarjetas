@@ -72,6 +72,11 @@
   background: #9db9f7;
 }
 
+// Distinto de los azules de lo cruzado: es lo que todavía no se cruza porque el banco no pagó (AP-293)
+.esperandoBanco {
+  background: #6cb6c2;
+}
+
 .propuestasDebiles {
   background: #f5b83d;
 }

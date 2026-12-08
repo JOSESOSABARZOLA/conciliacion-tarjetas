@@ -1,3 +1,25 @@
+// Las tres etapas del corte, con sus botones y el motivo de los que no se pueden usar todavía (AP-293).
+.etapas {
+  margin-block: 1.5rem;
+
+  .nota {
+    margin: 0.75rem 0 0;
+  }
+}
+
+.acciones-de-etapa {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.motivo {
+  margin: 0.5rem 0 0;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
 // El balance y la lista para cerrar, lado a lado en pantallas anchas (AP-240).
 .resumen-del-corte {
   display: grid;

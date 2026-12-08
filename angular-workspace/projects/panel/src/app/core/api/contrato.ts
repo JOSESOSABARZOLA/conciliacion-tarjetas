@@ -54,6 +54,9 @@ export interface CorteDeBanco {
   ultimaCorridaEstado: string | null;
 }
 
+/** Qué etapa lanza POST /corridas (contrato 0.20.0-borrador, AP-293): preparar el corte o conciliarlo con AX. */
+export type EtapaDeCorrida = 'PREPARAR' | 'CONCILIAR';
+
 export interface CorridaLanzada {
   corridaId: number;
   estado: string;
@@ -67,6 +70,8 @@ export interface ResultadosDeCorrida {
   excluidos: number;
   rechazadas: number;
   propuestasDebiles: number;
+  /** Vales de liquidaciones que el banco todavía no pagó; no se cruzan con AX (0.20.0-borrador, AP-293). */
+  esperandoBanco: number;
   totalRegistros: number;
   totalMonto: Dinero;
   diferencia: { conteo: number; monto: Dinero };
@@ -91,6 +96,7 @@ export interface MontosDeCorrida {
   excluidos: Dinero;
   rechazadas: Dinero;
   propuestasDebiles: Dinero;
+  esperandoBanco: Dinero;
 }
 
 export interface Corrida {
@@ -266,7 +272,8 @@ export interface CorridaResumen {
   id: number;
   bancoId: number;
   corteId: number;
-  tipo: 'CONCILIACION' | 'REPROCESO_ERRORES';
+  /** `PREPARACION`: la etapa 1 (0.20.0-borrador, AP-293). */
+  tipo: 'PREPARACION' | 'CONCILIACION' | 'REPROCESO_ERRORES';
   estado: string;
   iniciadaAt: string;
   finalizadaAt: string | null;
@@ -291,8 +298,24 @@ export interface CorteDetalle {
     sobrantesSinExportar: number;
     exportacionesContabilizadas: boolean;
     transitoriaCero: boolean | null;
+    /** Vales de liquidaciones que el banco todavía no pagó: el corte no se cierra con ellos (D-P4, provisional, Q-113). */
+    valesEsperandoBanco: number;
   };
+  etapas: EtapasDelCorte;
   corridas: CorridaResumen[];
+}
+
+/** Las tres etapas del corte (`etapas`, contrato 0.20.0-borrador, AP-293). */
+export interface EtapasDelCorte {
+  /** Hay una preparación completada y ningún archivo validado del corte espera la suya. */
+  preparada: boolean;
+  /** El corte está preparado y ninguna liquidación espera una decisión frente al estado de cuenta. */
+  bancoListo: boolean;
+  /** Por cruzar, propuestas o con otro monto; varias acreditaciones no cuenta (AP-295). */
+  liquidacionesPorDecidir: number;
+  /** Hay una conciliación completada después de la última preparación. */
+  conciliada: boolean;
+  valesEsperandoBanco: number;
 }
 
 /** 200 de GET /corridas/{id}/progreso (`Progreso`, contrato 0.8.0-borrador, AP-221). */
@@ -384,6 +407,10 @@ export interface ResumenEstadoDeCuenta {
   totales: TotalesContraEstadoDeCuenta;
   /** Los créditos del periodo que no son de ninguna liquidación del corte: van aparte del control. */
   creditosSinLiquidacion: { conteo: number; monto: Dinero };
+  /** Ninguna liquidación espera una decisión: con el corte preparado, habilita la etapa 3 (0.20.0-borrador, AP-293). */
+  bancoListo: boolean;
+  /** Por cruzar, propuestas o con otro monto; varias acreditaciones no cuenta (AP-295). */
+  liquidacionesPorDecidir: number;
 }
 
 /** Las sumas de los vales de una liquidación, sin los rechazados ni los anulados (contrato 0.19.0-borrador; AP-286). */

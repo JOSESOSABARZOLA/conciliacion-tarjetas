@@ -9,9 +9,6 @@
     </h1>
     <div class="acciones">
       @if (puedeOperar() && datos.estado === 'ABIERTO') {
-        <button mat-flat-button type="button" [disabled]="lanzando() || enEjecucion()" (click)="conciliar(datos)">
-          Conciliar
-        </button>
         <a mat-stroked-button [routerLink]="['/exportacion', datos.corteId]">Archivo para el ERP</a>
       }
       @if (ultimaCompletada(); as completada) {
@@ -29,10 +26,72 @@
   </div>
   <p>Estado del corte: <conc-estado dominio="corte" [codigo]="datos.estado" /></p>
 
+  @let etapas = datos.etapas;
+  <section class="panel etapas" aria-labelledby="titulo-etapas">
+    <h2 id="titulo-etapas">Etapas del corte</h2>
+    <ol class="pasos">
+      <li [class.listo]="etapas.preparada">
+        <conc-icono [nombre]="etapas.preparada ? 'verificacion' : 'punto'" />
+        <span class="solo-lector">{{ etapas.preparada ? 'Lista:' : 'Pendiente:' }}</span>
+        <span class="texto">1. Preparar: leer los vales, separar los rechazados y calcular</span>
+        <span class="detalle">{{ etapas.preparada ? 'Preparado' : 'Por preparar' }}</span>
+      </li>
+      <li [class.listo]="etapas.bancoListo">
+        <conc-icono [nombre]="etapas.bancoListo ? 'verificacion' : 'punto'" />
+        <span class="solo-lector">{{ etapas.bancoListo ? 'Lista:' : 'Pendiente:' }}</span>
+        <span class="texto">2. Banco: decidir cada liquidación frente al estado de cuenta</span>
+        <span class="detalle">{{ estadoDelBanco(datos) }}</span>
+      </li>
+      <li [class.listo]="etapas.conciliada">
+        <conc-icono [nombre]="etapas.conciliada ? 'verificacion' : 'punto'" />
+        <span class="solo-lector">{{ etapas.conciliada ? 'Lista:' : 'Pendiente:' }}</span>
+        <span class="texto">3. Conciliar con las cuentas por cobrar lo que el banco pagó</span>
+        <span class="detalle">{{ etapas.conciliada ? 'Conciliado' : 'Por conciliar' }}</span>
+      </li>
+    </ol>
+    @if (etapas.valesEsperandoBanco > 0) {
+      <p class="nota" role="note">
+        {{ etapas.valesEsperandoBanco === 1 ? '1 vale espera' : etapas.valesEsperandoBanco + ' vales esperan' }} al
+        banco: se cruzan con las cuentas por cobrar cuando su liquidación esté pagada.
+      </p>
+    }
+    @if (puedeOperar() && datos.estado === 'ABIERTO') {
+      @let motivoPreparar = motivoParaPreparar(datos);
+      @let motivoConciliar = motivoParaConciliar(datos);
+      <div class="acciones-de-etapa">
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="lanzando() || motivoPreparar !== null"
+          [attr.aria-describedby]="motivoPreparar ? 'motivo-preparar' : null"
+          (click)="lanzar(datos, 'PREPARAR')"
+        >
+          Preparar el corte
+        </button>
+        <a mat-stroked-button [routerLink]="['/cortes', datos.corteId, 'estado-cuenta']">Ir al estado de cuenta</a>
+        <button
+          mat-flat-button
+          type="button"
+          [disabled]="lanzando() || motivoConciliar !== null"
+          [attr.aria-describedby]="motivoConciliar ? 'motivo-conciliar' : null"
+          (click)="lanzar(datos, 'CONCILIAR')"
+        >
+          Conciliar con las cuentas por cobrar
+        </button>
+      </div>
+      @if (motivoPreparar) {
+        <p id="motivo-preparar" class="motivo">Preparar: {{ motivoPreparar }}</p>
+      }
+      @if (motivoConciliar) {
+        <p id="motivo-conciliar" class="motivo">Conciliar: {{ motivoConciliar }}</p>
+      }
+    }
+  </section>
+
   @if (progreso(); as avance) {
     @if (avance.estado === 'EN_EJECUCION') {
       <section class="resultado" aria-live="polite" aria-labelledby="titulo-avance">
-        <h2 id="titulo-avance">Conciliación en curso</h2>
+        <h2 id="titulo-avance">{{ nombreDeLaUltima().enCurso }}</h2>
         <p>
           {{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} % ·
           {{ faltan(avance.etaSegundos) }}
@@ -43,14 +102,14 @@
           [attr.aria-label]="'Avance del paso ' + avance.pasoEtiqueta"
         />
         @if (sinConexion()) {
-          <p class="error" role="alert">Sin conexión con el servidor; la conciliación sigue en ejecución.</p>
+          <p class="error" role="alert">Sin conexión con el servidor; la corrida sigue en ejecución.</p>
         }
       </section>
     } @else if (avance.estado === 'FALLIDA') {
       <section class="resultado" role="alert">
-        <h2 class="no-cuadra">La última conciliación falló</h2>
+        <h2 class="no-cuadra">{{ nombreDeLaUltima().fallo }}</h2>
         <p>En el paso «{{ avance.pasoEtiqueta }}»: {{ avance.error ?? 'sin motivo registrado' }}.</p>
-        <p>Nada se contabilizó. Revise los archivos en la ingesta o vuelva a conciliar el corte.</p>
+        <p>Nada se contabilizó. Revise los archivos en la ingesta o vuelva a lanzar la etapa.</p>
         <a mat-button routerLink="/ingesta">Volver a la ingesta</a>
       </section>
     }
@@ -76,9 +135,9 @@
     </section>
   </div>
 
-  <h2>Historial de conciliaciones</h2>
+  <h2>Historial de corridas</h2>
   @if (datos.corridas.length === 0) {
-    <conc-estado-vacio mensaje="El corte aún no tiene conciliaciones." />
+    <conc-estado-vacio mensaje="El corte aún no tiene corridas: empiece por prepararlo." />
   } @else {
     <table class="tabla">
       <caption>Corridas del corte, de la más reciente a la más antigua</caption>

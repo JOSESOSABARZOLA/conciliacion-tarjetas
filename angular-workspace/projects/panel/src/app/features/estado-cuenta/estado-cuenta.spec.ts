@@ -83,6 +83,8 @@ const VISTA: EstadoDeCuenta = {
       },
     },
     creditosSinLiquidacion: { conteo: 1, monto: '150.00' },
+    bancoListo: false,
+    liquidacionesPorDecidir: 2,
   },
   liquidaciones: [
     PROPUESTA,
@@ -307,6 +309,35 @@ describe('EstadoCuenta', () => {
     const { elemento } = await abrir(false, { ...VISTA, liquidaciones: [] });
 
     expect(elemento.querySelector('.control')).toBeNull();
+    expect(elemento.querySelector('.etapa')).toBeNull();
+  });
+
+  it('CP-019-01-12 dice cuántas liquidaciones faltan por decidir para la etapa 2, y que varias acreditaciones no la frenan', async () => {
+    const { elemento } = await abrir(false);
+
+    const etapa = elemento.querySelector('.etapa') as HTMLElement;
+    expect(etapa.querySelector('h2')?.textContent).toContain('Etapa 2 · Banco');
+    expect(etapa.querySelector('.veredicto')?.classList).toContain('no-cuadra');
+    expect(etapa.textContent).toContain('Faltan 2 liquidaciones por decidir');
+    expect(etapa.textContent).toContain('no se concilia con las cuentas por cobrar');
+    expect(etapa.querySelector('[role="note"]')?.textContent).toContain(
+      '1 liquidación tiene varias acreditaciones posibles: no frenan la etapa',
+    );
+    expect(etapa.querySelector('a')).toBeNull();
+  });
+
+  it('CP-019-01-12 con la etapa 2 lista, lleva al corte para conciliar con las cuentas por cobrar', async () => {
+    const lista: EstadoDeCuenta = {
+      ...VISTA,
+      resumen: { ...VISTA.resumen, colisiones: 0, bancoListo: true, liquidacionesPorDecidir: 0 },
+    };
+    const { elemento } = await abrir(false, lista);
+
+    const etapa = elemento.querySelector('.etapa') as HTMLElement;
+    expect(etapa.querySelector('.veredicto')?.classList).toContain('cuadra');
+    expect(etapa.textContent).toContain('Etapa 2 lista: ninguna liquidación espera una decisión');
+    expect(etapa.querySelector('a')?.getAttribute('href')).toBe('/cortes/7');
+    expect(etapa.querySelector('[role="note"]')).toBeNull();
   });
 
   it('CP-041-01-17 la tabla completa añade las sumas de los vales de cada liquidación y el pie lleva los totales del backend, también los de las sumas', async () => {

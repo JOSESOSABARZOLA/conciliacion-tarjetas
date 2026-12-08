@@ -14,6 +14,7 @@ interface Termino {
 const TERMINOS = [
   ['conciliadas', 'Conciliadas'],
   ['pendientesLegitimas', 'Pendientes legítimas'],
+  ['esperandoBanco', 'Esperando al banco'],
   ['propuestasDebiles', 'Cruces débiles por confirmar'],
   ['erroresAbiertos', 'Errores abiertos'],
   ['sobrantes', 'Sobrantes'],
@@ -35,6 +36,11 @@ const TERMINOS = [
 })
 export class BalanceDeLaCorrida {
   readonly corrida = input.required<Corrida>();
+
+  /** El balance de una preparación es el de la etapa 1; el de las demás, el de la conciliación (AP-293). */
+  protected readonly titulo = computed(() =>
+    this.corrida().tipo === 'PREPARACION' ? 'Balance de la preparación' : 'Balance de la última conciliación',
+  );
 
   protected readonly terminos = computed<Termino[]>(() => {
     const { resultados, montos } = this.corrida();
