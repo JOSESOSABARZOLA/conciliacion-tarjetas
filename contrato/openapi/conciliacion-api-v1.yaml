@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.20.0-borrador
-  description: '**0.20.0-borrador (AP-293, 07-dic-2026):** el proceso en tres etapas, con el banco antes que las cuentas por cobrar. `postCorridas` (OPA-013) recibe `etapa`: `PREPARAR` normaliza, separa los rechazados y calcula sin el reporte del ERP (corrida de tipo `PREPARACION`); `CONCILIAR` cruza con el reporte del ERP solo los vales de liquidaciones pagadas y se niega con 422 `CORTE_SIN_PREPARAR` o `BANCO_PENDIENTE`. El resultado de una corrida suma `esperandoBanco`, en registros y en monto. `getCortesX` (OPA-021) suma `etapas` y `checklistCierre.valesEsperandoBanco`. `ResumenEstadoDeCuenta` suma `bancoListo` y `liquidacionesPorDecidir`. Generar el archivo para el ERP (OPA-040) se niega con 409 `BANCO_PENDIENTE`. Campos nuevos; `etapa` es opcional y vale `CONCILIAR` si falta.
+  version: 0.21.0-borrador
+  description: '**0.21.0-borrador (AP-296, 08-dic-2026):** la liquidación con varias acreditaciones posibles, a la vista y decidida por una persona. `LiquidacionContraEstadoDeCuenta` suma `creditos`: los créditos de la liquidación cuando son más de uno (los posibles, los del pago en varios créditos o los que una persona descartó), con su suma y su diferencia con lo esperado. `postLiquidacionesXDecidirAcreditacion` (OPA-085) elige el pago, uno o varios créditos, o dice que ninguno lo es. `getCortesX` (OPA-021) suma `etapas.liquidacionesPorRevisar`. Campos nuevos.
+
+  **0.20.0-borrador (AP-293, 07-dic-2026):** el proceso en tres etapas, con el banco antes que las cuentas por cobrar. `postCorridas` (OPA-013) recibe `etapa`: `PREPARAR` normaliza, separa los rechazados y calcula sin el reporte del ERP (corrida de tipo `PREPARACION`); `CONCILIAR` cruza con el reporte del ERP solo los vales de liquidaciones pagadas y se niega con 422 `CORTE_SIN_PREPARAR` o `BANCO_PENDIENTE`. El resultado de una corrida suma `esperandoBanco`, en registros y en monto. `getCortesX` (OPA-021) suma `etapas` y `checklistCierre.valesEsperandoBanco`. `ResumenEstadoDeCuenta` suma `bancoListo` y `liquidacionesPorDecidir`. Generar el archivo para el ERP (OPA-040) se niega con 409 `BANCO_PENDIENTE`. Campos nuevos; `etapa` es opcional y vale `CONCILIAR` si falta.
 
   **0.19.0-borrador (AP-286, 07-dic-2026):** el cuadre con el banco a la vista (SCR-011, SCR-002). `LiquidacionContraEstadoDeCuenta` suma `numeroLiquidacion5d` y `sumas` (vales, total del vale, comisión, valor a pagar y retenciones, sin rechazados ni anulados). `ResumenEstadoDeCuenta` suma `totales` (esperado, acreditado, diferencia, si cuadra y, por AP-287, las `sumas` de los vales de todas las liquidaciones) y `creditosSinLiquidacion` (conteo y monto). La tarjeta de `getDashboard` (OPA-004) suma `estadoCuenta`. `getCortesXLibroDeCuadreXlsx` (OPA-084) genera el libro de cuadre del corte en Excel. Campos nuevos; ninguno cambia de significado.
 
@@ -2330,6 +2332,9 @@ paths:
                       liquidacionesPorDecidir:
                         type: integer
                         description: 'Liquidaciones por cruzar, propuestas o con otro monto. Varias acreditaciones no cuenta: sus vales esperan al banco (AP-295)'
+                      liquidacionesPorRevisar:
+                        type: integer
+                        description: 'Liquidaciones con varias acreditaciones posibles: no frenan la etapa 3, pero sus vales esperan al banco hasta que una persona decida cuál es el pago (AP-296)'
                       conciliada:
                         type: boolean
                         description: Hay una corrida de conciliación completada después de la última preparación
@@ -2339,6 +2344,7 @@ paths:
                     - preparada
                     - bancoListo
                     - liquidacionesPorDecidir
+                    - liquidacionesPorRevisar
                     - conciliada
                     - valesEsperandoBanco
                   corridas:
@@ -3736,6 +3742,133 @@ paths:
               $ref: '#/components/headers/XRequestId'
         '409':
           description: 'Conflicto de estado: `TRANSICION_INVALIDA` si el cruce ya no está propuesto'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+  /liquidaciones/{id}/decidir-acreditacion:
+    post:
+      operationId: postLiquidacionesXDecidirAcreditacion
+      tags:
+      - Estado de cuenta
+      summary: Decidir cuál es el pago de una liquidación con varias acreditaciones posibles
+      x-id: OPA-085
+      x-estado: propuesto
+      x-fuente: AP-296 (08-dic-2026)
+      x-roles: AN, CO, AD
+      x-pantallas: SCR-011
+      x-historias: HU-041
+      x-validaciones: 'Solo una liquidación con varias acreditaciones posibles (`COLISION`). ELEGIR: uno o varios de sus créditos posibles, sin repetir; justificación obligatoria si su suma difiere de lo esperado (tolerancia cero, AP-277). NINGUNA: motivo obligatorio'
+      description: 'Una persona decide qué créditos del estado de cuenta son el pago de la liquidación (AP-296). `ELEGIR`: uno o varios de sus créditos posibles, también cuando el liquidador partió el pago en varios depósitos. Se crea un cruce manual confirmado con esos créditos: la liquidación queda conciliada con el banco, `CONFIRMADA` o `CONFIRMADA_CON_DIFERENCIA`, con la fecha del último crédito como fecha de pago real (DIN-13), y cada movimiento conciliado. `NINGUNA`: ninguno de sus créditos posibles es el pago; quedan descartados para esa liquidación con el motivo, y pasa a `SIN_ACREDITACION` (o `PENDIENTE_LEGITIMO`) con sus vales esperando al banco. La decisión, con su justificación o su motivo, queda en la auditoría. No genera ningún asiento contable'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: La liquidación
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                decision:
+                  type: string
+                  enum:
+                  - ELEGIR
+                  - NINGUNA
+                partidas:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+                  description: 'Con `ELEGIR`: el `partidaId` de cada crédito elegido, de los posibles de la liquidación'
+                justificacion:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 500
+                  description: 'Con `ELEGIR`: por qué se acepta la diferencia; obligatoria si la suma de lo elegido difiere de lo esperado'
+                motivo:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 500
+                  description: 'Con `NINGUNA`: por qué ninguno de los créditos es el pago; obligatorio'
+              required:
+              - decision
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiquidacionContraEstadoDeCuenta'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '400':
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '403':
+          description: 'El rol no tiene permiso: `ROL_SIN_PERMISO`, `CSRF_INVALIDO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '404':
+          description: 'Recurso inexistente: `RECURSO_NO_ENCONTRADO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '409':
+          description: 'Conflicto de estado: `TRANSICION_INVALIDA` si la liquidación ya no tiene varias acreditaciones posibles; `PERIODO_CERRADO` si su corte está cerrado'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '422':
+          description: 'Regla de negocio: `ACREDITACION_NO_VALIDA` (ningún crédito, uno repetido o que no es de los posibles de la liquidación, o una liquidación que no debía recibir nada), `JUSTIFICACION_OBLIGATORIA` (la suma de lo elegido difiere de lo esperado y no hay justificación), `MOTIVO_OBLIGATORIO` (`NINGUNA` sin motivo)'
           content:
             application/problem+json:
               schema:
@@ -9186,6 +9319,11 @@ components:
           - $ref: '#/components/schemas/MovimientoDeEstadoDeCuenta'
           - type: 'null'
           description: El crédito que le corresponde, si hay uno solo con sus 5 dígitos
+        creditos:
+          anyOf:
+          - $ref: '#/components/schemas/CreditosDeLaLiquidacion'
+          - type: 'null'
+          description: 'Los créditos de la liquidación cuando son más de uno (AP-296): los posibles si tiene varias acreditaciones posibles (`COLISION`), los del pago confirmado en varios créditos, o los que una persona descartó (`SIN_ACREDITACION` o `PENDIENTE_LEGITIMO` con su cruce rechazado). Nulo en los demás casos: el único crédito va en `acreditacion`'
         diferencia:
           anyOf:
           - $ref: '#/components/schemas/Dinero'
@@ -9244,6 +9382,7 @@ components:
       - fechaCorte
       - valorEsperado
       - acreditacion
+      - creditos
       - diferencia
       - resultado
       - semaforo
@@ -9253,6 +9392,23 @@ components:
       - origenFechaPago
       - numeroLiquidacion5d
       - sumas
+    CreditosDeLaLiquidacion:
+      type: object
+      description: 'Los créditos de una liquidación cuando son más de uno, con su suma y su diferencia con lo que se debía pagar, calculadas por el backend (AP-296)'
+      properties:
+        movimientos:
+          type: array
+          items:
+            $ref: '#/components/schemas/MovimientoDeEstadoDeCuenta'
+        suma:
+          $ref: '#/components/schemas/Dinero'
+        diferencia:
+          $ref: '#/components/schemas/Dinero'
+          description: La suma menos lo que se debía pagar
+      required:
+      - movimientos
+      - suma
+      - diferencia
     Exportacion:
       type: object
       description: Un archivo al ERP con su estado (EST-07; AP-228)
