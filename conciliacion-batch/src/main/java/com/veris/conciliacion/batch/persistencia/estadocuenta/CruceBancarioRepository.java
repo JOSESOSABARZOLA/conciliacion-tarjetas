@@ -120,6 +120,33 @@ public class CruceBancarioRepository {
         return vivos;
     }
 
+    /**
+     * Lo que escribió la persona en la última decisión de cada cruce: la justificación de la diferencia que aceptó o el
+     * motivo del rechazo. Está en la auditoría de la decisión (AP-277; OPA-077, OPA-078).
+     *
+     * @return por cruce, solo los que tienen texto
+     */
+    public Map<Long, String> textoDeLaDecision(Collection<Long> cruces) {
+        Map<Long, String> textos = new HashMap<>();
+        if (cruces.isEmpty()) {
+            return textos;
+        }
+        jdbc.query("""
+                SELECT DISTINCT ON (au.registro_id) au.registro_id,
+                       COALESCE(au.contexto->>'justificacion', au.contexto->>'motivo') AS texto
+                FROM auditoria au
+                WHERE au.tabla = 'cruces_bancarios' AND au.registro_id IN (:cruces)
+                  AND au.accion IN ('CRUCE_BANCARIO_CONFIRMADO', 'CRUCE_BANCARIO_RECHAZADO')
+                ORDER BY au.registro_id, au.created_at DESC, au.id DESC
+                """, new MapSqlParameterSource("cruces", cruces), (RowCallbackHandler) fila -> {
+            String texto = fila.getString("texto");
+            if (texto != null) {
+                textos.put(fila.getLong("registro_id"), texto);
+            }
+        });
+        return textos;
+    }
+
     public Optional<CruceFila> porId(long id) {
         return jdbc
                 .query(COLUMNAS + " WHERE c.id = :id", new MapSqlParameterSource("id", id), (fila, n) -> fila(fila))

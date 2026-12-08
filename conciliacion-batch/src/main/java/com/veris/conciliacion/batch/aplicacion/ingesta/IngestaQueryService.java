@@ -473,6 +473,17 @@ public class IngestaQueryService {
                 .toList();
     }
 
+    /**
+     * Todos los movimientos de los estados de cuenta cargados, créditos y débitos, en orden de fecha: los del liquidador,
+     * porque el layout excluye al cargar los que no son suyos (PM-01). Para el libro de cuadre (AP-291).
+     */
+    @Transactional(readOnly = true)
+    public List<MovimientoBancario> movimientosDelEstadoDeCuenta() {
+        return movimientosBancarios.todos().stream()
+                .map(IngestaQueryService::movimiento)
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public List<MovimientoBancario> movimientosBancarios(Collection<Long> ids) {
         return movimientosBancarios.porIds(ids).stream()

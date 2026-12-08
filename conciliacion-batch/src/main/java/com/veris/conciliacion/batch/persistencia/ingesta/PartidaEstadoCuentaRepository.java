@@ -110,6 +110,15 @@ public class PartidaEstadoCuentaRepository {
                 (fila, n) -> fila(fila));
     }
 
+    /** Todos los movimientos de los estados de cuenta cargados, créditos y débitos, en orden de fecha (AP-291). */
+    public List<MovimientoFila> todos() {
+        return jdbc.query(
+                "SELECT " + COLUMNAS + " FROM partidas_estado_cuenta WHERE estado_conciliacion <> 'ANULADA'"
+                        + " ORDER BY fecha, id",
+                new MapSqlParameterSource(),
+                (fila, n) -> fila(fila));
+    }
+
     /** Si ya se cargó algún movimiento de un estado de cuenta. */
     public boolean hayMovimientos() {
         Boolean hay = jdbc.queryForObject(

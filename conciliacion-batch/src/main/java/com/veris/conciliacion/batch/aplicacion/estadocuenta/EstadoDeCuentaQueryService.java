@@ -201,6 +201,16 @@ public class EstadoDeCuentaQueryService {
             List<MovimientoBancario> sinLiquidacion,
             List<MovimientoBancario> creditosDelPeriodo) {}
 
+    /**
+     * Lo que el libro de cuadre necesita del estado de cuenta, además de la vista del corte (AP-291).
+     *
+     * @param movimientos todos los movimientos del liquidador en los estados de cuenta cargados, créditos y débitos
+     * @param tomados los movimientos con un cruce propuesto o confirmado con una liquidación de cualquier corte
+     * @param textos por cruce del corte, la justificación de la diferencia aceptada o el motivo del rechazo
+     */
+    public record MovimientosDelLibro(
+            List<MovimientoBancario> movimientos, Set<Long> tomados, Map<Long, String> textos) {}
+
     private final CorteQueryService cortes;
     private final LiquidacionQueryService liquidaciones;
     private final VoucherQueryService vouchers;
@@ -218,6 +228,20 @@ public class EstadoDeCuentaQueryService {
         this.vouchers = vouchers;
         this.ingesta = ingesta;
         this.cruces = cruces;
+    }
+
+    /** Los movimientos del estado de cuenta para el libro de cuadre del corte de la vista (AP-291). */
+    @Transactional(readOnly = true)
+    public MovimientosDelLibro movimientosDelLibro(Vista vista) {
+        List<MovimientoBancario> movimientos = ingesta.movimientosDelEstadoDeCuenta();
+        Set<Long> tomados = cruces.liquidacionDelCruceVivo(
+                        movimientos.stream().map(MovimientoBancario::id).toList())
+                .keySet();
+        List<Long> delCorte = vista.liquidaciones().stream()
+                .flatMap(linea -> linea.cruceBancarioId().stream())
+                .toList();
+        return new MovimientosDelLibro(
+                movimientos, Set.copyOf(tomados), Map.copyOf(cruces.textoDeLaDecision(delCorte)));
     }
 
     /** @return vacío si el corte no existe */

@@ -400,17 +400,7 @@ class EstadoDeCuentaTest {
         mvc.perform(cruzar(corte, "ANALISTA")).andExpect(status().isOk());
         String vista = vista(corte);
 
-        // La descarga es asíncrona: se espera a que termine antes de leer el libro
-        MvcResult iniciada = mvc.perform(get(libro(corte)).with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
-                .andExpect(request().asyncStarted())
-                .andReturn();
-        byte[] contenido = mvc.perform(asyncDispatch(iniciada))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsByteArray();
-
-        try (Workbook excel = new XSSFWorkbook(new ByteArrayInputStream(contenido))) {
+        try (Workbook excel = new XSSFWorkbook(new ByteArrayInputStream(libroDescargado(corte)))) {
             List<String> nombres = new ArrayList<>();
             excel.forEach(hoja -> nombres.add(hoja.getSheetName()));
             assertThat(nombres)
@@ -469,7 +459,7 @@ class EstadoDeCuentaTest {
             Sheet banco = excel.getSheet("Estado de cuenta");
             List<String> liquidacionesDelBanco = new ArrayList<>();
             for (int fila = 1; fila <= banco.getLastRowNum(); fila++) {
-                liquidacionesDelBanco.add(textos(banco.getRow(fila)).get(5));
+                liquidacionesDelBanco.add(textos(banco.getRow(fila)).get(7));
             }
             assertThat(liquidacionesDelBanco).contains(liquidaciones(escenario).getFirst());
         }
@@ -483,6 +473,87 @@ class EstadoDeCuentaTest {
         mvc.perform(get(libro(999_999_999L)).with(UsuariosDePrueba.sesion(usuarios, "ANALISTA")))
                 .andExpect(status().isNotFound());
         mvc.perform(get(libro(corte))).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("CP-041-01-20 En el libro, la hoja del estado de cuenta lleva todos los movimientos del liquidador con"
+            + " las sumas de la tabla dinámica en los que cruzan, lo que decidió cada persona en Observaciones y el"
+            + " total de los que cruzan, igual a lo acreditado del panel (AP-291)")
+    void hojaDelEstadoDeCuenta() throws Exception {
+        Escenario escenario = conciliadoConEstadoDeCuenta();
+        long corte = escenario.corteId();
+        mvc.perform(cruzar(corte, "ANALISTA")).andExpect(status().isOk());
+        mvc.perform(tratar(
+                        propuesto(escenario, "0.01"),
+                        "confirmar",
+                        "{\"justificacion\":\"Redondeo del banco\"}",
+                        "ANALISTA"))
+                .andExpect(status().isOk());
+        mvc.perform(tratar(
+                        propuesto(escenario, "0.00"),
+                        "rechazar",
+                        "{\"motivo\":\"No es el pago de esta liquidación\"}",
+                        "ANALISTA"))
+                .andExpect(status().isOk());
+        String vista = vista(corte);
+
+        try (Workbook excel = new XSSFWorkbook(new ByteArrayInputStream(libroDescargado(corte)))) {
+            Sheet banco = excel.getSheet("Estado de cuenta");
+            assertThat(textos(banco.getRow(0)))
+                    .containsExactly(
+                            "Fecha",
+                            "Tipo",
+                            "Concepto",
+                            "Documento",
+                            "Monto",
+                            "Liquidación (5 dígitos)",
+                            "¿Cruza?",
+                            "EUEJNR",
+                            "Suma de BANCO",
+                            "Suma de EUT8VL",
+                            "Suma de EUUAVL",
+                            "Suma de T. VALE",
+                            "Diferencia (Monto − Suma de BANCO)",
+                            "Observaciones");
+            Integer movimientos = jdbc.queryForObject(
+                    "SELECT count(*) FROM partidas_estado_cuenta WHERE estado_conciliacion <> 'ANULADA'",
+                    Integer.class);
+            assertThat(banco.getLastRowNum())
+                    .as("todos los movimientos y el total")
+                    .isEqualTo(movimientos + 1);
+            List<String> observaciones = new ArrayList<>();
+            BigDecimal bancoDeLosQueCruzan = BigDecimal.ZERO;
+            for (int fila = 1; fila < banco.getLastRowNum(); fila++) {
+                List<String> textos = textos(banco.getRow(fila));
+                observaciones.add(textos.get(13));
+                if ("Sí".equals(textos.get(6))) {
+                    bancoDeLosQueCruzan =
+                            bancoDeLosQueCruzan.add(numero(banco.getRow(fila).getCell(8)));
+                }
+            }
+            assertThat(observaciones).contains("Confirmado con diferencia: Redondeo del banco");
+            assertThat(observaciones)
+                    .anyMatch(texto -> texto.startsWith("Rechazado para la liquidación")
+                            && texto.endsWith(": No es el pago de esta liquidación"));
+            Row total = banco.getRow(banco.getLastRowNum());
+            assertThat(total.getCell(0).getStringCellValue()).isEqualTo("Total de los que cruzan");
+            assertThat(numero(total.getCell(4)))
+                    .as("lo acreditado del panel, sin el crédito rechazado")
+                    .isEqualByComparingTo(importe(JsonPath.read(vista, "$.resumen.totales.acreditado")));
+            assertThat(numero(total.getCell(8))).isEqualByComparingTo(bancoDeLosQueCruzan);
+        }
+    }
+
+    /** La descarga es asíncrona: se espera a que termine antes de leer el libro. */
+    private byte[] libroDescargado(long corte) throws Exception {
+        MvcResult iniciada = mvc.perform(get(libro(corte)).with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        return mvc.perform(asyncDispatch(iniciada))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray();
     }
 
     @Test
