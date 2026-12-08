@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.21.0-borrador
-  description: '**0.21.0-borrador (AP-296, 08-dic-2026):** la liquidación con varias acreditaciones posibles, a la vista y decidida por una persona. `LiquidacionContraEstadoDeCuenta` suma `creditos`: los créditos de la liquidación cuando son más de uno (los posibles, los del pago en varios créditos o los que una persona descartó), con su suma y su diferencia con lo esperado. `postLiquidacionesXDecidirAcreditacion` (OPA-085) elige el pago, uno o varios créditos, o dice que ninguno lo es. `getCortesX` (OPA-021) suma `etapas.liquidacionesPorRevisar`. Campos nuevos.
+  version: 0.21.1-borrador
+  description: '**0.21.1-borrador (AP-299, 08-dic-2026):** solo descripción: los 409 de `postCorridas` (OPA-013) y de `postExportaciones` (OPA-040) dicen todos los códigos que devuelve el backend, entre ellos `TRANSICION_INVALIDA` y su motivo. La interfaz no cambia.
+
+  **0.21.0-borrador (AP-296, 08-dic-2026):** la liquidación con varias acreditaciones posibles, a la vista y decidida por una persona. `LiquidacionContraEstadoDeCuenta` suma `creditos`: los créditos de la liquidación cuando son más de uno (los posibles, los del pago en varios créditos o los que una persona descartó), con su suma y su diferencia con lo esperado. `postLiquidacionesXDecidirAcreditacion` (OPA-085) elige el pago, uno o varios créditos, o dice que ninguno lo es. `getCortesX` (OPA-021) suma `etapas.liquidacionesPorRevisar`. Campos nuevos.
 
   **0.20.0-borrador (AP-293, 07-dic-2026):** el proceso en tres etapas, con el banco antes que las cuentas por cobrar. `postCorridas` (OPA-013) recibe `etapa`: `PREPARAR` normaliza, separa los rechazados y calcula sin el reporte del ERP (corrida de tipo `PREPARACION`); `CONCILIAR` cruza con el reporte del ERP solo los vales de liquidaciones pagadas y se niega con 422 `CORTE_SIN_PREPARAR` o `BANCO_PENDIENTE`. El resultado de una corrida suma `esperandoBanco`, en registros y en monto. `getCortesX` (OPA-021) suma `etapas` y `checklistCierre.valesEsperandoBanco`. `ResumenEstadoDeCuenta` suma `bancoListo` y `liquidacionesPorDecidir`. Generar el archivo para el ERP (OPA-040) se niega con 409 `BANCO_PENDIENTE`. Campos nuevos; `etapa` es opcional y vale `CONCILIAR` si falta.
 
@@ -1359,7 +1361,7 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '409':
-          description: 'Conflicto de estado: `CORRIDA_EN_CURSO`, `PERIODO_CERRADO`'
+          description: 'Conflicto de estado: `CORRIDA_EN_CURSO`, `PERIODO_CERRADO`, `TRANSICION_INVALIDA` (el banco no tiene un pack habilitado; el corte no tiene archivos validados; un archivo no pasa con el pack habilitado o ya se normalizó con otro en una corrida que falló; o, al conciliar, no hay un reporte del ERP cargado)'
           content:
             application/problem+json:
               schema:
@@ -5113,7 +5115,7 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '409':
-          description: 'Conflicto de estado: `EXPORTACION_VIVA_EXISTENTE`, `BANCO_PENDIENTE` (alguna liquidación del corte espera una decisión frente al estado de cuenta; AP-293)'
+          description: 'Conflicto de estado: `EXPORTACION_VIVA_EXISTENTE`, `BANCO_PENDIENTE` (alguna liquidación del corte espera una decisión frente al estado de cuenta; AP-293), `ERRORES_ABIERTOS` (quedan errores abiertos y no se confirmó la exportación parcial), `CORRIDA_EN_CURSO`, `PERIODO_CERRADO`, `TRANSICION_INVALIDA` (el banco no tiene un pack habilitado o su pack no da el formato del archivo; o el corte no tiene una conciliación completada después de su última preparación)'
           content:
             application/problem+json:
               schema:
