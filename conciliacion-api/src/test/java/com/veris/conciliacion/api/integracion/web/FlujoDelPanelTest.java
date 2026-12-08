@@ -32,6 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -43,7 +44,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * El recorrido del panel por la API, de punta a punta y con la entrega sintética de Diners (AP-192): cargar, ver el
- * corte, conciliar, revisar los errores y generar y descargar el archivo para el ERP. 14 conciliadas, 4 no cuadradas y
+ * corte, prepararlo, conciliarlo cuando el banco pagó (AP-293), revisar los errores y generar y descargar el archivo
+ * para el ERP. 14 conciliadas, 4 no cuadradas y
  * 1 rechazada; datos sintéticos, pendientes de validar con real.
  */
 @Tag("integracion")
@@ -81,6 +83,9 @@ class FlujoDelPanelTest {
     @Autowired
     private CatalogoQueryService catalogos;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @TempDir
     private Path salida;
 
@@ -109,13 +114,13 @@ class FlujoDelPanelTest {
         return mvc.perform(peticion).andReturn();
     }
 
-    /** Lanza la corrida y mira su estado hasta que termina, como el panel (CA-026-01). */
-    private JsonNode conciliar(long corteId) throws Exception {
+    /** Lanza la corrida de una etapa y mira su estado hasta que termina, como el panel (CA-026-01; AP-293). */
+    private JsonNode lanzar(long corteId, String etapa) throws Exception {
         MvcResult lanzada = mvc.perform(post("/api/v1/corridas")
                         .with(analista)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"bancoId\": " + diners + ", \"corteId\": " + corteId + "}"))
+                        .content(corrida(corteId, etapa)))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.estado").value("EN_EJECUCION"))
                 .andReturn();
@@ -132,8 +137,13 @@ class FlujoDelPanelTest {
         return detalle;
     }
 
+    private String corrida(long corteId, String etapa) {
+        return "{\"bancoId\": " + diners + ", \"corteId\": " + corteId + ", \"etapa\": \"" + etapa + "\"}";
+    }
+
     @Test
-    @DisplayName("CP-003-01-2 y CP-036-02-1 Se carga, se concilia, se revisan los errores por motivo y se exporta")
+    @DisplayName("CP-003-01-2 y CP-036-02-1 Se carga, se prepara, se concilia, se revisan los errores por motivo y se"
+            + " exporta")
     void recorrido() throws Exception {
         LocalDate finDelCorte = ArchivosSinteticos.nuevoCorte();
         GeneradorDeSinteticos.Resultado sinteticos = GeneradorDeSinteticos.generar(
@@ -173,7 +183,37 @@ class FlujoDelPanelTest {
         assertThat(corte.path("ultimaCorridaId").isNull()).isTrue();
         long corteId = corte.path("corteId").asLong();
 
-        JsonNode corrida = conciliar(corteId);
+        // Etapa 1: sin preparar, el corte no se concilia; la preparación deja los vales esperando al banco (AP-293)
+        mvc.perform(post("/api/v1/corridas")
+                        .with(analista)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corrida(corteId, "CONCILIAR")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.codigo").value("CORTE_SIN_PREPARAR"));
+        JsonNode preparacion = lanzar(corteId, "PREPARAR");
+        assertThat(preparacion.path("tipo").stringValue()).isEqualTo("PREPARACION");
+        assertThat(preparacion.path("estado").stringValue()).isEqualTo("COMPLETADA");
+        assertThat(preparacion.path("resultados").path("esperandoBanco").asLong())
+                .isEqualTo(18);
+        mvc.perform(get("/api/v1/cortes/" + corteId).with(analista))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.etapas.preparada").value(true))
+                .andExpect(jsonPath("$.etapas.conciliada").value(false))
+                .andExpect(jsonPath("$.etapas.valesEsperandoBanco").value(18))
+                .andExpect(jsonPath("$.checklistCierre.valesEsperandoBanco").value(18));
+        // Etapa 2: el banco pagó todo (el cruce con el estado de cuenta lo recorre EstadoDeCuentaTest)
+        jdbc.update(
+                "UPDATE liquidaciones SET estado = 'CONCILIADA_BANCO',"
+                        + " fecha_pago_real = coalesce(fecha_pago_real, fecha_pago_teorica, fecha_corte)"
+                        + " WHERE corte_id = ? AND estado = 'ABIERTA'",
+                corteId);
+        mvc.perform(get("/api/v1/cortes/" + corteId).with(analista))
+                .andExpect(jsonPath("$.etapas.bancoListo").value(true))
+                .andExpect(jsonPath("$.etapas.liquidacionesPorDecidir").value(0));
+
+        // Etapa 3: la conciliación con las cuentas por cobrar
+        JsonNode corrida = lanzar(corteId, "CONCILIAR");
         assertThat(corrida.path("estado").stringValue()).isEqualTo("COMPLETADA");
         JsonNode resultados = corrida.path("resultados");
         assertThat(resultados.path("conciliadas").asLong()).isEqualTo(14);
@@ -181,6 +221,7 @@ class FlujoDelPanelTest {
         assertThat(resultados.path("rechazadas").asLong()).isEqualTo(1);
         assertThat(resultados.path("totalRegistros").asLong()).isEqualTo(19);
         assertThat(resultados.path("ecuacionOk").asBoolean()).isTrue();
+        assertThat(resultados.path("esperandoBanco").asLong()).isZero();
         assertThat(resultados.path("diferencia").path("conteo").asLong()).isZero();
         assertThat(resultados.path("diferencia").path("monto").stringValue()).isEqualTo("0.00");
         assertThat(corrida.path("insumos")).isNotEmpty();

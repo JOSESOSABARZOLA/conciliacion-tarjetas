@@ -132,7 +132,7 @@ class CorteYCorridasTest {
 
     @Test
     @DisplayName("CP-024-01-4 La corrida publica los términos de la ecuación en importe y su porcentaje de cruce, y la"
-            + " lista de corridas la encuentra por su corte")
+            + " lista de corridas la encuentra por su corte, junto con su preparación (AP-293)")
     void corridaYLista() throws Exception {
         EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
         Escenario escenario = escenarios.preparar(salida);
@@ -149,9 +149,11 @@ class CorteYCorridasTest {
                         .param("corteId", Long.toString(escenario.corteId()))
                         .with(UsuariosDePrueba.sesion(usuarios, "ANALISTA")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalElements").value(2))
                 .andExpect(jsonPath("$.content[0].id").value(corrida))
-                .andExpect(jsonPath("$.content[0].cuadra").value(true));
+                .andExpect(jsonPath("$.content[0].tipo").value("CONCILIACION"))
+                .andExpect(jsonPath("$.content[0].cuadra").value(true))
+                .andExpect(jsonPath("$.content[1].tipo").value("PREPARACION"));
     }
 
     @Test
@@ -217,13 +219,23 @@ class CorteYCorridasTest {
                 .andExpect(jsonPath("$.actualizadoAt").isString())
                 .andExpect(jsonPath("$.error").isEmpty());
 
-        JobInstance instancia = trabajos.getJobInstance(
-                jdbc.queryForObject("SELECT job_instance_id FROM corridas WHERE id = ?", Long.class, corrida));
-        for (String paso : List.of("NORMALIZAR", "CRUZAR", "CALCULAR")) {
-            ExecutionContext avance =
-                    trabajos.getLastStepExecution(instancia, paso).getExecutionContext();
-            assertThat(avance.getInt("avance.total")).as(paso).isPositive();
-            assertThat(avance.getInt("avance.procesados")).as(paso).isEqualTo(avance.getInt("avance.total"));
+        // La preparación normaliza y calcula; la conciliación cruza (AP-293)
+        long preparacion = jdbc.queryForObject(
+                "SELECT max(id) FROM corridas WHERE tipo = 'PREPARACION' AND corte_id ="
+                        + " (SELECT corte_id FROM corridas WHERE id = ?)",
+                Long.class,
+                corrida);
+        for (Map.Entry<Long, List<String>> pasos : Map.of(
+                        preparacion, List.of("NORMALIZAR", "CALCULAR"), corrida, List.of("CRUZAR"))
+                .entrySet()) {
+            JobInstance instancia = trabajos.getJobInstance(jdbc.queryForObject(
+                    "SELECT job_instance_id FROM corridas WHERE id = ?", Long.class, pasos.getKey()));
+            for (String paso : pasos.getValue()) {
+                ExecutionContext avance =
+                        trabajos.getLastStepExecution(instancia, paso).getExecutionContext();
+                assertThat(avance.getInt("avance.total")).as(paso).isPositive();
+                assertThat(avance.getInt("avance.procesados")).as(paso).isEqualTo(avance.getInt("avance.total"));
+            }
         }
     }
 

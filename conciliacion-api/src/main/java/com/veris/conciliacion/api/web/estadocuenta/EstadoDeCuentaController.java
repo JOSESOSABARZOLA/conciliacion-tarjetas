@@ -135,7 +135,9 @@ public class EstadoDeCuentaController {
                         sumas(totales.sumas())),
                 new CreditosSinLiquidacionResponse(
                         totales.creditosSinLiquidacion(),
-                        totales.montoSinLiquidacion().toString()));
+                        totales.montoSinLiquidacion().toString()),
+                resumen.bancoListo(),
+                resumen.porDecidir());
     }
 
     private static SumasResponse sumas(SumasDeLiquidacion sumas) {

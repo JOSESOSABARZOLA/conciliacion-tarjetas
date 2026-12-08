@@ -323,6 +323,33 @@ public class CorridaRepository {
                 .optional();
     }
 
+    /** La última corrida completada de un tipo en el corte, si la hay (AP-293). */
+    public Optional<Long> ultimaCompletadaDeTipo(long corteId, String tipo) {
+        return jdbc.sql("""
+                        SELECT id FROM corridas WHERE corte_id = :corte AND tipo = :tipo AND estado = 'COMPLETADA'
+                        ORDER BY id DESC LIMIT 1
+                        """)
+                .param("corte", corteId)
+                .param("tipo", tipo)
+                .query(Long.class)
+                .optional();
+    }
+
+    /**
+     * Los archivos que prepararon las preparaciones completadas del corte y siguen procesados: los insumos de su
+     * conciliación (AP-293).
+     */
+    public List<Long> archivosPreparados(long corteId) {
+        return jdbc.sql("""
+                        SELECT DISTINCT ca.archivo_id FROM corrida_archivos ca
+                        JOIN corridas c ON c.id = ca.corrida_id
+                        JOIN archivos_ingestados a ON a.id = ca.archivo_id
+                        WHERE c.corte_id = :corte AND c.tipo = 'PREPARACION' AND c.estado = 'COMPLETADA'
+                          AND a.estado = 'PROCESADO'
+                        ORDER BY ca.archivo_id
+                        """).param("corte", corteId).query(Long.class).list();
+    }
+
     /** Si hay una corrida en ejecución de ese corte, de cualquier banco. */
     public boolean hayEnEjecucion(long corteId) {
         return jdbc.sql("SELECT count(*) FROM corridas WHERE corte_id = :corte AND estado = :estado")

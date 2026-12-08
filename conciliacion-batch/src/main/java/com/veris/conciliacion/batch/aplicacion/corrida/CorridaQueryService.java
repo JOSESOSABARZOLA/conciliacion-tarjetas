@@ -2,10 +2,13 @@ package com.veris.conciliacion.batch.aplicacion.corrida;
 
 import com.veris.conciliacion.batch.aplicacion.calculo.CalculoQueryService;
 import com.veris.conciliacion.batch.aplicacion.corrida.AvanceDelPaso.AvanceLeido;
+import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.DescripcionDeArchivo;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
 import com.veris.conciliacion.batch.persistencia.corrida.CorridaRepository;
 import com.veris.conciliacion.batch.persistencia.corrida.CorridaRepository.CorridaFila;
 import com.veris.conciliacion.core.canonical.Money;
@@ -62,18 +65,73 @@ public class CorridaQueryService {
     private final IngestaQueryService ingesta;
     private final CalculoQueryService calculos;
     private final AvanceDelPaso avances;
+    private final CorteQueryService cortes;
+    private final EstadoDeCuentaQueryService estadoDeCuenta;
+    private final VoucherQueryService vouchers;
 
     public CorridaQueryService(
             CorridaRepository corridas,
             BankPackQueryService packs,
             IngestaQueryService ingesta,
             CalculoQueryService calculos,
-            AvanceDelPaso avances) {
+            AvanceDelPaso avances,
+            CorteQueryService cortes,
+            EstadoDeCuentaQueryService estadoDeCuenta,
+            VoucherQueryService vouchers) {
         this.corridas = corridas;
         this.packs = packs;
         this.ingesta = ingesta;
         this.calculos = calculos;
         this.avances = avances;
+        this.cortes = cortes;
+        this.estadoDeCuenta = estadoDeCuenta;
+        this.vouchers = vouchers;
+    }
+
+    /**
+     * Las tres etapas de un corte (AP-293; contrato 0.20.0-borrador).
+     *
+     * @param preparada hay una preparación completada y ningún archivo validado del corte espera la suya
+     * @param archivosSinPreparar los archivos validados del corte, o de una corrida que falló, que esperan su preparación
+     * @param bancoListo el corte está preparado y ninguna liquidación espera una decisión frente al estado de cuenta
+     * @param liquidacionesPorDecidir las liquidaciones sin pagar por cruzar, propuestas, con otro monto o con varias
+     *     acreditaciones
+     * @param conciliada hay una conciliación completada después de la última preparación
+     * @param valesEsperandoBanco los vales del corte de liquidaciones que el banco todavía no pagó
+     */
+    public record EtapasDelCorte(
+            boolean preparada,
+            int archivosSinPreparar,
+            boolean bancoListo,
+            int liquidacionesPorDecidir,
+            boolean conciliada,
+            long valesEsperandoBanco) {}
+
+    @Transactional(readOnly = true)
+    public EtapasDelCorte etapas(long corteId) {
+        int sinPreparar = cortes.porId(corteId)
+                .map(corte -> ingesta.insumosDelCorte(corte.bancoId(), corteId).size())
+                .orElse(0);
+        Optional<Long> preparacion = corridas.ultimaCompletadaDeTipo(corteId, TipoDeCorrida.PREPARACION.name());
+        boolean preparada = preparacion.isPresent() && sinPreparar == 0;
+        int porDecidir = estadoDeCuenta.liquidacionesPorDecidir(corteId);
+        boolean conciliada = preparacion
+                .flatMap(ultima -> corridas.ultimaCompletadaDeTipo(corteId, TipoDeCorrida.CONCILIACION.name())
+                        .map(conciliacion -> conciliacion > ultima))
+                .orElse(false);
+        return new EtapasDelCorte(
+                preparada,
+                sinPreparar,
+                preparada && porDecidir == 0,
+                porDecidir,
+                conciliada,
+                vouchers.esperandoAlBanco(corteId));
+    }
+
+    /** Los insumos de la conciliación del corte: los archivos que ya se prepararon (AP-293). */
+    @Transactional(readOnly = true)
+    public List<Long> archivosPreparados(long corteId) {
+        return corridas.archivosPreparados(corteId);
     }
 
     /**

@@ -16,7 +16,11 @@ public class LanzamientoNoValido extends RuntimeException {
         INSUMO_CON_OTRO_PACK,
         SIN_REPORTE_ERP,
         SIN_CONCILIACION_PREVIA,
-        SIN_ERRORES_ABIERTOS
+        SIN_ERRORES_ABIERTOS,
+        /** La conciliación necesita el corte preparado: sin archivos validados por preparar (AP-293). */
+        CORTE_SIN_PREPARAR,
+        /** Alguna liquidación del corte espera una decisión frente al estado de cuenta (AP-293, D-O1). */
+        BANCO_PENDIENTE
     }
 
     private final Motivo motivo;

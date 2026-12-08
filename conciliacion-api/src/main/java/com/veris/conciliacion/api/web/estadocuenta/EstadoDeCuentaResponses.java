@@ -3,7 +3,10 @@ package com.veris.conciliacion.api.web.estadocuenta;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Las respuestas de la conciliación contra el estado de cuenta (contrato 0.19.0-borrador; AP-226, AP-277, AP-286). */
+/**
+ * Las respuestas de la conciliación contra el estado de cuenta (contrato 0.20.0-borrador; AP-226, AP-277, AP-286,
+ * AP-293).
+ */
 public final class EstadoDeCuentaResponses {
 
     private EstadoDeCuentaResponses() {}
@@ -21,7 +24,9 @@ public final class EstadoDeCuentaResponses {
             int confirmadasConDiferencia,
             SemaforoResponse semaforo,
             TotalesResponse totales,
-            CreditosSinLiquidacionResponse creditosSinLiquidacion) {}
+            CreditosSinLiquidacionResponse creditosSinLiquidacion,
+            boolean bancoListo,
+            int liquidacionesPorDecidir) {}
 
     /** El control total del corte (AP-286), con las sumas de los vales de todas sus liquidaciones (AP-287). */
     public record TotalesResponse(

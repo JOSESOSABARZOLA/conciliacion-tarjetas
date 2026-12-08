@@ -44,8 +44,10 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -130,7 +132,18 @@ public class PasosDeLaCorrida {
         this.transaccion = new TransactionTemplate(transacciones);
     }
 
-    /** {@code PREPARAR}: el pack sellado sigue desplegado, se anota el job y los insumos pasan a procesando. */
+    /**
+     * {@code PREPARAR} de la conciliación (etapa 3): el pack sellado sigue desplegado y se anota el job. Los insumos ya
+     * están procesados desde la preparación y no se vuelven a leer (AP-293).
+     */
+    public void anotarJob(long corridaId, long jobInstanceId) {
+        avance.iniciar(1);
+        consultas.sellada(corridaId);
+        corridas.anotarJob(corridaId, jobInstanceId);
+        avance.sumar(1);
+    }
+
+    /** {@code PREPARAR} de la preparación: el pack sellado sigue desplegado, se anota el job y los insumos pasan a procesando. */
     public void preparar(long corridaId, long jobInstanceId) {
         avance.iniciar(1);
         consultas.sellada(corridaId);
@@ -195,8 +208,9 @@ public class PasosDeLaCorrida {
     }
 
     /**
-     * {@code CRUZAR}: aparta los rechazos del liquidador (DEC-008 §2.4), concilia los cruces de los niveles que concilian
-     * solos y deja propuestos los de los niveles que piden confirmación (RB-26; AP-261).
+     * {@code CRUZAR}: concilia los cruces de los niveles que concilian solos y deja propuestos los de los niveles que
+     * piden confirmación (RB-26; AP-261). Solo cruza los vales de liquidaciones que el banco ya pagó (AP-293, D-O2): los
+     * rechazos del liquidador ya los separó la preparación.
      */
     public void cruzar(long corridaId) {
         DatosDelCruce datos = datosDelCruce(corridaId);
@@ -210,8 +224,7 @@ public class PasosDeLaCorrida {
                 propuestos.add(propuesto);
             }
         }
-        avance.iniciar(datos.rechazados().size() + conciliados.size() + propuestos.size());
-        enBloques(datos.rechazados(), bloque -> resultados.apartarRechazos(corridaId, bloque));
+        avance.iniciar(conciliados.size() + propuestos.size());
         enBloques(conciliados, bloque -> resultados.conciliar(corridaId, bloque));
         enBloques(propuestos, bloque -> resultados.proponer(corridaId, bloque));
     }
@@ -252,16 +265,13 @@ public class PasosDeLaCorrida {
         return incumplidas;
     }
 
-    /** {@code CLASIFICAR}: lo no cruzado, con su motivo (HU-036); el cruce se repite igual porque no depende del orden. */
+    /**
+     * {@code CLASIFICAR}: lo no cruzado, con su motivo (HU-036); el cruce se repite igual porque ve los mismos vales y las
+     * mismas cuentas por cobrar que {@code CRUZAR}.
+     */
     public void clasificar(long corridaId) {
         DatosDelCruce datos = datosDelCruce(corridaId);
         List<ErrorDelVoucher> errores = new ArrayList<>();
-        Optional<CatalogoDeCausales> catalogo =
-                consultas.sellada(corridaId).pack().pack().catalogoDeCausales();
-        Map<Long, String> causales = vouchers.causalesDeRechazo(datos.rechazados());
-        datos.rechazados()
-                .forEach(voucher -> errores.add(
-                        ErrorDelVoucher.rechazo(voucher, CausalExplicada.de(causales.get(voucher), catalogo))));
         for (ResultadoDeCruce resultado :
                 CruceEnCascada.cruzar(datos.aCruzar(), datos.universo(), datos.niveles(), datos.rechazadas())) {
             ErrorDelVoucher.de(resultado, datos.niveles()).ifPresent(errores::add);
@@ -307,38 +317,32 @@ public class PasosDeLaCorrida {
     }
 
     /**
-     * Lo que necesitan {@code CRUZAR} y {@code CLASIFICAR}, leído igual las dos veces: los niveles del pack sellado, los
-     * vales de la corrida y las cuentas por cobrar de la carga sellada que no se cruzaron con vales de otros archivos
-     * (DEC-006).
+     * Lo que necesitan {@code CRUZAR} y {@code CLASIFICAR}, leído igual las dos veces (AP-293): los niveles del pack
+     * sellado; los vales normalizados de liquidaciones pagadas, más los que esta corrida ya cruzó o propuso; y las
+     * cuentas por cobrar de la carga sellada que no cruzó otra corrida ni una persona (DEC-006). Así, una conciliación
+     * que llega después de otro estado de cuenta solo cruza lo que el banco acaba de pagar y no toca lo ya conciliado.
      */
     private DatosDelCruce datosDelCruce(long corridaId) {
         CorridaSellada corrida = consultas.sellada(corridaId);
+        long carga = Objects.requireNonNull(corrida.cargaReporteId(), "La conciliación lleva el reporte del ERP");
         List<NivelDeCruce> niveles = corrida.pack().pack().nivelesDeCruce();
         List<String> llaves = corrida.pack().pack().llavesDeCruce();
-        Set<String> cruzadas = cruces.identidadesCruzadasFueraDe(corrida.cargaReporteId(), corrida.insumos());
-        List<PartidaCandidata> universo = ingesta.partidasDeLaCarga(corrida.cargaReporteId(), llaves).stream()
+        Set<String> cruzadas = cruces.identidadesCruzadasPorOtrasCorridas(carga, corridaId);
+        List<PartidaCandidata> universo = ingesta.partidasDeLaCarga(carga, llaves).stream()
                 .filter(partida -> !cruzadas.contains(partida.identidadHash()))
                 .toList();
-        List<Long> rechazados = new ArrayList<>();
-        List<VoucherACruzar> aCruzar = new ArrayList<>();
-        for (ValeDelCruce vale : vouchers.aCruzarDeLosArchivos(corrida.insumos(), llaves)) {
-            if (vale.esRechazo()) {
-                rechazados.add(vale.id());
-            } else {
-                aCruzar.add(new VoucherACruzar(vale.id(), vale.llaves(), vale.valor()));
-            }
-        }
-        return new DatosDelCruce(
-                niveles, rechazados, aCruzar, universo, cruces.rechazadosDeLosArchivos(corrida.insumos()));
+        Set<Long> vales = new TreeSet<>(vouchers.normalizadosDeLiquidacionesPagadas(corrida.insumos()));
+        vales.addAll(cruces.valesCruzadosPor(corridaId));
+        List<VoucherACruzar> aCruzar = vouchers.aCruzarPorIds(List.copyOf(vales), llaves).stream()
+                .filter(vale -> !vale.esRechazo())
+                .map(vale -> new VoucherACruzar(vale.id(), vale.llaves(), vale.valor()))
+                .toList();
+        return new DatosDelCruce(niveles, aCruzar, universo, cruces.rechazadosDeLosArchivos(corrida.insumos()));
     }
 
-    /**
-     * @param rechazados los vales que rechazó el liquidador
-     * @param rechazadas por vale, las cuentas por cobrar con las que una persona rechazó cruzarlo (AP-264)
-     */
+    /** @param rechazadas por vale, las cuentas por cobrar con las que una persona rechazó cruzarlo (AP-264) */
     private record DatosDelCruce(
             List<NivelDeCruce> niveles,
-            List<Long> rechazados,
             List<VoucherACruzar> aCruzar,
             List<PartidaCandidata> universo,
             Map<Long, Set<String>> rechazadas) {}

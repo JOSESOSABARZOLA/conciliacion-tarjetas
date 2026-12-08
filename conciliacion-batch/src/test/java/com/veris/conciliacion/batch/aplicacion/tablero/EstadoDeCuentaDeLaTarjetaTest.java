@@ -86,7 +86,8 @@ class EstadoDeCuentaDeLaTarjetaTest {
                 new Resumen(
                         porResultado,
                         porSemaforo,
-                        new Totales(Money.CERO, Money.CERO, 0, Money.CERO, SumasDeLiquidacion.SIN_VALES)),
+                        new Totales(Money.CERO, Money.CERO, 0, Money.CERO, SumasDeLiquidacion.SIN_VALES),
+                        0),
                 lineas,
                 List.of(),
                 List.of());

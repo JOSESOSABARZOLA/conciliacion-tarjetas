@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -177,8 +178,29 @@ public class EstadoDeCuentaQueryService {
         }
     }
 
-    /** Cuántas liquidaciones hay en cada resultado y de cada color, y los totales del corte. */
-    public record Resumen(Map<Resultado, Integer> porResultado, Map<Semaforo, Integer> porSemaforo, Totales totales) {
+    /**
+     * Los resultados que esperan una decisión de una persona: por cruzar, propuesta, con otro monto o con varias
+     * acreditaciones. Mientras una liquidación del corte esté en uno de ellos, el banco no está listo y no se concilia
+     * con las cuentas por cobrar (AP-293, D-O1). Las demás ya tienen la suya: pagada, rechazada, sin acreditación o
+     * pendiente de fin de mes.
+     */
+    public static final Set<Resultado> POR_DECIDIR =
+            EnumSet.of(Resultado.POR_CRUZAR, Resultado.PROPUESTA, Resultado.CON_DIFERENCIA, Resultado.COLISION);
+
+    private static final String PAGADA = "CONCILIADA_BANCO";
+
+    /**
+     * Cuántas liquidaciones hay en cada resultado y de cada color, y los totales del corte.
+     *
+     * @param porDecidir las liquidaciones sin pagar que esperan una decisión ({@link #POR_DECIDIR})
+     */
+    public record Resumen(
+            Map<Resultado, Integer> porResultado, Map<Semaforo, Integer> porSemaforo, Totales totales, int porDecidir) {
+
+        /** El banco está listo: ninguna liquidación espera una decisión (AP-293, D-O1). */
+        public boolean bancoListo() {
+            return porDecidir == 0;
+        }
 
         public int de(Resultado resultado) {
             return porResultado.getOrDefault(resultado, 0);
@@ -250,6 +272,12 @@ public class EstadoDeCuentaQueryService {
         return cortes.porId(corteId).map(this::vista);
     }
 
+    /** Cuántas liquidaciones del corte esperan una decisión frente al estado de cuenta (AP-293, D-O1). */
+    @Transactional(readOnly = true)
+    public int liquidacionesPorDecidir(long corteId) {
+        return vista(corteId).map(vista -> vista.resumen().porDecidir()).orElse(0);
+    }
+
     private Vista vista(CorteDeBanco corte) {
         List<LiquidacionParaBanco> delCorte = liquidaciones.paraBanco(corte.id());
         List<Long> ids = delCorte.stream().map(LiquidacionParaBanco::id).toList();
@@ -298,8 +326,16 @@ public class EstadoDeCuentaQueryService {
             porResultado.merge(linea.resultado(), 1, Integer::sum);
             porSemaforo.merge(linea.semaforo(), 1, Integer::sum);
         });
+        Set<Long> pagadas = delCorte.stream()
+                .filter(liquidacion -> PAGADA.equals(liquidacion.estado()))
+                .map(LiquidacionParaBanco::id)
+                .collect(Collectors.toSet());
+        int porDecidir = (int) lineas.stream()
+                .filter(linea -> POR_DECIDIR.contains(linea.resultado()))
+                .filter(linea -> !pagadas.contains(linea.liquidacionId()))
+                .count();
         return new Vista(
-                new Resumen(porResultado, porSemaforo, Totales.de(lineas, sinLiquidacion)),
+                new Resumen(porResultado, porSemaforo, Totales.de(lineas, sinLiquidacion), porDecidir),
                 lineas,
                 sinLiquidacion,
                 creditos);

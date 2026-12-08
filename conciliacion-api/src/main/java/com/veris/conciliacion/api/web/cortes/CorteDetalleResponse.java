@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * Un corte con sus liquidaciones, lo que falta para cerrarlo y sus corridas ({@code getCortesX}, contrato
- * 0.7.0-borrador). {@code transitoria} y {@code transitoriaCero} van nulos mientras la cuenta transitoria no se calcule
+ * 0.20.0-borrador). {@code transitoria} y {@code transitoriaCero} van nulos mientras la cuenta transitoria no se calcule
  * (D-01); {@code numeroDiarioAx} va vacía hasta que se registre el documento del ERP (SCR-013).
  */
 public record CorteDetalleResponse(
@@ -20,6 +20,7 @@ public record CorteDetalleResponse(
         List<String> numeroDiarioAx,
         List<Liquidacion> liquidaciones,
         Checklist checklistCierre,
+        Etapas etapas,
         List<CorridaResumenResponse> corridas) {
 
     public record Liquidacion(String numeroLiquidacion, LocalDate fechaCorte) {}
@@ -29,5 +30,14 @@ public record CorteDetalleResponse(
             long debilesPendientes,
             long sobrantesSinExportar,
             boolean exportacionesContabilizadas,
-            Boolean transitoriaCero) {}
+            Boolean transitoriaCero,
+            long valesEsperandoBanco) {}
+
+    /** Las tres etapas del corte (contrato 0.20.0-borrador; AP-293). */
+    public record Etapas(
+            boolean preparada,
+            boolean bancoListo,
+            int liquidacionesPorDecidir,
+            boolean conciliada,
+            long valesEsperandoBanco) {}
 }

@@ -79,7 +79,7 @@ public class PasosDelReproceso {
     public void preparar(long corridaId, long jobInstanceId) {
         avance.iniciar(1);
         consultas.sellada(corridaId);
-        corridas.prepararReproceso(corridaId, jobInstanceId);
+        corridas.anotarJob(corridaId, jobInstanceId);
         avance.sumar(1);
     }
 

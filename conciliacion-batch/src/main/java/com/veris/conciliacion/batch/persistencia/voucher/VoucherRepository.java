@@ -187,6 +187,32 @@ public class VoucherRepository {
         return causales;
     }
 
+    /**
+     * Los vales normalizados de unos archivos, sin los rechazos, cuya liquidación ya pagó el banco: los que cruza la
+     * conciliación (AP-293, D-O2). Un vale sin liquidación espera al banco.
+     */
+    public List<Long> normalizadosDeLiquidacionesPagadas(List<Long> archivos) {
+        if (archivos.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                        SELECT t.id FROM transacciones_canonicas t
+                        JOIN liquidaciones l ON l.id = t.liquidacion_id
+                        WHERE t.archivo_id IN (:archivos) AND t.estado = 'NORMALIZADA' AND NOT t.es_rechazo
+                          AND l.estado = 'CONCILIADA_BANCO'
+                        ORDER BY t.id
+                        """).param("archivos", archivos).query(Long.class).list();
+    }
+
+    /** Cuántos vales del corte hay en un estado. */
+    public long contarDelCorte(long corteId, String estado) {
+        return jdbc.sql("SELECT count(*) FROM transacciones_canonicas WHERE corte_id = :corte AND estado = :estado")
+                .param("corte", corteId)
+                .param("estado", estado)
+                .query(Long.class)
+                .single();
+    }
+
     /** Unos vales por su id, como los necesita el cruce, en orden de id. */
     public List<ValeACruzar> aCruzarPorIds(List<Long> ids) {
         return aCruzar("id", ids);

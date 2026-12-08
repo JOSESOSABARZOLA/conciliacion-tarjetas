@@ -71,6 +71,9 @@ public class ManejadorDeErrores {
                 responder(409, TRANSICION_INVALIDA, error.getMessage(), List.of());
             // El contrato documenta un 422 sin código para el reproceso sin errores abiertos (OPA-029)
             case SIN_ERRORES_ABIERTOS -> responder(422, "SIN_ERRORES_ABIERTOS", error.getMessage(), List.of());
+            // El proceso en tres etapas (contrato 0.20.0-borrador; AP-293)
+            case CORTE_SIN_PREPARAR -> responder(422, "CORTE_SIN_PREPARAR", error.getMessage(), List.of());
+            case BANCO_PENDIENTE -> responder(422, "BANCO_PENDIENTE", error.getMessage(), List.of());
         };
     }
 
@@ -121,6 +124,7 @@ public class ManejadorDeErrores {
             case CORRIDA_NO_CUADRA, ARCHIVO_NO_VALIDO ->
                 responder(422, "VALIDACION_CSV_FALLIDA", error.getMessage(), List.of());
             case TRANSICION_NO_PERMITIDA -> responder(409, TRANSICION_INVALIDA, error.getMessage(), List.of());
+            case BANCO_PENDIENTE -> responder(409, "BANCO_PENDIENTE", error.getMessage(), List.of());
         };
     }
 

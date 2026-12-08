@@ -160,7 +160,11 @@ public final class EscenarioDeConciliacion {
 
     /** Espera a que la corrida termine, como el panel mira el avance (HU-026). */
     public void esperar(long corrida) {
-        Instant limite = Instant.now().plus(ESPERA_MAXIMA);
+        esperar(corrida, ESPERA_MAXIMA);
+    }
+
+    private void esperar(long corrida, Duration esperaMaxima) {
+        Instant limite = Instant.now().plus(esperaMaxima);
         while (estado(corrida).equals("EN_EJECUCION") && Instant.now().isBefore(limite)) {
             esperarUnPoco();
         }
@@ -174,19 +178,60 @@ public final class EscenarioDeConciliacion {
         return corrida;
     }
 
-    /** Lanza la corrida y espera a que su job termine, como el panel mira el avance (HU-026). */
+    /**
+     * Prepara el corte si tiene archivos por preparar, da por pagadas sus liquidaciones y lo concilia con las cuentas
+     * por cobrar, esperando cada corrida como el panel mira el avance (HU-026; AP-293).
+     *
+     * @return la conciliación; o la preparación, si no se completó
+     */
     public long conciliar(Escenario escenario) {
         return conciliar(escenario.corteId(), ESPERA_MAXIMA);
     }
 
-    /** Lanza la corrida de un corte y espera a que termine, como mucho lo que se le diga. */
+    /** Lo mismo con un corte, esperando cada corrida como mucho lo que se le diga. */
     public long conciliar(long corteId, Duration esperaMaxima) {
-        long corrida = corridas.lanzar(DINERS, corteId, usuarios.idDelSistema()).corridaId();
-        Instant limite = Instant.now().plus(esperaMaxima);
-        while (estado(corrida).equals("EN_EJECUCION") && Instant.now().isBefore(limite)) {
-            esperarUnPoco();
+        if (archivosPorPreparar(corteId) > 0) {
+            long preparacion = corridas.lanzar(DINERS, corteId, Etapa.PREPARAR, usuarios.idDelSistema())
+                    .corridaId();
+            esperar(preparacion, esperaMaxima);
+            if (!estado(preparacion).equals("COMPLETADA")) {
+                return preparacion;
+            }
         }
+        darPorPagadas(corteId);
+        long corrida = corridas.lanzar(DINERS, corteId, Etapa.CONCILIAR, usuarios.idDelSistema())
+                .corridaId();
+        esperar(corrida, esperaMaxima);
         return corrida;
+    }
+
+    /** Lanza la conciliación con las cuentas por cobrar (etapa 3) tal como está el banco, y espera a que termine. */
+    public long conciliarConLasCuentasPorCobrar(long corteId) {
+        long corrida = corridas.lanzar(DINERS, corteId, Etapa.CONCILIAR, usuarios.idDelSistema())
+                .corridaId();
+        esperar(corrida);
+        return corrida;
+    }
+
+    /**
+     * El banco pagó todas las liquidaciones del corte: las pruebas del cruce con las cuentas por cobrar no dependen del
+     * estado de cuenta. Las del banco lo cargan, lo cruzan y lo confirman (EstadoDeCuentaTest).
+     */
+    public void darPorPagadas(long corteId) {
+        jdbc.update(
+                "UPDATE liquidaciones SET estado = 'CONCILIADA_BANCO',"
+                        + " fecha_pago_real = coalesce(fecha_pago_real, fecha_pago_teorica, fecha_corte)"
+                        + " WHERE corte_id = ? AND estado = 'ABIERTA'",
+                corteId);
+    }
+
+    /** Los archivos de liquidación del corte que esperan su preparación: validados, o de una corrida que falló. */
+    public int archivosPorPreparar(long corteId) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM archivos_ingestados WHERE tipo = 'LIQUIDACION'"
+                        + " AND estado IN ('VALIDADO','ERROR_PROCESO') AND metadatos ->> 'corte_id' = ?",
+                Integer.class,
+                Long.toString(corteId));
     }
 
     public String estado(long corrida) {

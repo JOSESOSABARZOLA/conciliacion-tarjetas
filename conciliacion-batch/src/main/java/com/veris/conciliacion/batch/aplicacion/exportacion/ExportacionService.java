@@ -4,6 +4,7 @@ import com.veris.conciliacion.batch.aplicacion.auditoria.AuditoriaService;
 import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.DetalleDeCorrida;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.EtapasDelCorte;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.ResultadosDeCorrida;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.UltimaCorrida;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
@@ -517,11 +518,22 @@ public class ExportacionService {
                 !corridas.hayEnEjecucion(corte.id()),
                 "Hay una corrida en ejecución en el corte: espere a que termine"));
         Optional<UltimaCorrida> corrida = corridas.ultimaCompletada(corte.id());
+        EtapasDelCorte etapas = corridas.etapas(corte.id());
         comprobaciones.add(new Comprobacion(
                 "CORRIDA_COMPLETADA",
                 Motivo.SIN_CORRIDA_COMPLETADA,
-                corrida.isPresent(),
-                "El corte no tiene ninguna corrida completada"));
+                corrida.isPresent() && etapas.conciliada(),
+                corrida.isPresent()
+                        ? "El corte se volvió a preparar después de su última conciliación: concílielo antes de"
+                                + " exportar (AP-293)"
+                        : "El corte no tiene ninguna corrida completada"));
+        comprobaciones.add(new Comprobacion(
+                "BANCO_LISTO",
+                Motivo.BANCO_PENDIENTE,
+                etapas.liquidacionesPorDecidir() == 0,
+                etapas.liquidacionesPorDecidir()
+                        + " liquidaciones del corte esperan una decisión frente al estado de cuenta: el archivo solo"
+                        + " lleva lo que el banco pagó (AP-293)"));
         comprobaciones.add(new Comprobacion(
                 "CORRIDA_CUADRA",
                 Motivo.CORRIDA_NO_CUADRA,

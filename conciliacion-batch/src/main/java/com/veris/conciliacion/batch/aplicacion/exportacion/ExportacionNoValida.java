@@ -18,7 +18,9 @@ public class ExportacionNoValida extends RuntimeException {
         ERRORES_ABIERTOS,
         NADA_POR_EXPORTAR,
         ARCHIVO_NO_VALIDO,
-        TRANSICION_NO_PERMITIDA
+        TRANSICION_NO_PERMITIDA,
+        /** Alguna liquidación del corte espera una decisión frente al estado de cuenta (AP-293, D-O1). */
+        BANCO_PENDIENTE
     }
 
     private final Motivo motivo;

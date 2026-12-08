@@ -2,6 +2,7 @@ package com.veris.conciliacion.batch.aplicacion.corrida;
 
 import com.veris.conciliacion.batch.aplicacion.auditoria.AuditoriaService;
 import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.EtapasDelCorte;
 import com.veris.conciliacion.batch.aplicacion.corrida.LanzamientoNoValido.Motivo;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService.CorteDeBanco;
@@ -56,6 +57,7 @@ public class CorridaService {
     private final IngestaService ingesta;
     private final AuditoriaService auditoria;
     private final ErrorConciliacionService errores;
+    private final CorridaQueryService consultas;
     private final Reloj reloj;
     private final ApplicationEventPublisher eventos;
 
@@ -68,6 +70,7 @@ public class CorridaService {
             IngestaService ingesta,
             AuditoriaService auditoria,
             ErrorConciliacionService errores,
+            CorridaQueryService consultas,
             Reloj reloj,
             ApplicationEventPublisher eventos) {
         this.corridas = corridas;
@@ -78,6 +81,7 @@ public class CorridaService {
         this.ingesta = ingesta;
         this.auditoria = auditoria;
         this.errores = errores;
+        this.consultas = consultas;
         this.reloj = reloj;
         this.eventos = eventos;
     }
@@ -125,14 +129,21 @@ public class CorridaService {
         if (corridas.hayEnEjecucion(bancoId, corteId)) {
             throw new CorridaEnCurso(bancoCodigo, corteId);
         }
-        // Antes de contar los insumos: volver a validar uno puede llevarlo a otro corte
-        List<Long> revalidados = revalidarInsumos(bancoCodigo, bancoId, corteId, pack, usuarioId);
-        List<Long> insumos = ingestaConsultas.insumosDelCorte(bancoId, corteId);
-        if (insumos.isEmpty()) {
-            throw new LanzamientoNoValido(
-                    Motivo.SIN_INSUMOS, "El corte " + corteId + " no tiene liquidaciones validadas por conciliar");
-        }
         TipoDeCorrida tipo = etapa == Etapa.PREPARAR ? TipoDeCorrida.PREPARACION : TipoDeCorrida.CONCILIACION;
+        List<Long> revalidados;
+        List<Long> insumos;
+        if (tipo == TipoDeCorrida.PREPARACION) {
+            // Antes de contar los insumos: volver a validar uno puede llevarlo a otro corte
+            revalidados = revalidarInsumos(bancoCodigo, bancoId, corteId, pack, usuarioId);
+            insumos = ingestaConsultas.insumosDelCorte(bancoId, corteId);
+            if (insumos.isEmpty()) {
+                throw new LanzamientoNoValido(
+                        Motivo.SIN_INSUMOS, "El corte " + corteId + " no tiene liquidaciones validadas por preparar");
+            }
+        } else {
+            revalidados = List.of();
+            insumos = insumosDeLaConciliacion(corteId);
+        }
         Optional<CargaDelReporte> carga = tipo == TipoDeCorrida.PREPARACION
                 ? Optional.empty()
                 : Optional.of(ingestaConsultas
@@ -173,6 +184,36 @@ public class CorridaService {
         avisos.forEach(aviso -> LOG.warn("Corrida {}: {}", corridaId, aviso));
         eventos.publishEvent(new CorridaLanzada(corridaId, tipo));
         return new Lanzamiento(corridaId, avisos);
+    }
+
+    /**
+     * Los insumos de la conciliación (etapa 3): el corte preparado y el banco listo (AP-293, D-O1).
+     *
+     * @throws LanzamientoNoValido si hay archivos sin preparar, ninguna preparación completada o alguna liquidación espera
+     *     una decisión frente al estado de cuenta
+     */
+    private List<Long> insumosDeLaConciliacion(long corteId) {
+        EtapasDelCorte etapas = consultas.etapas(corteId);
+        if (etapas.archivosSinPreparar() > 0) {
+            throw new LanzamientoNoValido(
+                    Motivo.CORTE_SIN_PREPARAR,
+                    "El corte " + corteId + " tiene " + etapas.archivosSinPreparar()
+                            + " archivos validados sin preparar: prepárelo antes de conciliarlo");
+        }
+        List<Long> preparados = consultas.archivosPreparados(corteId);
+        if (!etapas.preparada() || preparados.isEmpty()) {
+            throw new LanzamientoNoValido(
+                    Motivo.CORTE_SIN_PREPARAR,
+                    "El corte " + corteId + " no se ha preparado: prepárelo antes de conciliarlo");
+        }
+        if (!etapas.bancoListo()) {
+            throw new LanzamientoNoValido(
+                    Motivo.BANCO_PENDIENTE,
+                    etapas.liquidacionesPorDecidir() + " liquidaciones del corte " + corteId
+                            + " esperan una decisión frente al estado de cuenta: crúcelas y confirme o rechace cada"
+                            + " una antes de conciliar con las cuentas por cobrar");
+        }
+        return preparados;
     }
 
     /**
@@ -247,6 +288,12 @@ public class CorridaService {
                         Motivo.SIN_CONCILIACION_PREVIA,
                         "El corte " + corteId + " aún no tiene una conciliación completada: concílielo primero"))
                 .id();
+        if (!consultas.etapas(corteId).conciliada()) {
+            throw new LanzamientoNoValido(
+                    Motivo.SIN_CONCILIACION_PREVIA,
+                    "El corte " + corteId + " se volvió a preparar después de su última conciliación: concílielo"
+                            + " antes de reprocesar sus errores");
+        }
         List<ErrorDeReproceso> alcance = errores.reprocesables(corteId);
         if (alcance.isEmpty()) {
             throw new LanzamientoNoValido(
@@ -321,11 +368,11 @@ public class CorridaService {
     }
 
     /**
-     * Paso {@code PREPARAR} del reproceso: solo anota el job. Sus insumos ya están {@code PROCESADO} y así siguen: el
-     * reproceso no los vuelve a leer. Se puede repetir.
+     * Paso {@code PREPARAR} de la conciliación y del reproceso: solo anota el job. Sus insumos ya están
+     * {@code PROCESADO} desde la preparación y así siguen: no se vuelven a leer (AP-293). Se puede repetir.
      */
     @Transactional
-    public void prepararReproceso(long corridaId, long jobInstanceId) {
+    public void anotarJob(long corridaId, long jobInstanceId) {
         corridas.anotarJob(enEjecucion(corridaId).id(), jobInstanceId);
     }
 

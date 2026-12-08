@@ -85,25 +85,32 @@ public class MatchRepository {
     }
 
     /**
-     * Las identidades de una carga del reporte que tienen un cruce vivo con un vale de otros archivos: ya no pueden
-     * cruzarse (DEC-006 p. 2 y 3). Las de los vales de estos archivos no cuentan, para que repetir un paso o una corrida
-     * que falló dé el mismo resultado.
+     * Las identidades de una carga del reporte que tienen un cruce vivo de otra corrida, o manual: ya no pueden cruzarse
+     * (DEC-006 p. 2 y 3). Las de esta corrida no cuentan, para que {@code CLASIFICAR} vea lo mismo que {@code CRUZAR}
+     * (AP-293).
      *
      * <p>Solo mira las identidades de la carga: lo que devuelve no crece con el histórico de cruces (AP-261).
      */
-    public Set<String> identidadesVivasFueraDe(long cargaId, List<Long> archivos) {
+    public Set<String> identidadesVivasDeOtrasCorridas(long cargaId, long corridaId) {
         return new HashSet<>(jdbc.sql("""
                         SELECT m.identidad_hash FROM partidas_abiertas_erp p
                         JOIN matches m ON m.identidad_hash = p.identidad_hash
                                       AND m.estado IN ('PROPUESTO','CONFIRMADO')
-                        WHERE p.archivo_id = :carga
-                          AND NOT EXISTS (SELECT 1 FROM transacciones_canonicas t
-                                          WHERE t.id = m.transaccion_id AND t.archivo_id IN (:archivos))
+                        WHERE p.archivo_id = :carga AND m.corrida_id IS DISTINCT FROM :corrida
                         """)
                 .param("carga", cargaId)
-                .param("archivos", archivos.isEmpty() ? List.of(-1L) : archivos)
+                .param("corrida", corridaId)
                 .query(String.class)
                 .list());
+    }
+
+    /** Los vales con un cruce vivo de una corrida, conciliado o propuesto. */
+    public List<Long> valesConCruceVivoDe(long corridaId) {
+        return jdbc.sql("""
+                        SELECT transaccion_id FROM matches
+                        WHERE corrida_id = :corrida AND estado IN ('PROPUESTO','CONFIRMADO')
+                        ORDER BY transaccion_id
+                        """).param("corrida", corridaId).query(Long.class).list();
     }
 
     /** El cruce vivo de cada voucher, por voucher. */

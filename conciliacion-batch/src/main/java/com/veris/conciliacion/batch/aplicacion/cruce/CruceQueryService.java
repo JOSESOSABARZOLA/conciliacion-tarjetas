@@ -24,12 +24,18 @@ public class CruceQueryService {
     }
 
     /**
-     * Las identidades de una carga del reporte ya cruzadas con vales de otros archivos: no entran en el universo de la
-     * corrida de estos (DEC-006 p. 2 y 3).
+     * Las identidades de una carga del reporte ya cruzadas por otra corrida, o a mano: no entran en el universo de la
+     * conciliación (DEC-006 p. 2 y 3; AP-293).
      */
     @Transactional(readOnly = true)
-    public Set<String> identidadesCruzadasFueraDe(long cargaId, List<Long> archivos) {
-        return matches.identidadesVivasFueraDe(cargaId, archivos);
+    public Set<String> identidadesCruzadasPorOtrasCorridas(long cargaId, long corridaId) {
+        return matches.identidadesVivasDeOtrasCorridas(cargaId, corridaId);
+    }
+
+    /** Los vales que una corrida ya cruzó o propuso: la conciliación los vuelve a ver al clasificar (AP-293). */
+    @Transactional(readOnly = true)
+    public List<Long> valesCruzadosPor(long corridaId) {
+        return matches.valesConCruceVivoDe(corridaId);
     }
 
     /** El cruce vivo de cada voucher, por voucher. */

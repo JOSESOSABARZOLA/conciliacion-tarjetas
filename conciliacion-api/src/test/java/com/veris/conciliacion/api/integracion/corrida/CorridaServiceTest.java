@@ -10,6 +10,7 @@ import com.veris.conciliacion.api.sinteticos.GeneradorDeSinteticos;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaEnCurso;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
+import com.veris.conciliacion.batch.aplicacion.corrida.Etapa;
 import com.veris.conciliacion.batch.aplicacion.corrida.LanzamientoNoValido;
 import com.veris.conciliacion.batch.aplicacion.cruce.CruceQueryService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
@@ -125,10 +126,24 @@ class CorridaServiceTest {
                 escenario.zip());
     }
 
+    /**
+     * Los errores abiertos del corte de la corrida, por motivo: los rechazos del liquidador los registra la preparación y
+     * los demás, la conciliación (AP-293).
+     */
     private Map<String, Integer> motivosAbiertos(long corrida) {
         return contarPor(
-                "SELECT motivo, count(*) FROM errores_conciliacion WHERE corrida_id = ? AND estado = 'ABIERTO'"
+                "SELECT motivo, count(*) FROM errores_conciliacion"
+                        + " WHERE corte_id = (SELECT corte_id FROM corridas WHERE id = ?) AND estado = 'ABIERTO'"
                         + " GROUP BY motivo",
+                corrida);
+    }
+
+    /** La última preparación del corte de una corrida (AP-293). */
+    private long preparacionDe(long corrida) {
+        return jdbc.queryForObject(
+                "SELECT max(id) FROM corridas WHERE tipo = 'PREPARACION'"
+                        + " AND corte_id = (SELECT corte_id FROM corridas WHERE id = ?)",
+                Long.class,
                 corrida);
     }
 
@@ -276,7 +291,7 @@ class CorridaServiceTest {
         assertThat(jdbc.queryForList(
                         "SELECT aviso FROM corridas, jsonb_array_elements_text(resultados->'avisos') AS aviso"
                                 + " WHERE id = ? AND aviso LIKE '%se volvió a validar%'",
-                        String.class, corrida))
+                        String.class, preparacionDe(corrida)))
                 .hasSize(liquidaciones)
                 .allSatisfy(aviso -> assertThat(aviso)
                         .contains("con el pack " + habilitado.pack().ref().packVersion())
@@ -290,7 +305,7 @@ class CorridaServiceTest {
 
     @Test
     @DisplayName("CP-019-01-5 Un insumo validado con un pack que ya no está desplegado y que no pasa con el habilitado"
-            + " impide lanzar la corrida, y no cambia nada (AP-282)")
+            + " impide lanzar la preparación, y no cambia nada (AP-282)")
     void insumoQueYaNoPasa() throws IOException {
         Escenario escenario = escenario();
         PackDesplegado habilitado = packs.packDe(DINERS).orElseThrow();
@@ -307,7 +322,8 @@ class CorridaServiceTest {
                 "LIQUIDADOS_" + "DI.XLS",
                 archivo);
         try {
-            assertThatThrownBy(() -> corridas.lanzar(DINERS, escenario.corteId(), usuarios.idDelSistema()))
+            assertThatThrownBy(
+                            () -> corridas.lanzar(DINERS, escenario.corteId(), Etapa.PREPARAR, usuarios.idDelSistema()))
                     .isInstanceOfSatisfying(
                             LanzamientoNoValido.class,
                             error -> assertThat(error.motivo())
@@ -334,7 +350,7 @@ class CorridaServiceTest {
 
     @Test
     @DisplayName("CP-019-01-6 Un insumo ya normalizado con un pack que ya no está desplegado, en una corrida que falló,"
-            + " impide lanzar la corrida: sus vales no se vuelven a normalizar (D2 de AP-282)")
+            + " impide lanzar la preparación: sus vales no se vuelven a normalizar (D2 de AP-282)")
     void insumoYaNormalizadoConOtroPack() throws IOException {
         Escenario escenario = escenario();
         PackDesplegado habilitado = packs.packDe(DINERS).orElseThrow();
@@ -347,7 +363,8 @@ class CorridaServiceTest {
                 anterior,
                 archivo);
         try {
-            assertThatThrownBy(() -> corridas.lanzar(DINERS, escenario.corteId(), usuarios.idDelSistema()))
+            assertThatThrownBy(
+                            () -> corridas.lanzar(DINERS, escenario.corteId(), Etapa.PREPARAR, usuarios.idDelSistema()))
                     .isInstanceOf(LanzamientoNoValido.class)
                     .hasMessageContaining("ya se normalizó con el pack " + version)
                     .hasMessageContaining("vuelva a desplegar el pack " + version);
@@ -410,7 +427,7 @@ class CorridaServiceTest {
                                 + " ON t.id = e.transaccion_id"
                                 + " WHERE e.corrida_id = ? AND e.motivo = 'RECHAZO_BANCO' AND t.causal_rechazo = '1'",
                         String.class,
-                        corrida))
+                        preparacionDe(corrida)))
                 .as("la causal sintética 1 está en el catálogo que entregó VERIS")
                 .isEqualTo("Rechazado por el liquidador con la causal 1, «PRODUCTO ESPECIAL»: no entra en el cruce");
     }
@@ -593,7 +610,7 @@ class CorridaServiceTest {
                     + " el histórico, y una identidad sigue cruzada en la carga siguiente (DEC-006 p. 2 y 3)")
     void identidadesCruzadasDeLaCarga() throws IOException {
         Escenario escenario = escenario();
-        conciliar(escenario);
+        long corrida = conciliar(escenario);
         List<Long> insumos = jdbc.queryForList(
                 "SELECT id FROM archivos_ingestados WHERE archivo_padre_id = ? ORDER BY id",
                 Long.class,
@@ -610,12 +627,13 @@ class CorridaServiceTest {
                 insumos.getFirst());
         assertThat(cruzadas).hasSize(14);
 
-        assertThat(cruces.identidadesCruzadasFueraDe(escenario.reporte(), insumos))
-                .as("los cruces de los propios archivos no cuentan: repetir la corrida da lo mismo")
+        assertThat(cruces.identidadesCruzadasPorOtrasCorridas(escenario.reporte(), corrida))
+                .as("los cruces de la propia corrida no cuentan: clasificar ve lo mismo que cruzar (AP-293)")
                 .isEmpty();
-        assertThat(cruces.identidadesCruzadasFueraDe(escenario.reporte(), insumos.subList(1, insumos.size())))
-                .as("para los demás archivos, las del primero ya están cruzadas")
-                .containsExactlyInAnyOrderElementsOf(lasDelPrimerInsumo);
+        assertThat(cruces.identidadesCruzadasPorOtrasCorridas(escenario.reporte(), -1L))
+                .as("para otra corrida, todas ya están cruzadas, también las del primer insumo")
+                .containsExactlyInAnyOrderElementsOf(cruzadas)
+                .containsAll(lasDelPrimerInsumo);
         assertThat(cruces.identidadesCruzadas(escenario.reporte())).containsExactlyInAnyOrderElementsOf(cruzadas);
 
         long siguiente = escenarios().cargarReporteConElRegistroDeCaja(escenario);
@@ -630,11 +648,12 @@ class CorridaServiceTest {
     }
 
     @Test
-    @DisplayName("AP-191 Los cálculos de cada vale salen de su archivo, sin tasa, y suman lo de sus liquidaciones")
+    @DisplayName("AP-191 Los cálculos de cada vale salen de su archivo, sin tasa, y suman lo de sus liquidaciones; los"
+            + " guarda la preparación (AP-293)")
     void calculos() throws IOException {
         Escenario escenario = escenario();
 
-        long corrida = conciliar(escenario);
+        long corrida = preparacionDe(conciliar(escenario));
 
         assertThat(contar(
                         "SELECT count(*) FROM calculos WHERE corrida_id = ? AND concepto = 'COMISION'"
@@ -728,20 +747,22 @@ class CorridaServiceTest {
     void pasosRepetibles() throws IOException {
         Escenario escenario = escenario();
         long corrida = conciliar(escenario);
+        long preparacion = preparacionDe(corrida);
         int cruces = contar("SELECT count(*) FROM matches WHERE corrida_id = ?", corrida);
-        int errores = contar("SELECT count(*) FROM errores_conciliacion WHERE corrida_id = ?", corrida);
-        int calculos = contar("SELECT count(*) FROM calculos WHERE corrida_id = ?", corrida);
+        int errores = contar("SELECT count(*) FROM errores_conciliacion WHERE corte_id = ?", escenario.corteId());
+        int calculos = contar("SELECT count(*) FROM calculos WHERE corrida_id = ?", preparacion);
 
-        pasos.normalizar(corrida);
+        pasos.normalizar(preparacion);
+        pasos.separarRechazos(preparacion);
+        pasos.calcular(preparacion);
         pasos.cruzar(corrida);
-        pasos.calcular(corrida);
         pasos.clasificar(corrida);
 
         assertThat(contar("SELECT count(*) FROM matches WHERE corrida_id = ?", corrida))
                 .isEqualTo(cruces);
-        assertThat(contar("SELECT count(*) FROM errores_conciliacion WHERE corrida_id = ?", corrida))
+        assertThat(contar("SELECT count(*) FROM errores_conciliacion WHERE corte_id = ?", escenario.corteId()))
                 .isEqualTo(errores);
-        assertThat(contar("SELECT count(*) FROM calculos WHERE corrida_id = ?", corrida))
+        assertThat(contar("SELECT count(*) FROM calculos WHERE corrida_id = ?", preparacion))
                 .isEqualTo(calculos);
         assertThat(estadosDeLosVales(escenario)).isEqualTo(ESTADOS_ESPERADOS);
     }
@@ -755,9 +776,9 @@ class CorridaServiceTest {
         long interrumpida = corridaEnEjecucion(escenario);
         pasos.preparar(interrumpida, -interrumpida);
         pasos.normalizar(interrumpida);
-        pasos.cruzar(interrumpida);
+        pasos.separarRechazos(interrumpida);
 
-        assertThatThrownBy(() -> corridas.lanzar(DINERS, escenario.corteId(), usuarios.idDelSistema()))
+        assertThatThrownBy(() -> corridas.lanzar(DINERS, escenario.corteId(), Etapa.PREPARAR, usuarios.idDelSistema()))
                 .isInstanceOf(CorridaEnCurso.class);
 
         assertThat(corridas.marcarInterrumpidas()).isPositive();
@@ -780,13 +801,13 @@ class CorridaServiceTest {
                 .isTrue();
     }
 
-    /** Una corrida que quedó en ejecución, como si la aplicación se hubiera caído durante el cruce. */
+    /** Una preparación que quedó en ejecución, como si la aplicación se hubiera caído al normalizar (AP-293). */
     private long corridaEnEjecucion(Escenario escenario) {
         PackDesplegado pack = packs.packDe(DINERS).orElseThrow();
         Long corrida = jdbc.queryForObject(
                 "INSERT INTO corridas (banco_id, bank_pack_id, pack_version, git_commit, pack_hash, schema_version,"
-                        + " carga_reporte_id, corte_id, tipo, estado, created_by)"
-                        + " SELECT banco_id, ?, ?, ?, ?, ?, ?, id, 'CONCILIACION', 'EN_EJECUCION', ?"
+                        + " corte_id, tipo, estado, created_by)"
+                        + " SELECT banco_id, ?, ?, ?, ?, ?, id, 'PREPARACION', 'EN_EJECUCION', ?"
                         + " FROM cortes WHERE id = ? RETURNING id",
                 Long.class,
                 pack.bankPackId(),
@@ -794,7 +815,6 @@ class CorridaServiceTest {
                 pack.pack().ref().gitCommit(),
                 pack.pack().ref().packHash(),
                 pack.pack().ref().schemaVersion(),
-                escenario.reporte(),
                 usuarios.idDelSistema(),
                 escenario.corteId());
         for (long hijo : jdbc.queryForList(
@@ -807,16 +827,83 @@ class CorridaServiceTest {
     }
 
     @Test
-    @DisplayName("AP-191 Sin liquidaciones por conciliar, o con un banco que no existe, la corrida no se lanza")
+    @DisplayName("AP-191 Sin liquidaciones por preparar, o con un banco que no existe, la corrida no se lanza")
     void lanzamientosNoValidos() throws IOException {
         Escenario escenario = escenario();
         conciliar(escenario);
 
-        assertThatThrownBy(() -> corridas.lanzar(DINERS, escenario.corteId(), usuarios.idDelSistema()))
+        assertThatThrownBy(() -> corridas.lanzar(DINERS, escenario.corteId(), Etapa.PREPARAR, usuarios.idDelSistema()))
                 .isInstanceOf(LanzamientoNoValido.class)
-                .hasMessageContaining("no tiene liquidaciones validadas");
+                .hasMessageContaining("no tiene liquidaciones validadas por preparar");
         assertThatThrownBy(() -> corridas.lanzar("inexistente", escenario.corteId(), usuarios.idDelSistema()))
                 .isInstanceOf(LanzamientoNoValido.class)
                 .hasMessageContaining("no está en el catálogo");
+    }
+
+    @Test
+    @DisplayName(
+            "CP-019-01-9 La conciliación pide el corte preparado y solo cruza los vales de liquidaciones que el banco"
+                    + " pagó; cuando paga el resto, otra conciliación cruza solo esos y no toca lo ya conciliado (AP-293)")
+    void soloLoQueElBancoPago() throws IOException {
+        Escenario escenario = escenario();
+        long corteId = escenario.corteId();
+        assertThatThrownBy(() -> corridas.lanzar(DINERS, corteId, Etapa.CONCILIAR, usuarios.idDelSistema()))
+                .isInstanceOfSatisfying(
+                        LanzamientoNoValido.class,
+                        error -> assertThat(error.motivo()).isEqualTo(LanzamientoNoValido.Motivo.CORTE_SIN_PREPARAR));
+        escenarios().prepararElCorte(escenario);
+        // La liquidación con más vales se queda sin pagar; el resto, pagado
+        long sinPagar = jdbc.queryForObject(
+                "SELECT l.id FROM liquidaciones l WHERE l.corte_id = ? ORDER BY (SELECT count(*) FROM"
+                        + " transacciones_canonicas t WHERE t.liquidacion_id = l.id AND t.estado = 'NORMALIZADA')"
+                        + " DESC, l.id LIMIT 1",
+                Long.class,
+                corteId);
+        String suyos =
+                "SELECT count(*) FROM transacciones_canonicas WHERE liquidacion_id = ? AND estado = 'NORMALIZADA'";
+        int esperando = contar(suyos, sinPagar);
+        assertThat(esperando).isPositive();
+        jdbc.update(
+                "UPDATE liquidaciones SET estado = 'CONCILIADA_BANCO',"
+                        + " fecha_pago_real = coalesce(fecha_pago_real, fecha_pago_teorica, fecha_corte)"
+                        + " WHERE corte_id = ? AND id <> ? AND estado = 'ABIERTA'",
+                corteId,
+                sinPagar);
+
+        long primera = escenarios().conciliarConLasCuentasPorCobrar(corteId);
+
+        assertThat(estado(primera)).isEqualTo("COMPLETADA");
+        assertThat(contar(suyos, sinPagar))
+                .as("los vales de la liquidación sin pagar siguen esperando al banco")
+                .isEqualTo(esperando);
+        assertThat(jdbc.queryForMap(
+                        "SELECT (resultados->'conteos'->>'esperando_banco')::int AS esperando,"
+                                + " (resultados->>'cuadra_conteo')::boolean AS cuadra_conteo,"
+                                + " (resultados->>'cuadra_monto')::boolean AS cuadra_monto"
+                                + " FROM corridas WHERE id = ?",
+                        primera))
+                .containsEntry("esperando", esperando)
+                .containsEntry("cuadra_conteo", true)
+                .containsEntry("cuadra_monto", true);
+        int crucesDeLaPrimera = contar("SELECT count(*) FROM matches WHERE corrida_id = ?", primera);
+
+        escenarios().darPorPagadas(corteId);
+        long segunda = escenarios().conciliarConLasCuentasPorCobrar(corteId);
+
+        assertThat(estado(segunda)).isEqualTo("COMPLETADA");
+        assertThat(contar("SELECT count(*) FROM matches WHERE corrida_id = ?", primera))
+                .as("lo que cruzó la primera no se toca")
+                .isEqualTo(crucesDeLaPrimera);
+        assertThat(contar(
+                        "SELECT count(*) FROM matches m JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
+                                + " WHERE m.corrida_id = ? AND t.liquidacion_id <> ?",
+                        segunda,
+                        sinPagar))
+                .as("la segunda solo cruza los vales que el banco acaba de pagar")
+                .isZero();
+        assertThat(contar(suyos, sinPagar)).isZero();
+        assertThat(estadosDeLosVales(escenario))
+                .as("en dos conciliaciones, lo mismo que en una")
+                .isEqualTo(ESTADOS_ESPERADOS);
     }
 }

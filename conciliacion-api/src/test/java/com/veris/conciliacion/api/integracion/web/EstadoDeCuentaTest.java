@@ -147,7 +147,7 @@ class EstadoDeCuentaTest {
                     + " verde y con otro en amarillo (tolerancia cero, AP-277); una con varios créditos es colisión y"
                     + " no se asigna sin confirmación (CA-041-03)")
     void cruzar() throws Exception {
-        Escenario escenario = conciliadoConEstadoDeCuenta();
+        Escenario escenario = preparadoConEstadoDeCuenta();
         List<String> liquidaciones = liquidaciones(escenario);
         int total = liquidaciones.size();
 
@@ -220,7 +220,7 @@ class EstadoDeCuentaTest {
     @DisplayName("CP-041-02-1 Al confirmar, la fecha de pago es la de la acreditación (DIN-13), la liquidación queda"
             + " conciliada con el banco y el movimiento conciliado; no se confirma dos veces")
     void confirmar() throws Exception {
-        Escenario escenario = conciliadoConEstadoDeCuenta();
+        Escenario escenario = preparadoConEstadoDeCuenta();
         mvc.perform(cruzar(escenario.corteId(), "ANALISTA")).andExpect(status().isOk());
         long cruce = propuesto(escenario, "0.00");
 
@@ -260,7 +260,7 @@ class EstadoDeCuentaTest {
             + " liquidación queda conciliada con diferencia, en verde, y la diferencia y la justificación quedan en la"
             + " auditoría (CA-041-01; AP-277)")
     void aceptarConDiferencia() throws Exception {
-        Escenario escenario = conciliadoConEstadoDeCuenta();
+        Escenario escenario = preparadoConEstadoDeCuenta();
         mvc.perform(cruzar(escenario.corteId(), "ANALISTA")).andExpect(status().isOk());
         long cruce = propuesto(escenario, "0.01");
 
@@ -303,7 +303,7 @@ class EstadoDeCuentaTest {
             "CP-041-03-2 Un cruce rechazado queda con su motivo, el movimiento sigue pendiente y cruzar otra vez no"
                     + " lo vuelve a proponer")
     void rechazar() throws Exception {
-        Escenario escenario = conciliadoConEstadoDeCuenta();
+        Escenario escenario = preparadoConEstadoDeCuenta();
         mvc.perform(cruzar(escenario.corteId(), "ANALISTA")).andExpect(status().isOk());
         long cruce = propuesto(escenario, "0.00");
 
@@ -333,7 +333,7 @@ class EstadoDeCuentaTest {
                     + " el control total: lo esperado, lo acreditado, la diferencia, si cuadra y los créditos sin liquidación"
                     + " (CA-041-01; AP-286)")
     void totalesYSumas() throws Exception {
-        Escenario escenario = conciliadoConEstadoDeCuenta();
+        Escenario escenario = preparadoConEstadoDeCuenta();
         mvc.perform(cruzar(escenario.corteId(), "ANALISTA"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totales.cuadra").isBoolean())
@@ -395,7 +395,7 @@ class EstadoDeCuentaTest {
             + " cifras del panel, el estado de cuenta y cómo se calcula; los importes son números exactos y la descarga"
             + " queda en la auditoría (AP-286)")
     void libroDeCuadre() throws Exception {
-        Escenario escenario = conciliadoConEstadoDeCuenta();
+        Escenario escenario = preparadoConEstadoDeCuenta();
         long corte = escenario.corteId();
         mvc.perform(cruzar(corte, "ANALISTA")).andExpect(status().isOk());
         String vista = vista(corte);
@@ -480,7 +480,7 @@ class EstadoDeCuentaTest {
             + " las sumas de la tabla dinámica en los que cruzan, lo que decidió cada persona en Observaciones y el"
             + " total de los que cruzan, igual a lo acreditado del panel (AP-291)")
     void hojaDelEstadoDeCuenta() throws Exception {
-        Escenario escenario = conciliadoConEstadoDeCuenta();
+        Escenario escenario = preparadoConEstadoDeCuenta();
         long corte = escenario.corteId();
         mvc.perform(cruzar(corte, "ANALISTA")).andExpect(status().isOk());
         mvc.perform(tratar(
@@ -561,7 +561,7 @@ class EstadoDeCuentaTest {
             "CP-050-01-14 La tarjeta del tablero dice cuántas liquidaciones del corte concilió una persona y cuántas"
                     + " hay de cada color, con las mismas cifras que SCR-011 (CA-050-01; AP-286)")
     void tablero() throws Exception {
-        Escenario escenario = conciliadoConEstadoDeCuenta();
+        Escenario escenario = preparadoConEstadoDeCuenta();
         long corte = escenario.corteId();
         mvc.perform(cruzar(corte, "ANALISTA")).andExpect(status().isOk());
         mvc.perform(tratar(propuesto(escenario, "0.00"), "confirmar", "{}", "ANALISTA"))
@@ -607,10 +607,77 @@ class EstadoDeCuentaTest {
         return new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
     }
 
-    private Escenario conciliadoConEstadoDeCuenta() throws Exception {
+    @Test
+    @DisplayName(
+            "CP-041-01-21 Con liquidaciones por decidir frente al estado de cuenta, la conciliación con las cuentas"
+                    + " por cobrar y la exportación esperan al banco (BANCO_PENDIENTE), y el resumen dice cuántas faltan"
+                    + " (AP-293)")
+    void bancoPendiente() throws Exception {
         EscenarioDeConciliacion escenarios = escenarios();
         Escenario escenario = escenarios.preparar(salida);
-        escenarios.conciliar(escenario);
+        long corteId = escenario.corteId();
+        escenarios.prepararElCorte(escenario);
+        // Sin estado de cuenta no hay nada por decidir: la conciliación se lanza, y no cruza lo que el banco no pagó
+        long sinBanco = escenarios.conciliarConLasCuentasPorCobrar(corteId);
+        assertThat(jdbc.queryForObject("SELECT estado FROM corridas WHERE id = ?", String.class, sinBanco))
+                .isEqualTo("COMPLETADA");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM matches WHERE corrida_id = ?", Integer.class, sinBanco))
+                .isZero();
+        escenarios.cargarEstadoDeCuenta(escenario);
+
+        mvc.perform(cruzar(corteId, "ANALISTA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bancoListo").value(false))
+                .andExpect(jsonPath("$.liquidacionesPorDecidir").value(3));
+        mvc.perform(post("/api/v1/corridas")
+                        .with(UsuariosDePrueba.sesion(usuarios, "ANALISTA"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bancoId\": " + diners() + ", \"corteId\": " + corteId
+                                + ", \"etapa\": \"CONCILIAR\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.codigo").value("BANCO_PENDIENTE"));
+        mvc.perform(post("/api/v1/exportaciones")
+                        .with(UsuariosDePrueba.sesion(usuarios, "ANALISTA"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"corteId\": " + corteId + ", \"fechaContable\": \"2026-12-03\","
+                                + " \"plantillas\": [\"CXC\"], \"confirmarParcial\": true}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("BANCO_PENDIENTE"));
+        mvc.perform(get("/api/v1/cortes/" + corteId).with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.etapas.preparada").value(true))
+                .andExpect(jsonPath("$.etapas.bancoListo").value(false))
+                .andExpect(jsonPath("$.etapas.liquidacionesPorDecidir").value(3))
+                .andExpect(jsonPath("$.etapas.conciliada").value(true))
+                .andExpect(jsonPath("$.etapas.valesEsperandoBanco").value(18));
+
+        mvc.perform(tratar(propuesto(escenario, "0.00"), "confirmar", "{}", "ANALISTA"))
+                .andExpect(status().isOk());
+        mvc.perform(tratar(
+                        propuesto(escenario, "0.01"),
+                        "confirmar",
+                        "{\"justificacion\":\"Redondeo del liquidador\"}",
+                        "ANALISTA"))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/v1/cortes/" + corteId + "/estado-cuenta")
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resumen.liquidacionesPorDecidir").value(1))
+                .andExpect(jsonPath("$.resumen.bancoListo").value(false));
+    }
+
+    private long diners() {
+        return jdbc.queryForObject("SELECT id FROM bancos WHERE codigo = 'diners'", Long.class);
+    }
+
+    /** El corte preparado (etapa 1) y su estado de cuenta cargado: el banco va antes que las cuentas por cobrar (AP-293). */
+    private Escenario preparadoConEstadoDeCuenta() throws Exception {
+        EscenarioDeConciliacion escenarios = escenarios();
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.prepararElCorte(escenario);
         escenarios.cargarEstadoDeCuenta(escenario);
         return escenario;
     }

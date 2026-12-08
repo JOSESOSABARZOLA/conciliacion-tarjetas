@@ -166,6 +166,18 @@ public class VoucherQueryService {
                 .toList();
     }
 
+    /** Los vales normalizados de unos archivos cuya liquidación pagó el banco: los que cruza la conciliación (AP-293). */
+    @Transactional(readOnly = true)
+    public List<Long> normalizadosDeLiquidacionesPagadas(List<Long> archivos) {
+        return vouchers.normalizadosDeLiquidacionesPagadas(archivos);
+    }
+
+    /** Los vales del corte que esperan al banco: siguen normalizados (AP-293, D-P3). */
+    @Transactional(readOnly = true)
+    public long esperandoAlBanco(long corteId) {
+        return vouchers.contarDelCorte(corteId, "NORMALIZADA");
+    }
+
     /** La causal de rechazo de unos vales, por su id, para explicarla en su error (AP-280). */
     @Transactional(readOnly = true)
     public Map<Long, String> causalesDeRechazo(List<Long> ids) {

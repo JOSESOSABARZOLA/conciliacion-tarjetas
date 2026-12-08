@@ -6,16 +6,16 @@ import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.scope.context.ChunkContext;
 import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.step.builder.StepBuilder;
-import org.springframework.batch.infrastructure.item.ExecutionContext;
 import org.springframework.batch.infrastructure.repeat.RepeatStatus;
 import org.springframework.batch.infrastructure.support.transaction.ResourcelessTransactionManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * El job de conciliación (BACKEND_COMPONENT_DESIGN §7.1; DEC-024), con el identificador de la corrida como parámetro.
- * Sus pasos, en el orden de D-06, llevan el código del avance: {@code PREPARAR}, {@code NORMALIZAR}, {@code CRUZAR},
- * {@code CALCULAR}, {@code CLASIFICAR} y {@code CONTROLAR}. El estado de cuenta queda fuera del 04-dic (DEC-059).
+ * El job de conciliación con las cuentas por cobrar, la etapa 3 (BACKEND_COMPONENT_DESIGN §7.1; DEC-024; AP-293), con
+ * el identificador de la corrida como parámetro. Sus pasos llevan el código del avance: {@code PREPARAR}, que solo
+ * anota el job, {@code CRUZAR}, {@code CLASIFICAR} y {@code CONTROLAR}. No normaliza ni calcula: lo hizo la
+ * preparación ({@link PreparacionJob}), antes del cruce con el estado de cuenta.
  *
  * <p>Cada paso es una tarea sin transacción propia: escribe en bloques, cada uno en su transacción, a través de los
  * dueños de cada tabla (DEC-057; {@link PasosDeLaCorrida}).
@@ -33,17 +33,13 @@ public class ConciliacionJob {
             JobRepository repositorio,
             FalloDeLaCorrida fallo,
             Step pasoPreparar,
-            Step pasoNormalizar,
             Step pasoCruzar,
-            Step pasoCalcular,
             Step pasoClasificar,
             Step pasoControlar) {
         return new JobBuilder(NOMBRE, repositorio)
                 .listener(fallo)
                 .start(pasoPreparar)
-                .next(pasoNormalizar)
                 .next(pasoCruzar)
-                .next(pasoCalcular)
                 .next(pasoClasificar)
                 .next(pasoControlar)
                 .build();
@@ -54,7 +50,7 @@ public class ConciliacionJob {
         return paso(
                 "PREPARAR",
                 repositorio,
-                contexto -> pasos.preparar(
+                contexto -> pasos.anotarJob(
                         corrida(contexto),
                         contexto.getStepContext()
                                 .getStepExecution()
@@ -63,28 +59,8 @@ public class ConciliacionJob {
     }
 
     @Bean
-    Step pasoNormalizar(JobRepository repositorio, PasosDeLaCorrida pasos) {
-        return paso(
-                "NORMALIZAR",
-                repositorio,
-                contexto -> resumen(contexto).putInt("vouchers", pasos.normalizar(corrida(contexto))));
-    }
-
-    @Bean
     Step pasoCruzar(JobRepository repositorio, PasosDeLaCorrida pasos) {
         return paso("CRUZAR", repositorio, contexto -> pasos.cruzar(corrida(contexto)));
-    }
-
-    @Bean
-    Step pasoCalcular(JobRepository repositorio, PasosDeLaCorrida pasos) {
-        return paso(
-                "CALCULAR",
-                repositorio,
-                contexto -> contexto.getStepContext()
-                        .getStepExecution()
-                        .getJobExecution()
-                        .getExecutionContext()
-                        .putInt(FORMULAS_INCUMPLIDAS, pasos.calcular(corrida(contexto))));
     }
 
     @Bean
@@ -94,16 +70,7 @@ public class ConciliacionJob {
 
     @Bean
     Step pasoControlar(JobRepository repositorio, PasosDeLaCorrida pasos) {
-        return paso(
-                "CONTROLAR",
-                repositorio,
-                contexto -> pasos.controlar(
-                        corrida(contexto),
-                        contexto.getStepContext()
-                                .getStepExecution()
-                                .getJobExecution()
-                                .getExecutionContext()
-                                .getInt(FORMULAS_INCUMPLIDAS, 0)));
+        return paso("CONTROLAR", repositorio, contexto -> pasos.controlar(corrida(contexto), 0));
     }
 
     /** Lo que hace un paso con su contexto. */
@@ -126,9 +93,5 @@ public class ConciliacionJob {
 
     static long corrida(ChunkContext contexto) {
         return ((Number) contexto.getStepContext().getJobParameters().get(PARAMETRO_CORRIDA)).longValue();
-    }
-
-    private static ExecutionContext resumen(ChunkContext contexto) {
-        return contexto.getStepContext().getStepExecution().getExecutionContext();
     }
 }

@@ -209,7 +209,7 @@ class LibroDeCuadreServiceTest {
     }
 
     private static Resumen resumen(List<LineaDeLiquidacion> lineas) {
-        return new Resumen(Map.of(), Map.of(), Totales.de(lineas, List.of()));
+        return new Resumen(Map.of(), Map.of(), Totales.de(lineas, List.of()), 0);
     }
 
     private static MovimientoBancario credito(long id, String cincoDigitos, String monto) {

@@ -4,6 +4,7 @@ import com.veris.conciliacion.api.web.comun.ErrorDeLaApi;
 import com.veris.conciliacion.api.web.corridas.CorridaController;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.DetalleDeCorrida;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.EtapasDelCorte;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.ResultadosDeCorrida;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.UltimaCorrida;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.UltimaDelCorte;
@@ -54,6 +55,7 @@ public class CorteController {
                 .map(UltimaCorrida::id)
                 .flatMap(corridas::detalle)
                 .flatMap(DetalleDeCorrida::resultados);
+        EtapasDelCorte etapas = corridas.etapas(id);
         return new CorteDetalleResponse(
                 corte.id(),
                 corte.bancoId(),
@@ -76,7 +78,14 @@ public class CorteController {
                                 .map(r -> r.conteo(TerminoDeControl.SOBRANTES.clave()))
                                 .orElse(0L),
                         false,
-                        null),
+                        null,
+                        etapas.valesEsperandoBanco()),
+                new CorteDetalleResponse.Etapas(
+                        etapas.preparada(),
+                        etapas.bancoListo(),
+                        etapas.liquidacionesPorDecidir(),
+                        etapas.conciliada(),
+                        etapas.valesEsperandoBanco()),
                 corridas.delCorte(id).stream().map(CorridaController::resumen).toList());
     }
 
