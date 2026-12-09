@@ -137,7 +137,10 @@ describe('TransaccionesDelCorte', () => {
     filtrada.flush({ ...UNA_PAGINA, content: [], totalElements: 0, totalPages: 0 });
     await estable();
 
-    expect(elemento.textContent).toContain('Ningún voucher con estos filtros.');
+    const vacio = elemento.querySelector('conc-estado-vacio') as HTMLElement;
+    expect(vacio.querySelector('.titulo')?.textContent).toBe('Ningún voucher coincide con los filtros');
+    expect(vacio.querySelector('.detalle')?.textContent).toMatch(/^Estado «.+» · estado «.+» · búsqueda «4512» · marca «DINERS»$/);
+    expect(vacio.textContent).toContain('Limpiar filtros');
     const exportar = Array.from(elemento.querySelectorAll('a')).find((enlace) =>
       enlace.textContent?.includes('Exportar a Excel'),
     ) as HTMLAnchorElement;

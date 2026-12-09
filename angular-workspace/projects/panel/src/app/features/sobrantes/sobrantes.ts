@@ -1,16 +1,18 @@
 import { Cargando } from '../../shared/cargando/cargando';
-import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
+import { EstadoVacio, lineaDeFiltros } from '../../shared/estado-vacio/estado-vacio';
 import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Avisos } from '../../core/avisos/avisos';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import { FormControl } from '@angular/forms';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
-import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
+import { OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { Icono } from '../../shared/icono/icono';
 import { RouterLink } from '@angular/router';
@@ -44,16 +46,14 @@ const ESTADOS_DEL_SOBRANTE = ['REGISTRADO', 'EXPORTADO', 'CONTABILIZADO', 'RECLA
     RouterLink,
     MatButtonModule,
     MatCheckboxModule,
-    ChipsDeFiltro,
+    MatFormFieldModule,
+    MatSelectModule,
+    ReactiveFormsModule,
     Encabezado,
     Icono,
   ],
   templateUrl: './sobrantes.html',
   styles: `
-    conc-chips-de-filtro {
-      display: block;
-      margin-bottom: 12px;
-    }
     .barra-de-seleccion {
       margin: 0 0 12px;
       padding: 8px 12px;
@@ -81,7 +81,7 @@ export class Sobrantes implements OnInit {
   protected readonly estado = new FormControl<string | null>(null);
   /** Los estados como chips, sin conteo: el contrato no lo trae (C6). */
   protected readonly opcionesDeEstado: OpcionDeFiltro[] = [
-    { valor: '', texto: 'Todos' },
+    { valor: '', texto: 'Todos los estados' },
     ...ESTADOS_DEL_SOBRANTE.map((valor) => ({ valor, texto: estadoLegible('sobrante', valor).etiqueta })),
   ];
   protected readonly pagina = signal<Pagina<Sobrante> | null>(null);
@@ -94,8 +94,14 @@ export class Sobrantes implements OnInit {
     this.estado.valueChanges.subscribe(() => void this.verPagina(0));
   }
 
-  protected elegirEstado(valor: string): void {
-    this.estado.setValue(valor === '' ? null : valor);
+  /** Los filtros activos en una línea, para el vacío «sin resultados» (plan de la iteración 2, 1.2). */
+  protected textoDeLosFiltros(): string | null {
+    const estado = this.estado.value;
+    return lineaDeFiltros(estado ? [`estado «${estadoLegible('sobrante', estado).etiqueta}»`] : []);
+  }
+
+  protected limpiarFiltros(): void {
+    this.estado.setValue(null);
   }
 
   async ngOnInit(): Promise<void> {

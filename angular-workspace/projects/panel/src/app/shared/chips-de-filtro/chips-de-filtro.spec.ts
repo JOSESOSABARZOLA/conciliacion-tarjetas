@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ChipsDeFiltro } from './chips-de-filtro';
+import { ChipsDeFiltro, conLasVaciasAlFinal } from './chips-de-filtro';
 
 async function chips(elegido: string) {
   const fixture = TestBed.createComponent(ChipsDeFiltro);
@@ -34,5 +34,24 @@ describe('ChipsDeFiltro (rediseño, plan §6)', () => {
     botones[2].click();
     botones[0].click();
     expect(elegidos).toEqual(['ERROR']);
+  });
+
+  it('CP-RNF070-36 las opciones que el servidor cuenta en 0 van al final, con borde discontinuo; sin conteo, no se mueven', async () => {
+    const ordenadas = conLasVaciasAlFinal([
+      { valor: 'VERDE', texto: 'Cuadra', conteo: 12 },
+      { valor: 'AMARILLO', texto: 'Decidir', conteo: 0 },
+      { valor: 'ROJO', texto: 'Falta el pago', conteo: 3 },
+      { valor: 'GRIS', texto: 'Se paga el mes siguiente', conteo: 0 },
+      { valor: 'OTRO', texto: 'Sin conteo' },
+    ]);
+    expect(ordenadas.map((opcion) => opcion.valor)).toEqual(['VERDE', 'ROJO', 'OTRO', 'AMARILLO', 'GRIS']);
+
+    const fixture = TestBed.createComponent(ChipsDeFiltro);
+    fixture.componentRef.setInput('etiqueta', 'Semáforo');
+    fixture.componentRef.setInput('opciones', ordenadas);
+    fixture.componentRef.setInput('elegido', 'VERDE');
+    await fixture.whenStable();
+    const botones = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
+    expect(botones.map((boton) => boton.classList.contains('chip--sin-casos'))).toEqual([false, false, false, true, true]);
   });
 });

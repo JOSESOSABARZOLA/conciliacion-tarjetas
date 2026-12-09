@@ -103,7 +103,7 @@ describe('Tablero', () => {
     expect(bandeja.getAttribute('href')).toBe('/errores/7');
   });
 
-  it('CP-050-01-11 una semana sin cortes ofrece limpiar el filtro y entonces pide el corte más reciente', async () => {
+  it('CP-050-01-11 una semana sin cortes lo dice y ofrece ver la más reciente, que pide el corte más reciente', async () => {
     const { elemento, http, estable } = await abrir();
     http.expectOne((peticion) => peticion.url === '/api/v1/dashboard').flush({
       alertas: [],
@@ -112,11 +112,12 @@ describe('Tablero', () => {
     });
     await estable();
 
-    expect(elemento.textContent).toContain('Ningún resultado con estos filtros.');
-    const limpiar = Array.from(elemento.querySelectorAll('button')).find((boton) =>
-      boton.textContent?.includes('Limpiar filtros'),
+    expect(elemento.textContent).toContain('No hay cortes que incluyan el');
+    expect(elemento.textContent).not.toContain('filtros');
+    const verMasReciente = Array.from(elemento.querySelectorAll('button')).find((boton) =>
+      boton.textContent?.includes('Ver la semana más reciente'),
     ) as HTMLButtonElement;
-    limpiar.click();
+    verMasReciente.click();
 
     const masReciente = http.expectOne((peticion) => peticion.url === '/api/v1/dashboard');
     expect(masReciente.request.params.has('semana')).toBe(false);

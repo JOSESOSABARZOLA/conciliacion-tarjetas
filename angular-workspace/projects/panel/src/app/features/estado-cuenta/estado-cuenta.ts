@@ -22,7 +22,7 @@ import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
-import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
+import { ChipsDeFiltro, OpcionDeFiltro, conLasVaciasAlFinal } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { AceptarConDiferencia } from './aceptar-con-diferencia';
@@ -92,11 +92,13 @@ export class EstadoCuenta implements OnInit {
     const semaforo = this.vista()?.resumen.semaforo;
     return [
       { valor: '', texto: 'Todas' },
-      ...this.colores.map((color) => ({
-        valor: color.codigo,
-        texto: estadoLegible('semaforo-estado-cuenta', color.codigo).etiqueta,
-        conteo: semaforo?.[color.clave],
-      })),
+      ...conLasVaciasAlFinal(
+        this.colores.map((color) => ({
+          valor: color.codigo,
+          texto: estadoLegible('semaforo-estado-cuenta', color.codigo).etiqueta,
+          conteo: semaforo?.[color.clave],
+        })),
+      ),
     ];
   });
   /** De dónde sale la fecha de pago que se muestra (AP-285). */

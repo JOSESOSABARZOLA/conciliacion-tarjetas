@@ -46,7 +46,10 @@
   </div>
   @if (historial(); as resultado) {
     @if (resultado.content.length === 0) {
-      <conc-estado-vacio mensaje="El liquidador aún no tiene exportables generados." />
+      <conc-estado-vacio
+        mensaje="Este liquidador aún no tiene exportables"
+        detalle="Cada descarga queda archivada aquí, con su huella."
+      />
     } @else {
       <div class="caja-tabla">
         <table class="tabla">

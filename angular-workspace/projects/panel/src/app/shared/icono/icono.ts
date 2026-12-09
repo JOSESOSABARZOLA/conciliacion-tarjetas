@@ -33,7 +33,9 @@ export type NombreDeIcono =
   | 'siguiente'
   | 'alerta'
   | 'bandeja'
-  | 'tarjeta';
+  | 'tarjeta'
+  | 'calendario'
+  | 'copiar';
 
 /**
  * Un icono de trazo propio, en SVG local: ninguno se carga de Internet (UI_DESIGN_GUIDELINES §1; DEC-062). Es decorativo:
@@ -159,6 +161,12 @@ export type NombreDeIcono =
         }
         @case ('tarjeta') {
           <path d="M3 6h18v12H3zM3 10h18M7 15h3" />
+        }
+        @case ('calendario') {
+          <path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4" />
+        }
+        @case ('copiar') {
+          <path d="M9 9h11v11H9zM5 15H4V4h11v1" />
         }
         @default {
           <circle cx="12" cy="12" r="4" />

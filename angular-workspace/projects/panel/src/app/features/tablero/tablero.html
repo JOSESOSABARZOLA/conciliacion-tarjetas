@@ -1,4 +1,4 @@
-<conc-encabezado titulo="Inicio" contexto="Cómo va la conciliación de cada liquidador en la semana elegida">
+<conc-encabezado titulo="Resumen de conciliación" contexto="Cómo va la conciliación de cada liquidador en la semana elegida">
   <ng-container conc-acciones>
     <mat-form-field appearance="outline" class="semana" subscriptSizing="dynamic">
       <mat-label>Semana</mat-label>
@@ -24,7 +24,7 @@
   <section class="seccion" aria-labelledby="titulo-pendiente">
     <h2 id="titulo-pendiente" class="titulo-seccion">Qué requiere acción</h2>
     @if (datos.trabajoPendiente.length === 0) {
-      <conc-estado-vacio tipo="exito" mensaje="No tienes trabajo pendiente." />
+      <conc-estado-vacio tipo="exito" mensaje="No tiene trabajo pendiente" />
     } @else {
       <conc-lista-de-tareas [tareas]="tareas()" />
     }
@@ -39,12 +39,13 @@
     </p>
     @if (sinTarjetas()) {
       @if (masReciente()) {
-        <conc-estado-vacio mensaje="Aún no hay cortes. Carga tu primer archivo.">
+        <conc-estado-vacio mensaje="Aún no hay cortes" detalle="Cargue su primer archivo para empezar.">
           <a mat-flat-button routerLink="/carga">Cargar archivos</a>
         </conc-estado-vacio>
       } @else {
-        <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún resultado con estos filtros.">
-          <button mat-stroked-button type="button" (click)="verMasRecientes()">Limpiar filtros</button>
+        <!-- El rango de la semana lo dirá el backend (parte A, A8): el panel no calcula semanas. -->
+        <conc-estado-vacio tipo="sin-periodo" [mensaje]="'No hay cortes que incluyan el ' + (semana.value | fecha)">
+          <button mat-flat-button type="button" (click)="verMasRecientes()">Ver la semana más reciente</button>
         </conc-estado-vacio>
       }
     } @else {

@@ -15,12 +15,17 @@
 
 <section class="seccion" aria-labelledby="titulo-sobrantes">
   <h2 id="titulo-sobrantes" class="solo-lector">Lista de sobrantes</h2>
-  <conc-chips-de-filtro
-    etiqueta="Estado del sobrante"
-    [opciones]="opcionesDeEstado"
-    [elegido]="estado.value ?? ''"
-    (cambio)="elegirEstado($event)"
-  />
+  <!-- Seis estados sin conteo: una lista y no chips (plan de la iteración 2, 1.10). -->
+  <div class="formulario filtros">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Estado</mat-label>
+      <mat-select [formControl]="estado">
+        @for (opcion of opcionesDeEstado; track opcion.valor) {
+          <mat-option [value]="opcion.valor || null">{{ opcion.texto }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
 
   @if (error(); as diagnostico) {
     <conc-diagnostico [diagnostico]="diagnostico" />
@@ -37,7 +42,20 @@
 
   @if (pagina(); as resultado) {
     @if (resultado.content.length === 0) {
-      <conc-estado-vacio [mensaje]="corte() === null ? 'Sin sobrantes.' : 'Sin sobrantes en este corte.'" />
+      @if (estado.value) {
+        <conc-estado-vacio
+          tipo="sin-resultados"
+          mensaje="Ningún sobrante coincide con los filtros"
+          [detalle]="textoDeLosFiltros()"
+        >
+          <button mat-stroked-button type="button" (click)="limpiarFiltros()">Limpiar filtros</button>
+        </conc-estado-vacio>
+      } @else {
+        <conc-estado-vacio
+          [mensaje]="corte() === null ? 'No hay sobrantes' : 'Este corte no tiene sobrantes'"
+          detalle="Aparecen aquí los vales que el liquidador pagó y que no tienen registro en el ERP."
+        />
+      }
     } @else {
       <div class="caja-tabla">
         <table class="tabla">

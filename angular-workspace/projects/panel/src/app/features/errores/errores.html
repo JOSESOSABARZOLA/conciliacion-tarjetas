@@ -68,11 +68,20 @@
 }
 
 @if (resumen(); as datos) {
-  @if (datos.pendientes === 0 && datos.resueltos > 0) {
+  @if (datos.pendientes === 0) {
     <conc-estado-vacio
       tipo="exito"
-      [mensaje]="'Bandeja vacía. Los ' + datos.resueltos + ' errores del corte se resolvieron.'"
-    />
+      mensaje="Este corte no tiene errores pendientes"
+      [detalle]="
+        datos.resueltos === 0
+          ? null
+          : datos.resueltos === 1
+            ? 'Se resolvió el único error del corte.'
+            : 'Se resolvieron los ' + datos.resueltos + ' errores del corte.'
+      "
+    >
+      <a mat-stroked-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
+    </conc-estado-vacio>
   } @else {
     <p class="texto-secundario conteo">{{ datos.pendientes }} pendientes · {{ datos.resueltos }} resueltos</p>
   }
@@ -107,6 +116,8 @@
 
 @if (pagina(); as resultadoDePagina) {
   <div class="lista-con-panel" [class.con-panel-abierto]="rastroAbierto() !== null">
+    <!-- Sin errores y sin filtros, la lista no se muestra: el estado de arriba ya lo dice (plan de la iteración 2, 1.2). -->
+    @if (resultadoDePagina.content.length > 0 || hayFiltros()) {
     <section class="seccion lista" aria-labelledby="titulo-lista">
       <div class="titulo">
         <h2 id="titulo-lista" class="titulo-seccion">
@@ -116,12 +127,17 @@
           <button mat-button type="button" (click)="verPagina(null, 0)">Ver todos</button>
         }
     </div>
-    <conc-chips-de-filtro
-      etiqueta="Estado del error"
-      [opciones]="opcionesDeEstado"
-      [elegido]="estado.value ?? ''"
-      (cambio)="elegirEstado($event)"
-    />
+    <!-- Seis estados sin conteo: una lista y no chips (plan de la iteración 2, 1.10). -->
+    <div class="formulario filtros">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Estado</mat-label>
+        <mat-select [formControl]="estado">
+          @for (opcion of opcionesDeEstado; track opcion.valor) {
+            <mat-option [value]="opcion.valor || null">{{ opcion.texto }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
 
     @if (puedeOperar() && seleccion().size > 0) {
       <div class="acciones" role="toolbar" aria-label="Acciones sobre los errores elegidos">
@@ -139,7 +155,13 @@
     }
 
     @if (resultadoDePagina.content.length === 0) {
-      <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún error con estos filtros." />
+      <conc-estado-vacio
+        tipo="sin-resultados"
+        mensaje="Ningún error coincide con los filtros"
+        [detalle]="textoDeLosFiltros()"
+      >
+        <button mat-stroked-button type="button" (click)="limpiarFiltros()">Limpiar filtros</button>
+      </conc-estado-vacio>
     } @else {
       <div class="caja-tabla">
         <table class="tabla">
@@ -258,6 +280,7 @@
       </nav>
     }
   </section>
+    }
 
   <conc-panel-lateral
     [abierto]="rastroAbierto() !== null"

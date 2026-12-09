@@ -81,7 +81,7 @@ export class Tablero implements OnInit {
   protected readonly tablero = signal<TableroDeLaApi | null>(null);
   protected readonly cargando = signal(false);
   protected readonly fallo = signal(false);
-  /** Sin día: el corte más reciente de cada liquidador, tras «Limpiar filtros». */
+  /** Sin día: el corte más reciente de cada liquidador, tras «Ver la semana más reciente». */
   protected readonly masReciente = signal(false);
   /** El trabajo pendiente como tareas, en el orden del servidor, con su cantidad tal como llega. */
   protected readonly tareas = computed<Tarea[]>(() =>

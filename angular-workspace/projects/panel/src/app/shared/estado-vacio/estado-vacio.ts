@@ -1,20 +1,33 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { Icono, NombreDeIcono } from '../icono/icono';
 
-/** Por qué está vacío: la primera vez, el «estado feliz» (nada pendiente) o un filtro sin resultados (CUI-24). */
-export type TipoDeVacio = 'vacio' | 'exito' | 'sin-resultados';
+/**
+ * Por qué está vacío (CUI-24; iteración 2 del rediseño, `Vacios-v2`): no hay datos (`vacio`), no queda nada pendiente
+ * (`exito`), los filtros activos no encuentran nada (`sin-resultados`) o el periodo elegido no tiene cortes
+ * (`sin-periodo`). «Sin resultados» solo cuando hay algún filtro activo: sin filtros, la pantalla usa otro tipo.
+ */
+export type TipoDeVacio = 'vacio' | 'exito' | 'sin-resultados' | 'sin-periodo';
 
-const ICONO: Record<TipoDeVacio, NombreDeIcono> = { vacio: 'punto', exito: 'verificacion', 'sin-resultados': 'lupa' };
+/** El icono de cada tipo: todos pensados para un estado vacío, ninguno de los de lista, como `punto`. */
+export const ICONO_DEL_VACIO: Readonly<Record<TipoDeVacio, NombreDeIcono>> = {
+  vacio: 'bandeja',
+  exito: 'verificacion',
+  'sin-resultados': 'lupa',
+  'sin-periodo': 'calendario',
+};
 
-/** CUI-24: en lugar de una tabla en blanco, un mensaje y, si la hay, la acción que sigue (va como contenido). */
+/** CUI-24: en lugar de una tabla en blanco, qué pasa, por qué y, si la hay, la acción que sigue (va como contenido). */
 @Component({
   selector: 'conc-estado-vacio',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Icono],
   template: `
-    <div class="vacio" [class.vacio--exito]="tipo() === 'exito'" role="status">
-      <conc-icono [nombre]="icono()" />
-      <p>{{ mensaje() }}</p>
+    <div class="vacio" role="status">
+      <span class="ico" [class]="'ico ico--' + tipo()"><conc-icono [nombre]="icono()" /></span>
+      <p class="titulo">{{ mensaje() }}</p>
+      @if (detalle()) {
+        <p class="detalle">{{ detalle() }}</p>
+      }
       <ng-content />
     </div>
   `,
@@ -23,27 +36,59 @@ const ICONO: Record<TipoDeVacio, NombreDeIcono> = { vacio: 'punto', exito: 'veri
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 0.5rem;
-      padding: 2rem 1rem;
-      color: var(--mat-sys-on-surface-variant);
-      border: 1px dashed var(--mat-sys-outline-variant);
-      border-radius: 0.5rem;
+      gap: 8px;
+      padding: 32px 16px;
       text-align: center;
-      font-size: 1.25rem;
     }
-    .vacio p {
-      margin: 0;
-      font: var(--mat-sys-body-large);
+    .ico {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border-radius: var(--conc-radio-tarjeta);
+      font-size: 18px;
+      color: var(--conc-neutro);
+      background: var(--conc-neutro-contenedor);
     }
-    .vacio--exito {
+    .ico--exito {
       color: var(--conc-exito);
-      border-color: var(--conc-exito);
+      background: var(--conc-exito-contenedor);
+    }
+    .ico--sin-periodo {
+      color: var(--conc-marca-intenso);
+      background: var(--conc-marca-suave);
+    }
+    .titulo {
+      margin: 0;
+      font-size: 16px;
+      line-height: 24px;
+      font-weight: 600;
+      color: var(--conc-texto);
+    }
+    .detalle {
+      margin: 0;
+      max-width: 40ch;
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--conc-texto-secundario);
     }
   `,
 })
 export class EstadoVacio {
+  /** Qué pasa, en una frase: «No hay sobrantes». */
   readonly mensaje = input.required<string>();
+  /** Por qué, o qué aparecería aquí: «Aparecen aquí los vales que…». En «sin resultados», los filtros activos. */
+  readonly detalle = input<string | null>(null);
   readonly tipo = input<TipoDeVacio>('vacio');
 
-  protected readonly icono = computed(() => ICONO[this.tipo()]);
+  protected readonly icono = computed(() => ICONO_DEL_VACIO[this.tipo()]);
+}
+
+/** Los filtros activos en una línea para el vacío «sin resultados»: «Estado «Con error» · búsqueda «99999»». */
+export function lineaDeFiltros(filtros: readonly string[]): string | null {
+  if (filtros.length === 0) {
+    return null;
+  }
+  const linea = filtros.join(' · ');
+  return linea.charAt(0).toUpperCase() + linea.slice(1);
 }

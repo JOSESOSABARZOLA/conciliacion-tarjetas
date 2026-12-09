@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { FormControl } from '@angular/forms';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
 import { ErrorDeConciliacion, Pagina, RastroDeError, ResumenDeErrores } from '../../core/api/contrato';
@@ -120,7 +121,12 @@ const PAGINA: Pagina<ErrorDeConciliacion> = {
   totalPages: 1,
 };
 
-async function abrir(opera: boolean, rastro?: string) {
+async function abrir(
+  opera: boolean,
+  rastro?: string,
+  resumen: ResumenDeErrores = RESUMEN,
+  pagina: Pagina<ErrorDeConciliacion> = PAGINA,
+) {
   await TestBed.configureTestingModule({
     imports: [Errores],
     providers: [
@@ -146,9 +152,9 @@ async function abrir(opera: boolean, rastro?: string) {
     await fixture.whenStable();
     fixture.detectChanges();
   };
-  http.expectOne('/api/v1/cortes/7/errores/resumen').flush(RESUMEN);
+  http.expectOne('/api/v1/cortes/7/errores/resumen').flush(resumen);
   await estable();
-  http.expectOne((peticion) => peticion.url === '/api/v1/cortes/7/errores').flush(PAGINA);
+  http.expectOne((peticion) => peticion.url === '/api/v1/cortes/7/errores').flush(pagina);
   await estable();
   return { fixture, http, estable, elemento: fixture.nativeElement as HTMLElement };
 }
@@ -328,5 +334,33 @@ describe('Errores', () => {
 
     expect(elemento.querySelector('mat-checkbox')).toBeNull();
     expect(boton(elemento, 'Reprocesar pendientes')).toBeUndefined();
+  });
+
+  it('CP-RNF070-35 un corte sin errores lo dice como un éxito, con «Volver al corte», y no muestra una lista vacía con filtros', async () => {
+    const vacia: Pagina<ErrorDeConciliacion> = { content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 };
+    const { elemento } = await abrir(true, undefined, { pendientes: 0, resueltos: 0, porMotivo: [] }, vacia);
+
+    const vacio = elemento.querySelector('conc-estado-vacio') as HTMLElement;
+    expect(vacio.querySelector('.titulo')?.textContent).toBe('Este corte no tiene errores pendientes');
+    expect(vacio.querySelector('.ico--exito')).not.toBeNull();
+    expect(vacio.querySelector('a')?.getAttribute('href')).toBe('/cortes/7');
+    expect(elemento.textContent).not.toContain('filtros');
+    expect(elemento.querySelector('#titulo-lista')).toBeNull();
+  });
+
+  it('CP-RNF070-35 un filtro sin resultados dice cuáles están activos y «Limpiar filtros» vuelve a pedir la lista sin ellos', async () => {
+    const { fixture, http, estable, elemento } = await abrir(true);
+    (fixture.componentInstance as unknown as { estado: FormControl<string | null> }).estado.setValue('DESCARTADO');
+    http
+      .expectOne((otra) => otra.url === '/api/v1/cortes/7/errores' && otra.params.get('estado') === 'DESCARTADO')
+      .flush({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 });
+    await estable();
+
+    const vacio = elemento.querySelector('#titulo-lista')?.closest('section')?.querySelector('conc-estado-vacio') as HTMLElement;
+    expect(vacio.querySelector('.titulo')?.textContent).toBe('Ningún error coincide con los filtros');
+    expect(vacio.querySelector('.detalle')?.textContent).toBe('Estado «Descartado»');
+    boton(vacio, 'Limpiar filtros').click();
+    const sinFiltro = http.expectOne((otra) => otra.url === '/api/v1/cortes/7/errores');
+    expect(sinFiltro.request.params.has('estado')).toBe(false);
   });
 });

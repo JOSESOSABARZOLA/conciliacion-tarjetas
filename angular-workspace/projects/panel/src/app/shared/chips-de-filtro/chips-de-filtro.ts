@@ -20,6 +20,7 @@ export interface OpcionDeFiltro {
         <button
           type="button"
           class="chip"
+          [class.chip--sin-casos]="opcion.conteo === 0"
           [attr.aria-pressed]="opcion.valor === elegido()"
           (click)="elegir(opcion.valor)"
         >
@@ -55,6 +56,11 @@ export interface OpcionDeFiltro {
     }
     .chip:hover {
       background: var(--conc-fondo);
+    }
+    /* Sin casos, según el conteo del servidor: borde discontinuo y al final (plan de la iteración 2, 1.10). */
+    .chip--sin-casos {
+      border-style: dashed;
+      color: var(--conc-texto-secundario);
     }
     .chip[aria-pressed='true'] {
       background: var(--conc-marca-suave);
@@ -119,4 +125,12 @@ export class ChipsDeFiltro {
       this.cambio.emit(valor);
     }
   }
+}
+
+/**
+ * Las opciones con casos primero y las que el servidor cuenta en 0 al final, cada grupo en su orden. Solo reordena: el
+ * conteo es el del servidor (plan de la iteración 2, 1.10).
+ */
+export function conLasVaciasAlFinal(opciones: readonly OpcionDeFiltro[]): OpcionDeFiltro[] {
+  return [...opciones.filter((opcion) => opcion.conteo !== 0), ...opciones.filter((opcion) => opcion.conteo === 0)];
 }

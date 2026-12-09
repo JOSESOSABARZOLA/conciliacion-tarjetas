@@ -1,11 +1,14 @@
 import { Cargando } from '../../shared/cargando/cargando';
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
+import { lineaDeFiltros } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
-import { FormControl } from '@angular/forms';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -31,7 +34,7 @@ import { ConfirmarDerivacion } from './confirmar-derivacion';
 import { ConfirmarReproceso } from './confirmar-reproceso';
 import { DescartarErrores } from './descartar-errores';
 import { RastroDelError } from './rastro-del-error';
-import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
+import { OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { Icono } from '../../shared/icono/icono';
 import { PanelLateral } from '../../shared/panel-lateral/panel-lateral';
@@ -60,7 +63,6 @@ const NO_DISPONIBLES = [
 @Component({
   selector: 'conc-errores',
   imports: [
-    ChipsDeFiltro,
     Encabezado,
     Icono,
     PanelLateral,
@@ -73,6 +75,9 @@ const NO_DISPONIBLES = [
     RouterLink,
     MatButtonModule,
     MatCheckboxModule,
+    MatFormFieldModule,
+    MatSelectModule,
+    ReactiveFormsModule,
     MatProgressBarModule,
   ],
   templateUrl: './errores.html',
@@ -102,7 +107,7 @@ export class Errores implements OnInit {
   protected readonly estado = new FormControl<string | null>(null);
   /** Los estados como chips, sin conteo: el backend no lo da por estado (C6). */
   protected readonly opcionesDeEstado: OpcionDeFiltro[] = [
-    { valor: '', texto: 'Todos' },
+    { valor: '', texto: 'Todos los estados' },
     ...ESTADOS_DEL_ERROR.map((valor) => ({ valor, texto: estadoLegible('error', valor).etiqueta })),
   ];
   /** El rastro que se está mirando en el panel lateral, y de qué error es. */
@@ -159,8 +164,26 @@ export class Errores implements OnInit {
     this.errorDelRastro.set(null);
   }
 
-  protected elegirEstado(valor: string): void {
-    this.estado.setValue(valor === '' ? null : valor);
+  /** Si la lista tiene algún filtro: solo entonces un vacío es «sin resultados» (plan de la iteración 2, 1.2). */
+  protected hayFiltros(): boolean {
+    return this.motivo() !== null || !!this.estado.value;
+  }
+
+  /** Los filtros activos en una línea, para el vacío «sin resultados». */
+  protected textoDeLosFiltros(): string | null {
+    const filtros: string[] = [];
+    if (this.motivo() !== null) {
+      filtros.push(`motivo «${this.nombreDelMotivo()}»`);
+    }
+    if (this.estado.value) {
+      filtros.push(`estado «${estadoLegible('error', this.estado.value).etiqueta}»`);
+    }
+    return lineaDeFiltros(filtros);
+  }
+
+  protected limpiarFiltros(): void {
+    this.estado.setValue(null, { emitEvent: false });
+    void this.verPagina(null, 0);
   }
 
   protected async verPagina(motivo: string | null, numero: number): Promise<void> {

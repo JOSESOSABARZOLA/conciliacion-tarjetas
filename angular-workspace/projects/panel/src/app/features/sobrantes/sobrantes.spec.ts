@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { FormControl } from '@angular/forms';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
 import { Pagina, Sobrante } from '../../core/api/contrato';
@@ -47,7 +48,7 @@ async function abrir(corteId?: string) {
     await fixture.whenStable();
     fixture.detectChanges();
   };
-  return { http, estable, elemento: fixture.nativeElement as HTMLElement };
+  return { fixture, http, estable, elemento: fixture.nativeElement as HTMLElement };
 }
 
 function boton(raiz: ParentNode, texto: string): HTMLButtonElement {
@@ -94,5 +95,28 @@ describe('Sobrantes', () => {
     http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush(PAGINA);
     await estable();
     expect(document.body.textContent).toContain('El sobrante volvió a errores como el error 44.');
+  });
+
+  it('CP-RNF070-35 sin sobrantes dice qué aparecería ahí; con un estado elegido, que el filtro no encuentra nada y ofrece limpiarlo', async () => {
+    const vacia = { content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 };
+    const { fixture, http, estable, elemento } = await abrir('7');
+    http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush(vacia);
+    await estable();
+
+    let vacio = elemento.querySelector('conc-estado-vacio') as HTMLElement;
+    expect(vacio.querySelector('.titulo')?.textContent).toBe('Este corte no tiene sobrantes');
+    expect(vacio.querySelector('.detalle')?.textContent).toContain('Aparecen aquí los vales que el liquidador pagó');
+    expect(vacio.textContent).not.toContain('filtros');
+
+    (fixture.componentInstance as unknown as { estado: FormControl<string | null> }).estado.setValue('RECLAMADO');
+    http.expectOne((otra) => otra.url === '/api/v1/sobrantes' && otra.params.get('estado') === 'RECLAMADO').flush(vacia);
+    await estable();
+
+    vacio = elemento.querySelector('conc-estado-vacio') as HTMLElement;
+    expect(vacio.querySelector('.titulo')?.textContent).toBe('Ningún sobrante coincide con los filtros');
+    expect(vacio.querySelector('.detalle')?.textContent).toMatch(/^Estado «.+»$/);
+    boton(vacio, 'Limpiar filtros').click();
+    const sinFiltro = http.expectOne((otra) => otra.url === '/api/v1/sobrantes');
+    expect(sinFiltro.request.params.has('estado')).toBe(false);
   });
 });

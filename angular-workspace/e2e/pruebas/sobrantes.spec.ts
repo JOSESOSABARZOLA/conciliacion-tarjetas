@@ -15,14 +15,13 @@ test.describe('Sobrantes (rediseño, plan §7)', () => {
     expect(sinRespuesta).toEqual([]);
   });
 
-  test('CP-RNF070-20 el estado se filtra con botones y la barra de selección dice cuántos, sin sumar importes (C8)', async ({
+  test('CP-RNF070-20 el estado se filtra con una lista y la barra de selección dice cuántos, sin sumar importes (C8)', async ({
     page,
   }) => {
     await conApiSintetica(page, apiDeLosSobrantes());
     await page.goto('/sobrantes?corteId=7');
 
-    const estados = page.getByRole('group', { name: 'Estado del sobrante' });
-    await expect(estados.getByRole('button', { name: 'Todos' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('combobox', { name: 'Estado' })).toContainText('Todos los estados');
     await expect(page.getByRole('checkbox', { name: 'Elegir el sobrante 55' })).toBeDisabled();
 
     await page.getByRole('checkbox', { name: 'Elegir el sobrante 61' }).check();

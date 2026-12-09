@@ -1,4 +1,4 @@
-import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
+import { EstadoVacio, lineaDeFiltros } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Location } from '@angular/common';
@@ -25,7 +25,6 @@ import { FiltrosDeTransacciones, Pagina, TransaccionDelCorte } from '../../core/
 import { CortesApi } from '../../core/api/cortes-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
-import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Icono } from '../../shared/icono/icono';
 import { ESTADOS_DEL_VOUCHER } from './estados-del-voucher';
 import { aLaDireccion, EstadoDeLaLista, leerDeLaDireccion, OpcionesDeLaLista } from './lista-en-la-direccion';
@@ -57,7 +56,6 @@ function voucherPorEnfocar(estado: unknown): number | null {
     MatInputModule,
     MatSelectModule,
     RouterLink,
-    ChipsDeFiltro,
     Icono,
   ],
   styles: `
@@ -69,12 +67,6 @@ function voucherPorEnfocar(estado: unknown): number | null {
       gap: 12px 16px;
       margin-bottom: 16px;
     }
-    .herramientas {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
     .busqueda {
       width: 18rem;
       max-width: 100%;
@@ -82,10 +74,6 @@ function voucherPorEnfocar(estado: unknown): number | null {
     .busqueda conc-icono {
       margin: 0 4px 0 12px;
       color: var(--conc-texto-secundario);
-    }
-    conc-chips-de-filtro {
-      display: block;
-      margin-bottom: 12px;
     }
     .filtros {
       align-items: flex-start;
@@ -111,10 +99,7 @@ export class TransaccionesDelCorte {
   private readonly injector = inject(Injector);
 
   /** Los estados como chips (rediseño, plan §7), sin conteo: el backend no lo da por estado (C6). */
-  protected readonly opcionesDeEstado: OpcionDeFiltro[] = [
-    { valor: '', texto: 'Todos' },
-    ...ESTADOS_DEL_VOUCHER.map((estado) => ({ valor: estado.codigo, texto: estado.nombre })),
-  ];
+  protected readonly estadosDelVoucher = ESTADOS_DEL_VOUCHER;
   /** El chip elegido: el único estado del filtro, o «Todos» sin ninguno. */
   protected readonly estadoElegido = signal('');
   protected readonly ordenes = [
@@ -197,6 +182,21 @@ export class TransaccionesDelCorte {
 
   protected limpiar(): void {
     this.filtros.reset();
+  }
+
+  /** Los filtros activos en una línea, para el vacío «sin resultados»; sin filtros, nulo (plan de la iteración 2, 1.2). */
+  protected textoDeLosFiltros(): string | null {
+    const { estados, marca, texto } = this.elegidos();
+    const filtros = estados.map(
+      (codigo) => `estado «${ESTADOS_DEL_VOUCHER.find((estado) => estado.codigo === codigo)?.nombre ?? codigo}»`,
+    );
+    if (texto) {
+      filtros.push(`búsqueda «${texto}»`);
+    }
+    if (marca) {
+      filtros.push(`marca «${marca}»`);
+    }
+    return lineaDeFiltros(filtros);
   }
 
   protected elegirEstado(codigo: string): void {

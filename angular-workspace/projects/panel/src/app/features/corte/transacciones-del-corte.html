@@ -1,31 +1,33 @@
-<!-- El título de la sección, la búsqueda y la exportación en una fila, como en el prototipo (AP-313). -->
-<div class="cabecera" [formGroup]="filtros">
+<!-- El título y la exportación arriba; la búsqueda, el estado y el orden en una fila (Corte-v2, iteración 2). -->
+<div class="cabecera">
   <ng-content select="[conc-titulo]" />
-  <div class="herramientas">
-    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="busqueda">
-      <conc-icono matPrefix nombre="lupa" />
-      <input
-        matInput
-        formControlName="texto"
-        maxlength="100"
-        placeholder="Voucher, lote o autorización"
-        aria-label="Buscar por voucher, lote o autorización"
-      />
-    </mat-form-field>
-    <a mat-stroked-button [href]="exportacion()" download>
-      <conc-icono nombre="descargar" />
-      Exportar a Excel
-    </a>
-  </div>
+  <a mat-stroked-button [href]="exportacion()" download>
+    <conc-icono nombre="descargar" />
+    Exportar a Excel
+  </a>
 </div>
 
-<conc-chips-de-filtro
-  etiqueta="Estado del voucher"
-  [opciones]="opcionesDeEstado"
-  [elegido]="estadoElegido()"
-  (cambio)="elegirEstado($event)"
-/>
 <form class="formulario filtros" [formGroup]="filtros" aria-label="Filtros del detalle voucher a voucher">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="busqueda">
+    <conc-icono matPrefix nombre="lupa" />
+    <input
+      matInput
+      formControlName="texto"
+      maxlength="100"
+      placeholder="Voucher, lote o autorización"
+      aria-label="Buscar por voucher, lote o autorización"
+    />
+  </mat-form-field>
+  <!-- Diez estados sin conteo: una lista y no chips (plan de la iteración 2, 1.10). -->
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Estado</mat-label>
+    <mat-select [value]="estadoElegido()" (selectionChange)="elegirEstado($event.value)">
+      <mat-option value="">Todos los estados</mat-option>
+      @for (estado of estadosDelVoucher; track estado.codigo) {
+        <mat-option [value]="estado.codigo">{{ estado.nombre }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
   @if (marcas().length > 0) {
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Marca</mat-label>
@@ -61,9 +63,13 @@
 
 @if (pagina(); as resultado) {
   @if (resultado.content.length === 0) {
-    <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún voucher con estos filtros.">
-      <button mat-button type="button" (click)="limpiar()">Limpiar filtros</button>
-    </conc-estado-vacio>
+    @if (textoDeLosFiltros(); as filtrosActivos) {
+      <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún voucher coincide con los filtros" [detalle]="filtrosActivos">
+        <button mat-stroked-button type="button" (click)="limpiar()">Limpiar filtros</button>
+      </conc-estado-vacio>
+    } @else {
+      <conc-estado-vacio mensaje="Este corte no tiene vouchers" />
+    }
   } @else {
     <div class="caja-tabla">
       <table class="tabla">
