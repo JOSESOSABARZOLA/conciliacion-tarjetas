@@ -30,8 +30,21 @@ test.describe('Cruces por confirmar (rediseño, plan §7)', () => {
     await expect(otras).toBeVisible();
     const fila = otras.getByRole('row').nth(1);
     await expect(fila).toContainText('AS-SINT-00047');
-    await expect(fila.getByRole('cell').nth(2)).toHaveText('autorización y valor');
-    await expect(fila.getByRole('cell').nth(5)).toHaveText('No');
+    // El lote y el voucher como están en el ERP, para buscarlos en sus cuentas por cobrar (AP-317)
+    await expect(otras.getByRole('columnheader')).toHaveText([
+      'Asiento',
+      'Lote',
+      'Voucher',
+      'Valor',
+      'No coincide con el vale',
+      'Fecha',
+      'Autorización',
+      'Ya cruzada con otro vale',
+    ]);
+    await expect(fila.getByRole('cell').nth(1)).toHaveText('00884644');
+    await expect(fila.getByRole('cell').nth(2)).toHaveText('00596700');
+    await expect(fila.getByRole('cell').nth(4)).toHaveText('autorización y valor');
+    await expect(fila.getByRole('cell').nth(7)).toHaveText('No');
     await expect(cruce).not.toContainText('Se pueden elegir en su lugar');
     await expect(page.getByRole('article', { name: 'Voucher 601188 · USD 48,00' }).getByRole('region')).toHaveCount(0);
     expect(sinRespuesta).toEqual([]);

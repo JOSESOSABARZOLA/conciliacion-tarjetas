@@ -275,10 +275,14 @@ describe('CrucesPropuestos', () => {
       Array.from(fila.querySelectorAll('td')).map((celda) => celda.textContent?.trim()),
     );
     expect(filas[0][0]).toBe('AS-SINT-00009');
-    expect(filas[0][2]).toBe('valor');
-    expect(filas[0][5]).toBe('No');
-    expect(filas[1][2]).toBe('autorización, fecha y valor');
-    expect(filas[1][5]).toBe('Sí');
+    expect(filas[0][4]).toBe('valor');
+    expect(filas[0][7]).toBe('No');
+    // El lote y el voucher como están en el ERP, para buscarlos en sus cuentas por cobrar (AP-317)
+    const cabeceras = Array.from(conOtras.querySelectorAll('.otras thead th')).map((th) => th.textContent?.trim());
+    expect(cabeceras.slice(0, 3)).toEqual(['Asiento', 'Lote', 'Voucher']);
+    expect(filas[1].slice(1, 3)).toEqual(['00777001', '00450021']);
+    expect(filas[1][4]).toBe('autorización, fecha y valor');
+    expect(filas[1][7]).toBe('Sí');
     const celdasQueDifieren = conOtras.querySelectorAll('.otras tbody tr')[0].querySelectorAll('.difiere');
     expect(celdasQueDifieren.length).toBe(1);
     expect(celdasQueDifieren[0].classList).toContain('importe');

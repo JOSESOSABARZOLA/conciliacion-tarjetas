@@ -138,11 +138,15 @@
                 <div class="caja-tabla">
                   <table class="tabla">
                     <caption class="solo-lector">
-                      Las otras cuentas por cobrar del ERP con el lote y el voucher del vale, y lo que no coincide con él
+                      Las otras cuentas por cobrar del ERP con el lote y el voucher del vale, tal como están en el ERP,
+                      y lo que no coincide con él
                     </caption>
                     <thead>
                       <tr>
                         <th scope="col">Asiento</th>
+                        <!-- El lote y el voucher como están en el ERP, para buscarlos en sus cuentas por cobrar (AP-317) -->
+                        <th scope="col">Lote</th>
+                        <th scope="col">Voucher</th>
                         <th scope="col">Valor</th>
                         <th scope="col">No coincide con el vale</th>
                         <th scope="col">Fecha</th>
@@ -154,6 +158,8 @@
                       @for (otra of cruce.otrasDelLoteYVoucher; track otra.partidaId) {
                         <tr>
                           <td class="mono">{{ otra.asiento ?? '—' }}</td>
+                          <td class="mono" [class.difiere]="otraDifiere(otra, 'lote')">{{ otra.lote ?? '—' }}</td>
+                          <td class="mono" [class.difiere]="otraDifiere(otra, 'voucher')">{{ otra.voucher ?? '—' }}</td>
                           <td class="importe" [class.difiere]="otraDifiere(otra, 'valor')">{{ otra.valor | importe }}</td>
                           <td class="no-coincide">{{ queNoCoincide(otra) }}</td>
                           <td class="fecha" [class.difiere]="otraDifiere(otra, 'fecha')">{{ otra.fecha | fecha }}</td>
