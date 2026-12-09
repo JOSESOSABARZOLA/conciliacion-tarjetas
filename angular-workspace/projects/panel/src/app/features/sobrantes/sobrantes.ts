@@ -6,12 +6,12 @@ import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Avisos } from '../../core/avisos/avisos';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FormControl } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
+import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
+import { Encabezado } from '../../shared/encabezado/encabezado';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Pagina, Sobrante } from '../../core/api/contrato';
@@ -40,14 +40,34 @@ const ESTADOS_DEL_SOBRANTE = ['REGISTRADO', 'EXPORTADO', 'CONTABILIZADO', 'RECLA
     EtiquetaDeEstado,
     FechaPipe,
     ImportePipe,
-    ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
     MatCheckboxModule,
-    MatFormFieldModule,
-    MatSelectModule,
+    ChipsDeFiltro,
+    Encabezado,
   ],
   templateUrl: './sobrantes.html',
+  styles: `
+    conc-chips-de-filtro {
+      display: block;
+      margin-bottom: 12px;
+    }
+    .barra-de-seleccion {
+      margin: 0 0 12px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--conc-marca-suave);
+    }
+    .cuantos {
+      font-weight: 600;
+    }
+    .paginas {
+      margin-top: 12px;
+    }
+    .texto-contable {
+      min-width: 11rem;
+    }
+  `,
 })
 export class Sobrantes implements OnInit {
   private readonly sobrantes = inject(SobrantesApi);
@@ -60,10 +80,11 @@ export class Sobrantes implements OnInit {
 
   protected readonly corte = computed(() => (this.corteId() ? Number(this.corteId()) : null));
   protected readonly estado = new FormControl<string | null>(null);
-  protected readonly estados = ESTADOS_DEL_SOBRANTE.map((valor) => ({
-    valor,
-    nombre: estadoLegible('sobrante', valor).etiqueta,
-  }));
+  /** Los estados como chips, sin conteo: el contrato no lo trae (C6). */
+  protected readonly opcionesDeEstado: OpcionDeFiltro[] = [
+    { valor: '', texto: 'Todos' },
+    ...ESTADOS_DEL_SOBRANTE.map((valor) => ({ valor, texto: estadoLegible('sobrante', valor).etiqueta })),
+  ];
   protected readonly pagina = signal<Pagina<Sobrante> | null>(null);
   protected readonly error = signal<Diagnostico | null>(null);
   protected readonly puedeOperar = signal(false);
@@ -72,6 +93,10 @@ export class Sobrantes implements OnInit {
 
   constructor() {
     this.estado.valueChanges.subscribe(() => void this.verPagina(0));
+  }
+
+  protected elegirEstado(valor: string): void {
+    this.estado.setValue(valor === '' ? null : valor);
   }
 
   async ngOnInit(): Promise<void> {

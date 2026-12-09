@@ -371,6 +371,16 @@ a:hover {
   gap: 8px;
 }
 
+// En una celda, las acciones siguen siendo celda: con display flex, la fila pierde su alto y su borde.
+.tabla td.acciones {
+  display: table-cell;
+  white-space: nowrap;
+
+  > * + * {
+    margin-left: 8px;
+  }
+}
+
 // Una tabla con su detalle al lado (SCR-017); en pantallas estrechas, el detalle va debajo.
 .con-detalle {
   display: grid;

@@ -1,6 +1,7 @@
 import { Page, test } from '@playwright/test';
 import { apiDeLosArchivos } from '../datos/archivos-de-ejemplo';
 import { apiDeLosCortes } from '../datos/cortes-de-ejemplo';
+import { apiDeLosSobrantes } from '../datos/sobrantes-de-ejemplo';
 import { apiDelCorte7 } from '../datos/corte-de-ejemplo';
 import { apiDeLosCruces7 } from '../datos/cruces-de-ejemplo';
 import { apiDeLosErrores7 } from '../datos/errores-de-ejemplo';
@@ -38,6 +39,12 @@ const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica; antes?
       await page.getByRole('button', { name: /Acciones de el corte del 17-nov-2026/ }).click();
       await page.getByRole('menuitem', { name: 'Ver resultado' }).click();
     },
+  },
+  {
+    nombre: 'sobrantes',
+    ruta: '/sobrantes?corteId=7',
+    api: () => apiDeLosSobrantes(),
+    antes: (page) => page.getByRole('checkbox', { name: 'Elegir el sobrante 61' }).check(),
   },
 ];
 
