@@ -85,7 +85,9 @@
               <th scope="col">Fecha</th>
               <th scope="col">Estado</th>
               <th scope="col">Resumen</th>
-              <th scope="col">Depurado</th>
+              @if (columnas().has('depurado')) {
+                <th scope="col">Depurado</th>
+              }
               <th scope="col"><span class="solo-lector">Acciones</span></th>
             </tr>
           </thead>
@@ -98,7 +100,9 @@
                 <td class="fecha">{{ elemento.fecha | fecha }}</td>
                 <td><conc-estado [dominio]="dominioDelEstado(elemento.tipo)" [codigo]="elemento.estado" /></td>
                 <td class="texto-largo">{{ elemento.resumen }}</td>
-                <td>{{ elemento.depuradoAt ? (elemento.depuradoAt | fechaHora) : '—' }}</td>
+                @if (columnas().has('depurado')) {
+                  <td>{{ elemento.depuradoAt ? (elemento.depuradoAt | fechaHora) : '—' }}</td>
+                }
                 <td class="acciones">
                   @if (ir.ruta) {
                     <a mat-button [routerLink]="ir.ruta">Abrir</a>

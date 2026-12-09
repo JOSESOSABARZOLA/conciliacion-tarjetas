@@ -285,7 +285,7 @@
               >
                 Fecha de pago
               </th>
-              @if (puedeOperar()) {
+              @if (columnas().has('acciones')) {
                 <th scope="col">Acciones</th>
               }
             </tr>
@@ -336,7 +336,7 @@
                     —
                   }
                 </td>
-                @if (puedeOperar()) {
+                @if (columnas().has('acciones')) {
                   <td class="acciones">
                     @if (linea.resultado === 'PROPUESTA' && linea.semaforo === 'AMARILLO') {
                       <button mat-button type="button" [disabled]="trabajando()" (click)="aceptarConDiferencia(linea)">
@@ -385,7 +385,7 @@
               <td class="numero importe">{{ datos.resumen.totales.diferencia | importe }}</td>
               <td>{{ datos.resumen.totales.cuadra ? 'Cuadra' : 'No cuadra' }}</td>
               <td></td>
-              @if (puedeOperar()) {
+              @if (columnas().has('acciones')) {
                 <td></td>
               }
             </tr>

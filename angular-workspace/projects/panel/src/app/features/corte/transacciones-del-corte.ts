@@ -29,6 +29,7 @@ import { Icono } from '../../shared/icono/icono';
 import { ESTADOS_DEL_VOUCHER } from './estados-del-voucher';
 import { aLaDireccion, EstadoDeLaLista, leerDeLaDireccion, OpcionesDeLaLista } from './lista-en-la-direccion';
 import { Paginacion } from '../../shared/paginacion/paginacion';
+import { columnasConDatos } from '../../shared/tablas/columnas-con-datos';
 
 /** Espera tras la última tecla de la búsqueda, para no pedir una página por letra. */
 const ESPERA_DE_BUSQUEDA_MS = 300;
@@ -127,6 +128,13 @@ export class TransaccionesDelCorte {
     tamano: new FormControl(50, { nonNullable: true }),
   });
   protected readonly pagina = signal<Pagina<TransaccionDelCorte> | null>(null);
+  /** «Marca» y «Documento del ERP» solo si algún voucher de la página los tiene (plan de la iteración 2, 1.11). */
+  protected readonly columnas = computed(() =>
+    columnasConDatos(this.pagina()?.content ?? [], {
+      marca: (voucher) => voucher.marca,
+      documento: (voucher) => voucher.numeroDiarioAx,
+    }),
+  );
   protected readonly error = signal<Diagnostico | null>(null);
   private readonly elegidos = signal<FiltrosDeTransacciones>({ estados: [], marca: null, texto: null });
   protected readonly exportacion = computed(() => this.cortes.rutaDeLaExportacion(this.corteId(), this.elegidos()));

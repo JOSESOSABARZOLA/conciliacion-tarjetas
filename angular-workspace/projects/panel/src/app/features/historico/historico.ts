@@ -4,7 +4,7 @@ import { DominioDeEstado } from '../../shared/estado/catalogo-de-estados';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -27,6 +27,7 @@ import { Sesion } from '../../core/sesion/sesion';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { aFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
 import { Paginacion } from '../../shared/paginacion/paginacion';
+import { columnasConDatos } from '../../shared/tablas/columnas-con-datos';
 
 const NOMBRE_DEL_TIPO: Record<TipoDelHistorico, string> = {
   CORRIDA: 'Corrida',
@@ -97,6 +98,10 @@ export class Historico implements OnInit {
   protected readonly tipos = Object.entries(NOMBRE_DEL_TIPO) as [TipoDelHistorico, string][];
   protected readonly bancos = signal<Banco[]>([]);
   protected readonly pagina = signal<Pagina<ElementoDelHistorico> | null>(null);
+  /** «Depurado» solo si algún elemento de la página lo está (plan de la iteración 2, 1.11). */
+  protected readonly columnas = computed(() =>
+    columnasConDatos(this.pagina()?.content ?? [], { depurado: (elemento) => elemento.depuradoAt }),
+  );
   protected readonly error = signal<Diagnostico | null>(null);
   protected readonly filtros = new FormGroup({
     bancoId: new FormControl<number | null>(null),

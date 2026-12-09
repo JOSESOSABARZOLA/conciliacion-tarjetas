@@ -80,11 +80,15 @@
             <th scope="col">Lote</th>
             <th scope="col">Autorización</th>
             <th scope="col">Liquidación</th>
-            <th scope="col">Marca</th>
+            @if (columnas().has('marca')) {
+              <th scope="col">Marca</th>
+            }
             <th scope="col" class="numero">Valor</th>
             <th scope="col" class="numero">Comisión</th>
             <th scope="col">Estado</th>
-            <th scope="col">Documento del ERP</th>
+            @if (columnas().has('documento')) {
+              <th scope="col">Documento del ERP</th>
+            }
             <th scope="col"><span class="solo-lector">Acciones</span></th>
           </tr>
         </thead>
@@ -95,11 +99,15 @@
               <td class="mono">{{ voucher.lote ?? '—' }}</td>
               <td class="mono">{{ voucher.autorizacion ?? '—' }}</td>
               <td class="mono">{{ voucher.liquidacion ?? '—' }}</td>
-              <td>{{ voucher.marca ?? '—' }}</td>
+              @if (columnas().has('marca')) {
+                <td>{{ voucher.marca ?? '—' }}</td>
+              }
               <td class="numero importe">{{ voucher.valorBruto | importe }}</td>
               <td class="numero importe">{{ voucher.comision | importe }}</td>
               <td><conc-estado dominio="voucher" [codigo]="voucher.estado" /></td>
-              <td class="mono">{{ voucher.numeroDiarioAx ?? '—' }}</td>
+              @if (columnas().has('documento')) {
+                <td class="mono">{{ voucher.numeroDiarioAx ?? '—' }}</td>
+              }
               <td class="acciones">
                 <a
                   mat-button

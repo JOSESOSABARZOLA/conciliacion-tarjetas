@@ -228,4 +228,17 @@ describe('TransaccionesDelCorte', () => {
     expect(router.url).toBe('/cortes/7/vouchers/501');
     expect(historial.getState()).toEqual(expect.objectContaining({ volverA: '/cortes/7?page=1' }));
   });
+
+  it('CP-RNF070-43 una columna sin ningún dato en la página no se muestra: sin documentos del ERP, no hay esa columna', async () => {
+    const { http, estable, elemento } = await abrir();
+    http.expectOne(delCorte).flush(UNA_PAGINA);
+    await estable();
+
+    const cabeceras = Array.from(elemento.querySelectorAll('thead th')).map((th) => th.textContent?.trim());
+    expect(cabeceras).toContain('Marca');
+    expect(cabeceras).not.toContain('Documento del ERP');
+    const fila = elemento.querySelector('tbody tr') as HTMLTableRowElement;
+    expect(fila.cells.length).toBe(cabeceras.length);
+  });
 });
+

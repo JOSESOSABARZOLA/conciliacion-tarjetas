@@ -30,6 +30,7 @@ import { ElegirElPago, PagoElegido } from './elegir-el-pago';
 import { NingunoEsElPago } from './ninguno-es-el-pago';
 import { RechazarCruce } from './rechazar-cruce';
 import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
+import { columnasConDatos } from '../../shared/tablas/columnas-con-datos';
 
 /** Un color del semáforo, con lo que se ve en el filtro y cuántas liquidaciones tiene en el resumen. */
 interface ColorDelSemaforo {
@@ -123,6 +124,16 @@ export class EstadoCuenta implements OnInit {
     const liquidaciones = this.vista()?.liquidaciones ?? [];
     return filtro === null ? liquidaciones : liquidaciones.filter((linea) => linea.semaforo === filtro);
   });
+  /**
+   * «Acciones» solo si quien mira puede operar y alguna liquidación a la vista tiene algo que decidir: una propuesta o
+   * varias acreditaciones posibles (plan de la iteración 2, 1.11).
+   */
+  protected readonly columnas = computed(() =>
+    columnasConDatos(this.puedeOperar() ? this.lineas() : [], {
+      acciones: (linea) =>
+        linea.resultado === 'PROPUESTA' || (linea.resultado === 'COLISION' && linea.creditos !== null),
+    }),
+  );
   /** Las que tienen varias acreditaciones posibles, con sus créditos, para que una persona decida (AP-296). */
   protected readonly porRevisar = computed(() =>
     (this.vista()?.liquidaciones ?? []).filter((linea) => linea.resultado === 'COLISION' && linea.creditos !== null),
