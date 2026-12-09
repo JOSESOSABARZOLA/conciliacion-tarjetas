@@ -73,7 +73,7 @@ export interface SegmentoDeComposicion {
     }
     .segmento {
       flex-basis: 0;
-      min-width: 4px;
+      min-width: 6px;
     }
     .muestra {
       display: inline-block;

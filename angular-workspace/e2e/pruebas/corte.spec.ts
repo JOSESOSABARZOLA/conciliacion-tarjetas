@@ -8,7 +8,9 @@ test.describe('Corte (rediseño, plan §7)', () => {
     await page.goto('/cortes/7');
 
     const cifras = page.getByRole('region', { name: 'Cifras del corte' });
-    await expect(cifras.locator('conc-tarjeta-de-cifra .valor')).toHaveText(['19', '26,32 %', '7', '4']);
+    // Vales, cruce, errores abiertos y cruces débiles por confirmar; los 7 que esperan al banco, en la composición (I2-D12)
+    await expect(cifras.locator('conc-tarjeta-de-cifra .valor')).toHaveText(['19', '26,32 %', '4', '2']);
+    await expect(cifras.locator('conc-tarjeta-de-cifra').last()).toContainText('USD 291,41');
     await expect(cifras.locator('conc-tarjeta-de-cifra').first()).toContainText('USD 4.910,44 declarados');
 
     const composicion = page.locator('conc-balance-de-la-corrida');

@@ -3,7 +3,6 @@ import { Icono } from '../../shared/icono/icono';
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
-import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
@@ -37,7 +36,10 @@ const NOMBRE_DEL_TIPO: Record<CorridaResumen['tipo'], { historial: string; enCur
   REPROCESO_ERRORES: { historial: 'Reproceso', enCurso: 'Reproceso en curso', fallo: 'El último reproceso falló' },
 };
 
-/** Un paso de la lista para cerrar el corte, leído de `checklistCierre`, con la pantalla donde se resuelve. */
+/**
+ * Un paso de la lista para cerrar el corte, leído de `checklistCierre`, con la pantalla donde se resuelve. Los
+ * pendientes van primero (plan de la iteración 2, 1.13).
+ */
 interface PasoDelCierre {
   texto: string;
   listo: boolean;
@@ -54,12 +56,13 @@ interface CifraDelCorte {
   enlace: EnlaceDeTarjeta | null;
   pideAccion: PideAccion;
   motivo: string | null;
+  /** Nada pendiente: lleva el icono de éxito. */
+  resuelta: boolean;
 }
 
 /**
- * SCR-006: un corte con sus tres etapas (preparar, banco, conciliar con AX; AP-293), sus liquidaciones, lo que falta
- * para cerrarlo, su historial de corridas, el avance de la que está en curso y el detalle voucher a voucher (HU-024,
- * HU-026). Los botones de cada etapa dicen por qué no se pueden usar todavía, con lo que da el backend en `etapas`.
+ * SCR-006: un corte con sus tres etapas (preparar, banco, conciliar con AX; AP-293), lo que falta para cerrarlo, su
+ * historial de corridas, el avance de la que está en curso y el detalle voucher a voucher (HU-024, HU-026). Los botones de cada etapa dicen por qué no se pueden usar todavía, con lo que da el backend en `etapas`.
  */
 @Component({
   selector: 'conc-corte',
@@ -74,7 +77,6 @@ interface CifraDelCorte {
     EstadoVacio,
     EtiquetaDeEstado,
     FechaHoraPipe,
-    FechaPipe,
     RouterLink,
     MatButtonModule,
     MatMenuModule,
@@ -171,7 +173,7 @@ export class Corte implements OnInit {
         detalle: transitoriaCero === null ? 'Sin calcular' : transitoriaCero ? 'Sí' : 'No',
         ruta: null,
       },
-    ];
+    ].sort((uno, otro) => Number(uno.listo) - Number(otro.listo));
   });
   /**
    * Las tres etapas (AP-293) y el cierre como cuarto paso. El cierre no dice cuántas condiciones están listas (D6 de
@@ -205,7 +207,10 @@ export class Corte implements OnInit {
       },
     ];
   });
-  /** Las cuatro cifras del corte, de la última corrida completada: no hay tarjetas sin ella. */
+  /**
+   * Las cuatro cifras del corte, de la última corrida completada: no hay tarjetas sin ella. Como `Corte-v2`, la cuarta
+   * son los cruces débiles por confirmar; los vales esperando al banco siguen en la composición (I2-D12, AP-316).
+   */
   protected readonly cifras = computed<CifraDelCorte[] | null>(() => {
     const corrida = this.balance();
     const corte = this.corte();
@@ -214,6 +219,7 @@ export class Corte implements OnInit {
     }
     const { resultados, montos } = corrida;
     const conErrores = resultados.erroresAbiertos > 0;
+    const conDebiles = resultados.propuestasDebiles > 0;
     return [
       {
         etiqueta: 'Vales del corte',
@@ -222,6 +228,7 @@ export class Corte implements OnInit {
         enlace: null,
         pideAccion: 'no',
         motivo: null,
+        resuelta: false,
       },
       {
         etiqueta: 'Cruce con cuentas por cobrar',
@@ -230,22 +237,25 @@ export class Corte implements OnInit {
         enlace: null,
         pideAccion: 'no',
         motivo: null,
-      },
-      {
-        etiqueta: 'Esperando al banco',
-        cifra: String(resultados.esperandoBanco),
-        detalle: `${formatearImporte(montos.esperandoBanco)} · se cruzan al pagar`,
-        enlace: resultados.esperandoBanco > 0 ? { texto: 'Ver el estado de cuenta', ruta: ['/cortes', corte.corteId, 'estado-cuenta'] } : null,
-        pideAccion: 'no',
-        motivo: null,
+        resuelta: false,
       },
       {
         etiqueta: 'Errores abiertos',
         cifra: String(resultados.erroresAbiertos),
-        detalle: formatearImporte(montos.erroresAbiertos),
+        detalle: conErrores ? formatearImporte(montos.erroresAbiertos) : 'Ningún vale con error',
         enlace: conErrores ? { texto: 'Revisar los errores', ruta: ['/errores', corte.corteId] } : null,
         pideAccion: conErrores ? 'advertencia' : 'no',
         motivo: conErrores ? 'Por resolver' : null,
+        resuelta: !conErrores,
+      },
+      {
+        etiqueta: 'Cruces débiles por confirmar',
+        cifra: String(resultados.propuestasDebiles),
+        detalle: formatearImporte(montos.propuestasDebiles),
+        enlace: conDebiles ? { texto: 'Confirmar', ruta: ['/cortes', corte.corteId, 'cruces-propuestos'] } : null,
+        pideAccion: conDebiles ? 'advertencia' : 'no',
+        motivo: conDebiles ? 'Pendiente' : null,
+        resuelta: false,
       },
     ];
   });

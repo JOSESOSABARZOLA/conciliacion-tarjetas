@@ -133,6 +133,7 @@
           [enlace]="tarjeta.enlace"
           [pideAccion]="tarjeta.pideAccion"
           [motivo]="tarjeta.motivo"
+          [resuelta]="tarjeta.resuelta"
         />
       }
     </section>
@@ -195,33 +196,7 @@
       <h2 conc-titulo id="titulo-vouchers" class="titulo-seccion">Vouchers del corte</h2>
     </conc-transacciones-del-corte>
   </section>
-
-  <section class="seccion" aria-labelledby="titulo-liquidaciones">
-    <h2 id="titulo-liquidaciones" class="titulo-seccion">Liquidaciones</h2>
-    @if (datos.liquidaciones.length === 0) {
-      <conc-estado-vacio mensaje="El corte aún no tiene liquidaciones leídas." />
-    } @else {
-      <div class="caja-tabla">
-        <table class="tabla">
-          <caption class="solo-lector">Liquidaciones del corte, por fecha de corte</caption>
-          <thead>
-            <tr>
-              <th scope="col">Liquidación</th>
-              <th scope="col">Fecha de corte</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (liquidacion of datos.liquidaciones; track $index) {
-              <tr>
-                <td class="mono">{{ liquidacion.numeroLiquidacion ?? '—' }}</td>
-                <td class="fecha">{{ liquidacion.fechaCorte | fecha }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    }
-  </section>
+  <!-- Sin la tabla «Liquidaciones»: están, con su acreditación, en el estado de cuenta del encabezado (I2-D12). -->
 } @else if (!error()) {
   <conc-cargando [lineas]="6" texto="Cargando el corte" />
 }

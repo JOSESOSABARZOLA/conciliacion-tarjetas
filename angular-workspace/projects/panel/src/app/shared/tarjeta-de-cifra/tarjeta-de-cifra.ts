@@ -32,7 +32,8 @@ export interface EnlaceDeTarjeta {
           </span>
         }
       </div>
-      <p class="valor">{{ cifra() }}</p>
+      <!-- En una línea: la cifra sin espacios alrededor, tal como llega -->
+      <p class="valor">{{ cifra() }}@if (resuelta()) {<conc-icono nombre="verificacion" class="resuelta" />}</p>
       @if (detalle()) {
         <p class="detalle">{{ detalle() }}</p>
       }
@@ -94,6 +95,9 @@ export interface EnlaceDeTarjeta {
       background: var(--conc-peligro-contenedor);
     }
     .valor {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       margin: 6px 0 0;
       font-size: 28px;
       line-height: 36px;
@@ -101,6 +105,10 @@ export interface EnlaceDeTarjeta {
       letter-spacing: -0.01em;
       font-variant-numeric: tabular-nums;
       overflow-wrap: anywhere;
+    }
+    .resuelta {
+      font-size: 18px;
+      color: var(--conc-exito);
     }
     .detalle {
       margin: 2px 0 0;
@@ -125,6 +133,8 @@ export class TarjetaDeCifra {
   readonly pideAccion = input<PideAccion>('no');
   /** El motivo en texto: obligatorio en la práctica cuando la tarjeta pide acción. */
   readonly motivo = input<string | null>(null);
+  /** Nada pendiente: un icono de éxito junto a la cifra; el detalle lo dice en texto (plan de la iteración 2, 1.13). */
+  readonly resuelta = input(false);
 
   protected readonly iconoDelMotivo = computed<NombreDeIcono>(() =>
     this.pideAccion() === 'peligro' ? 'exclamacion' : 'alerta',

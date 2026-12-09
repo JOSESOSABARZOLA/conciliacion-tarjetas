@@ -41,6 +41,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0 24px;
+  // Cada columna con su alto: la lateral no se estira al alto del balance (plan de la iteración 2, 1.13)
+  align-items: start;
 
   @media (min-width: 64rem) {
     grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr);
