@@ -80,7 +80,9 @@
           "options": {
             "lintFilePatterns": [
               "projects/panel/src/**/*.ts",
-              "projects/panel/src/**/*.html"
+              "projects/panel/src/**/*.html",
+              "e2e/**/*.ts",
+              "playwright.config.ts"
             ]
           }
         }

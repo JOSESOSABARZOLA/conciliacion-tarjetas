@@ -300,7 +300,17 @@ npx ng serve                            # servidor de desarrollo, con proxy de /
 npx ng lint                             # reglas del panel (R-10, prefijo conc, accesibilidad de plantillas)
 npx ng build --configuration production
 npx ng test --watch=false --coverage    # pruebas unitarias (Vitest) con su informe de cobertura
+npm run e2e                             # pruebas de punta a punta (Playwright), con datos sintéticos
 ```
+
+### Pruebas de punta a punta (Playwright; AP-310)
+
+Comprueban que la cifra que muestra el panel es la del backend, y la accesibilidad básica del marco. Están en `e2e/pruebas/`, con el identificador del caso en el título (DEC-035).
+
+- **Sin backend:** `playwright.config.ts` levanta `ng serve` en el puerto 4310 con `e2e/proxy.e2e.json`, que no lleva a ningún servidor. Cada prueba responde la API desde el navegador con los datos sintéticos de `e2e/datos/` (`e2e/soporte/api-sintetica.ts`). Una llamada sin respuesta preparada recibe un 404 y queda anotada. Así **nunca toca una base con datos reales**, aunque haya un backend corriendo en el 8080.
+- **Navegador:** el Chromium de Playwright (`npx playwright install chromium`) o uno del sistema con `PLAYWRIGHT_CHROMIUM=/ruta/al/chromium npm run e2e`.
+- **Capturas de referencia** de cada pantalla, a 1440 y a 400 px: `CAPTURAS=/carpeta/fuera/del/repositorio npx playwright test capturas`. Sin `CAPTURAS`, esa prueba se omite.
+- **No se ejecutan mientras corre otro `ng serve` del mismo directorio:** `npm ci` y la compilación comparten `node_modules` y `.angular/`.
 
 ### Probar el panel en local (AP-192)
 
