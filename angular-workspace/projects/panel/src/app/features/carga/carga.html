@@ -1,7 +1,22 @@
-<h1 class="encabezado">Carga de archivos</h1>
-<mat-card appearance="outlined">
-  <mat-card-content>
-    <form class="formulario" [formGroup]="formulario" (ngSubmit)="cargar()">
+<conc-encabezado
+  titulo="Carga de archivos"
+  contexto="Liquidaciones de los liquidadores, el reporte de cuentas por cobrar del ERP y los estados de cuenta"
+>
+  <ng-container conc-acciones>
+    <a mat-stroked-button routerLink="/ingesta">
+      <conc-icono nombre="carpeta" />
+      Ver archivos recibidos
+    </a>
+  </ng-container>
+</conc-encabezado>
+
+<div class="carga">
+  <section class="seccion" aria-labelledby="titulo-cargar">
+    <h2 id="titulo-cargar" class="titulo-seccion">Cargar un archivo</h2>
+    <p class="texto-secundario">
+      Se valida al recibirlo: un archivo repetido no se procesa otra vez y uno con errores se rechaza con su motivo.
+    </p>
+    <form class="campos" [formGroup]="formulario" (ngSubmit)="cargar()">
       <mat-form-field appearance="outline">
         <mat-label>Tipo de archivo</mat-label>
         <mat-select formControlName="tipo">
@@ -20,41 +35,57 @@
           </mat-select>
         </mat-form-field>
       }
-      <label class="archivo" for="archivo">Archivo</label>
-      <input id="archivo" type="file" (change)="elegir($event)" />
-      <button mat-flat-button type="submit" [disabled]="enviando()">Cargar</button>
+      <div class="campo-archivo">
+        <label class="archivo" for="archivo">Archivo</label>
+        <input id="archivo" type="file" (change)="elegir($event)" />
+      </div>
+      <div class="acciones">
+        <button mat-flat-button type="submit" [disabled]="enviando()">
+          <conc-icono nombre="subir" />
+          Cargar
+        </button>
+      </div>
     </form>
-  </mat-card-content>
-</mat-card>
+  </section>
 
-@if (error(); as diagnostico) {
-  <conc-diagnostico [diagnostico]="diagnostico" />
-}
-@if (cargado(); as archivo) {
-  <section class="resultado" aria-live="polite">
-    <h2>Archivo {{ archivo.estado === 'PROCESADO' ? 'cargado' : 'recibido y validado' }}</h2>
-    <dl class="datos">
-      <dt>Estado</dt>
-      <dd><conc-estado dominio="archivo" [codigo]="archivo.estado" /></dd>
-      <dt>Registros</dt>
-      <dd>{{ archivo.totalRegistros ?? '—' }}</dd>
-      <dt>Monto</dt>
-      <dd class="importe">{{ archivo.totalMonto | importe }}</dd>
-    </dl>
-  </section>
-}
-@if (noProcesado(); as archivo) {
-  <section class="resultado" aria-live="polite">
-    @if (archivo.estado === 'DUPLICADO') {
-      <h2>Archivo repetido</h2>
-      <p>
-        Ya se había recibido como archivo {{ archivo.archivoOriginalId }}, el {{ archivo.cargadoAt | fechaHora }}. No se
-        procesa otra vez.
-      </p>
-    } @else {
-      <h2>{{ archivo.quePaso }}</h2>
-      <p>{{ archivo.porQue }}</p>
-      <p>{{ archivo.queHacer }}</p>
-    }
-  </section>
-}
+  @if (error(); as diagnostico) {
+    <conc-diagnostico [diagnostico]="diagnostico" />
+  }
+  @if (cargado(); as archivo) {
+    <section class="seccion resultado-bueno" aria-live="polite">
+      <h2 class="titulo-seccion">
+        <conc-icono nombre="verificacion" />
+        Archivo {{ archivo.estado === 'PROCESADO' ? 'cargado' : 'recibido y validado' }}
+      </h2>
+      <dl class="datos">
+        <dt>Estado</dt>
+        <dd><conc-estado dominio="archivo" [codigo]="archivo.estado" /></dd>
+        <dt>Registros</dt>
+        <dd>{{ archivo.totalRegistros ?? '—' }}</dd>
+        <dt>Monto</dt>
+        <dd class="importe">{{ archivo.totalMonto | importe }}</dd>
+      </dl>
+    </section>
+  }
+  @if (noProcesado(); as archivo) {
+    <section class="seccion resultado-malo" aria-live="polite">
+      @if (archivo.estado === 'DUPLICADO') {
+        <h2 class="titulo-seccion">
+          <conc-icono nombre="alerta" />
+          Archivo repetido
+        </h2>
+        <p>
+          Ya se había recibido como archivo {{ archivo.archivoOriginalId }}, el {{ archivo.cargadoAt | fechaHora }}. No se
+          procesa otra vez.
+        </p>
+      } @else {
+        <h2 class="titulo-seccion">
+          <conc-icono nombre="exclamacion" />
+          {{ archivo.quePaso }}
+        </h2>
+        <p>{{ archivo.porQue }}</p>
+        <p>{{ archivo.queHacer }}</p>
+      }
+    </section>
+  }
+</div>

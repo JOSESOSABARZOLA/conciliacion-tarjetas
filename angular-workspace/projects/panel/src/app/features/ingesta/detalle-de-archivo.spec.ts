@@ -1,7 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { ArchivoRecibido } from '../../core/api/contrato';
 import { DatosDelDetalle, DetalleDeArchivo } from './detalle-de-archivo';
 
@@ -30,14 +29,12 @@ async function abrir(puedeAnular: boolean) {
   const cerrar = vi.fn();
   await TestBed.configureTestingModule({
     imports: [DetalleDeArchivo],
-    providers: [
-      provideHttpClient(),
-      provideHttpClientTesting(),
-      { provide: MAT_DIALOG_DATA, useValue: { archivo: ENTREGA, liquidador: 'Diners Club', puedeAnular } as DatosDelDetalle },
-      { provide: MatDialogRef, useValue: { close: cerrar } },
-    ],
+    providers: [provideHttpClient(), provideHttpClientTesting()],
   }).compileComponents();
   const fixture = TestBed.createComponent(DetalleDeArchivo);
+  fixture.componentRef.setInput('datos', { archivo: ENTREGA, liquidador: 'Diners Club', puedeAnular } as DatosDelDetalle);
+  fixture.componentInstance.anulado.subscribe(cerrar);
+  fixture.detectChanges();
   await fixture.whenStable();
   fixture.detectChanges();
   return { fixture, elemento: fixture.nativeElement as HTMLElement, cerrar };
@@ -59,7 +56,7 @@ describe('DetalleDeArchivo', () => {
     expect(anular.request.body).toEqual({ motivo: 'Semana equivocada' });
     anular.flush({ ...ENTREGA, estado: 'ANULADO' });
     await fixture.whenStable();
-    expect(cerrar).toHaveBeenCalledWith(true);
+    expect(cerrar).toHaveBeenCalled();
   });
 
   it('CP-015-03-5 el detalle muestra las filas observadas o apartadas, con su motivo y su contenido tal como llegó', async () => {

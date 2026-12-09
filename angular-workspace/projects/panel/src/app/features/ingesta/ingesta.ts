@@ -8,10 +8,12 @@ import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
+import { Encabezado } from '../../shared/encabezado/encabezado';
+import { Icono } from '../../shared/icono/icono';
+import { PanelLateral } from '../../shared/panel-lateral/panel-lateral';
 import { firstValueFrom } from 'rxjs';
 import { ArchivosApi } from '../../core/api/archivos-api';
 import { BancosApi } from '../../core/api/bancos-api';
@@ -24,7 +26,10 @@ import { DatosDelDetalle, DetalleDeArchivo } from './detalle-de-archivo';
 
 const TAMANO_DE_PAGINA = 25;
 
-/** SCR-003: los archivos recibidos, con filtros, su detalle, su descarga y su anulación (HU-002, HU-003). */
+/**
+ * SCR-003: los archivos recibidos, con filtros, su detalle, su descarga y su anulación (HU-002, HU-003). El detalle se
+ * abre en el panel lateral, junto a la lista (rediseño, plan §7).
+ */
 @Component({
   selector: 'conc-ingesta',
   imports: [
@@ -39,14 +44,28 @@ const TAMANO_DE_PAGINA = 25;
     MatButtonModule,
     MatFormFieldModule,
     MatSelectModule,
+    Encabezado,
+    Icono,
+    PanelLateral,
+    DetalleDeArchivo,
   ],
   templateUrl: './ingesta.html',
+  styles: `
+    .filtros {
+      margin-bottom: 8px;
+    }
+    .filtros mat-form-field {
+      width: 12rem;
+    }
+    .paginas {
+      margin-top: 12px;
+    }
+  `,
 })
 export class Ingesta implements OnInit {
   private readonly archivos = inject(ArchivosApi);
   private readonly bancosApi = inject(BancosApi);
   private readonly sesion = inject(Sesion);
-  private readonly dialogo = inject(MatDialog);
   private readonly avisos = inject(Avisos);
 
   protected readonly tipos = [
@@ -64,6 +83,8 @@ export class Ingesta implements OnInit {
   protected readonly pagina = signal<Pagina<ArchivoRecibido> | null>(null);
   protected readonly error = signal<Diagnostico | null>(null);
   protected readonly puedeOperar = signal(false);
+  /** El archivo abierto en el panel lateral, o nulo si está cerrado. */
+  protected readonly detalle = signal<DatosDelDetalle | null>(null);
 
   constructor() {
     this.filtros.valueChanges.subscribe(() => void this.verPagina(0));
@@ -112,19 +133,18 @@ export class Ingesta implements OnInit {
     }
   }
 
-  protected async verDetalle(archivo: ArchivoRecibido): Promise<void> {
-    const datos: DatosDelDetalle = {
-      archivo,
-      liquidador: this.liquidador(archivo),
-      puedeAnular: this.puedeOperar(),
-    };
-    const anulado = await firstValueFrom(
-      this.dialogo.open<DetalleDeArchivo, DatosDelDetalle, boolean>(DetalleDeArchivo, { data: datos, width: '44rem' })
-        .afterClosed(),
-    );
-    if (anulado) {
-      this.avisos.exito(`${archivo.nombreOriginal} anulado.`);
-      await this.verPagina(this.pagina()?.page ?? 0);
-    }
+  protected verDetalle(archivo: ArchivoRecibido): void {
+    this.detalle.set({ archivo, liquidador: this.liquidador(archivo), puedeAnular: this.puedeOperar() });
+  }
+
+  protected cerrarDetalle(): void {
+    this.detalle.set(null);
+  }
+
+  /** Se anuló desde el panel: se cierra, se avisa y la lista se vuelve a leer con el estado nuevo. */
+  protected async alAnular(archivo: ArchivoRecibido): Promise<void> {
+    this.detalle.set(null);
+    this.avisos.exito(`${archivo.nombreOriginal} anulado.`);
+    await this.verPagina(this.pagina()?.page ?? 0);
   }
 }

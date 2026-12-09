@@ -1,4 +1,5 @@
-import { test } from '@playwright/test';
+import { Page, test } from '@playwright/test';
+import { apiDeLosArchivos } from '../datos/archivos-de-ejemplo';
 import { apiDelCorte7 } from '../datos/corte-de-ejemplo';
 import { apiDeLosCruces7 } from '../datos/cruces-de-ejemplo';
 import { apiDeLosErrores7 } from '../datos/errores-de-ejemplo';
@@ -13,13 +14,21 @@ import { ApiSintetica, conApiSintetica } from '../soporte/api-sintetica';
  */
 const CARPETA = process.env['CAPTURAS'];
 
-const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica }[] = [
+/** `antes`: lo que se hace en la pantalla antes de la captura, como abrir el panel lateral. */
+const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica; antes?: (page: Page) => Promise<void> }[] = [
   { nombre: 'tablero', ruta: '/dashboard', api: () => apiDelTablero() },
   { nombre: 'corte', ruta: '/cortes/7', api: () => apiDelCorte7() },
   { nombre: 'estado-de-cuenta', ruta: '/cortes/7/estado-cuenta', api: () => apiDelEstadoDeCuenta7() },
   { nombre: 'errores', ruta: '/errores/7?rastro=1', api: () => apiDeLosErrores7() },
   { nombre: 'cruces', ruta: '/cortes/7/cruces-propuestos', api: () => apiDeLosCruces7() },
   { nombre: 'voucher', ruta: '/cortes/7/vouchers/501', api: () => apiDelVoucher501() },
+  { nombre: 'carga', ruta: '/carga', api: () => apiDeLosArchivos() },
+  {
+    nombre: 'archivos',
+    ruta: '/ingesta',
+    api: () => apiDeLosArchivos(),
+    antes: (page) => page.getByRole('button', { name: 'Ver el detalle de liquidacion-liq-a-sintetica.xlsx' }).click(),
+  },
 ];
 
 test.describe('Capturas de referencia', () => {
@@ -32,6 +41,10 @@ test.describe('Capturas de referencia', () => {
         await conApiSintetica(page, pantalla.api());
         await page.goto(pantalla.ruta);
         await page.waitForLoadState('networkidle');
+        if (pantalla.antes) {
+          await pantalla.antes(page);
+          await page.waitForLoadState('networkidle');
+        }
         // El que se desplaza es el contenido del marco, no el documento: la ventana crece hasta su alto
         const alto = await page.evaluate(() => document.querySelector('mat-sidenav-content')?.scrollHeight ?? 900);
         await page.setViewportSize({ width: ancho, height: Math.max(alto, 900) });

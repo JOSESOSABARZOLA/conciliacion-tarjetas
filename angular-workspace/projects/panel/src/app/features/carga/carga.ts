@@ -4,9 +4,11 @@ import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
+import { RouterLink } from '@angular/router';
+import { Encabezado } from '../../shared/encabezado/encabezado';
+import { Icono } from '../../shared/icono/icono';
 import { firstValueFrom } from 'rxjs';
 import { ArchivosApi } from '../../core/api/archivos-api';
 import { BancosApi } from '../../core/api/bancos-api';
@@ -23,12 +25,74 @@ import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diag
     FechaHoraPipe,
     ImportePipe,
     ReactiveFormsModule,
-    MatCardModule,
     MatFormFieldModule,
     MatSelectModule,
     MatButtonModule,
+    RouterLink,
+    Encabezado,
+    Icono,
   ],
   templateUrl: './carga.html',
+  styles: `
+    .carga {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0 24px;
+      align-items: start;
+    }
+    @media (min-width: 1100px) {
+      .carga {
+        grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr);
+      }
+    }
+    .seccion > p {
+      margin: 4px 0 16px;
+    }
+    .campos {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+      gap: 4px 16px;
+    }
+    .campo-archivo,
+    .acciones {
+      grid-column: 1 / -1;
+    }
+    .campo-archivo {
+      display: grid;
+      gap: 6px;
+      padding: 16px;
+      border: 1px dashed var(--conc-borde-control);
+      border-radius: 8px;
+      background: var(--conc-fondo);
+    }
+    .campo-archivo label {
+      font-weight: 600;
+    }
+    .campo-archivo input {
+      max-width: 100%;
+    }
+    .acciones {
+      margin-top: 16px;
+    }
+    h2 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .resultado-bueno {
+      border-color: var(--conc-exito);
+    }
+    .resultado-bueno h2 {
+      color: var(--conc-exito);
+    }
+    .resultado-malo {
+      border-color: var(--conc-peligro);
+      background: var(--conc-peligro-suave);
+    }
+    .resultado-malo h2 {
+      color: var(--conc-peligro);
+    }
+  `,
 })
 export class Carga implements OnInit {
   private readonly archivos = inject(ArchivosApi);

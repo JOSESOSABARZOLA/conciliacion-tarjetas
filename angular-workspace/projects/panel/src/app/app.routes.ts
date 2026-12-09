@@ -23,7 +23,7 @@ export const routes: Routes = [
   },
   {
     path: 'ingesta',
-    data: { modulo: 'Insumos' },
+    data: { modulo: 'Insumos', conPanel: true },
     title: 'Archivos recibidos',
     canActivate: [conRol(CONSULTAN)],
     loadComponent: () => import('./features/ingesta/ingesta').then((m) => m.Ingesta),

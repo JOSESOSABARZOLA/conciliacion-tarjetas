@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { FormControl } from '@angular/forms';
 import { Banco } from '../../core/api/contrato';
 import { Carga } from './carga';
@@ -9,7 +10,8 @@ describe('Carga', () => {
   it('al enviar el formulario sin archivo, lo dice en la pantalla en lugar de recargarla', async () => {
     await TestBed.configureTestingModule({
       imports: [Carga],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
     const fixture = TestBed.createComponent(Carga);
     fixture.detectChanges();
@@ -32,7 +34,8 @@ describe('Carga', () => {
     ];
     await TestBed.configureTestingModule({
       imports: [Carga],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
     const fixture = TestBed.createComponent(Carga);
     fixture.detectChanges();

@@ -1,93 +1,123 @@
-<div class="titulo">
-  <h1 class="encabezado">Archivos recibidos</h1>
+<conc-encabezado titulo="Archivos recibidos" contexto="Lo que llegó de cada liquidador, del ERP y de los bancos receptores">
   @if (puedeOperar()) {
-    <a mat-flat-button routerLink="/carga">Cargar un archivo</a>
+    <ng-container conc-acciones>
+      <a mat-flat-button routerLink="/carga">
+        <conc-icono nombre="subir" />
+        Cargar un archivo
+      </a>
+    </ng-container>
   }
+</conc-encabezado>
+
+<div class="lista-con-panel" [class.con-panel-abierto]="detalle() !== null">
+  <section class="seccion" aria-labelledby="titulo-archivos">
+    <h2 id="titulo-archivos" class="solo-lector">Lista de archivos</h2>
+    <form class="filtros formulario" [formGroup]="filtros">
+      <mat-form-field appearance="outline">
+        <mat-label>Liquidador</mat-label>
+        <mat-select formControlName="bancoId">
+          <mat-option [value]="null">Todos</mat-option>
+          @for (banco of bancos(); track banco.id) {
+            <mat-option [value]="banco.id">{{ banco.nombre }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Tipo</mat-label>
+        <mat-select formControlName="tipo">
+          <mat-option [value]="null">Todos</mat-option>
+          @for (tipo of tipos; track tipo.valor) {
+            <mat-option [value]="tipo.valor">{{ tipo.etiqueta }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Estado</mat-label>
+        <mat-select formControlName="estado">
+          <mat-option [value]="null">Todos</mat-option>
+          @for (estado of estados; track estado) {
+            <mat-option [value]="estado">{{ nombreDelEstado(estado) }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </form>
+
+    @if (error(); as diagnostico) {
+      <conc-diagnostico [diagnostico]="diagnostico" />
+    }
+
+    @if (pagina(); as resultado) {
+      @if (resultado.content.length === 0) {
+        <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún archivo con estos filtros." />
+      } @else {
+        <div class="caja-tabla">
+          <table class="tabla">
+            <caption class="solo-lector">Archivos recibidos, del más reciente al más antiguo ({{ resultado.totalElements }})</caption>
+            <thead>
+              <tr>
+                <th scope="col">Recibido</th>
+                <th scope="col">Nombre</th>
+                <th scope="col">Tipo</th>
+                <th scope="col">Liquidador</th>
+                <th scope="col">Estado</th>
+                <th scope="col" class="numero">Registros</th>
+                <th scope="col" class="numero">Monto</th>
+                <th scope="col"><span class="solo-lector">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (archivo of resultado.content; track archivo.id) {
+                <tr [class.elegida]="detalle()?.archivo?.id === archivo.id">
+                  <td class="fecha">{{ archivo.recibidoAt | fechaHora }}</td>
+                  <td class="mono">{{ archivo.nombreOriginal }}</td>
+                  <td>{{ nombreDelTipo(archivo.tipo) }}</td>
+                  <td>{{ liquidador(archivo) }}</td>
+                  <td><conc-estado dominio="archivo" [codigo]="archivo.estado" /></td>
+                  <td class="numero">{{ archivo.totalRegistros ?? '—' }}</td>
+                  <td class="numero importe">{{ archivo.totalMonto | importe }}</td>
+                  <td class="acciones">
+                    <button
+                      mat-button
+                      type="button"
+                      [attr.aria-label]="'Ver el detalle de ' + archivo.nombreOriginal"
+                      (click)="verDetalle(archivo)"
+                    >
+                      Ver detalle
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <nav class="paginas acciones" aria-label="Páginas de archivos">
+          <button mat-button type="button" [disabled]="resultado.page === 0" (click)="verPagina(resultado.page - 1)">
+            Anterior
+          </button>
+          <button
+            mat-button
+            type="button"
+            [disabled]="resultado.page + 1 >= resultado.totalPages"
+            (click)="verPagina(resultado.page + 1)"
+          >
+            Siguiente
+          </button>
+        </nav>
+      }
+    } @else if (!error()) {
+      <conc-cargando [lineas]="5" texto="Cargando los archivos recibidos" />
+    }
+  </section>
+
+  <conc-panel-lateral
+    [abierto]="detalle() !== null"
+    [titulo]="detalle()?.archivo?.nombreOriginal ?? ''"
+    sobretitulo="Archivo recibido"
+    textoDeCerrar="Cerrar el detalle del archivo"
+    (cerrar)="cerrarDetalle()"
+  >
+    @if (detalle(); as datos) {
+      <conc-detalle-de-archivo [datos]="datos" (anulado)="alAnular(datos.archivo)" />
+    }
+  </conc-panel-lateral>
 </div>
-
-<form class="filtros" [formGroup]="filtros">
-  <mat-form-field appearance="outline">
-    <mat-label>Liquidador</mat-label>
-    <mat-select formControlName="bancoId">
-      <mat-option [value]="null">Todos</mat-option>
-      @for (banco of bancos(); track banco.id) {
-        <mat-option [value]="banco.id">{{ banco.nombre }}</mat-option>
-      }
-    </mat-select>
-  </mat-form-field>
-  <mat-form-field appearance="outline">
-    <mat-label>Tipo</mat-label>
-    <mat-select formControlName="tipo">
-      <mat-option [value]="null">Todos</mat-option>
-      @for (tipo of tipos; track tipo.valor) {
-        <mat-option [value]="tipo.valor">{{ tipo.etiqueta }}</mat-option>
-      }
-    </mat-select>
-  </mat-form-field>
-  <mat-form-field appearance="outline">
-    <mat-label>Estado</mat-label>
-    <mat-select formControlName="estado">
-      <mat-option [value]="null">Todos</mat-option>
-      @for (estado of estados; track estado) {
-        <mat-option [value]="estado">{{ nombreDelEstado(estado) }}</mat-option>
-      }
-    </mat-select>
-  </mat-form-field>
-</form>
-
-@if (error(); as diagnostico) {
-  <conc-diagnostico [diagnostico]="diagnostico" />
-}
-
-@if (pagina(); as resultado) {
-  @if (resultado.content.length === 0) {
-    <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún archivo con estos filtros." />
-  } @else {
-    <table class="tabla">
-      <caption>Archivos recibidos, del más reciente al más antiguo ({{ resultado.totalElements }})</caption>
-      <thead>
-        <tr>
-          <th scope="col">Recibido</th>
-          <th scope="col">Nombre</th>
-          <th scope="col">Tipo</th>
-          <th scope="col">Liquidador</th>
-          <th scope="col">Estado</th>
-          <th scope="col" class="numero">Registros</th>
-          <th scope="col" class="numero">Monto</th>
-          <th scope="col">Acciones</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (archivo of resultado.content; track archivo.id) {
-          <tr>
-            <td>{{ archivo.recibidoAt | fechaHora }}</td>
-            <td>{{ archivo.nombreOriginal }}</td>
-            <td>{{ nombreDelTipo(archivo.tipo) }}</td>
-            <td>{{ liquidador(archivo) }}</td>
-            <td><conc-estado dominio="archivo" [codigo]="archivo.estado" /></td>
-            <td class="numero">{{ archivo.totalRegistros ?? '—' }}</td>
-            <td class="numero importe">{{ archivo.totalMonto | importe }}</td>
-            <td class="acciones">
-              <button mat-button type="button" (click)="verDetalle(archivo)">Ver detalle</button>
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
-    <nav class="paginas" aria-label="Páginas de archivos">
-      <button mat-button type="button" [disabled]="resultado.page === 0" (click)="verPagina(resultado.page - 1)">
-        Anterior
-      </button>
-      <button
-        mat-button
-        type="button"
-        [disabled]="resultado.page + 1 >= resultado.totalPages"
-        (click)="verPagina(resultado.page + 1)"
-      >
-        Siguiente
-      </button>
-    </nav>
-  }
-} @else if (!error()) {
-  <conc-cargando [lineas]="5" texto="Cargando los archivos recibidos" />
-}
