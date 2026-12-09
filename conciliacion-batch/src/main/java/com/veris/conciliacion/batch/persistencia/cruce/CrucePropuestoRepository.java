@@ -81,9 +81,31 @@ public class CrucePropuestoRepository {
             String asiento,
             String perfil) {}
 
-    /** Un cruce con sus dos lados y cuántas otras candidatas tiene su vale. */
+    /**
+     * Un cruce con sus dos lados y cuántas otras candidatas tiene su vale.
+     *
+     * @param tipo {@code EXACTO}, {@code DEBIL} o {@code MANUAL}
+     * @param bankPackId el pack con que se cruzó
+     */
     public record CruceFila(
-            long id, String estado, String regla, ValeFila vale, PartidaFila partida, int candidatasAlternas) {}
+            long id,
+            String estado,
+            String regla,
+            ValeFila vale,
+            PartidaFila partida,
+            int candidatasAlternas,
+            String tipo,
+            long bankPackId) {}
+
+    /**
+     * Otra cuenta por cobrar con el lote y el voucher del vale de un cruce (AP-312).
+     *
+     * @param lote el lote normalizado, el que se compara con el del vale
+     * @param voucher el voucher normalizado
+     * @param cruzadaConOtroVale si tiene un cruce vivo, propuesto o confirmado, con otro vale
+     */
+    public record OtraFila(
+            long matchId, PartidaFila partida, String lote, String voucher, boolean cruzadaConOtroVale) {}
 
     public long contar(long corteId, String estado) {
         return jdbc.sql(
@@ -129,9 +151,41 @@ public class CrucePropuestoRepository {
                 .list();
     }
 
+    /**
+     * Las otras cuentas por cobrar de cada cruce: las de la carga del reporte de su corrida con el lote y el voucher de su
+     * vale, sin la del cruce, en orden de id y hasta un máximo por cruce (AP-312).
+     */
+    public List<OtraFila> otrasDelLoteYVoucher(List<Long> matchIds, int maximo) {
+        if (matchIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("SELECT * FROM (SELECT m.id AS match_id, a.lote AS lote_normalizado,"
+                        + " a.voucher AS voucher_normalizado, " + PARTIDA.formatted("a") + ","
+                        + " EXISTS (SELECT 1 FROM matches o WHERE o.identidad_hash = a.identidad_hash"
+                        + " AND o.estado IN ('PROPUESTO','CONFIRMADO') AND o.transaccion_id <> t.id) AS cruzada,"
+                        + " row_number() OVER (PARTITION BY m.id ORDER BY a.id) AS orden"
+                        + " FROM matches m"
+                        + " JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
+                        + " JOIN corridas c ON c.id = m.corrida_id"
+                        + " JOIN partidas_abiertas_erp a ON a.archivo_id = c.carga_reporte_id"
+                        + " AND a.lote = t.lote AND a.voucher = t.voucher AND a.id <> m.partida_erp_id"
+                        + " WHERE m.id IN (:ids)) otras"
+                        + " WHERE orden <= :maximo ORDER BY match_id, partida_id")
+                .param("ids", matchIds)
+                .param("maximo", maximo)
+                .query((fila, numero) -> new OtraFila(
+                        fila.getLong("match_id"),
+                        partida(fila, numero),
+                        fila.getString("lote_normalizado"),
+                        fila.getString("voucher_normalizado"),
+                        fila.getBoolean("cruzada")))
+                .list();
+    }
+
     private static String cruces() {
-        return "SELECT m.id, m.estado, m.regla_aplicada, t.id AS transaccion_id, t.corte_id, t.liquidacion_id,"
-                + " t.numero_liquidacion, t.lote, t.voucher, t.autorizacion, t.fecha_transaccion, t.valor_bruto, "
+        return "SELECT m.id, m.estado, m.regla_aplicada, m.tipo, m.bank_pack_id,"
+                + " t.id AS transaccion_id, t.corte_id, t.liquidacion_id, t.numero_liquidacion,"
+                + " t.lote, t.voucher, t.autorizacion, t.fecha_transaccion, t.valor_bruto, "
                 + PARTIDA.formatted("p")
                 + ", (SELECT count(*) FROM corridas c JOIN partidas_abiertas_erp a ON "
                 + ES_CANDIDATA
@@ -156,7 +210,9 @@ public class CrucePropuestoRepository {
                         fila.getObject("fecha_transaccion", LocalDate.class),
                         fila.getBigDecimal("valor_bruto")),
                 partida(fila, numero),
-                fila.getInt("alternas"));
+                fila.getInt("alternas"),
+                fila.getString("tipo"),
+                fila.getLong("bank_pack_id"));
     }
 
     private static PartidaFila partida(ResultSet fila, int numero) throws SQLException {

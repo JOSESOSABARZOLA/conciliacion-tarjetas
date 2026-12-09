@@ -3,6 +3,7 @@ package com.veris.conciliacion.api.integracion.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -113,6 +114,8 @@ class CrucesPropuestosTest {
                 .andExpect(jsonPath("$.content[0].noCoinciden.length()").value(1))
                 .andExpect(jsonPath("$.content[0].noCoinciden[0]").value("autorizacion"))
                 .andExpect(jsonPath("$.content[0].candidatasAlternas").value(0))
+                .andExpect(jsonPath("$.content[0].porImporte").value(false))
+                .andExpect(jsonPath("$.content[0].otrasDelLoteYVoucher").isArray())
                 .andExpect(jsonPath("$.content[0].vale.liquidacion").isString())
                 .andExpect(jsonPath("$.content[0].vale.valor").isString())
                 .andExpect(jsonPath("$.content[0].cuentaPorCobrar.asiento").isString())
@@ -401,6 +404,35 @@ class CrucesPropuestosTest {
                 .containsEntry("estado", "CONFIRMADO")
                 .containsEntry("con_persona", true);
         assertThat(estadoDelVale(vale)).isEqualTo("CONCILIADA");
+    }
+
+    @Test
+    @DisplayName(
+            "CP-021-01-15 La propuesta por el importe dice que lo es y trae la otra cuenta por cobrar de su lote y su"
+                    + " voucher, con lo que no coincide con el vale (AP-312)")
+    void propuestaPorImporteConLaOtra() throws Exception {
+        Escenario escenario = conOtraDeOtroImporte();
+        long match = propuesto(escenario);
+        long propuesta = jdbc.queryForObject("SELECT partida_erp_id FROM matches WHERE id = ?", Long.class, match);
+
+        mvc.perform(get(propuestos(escenario)).with(UsuariosDePrueba.sesion(usuarios, AUDITOR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].porImporte").value(true))
+                .andExpect(jsonPath("$.content[0].cuentaPorCobrar.partidaId").value(propuesta))
+                .andExpect(
+                        jsonPath("$.content[0].otrasDelLoteYVoucher.length()").value(1))
+                .andExpect(jsonPath("$.content[0].otrasDelLoteYVoucher[0].partidaId")
+                        .value(not(propuesta), Long.class))
+                .andExpect(
+                        jsonPath("$.content[0].otrasDelLoteYVoucher[0].asiento").isString())
+                .andExpect(
+                        jsonPath("$.content[0].otrasDelLoteYVoucher[0].valor").isString())
+                .andExpect(jsonPath("$.content[0].otrasDelLoteYVoucher[0].noCoinciden.length()")
+                        .value(1))
+                .andExpect(jsonPath("$.content[0].otrasDelLoteYVoucher[0].noCoinciden[0]")
+                        .value("valor"))
+                .andExpect(jsonPath("$.content[0].otrasDelLoteYVoucher[0].cruzadaConOtroVale")
+                        .value(false));
     }
 
     @Test

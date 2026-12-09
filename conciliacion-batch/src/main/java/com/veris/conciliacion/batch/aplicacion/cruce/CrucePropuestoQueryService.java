@@ -1,16 +1,20 @@
 package com.veris.conciliacion.batch.aplicacion.cruce;
 
+import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.persistencia.cruce.CrucePropuestoRepository;
 import com.veris.conciliacion.batch.persistencia.cruce.CrucePropuestoRepository.CruceFila;
+import com.veris.conciliacion.batch.persistencia.cruce.CrucePropuestoRepository.OtraFila;
 import com.veris.conciliacion.batch.persistencia.cruce.CrucePropuestoRepository.PartidaFila;
 import com.veris.conciliacion.batch.persistencia.cruce.CrucePropuestoRepository.ValeFila;
 import com.veris.conciliacion.core.canonical.Money;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,11 +30,17 @@ public class CrucePropuestoQueryService {
 
     private static final String AUTORIZACION = "autorizacion";
     private static final String FECHA = "fecha";
+    private static final String DEBIL = "DEBIL";
+
+    /** Cuántas otras cuentas por cobrar del lote y el voucher se dan por cruce (AP-312). */
+    static final int MAXIMO_DE_OTRAS = 10;
 
     private final CrucePropuestoRepository cruces;
+    private final BankPackQueryService packs;
 
-    public CrucePropuestoQueryService(CrucePropuestoRepository cruces) {
+    public CrucePropuestoQueryService(CrucePropuestoRepository cruces, BankPackQueryService packs) {
         this.cruces = cruces;
+        this.packs = packs;
     }
 
     /** El vale, como llegó en el archivo del liquidador. */
@@ -58,11 +68,23 @@ public class CrucePropuestoQueryService {
             String perfil) {}
 
     /**
+     * Otra cuenta por cobrar con el lote y el voucher del vale (AP-312).
+     *
+     * @param noCoinciden los datos del vale que no coinciden con los de esta cuenta por cobrar, comparados normalizados
+     *     como en el rastro de un error
+     * @param cruzadaConOtroVale si tiene un cruce vivo, propuesto o confirmado, con otro vale
+     */
+    public record OtraCuentaPorCobrar(
+            CuentaPorCobrarDelCruce cuentaPorCobrar, List<String> noCoinciden, boolean cruzadaConOtroVale) {}
+
+    /**
      * Un cruce propuesto, o que una persona ya resolvió.
      *
      * @param regla el nivel del pack con que se obtuvo
      * @param noCoinciden los datos del vale que no coinciden con los de la cuenta por cobrar
      * @param candidatasAlternas cuántas otras cuentas por cobrar se pueden elegir en su lugar
+     * @param porImporte si se propone por ser la única con el importe del vale en una regla que concilia sola (AP-266)
+     * @param otrasDelLoteYVoucher las otras cuentas por cobrar del reporte con el lote y el voucher del vale (AP-312)
      */
     public record CrucePropuesto(
             long matchId,
@@ -71,7 +93,9 @@ public class CrucePropuestoQueryService {
             ValeDelCruce vale,
             CuentaPorCobrarDelCruce cuentaPorCobrar,
             List<String> noCoinciden,
-            int candidatasAlternas) {}
+            int candidatasAlternas,
+            boolean porImporte,
+            List<OtraCuentaPorCobrar> otrasDelLoteYVoucher) {}
 
     /**
      * Una cuenta por cobrar que se puede cruzar con el vale de un cruce.
@@ -87,15 +111,13 @@ public class CrucePropuestoQueryService {
     @Transactional(readOnly = true)
     public PaginaDeCruces delCorte(long corteId, String estado, int pagina, int tamano) {
         long total = cruces.contar(corteId, estado);
-        List<CrucePropuesto> contenido = cruces.pagina(corteId, estado, tamano, (long) pagina * tamano).stream()
-                .map(CrucePropuestoQueryService::cruce)
-                .toList();
+        List<CrucePropuesto> contenido = conSusOtras(cruces.pagina(corteId, estado, tamano, (long) pagina * tamano));
         return new PaginaDeCruces(contenido, pagina, tamano, total, (int) Math.ceilDiv(total, (long) tamano));
     }
 
     @Transactional(readOnly = true)
     public Optional<CrucePropuesto> porId(long matchId) {
-        return cruces.porId(matchId).map(CrucePropuestoQueryService::cruce);
+        return cruces.porId(matchId).map(fila -> conSusOtras(List.of(fila)).getFirst());
     }
 
     /**
@@ -115,7 +137,29 @@ public class CrucePropuestoQueryService {
                         .toList());
     }
 
-    private static CrucePropuesto cruce(CruceFila fila) {
+    /** Los cruces con las otras cuentas por cobrar de su lote y su voucher, en una sola consulta. */
+    private List<CrucePropuesto> conSusOtras(List<CruceFila> filas) {
+        Map<Long, List<OtraFila>> otras =
+                cruces.otrasDelLoteYVoucher(filas.stream().map(CruceFila::id).toList(), MAXIMO_DE_OTRAS).stream()
+                        .collect(Collectors.groupingBy(OtraFila::matchId));
+        return filas.stream()
+                .map(fila -> cruce(fila, otras.getOrDefault(fila.id(), List.of())))
+                .toList();
+    }
+
+    /**
+     * Si el cruce se propuso por ser la única candidata con el importe del vale: se guardó como débil con una regla que
+     * no lo es (CruceService). Si el pack con que se cruzó ya no está desplegado, no se sabe y se dice que no.
+     */
+    private boolean porImporte(CruceFila fila) {
+        return DEBIL.equals(fila.tipo())
+                && packs.porId(fila.bankPackId()).stream()
+                        .flatMap(desplegado -> desplegado.pack().nivelesDeCruce().stream())
+                        .filter(nivel -> nivel.id().equals(fila.regla()))
+                        .anyMatch(nivel -> !nivel.debil());
+    }
+
+    private CrucePropuesto cruce(CruceFila fila, List<OtraFila> otras) {
         ValeFila vale = fila.vale();
         return new CrucePropuesto(
                 fila.id(),
@@ -133,7 +177,22 @@ public class CrucePropuestoQueryService {
                         Money.exacto(vale.valor())),
                 cuentaPorCobrar(fila.partida()),
                 noCoinciden(vale, fila.partida()),
-                fila.candidatasAlternas());
+                fila.candidatasAlternas(),
+                porImporte(fila),
+                otras.stream().map(otra -> otra(vale, otra)).toList());
+    }
+
+    private static OtraCuentaPorCobrar otra(ValeFila vale, OtraFila otra) {
+        PartidaFila partida = otra.partida();
+        List<String> noCoinciden = new DatosDelCruce(
+                        vale.lote(), vale.voucher(), vale.autorizacion(), vale.fecha(), vale.valor())
+                .noCoincidenCon(new DatosDelCruce(
+                        otra.lote(),
+                        otra.voucher(),
+                        partida.autorizacionNormalizada(),
+                        partida.fecha(),
+                        partida.valor()));
+        return new OtraCuentaPorCobrar(cuentaPorCobrar(partida), noCoinciden, otra.cruzadaConOtroVale());
     }
 
     private static CuentaPorCobrarDelCruce cuentaPorCobrar(PartidaFila partida) {

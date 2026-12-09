@@ -13,11 +13,13 @@ import com.veris.conciliacion.api.web.cruces.CrucePropuestoResponses.MatchRechaz
 import com.veris.conciliacion.api.web.cruces.CrucePropuestoResponses.RechazadoDelLoteResponse;
 import com.veris.conciliacion.api.web.cruces.CrucePropuestoResponses.ValeResponse;
 import com.veris.conciliacion.api.web.errores.PaginaResponse;
+import com.veris.conciliacion.api.web.errores.RastroDeErrorResponse.CuentaPorCobrarDelRastro;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.aplicacion.cruce.CrucePropuestoQueryService;
 import com.veris.conciliacion.batch.aplicacion.cruce.CrucePropuestoQueryService.Candidata;
 import com.veris.conciliacion.batch.aplicacion.cruce.CrucePropuestoQueryService.CrucePropuesto;
 import com.veris.conciliacion.batch.aplicacion.cruce.CrucePropuestoQueryService.CuentaPorCobrarDelCruce;
+import com.veris.conciliacion.batch.aplicacion.cruce.CrucePropuestoQueryService.OtraCuentaPorCobrar;
 import com.veris.conciliacion.batch.aplicacion.cruce.CrucePropuestoQueryService.PaginaDeCruces;
 import com.veris.conciliacion.batch.aplicacion.cruce.CrucePropuestoService;
 import com.veris.conciliacion.batch.aplicacion.cruce.CrucePropuestoService.Confirmado;
@@ -156,7 +158,26 @@ public class CrucePropuestoController {
                         cruce.vale().valor().toString()),
                 cuentaPorCobrar(cruce.cuentaPorCobrar()),
                 cruce.noCoinciden(),
-                cruce.candidatasAlternas());
+                cruce.candidatasAlternas(),
+                cruce.porImporte(),
+                cruce.otrasDelLoteYVoucher().stream()
+                        .map(CrucePropuestoController::otra)
+                        .toList());
+    }
+
+    private static CuentaPorCobrarDelRastro otra(OtraCuentaPorCobrar otra) {
+        CuentaPorCobrarDelCruce cuenta = otra.cuentaPorCobrar();
+        return new CuentaPorCobrarDelRastro(
+                cuenta.id(),
+                cuenta.asiento(),
+                cuenta.lote(),
+                cuenta.voucher(),
+                cuenta.autorizacion(),
+                cuenta.fecha(),
+                cuenta.valor().toString(),
+                cuenta.perfil(),
+                otra.noCoinciden(),
+                otra.cruzadaConOtroVale());
     }
 
     private static CandidataResponse candidata(Candidata candidata) {

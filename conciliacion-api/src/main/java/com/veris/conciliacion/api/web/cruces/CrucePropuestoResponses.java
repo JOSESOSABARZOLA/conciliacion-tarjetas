@@ -1,10 +1,11 @@
 package com.veris.conciliacion.api.web.cruces;
 
+import com.veris.conciliacion.api.web.errores.RastroDeErrorResponse.CuentaPorCobrarDelRastro;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-/** Las respuestas de los cruces propuestos (contrato 0.14.0-borrador, AP-264). */
+/** Las respuestas de los cruces propuestos (contrato 0.14.0-borrador, AP-264; 0.24.0-borrador, AP-312). */
 public final class CrucePropuestoResponses {
 
     private CrucePropuestoResponses() {}
@@ -38,7 +39,9 @@ public final class CrucePropuestoResponses {
             ValeResponse vale,
             CuentaPorCobrarResponse cuentaPorCobrar,
             List<String> noCoinciden,
-            int candidatasAlternas) {}
+            int candidatasAlternas,
+            boolean porImporte,
+            List<CuentaPorCobrarDelRastro> otrasDelLoteYVoucher) {}
 
     /** {@code CandidataDeCruce}. */
     public record CandidataResponse(
