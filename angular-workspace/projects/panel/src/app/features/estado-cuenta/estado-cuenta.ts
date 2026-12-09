@@ -29,6 +29,7 @@ import { AceptarConDiferencia } from './aceptar-con-diferencia';
 import { ElegirElPago, PagoElegido } from './elegir-el-pago';
 import { NingunoEsElPago } from './ninguno-es-el-pago';
 import { RechazarCruce } from './rechazar-cruce';
+import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 
 /** Un color del semáforo, con lo que se ve en el filtro y cuántas liquidaciones tiene en el resumen. */
 interface ColorDelSemaforo {
@@ -73,6 +74,14 @@ export class EstadoCuenta implements OnInit {
   readonly corteId = input.required<string>();
 
   protected readonly corte = computed(() => Number(this.corteId()));
+  private readonly cortesConocidos = inject(CortesConocidos);
+  /** El título y el contexto con el liquidador y las fechas del corte, como el prototipo (iteración 2, 1.6). */
+  protected readonly titulo = computed(() =>
+    tituloConLiquidador('Estado de cuenta', this.cortesConocidos.delCorte(this.corte())),
+  );
+  protected readonly contexto = computed(() =>
+    contextoDelCorte(this.cortesConocidos.delCorte(this.corte()), 'las liquidaciones frente a lo que acreditó el banco'),
+  );
   protected readonly vista = signal<EstadoDeCuentaDeLaApi | null>(null);
   protected readonly error = signal<Diagnostico | null>(null);
   protected readonly puedeOperar = signal(false);

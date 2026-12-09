@@ -1,6 +1,6 @@
 <conc-encabezado
-  [titulo]="'Exportables del corte ' + corte()"
-  [contexto]="periodo() ? 'Periodo: ' + periodo() : 'Los Excel del periodo, archivados con su huella'"
+  [titulo]="titulo()"
+  [contexto]="contexto()"
 >
   <ng-container conc-acciones>
     <a mat-stroked-button [routerLink]="['/cortes', corte()]">

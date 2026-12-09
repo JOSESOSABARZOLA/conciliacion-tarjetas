@@ -33,6 +33,7 @@ import { DocumentoDelErp, RegistrarDocumento } from './registrar-documento';
 import { RegistrarRechazo } from './registrar-rechazo';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { aFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
+import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 
 /** Qué estados admiten cada acción (EST-07; AP-228). */
 const SE_ENTREGA: EstadoDeExportacion[] = ['GENERADA'];
@@ -78,6 +79,14 @@ export class Exportacion implements OnInit {
   readonly corteId = input.required<string>();
 
   protected readonly corte = computed(() => Number(this.corteId()));
+  private readonly cortesConocidos = inject(CortesConocidos);
+  /** El título y el contexto con el liquidador y las fechas del corte, como el prototipo (iteración 2, 1.6). */
+  protected readonly titulo = computed(() =>
+    tituloConLiquidador('Archivo para el ERP', this.cortesConocidos.delCorte(this.corte())),
+  );
+  protected readonly contexto = computed(() =>
+    contextoDelCorte(this.cortesConocidos.delCorte(this.corte()), 'el archivo de cuentas por cobrar que se importa en el ERP, con su control contable'),
+  );
   protected readonly fechaContable = new FormControl<Date | null>(null, { validators: [Validators.required] });
   protected readonly confirmarParcial = new FormControl(false, { nonNullable: true });
   /** El formulario reactivo: sin él, el envío sería el nativo del navegador y recargaría la página. */
@@ -94,10 +103,16 @@ export class Exportacion implements OnInit {
   protected readonly enviando = signal(false);
 
   /**
-   * Por qué no se puede generar, con la misma regla que el backend: errores abiertos sin exportar solo lo conciliado.
-   * El conteo es el de las opciones del servidor; el backend vuelve a comprobarlo al generar.
+   * Por qué no se puede generar: no queda nada por exportar, o hay errores abiertos sin «Exportar solo lo conciliado»,
+   * con la misma regla que el backend. Las líneas y el conteo son los de las opciones del servidor; el backend vuelve a
+   * comprobarlo al generar.
    */
   protected readonly motivoParaNoGenerar = computed(() => {
+    const plantillas = this.opciones()?.plantillas ?? [];
+    // Sin líneas por exportar en ninguna plantilla, según el servidor: solo se compara con 0, no se suma (1.8)
+    if (plantillas.length > 0 && plantillas.every((plantilla) => plantilla.lineas === 0)) {
+      return 'Todo lo conciliado ya está en un archivo generado.';
+    }
     const pendientes = this.opciones()?.erroresPendientes ?? 0;
     if (pendientes === 0 || this.parcial()) {
       return null;

@@ -1,6 +1,6 @@
 <conc-encabezado
-  [titulo]="'Archivo para el ERP · corte ' + corte()"
-  contexto="El archivo de cuentas por cobrar que se importa en el ERP, con su control contable"
+  [titulo]="titulo()"
+  [contexto]="contexto()"
 >
   <ng-container conc-acciones>
     <a mat-stroked-button [routerLink]="['/cortes', corte()]">
@@ -10,11 +10,12 @@
   </ng-container>
 </conc-encabezado>
 
+<!-- La plantilla de otras cuentas por pagar espera su formato (Q-110). -->
 <p class="regla" role="note">
   <conc-icono nombre="alerta" />
   <span>
     Solo se genera la plantilla de cuentas por cobrar: la de otras cuentas por pagar espera su formato en Business
-    Central (Q-110). El modo piloto no está disponible.
+    Central. El modo piloto no está disponible.
   </span>
 </p>
 

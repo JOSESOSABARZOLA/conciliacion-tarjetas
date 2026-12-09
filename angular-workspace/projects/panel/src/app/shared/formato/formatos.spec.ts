@@ -1,4 +1,11 @@
-import { formatearFecha, formatearFechaHora, formatearImporte, formatearPeriodo, formatearPorcentaje } from './formatos';
+import {
+  formatearFecha,
+  formatearFechaHora,
+  formatearImporte,
+  formatearPeriodo,
+  formatearPorcentaje,
+  formatearRangoDeFechas,
+} from './formatos';
 
 describe('Formatos de Ecuador (CUI-23)', () => {
   it('da formato al importe sin convertirlo a número: miles con punto, coma decimal y signo', () => {
@@ -31,5 +38,11 @@ describe('Formatos de Ecuador (CUI-23)', () => {
     expect(formatearPorcentaje(null)).toBe('—');
     expect(formatearPorcentaje(' ')).toBe('—');
     expect(formatearPorcentaje('sin dato')).toBe('sin dato');
+  });
+
+  it('CP-RNF070-38 las fechas de un corte en corto: el mes y el año una sola vez si se repiten', () => {
+    expect(formatearRangoDeFechas('2026-11-04', '2026-11-10')).toBe('04 al 10-nov-2026');
+    expect(formatearRangoDeFechas('2026-11-28', '2026-12-04')).toBe('28-nov al 04-dic-2026');
+    expect(formatearRangoDeFechas('2026-12-28', '2027-01-03')).toBe('28-dic-2026 al 03-ene-2027');
   });
 });

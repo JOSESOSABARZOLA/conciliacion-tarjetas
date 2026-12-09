@@ -167,6 +167,11 @@
   max-width: var(--conc-ancho-pagina-con-panel);
 }
 
+// Las pantallas de datos, con tablas anchas, usan más pantalla (plan de la iteración 2, 1.7; cambia D8 de AP-310).
+.contenido.ancho-de-datos {
+  max-width: var(--conc-ancho-pagina-datos);
+}
+
 .contenido.completa {
   display: flex;
   flex: 1 0 auto;

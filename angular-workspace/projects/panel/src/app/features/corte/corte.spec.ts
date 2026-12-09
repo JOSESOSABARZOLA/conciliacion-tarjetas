@@ -138,7 +138,9 @@ describe('Corte', () => {
   it('CP-024-01-6 muestra el historial con el resultado de cada corrida y lo que falta para cerrar', async () => {
     const { fixture, elemento } = await abrir();
 
-    expect(elemento.querySelector('h1')?.textContent).toContain('Diners Club · ');
+    // El liquidador como título y el periodo como contexto (iteración 2, 1.6)
+    expect(elemento.querySelector('h1')?.textContent?.trim()).toBe('Diners Club');
+    expect(elemento.querySelector('conc-encabezado .contexto')?.textContent).toBe('Corte del 25-nov al 01-dic-2026');
     const historial = elemento.querySelector('[aria-labelledby="titulo-historial"] .corridas') as HTMLElement;
     expect(historial.textContent).toContain('Conciliación');
     expect(historial.textContent).toContain('Cuadra · 73,68 % de cruce');

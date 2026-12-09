@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { apiDelEstadoDeCuenta7 } from '../datos/estado-de-cuenta-de-ejemplo';
 import { apiDelTablero } from '../datos/semana-de-ejemplo';
 import { conApiSintetica } from '../soporte/api-sintetica';
 
@@ -25,5 +26,30 @@ test.describe('Marco del panel (rediseño, plan §5)', () => {
 
     await boton.click();
     await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Cortes y corridas' })).toBeVisible();
+  });
+
+  test('CP-RNF070-40 las pantallas de datos usan hasta 1600 px y las demás siguen en 1240; a 1366 y 400 px nada se sale', async ({
+    page,
+  }) => {
+    const anchoDelContenido = (): Promise<number> =>
+      page.locator('main.contenido').evaluate((contenido) => contenido.getBoundingClientRect().width);
+    const desbordaALoAncho = (): Promise<boolean> =>
+      page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    await conApiSintetica(page, { ...apiDelTablero(), ...apiDelEstadoDeCuenta7() });
+
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await page.goto('/cortes/7/estado-cuenta');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Estado de cuenta');
+    expect(await anchoDelContenido()).toBe(1600);
+    await page.goto('/dashboard');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Resumen de conciliación');
+    expect(await anchoDelContenido()).toBe(1240);
+
+    for (const ancho of [1366, 400]) {
+      await page.setViewportSize({ width: ancho, height: 900 });
+      await page.goto('/cortes/7/estado-cuenta');
+      await expect(page.getByRole('heading', { level: 1 })).toContainText('Estado de cuenta');
+      expect(await desbordaALoAncho()).toBe(false);
+    }
   });
 });

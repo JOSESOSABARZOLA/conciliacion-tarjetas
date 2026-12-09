@@ -193,7 +193,9 @@ describe('EstadoCuenta', () => {
     expect(filas[1].textContent).toContain('Varias acreditaciones posibles');
     expect(boton(filas[1], 'Confirmar')).toBeUndefined();
     expect(elemento.querySelectorAll('table')[1].textContent).toContain('TRANSFERENCIA SINTETICA SIN LIQUIDACION');
-    expect(elemento.textContent).toContain('Q-113');
+    // Sin códigos internos a la vista (iteración 2, 1.5): la regla se dice con palabras
+    expect(elemento.textContent).toContain('Tolerancia cero');
+    expect(elemento.textContent).not.toMatch(/\b(AP|Q)-\d+/);
   });
 
   it('AP-285 muestra la fecha de pago con su origen, y un guion si no hay ninguna', async () => {

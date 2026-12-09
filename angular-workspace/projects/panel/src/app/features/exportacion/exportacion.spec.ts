@@ -29,7 +29,7 @@ const GENERADA: ExportacionDeLaApi = {
   errorDetalle: null,
 };
 
-async function abrir(lista: ExportacionDeLaApi[] = []) {
+async function abrir(lista: ExportacionDeLaApi[] = [], opciones: OpcionesDeExportacion = OPCIONES) {
   await TestBed.configureTestingModule({
     imports: [Exportacion],
     providers: [
@@ -43,7 +43,7 @@ async function abrir(lista: ExportacionDeLaApi[] = []) {
   fixture.componentRef.setInput('corteId', '7');
   fixture.detectChanges();
   const http = TestBed.inject(HttpTestingController);
-  http.expectOne('/api/v1/cortes/7/exportacion/opciones').flush(OPCIONES);
+  http.expectOne('/api/v1/cortes/7/exportacion/opciones').flush(opciones);
   http.expectOne('/api/v1/exportaciones?corteId=7').flush(lista);
   // Las dos respuestas se esperan juntas: hace falta una vuelta más para que la pantalla las pinte.
   await fixture.whenStable();
@@ -144,5 +144,20 @@ describe('Exportacion', () => {
       motivo: 'Se generó con la fecha equivocada',
       confirmaNoImportadaEnErp: true,
     });
+  });
+
+  it('CP-RNF070-41 sin líneas por exportar, «Generar» se deshabilita y dice por qué, aunque no queden errores', async () => {
+    const { elemento } = await abrir([], {
+      ...OPCIONES,
+      plantillas: [{ plantilla: 'CXC', lineas: 0, total: '0.00' }],
+      erroresPendientes: 0,
+    });
+
+    const generar = Array.from(elemento.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Generar'),
+    ) as HTMLButtonElement;
+    expect(generar.disabled).toBe(true);
+    const motivo = elemento.querySelector(`#${generar.getAttribute('aria-describedby')}`);
+    expect(motivo?.textContent).toBe('Todo lo conciliado ya está en un archivo generado.');
   });
 });

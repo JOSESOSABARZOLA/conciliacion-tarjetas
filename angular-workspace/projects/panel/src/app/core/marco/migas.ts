@@ -1,11 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterLink } from '@angular/router';
-import { catchError, filter, forkJoin, map, Observable, of, shareReplay, startWith, tap } from 'rxjs';
+import { filter, map, startWith, tap } from 'rxjs';
 import { formatearFecha } from '../../shared/formato/formatos';
-import { BancosApi } from '../api/bancos-api';
-import { Banco } from '../api/contrato';
-import { CortesApi } from '../api/cortes-api';
+import { CorteConocido, CortesConocidos } from './cortes-conocidos';
 
 /** Un nivel de las migas: con ruta, se puede volver a él. */
 export interface Miga {
@@ -13,12 +11,6 @@ export interface Miga {
   ruta: (string | number)[] | null;
 }
 
-/** Lo que las migas dicen de un corte: su liquidador y sus fechas (SPEC, «Inicio > [Liquidador] > Corte [fecha]»). */
-export interface CorteDeLasMigas {
-  liquidador: string;
-  fechaDesde: string;
-  fechaHasta: string;
-}
 
 /**
  * CUI-33: dónde se está y cómo volver. Sale de la ruta: el módulo (`data.modulo`), el corte si la pantalla es de un
@@ -74,14 +66,7 @@ export interface CorteDeLasMigas {
 })
 export class Migas {
   private readonly router = inject(Router);
-  private readonly cortesApi = inject(CortesApi);
-  private readonly bancosApi = inject(BancosApi);
-  private readonly destroyRef = inject(DestroyRef);
-
-  /** Los cortes ya resueltos, por su número: sus fechas y su liquidador no cambian, así que se piden una vez. */
-  private readonly cortes = signal<ReadonlyMap<string, CorteDeLasMigas>>(new Map());
-  private readonly pedidos = new Set<string>();
-  private bancos: Observable<Banco[]> | null = null;
+  private readonly cortes = inject(CortesConocidos);
 
   private readonly pantalla = toSignal(
     this.router.events.pipe(
@@ -91,7 +76,7 @@ export class Migas {
       tap((pantalla) => {
         const corteId = pantalla.paramMap.get('corteId');
         if (corteId) {
-          this.pedirCorte(corteId);
+          this.cortes.pedir(corteId);
         }
       }),
     ),
@@ -104,34 +89,8 @@ export class Migas {
       return [];
     }
     const corteId = pantalla.paramMap.get('corteId');
-    return migasDe(pantalla, corteId ? this.cortes().get(corteId) : undefined);
+    return migasDe(pantalla, this.cortes.delCorte(corteId));
   });
-
-  private pedirCorte(corteId: string): void {
-    if (this.pedidos.has(corteId)) {
-      return;
-    }
-    this.pedidos.add(corteId);
-    this.bancos ??= this.bancosApi.todos().pipe(shareReplay(1));
-    forkJoin([this.cortesApi.detalle(Number(corteId)), this.bancos])
-      .pipe(
-        map(([corte, bancos]) => ({
-          liquidador: bancos.find((banco) => banco.id === corte.bancoId)?.nombre ?? `Liquidador ${corte.bancoId}`,
-          fechaDesde: corte.fechaDesde,
-          fechaHasta: corte.fechaHasta,
-        })),
-        catchError(() => {
-          this.pedidos.delete(corteId);
-          return of(null);
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((corte) => {
-        if (corte) {
-          this.cortes.update((cortes) => new Map(cortes).set(corteId, corte));
-        }
-      });
-  }
 }
 
 /** La pantalla más interna de la ruta. */
@@ -144,7 +103,7 @@ function pantallaDe(raiz: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
 }
 
 /** Las migas de la pantalla más interna de la ruta, con el liquidador y las fechas del corte si ya se conocen. */
-export function migasDe(raiz: ActivatedRouteSnapshot, corte?: CorteDeLasMigas): Miga[] {
+export function migasDe(raiz: ActivatedRouteSnapshot, corte?: CorteConocido): Miga[] {
   const ruta = pantallaDe(raiz);
   const modulo = ruta.data['modulo'] as string | undefined;
   if (!modulo) {

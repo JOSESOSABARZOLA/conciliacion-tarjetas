@@ -363,4 +363,14 @@ describe('Errores', () => {
     const sinFiltro = http.expectOne((otra) => otra.url === '/api/v1/cortes/7/errores');
     expect(sinFiltro.request.params.has('estado')).toBe(false);
   });
+
+  it('CP-RNF070-41 sin pendientes, «Reprocesar pendientes» se deshabilita y dice por qué', async () => {
+    const vacia: Pagina<ErrorDeConciliacion> = { content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 };
+    const { elemento } = await abrir(true, undefined, { pendientes: 0, resueltos: 3, porMotivo: [] }, vacia);
+
+    const reprocesar = boton(elemento, 'Reprocesar pendientes');
+    expect(reprocesar.disabled).toBe(true);
+    const motivo = elemento.querySelector(`#${reprocesar.getAttribute('aria-describedby')}`);
+    expect(motivo?.textContent).toBe('No hay errores pendientes que reprocesar.');
+  });
 });

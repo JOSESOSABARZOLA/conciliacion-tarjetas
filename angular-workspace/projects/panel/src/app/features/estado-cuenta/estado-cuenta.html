@@ -1,6 +1,6 @@
 <conc-encabezado
-  [titulo]="'Estado de cuenta del corte ' + corte()"
-  contexto="Las liquidaciones del corte frente a lo que acreditó el banco"
+  [titulo]="titulo()"
+  [contexto]="contexto()"
 >
   <ng-container conc-acciones>
     <a mat-button [routerLink]="['/cortes', corte()]">
@@ -18,11 +18,10 @@
     }
   </ng-container>
 </conc-encabezado>
+<!-- Tolerancia cero: AP-277. Los pendientes del corte de fin de mes siguen por confirmar (Q-113). -->
 <p class="regla" role="note">
   <conc-icono nombre="alerta" />
-  Tolerancia cero: toda diferencia, aunque sea de un centavo, la decide una persona, y aceptarla pide su justificación
-  (AP-277). Regla provisional: los pendientes del corte de fin de mes (Q-113) están por confirmar con VERIS. Cada cruce
-  lo confirma una persona.
+  Tolerancia cero: toda diferencia, aunque sea de un centavo, la decide una persona con su justificación.
 </p>
 
 @if (error(); as diagnostico) {

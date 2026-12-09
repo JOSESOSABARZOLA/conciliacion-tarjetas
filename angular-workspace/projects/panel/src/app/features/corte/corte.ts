@@ -20,7 +20,7 @@ import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diag
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { Encabezado } from '../../shared/encabezado/encabezado';
-import { formatearImporte, formatearPorcentaje } from '../../shared/formato/formatos';
+import { formatearImporte, formatearPorcentaje, formatearRangoDeFechas } from '../../shared/formato/formatos';
 import { Paso, Pasos } from '../../shared/pasos/pasos';
 import { EnlaceDeTarjeta, PideAccion, TarjetaDeCifra } from '../../shared/tarjeta-de-cifra/tarjeta-de-cifra';
 import { BalanceDeLaCorrida } from './balance-de-la-corrida';
@@ -262,6 +262,11 @@ export class Corte implements OnInit {
       this.error.set(diagnosticoDe(error));
     }
     await this.cargar();
+  }
+
+  /** «04 al 10-nov-2026»: las fechas del corte en corto, como el prototipo (iteración 2, 1.6). */
+  protected periodo(desde: string, hasta: string): string {
+    return formatearRangoDeFechas(desde, hasta);
   }
 
   protected liquidador(bancoId: number): string {

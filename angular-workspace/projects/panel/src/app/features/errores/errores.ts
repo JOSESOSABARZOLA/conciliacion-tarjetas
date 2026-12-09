@@ -38,6 +38,7 @@ import { OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { Icono } from '../../shared/icono/icono';
 import { PanelLateral } from '../../shared/panel-lateral/panel-lateral';
+import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 
 const TAMANO_DE_PAGINA = 50;
 /** Cada cuánto se pregunta el avance del reproceso: 2 s, y 10 s con la pestaña oculta (DOC-015 §5.6.2). */
@@ -97,6 +98,14 @@ export class Errores implements OnInit {
   readonly rastro = input<string>();
 
   protected readonly corte = computed(() => Number(this.corteId()));
+  private readonly cortesConocidos = inject(CortesConocidos);
+  /** El título y el contexto con el liquidador y las fechas del corte, como el prototipo (iteración 2, 1.6). */
+  protected readonly titulo = computed(() =>
+    tituloConLiquidador('Errores', this.cortesConocidos.delCorte(this.corte())),
+  );
+  protected readonly contexto = computed(() =>
+    contextoDelCorte(this.cortesConocidos.delCorte(this.corte()), 'lo que el motor no pudo conciliar, por motivo, con qué hacer en cada caso'),
+  );
   protected readonly resumen = signal<ResumenDeErrores | null>(null);
   protected readonly motivo = signal<string | null>(null);
   /** El nombre del motivo filtrado, como lo dice el catálogo, y no su código (AP-271). */

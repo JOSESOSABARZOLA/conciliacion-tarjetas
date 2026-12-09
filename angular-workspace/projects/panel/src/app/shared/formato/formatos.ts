@@ -52,6 +52,20 @@ export function formatearFecha(valor: string | null | undefined): string {
   return partes ? `${partes.dia}-${MESES[partes.mes - 1]}-${partes.anio}` : valor;
 }
 
+/**
+ * Las fechas de un corte en corto, como el prototipo: «04 al 10-nov-2026» en el mismo mes, «28-nov al 04-dic-2026» en
+ * el mismo año y, si no, las dos completas. Solo da formato: no calcula fechas.
+ */
+export function formatearRangoDeFechas(desde: string, hasta: string): string {
+  const inicio = /^(\d{4})-(\d{2})-(\d{2})$/.exec(desde);
+  const fin = /^(\d{4})-(\d{2})-(\d{2})$/.exec(hasta);
+  if (!inicio || !fin || inicio[1] !== fin[1]) {
+    return `${formatearFecha(desde)} al ${formatearFecha(hasta)}`;
+  }
+  const mesDeInicio = inicio[2] === fin[2] ? '' : `-${MESES[Number(inicio[2]) - 1]}`;
+  return `${inicio[3]}${mesDeInicio} al ${formatearFecha(hasta)}`;
+}
+
 /** «2026-11-16 a 2026-11-30» → «16-nov-2026 a 30-nov-2026»; otro texto se devuelve tal cual. */
 export function formatearPeriodo(periodo: string | null | undefined): string {
   if (!periodo) {

@@ -6,8 +6,10 @@
   @let opera = puedeOperar() && datos.estado === 'ABIERTO';
   @let motivoPreparar = motivoParaPreparar(datos);
   @let motivoConciliar = motivoParaConciliar(datos);
+  <!-- El liquidador como título y el periodo como contexto: el título no se parte con tres botones al lado (Corte-v2). -->
   <conc-encabezado
-    [titulo]="liquidador(datos.bancoId) + ' · ' + (datos.fechaDesde | fecha) + ' al ' + (datos.fechaHasta | fecha)"
+    [titulo]="liquidador(datos.bancoId)"
+    [contexto]="'Corte del ' + periodo(datos.fechaDesde, datos.fechaHasta)"
   >
     <conc-estado conc-estados dominio="corte" [codigo]="datos.estado" />
     <!-- Como en el prototipo (AP-313): la acción principal, dos secundarias y el resto en «Más acciones». -->

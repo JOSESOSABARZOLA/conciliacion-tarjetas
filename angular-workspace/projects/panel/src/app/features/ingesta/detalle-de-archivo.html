@@ -71,9 +71,10 @@
 
 @if (sePuedeAnular()) {
   <form class="anulacion" [formGroup]="formulario" (ngSubmit)="anular()">
+    <!-- Quién anula sigue por definir (Q-65). -->
     <p>
       Anular lo saca de la conciliación; si es una entrega, también sus Excel. No se puede anular lo que ya usó una
-      corrida completada. Regla provisional hasta que VERIS defina quién anula (Q-65).
+      corrida completada. Regla provisional hasta que VERIS defina quién anula.
     </p>
     <mat-form-field appearance="outline" class="motivo">
       <mat-label>Motivo de la anulación</mat-label>

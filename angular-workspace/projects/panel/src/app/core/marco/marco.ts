@@ -19,6 +19,8 @@ interface PantallaDelMarco {
   camino: string;
   corteId: string | null;
   conPanel: boolean;
+  /** Pantalla de datos, con tablas anchas: 1600 px (plan de la iteración 2, 1.7). */
+  datos: boolean;
   /** Sin la caja del contenido ni migas: el acceso, a todo el ancho como en el prototipo (AP-313). */
   completa: boolean;
 }
@@ -57,9 +59,10 @@ export class Marco {
       startWith(null),
       map(() => pantallaDelMarco(this.router.routerState.snapshot.root, this.router.url)),
     ),
-    { initialValue: { camino: '', corteId: null, conPanel: false, completa: false } as PantallaDelMarco },
+    { initialValue: { camino: '', corteId: null, conPanel: false, datos: false, completa: false } as PantallaDelMarco },
   );
   protected readonly conPanel = computed(() => this.pantalla().conPanel);
+  protected readonly datos = computed(() => this.pantalla().datos);
   protected readonly completa = computed(() => this.pantalla().completa);
 
   constructor() {
@@ -135,7 +138,7 @@ export class Marco {
 
 /**
  * El camino sin parámetros, el corte y el ancho de la pantalla más interna de la ruta (`data.conPanel`: lleva panel
- * lateral, 1320 px).
+ * lateral, 1320 px; `data.datos`: tablas anchas, 1600 px, aunque lleve panel).
  */
 function pantallaDelMarco(raiz: ActivatedRouteSnapshot, url: string): PantallaDelMarco {
   let ruta = raiz;
@@ -146,6 +149,7 @@ function pantallaDelMarco(raiz: ActivatedRouteSnapshot, url: string): PantallaDe
     camino: url.split(/[?#]/)[0],
     corteId: ruta.paramMap.get('corteId'),
     conPanel: ruta.data['conPanel'] === true,
+    datos: ruta.data['datos'] === true,
     completa: ruta.data['pantallaCompleta'] === true,
   };
 }

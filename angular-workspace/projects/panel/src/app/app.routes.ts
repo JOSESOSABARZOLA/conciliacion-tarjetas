@@ -24,7 +24,7 @@ export const routes: Routes = [
   },
   {
     path: 'ingesta',
-    data: { modulo: 'Insumos', conPanel: true },
+    data: { modulo: 'Insumos', conPanel: true, datos: true },
     title: 'Archivos recibidos',
     canActivate: [conRol(CONSULTAN)],
     loadComponent: () => import('./features/ingesta/ingesta').then((m) => m.Ingesta),
@@ -38,7 +38,7 @@ export const routes: Routes = [
   },
   {
     path: 'cortes/:corteId',
-    data: { modulo: 'Conciliación' },
+    data: { modulo: 'Conciliación', datos: true },
     title: 'Corte',
     canActivate: [conRol(CONSULTAN)],
     loadComponent: () => import('./features/corte/corte').then((m) => m.Corte),
@@ -52,14 +52,14 @@ export const routes: Routes = [
   },
   {
     path: 'cortes/:corteId/estado-cuenta',
-    data: { modulo: 'Conciliación' },
+    data: { modulo: 'Conciliación', datos: true },
     title: 'Estado de cuenta del corte',
     canActivate: [conRol(CONSULTAN)],
     loadComponent: () => import('./features/estado-cuenta/estado-cuenta').then((m) => m.EstadoCuenta),
   },
   {
     path: 'cortes/:corteId/cruces-propuestos',
-    data: { modulo: 'Conciliación' },
+    data: { modulo: 'Conciliación', datos: true },
     title: 'Cruces por confirmar del corte',
     canActivate: [conRol(CONSULTAN)],
     loadComponent: () => import('./features/cruces-propuestos/cruces-propuestos').then((m) => m.CrucesPropuestos),
@@ -73,7 +73,7 @@ export const routes: Routes = [
   },
   {
     path: 'errores/:corteId',
-    data: { modulo: 'Conciliación', conPanel: true },
+    data: { modulo: 'Conciliación', conPanel: true, datos: true },
     title: 'Errores del corte',
     canActivate: [conRol(CONSULTAN)],
     loadComponent: () => import('./features/errores/errores').then((m) => m.Errores),
@@ -94,14 +94,14 @@ export const routes: Routes = [
   },
   {
     path: 'historico',
-    data: { modulo: 'Salidas' },
+    data: { modulo: 'Salidas', datos: true },
     title: 'Histórico',
     canActivate: [conRol(CONSULTAN)],
     loadComponent: () => import('./features/historico/historico').then((m) => m.Historico),
   },
   {
     path: 'auditoria',
-    data: { modulo: 'Salidas', conPanel: true },
+    data: { modulo: 'Salidas', conPanel: true, datos: true },
     title: 'Auditoría',
     canActivate: [conRol(AUDITAN)],
     loadComponent: () => import('./features/auditoria/auditoria').then((m) => m.Auditoria),

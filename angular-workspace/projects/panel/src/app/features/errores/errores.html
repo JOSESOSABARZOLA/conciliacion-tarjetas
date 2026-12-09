@@ -1,6 +1,6 @@
 <conc-encabezado
-  [titulo]="'Errores del corte ' + corte()"
-  contexto="Lo que el motor no pudo conciliar, por motivo, con qué hacer en cada caso"
+  [titulo]="titulo()"
+  [contexto]="contexto()"
 >
   <ng-container conc-acciones>
     <a mat-button [routerLink]="['/cortes', corte()]">
@@ -13,6 +13,7 @@
         mat-flat-button
         type="button"
         [disabled]="trabajando() || (resumen()?.pendientes ?? 0) === 0"
+        [attr.aria-describedby]="resumen()?.pendientes === 0 ? 'motivo-reprocesar' : null"
         (click)="reprocesar()"
       >
         Reprocesar pendientes
@@ -20,6 +21,10 @@
     }
   </ng-container>
 </conc-encabezado>
+<!-- Todo botón deshabilitado dice por qué (plan de la iteración 2, 1.8). -->
+@if (puedeOperar() && resumen()?.pendientes === 0) {
+  <p id="motivo-reprocesar" class="motivo-de-la-accion">No hay errores pendientes que reprocesar.</p>
+}
 
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />

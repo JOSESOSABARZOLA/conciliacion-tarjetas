@@ -13,6 +13,7 @@ import { CortesApi } from '../../core/api/cortes-api';
 import { ExportablesApi } from '../../core/api/exportables-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
+import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 
 const NOMBRE_DEL_TIPO: Record<TipoDeExportable, string> = {
   CONCILIADO_PERIODO: 'Lo conciliado',
@@ -62,6 +63,19 @@ export class Exportables implements OnInit {
   protected readonly corte = computed(() => Number(this.corteId()));
   protected readonly bancoId = signal<number | null>(null);
   protected readonly periodo = signal<string | null>(null);
+  private readonly cortesConocidos = inject(CortesConocidos);
+  /** El título y el contexto con el liquidador y las fechas del corte, como el prototipo (iteración 2, 1.6). */
+  protected readonly titulo = computed(() =>
+    tituloConLiquidador('Exportables', this.cortesConocidos.delCorte(this.corte())),
+  );
+  protected readonly contexto = computed(() => {
+    const corte = this.cortesConocidos.delCorte(this.corte());
+    const periodo = this.periodo();
+    if (!corte && periodo) {
+      return `Periodo: ${periodo}`;
+    }
+    return contextoDelCorte(corte, 'los Excel del periodo, archivados con su huella');
+  });
   protected readonly historial = signal<Pagina<Exportable> | null>(null);
   protected readonly error = signal<Diagnostico | null>(null);
 

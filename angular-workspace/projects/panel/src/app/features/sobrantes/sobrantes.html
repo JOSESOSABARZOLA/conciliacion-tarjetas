@@ -1,6 +1,6 @@
 <conc-encabezado
-  [titulo]="corte() === null ? 'Sobrantes' : 'Sobrantes del corte ' + corte()"
-  contexto="Vales que el liquidador pagó pero que no tienen registro en el ERP. Se derivan a otras cuentas por pagar o vuelven a la bandeja de errores."
+  [titulo]="titulo()"
+  [contexto]="contexto()"
 >
   @if (corte() !== null) {
     <ng-container conc-acciones>

@@ -68,7 +68,7 @@
       </header>
     }
     <ng-content select="[conc-aviso]" />
-    <main class="contenido" [class.con-panel]="conPanel()" [class.completa]="completa()">
+    <main class="contenido" [class.con-panel]="conPanel()" [class.ancho-de-datos]="datos()" [class.completa]="completa()">
       @if (!completa()) {
         <conc-migas />
       }
