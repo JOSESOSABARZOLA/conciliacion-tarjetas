@@ -26,6 +26,7 @@ import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { aFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
+import { Paginacion } from '../../shared/paginacion/paginacion';
 
 const TAMANO = 50;
 
@@ -39,6 +40,7 @@ const TAMANO = 50;
   // El selector de fecha en dd/mm/aaaa (plan de la iteración 2, 1.4), solo donde se usa.
   providers: [proveerFechas()],
   imports: [
+    Paginacion,
     MatDatepickerModule,
     TarjetaDeDiagnostico,
     Cargando,

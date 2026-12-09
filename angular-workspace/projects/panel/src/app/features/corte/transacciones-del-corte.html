@@ -115,19 +115,6 @@
         </tbody>
       </table>
     </div>
-    <nav class="acciones paginas" aria-label="Páginas de vouchers">
-      <button mat-button type="button" [disabled]="resultado.page === 0" (click)="verPagina(resultado.page - 1)">
-        Anterior
-      </button>
-      <span>Página {{ resultado.page + 1 }} de {{ resultado.totalPages }}</span>
-      <button
-        mat-button
-        type="button"
-        [disabled]="resultado.page + 1 >= resultado.totalPages"
-        (click)="verPagina(resultado.page + 1)"
-      >
-        Siguiente
-      </button>
-    </nav>
+    <conc-paginacion [pagina]="resultado" nombre="vouchers" (cambio)="verPagina($event)" />
   }
 }

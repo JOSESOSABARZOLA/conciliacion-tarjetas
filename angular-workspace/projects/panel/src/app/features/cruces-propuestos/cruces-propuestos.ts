@@ -30,6 +30,7 @@ import { formatearFecha, formatearFechaHora, formatearImporte } from '../../shar
 import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { DatosDeLaEleccion, ElegirCandidata } from './elegir-candidata';
 import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
+import { Paginacion } from '../../shared/paginacion/paginacion';
 
 const TAMANO_DE_PAGINA = 50;
 
@@ -72,6 +73,7 @@ interface FilaDeComparacion {
 @Component({
   selector: 'conc-cruces-propuestos',
   imports: [
+    Paginacion,
     ChipsDeFiltro,
     Encabezado,
     Icono,

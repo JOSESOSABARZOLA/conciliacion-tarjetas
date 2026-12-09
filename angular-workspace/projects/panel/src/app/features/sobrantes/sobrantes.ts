@@ -25,6 +25,7 @@ import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { DevolverSobrante } from './devolver-sobrante';
 import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
+import { Paginacion } from '../../shared/paginacion/paginacion';
 
 const TAMANO_DE_PAGINA = 50;
 
@@ -38,6 +39,7 @@ const ESTADOS_DEL_SOBRANTE = ['REGISTRADO', 'EXPORTADO', 'CONTABILIZADO', 'RECLA
 @Component({
   selector: 'conc-sobrantes',
   imports: [
+    Paginacion,
     TarjetaDeDiagnostico,
     Cargando,
     EstadoVacio,

@@ -23,6 +23,7 @@ import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diag
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { DatosDelDetalle, DetalleDeArchivo } from './detalle-de-archivo';
+import { Paginacion } from '../../shared/paginacion/paginacion';
 
 const TAMANO_DE_PAGINA = 25;
 
@@ -33,6 +34,7 @@ const TAMANO_DE_PAGINA = 25;
 @Component({
   selector: 'conc-ingesta',
   imports: [
+    Paginacion,
     TarjetaDeDiagnostico,
     EtiquetaDeEstado,
     EstadoVacio,

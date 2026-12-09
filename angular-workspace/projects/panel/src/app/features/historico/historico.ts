@@ -26,6 +26,7 @@ import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { aFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
+import { Paginacion } from '../../shared/paginacion/paginacion';
 
 const NOMBRE_DEL_TIPO: Record<TipoDelHistorico, string> = {
   CORRIDA: 'Corrida',
@@ -61,6 +62,7 @@ interface Destino {
   // El selector de fecha en dd/mm/aaaa (plan de la iteración 2, 1.4), solo donde se usa.
   providers: [proveerFechas()],
   imports: [
+    Paginacion,
     MatDatepickerModule,
     TarjetaDeDiagnostico,
     Cargando,

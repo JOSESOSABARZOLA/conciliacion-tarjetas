@@ -195,21 +195,7 @@
         </li>
       }
     </ul>
-    @if (resultado.totalPages > 1) {
-      <nav class="acciones" aria-label="Páginas de cruces">
-        <button mat-button type="button" [disabled]="resultado.page === 0" (click)="verPagina(resultado.page - 1)">
-          Anterior
-        </button>
-        <button
-          mat-button
-          type="button"
-          [disabled]="resultado.page + 1 >= resultado.totalPages"
-          (click)="verPagina(resultado.page + 1)"
-        >
-          Siguiente
-        </button>
-      </nav>
-    }
+    <conc-paginacion [pagina]="resultado" nombre="cruces" (cambio)="verPagina($event)" />
   }
 } @else if (!error()) {
   <conc-cargando [lineas]="5" texto="Cargando los cruces del corte" />

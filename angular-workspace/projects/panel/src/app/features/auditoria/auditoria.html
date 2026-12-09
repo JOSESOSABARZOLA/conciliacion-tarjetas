@@ -114,19 +114,7 @@
             </tbody>
           </table>
         </div>
-        <nav class="acciones paginas" aria-label="Páginas de la auditoría">
-          <button mat-button type="button" [disabled]="resultado.page === 0" (click)="verPagina(resultado.page - 1)">
-            Anterior
-          </button>
-          <button
-            mat-button
-            type="button"
-            [disabled]="resultado.page + 1 >= resultado.totalPages"
-            (click)="verPagina(resultado.page + 1)"
-          >
-            Siguiente
-          </button>
-        </nav>
+        <conc-paginacion [pagina]="resultado" nombre="registros de la auditoría" (cambio)="verPagina($event)" />
       }
     }
   </section>

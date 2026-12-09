@@ -111,19 +111,7 @@
           </tbody>
         </table>
       </div>
-      <nav class="acciones paginas" aria-label="Páginas de sobrantes">
-        <button mat-button type="button" [disabled]="resultado.page === 0" (click)="verPagina(resultado.page - 1)">
-          Anterior
-        </button>
-        <button
-          mat-button
-          type="button"
-          [disabled]="resultado.page + 1 >= resultado.totalPages"
-          (click)="verPagina(resultado.page + 1)"
-        >
-          Siguiente
-        </button>
-      </nav>
+      <conc-paginacion [pagina]="resultado" nombre="sobrantes" (cambio)="verPagina($event)" />
     }
   } @else if (!error()) {
     <conc-cargando [lineas]="4" texto="Cargando los sobrantes" />

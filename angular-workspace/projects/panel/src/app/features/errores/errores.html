@@ -261,28 +261,7 @@
           </tbody>
         </table>
       </div>
-      <nav class="acciones paginas" aria-label="Páginas de errores">
-        <span class="texto-secundario">
-          Página {{ resultadoDePagina.page + 1 }} de {{ resultadoDePagina.totalPages }} ·
-          {{ resultadoDePagina.totalElements }} errores
-        </span>
-        <button
-          mat-button
-          type="button"
-          [disabled]="resultadoDePagina.page === 0"
-          (click)="verPagina(motivo(), resultadoDePagina.page - 1)"
-        >
-          Anterior
-        </button>
-        <button
-          mat-button
-          type="button"
-          [disabled]="resultadoDePagina.page + 1 >= resultadoDePagina.totalPages"
-          (click)="verPagina(motivo(), resultadoDePagina.page + 1)"
-        >
-          Siguiente
-        </button>
-      </nav>
+      <conc-paginacion [pagina]="resultadoDePagina" nombre="errores" (cambio)="verPagina(motivo(), $event)" />
     }
   </section>
     }

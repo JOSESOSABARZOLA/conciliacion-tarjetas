@@ -28,6 +28,7 @@ import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diag
 import { Icono } from '../../shared/icono/icono';
 import { ESTADOS_DEL_VOUCHER } from './estados-del-voucher';
 import { aLaDireccion, EstadoDeLaLista, leerDeLaDireccion, OpcionesDeLaLista } from './lista-en-la-direccion';
+import { Paginacion } from '../../shared/paginacion/paginacion';
 
 /** Espera tras la última tecla de la búsqueda, para no pedir una página por letra. */
 const ESPERA_DE_BUSQUEDA_MS = 300;
@@ -46,6 +47,7 @@ function voucherPorEnfocar(estado: unknown): number | null {
 @Component({
   selector: 'conc-transacciones-del-corte',
   imports: [
+    Paginacion,
     TarjetaDeDiagnostico,
     EstadoVacio,
     EtiquetaDeEstado,

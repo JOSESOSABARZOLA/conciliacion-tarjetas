@@ -14,6 +14,7 @@ import { ExportablesApi } from '../../core/api/exportables-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
+import { Paginacion } from '../../shared/paginacion/paginacion';
 
 const NOMBRE_DEL_TIPO: Record<TipoDeExportable, string> = {
   CONCILIADO_PERIODO: 'Lo conciliado',
@@ -30,6 +31,7 @@ const TAMANO = 50;
 @Component({
   selector: 'conc-exportables',
   imports: [
+    Paginacion,
     TarjetaDeDiagnostico,
     Cargando,
     EstadoVacio,
