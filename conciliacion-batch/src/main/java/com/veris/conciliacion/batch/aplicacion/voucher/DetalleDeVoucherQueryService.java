@@ -1,5 +1,6 @@
 package com.veris.conciliacion.batch.aplicacion.voucher;
 
+import com.veris.conciliacion.batch.aplicacion.cruce.DatosDelCruce;
 import com.veris.conciliacion.batch.aplicacion.errores.RastroDeErrorQueryService;
 import com.veris.conciliacion.batch.aplicacion.errores.RastroDeErrorQueryService.Archivo;
 import com.veris.conciliacion.batch.aplicacion.errores.RastroDeErrorQueryService.ErrorDelVale;
@@ -87,6 +88,13 @@ public class DetalleDeVoucherQueryService {
             String asiento,
             String perfil) {}
 
+    /**
+     * El cruce vivo del vale.
+     *
+     * @param llaves los datos que exigía su regla, en el orden del pack ({@link DatosDelCruce}); vacío en un cruce
+     *     manual o si la regla ya no está en el pack del vale
+     * @param noCoinciden los datos del vale que no coinciden con los de la cuenta por cobrar, comparados normalizados
+     */
     public record Cruce(
             long matchId,
             String tipo,
@@ -96,7 +104,15 @@ public class DetalleDeVoucherQueryService {
             CuentaPorCobrar cuentaPorCobrar,
             Money diferenciaValor,
             Optional<String> confirmadoPor,
-            Optional<OffsetDateTime> confirmadoAt) {}
+            Optional<OffsetDateTime> confirmadoAt,
+            List<String> llaves,
+            List<String> noCoinciden) {
+
+        public Cruce {
+            llaves = List.copyOf(llaves);
+            noCoinciden = List.copyOf(noCoinciden);
+        }
+    }
 
     /** Un cálculo vigente; la tasa es nula si el valor viene en el archivo. */
     public record Calculo(
@@ -155,7 +171,7 @@ public class DetalleDeVoucherQueryService {
                 cruces.stream()
                         .filter(cruce -> VIVOS.contains(cruce.estado()))
                         .findFirst()
-                        .map(DetalleDeVoucherQueryService::cruce),
+                        .map(cruce -> cruce(cruce, vale)),
                 detalles.calculos(vale.id()).stream()
                         .map(calculo -> new Calculo(
                                 calculo.concepto(),
@@ -205,7 +221,7 @@ public class DetalleDeVoucherQueryService {
                 .or(() -> errores.isEmpty() ? Optional.empty() : Optional.of(errores.getLast()));
     }
 
-    private static Cruce cruce(CruceFila fila) {
+    private Cruce cruce(CruceFila fila, ValeFila vale) {
         var partida = fila.partida();
         return new Cruce(
                 fila.id(),
@@ -215,16 +231,40 @@ public class DetalleDeVoucherQueryService {
                 Optional.ofNullable(fila.corridaId()),
                 new CuentaPorCobrar(
                         partida.id(),
-                        partida.lote(),
-                        partida.voucher(),
-                        partida.autorizacion(),
+                        partida.loteOriginal(),
+                        partida.voucherOriginal(),
+                        partida.autorizacionOriginal(),
                         partida.fecha(),
                         Money.exacto(partida.valor()),
                         partida.asiento(),
                         partida.perfil()),
                 Money.exacto(fila.diferenciaValor()),
                 Optional.ofNullable(fila.confirmadoPor()),
-                Optional.ofNullable(fila.confirmadoAt()));
+                Optional.ofNullable(fila.confirmadoAt()),
+                llaves(fila, vale.bankPackId()),
+                new DatosDelCruce(vale.lote(), vale.voucher(), vale.autorizacion(), vale.fecha(), vale.valor())
+                        .noCoincidenCon(new DatosDelCruce(
+                                partida.lote(),
+                                partida.voucher(),
+                                partida.autorizacion(),
+                                partida.fecha(),
+                                partida.valor())));
+    }
+
+    /**
+     * Las llaves de la regla del cruce, del pack con que se leyó el vale, como en el rastro de un error (AP-276). Un
+     * cruce manual no tiene llaves: lo eligió una persona.
+     */
+    private List<String> llaves(CruceFila cruce, long bankPackId) {
+        if (MANUAL.equals(cruce.tipo())) {
+            return List.of();
+        }
+        return packs.porId(bankPackId).stream()
+                .flatMap(desplegado -> desplegado.pack().nivelesDeCruce().stream())
+                .filter(nivel -> nivel.id().equals(cruce.regla()))
+                .findFirst()
+                .map(nivel -> DatosDelCruce.datosDeLasLlaves(nivel.llaves()))
+                .orElse(List.of());
     }
 
     /** La historia: la recepción, los errores con su auditoría, los cruces y el sobrante, en orden. */

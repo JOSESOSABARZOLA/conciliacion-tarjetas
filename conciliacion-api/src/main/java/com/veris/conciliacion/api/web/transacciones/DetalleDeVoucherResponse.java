@@ -53,7 +53,9 @@ public record DetalleDeVoucherResponse(
             CuentaPorCobrarResponse cuentaPorCobrar,
             String diferenciaValor,
             String confirmadoPor,
-            OffsetDateTime confirmadoAt) {}
+            OffsetDateTime confirmadoAt,
+            List<String> llaves,
+            List<String> noCoinciden) {}
 
     public record CalculoDelVale(
             String concepto,
@@ -125,7 +127,9 @@ public record DetalleDeVoucherResponse(
                         cuenta.perfil()),
                 cruce.diferenciaValor().toString(),
                 cruce.confirmadoPor().orElse(null),
-                cruce.confirmadoAt().orElse(null));
+                cruce.confirmadoAt().orElse(null),
+                cruce.llaves(),
+                cruce.noCoinciden());
     }
 
     private static CalculoDelVale calculo(Calculo calculo) {

@@ -2,6 +2,7 @@ package com.veris.conciliacion.batch.aplicacion.errores;
 
 import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
+import com.veris.conciliacion.batch.aplicacion.cruce.DatosDelCruce;
 import com.veris.conciliacion.batch.aplicacion.ingesta.ColumnasNormalizadas;
 import com.veris.conciliacion.batch.aplicacion.ingesta.LecturaDeExcel;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
@@ -305,22 +306,10 @@ public class RastroDeErrorQueryService {
     }
 
     private static CuentaPorCobrar cuentaPorCobrar(PartidaFila partida, ErrorYVale vale) {
-        List<String> noCoinciden = new ArrayList<>();
-        if (!Objects.equals(partida.lote(), vale.lote())) {
-            noCoinciden.add("lote");
-        }
-        if (!Objects.equals(partida.voucher(), vale.voucher())) {
-            noCoinciden.add("voucher");
-        }
-        if (!Objects.equals(partida.autorizacion(), vale.autorizacion())) {
-            noCoinciden.add("autorizacion");
-        }
-        if (!Objects.equals(partida.fecha(), vale.fecha())) {
-            noCoinciden.add("fecha");
-        }
-        if (partida.valor().compareTo(vale.valor()) != 0) {
-            noCoinciden.add("valor");
-        }
+        List<String> noCoinciden = new DatosDelCruce(
+                        vale.lote(), vale.voucher(), vale.autorizacion(), vale.fecha(), vale.valor())
+                .noCoincidenCon(new DatosDelCruce(
+                        partida.lote(), partida.voucher(), partida.autorizacion(), partida.fecha(), partida.valor()));
         return new CuentaPorCobrar(
                 partida.id(),
                 partida.asiento(),

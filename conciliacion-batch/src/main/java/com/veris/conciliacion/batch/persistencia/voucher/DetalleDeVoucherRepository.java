@@ -60,9 +60,15 @@ public class DetalleDeVoucherRepository {
             ArchivoFila archivo,
             Optional<ArchivoFila> entrega) {}
 
-    /** La cuenta por cobrar de un cruce, con las llaves como están en el ERP. */
+    /**
+     * La cuenta por cobrar de un cruce: sus llaves como están en el ERP, para mostrarlas, y normalizadas, para compararlas
+     * con las del vale.
+     */
     public record PartidaFila(
             long id,
+            String loteOriginal,
+            String voucherOriginal,
+            String autorizacionOriginal,
             String lote,
             String voucher,
             String autorizacion,
@@ -160,10 +166,10 @@ public class DetalleDeVoucherRepository {
                                 WHERE au.tabla = 'matches' AND au.registro_id = m.id AND au.accion = 'MATCH_RECHAZADO'
                                 ORDER BY au.id DESC LIMIT 1) AS motivo,
                                ud.nombre AS deshecho_por, m.deshecho_at,
-                               p.id AS partida_id, coalesce(p.valores_originales->>'lote', p.lote) AS lote,
-                               coalesce(p.valores_originales->>'voucher', p.voucher) AS voucher,
-                               coalesce(p.valores_originales->>'autorizacion', p.autorizacion) AS autorizacion,
-                               p.fecha, p.valor, p.asiento_erp, p.perfil_contable
+                               p.id AS partida_id, coalesce(p.valores_originales->>'lote', p.lote) AS lote_original,
+                               coalesce(p.valores_originales->>'voucher', p.voucher) AS voucher_original,
+                               coalesce(p.valores_originales->>'autorizacion', p.autorizacion) AS autorizacion_original,
+                               p.lote, p.voucher, p.autorizacion, p.fecha, p.valor, p.asiento_erp, p.perfil_contable
                         FROM matches m
                         JOIN partidas_abiertas_erp p ON p.id = m.partida_erp_id
                         LEFT JOIN usuarios uc ON uc.id = m.confirmado_por
@@ -260,6 +266,9 @@ public class DetalleDeVoucherRepository {
     private static PartidaFila partida(ResultSet fila) throws SQLException {
         return new PartidaFila(
                 fila.getLong("partida_id"),
+                fila.getString("lote_original"),
+                fila.getString("voucher_original"),
+                fila.getString("autorizacion_original"),
                 fila.getString("lote"),
                 fila.getString("voucher"),
                 fila.getString("autorizacion"),

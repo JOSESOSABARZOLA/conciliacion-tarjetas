@@ -208,6 +208,67 @@ class DetalleDeVoucherTest {
     }
 
     @Test
+    @DisplayName("CP-051-01-14 El cruce dice qué datos exigía su regla, en el orden del pack, y qué datos del vale no"
+            + " coinciden con la cuenta por cobrar, comparados normalizados")
+    void llavesYLoQueNoCoincide() throws Exception {
+        Escenario escenario = conNovedades();
+        Map<String, Object> exacto = cruceDel(escenario, "EXACTO");
+        Map<String, Object> debil = cruceDel(escenario, "DEBIL");
+
+        String deExacto = mvc.perform(get(detalle(((Number) exacto.get("transaccion_id")).longValue()))
+                        .with(UsuariosDePrueba.sesion(usuarios, AUDITOR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cruce.regla").value("vale-cxc"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(JsonPath.<List<String>>read(deExacto, "$.cruce.llaves"))
+                .containsExactly("lote", "voucher", "autorizacion");
+        assertThat(JsonPath.<List<String>>read(deExacto, "$.cruce.noCoinciden"))
+                .as("las llaves del nivel exacto coinciden")
+                .doesNotContain("lote", "voucher", "autorizacion")
+                .containsExactlyElementsOf(distintos(exacto));
+
+        String deDebil = mvc.perform(get(detalle(((Number) debil.get("transaccion_id")).longValue()))
+                        .with(UsuariosDePrueba.sesion(usuarios, ANALISTA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cruce.regla").value("vale-cxc-por-fecha"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(JsonPath.<List<String>>read(deDebil, "$.cruce.llaves"))
+                .as("el total del vale es el valor y su fecha, la fecha")
+                .containsExactly("lote", "voucher", "valor", "fecha");
+        assertThat(JsonPath.<List<String>>read(deDebil, "$.cruce.noCoinciden"))
+                .as("el nivel débil cruza lo que el exacto no pudo: la autorización no coincide")
+                .contains("autorizacion")
+                .containsExactlyElementsOf(distintos(debil));
+    }
+
+    /** El primer cruce vivo de ese tipo en el corte, con lo que la base dice que difiere, por separado del servicio. */
+    private Map<String, Object> cruceDel(Escenario escenario, String tipo) {
+        return jdbc.queryForMap(
+                "SELECT m.transaccion_id,"
+                        + " t.lote IS DISTINCT FROM p.lote AS lote,"
+                        + " t.voucher IS DISTINCT FROM p.voucher AS voucher,"
+                        + " t.autorizacion IS DISTINCT FROM p.autorizacion AS autorizacion,"
+                        + " t.fecha_transaccion IS DISTINCT FROM p.fecha AS fecha,"
+                        + " t.valor_bruto <> p.valor AS valor"
+                        + " FROM matches m JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
+                        + " JOIN partidas_abiertas_erp p ON p.id = m.partida_erp_id"
+                        + " WHERE t.corte_id = ? AND m.tipo = ? AND m.estado IN ('PROPUESTO', 'CONFIRMADO')"
+                        + " ORDER BY m.id LIMIT 1",
+                escenario.corteId(),
+                tipo);
+    }
+
+    private static List<String> distintos(Map<String, Object> cruce) {
+        return List.of("lote", "voucher", "autorizacion", "fecha", "valor").stream()
+                .filter(dato -> Boolean.TRUE.equals(cruce.get(dato)))
+                .toList();
+    }
+
+    @Test
     @DisplayName("CP-051-01-7 Un vale con error lo nombra con su motivo, para ir a su rastro, y su historia dice quién"
             + " abrió el error; un voucher que no existe da 404")
     void valeConError() throws Exception {
