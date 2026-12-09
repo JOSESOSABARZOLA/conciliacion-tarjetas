@@ -22,6 +22,10 @@ import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
+import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
+import { Encabezado } from '../../shared/encabezado/encabezado';
+import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
+import { TarjetaDeCifra } from '../../shared/tarjeta-de-cifra/tarjeta-de-cifra';
 import { AceptarConDiferencia } from './aceptar-con-diferencia';
 import { ElegirElPago, PagoElegido } from './elegir-el-pago';
 import { NingunoEsElPago } from './ninguno-es-el-pago';
@@ -45,6 +49,9 @@ interface ColorDelSemaforo {
 @Component({
   selector: 'conc-estado-cuenta',
   imports: [
+    ChipsDeFiltro,
+    Encabezado,
+    TarjetaDeCifra,
     TarjetaDeDiagnostico,
     Cargando,
     EstadoVacio,
@@ -82,6 +89,18 @@ export class EstadoCuenta implements OnInit {
     { codigo: 'VERDE', clave: 'verde' },
     { codigo: 'GRIS', clave: 'gris' },
   ];
+  /** Los chips del semáforo, con cuántas liquidaciones tiene cada color según el resumen del backend. */
+  protected readonly opcionesDelSemaforo = computed<OpcionDeFiltro[]>(() => {
+    const semaforo = this.vista()?.resumen.semaforo;
+    return [
+      { valor: '', texto: 'Todas' },
+      ...this.colores.map((color) => ({
+        valor: color.codigo,
+        texto: estadoLegible('semaforo-estado-cuenta', color.codigo).etiqueta,
+        conteo: semaforo?.[color.clave],
+      })),
+    ];
+  });
   /** De dónde sale la fecha de pago que se muestra (AP-285). */
   protected readonly origenes: Record<OrigenFechaPago, string> = {
     ESTADO_DE_CUENTA: 'estado de cuenta',
@@ -121,8 +140,9 @@ export class EstadoCuenta implements OnInit {
     });
   }
 
-  protected filtrar(color: SemaforoContraEstadoDeCuenta | null): void {
-    this.filtro.set(this.filtro() === color ? null : color);
+  protected filtrarPorChip(valor: string): void {
+    const color = this.colores.find((candidato) => candidato.codigo === valor);
+    this.filtro.set(color?.codigo ?? null);
   }
 
   protected async aceptarConDiferencia(linea: LiquidacionContraEstadoDeCuenta): Promise<void> {

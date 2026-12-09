@@ -1,5 +1,6 @@
 import { test } from '@playwright/test';
 import { apiDelCorte7 } from '../datos/corte-de-ejemplo';
+import { apiDelEstadoDeCuenta7 } from '../datos/estado-de-cuenta-de-ejemplo';
 import { apiDelTablero } from '../datos/semana-de-ejemplo';
 import { ApiSintetica, conApiSintetica } from '../soporte/api-sintetica';
 
@@ -12,6 +13,7 @@ const CARPETA = process.env['CAPTURAS'];
 const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica }[] = [
   { nombre: 'tablero', ruta: '/dashboard', api: () => apiDelTablero() },
   { nombre: 'corte', ruta: '/cortes/7', api: () => apiDelCorte7() },
+  { nombre: 'estado-de-cuenta', ruta: '/cortes/7/estado-cuenta', api: () => apiDelEstadoDeCuenta7() },
 ];
 
 test.describe('Capturas de referencia', () => {

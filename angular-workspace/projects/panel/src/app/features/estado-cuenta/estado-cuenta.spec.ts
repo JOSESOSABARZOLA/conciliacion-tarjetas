@@ -282,7 +282,7 @@ describe('EstadoCuenta', () => {
     expect(filas.length).toBe(2);
     expect(Array.from(filas).every((fila) => fila.textContent?.includes('Decidir'))).toBe(true);
 
-    boton(elemento, 'Ver todas').click();
+    boton(elemento.querySelector('[role="group"]') as HTMLElement, 'Todas').click();
     await estable();
     expect(tabla().querySelectorAll('tbody tr').length).toBe(3);
   });
