@@ -1,6 +1,7 @@
 import { Page, test } from '@playwright/test';
 import { apiDeLosArchivos } from '../datos/archivos-de-ejemplo';
 import { apiDeLosCortes } from '../datos/cortes-de-ejemplo';
+import { apiDeLaExportacion7 } from '../datos/exportacion-de-ejemplo';
 import { apiDeLosSobrantes } from '../datos/sobrantes-de-ejemplo';
 import { apiDelCorte7 } from '../datos/corte-de-ejemplo';
 import { apiDeLosCruces7 } from '../datos/cruces-de-ejemplo';
@@ -45,6 +46,15 @@ const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica; antes?
     ruta: '/sobrantes?corteId=7',
     api: () => apiDeLosSobrantes(),
     antes: (page) => page.getByRole('checkbox', { name: 'Elegir el sobrante 61' }).check(),
+  },
+  {
+    nombre: 'exportacion',
+    ruta: '/exportacion/7',
+    api: () => apiDeLaExportacion7(),
+    antes: async (page) => {
+      await page.getByLabel('Fecha contable').fill('2026-11-30');
+      await page.getByRole('button', { name: 'Ver la vista previa' }).click();
+    },
   },
 ];
 

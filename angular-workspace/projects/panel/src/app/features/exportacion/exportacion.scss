@@ -1,9 +1,132 @@
+.regla {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 16px;
+  color: var(--conc-texto-secundario);
+}
+
+// El formulario y «Antes de generar», lado a lado en pantalla ancha.
+.generacion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 24px;
+  align-items: start;
+
+  @media (min-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.por-exportar {
+  margin: 4px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.campos {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+
+  mat-form-field {
+    width: 15rem;
+    max-width: 100%;
+  }
+}
+
+.motivo {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--conc-texto-secundario);
+}
+
+// Cada condición con su icono y su texto: el color nunca va solo.
+.condiciones {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 8px;
+  }
+
+  a {
+    margin-left: 4px;
+  }
+
+  .cumple {
+    color: var(--conc-exito);
+    background: var(--conc-exito-contenedor);
+  }
+
+  .no-cumple {
+    color: var(--conc-peligro);
+    background: var(--conc-peligro-contenedor);
+  }
+
+  .aviso {
+    color: var(--conc-advertencia);
+    background: var(--conc-advertencia-contenedor);
+  }
+
+  .informacion {
+    color: var(--conc-informacion);
+    background: var(--conc-informacion-contenedor);
+  }
+}
+
+.subtitulo {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.veredicto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.control {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 12px;
+  margin: 0 0 8px;
+
+  div {
+    padding: 12px 16px;
+    border: 1px solid var(--conc-borde);
+    border-radius: 8px;
+  }
+
+  dt {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--conc-texto-secundario);
+  }
+
+  dd {
+    margin: 4px 0 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+}
+
 // Cada archivo para el ERP como un comprobante con su ciclo (AP-240).
 .comprobantes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
-  gap: 1rem;
-  margin: 0.5rem 0;
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+  gap: 16px;
+  margin: 4px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -11,11 +134,11 @@
 .comprobante {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  padding: 1rem 1.25rem;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 0.75rem;
-  background: var(--mat-sys-surface);
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--conc-borde);
+  border-radius: 8px;
+  background: var(--conc-fondo);
 
   p {
     margin: 0;
@@ -26,11 +149,11 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 12px;
 }
 
 .nombre {
   margin: 0;
-  font: var(--mat-sys-title-small);
+  font-weight: 600;
   overflow-wrap: anywhere;
 }

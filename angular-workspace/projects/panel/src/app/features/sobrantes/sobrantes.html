@@ -4,7 +4,10 @@
 >
   @if (corte() !== null) {
     <ng-container conc-acciones>
-      <a mat-stroked-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
+      <a mat-stroked-button [routerLink]="['/cortes', corte()]">
+        <conc-icono nombre="anterior" />
+        Volver al corte
+      </a>
       <a mat-button routerLink="/sobrantes">Ver todos</a>
     </ng-container>
   }

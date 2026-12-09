@@ -10,12 +10,13 @@ import { formatearImporte } from '../../shared/formato/formatos';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { Encabezado } from '../../shared/encabezado/encabezado';
 import { firstValueFrom } from 'rxjs';
 import {
   EstadoDeExportacion,
@@ -54,11 +55,11 @@ const SE_ANULA: EstadoDeExportacion[] = ['GENERADA', 'DEPOSITADA', 'FALLIDA'];
     Icono,
     ReactiveFormsModule,
     RouterLink,
-    MatCardModule,
     MatFormFieldModule,
     MatInputModule,
     MatCheckboxModule,
     MatButtonModule,
+    Encabezado,
   ],
   templateUrl: './exportacion.html',
   styleUrl: './exportacion.scss',
@@ -79,12 +80,26 @@ export class Exportacion implements OnInit {
     fechaContable: this.fechaContable,
     confirmarParcial: this.confirmarParcial,
   });
+  /** Si se marcó exportar solo lo conciliado, para «Antes de generar». */
+  protected readonly parcial = toSignal(this.confirmarParcial.valueChanges, { initialValue: false });
   protected readonly opciones = signal<OpcionesDeExportacion | null>(null);
   protected readonly vistaPrevia = signal<VistaPreviaDeExportacion | null>(null);
   protected readonly lista = signal<ExportacionDeLaApi[]>([]);
   protected readonly error = signal<Diagnostico | null>(null);
   protected readonly enviando = signal(false);
 
+  /**
+   * Por qué no se puede generar, con la misma regla que el backend: errores abiertos sin exportar solo lo conciliado.
+   * El conteo es el de las opciones del servidor; el backend vuelve a comprobarlo al generar.
+   */
+  protected readonly motivoParaNoGenerar = computed(() => {
+    const pendientes = this.opciones()?.erroresPendientes ?? 0;
+    if (pendientes === 0 || this.parcial()) {
+      return null;
+    }
+    const errores = pendientes === 1 ? 'Queda 1 error abierto' : `Quedan ${pendientes} errores abiertos`;
+    return `${errores}: resuélvalos o marque «Exportar solo lo conciliado».`;
+  });
   /** Las columnas de la vista previa, en el orden del archivo. */
   protected readonly columnas = computed(() => {
     const primera = this.vistaPrevia()?.preview[0]?.lineas[0];

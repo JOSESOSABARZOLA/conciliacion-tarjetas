@@ -12,6 +12,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
+import { Icono } from '../../shared/icono/icono';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Pagina, Sobrante } from '../../core/api/contrato';
@@ -45,6 +46,7 @@ const ESTADOS_DEL_SOBRANTE = ['REGISTRADO', 'EXPORTADO', 'CONTABILIZADO', 'RECLA
     MatCheckboxModule,
     ChipsDeFiltro,
     Encabezado,
+    Icono,
   ],
   templateUrl: './sobrantes.html',
   styles: `

@@ -1,0 +1,46 @@
+import { expect, test } from '@playwright/test';
+import { apiDeLaExportacion7 } from '../datos/exportacion-de-ejemplo';
+import { conApiSintetica } from '../soporte/api-sintetica';
+
+test.describe('Archivo para el ERP (rediseño, plan §7)', () => {
+  test('CP-RNF070-22 «Generar» deshabilitado dice por qué, y «Antes de generar» cambia al exportar solo lo conciliado', async ({
+    page,
+  }) => {
+    const { sinRespuesta } = await conApiSintetica(page, apiDeLaExportacion7());
+    await page.goto('/exportacion/7');
+
+    const generar = page.getByRole('button', { name: 'Generar el archivo' });
+    await expect(generar).toBeDisabled();
+    await expect(generar).toHaveAccessibleDescription(/Quedan 4 errores abiertos/);
+    const antes = page.getByRole('region', { name: 'Antes de generar' });
+    await expect(antes.getByRole('listitem').first()).toContainText('No cumple: 4 errores abiertos');
+    await expect(antes).toContainText('Aviso: 2 cruces débiles sin confirmar');
+
+    await page.getByRole('checkbox', { name: 'Exportar solo lo conciliado aunque queden errores abiertos' }).check();
+    await expect(generar).toBeEnabled();
+    await expect(antes.getByRole('listitem').first()).toContainText('Aviso: 4 errores abiertos; no entran en el archivo');
+    expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF075-11 la vista previa muestra el control contable del backend tal cual, sin restar', async ({ page }) => {
+    const { sinRespuesta } = await conApiSintetica(page, apiDeLaExportacion7());
+    await page.goto('/exportacion/7');
+
+    await page.getByLabel('Fecha contable').fill('2026-11-30');
+    await page.getByRole('button', { name: 'Ver la vista previa' }).click();
+    const vista = page.getByRole('region', { name: 'Vista previa' });
+    await expect(vista).toContainText('Control contable: Cuadra al centavo');
+    await expect(vista.locator('.control dd')).toHaveText(['USD 4.910,44', 'USD 668,47', 'USD 4.241,97']);
+    await expect(vista.locator('tbody tr')).toHaveCount(3);
+    await expect(page.getByRole('region', { name: 'Antes de generar' })).toContainText('Cumple: CORRIDA_CUADRA');
+    expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF070-23 a 400 px la pantalla no se desplaza a lo ancho', async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 800 });
+    await conApiSintetica(page, apiDeLaExportacion7());
+    await page.goto('/exportacion/7');
+    await expect(page.locator('.comprobante')).toHaveCount(3);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
+  });
+});

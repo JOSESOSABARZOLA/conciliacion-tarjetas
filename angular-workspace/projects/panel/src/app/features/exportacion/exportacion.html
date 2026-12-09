@@ -1,33 +1,38 @@
-<div class="titulo">
-  <h1 class="encabezado">Archivo para el ERP · corte {{ corte() }}</h1>
-  <div class="acciones">
-    <a mat-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
-  </div>
-</div>
-<p role="note">
-  Solo se genera la plantilla de cuentas por cobrar: la de otras cuentas por pagar espera su formato en Business Central
-  (Q-110). El modo piloto no está disponible.
+<conc-encabezado
+  [titulo]="'Archivo para el ERP · corte ' + corte()"
+  contexto="El archivo de cuentas por cobrar que se importa en el ERP, con su control contable"
+>
+  <ng-container conc-acciones>
+    <a mat-stroked-button [routerLink]="['/cortes', corte()]">
+      <conc-icono nombre="anterior" />
+      Volver al corte
+    </a>
+  </ng-container>
+</conc-encabezado>
+
+<p class="regla" role="note">
+  <conc-icono nombre="alerta" />
+  <span>
+    Solo se genera la plantilla de cuentas por cobrar: la de otras cuentas por pagar espera su formato en Business
+    Central (Q-110). El modo piloto no está disponible.
+  </span>
 </p>
 
-@if (opciones(); as datos) {
-  <dl class="datos">
-    @for (plantilla of datos.plantillas; track plantilla.plantilla) {
-      <dt>Por exportar en {{ plantilla.plantilla }}</dt>
-      <dd>
-        <span class="numero">{{ plantilla.lineas }}</span> líneas por
-        <span class="importe">{{ plantilla.total | importe }}</span>
-      </dd>
+<div class="generacion">
+  <section class="seccion" aria-labelledby="titulo-generar">
+    <h2 id="titulo-generar" class="titulo-seccion">Generar un archivo nuevo</h2>
+    @if (opciones(); as datos) {
+      <ul class="por-exportar">
+        @for (plantilla of datos.plantillas; track plantilla.plantilla) {
+          <li>
+            Por exportar en {{ plantilla.plantilla }}:
+            <strong class="numero">{{ plantilla.lineas }}</strong> líneas ·
+            <strong class="importe">{{ plantilla.total | importe }}</strong>
+          </li>
+        }
+      </ul>
     }
-    <dt>Errores abiertos</dt>
-    <dd class="numero">{{ datos.erroresPendientes }}</dd>
-    <dt>Cruces débiles por confirmar</dt>
-    <dd class="numero">{{ datos.debilesPendientes }}</dd>
-  </dl>
-}
-
-<mat-card appearance="outlined">
-  <mat-card-content>
-    <form class="formulario" [formGroup]="formulario" (ngSubmit)="generar()">
+    <form class="campos" [formGroup]="formulario" (ngSubmit)="generar()">
       <mat-form-field appearance="outline">
         <mat-label>Fecha contable</mat-label>
         <input matInput type="date" formControlName="fechaContable" />
@@ -38,77 +43,145 @@
       <mat-checkbox formControlName="confirmarParcial">
         Exportar solo lo conciliado aunque queden errores abiertos
       </mat-checkbox>
-      <button mat-stroked-button type="button" [disabled]="enviando()" (click)="previsualizar()">
-        Ver la vista previa
-      </button>
-      <button mat-flat-button type="submit" [disabled]="enviando()">Generar el archivo</button>
+      <div class="acciones">
+        <button mat-stroked-button type="button" [disabled]="enviando()" (click)="previsualizar()">
+          Ver la vista previa
+        </button>
+        <button
+          mat-flat-button
+          type="submit"
+          [disabled]="enviando() || motivoParaNoGenerar() !== null"
+          [attr.aria-describedby]="motivoParaNoGenerar() ? 'motivo-generar' : null"
+        >
+          Generar el archivo
+        </button>
+      </div>
+      @if (motivoParaNoGenerar(); as motivo) {
+        <p id="motivo-generar" class="motivo">{{ motivo }}</p>
+      }
     </form>
-  </mat-card-content>
-</mat-card>
+  </section>
+
+  <section class="seccion" aria-labelledby="titulo-antes">
+    <h2 id="titulo-antes" class="titulo-seccion">Antes de generar</h2>
+    <ul class="condiciones">
+      @if (opciones(); as datos) {
+        @if (datos.erroresPendientes === 0) {
+          <li class="cumple">
+            <conc-icono nombre="verificacion" />
+            <span><strong>Cumple:</strong> el corte no tiene errores abiertos</span>
+          </li>
+        } @else {
+          <li [class.no-cumple]="!parcial()" [class.aviso]="parcial()">
+            <conc-icono [nombre]="parcial() ? 'alerta' : 'cruz'" />
+            <span>
+              <strong>{{ parcial() ? 'Aviso:' : 'No cumple:' }}</strong>
+              {{ datos.erroresPendientes }}
+              {{ datos.erroresPendientes === 1 ? 'error abierto' : 'errores abiertos'
+              }}{{ parcial() ? '; no entran en el archivo' : '' }}
+              <a [routerLink]="['/errores', corte()]">Ver los errores</a>
+            </span>
+          </li>
+        }
+        @if (datos.debilesPendientes === 0) {
+          <li class="cumple">
+            <conc-icono nombre="verificacion" />
+            <span><strong>Cumple:</strong> no quedan cruces débiles por confirmar</span>
+          </li>
+        } @else {
+          <li class="aviso">
+            <conc-icono nombre="alerta" />
+            <span>
+              <strong>Aviso:</strong> {{ datos.debilesPendientes }}
+              {{ datos.debilesPendientes === 1 ? 'cruce débil sin confirmar' : 'cruces débiles sin confirmar' }}; no
+              entran en el archivo
+              <a [routerLink]="['/cortes', corte(), 'cruces-propuestos']">Confirmar los cruces</a>
+            </span>
+          </li>
+        }
+      }
+      @if (vistaPrevia(); as vista) {
+        @for (validacion of vista.validaciones; track validacion.regla) {
+          <li [class.cumple]="validacion.ok" [class.no-cumple]="!validacion.ok">
+            <conc-icono [nombre]="validacion.ok ? 'verificacion' : 'cruz'" />
+            <span>
+              <strong>{{ validacion.ok ? 'Cumple' : 'No cumple' }}: {{ validacion.regla }}</strong>
+              @if (!validacion.ok) {
+                — {{ validacion.detalle }}
+              }
+            </span>
+          </li>
+        }
+      } @else {
+        <li class="informacion">
+          <conc-icono nombre="lupa" />
+          <span>Las reglas del archivo se comprueban al ver la vista previa.</span>
+        </li>
+      }
+    </ul>
+  </section>
+</div>
 
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />
 }
 
 @if (vistaPrevia(); as vista) {
-  <section aria-labelledby="titulo-vista-previa">
-    <h2 id="titulo-vista-previa">Vista previa (no se guarda nada)</h2>
-    <ul class="validaciones">
-      @for (validacion of vista.validaciones; track validacion.regla) {
-        <li [class.cuadra]="validacion.ok" [class.no-cuadra]="!validacion.ok">
-          <conc-icono [nombre]="validacion.ok ? 'verificacion' : 'cruz'" />
-          {{ validacion.ok ? 'Cumple' : 'No cumple' }}: {{ validacion.regla }}
-          @if (!validacion.ok) {
-            — {{ validacion.detalle }}
-          }
-        </li>
-      }
-    </ul>
-    <dl class="datos">
-      <dt>Total del liquidador</dt>
-      <dd class="importe">{{ vista.control.banco | importe }}</dd>
-      <dt>Cuentas por cobrar del archivo</dt>
-      <dd class="importe">{{ vista.control.cxc | importe }}</dd>
-      <dt>Resto (vouchers que no se exportan ahora)</dt>
-      <dd class="importe">{{ vista.control.erroresMasSobrantes | importe }}</dd>
-      <dt>Control contable</dt>
-      <dd class="veredicto" [class.cuadra]="vista.control.cuadra" [class.no-cuadra]="!vista.control.cuadra">
-        <conc-icono [nombre]="vista.control.cuadra ? 'verificacion' : 'exclamacion'" />
-        {{ vista.control.cuadra ? 'Cuadra al centavo' : 'No cuadra' }}
-      </dd>
+  <section class="seccion" aria-labelledby="titulo-vista-previa">
+    <h2 id="titulo-vista-previa" class="titulo-seccion">Vista previa</h2>
+    <p class="texto-secundario subtitulo">No se guarda nada hasta generar el archivo.</p>
+    <p class="veredicto" [class.cuadra]="vista.control.cuadra" [class.no-cuadra]="!vista.control.cuadra">
+      <conc-icono [nombre]="vista.control.cuadra ? 'verificacion' : 'exclamacion'" />
+      Control contable: {{ vista.control.cuadra ? 'Cuadra al centavo' : 'No cuadra' }}
+    </p>
+    <dl class="control">
+      <div>
+        <dt>Total del liquidador</dt>
+        <dd class="importe">{{ vista.control.banco | importe }}</dd>
+      </div>
+      <div>
+        <dt>Cuentas por cobrar del archivo</dt>
+        <dd class="importe">{{ vista.control.cxc | importe }}</dd>
+      </div>
+      <div>
+        <dt>Resto (vouchers que no se exportan ahora)</dt>
+        <dd class="importe">{{ vista.control.erroresMasSobrantes | importe }}</dd>
+      </div>
     </dl>
     @for (plantilla of vista.preview; track plantilla.plantilla) {
       @if (plantilla.lineas.length > 0) {
-        <table class="tabla">
-          <caption>
-            Primeras {{ plantilla.lineas.length }} líneas de {{ plantilla.plantilla }}, tal como irán al archivo
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col" class="numero">Línea</th>
-              @for (columna of columnas(); track columna) {
-                <th scope="col">{{ columna }}</th>
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (linea of plantilla.lineas; track linea.nroLinea) {
+        <div class="caja-tabla">
+          <table class="tabla">
+            <caption>
+              Primeras {{ plantilla.lineas.length }} líneas de {{ plantilla.plantilla }}, tal como irán al archivo
+            </caption>
+            <thead>
               <tr>
-                <td class="numero">{{ linea.nroLinea }}</td>
+                <th scope="col" class="numero">Línea</th>
                 @for (columna of columnas(); track columna) {
-                  <td class="huella">{{ linea.campos[columna] }}</td>
+                  <th scope="col">{{ columna }}</th>
                 }
               </tr>
-            }
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              @for (linea of plantilla.lineas; track linea.nroLinea) {
+                <tr>
+                  <td class="numero">{{ linea.nroLinea }}</td>
+                  @for (columna of columnas(); track columna) {
+                    <td class="mono">{{ linea.campos[columna] }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       }
     }
   </section>
 }
 
-<section aria-labelledby="titulo-exportaciones">
-  <h2 id="titulo-exportaciones">Exportaciones del corte</h2>
+<section class="seccion" aria-labelledby="titulo-exportaciones">
+  <h2 id="titulo-exportaciones" class="titulo-seccion">Archivos de este corte</h2>
   @if (lista().length === 0) {
     <conc-estado-vacio mensaje="El corte aún no tiene archivos generados." />
   } @else {
@@ -116,10 +189,7 @@
       @for (exportacion of lista(); track exportacion.id) {
         <li class="comprobante">
           <div class="cabecera">
-            <div>
-              <h3 class="nombre">{{ exportacion.nombre }}</h3>
-              <div class="huella">{{ exportacion.hash }}</div>
-            </div>
+            <h3 class="nombre mono">{{ exportacion.nombre }}</h3>
             <conc-estado dominio="exportacion" [codigo]="exportacion.estado" />
           </div>
           <conc-ciclo-de-exportacion [estado]="exportacion.estado" />
@@ -135,6 +205,8 @@
             <dd class="importe">{{ exportacion.totalValor | importe }}</dd>
             <dt>Documento del ERP</dt>
             <dd>{{ exportacion.numeroDocumentoErp ?? '—' }}</dd>
+            <dt>Huella</dt>
+            <dd class="huella">{{ exportacion.hash }}</dd>
           </dl>
           <div class="acciones">
             @if (exportacion.estado !== 'ANULADA') {
