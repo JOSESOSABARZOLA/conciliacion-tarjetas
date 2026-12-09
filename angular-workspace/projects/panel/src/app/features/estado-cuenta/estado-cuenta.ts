@@ -6,15 +6,20 @@ import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Icono } from '../../shared/icono/icono';
 import { Avisos } from '../../core/avisos/avisos';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { MatDialog } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 import {
   Dinero,
   EstadoDeCuenta as EstadoDeCuentaDeLaApi,
   LiquidacionContraEstadoDeCuenta,
   OrigenFechaPago,
+  ResumenEstadoDeCuenta,
   SemaforoContraEstadoDeCuenta,
 } from '../../core/api/contrato';
 import { EstadoDeCuentaApi } from '../../core/api/estado-de-cuenta-api';
@@ -47,6 +52,32 @@ interface ColorDelSemaforo {
  * lleva a Excel (AP-286). La liquidación con varias acreditaciones posibles muestra sus créditos, y una persona elige
  * cuál es el pago, uno o varios, o dice que ninguno (AP-296). Todas las cifras son del backend: la pantalla no suma nada.
  */
+/** Cuántos créditos sin liquidación se muestran de una vez (I2-D9). */
+const CREDITOS_POR_VEZ = 20;
+
+/** Los resultados de las liquidaciones, en el orden del resumen, con su conteo del servidor. */
+const RESULTADOS: readonly { nombre: string; conteo: (resumen: ResumenEstadoDeCuenta) => number }[] = [
+  { nombre: 'Por confirmar', conteo: (resumen) => resumen.propuestas },
+  { nombre: 'Conciliadas con el banco', conteo: (resumen) => resumen.confirmadas },
+  { nombre: 'Conciliadas con diferencia', conteo: (resumen) => resumen.confirmadasConDiferencia },
+  { nombre: 'Por cruzar', conteo: (resumen) => resumen.porCruzar },
+  { nombre: 'Con otro monto', conteo: (resumen) => resumen.conDiferencia },
+  { nombre: 'Varias acreditaciones', conteo: (resumen) => resumen.colisiones },
+  { nombre: 'Sin acreditación', conteo: (resumen) => resumen.sinAcreditacion },
+  { nombre: 'Pendientes legítimos', conteo: (resumen) => resumen.pendientesLegitimos },
+  { nombre: 'Rechazadas', conteo: (resumen) => resumen.rechazadas },
+];
+
+/** En minúsculas y sin tildes: «Única» encuentra «UNICA», como vienen los conceptos del banco. */
+function sinTildes(texto: string): string {
+  return texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+}
+
+/** «a, b y c». */
+function enumerar(partes: readonly string[]): string {
+  return partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`;
+}
+
 @Component({
   selector: 'conc-estado-cuenta',
   imports: [
@@ -61,6 +92,9 @@ interface ColorDelSemaforo {
     ImportePipe,
     RouterLink,
     MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    ReactiveFormsModule,
   ],
   templateUrl: './estado-cuenta.html',
   styleUrl: './estado-cuenta.scss',
@@ -134,10 +168,58 @@ export class EstadoCuenta implements OnInit {
         linea.resultado === 'PROPUESTA' || (linea.resultado === 'COLISION' && linea.creditos !== null),
     }),
   );
+  /**
+   * Los resultados con casos, con el conteo del servidor, y los que están en 0 en una línea (plan de la iteración 2,
+   * 1.12). Solo se separan los ceros: no se cuenta ni se suma nada.
+   */
+  protected readonly resultados = computed(() => {
+    const resumen = this.vista()?.resumen;
+    if (!resumen) {
+      return { conCasos: [], sinCasos: null };
+    }
+    const conCasos = RESULTADOS.filter((resultado) => resultado.conteo(resumen) > 0).map((resultado) => ({
+      nombre: resultado.nombre,
+      conteo: resultado.conteo(resumen),
+    }));
+    const sinCasos = RESULTADOS.filter((resultado) => resultado.conteo(resumen) === 0).map((resultado) =>
+      resultado.nombre.toLowerCase(),
+    );
+    return { conCasos, sinCasos: sinCasos.length === 0 ? null : `${enumerar(sinCasos)}.` };
+  });
+
+  /** La búsqueda en los créditos sin liquidación, por concepto o documento, sobre la lista que ya llegó (I2-D9). */
+  protected readonly busquedaDeCreditos = new FormControl('', { nonNullable: true });
+  private readonly textoDeCreditos = toSignal(
+    this.busquedaDeCreditos.valueChanges.pipe(map((texto) => sinTildes(texto.trim()))),
+    { initialValue: '' },
+  );
+  private readonly creditosAMostrar = signal(CREDITOS_POR_VEZ);
+  private readonly creditosQueCoinciden = computed(() => {
+    const texto = this.textoDeCreditos();
+    const creditos = this.vista()?.creditosSinLiquidacion ?? [];
+    return texto === ''
+      ? creditos
+      : creditos.filter((credito) =>
+          [credito.concepto, credito.documento].some((campo) => campo !== null && sinTildes(campo).includes(texto)),
+        );
+  });
+  /** Las primeras 20, y 20 más cada vez; no se dice cuántas coinciden (I2-D9). */
+  protected readonly creditosVisibles = computed(() => this.creditosQueCoinciden().slice(0, this.creditosAMostrar()));
+  protected readonly hayMasCreditos = computed(() => this.creditosQueCoinciden().length > this.creditosAMostrar());
+
   /** Las que tienen varias acreditaciones posibles, con sus créditos, para que una persona decida (AP-296). */
   protected readonly porRevisar = computed(() =>
     (this.vista()?.liquidaciones ?? []).filter((linea) => linea.resultado === 'COLISION' && linea.creditos !== null),
   );
+
+  constructor() {
+    // Una búsqueda nueva vuelve a las primeras 20
+    this.busquedaDeCreditos.valueChanges.subscribe(() => this.creditosAMostrar.set(CREDITOS_POR_VEZ));
+  }
+
+  protected mostrarMasCreditos(): void {
+    this.creditosAMostrar.update((cuantos) => cuantos + CREDITOS_POR_VEZ);
+  }
 
   async ngOnInit(): Promise<void> {
     this.puedeOperar.set(this.sesion.tieneRol(OPERAN));

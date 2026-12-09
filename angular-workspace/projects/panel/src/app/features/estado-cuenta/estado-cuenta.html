@@ -69,24 +69,6 @@
               por el semáforo.
             </p>
           }
-          <dl class="datos creditos-aparte">
-            <dt>Créditos sin liquidación de este corte</dt>
-            <dd>
-              @switch (datos.resumen.creditosSinLiquidacion.conteo) {
-                @case (0) {
-                  Ninguno
-                }
-                @case (1) {
-                  1 crédito por <span class="importe">{{ datos.resumen.creditosSinLiquidacion.monto | importe }}</span>
-                }
-                @default {
-                  {{ datos.resumen.creditosSinLiquidacion.conteo }} créditos por
-                  <span class="importe">{{ datos.resumen.creditosSinLiquidacion.monto | importe }}</span>
-                }
-              }
-              · aparte del control
-            </dd>
-          </dl>
         </section>
         <section class="etapa" aria-labelledby="titulo-etapa">
           <h2 id="titulo-etapa" class="titulo-seccion">Etapa 2 · Banco</h2>
@@ -124,44 +106,20 @@
       </div>
       <section class="desglose" aria-labelledby="titulo-desglose">
         <h2 id="titulo-desglose" class="titulo-seccion">Liquidaciones por resultado</h2>
-        <dl class="resultados">
-          <div>
-            <dt>Por confirmar</dt>
-            <dd class="numero">{{ datos.resumen.propuestas }}</dd>
-          </div>
-          <div>
-            <dt>Conciliadas con el banco</dt>
-            <dd class="numero">{{ datos.resumen.confirmadas }}</dd>
-          </div>
-          <div>
-            <dt>Conciliadas con diferencia</dt>
-            <dd class="numero">{{ datos.resumen.confirmadasConDiferencia }}</dd>
-          </div>
-          <div>
-            <dt>Por cruzar</dt>
-            <dd class="numero">{{ datos.resumen.porCruzar }}</dd>
-          </div>
-          <div>
-            <dt>Con otro monto</dt>
-            <dd class="numero">{{ datos.resumen.conDiferencia }}</dd>
-          </div>
-          <div>
-            <dt>Varias acreditaciones</dt>
-            <dd class="numero">{{ datos.resumen.colisiones }}</dd>
-          </div>
-          <div>
-            <dt>Sin acreditación</dt>
-            <dd class="numero">{{ datos.resumen.sinAcreditacion }}</dd>
-          </div>
-          <div>
-            <dt>Pendientes legítimos</dt>
-            <dd class="numero">{{ datos.resumen.pendientesLegitimos }}</dd>
-          </div>
-          <div>
-            <dt>Rechazadas</dt>
-            <dd class="numero">{{ datos.resumen.rechazadas }}</dd>
-          </div>
-        </dl>
+        <!-- Solo los resultados con casos; los que están en 0 van en una línea (plan de la iteración 2, 1.12). -->
+        @if (resultados().conCasos.length > 0) {
+          <dl class="resultados">
+            @for (resultado of resultados().conCasos; track resultado.nombre) {
+              <div>
+                <dt>{{ resultado.nombre }}</dt>
+                <dd class="numero">{{ resultado.conteo }}</dd>
+              </div>
+            }
+          </dl>
+        }
+        @if (resultados().sinCasos; as sinCasos) {
+          <p class="sin-casos"><strong>Sin casos:</strong> {{ sinCasos }}</p>
+        }
       </section>
     </div>
 
@@ -309,17 +267,21 @@
                 }
                 <td class="numero importe">{{ linea.valorEsperado | importe }}</td>
                 <td>
+                  <!-- La fecha arriba y el documento debajo (plan de la iteración 2, 1.12). -->
                   @if (linea.acreditacion; as acreditacion) {
-                    {{ acreditacion.fecha | fecha }} · {{ acreditacion.documento ?? 'sin documento' }}
+                    <span class="linea fecha">{{ acreditacion.fecha | fecha }}</span>
+                    <span class="linea documento">{{ acreditacion.documento ?? 'sin documento' }}</span>
                   } @else if (linea.creditos; as creditos) {
                     @if (linea.resultado === 'COLISION') {
                       {{ creditos.movimientos.length }} créditos posibles: por revisar
                     } @else if (descartados(linea)) {
                       — ({{ creditos.movimientos.length }} descartados)
                     } @else {
-                      Pago en {{ creditos.movimientos.length }} créditos:
-                      @for (credito of creditos.movimientos; track credito.partidaId; let ultimo = $last) {
-                        {{ credito.fecha | fecha }} · {{ credito.documento ?? 'sin documento' }}{{ ultimo ? '' : ';' }}
+                      <span class="linea">Pago en {{ creditos.movimientos.length }} créditos:</span>
+                      @for (credito of creditos.movimientos; track credito.partidaId) {
+                        <span class="linea documento">
+                          {{ credito.fecha | fecha }} · {{ credito.documento ?? 'sin documento' }}
+                        </span>
                       }
                     }
                   } @else {
@@ -330,8 +292,10 @@
                 <td class="numero importe">{{ linea.diferencia | importe }}</td>
                 <td><conc-estado dominio="estado-cuenta" [codigo]="linea.resultado" /></td>
                 <td>
+                  <!-- El origen, solo para el lector: la nota bajo la tabla lo explica a la vista (1.12). -->
                   @if (linea.fechaPago && linea.origenFechaPago) {
-                    {{ linea.fechaPago | fecha }} · {{ origenes[linea.origenFechaPago] }}
+                    <span class="fecha">{{ linea.fechaPago | fecha }}</span>
+                    <span class="solo-lector"> · del {{ origenes[linea.origenFechaPago] }}</span>
                   } @else {
                     —
                   }
@@ -392,39 +356,85 @@
           </tfoot>
         </table>
       </div>
+      <p class="nota-de-la-tabla">
+        La fecha de pago viene del estado de cuenta, o del archivo del liquidador si aún no hay acreditación.
+      </p>
     }
   </section>
 
-  <section class="seccion" aria-labelledby="titulo-creditos">
-    <h2 id="titulo-creditos" class="titulo-seccion">Créditos sin liquidación de este corte</h2>
+  <!--
+    Plegable y aparte del control (plan de la iteración 2, 1.12). El conteo y el monto son los del resumen; la búsqueda
+    y «Mostrar 20 más» filtran en el navegador la lista que ya llegó, sin contar lo filtrado (I2-D9).
+  -->
+  @let aparte = datos.resumen.creditosSinLiquidacion;
+  <details class="seccion creditos" open>
+    <summary>
+      <conc-icono nombre="siguiente" class="flecha-del-plegable" />
+      <h2 id="titulo-creditos" class="titulo-seccion">Créditos sin liquidación de este corte</h2>
+      <span class="cuantos-creditos">
+        @switch (aparte.conteo) {
+          @case (0) {
+            Ninguno
+          }
+          @case (1) {
+            1 crédito · <span class="importe">{{ aparte.monto | importe }}</span>
+          }
+          @default {
+            {{ aparte.conteo }} créditos · <span class="importe">{{ aparte.monto | importe }}</span>
+          }
+        }
+      </span>
+      <span class="texto-secundario">Aparte del control: no son de ninguna liquidación del corte</span>
+    </summary>
     @if (datos.creditosSinLiquidacion.length === 0) {
       <conc-estado-vacio tipo="exito" mensaje="Ningún crédito del periodo queda sin liquidación." />
     } @else {
-      <div class="caja-tabla">
-        <table class="tabla">
-          <caption class="solo-lector">Créditos del estado de cuenta en las fechas del corte que no corresponden a sus liquidaciones</caption>
-          <thead>
-            <tr>
-              <th scope="col">Fecha</th>
-              <th scope="col">Concepto</th>
-              <th scope="col">Documento</th>
-              <th scope="col" class="numero">Monto</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (credito of datos.creditosSinLiquidacion; track credito.partidaId) {
+      <mat-form-field class="buscar-creditos" subscriptSizing="dynamic">
+        <mat-label>Buscar</mat-label>
+        <input matInput type="search" [formControl]="busquedaDeCreditos" placeholder="Concepto o documento" />
+      </mat-form-field>
+      @if (creditosVisibles().length === 0) {
+        <conc-estado-vacio
+          tipo="sin-resultados"
+          mensaje="Ningún crédito coincide con la búsqueda"
+          [detalle]="'Búsqueda «' + busquedaDeCreditos.value.trim() + '»'"
+        >
+          <button mat-stroked-button type="button" (click)="busquedaDeCreditos.setValue('')">Limpiar la búsqueda</button>
+        </conc-estado-vacio>
+      } @else {
+        <div class="caja-tabla">
+          <table class="tabla">
+            <caption class="solo-lector">
+              Créditos del estado de cuenta en las fechas del corte que no corresponden a sus liquidaciones
+            </caption>
+            <thead>
               <tr>
-                <td class="fecha">{{ credito.fecha | fecha }}</td>
-                <td>{{ credito.concepto ?? '—' }}</td>
-                <td>{{ credito.documento ?? '—' }}</td>
-                <td class="numero importe">{{ credito.monto | importe }}</td>
+                <th scope="col">Fecha</th>
+                <th scope="col">Concepto</th>
+                <th scope="col">Documento</th>
+                <th scope="col" class="numero">Monto</th>
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              @for (credito of creditosVisibles(); track credito.partidaId) {
+                <tr>
+                  <td class="fecha">{{ credito.fecha | fecha }}</td>
+                  <td class="mono">{{ credito.concepto ?? '—' }}</td>
+                  <td class="mono">{{ credito.documento ?? '—' }}</td>
+                  <td class="numero importe">{{ credito.monto | importe }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (hayMasCreditos()) {
+          <button mat-stroked-button type="button" class="mostrar-mas" (click)="mostrarMasCreditos()">
+            Mostrar 20 más
+          </button>
+        }
+      }
     }
-  </section>
+  </details>
 } @else if (!error()) {
   <conc-cargando [lineas]="5" texto="Cargando el estado de cuenta del corte" />
 }

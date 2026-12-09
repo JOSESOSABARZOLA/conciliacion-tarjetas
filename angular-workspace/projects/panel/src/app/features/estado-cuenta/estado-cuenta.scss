@@ -141,10 +141,6 @@
   margin-bottom: 12px;
 }
 
-.creditos-aparte {
-  margin-top: 12px;
-}
-
 // Cuántas liquidaciones hay de cada resultado, como las da el backend.
 .resultados {
   margin: 0;
@@ -187,3 +183,94 @@ tfoot td {
   font-weight: normal;
   color: var(--conc-texto-secundario);
 }
+
+// Los resultados en 0, en una línea bajo los que tienen casos (plan de la iteración 2, 1.12).
+.sin-casos {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--conc-texto-secundario);
+}
+
+// La acreditación en dos líneas: la fecha arriba, el documento debajo.
+.linea {
+  display: block;
+}
+
+.linea.documento {
+  font-family: var(--conc-mono);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--conc-texto-secundario);
+}
+
+.nota-de-la-tabla {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--conc-texto-secundario);
+}
+
+// Los créditos sin liquidación, plegables (1.12).
+.creditos {
+  summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--conc-marca);
+      outline-offset: 4px;
+      border-radius: 4px;
+    }
+  }
+
+  .flecha-del-plegable {
+    transition: transform 150ms ease;
+  }
+
+  &[open] {
+    .flecha-del-plegable {
+      transform: rotate(90deg);
+    }
+
+    summary {
+      margin-bottom: 16px;
+    }
+  }
+
+  .cuantos-creditos {
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--conc-cabecera-tabla);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .texto-secundario {
+    font-size: 13px;
+  }
+
+  .buscar-creditos {
+    width: min(380px, 100%);
+    margin-bottom: 12px;
+  }
+
+  .mostrar-mas {
+    margin-top: 12px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .flecha-del-plegable {
+      transition: none;
+    }
+  }
+}
+

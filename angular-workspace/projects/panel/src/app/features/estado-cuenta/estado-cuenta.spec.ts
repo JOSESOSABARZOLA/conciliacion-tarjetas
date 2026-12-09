@@ -325,7 +325,8 @@ describe('EstadoCuenta', () => {
     expect(control.textContent).toContain('USD 6.195,36');
     expect(control.textContent).toContain('USD 4.130,25');
     expect(control.textContent).toContain('USD -2.065,11');
-    expect(control.textContent).toContain('1 crédito por USD 150,00');
+    // El conteo y el monto de los créditos sin liquidación, los del resumen, en el plegable (iteración 2, 1.12)
+    expect(elemento.querySelector('details.creditos summary')?.textContent).toContain('1 crédito · USD 150,00');
     expect(control.querySelector('[role="note"]')).toBeNull();
   });
 
@@ -344,7 +345,7 @@ describe('EstadoCuenta', () => {
     expect(control.querySelector('.veredicto')?.classList).toContain('cuadra');
     expect(control.textContent).toContain('Cuadra: lo acreditado es igual');
     expect(control.querySelector('[role="note"]')?.textContent).toContain('una diferencia puede compensar otra');
-    expect(control.textContent).toContain('Ninguno');
+    expect(elemento.querySelector('details.creditos summary')?.textContent).toContain('Ninguno');
   });
 
   it('CP-041-01-16 sin liquidaciones no hay control que mostrar', async () => {
@@ -586,4 +587,64 @@ describe('EstadoCuenta', () => {
     expect(boton(elemento, 'Elegir el pago')).toBeUndefined();
     expect(boton(elemento, 'Ninguno es el pago')).toBeUndefined();
   });
+
+  it('CP-RNF070-44 los resultados en 0 van en una línea y la acreditación en dos, con el origen de la fecha para el lector', async () => {
+    const { elemento } = await abrir(true);
+
+    const resultados = Array.from(elemento.querySelectorAll('.resultados dt')).map((dt) => dt.textContent?.trim());
+    expect(resultados).toEqual(['Por confirmar', 'Varias acreditaciones']);
+    expect(elemento.querySelector('.sin-casos')?.textContent).toBe(
+      'Sin casos: conciliadas con el banco, conciliadas con diferencia, por cruzar, con otro monto, sin acreditación, ' +
+        'pendientes legítimos y rechazadas.',
+    );
+    const acreditacion = elemento.querySelectorAll('table')[0].querySelectorAll('tbody tr')[0].querySelectorAll('.linea');
+    expect(acreditacion.length).toBe(2);
+    expect(acreditacion[1].textContent?.trim()).toBe('DOC-SINT-0');
+    expect(elemento.querySelector('table td .solo-lector')?.textContent).toMatch(/^ · del (estado de cuenta|archivo del liquidador)$/);
+    expect(elemento.querySelector('.nota-de-la-tabla')?.textContent).toContain('La fecha de pago viene del estado de cuenta');
+  });
+
+  it('CP-RNF070-44 los créditos sin liquidación se pliegan, se buscan y se muestran de 20 en 20, sin contar lo filtrado', async () => {
+    const creditos = Array.from({ length: 45 }, (_, indice) => ({
+      partidaId: 700 + indice,
+      fecha: '2026-11-26',
+      monto: '10.00',
+      concepto: indice === 44 ? 'TRANSFERENCIA SINTETICA UNICA' : `TRANSFERENCIA SINTETICA ${indice}`,
+      documento: `DOC-SINT-${700 + indice}`,
+      liquidacion5d: null,
+    }));
+    const { elemento, estable } = await abrir(false, {
+      ...VISTA,
+      resumen: { ...VISTA.resumen, creditosSinLiquidacion: { conteo: 45, monto: '450.00' } },
+      creditosSinLiquidacion: creditos,
+    });
+    const plegable = elemento.querySelector('details.creditos') as HTMLDetailsElement;
+    const filas = () => plegable.querySelectorAll('tbody tr');
+
+    expect(plegable.open).toBe(true);
+    expect(plegable.querySelector('summary')?.textContent).toContain('45 créditos · USD 450,00');
+    expect(filas().length).toBe(20);
+    boton(plegable, 'Mostrar 20 más').click();
+    await estable();
+    expect(filas().length).toBe(40);
+    boton(plegable, 'Mostrar 20 más').click();
+    await estable();
+    expect(filas().length).toBe(45);
+    expect(boton(plegable, 'Mostrar 20 más')).toBeUndefined();
+
+    const buscar = plegable.querySelector('input[type="search"]') as HTMLInputElement;
+    buscar.value = 'NINGUNA';
+    buscar.dispatchEvent(new Event('input'));
+    await estable();
+    expect(filas().length).toBe(0);
+    expect(plegable.querySelector('conc-estado-vacio')?.textContent).toContain('Ningún crédito coincide con la búsqueda');
+    // Sin distinguir mayúsculas ni tildes
+    buscar.value = ' única ';
+    buscar.dispatchEvent(new Event('input'));
+    await estable();
+    expect(filas().length).toBe(1);
+    expect(plegable.querySelector('summary')?.textContent).toContain('45 créditos');
+    expect(plegable.textContent).not.toMatch(/\b1 de 45\b|\b1 crédito\b/);
+  });
 });
+

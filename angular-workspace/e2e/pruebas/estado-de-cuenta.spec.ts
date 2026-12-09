@@ -17,7 +17,8 @@ test.describe('Estado de cuenta (rediseño, plan §7)', () => {
     ]);
     await expect(control.locator('.veredicto')).toContainText('No cuadra');
     await expect(control.locator('.cifras > div').nth(2)).toHaveClass(/no-cuadra/);
-    await expect(control).toContainText('1 crédito por USD 150,00');
+    // Los créditos sin liquidación, con el conteo y el monto del resumen, en su plegable (iteración 2, 1.12)
+    await expect(page.locator('details.creditos summary')).toContainText('1 crédito · USD 150,00');
 
     const semaforo = page.getByRole('group', { name: 'Filtrar las liquidaciones por semáforo' });
     await expect(semaforo.getByRole('button', { name: /Cuadra/ })).toContainText('2');
