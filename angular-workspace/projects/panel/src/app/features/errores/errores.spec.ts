@@ -350,7 +350,7 @@ describe('Errores', () => {
 
   it('CP-RNF070-35 un filtro sin resultados dice cuáles están activos y «Limpiar filtros» vuelve a pedir la lista sin ellos', async () => {
     const { fixture, http, estable, elemento } = await abrir(true);
-    (fixture.componentInstance as unknown as { estado: FormControl<string | null> }).estado.setValue('DESCARTADO');
+    (fixture.componentInstance as unknown as { estado: FormControl<string> }).estado.setValue('DESCARTADO');
     http
       .expectOne((otra) => otra.url === '/api/v1/cortes/7/errores' && otra.params.get('estado') === 'DESCARTADO')
       .flush({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 });

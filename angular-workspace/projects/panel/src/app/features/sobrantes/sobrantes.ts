@@ -78,7 +78,8 @@ export class Sobrantes implements OnInit {
   readonly corteId = input<string | undefined>(undefined);
 
   protected readonly corte = computed(() => (this.corteId() ? Number(this.corteId()) : null));
-  protected readonly estado = new FormControl<string | null>(null);
+  /** El estado elegido; vacío es «Todos los estados», que la lista muestra (con `null`, `mat-select` quedaría en blanco). */
+  protected readonly estado = new FormControl('', { nonNullable: true });
   /** Los estados como chips, sin conteo: el contrato no lo trae (C6). */
   protected readonly opcionesDeEstado: OpcionDeFiltro[] = [
     { valor: '', texto: 'Todos los estados' },
@@ -101,7 +102,7 @@ export class Sobrantes implements OnInit {
   }
 
   protected limpiarFiltros(): void {
-    this.estado.setValue(null);
+    this.estado.setValue('');
   }
 
   async ngOnInit(): Promise<void> {
@@ -127,7 +128,7 @@ export class Sobrantes implements OnInit {
     this.seleccion.set(new Set());
     try {
       this.pagina.set(
-        await firstValueFrom(this.sobrantes.lista(this.corte(), this.estado.value, numero, TAMANO_DE_PAGINA)),
+        await firstValueFrom(this.sobrantes.lista(this.corte(), this.estado.value || null, numero, TAMANO_DE_PAGINA)),
       );
       this.error.set(null);
     } catch (error) {

@@ -104,7 +104,8 @@ export class Errores implements OnInit {
     const codigo = this.motivo();
     return this.resumen()?.porMotivo.find((grupo) => grupo.motivo === codigo)?.etiqueta ?? codigo;
   });
-  protected readonly estado = new FormControl<string | null>(null);
+  /** El estado elegido; vacío es «Todos los estados», que la lista muestra (con `null`, `mat-select` quedaría en blanco). */
+  protected readonly estado = new FormControl('', { nonNullable: true });
   /** Los estados como chips, sin conteo: el backend no lo da por estado (C6). */
   protected readonly opcionesDeEstado: OpcionDeFiltro[] = [
     { valor: '', texto: 'Todos los estados' },
@@ -182,7 +183,7 @@ export class Errores implements OnInit {
   }
 
   protected limpiarFiltros(): void {
-    this.estado.setValue(null, { emitEvent: false });
+    this.estado.setValue('', { emitEvent: false });
     void this.verPagina(null, 0);
   }
 
@@ -191,7 +192,7 @@ export class Errores implements OnInit {
     this.seleccion.set(new Set());
     try {
       this.pagina.set(
-        await firstValueFrom(this.cortes.errores(this.corte(), motivo, numero, TAMANO_DE_PAGINA, this.estado.value)),
+        await firstValueFrom(this.cortes.errores(this.corte(), motivo, numero, TAMANO_DE_PAGINA, this.estado.value || null)),
       );
     } catch (error) {
       this.error.set(diagnosticoDe(error));

@@ -21,7 +21,7 @@
       <mat-label>Estado</mat-label>
       <mat-select [formControl]="estado">
         @for (opcion of opcionesDeEstado; track opcion.valor) {
-          <mat-option [value]="opcion.valor || null">{{ opcion.texto }}</mat-option>
+          <mat-option [value]="opcion.valor">{{ opcion.texto }}</mat-option>
         }
       </mat-select>
     </mat-form-field>

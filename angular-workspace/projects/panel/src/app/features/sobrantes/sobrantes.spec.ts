@@ -108,7 +108,7 @@ describe('Sobrantes', () => {
     expect(vacio.querySelector('.detalle')?.textContent).toContain('Aparecen aquí los vales que el liquidador pagó');
     expect(vacio.textContent).not.toContain('filtros');
 
-    (fixture.componentInstance as unknown as { estado: FormControl<string | null> }).estado.setValue('RECLAMADO');
+    (fixture.componentInstance as unknown as { estado: FormControl<string> }).estado.setValue('RECLAMADO');
     http.expectOne((otra) => otra.url === '/api/v1/sobrantes' && otra.params.get('estado') === 'RECLAMADO').flush(vacia);
     await estable();
 
