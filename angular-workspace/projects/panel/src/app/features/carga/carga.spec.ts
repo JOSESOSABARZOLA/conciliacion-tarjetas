@@ -55,4 +55,44 @@ describe('Carga', () => {
     expect(componente.banco.value).toBe(8);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Banco receptor');
   });
+
+  it('CP-RNF070-32 al lado del formulario están las últimas cargas, con su estado en palabras; el reporte del ERP no pide liquidador', async () => {
+    await TestBed.configureTestingModule({
+      imports: [Carga],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(Carga);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/bancos').flush([]);
+    http.expectOne((peticion) => peticion.url === '/api/v1/archivos' && peticion.params.get('size') === '5').flush({
+      content: [
+        { id: 3, nombreOriginal: 'entrega-sintetica.zip', estado: 'RECHAZADO', recibidoAt: '2026-12-02T09:12:00-05:00' },
+      ],
+      page: 0,
+      size: 5,
+      totalElements: 1,
+      totalPages: 1,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const elemento = fixture.nativeElement as HTMLElement;
+
+    const recientes = elemento.querySelector('aside[aria-labelledby="titulo-recientes"]');
+    expect(recientes?.textContent).toContain('entrega-sintetica.zip');
+    expect(recientes?.textContent).toContain('Rechazado ·');
+    expect(Array.from(elemento.querySelectorAll('.leyenda')).map((l) => l.textContent?.trim())).toEqual([
+      '1Tipo de archivo',
+      '2Liquidador',
+      '3Archivo',
+    ]);
+
+    (elemento.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]).click();
+    fixture.detectChanges();
+    expect(Array.from(elemento.querySelectorAll('.leyenda')).map((l) => l.textContent?.trim())).toEqual([
+      '1Tipo de archivo',
+      '2Archivo',
+    ]);
+    expect(elemento.querySelector('.opcion.elegida')?.textContent).toContain('Cuentas por cobrar');
+  });
 });

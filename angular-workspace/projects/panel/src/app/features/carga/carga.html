@@ -1,91 +1,138 @@
 <conc-encabezado
   titulo="Carga de archivos"
-  contexto="Liquidaciones de los liquidadores, el reporte de cuentas por cobrar del ERP y los estados de cuenta"
->
-  <ng-container conc-acciones>
-    <a mat-stroked-button routerLink="/ingesta">
-      <conc-icono nombre="carpeta" />
-      Ver archivos recibidos
-    </a>
-  </ng-container>
-</conc-encabezado>
+  contexto="Cada archivo se valida al recibirlo: uno repetido no se procesa otra vez y uno con errores se rechaza con su motivo."
+/>
 
 <div class="carga">
-  <section class="seccion" aria-labelledby="titulo-cargar">
-    <h2 id="titulo-cargar" class="titulo-seccion">Cargar un archivo</h2>
-    <p class="texto-secundario">
-      Se valida al recibirlo: un archivo repetido no se procesa otra vez y uno con errores se rechaza con su motivo.
-    </p>
-    <form class="campos" [formGroup]="formulario" (ngSubmit)="cargar()">
-      <mat-form-field appearance="outline">
-        <mat-label>Tipo de archivo</mat-label>
-        <mat-select formControlName="tipo">
-          @for (opcion of tipos; track opcion.valor) {
-            <mat-option [value]="opcion.valor">{{ opcion.etiqueta }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-      @if (necesitaBanco()) {
-        <mat-form-field appearance="outline">
-          <mat-label>{{ tipo.value === 'ESTADO_CUENTA' ? 'Banco receptor' : 'Liquidador' }}</mat-label>
-          <mat-select formControlName="banco">
+  <form class="seccion formulario-de-carga" aria-label="Cargar un archivo" [formGroup]="formulario" (ngSubmit)="cargar()">
+    <fieldset class="tipos">
+      <legend class="leyenda"><span class="paso" aria-hidden="true">1</span>Tipo de archivo</legend>
+      <div class="opciones">
+        @for (opcion of tipos; track opcion.valor) {
+          <label class="opcion" [class.elegida]="tipo.value === opcion.valor">
+            <input type="radio" formControlName="tipo" [value]="opcion.valor" />
+            <span class="texto-de-opcion">
+              <span class="nombre">{{ opcion.etiqueta }}</span>
+              <span class="ayuda">{{ opcion.ayuda }}</span>
+            </span>
+          </label>
+        }
+      </div>
+    </fieldset>
+
+    @if (necesitaBanco()) {
+      <div class="campo-banco">
+        <p class="leyenda" id="leyenda-banco"><span class="paso" aria-hidden="true">2</span>{{ nombreDelBanco() }}</p>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-select formControlName="banco" aria-labelledby="leyenda-banco">
             @for (opcion of bancosDelTipo(); track opcion.id) {
               <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
             }
           </mat-select>
         </mat-form-field>
-      }
-      <div class="campo-archivo">
-        <label class="archivo" for="archivo">Archivo</label>
-        <input id="archivo" type="file" (change)="elegir($event)" />
       </div>
-      <div class="acciones">
-        <button mat-flat-button type="submit" [disabled]="enviando()">
-          <conc-icono nombre="subir" />
-          Cargar
-        </button>
-      </div>
-    </form>
-  </section>
+    }
 
+    <div class="campo-archivo">
+      <p class="leyenda" id="leyenda-archivo"><span class="paso" aria-hidden="true">{{ pasoDelArchivo() }}</span>Archivo</p>
+      <div
+        class="zona"
+        [class.encima]="encima()"
+        (dragover)="alArrastrar($event)"
+        (dragleave)="encima.set(false)"
+        (drop)="alSoltar($event)"
+      >
+        <span class="icono-zona" aria-hidden="true"><conc-icono nombre="subir" /></span>
+        <p class="arrastre">Arrastre el archivo aquí</p>
+        <p class="ayuda">Un archivo por carga</p>
+        <button mat-stroked-button type="button" (click)="entrada.click()">Elegir archivo</button>
+        <input #entrada type="file" hidden (change)="elegir($event)" />
+      </div>
+      @if (archivo(); as elegido) {
+        <div class="elegido">
+          <conc-icono nombre="documento" />
+          <span class="mono nombre-archivo">{{ elegido.name }}</span>
+          <span class="ayuda">Listo para cargar</span>
+          <button mat-icon-button type="button" aria-label="Quitar el archivo" title="Quitar el archivo" (click)="quitar(entrada)">
+            <conc-icono nombre="cerrar" />
+          </button>
+        </div>
+      }
+    </div>
+
+    <div class="pie">
+      <button mat-flat-button type="submit" [disabled]="enviando()">
+        <conc-icono nombre="subir" />
+        Cargar y validar
+      </button>
+    </div>
+  </form>
+
+  <aside class="seccion recientes" aria-labelledby="titulo-recientes">
+    <h2 id="titulo-recientes" class="titulo-seccion">Cargas recientes</h2>
+    @if (recientes(); as lista) {
+      @if (lista.length === 0) {
+        <p class="ayuda">Todavía no hay archivos recibidos.</p>
+      } @else {
+        <ul>
+          @for (reciente of lista; track reciente.id) {
+            <li>
+              <conc-icono [nombre]="reciente.estado.icono" [class]="'rol--' + reciente.estado.rol" />
+              <div class="dato-reciente">
+                <p class="mono">{{ reciente.nombre }}</p>
+                <p class="ayuda">{{ reciente.estado.etiqueta }} · {{ reciente.recibidoAt | fechaHora }}</p>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    } @else if (sinRecientes()) {
+      <p class="ayuda">No se pudieron leer las cargas recientes.</p>
+    } @else {
+      <p class="ayuda">Cargando…</p>
+    }
+    <a mat-button routerLink="/ingesta" class="ver-todos">Ver todos los archivos</a>
+  </aside>
+</div>
+
+<div class="resultado-de-carga" aria-live="polite">
   @if (error(); as diagnostico) {
     <conc-diagnostico [diagnostico]="diagnostico" />
   }
   @if (cargado(); as archivo) {
-    <section class="seccion resultado-bueno" aria-live="polite">
-      <h2 class="titulo-seccion">
-        <conc-icono nombre="verificacion" />
-        Archivo {{ archivo.estado === 'PROCESADO' ? 'cargado' : 'recibido y validado' }}
-      </h2>
+    <section class="seccion resultado resultado--exito">
+      <conc-estado dominio="archivo" [codigo]="archivo.estado" />
+      <h2 class="titulo-seccion">Archivo {{ archivo.estado === 'PROCESADO' ? 'cargado' : 'recibido y validado' }}</h2>
       <dl class="datos">
-        <dt>Estado</dt>
-        <dd><conc-estado dominio="archivo" [codigo]="archivo.estado" /></dd>
         <dt>Registros</dt>
         <dd>{{ archivo.totalRegistros ?? '—' }}</dd>
         <dt>Monto</dt>
         <dd class="importe">{{ archivo.totalMonto | importe }}</dd>
       </dl>
+      <a mat-stroked-button routerLink="/corridas">Ir a cortes y corridas</a>
     </section>
   }
   @if (noProcesado(); as archivo) {
-    <section class="seccion resultado-malo" aria-live="polite">
-      @if (archivo.estado === 'DUPLICADO') {
-        <h2 class="titulo-seccion">
-          <conc-icono nombre="alerta" />
-          Archivo repetido
-        </h2>
+    @if (archivo.estado === 'DUPLICADO') {
+      <section class="seccion resultado resultado--advertencia">
+        <conc-estado dominio="archivo" codigo="DUPLICADO" />
+        <h2 class="titulo-seccion">Archivo repetido</h2>
         <p>
-          Ya se había recibido como archivo {{ archivo.archivoOriginalId }}, el {{ archivo.cargadoAt | fechaHora }}. No se
-          procesa otra vez.
+          Ya se había recibido como archivo {{ archivo.archivoOriginalId }}, el {{ archivo.cargadoAt | fechaHora }}. No
+          se procesa otra vez.
         </p>
-      } @else {
-        <h2 class="titulo-seccion">
-          <conc-icono nombre="exclamacion" />
-          {{ archivo.quePaso }}
-        </h2>
-        <p>{{ archivo.porQue }}</p>
-        <p>{{ archivo.queHacer }}</p>
-      }
-    </section>
+      </section>
+    } @else {
+      <section class="seccion resultado resultado--peligro">
+        <conc-estado dominio="archivo" codigo="RECHAZADO" />
+        <h2 class="titulo-seccion">{{ archivo.quePaso }}</h2>
+        <dl class="datos">
+          <dt>Por qué</dt>
+          <dd>{{ archivo.porQue }}</dd>
+          <dt>Qué hacer</dt>
+          <dd>{{ archivo.queHacer }}</dd>
+        </dl>
+      </section>
+    }
   }
 </div>
