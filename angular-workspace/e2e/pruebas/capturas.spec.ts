@@ -3,6 +3,7 @@ import { apiDelCorte7 } from '../datos/corte-de-ejemplo';
 import { apiDeLosCruces7 } from '../datos/cruces-de-ejemplo';
 import { apiDeLosErrores7 } from '../datos/errores-de-ejemplo';
 import { apiDelEstadoDeCuenta7 } from '../datos/estado-de-cuenta-de-ejemplo';
+import { apiDelVoucher501 } from '../datos/voucher-de-ejemplo';
 import { apiDelTablero } from '../datos/semana-de-ejemplo';
 import { ApiSintetica, conApiSintetica } from '../soporte/api-sintetica';
 
@@ -18,6 +19,7 @@ const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica }[] = [
   { nombre: 'estado-de-cuenta', ruta: '/cortes/7/estado-cuenta', api: () => apiDelEstadoDeCuenta7() },
   { nombre: 'errores', ruta: '/errores/7?rastro=1', api: () => apiDeLosErrores7() },
   { nombre: 'cruces', ruta: '/cortes/7/cruces-propuestos', api: () => apiDeLosCruces7() },
+  { nombre: 'voucher', ruta: '/cortes/7/vouchers/501', api: () => apiDelVoucher501() },
 ];
 
 test.describe('Capturas de referencia', () => {

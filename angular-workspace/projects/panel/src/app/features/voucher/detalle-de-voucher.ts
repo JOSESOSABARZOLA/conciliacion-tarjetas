@@ -1,5 +1,6 @@
 import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Encabezado } from '../../shared/encabezado/encabezado';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Router, RouterLink } from '@angular/router';
@@ -81,6 +82,7 @@ function listaDeOrigen(estado: unknown): string | null {
 @Component({
   selector: 'conc-detalle-de-voucher',
   imports: [
+    Encabezado,
     RouterLink,
     MatButtonModule,
     Cargando,
@@ -93,38 +95,73 @@ function listaDeOrigen(estado: unknown): string | null {
   ],
   templateUrl: './detalle-de-voucher.html',
   styles: `
-    section + section {
-      margin-top: 1.5rem;
+    .franja {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+      gap: 12px 24px;
+      margin: 0 0 24px;
+      padding: 16px 20px;
+      background: var(--conc-superficie);
+      border: 1px solid var(--conc-borde);
+      border-radius: var(--conc-radio-tarjeta);
     }
-    dl {
+    .franja div {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .franja dt {
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--conc-texto-secundario);
+    }
+    .franja dd {
+      margin: 0;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+    .seccion dl {
       display: grid;
       grid-template-columns: max-content 1fr;
-      gap: 0.25rem 1rem;
+      gap: 4px 16px;
     }
-    dt {
-      font-weight: 600;
+    .seccion dt {
+      color: var(--conc-texto-secundario);
     }
-    dd {
+    .seccion dd {
       margin: 0;
     }
     .inicio-erp {
-      border-inline-start: 2px solid var(--mat-sys-outline-variant);
+      border-inline-start: 2px solid var(--conc-borde);
     }
-    .difiere {
-      font-weight: 600;
+    .difiere td,
+    .difiere th {
+      font-weight: 700;
+      color: var(--conc-peligro);
+      background: var(--conc-peligro-suave);
     }
     .llave {
-      font: var(--mat-sys-label-small);
-      border: 1px solid var(--mat-sys-outline);
+      margin-inline-start: 8px;
+      padding: 0 6px;
       border-radius: 4px;
-      padding: 0 0.25rem;
-      margin-inline-start: 0.5rem;
+      background: var(--conc-llave);
+      color: var(--conc-texto);
+      font-size: 11px;
+      line-height: 16px;
+      font-weight: 600;
     }
     .por-confirmar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.5rem;
+      gap: 8px;
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: var(--conc-radio-control);
+      background: var(--conc-advertencia-contenedor);
+      color: var(--conc-advertencia);
     }
   `,
 })

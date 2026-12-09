@@ -7,93 +7,116 @@
   <conc-diagnostico [diagnostico]="diagnostico" />
   <a mat-button [routerLink]="volverAlCorte()" [state]="alVolver()">Volver al corte</a>
 } @else if (detalle(); as d) {
-  <div class="titulo">
-    <h1 class="encabezado">Voucher {{ d.vale.voucher ?? 'sin número' }}</h1>
-    <div class="acciones">
-      <a mat-button [routerLink]="volverAlCorte()" [state]="alVolver()">Volver al corte</a>
+  <conc-encabezado
+    [titulo]="'Voucher ' + (d.vale.voucher ?? 'sin número')"
+    contexto="Cómo llegó, con qué se concilia y qué se ha hecho con él"
+  >
+    <ng-container conc-acciones>
+      <a mat-button [routerLink]="volverAlCorte()" [state]="alVolver()">
+        <conc-icono nombre="anterior" />
+        Volver al corte
+      </a>
+    </ng-container>
+  </conc-encabezado>
+  <dl class="franja" aria-label="El voucher">
+    <div>
+      <dt>Estado</dt>
+      <dd><conc-estado dominio="voucher" [codigo]="d.vale.estado" /></dd>
     </div>
-  </div>
-  <dl aria-label="El voucher">
-    <dt>Estado</dt>
-    <dd><conc-estado dominio="voucher" [codigo]="d.vale.estado" /></dd>
-    <dt>Liquidación</dt>
-    <dd>{{ d.vale.liquidacion ?? '—' }}</dd>
-    <dt>Lote</dt>
-    <dd>{{ d.vale.lote ?? '—' }}</dd>
-    <dt>Autorización</dt>
-    <dd>{{ d.vale.autorizacion ?? '—' }}</dd>
-    <dt>Marca</dt>
-    <dd>{{ d.vale.marca ?? '—' }}</dd>
-    <dt>Fecha del vale</dt>
-    <dd>{{ d.vale.fecha | fecha }}</dd>
-    <dt>Valor</dt>
-    <dd class="importe">{{ d.vale.valor | importe }}</dd>
+    <div>
+      <dt>Liquidación</dt>
+      <dd>{{ d.vale.liquidacion ?? '—' }}</dd>
+    </div>
+    <div>
+      <dt>Lote</dt>
+      <dd>{{ d.vale.lote ?? '—' }}</dd>
+    </div>
+    <div>
+      <dt>Autorización</dt>
+      <dd>{{ d.vale.autorizacion ?? '—' }}</dd>
+    </div>
+    <div>
+      <dt>Marca</dt>
+      <dd>{{ d.vale.marca ?? '—' }}</dd>
+    </div>
+    <div>
+      <dt>Fecha del vale</dt>
+      <dd>{{ d.vale.fecha | fecha }}</dd>
+    </div>
+    <div>
+      <dt>Valor</dt>
+      <dd class="importe">{{ d.vale.valor | importe }}</dd>
+    </div>
     @if (d.vale.esRechazo) {
-      <dt>Rechazo</dt>
-      <dd>El liquidador lo marca como rechazo</dd>
+      <div>
+        <dt>Rechazo</dt>
+        <dd>El liquidador lo marca como rechazo</dd>
+      </div>
     }
   </dl>
 
-  <section aria-labelledby="voucher-cruce">
-    <h2 id="voucher-cruce">Vale y cuenta por cobrar</h2>
+  <section class="seccion" aria-labelledby="voucher-cruce">
+    <h2 id="voucher-cruce" class="titulo-seccion">Vale y cuenta por cobrar</h2>
     @if (d.cruce; as cruce) {
-      <table class="tabla">
-        <caption>
-          El vale y la cuenta por cobrar con que cruzó
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Dato</th>
-            <th scope="col">Vale (liquidador)</th>
-            <th scope="col" class="inicio-erp">Cuenta por cobrar (ERP)</th>
-            <th scope="col">Resultado</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (fila of filas(cruce); track fila.dato) {
-            <tr [class.difiere]="!fila.coincide">
-              <th scope="row">
-                {{ fila.nombre }}
-                @if (fila.llave) {
-                  <span class="llave">Llave</span>
-                }
-              </th>
-              @switch (fila.dato) {
-                @case ('lote') {
-                  <td>{{ d.vale.lote ?? '—' }}</td>
-                  <td class="inicio-erp">{{ cruce.cuentaPorCobrar.lote ?? '—' }}</td>
-                }
-                @case ('voucher') {
-                  <td>{{ d.vale.voucher ?? '—' }}</td>
-                  <td class="inicio-erp">{{ cruce.cuentaPorCobrar.voucher ?? '—' }}</td>
-                }
-                @case ('autorizacion') {
-                  <td>{{ d.vale.autorizacion ?? '—' }}</td>
-                  <td class="inicio-erp">{{ cruce.cuentaPorCobrar.autorizacion ?? '—' }}</td>
-                }
-                @case ('fecha') {
-                  <td>{{ d.vale.fecha | fecha }}</td>
-                  <td class="inicio-erp">{{ cruce.cuentaPorCobrar.fecha | fecha }}</td>
-                }
-                @case ('valor') {
-                  <td class="importe">{{ d.vale.valor | importe }}</td>
-                  <td class="inicio-erp importe">{{ cruce.cuentaPorCobrar.valor | importe }}</td>
-                }
-              }
-              <td [class.cuadra]="fila.coincide" [class.no-cuadra]="!fila.coincide">
-                <conc-icono [nombre]="fila.coincide ? 'verificacion' : 'cruz'" />
-                {{ fila.coincide ? 'Coincide' : 'No coincide' }}
-              </td>
+      <div class="caja-tabla">
+        <table class="tabla">
+          <caption>
+            El vale y la cuenta por cobrar con que cruzó
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Dato</th>
+              <th scope="col">Vale (liquidador)</th>
+              <th scope="col" class="inicio-erp">Cuenta por cobrar (ERP)</th>
+              <th scope="col">Resultado</th>
             </tr>
-          }
-          <tr>
-            <th scope="row">Asiento</th>
-            <td>—</td>
-            <td class="inicio-erp">{{ cruce.cuentaPorCobrar.asiento ?? '—' }}</td>
-            <td>Solo en el ERP</td>
-          </tr>
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            @for (fila of filas(cruce); track fila.dato) {
+              <tr [class.difiere]="!fila.coincide">
+                <th scope="row">
+                  {{ fila.nombre }}
+                  @if (fila.llave) {
+                    <span class="llave">Llave</span>
+                  }
+                </th>
+                @switch (fila.dato) {
+                  @case ('lote') {
+                    <td>{{ d.vale.lote ?? '—' }}</td>
+                    <td class="inicio-erp">{{ cruce.cuentaPorCobrar.lote ?? '—' }}</td>
+                  }
+                  @case ('voucher') {
+                    <td>{{ d.vale.voucher ?? '—' }}</td>
+                    <td class="inicio-erp">{{ cruce.cuentaPorCobrar.voucher ?? '—' }}</td>
+                  }
+                  @case ('autorizacion') {
+                    <td>{{ d.vale.autorizacion ?? '—' }}</td>
+                    <td class="inicio-erp">{{ cruce.cuentaPorCobrar.autorizacion ?? '—' }}</td>
+                  }
+                  @case ('fecha') {
+                    <td>{{ d.vale.fecha | fecha }}</td>
+                    <td class="inicio-erp">{{ cruce.cuentaPorCobrar.fecha | fecha }}</td>
+                  }
+                  @case ('valor') {
+                    <td class="importe">{{ d.vale.valor | importe }}</td>
+                    <td class="inicio-erp importe">{{ cruce.cuentaPorCobrar.valor | importe }}</td>
+                  }
+                }
+                <td [class.cuadra]="fila.coincide" [class.no-cuadra]="!fila.coincide">
+                  <conc-icono [nombre]="fila.coincide ? 'verificacion' : 'cruz'" />
+                  {{ fila.coincide ? 'Coincide' : 'No coincide' }}
+                </td>
+              </tr>
+            }
+            <tr>
+              <th scope="row">Asiento</th>
+              <td>—</td>
+              <td class="inicio-erp">{{ cruce.cuentaPorCobrar.asiento ?? '—' }}</td>
+              <td>Solo en el ERP</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <p>
         @if (cruce.llaves.length > 0) {
           Primero van los datos que exige la regla {{ cruce.regla }}, marcados como llave.
@@ -132,30 +155,32 @@
     }
   </section>
 
-  <section aria-labelledby="voucher-datos">
-    <h2 id="voucher-datos">Datos</h2>
+  <section class="seccion" aria-labelledby="voucher-datos">
+    <h2 id="voucher-datos" class="titulo-seccion">Datos</h2>
     @if (d.cambios.length === 0) {
       <p>Ningún dato cambió al normalizarlo.</p>
     } @else {
-      <table class="tabla">
-        <caption>Lo que cambió al normalizarlo o al reclasificarlo</caption>
-        <thead>
-          <tr>
-            <th scope="col">Dato</th>
-            <th scope="col">Como llegó</th>
-            <th scope="col">Con el que se concilia</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (cambio of d.cambios; track cambio.campo) {
+      <div class="caja-tabla">
+        <table class="tabla">
+          <caption>Lo que cambió al normalizarlo o al reclasificarlo</caption>
+          <thead>
             <tr>
-              <th scope="row">{{ dato(cambio.campo) }}</th>
-              <td>{{ cambio.original ?? '—' }}</td>
-              <td>{{ cambio.transformado ?? 'No se guarda como dato del vale' }}</td>
+              <th scope="col">Dato</th>
+              <th scope="col">Como llegó</th>
+              <th scope="col">Con el que se concilia</th>
             </tr>
-          }
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            @for (cambio of d.cambios; track cambio.campo) {
+              <tr>
+                <th scope="row">{{ dato(cambio.campo) }}</th>
+                <td>{{ cambio.original ?? '—' }}</td>
+                <td>{{ cambio.transformado ?? 'No se guarda como dato del vale' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     }
     <dl>
       <dt>Archivo</dt>
@@ -167,64 +192,68 @@
       <dt>Fila</dt>
       <dd>{{ d.origen.fila ?? '—' }}</dd>
     </dl>
-    <table class="tabla">
-      <caption>El registro tal como llegó en el archivo</caption>
-      <thead>
-        <tr>
-          <th scope="col">Columna</th>
-          <th scope="col">Dato del motor</th>
-          <th scope="col">Valor</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (columna of d.origen.recibido; track columna.columna) {
-          <tr>
-            <td>{{ columna.columna }}</td>
-            <td>{{ dato(columna.campo) }}</td>
-            <td>{{ columna.valor ?? '—' }}</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </section>
-
-  <section aria-labelledby="voucher-calculos">
-    <h2 id="voucher-calculos">Cálculos</h2>
-    @if (d.calculos.length === 0) {
-      <p>Sin cálculos para este voucher.</p>
-    } @else {
+    <div class="caja-tabla">
       <table class="tabla">
-        <caption>Los cálculos vigentes, con la versión del pack de la corrida que los hizo</caption>
+        <caption>El registro tal como llegó en el archivo</caption>
         <thead>
           <tr>
-            <th scope="col">Concepto</th>
-            <th scope="col" class="numero">Base</th>
-            <th scope="col" class="numero">Tasa</th>
-            <th scope="col" class="numero">Valor</th>
-            <th scope="col">Regla</th>
-            <th scope="col">Corrida</th>
-            <th scope="col">Versión del pack</th>
+            <th scope="col">Columna</th>
+            <th scope="col">Dato del motor</th>
+            <th scope="col">Valor</th>
           </tr>
         </thead>
         <tbody>
-          @for (calculo of d.calculos; track calculo.concepto) {
+          @for (columna of d.origen.recibido; track columna.columna) {
             <tr>
-              <th scope="row">{{ concepto(calculo) }}</th>
-              <td class="numero importe">{{ calculo.base | importe }}</td>
-              <td class="numero">{{ tasa(calculo) }}</td>
-              <td class="numero importe">{{ calculo.valor | importe }}</td>
-              <td>{{ calculo.regla }}</td>
-              <td>{{ calculo.corridaId }}</td>
-              <td>{{ calculo.packVersion }}</td>
+              <td>{{ columna.columna }}</td>
+              <td>{{ dato(columna.campo) }}</td>
+              <td>{{ columna.valor ?? '—' }}</td>
             </tr>
           }
         </tbody>
       </table>
+    </div>
+  </section>
+
+  <section class="seccion" aria-labelledby="voucher-calculos">
+    <h2 id="voucher-calculos" class="titulo-seccion">Cálculos</h2>
+    @if (d.calculos.length === 0) {
+      <p>Sin cálculos para este voucher.</p>
+    } @else {
+      <div class="caja-tabla">
+        <table class="tabla">
+          <caption>Los cálculos vigentes, con la versión del pack de la corrida que los hizo</caption>
+          <thead>
+            <tr>
+              <th scope="col">Concepto</th>
+              <th scope="col" class="numero">Base</th>
+              <th scope="col" class="numero">Tasa</th>
+              <th scope="col" class="numero">Valor</th>
+              <th scope="col">Regla</th>
+              <th scope="col">Corrida</th>
+              <th scope="col">Versión del pack</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (calculo of d.calculos; track calculo.concepto) {
+              <tr>
+                <th scope="row">{{ concepto(calculo) }}</th>
+                <td class="numero importe">{{ calculo.base | importe }}</td>
+                <td class="numero">{{ tasa(calculo) }}</td>
+                <td class="numero importe">{{ calculo.valor | importe }}</td>
+                <td>{{ calculo.regla }}</td>
+                <td>{{ calculo.corridaId }}</td>
+                <td>{{ calculo.packVersion }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     }
   </section>
 
-  <section aria-labelledby="voucher-historia">
-    <h2 id="voucher-historia">Historia</h2>
+  <section class="seccion" aria-labelledby="voucher-historia">
+    <h2 id="voucher-historia" class="titulo-seccion">Historia</h2>
     <dl>
       <dt>Error</dt>
       <dd>
