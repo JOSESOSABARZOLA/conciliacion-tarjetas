@@ -1,5 +1,6 @@
 import { Page, test } from '@playwright/test';
 import { apiDeLosArchivos } from '../datos/archivos-de-ejemplo';
+import { apiDeLasConsultas } from '../datos/consultas-de-ejemplo';
 import { apiDeLosCortes } from '../datos/cortes-de-ejemplo';
 import { apiDeLaExportacion7 } from '../datos/exportacion-de-ejemplo';
 import { apiDeLosSobrantes } from '../datos/sobrantes-de-ejemplo';
@@ -55,6 +56,14 @@ const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica; antes?
       await page.getByLabel('Fecha contable').fill('2026-11-30');
       await page.getByRole('button', { name: 'Ver la vista previa' }).click();
     },
+  },
+  { nombre: 'exportables', ruta: '/cortes/7/exportables', api: () => apiDeLasConsultas() },
+  { nombre: 'historico', ruta: '/historico', api: () => apiDeLasConsultas() },
+  {
+    nombre: 'reglas',
+    ruta: '/bank-packs/1',
+    api: () => apiDeLasConsultas(),
+    antes: (page) => page.getByRole('button', { name: 'Ver diferencias' }).click(),
   },
 ];
 

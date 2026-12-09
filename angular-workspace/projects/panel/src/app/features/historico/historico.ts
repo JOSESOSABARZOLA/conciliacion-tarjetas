@@ -11,6 +11,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
+import { Encabezado } from '../../shared/encabezado/encabezado';
+import { Icono } from '../../shared/icono/icono';
 import { firstValueFrom } from 'rxjs';
 import { ArchivosApi } from '../../core/api/archivos-api';
 import { BancosApi } from '../../core/api/bancos-api';
@@ -67,8 +69,15 @@ interface Destino {
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    Encabezado,
+    Icono,
   ],
   templateUrl: './historico.html',
+  styles: `
+    .filtros {
+      margin-bottom: 8px;
+    }
+  `,
 })
 export class Historico implements OnInit {
   private readonly api = inject(HistoricoApi);

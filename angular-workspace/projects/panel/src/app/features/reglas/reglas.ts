@@ -3,8 +3,9 @@ import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { JsonPipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
+import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
+import { Encabezado } from '../../shared/encabezado/encabezado';
+import { Icono } from '../../shared/icono/icono';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { BancosApi } from '../../core/api/bancos-api';
@@ -40,10 +41,43 @@ const TITULO_DEL_ARCHIVO: Record<string, string> = {
     FechaHoraPipe,
     JsonPipe,
     MatButtonModule,
-    MatFormFieldModule,
-    MatSelectModule,
+    ChipsDeFiltro,
+    Encabezado,
+    Icono,
   ],
   templateUrl: './reglas.html',
+  styles: `
+    .liquidadores {
+      display: block;
+      margin-bottom: 16px;
+    }
+    h3 {
+      margin: 20px 0 8px;
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 600;
+    }
+    details {
+      border-top: 1px solid var(--conc-separador);
+      padding: 8px 0;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    summary .huella {
+      font-weight: 400;
+      color: var(--conc-texto-secundario);
+    }
+    pre {
+      margin: 8px 0 0;
+      padding: 12px;
+      overflow-x: auto;
+      border-radius: 8px;
+      background: var(--conc-fondo);
+      white-space: pre-wrap;
+    }
+  `,
 })
 export class Reglas {
   private readonly api = inject(ReglasApi);
@@ -56,6 +90,11 @@ export class Reglas {
   protected readonly comun = PACK_COMUN;
   protected readonly elegido = computed(() => this.bancoId() ?? null);
   protected readonly bancos = signal<Banco[]>([]);
+  /** Los liquidadores y el pack común, como botones (rediseño, plan §7). */
+  protected readonly opcionesDeLiquidador = computed<OpcionDeFiltro[]>(() => [
+    ...this.bancos().map((banco) => ({ valor: String(banco.id), texto: banco.nombre })),
+    { valor: PACK_COMUN, texto: 'Pack común' },
+  ]);
   protected readonly versiones = signal<VersionDeReglas[]>([]);
   protected readonly reglas = signal<ReglasDelLiquidador | null>(null);
   protected readonly diferencias = signal<{ contra: VersionDeReglas; cambios: DiferenciaDeReglas[] } | null>(null);

@@ -54,12 +54,6 @@ const TAMANO_DE_PAGINA = 25;
     .filtros {
       margin-bottom: 8px;
     }
-    .filtros mat-form-field {
-      width: 12rem;
-    }
-    .paginas {
-      margin-top: 12px;
-    }
   `,
 })
 export class Ingesta implements OnInit {

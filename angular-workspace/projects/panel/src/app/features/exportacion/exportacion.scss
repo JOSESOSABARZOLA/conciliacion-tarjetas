@@ -1,11 +1,3 @@
-.regla {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0 0 16px;
-  color: var(--conc-texto-secundario);
-}
-
 // El formulario y «Antes de generar», lado a lado en pantalla ancha.
 .generacion {
   display: grid;

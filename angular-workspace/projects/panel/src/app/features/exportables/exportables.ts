@@ -5,6 +5,8 @@ import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
+import { Encabezado } from '../../shared/encabezado/encabezado';
+import { Icono } from '../../shared/icono/icono';
 import { firstValueFrom } from 'rxjs';
 import { Exportable, Pagina, TipoDeExportable } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
@@ -33,8 +35,22 @@ const TAMANO = 50;
     FechaHoraPipe,
     RouterLink,
     MatButtonModule,
+    Encabezado,
+    Icono,
   ],
   templateUrl: './exportables.html',
+  styles: `
+    .seccion .acciones {
+      margin-top: 4px;
+    }
+    .cabecera {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+  `,
 })
 export class Exportables implements OnInit {
   private readonly api = inject(ExportablesApi);

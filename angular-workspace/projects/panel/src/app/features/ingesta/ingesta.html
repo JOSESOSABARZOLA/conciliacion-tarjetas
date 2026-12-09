@@ -12,7 +12,7 @@
 <div class="lista-con-panel" [class.con-panel-abierto]="detalle() !== null">
   <section class="seccion" aria-labelledby="titulo-archivos">
     <h2 id="titulo-archivos" class="solo-lector">Lista de archivos</h2>
-    <form class="filtros formulario" [formGroup]="filtros">
+    <form class="filtros" [formGroup]="filtros">
       <mat-form-field appearance="outline">
         <mat-label>Liquidador</mat-label>
         <mat-select formControlName="bancoId">

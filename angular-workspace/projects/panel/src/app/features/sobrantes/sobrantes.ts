@@ -63,9 +63,6 @@ const ESTADOS_DEL_SOBRANTE = ['REGISTRADO', 'EXPORTADO', 'CONTABILIZADO', 'RECLA
     .cuantos {
       font-weight: 600;
     }
-    .paginas {
-      margin-top: 12px;
-    }
     .texto-contable {
       min-width: 11rem;
     }

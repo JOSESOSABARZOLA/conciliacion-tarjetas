@@ -1,18 +1,22 @@
-<h1 class="encabezado">Reglas por liquidador</h1>
-<p role="note">
-  Solo lectura. Los valores se muestran tal como están en el pack; los parámetros publicados llegarán con la pantalla
-  de parámetros.
+<conc-encabezado titulo="Reglas por liquidador" contexto="La configuración de cada pack, versión por versión" />
+
+<p class="regla" role="note">
+  <conc-icono nombre="candado" />
+  <span>
+    Solo lectura. Los valores se muestran tal como están en el pack; los parámetros publicados llegarán con la pantalla
+    de parámetros.
+  </span>
 </p>
 
-<mat-form-field appearance="outline">
-  <mat-label>Liquidador</mat-label>
-  <mat-select [value]="elegido()" (selectionChange)="elegir($event.value)">
-    @for (banco of bancos(); track banco.id) {
-      <mat-option [value]="'' + banco.id">{{ banco.nombre }}</mat-option>
-    }
-    <mat-option [value]="comun">Pack común</mat-option>
-  </mat-select>
-</mat-form-field>
+@if (bancos().length > 0) {
+  <conc-chips-de-filtro
+    class="liquidadores"
+    etiqueta="Liquidador"
+    [opciones]="opcionesDeLiquidador()"
+    [elegido]="elegido() ?? ''"
+    (cambio)="elegir($event)"
+  />
+}
 
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />
@@ -25,42 +29,44 @@
 }
 
 @if (reglas(); as version) {
-  <section aria-labelledby="titulo-version">
-    <h2 id="titulo-version">
+  <section class="seccion" aria-labelledby="titulo-version">
+    <h2 id="titulo-version" class="titulo-seccion">
       Versión {{ version.packVersion }}{{ version.vigente ? ' · vigente' : '' }}
     </h2>
     <dl class="datos">
       <dt>Desplegada</dt>
       <dd>{{ version.desplegadoAt | fechaHora }}</dd>
       <dt>Commit</dt>
-      <dd class="huella">{{ version.gitCommit }}</dd>
+      <dd class="mono">{{ version.gitCommit }}</dd>
     </dl>
 
     <h3>Parámetros efectivos</h3>
     @if (version.parametrosEfectivos.length === 0) {
       <conc-estado-vacio mensaje="Sin parámetros." />
     } @else {
-      <table class="tabla">
-        <caption>Valor que manda y de dónde sale</caption>
-        <thead>
-          <tr>
-            <th scope="col">Parámetro</th>
-            <th scope="col">Valor</th>
-            <th scope="col">Fuente</th>
-            <th scope="col">Manda</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (parametro of version.parametrosEfectivos; track parametro.clave) {
+      <div class="caja-tabla">
+        <table class="tabla">
+          <caption>Valor que manda y de dónde sale</caption>
+          <thead>
             <tr>
-              <td>{{ parametro.clave }}</td>
-              <td class="huella">{{ parametro.valor | json }}</td>
-              <td>{{ parametro.fuente ?? '—' }}</td>
-              <td>{{ parametro.origen === 'PACK' ? 'El pack' : 'Versión publicada ' + parametro.versionId }}</td>
+              <th scope="col">Parámetro</th>
+              <th scope="col">Valor</th>
+              <th scope="col">Fuente</th>
+              <th scope="col">Manda</th>
             </tr>
-          }
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            @for (parametro of version.parametrosEfectivos; track parametro.clave) {
+              <tr>
+                <td>{{ parametro.clave }}</td>
+                <td class="huella">{{ parametro.valor | json }}</td>
+                <td>{{ parametro.fuente ?? '—' }}</td>
+                <td>{{ parametro.origen === 'PACK' ? 'El pack' : 'Versión publicada ' + parametro.versionId }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     }
 
     <h3>Reglas</h3>
@@ -74,70 +80,74 @@
 }
 
 @if (versiones().length > 0) {
-  <section aria-labelledby="titulo-historial">
-    <h2 id="titulo-historial">Historial de versiones</h2>
-    <table class="tabla">
-      <caption>Versiones desplegadas, de la más reciente a la más antigua</caption>
-      <thead>
-        <tr>
-          <th scope="col">Versión</th>
-          <th scope="col">Fecha</th>
-          <th scope="col">Commit</th>
-          <th scope="col">Estado</th>
-          <th scope="col">Acciones</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (version of versiones(); track version.id) {
-          <tr [class.elegida]="reglas()?.id === version.id">
-            <td>{{ version.packVersion }}</td>
-            <td>{{ version.desplegadoAt | fechaHora }}</td>
-            <td class="huella">{{ version.gitCommit }}</td>
-            <td>{{ version.vigente ? 'Vigente' : 'Anterior' }}</td>
-            <td class="acciones">
-              <button mat-button type="button" (click)="ver(version)">Ver</button>
-              @if (reglas() && reglas()?.id !== version.id) {
-                <button mat-button type="button" (click)="compararCon(version)">Ver diferencias</button>
-              }
-            </td>
+  <section class="seccion" aria-labelledby="titulo-historial">
+    <h2 id="titulo-historial" class="titulo-seccion">Historial de versiones</h2>
+    <div class="caja-tabla">
+      <table class="tabla">
+        <caption class="solo-lector">Versiones desplegadas, de la más reciente a la más antigua</caption>
+        <thead>
+          <tr>
+            <th scope="col">Versión</th>
+            <th scope="col">Fecha</th>
+            <th scope="col">Commit</th>
+            <th scope="col">Estado</th>
+            <th scope="col"><span class="solo-lector">Acciones</span></th>
           </tr>
-        }
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          @for (version of versiones(); track version.id) {
+            <tr [class.elegida]="reglas()?.id === version.id">
+              <td>{{ version.packVersion }}</td>
+              <td class="fecha">{{ version.desplegadoAt | fechaHora }}</td>
+              <td class="mono">{{ version.gitCommit }}</td>
+              <td>{{ version.vigente ? 'Vigente' : 'Anterior' }}</td>
+              <td class="acciones">
+                <button mat-button type="button" (click)="ver(version)">Ver</button>
+                @if (reglas() && reglas()?.id !== version.id) {
+                  <button mat-button type="button" (click)="compararCon(version)">Ver diferencias</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
   </section>
 }
 
 @if (diferencias(); as comparacion) {
-  <section aria-labelledby="titulo-diferencias">
-    <h2 id="titulo-diferencias">
+  <section class="seccion" aria-labelledby="titulo-diferencias">
+    <h2 id="titulo-diferencias" class="titulo-seccion">
       Diferencias de {{ comparacion.contra.packVersion }} a {{ reglas()?.packVersion }}
     </h2>
     @if (comparacion.cambios.length === 0) {
       <conc-estado-vacio tipo="exito" mensaje="Sin diferencias entre las dos versiones." />
     } @else {
-      <table class="tabla">
-        <caption>Cada cambio, por archivo y ruta</caption>
-        <thead>
-          <tr>
-            <th scope="col">Archivo</th>
-            <th scope="col">Ruta</th>
-            <th scope="col">Cambio</th>
-            <th scope="col">Antes</th>
-            <th scope="col">Después</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (cambio of comparacion.cambios; track cambio.archivo + cambio.ruta) {
+      <div class="caja-tabla">
+        <table class="tabla">
+          <caption>Cada cambio, por archivo y ruta</caption>
+          <thead>
             <tr>
-              <td>{{ cambio.archivo }}</td>
-              <td class="huella">{{ cambio.ruta || '(todo el archivo)' }}</td>
-              <td>{{ cambio.cambio }}</td>
-              <td class="huella">{{ cambio.antes === null ? '—' : (cambio.antes | json) }}</td>
-              <td class="huella">{{ cambio.despues === null ? '—' : (cambio.despues | json) }}</td>
+              <th scope="col">Archivo</th>
+              <th scope="col">Ruta</th>
+              <th scope="col">Cambio</th>
+              <th scope="col">Antes</th>
+              <th scope="col">Después</th>
             </tr>
-          }
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            @for (cambio of comparacion.cambios; track cambio.archivo + cambio.ruta) {
+              <tr>
+                <td>{{ cambio.archivo }}</td>
+                <td class="huella">{{ cambio.ruta || '(todo el archivo)' }}</td>
+                <td>{{ cambio.cambio }}</td>
+                <td class="huella">{{ cambio.antes === null ? '—' : (cambio.antes | json) }}</td>
+                <td class="huella">{{ cambio.despues === null ? '—' : (cambio.despues | json) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     }
   </section>
 }

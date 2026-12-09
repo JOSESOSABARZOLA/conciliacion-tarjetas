@@ -1,70 +1,97 @@
-<div class="titulo">
-  <h1 class="encabezado">Exportables del corte {{ corte() }}</h1>
-  <div class="acciones">
-    <a mat-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
-  </div>
-</div>
-<p role="note">
-  Cada descarga genera el Excel en el servidor, lo archiva con su huella y queda registrada. Las columnas son
-  provisionales hasta que VERIS las defina.
+<conc-encabezado
+  [titulo]="'Exportables del corte ' + corte()"
+  [contexto]="periodo() ? 'Periodo: ' + periodo() : 'Los Excel del periodo, archivados con su huella'"
+>
+  <ng-container conc-acciones>
+    <a mat-stroked-button [routerLink]="['/cortes', corte()]">
+      <conc-icono nombre="anterior" />
+      Volver al corte
+    </a>
+  </ng-container>
+</conc-encabezado>
+
+<p class="regla" role="note">
+  <conc-icono nombre="alerta" />
+  <span>
+    Cada descarga genera el Excel en el servidor, lo archiva con su huella y queda registrada. Las columnas son
+    provisionales hasta que VERIS las defina.
+  </span>
 </p>
 
-@if (periodo(); as rango) {
-  <p>Periodo: {{ rango }}</p>
-}
-<div class="acciones">
-  <a mat-stroked-button [href]="rutaDeLoConciliado()" download>Descargar lo conciliado</a>
-  <a mat-stroked-button [href]="rutaDeLosErrores()" download>Descargar los errores</a>
-  <button mat-button type="button" (click)="verPagina(0)">Actualizar el historial</button>
-</div>
+<section class="seccion" aria-labelledby="titulo-descargar">
+  <h2 id="titulo-descargar" class="titulo-seccion">Descargar</h2>
+  <div class="acciones">
+    <a mat-flat-button [href]="rutaDeLoConciliado()" download>
+      <conc-icono nombre="descargar" />
+      Descargar lo conciliado
+    </a>
+    <a mat-stroked-button [href]="rutaDeLosErrores()" download>
+      <conc-icono nombre="descargar" />
+      Descargar los errores
+    </a>
+  </div>
+</section>
 
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />
 }
 
-@if (historial(); as resultado) {
-  @if (resultado.content.length === 0) {
-    <conc-estado-vacio mensaje="El liquidador aún no tiene exportables generados." />
-  } @else {
-    <table class="tabla">
-      <caption>Exportables del liquidador, del más reciente al más antiguo ({{ resultado.totalElements }})</caption>
-      <thead>
-        <tr>
-          <th scope="col">Generado</th>
-          <th scope="col">Tipo</th>
-          <th scope="col">Periodo</th>
-          <th scope="col" class="numero">Filas</th>
-          <th scope="col">Por</th>
-          <th scope="col">Huella SHA-256</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (exportable of resultado.content; track exportable.id) {
-          <tr>
-            <td>{{ exportable.generadoAt | fechaHora }}</td>
-            <td>{{ nombreDelTipo(exportable.tipo) }}</td>
-            <td>{{ periodoLegible(exportable.periodo) }}</td>
-            <td class="numero">{{ exportable.totalFilas }}</td>
-            <td>{{ exportable.generadoPor }}</td>
-            <td class="huella">{{ exportable.hash }}</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-    <nav class="acciones" aria-label="Páginas de exportables">
-      <button mat-button type="button" [disabled]="resultado.page === 0" (click)="verPagina(resultado.page - 1)">
-        Anterior
-      </button>
-      <button
-        mat-button
-        type="button"
-        [disabled]="resultado.page + 1 >= resultado.totalPages"
-        (click)="verPagina(resultado.page + 1)"
-      >
-        Siguiente
-      </button>
-    </nav>
+<section class="seccion" aria-labelledby="titulo-historial">
+  <div class="cabecera">
+    <h2 id="titulo-historial" class="titulo-seccion">Historial del liquidador</h2>
+    <button mat-button type="button" (click)="verPagina(0)">
+      <conc-icono nombre="historial" />
+      Actualizar el historial
+    </button>
+  </div>
+  @if (historial(); as resultado) {
+    @if (resultado.content.length === 0) {
+      <conc-estado-vacio mensaje="El liquidador aún no tiene exportables generados." />
+    } @else {
+      <div class="caja-tabla">
+        <table class="tabla">
+          <caption class="solo-lector">
+            Exportables del liquidador, del más reciente al más antiguo ({{ resultado.totalElements }})
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Generado</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Periodo</th>
+              <th scope="col" class="numero">Filas</th>
+              <th scope="col">Por</th>
+              <th scope="col">Huella SHA-256</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (exportable of resultado.content; track exportable.id) {
+              <tr>
+                <td class="fecha">{{ exportable.generadoAt | fechaHora }}</td>
+                <td>{{ nombreDelTipo(exportable.tipo) }}</td>
+                <td>{{ periodoLegible(exportable.periodo) }}</td>
+                <td class="numero">{{ exportable.totalFilas }}</td>
+                <td>{{ exportable.generadoPor }}</td>
+                <td class="huella">{{ exportable.hash }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <nav class="acciones paginas" aria-label="Páginas de exportables">
+        <button mat-button type="button" [disabled]="resultado.page === 0" (click)="verPagina(resultado.page - 1)">
+          Anterior
+        </button>
+        <button
+          mat-button
+          type="button"
+          [disabled]="resultado.page + 1 >= resultado.totalPages"
+          (click)="verPagina(resultado.page + 1)"
+        >
+          Siguiente
+        </button>
+      </nav>
+    }
+  } @else if (!error()) {
+    <conc-cargando [lineas]="3" texto="Cargando el historial de exportables" />
   }
-} @else if (!error()) {
-  <conc-cargando [lineas]="3" texto="Cargando el historial de exportables" />
-}
+</section>

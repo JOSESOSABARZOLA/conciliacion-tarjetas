@@ -300,6 +300,40 @@ a:hover {
   min-width: 16rem;
 }
 
+// Una regla o un aviso de la pantalla bajo el encabezado, con su icono (rediseño, plan §7).
+.regla {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 16px;
+  color: var(--conc-texto-secundario);
+
+  conc-icono {
+    flex: none;
+  }
+}
+
+// Los filtros de una lista: los campos en fila y sus botones al final.
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 16px;
+
+  mat-form-field {
+    width: 12rem;
+  }
+
+  > .acciones {
+    min-height: 56px;
+  }
+}
+
+// La paginación bajo una tabla.
+.paginas {
+  margin-top: 12px;
+}
+
 // Una fecha no se parte por sus guiones.
 .fecha {
   white-space: nowrap;
