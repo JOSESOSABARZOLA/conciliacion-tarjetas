@@ -15,7 +15,25 @@ export type NombreDeIcono =
   | 'punto'
   | 'menu'
   | 'mas-opciones'
-  | 'lupa';
+  | 'lupa'
+  | 'inicio'
+  | 'subir'
+  | 'descargar'
+  | 'carpeta'
+  | 'capas'
+  | 'banco'
+  | 'enlace'
+  | 'salida'
+  | 'historial'
+  | 'escudo'
+  | 'ajustes'
+  | 'salir'
+  | 'cerrar'
+  | 'anterior'
+  | 'siguiente'
+  | 'alerta'
+  | 'bandeja'
+  | 'tarjeta';
 
 /**
  * Un icono de trazo propio, en SVG local: ninguno se carga de Internet (UI_DESIGN_GUIDELINES §1; DEC-062). Es decorativo:
@@ -87,6 +105,60 @@ export type NombreDeIcono =
         @case ('lupa') {
           <circle cx="11" cy="11" r="6" />
           <path d="M15.5 15.5L20 20" />
+        }
+        @case ('inicio') {
+          <path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z" />
+        }
+        @case ('subir') {
+          <path d="M12 16V4M7 9l5-5 5 5M5 20h14" />
+        }
+        @case ('descargar') {
+          <path d="M12 4v12M7 11l5 5 5-5M5 20h14" />
+        }
+        @case ('carpeta') {
+          <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+        }
+        @case ('capas') {
+          <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />
+        }
+        @case ('banco') {
+          <path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" />
+        }
+        @case ('enlace') {
+          <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+        }
+        @case ('salida') {
+          <path d="M7 3h7l4 4v5M14 3v4h4M7 3v18h6M15 18h6M18 15l3 3-3 3" />
+        }
+        @case ('historial') {
+          <path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4M12 8v4l3 2" />
+        }
+        @case ('escudo') {
+          <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" />
+        }
+        @case ('ajustes') {
+          <path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4" />
+        }
+        @case ('salir') {
+          <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10" />
+        }
+        @case ('cerrar') {
+          <path d="M6 6l12 12M18 6L6 18" />
+        }
+        @case ('anterior') {
+          <path d="M15 6l-6 6 6 6" />
+        }
+        @case ('siguiente') {
+          <path d="M9 6l6 6-6 6" />
+        }
+        @case ('alerta') {
+          <path d="M12 4l9 16H3zM12 10v4M12 17v.5" />
+        }
+        @case ('bandeja') {
+          <path d="M4 13l2-8h12l2 8v6H4zM4 13h5l1 2h4l1-2h5" />
+        }
+        @case ('tarjeta') {
+          <path d="M3 6h18v12H3zM3 10h18M7 15h3" />
         }
         @default {
           <circle cx="12" cy="12" r="4" />

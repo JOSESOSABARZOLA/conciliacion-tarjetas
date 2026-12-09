@@ -23,6 +23,22 @@ export function formatearImporte(importe: string | null | undefined): string {
   return `USD ${signo}${miles},${centavos}`;
 }
 
+/**
+ * «26.32» → «26,32 %» (D5, AP-310). Solo cambia el separador del texto que manda el backend, sin convertirlo a número:
+ * el panel no recalcula porcentajes. Un texto que no es un porcentaje se devuelve tal cual.
+ */
+export function formatearPorcentaje(porcentaje: string | null | undefined): string {
+  if (porcentaje === null || porcentaje === undefined || porcentaje.trim() === '') {
+    return SIN_VALOR;
+  }
+  const partes = /^(-?\d+)(?:\.(\d+))?$/.exec(porcentaje.trim());
+  if (!partes) {
+    return porcentaje;
+  }
+  const [, entero, decimales] = partes;
+  return decimales === undefined ? `${entero} %` : `${entero},${decimales} %`;
+}
+
 /** «2026-11-17» → «17-nov-2026». Una marca de tiempo se lleva antes a su fecha en Ecuador. */
 export function formatearFecha(valor: string | null | undefined): string {
   if (!valor) {

@@ -2,6 +2,9 @@
 // la tipografía es la del sistema. Colores provisionales del logotipo público del cliente, hasta su guía de estilos
 // (AP-240, Q-61; UI_DESIGN_GUIDELINES §2): la paleta la genera `ng generate @angular/material:theme-color` a partir
 // del azul #276CF0 y el azul marino #05243F (_theme-colors.scss, sin editar a mano).
+//
+// Rediseño tipo dashboard (AP-310; docs/estandar-ui/plan-rediseno.md §3): los tokens `--conc-*` de abajo son los únicos
+// colores, radios y medidas del panel; ningún componente lleva colores sueltos.
 @use '@angular/material' as mat;
 @use 'theme-colors' as paleta;
 
@@ -22,16 +25,17 @@ html {
   );
 }
 
-// Los valores exactos de la marca sobre los tonos generados. El azul sobre blanco da 4,7:1 y el rojo 5,0:1; por eso
-// la superficie es blanca y el gris de los contenedores casi blanco donde puede quedar texto en azul encima.
+// Los valores exactos de la marca sobre los tonos generados. El azul sobre blanco da 4,7:1; por eso las superficies
+// de Material (tarjetas, diálogos, menús, tablas) siguen en blanco y solo el fondo de la página es gris (D2).
 html {
   @include mat.theme-overrides(
     (
       primary: #276cf0,
       on-primary: #ffffff,
       on-surface: #05243f,
+      on-surface-variant: #5a6576,
       surface: #ffffff,
-      background: #ffffff,
+      background: #f5f6f8,
       surface-container-lowest: #ffffff,
       surface-container-low: #fbfcfd,
       surface-container: #f3f4f5,
@@ -42,30 +46,159 @@ html {
       on-error: #ffffff,
     )
   );
+
+  // Botones de 40 px de alto con radio de 8 px, en el tema y no por componente (D8).
+  @include mat.button-overrides(
+    (
+      filled-container-shape: 8px,
+      outlined-container-shape: 8px,
+      text-container-shape: 8px,
+      protected-container-shape: 8px,
+      tonal-container-shape: 8px,
+      filled-container-height: 40px,
+      outlined-container-height: 40px,
+      text-container-height: 40px,
+      protected-container-height: 40px,
+      tonal-container-height: 40px,
+    )
+  );
+
+  // Marca. Sobre el azul suave, el texto va en el azul intenso: el de la marca solo da 4,0:1 (§3.3).
   --conc-marca: #276cf0;
   --conc-marca-intenso: #1f5bd1;
   --conc-marca-oscuro: #05243f;
   --conc-marca-suave: #e6eefd;
-}
+  --conc-llave: #d6e8f8;
 
-// Los dos papeles de estado que el tema de Material no trae (AP-234, decisión 3). Contraste AA sobre su contenedor
-// y sobre la superficie; se reemplazan cuando VERIS entregue su guía (Q-61).
-html {
-  --conc-exito: #1b5e20;
-  --conc-exito-contenedor: #dcedc8;
-  --conc-advertencia: #6d4c00;
-  --conc-advertencia-contenedor: #ffecb3;
+  // Neutros. El azul nunca va como texto sobre el fondo gris (4,3:1), solo sobre blanco.
+  --conc-texto: #05243f;
+  --conc-texto-secundario: #5a6576;
+  --conc-fondo: #f5f6f8;
+  --conc-superficie: #ffffff;
+  --conc-borde: #e3e6eb;
+  --conc-borde-control: #d5dae1;
+  --conc-separador: #edf0f3;
+  --conc-cabecera-tabla: #f8f9fb;
+  --conc-fila-hover: #fafbfc;
+
+  // Los cinco papeles de estado, texto sobre su contenedor: de 6,4:1 a 7,2:1 (D2).
+  --conc-exito: #166534;
+  --conc-exito-contenedor: #dcfce7;
+  --conc-advertencia: #92400e;
+  --conc-advertencia-contenedor: #fef3c7;
+  --conc-peligro: #991b1b;
+  --conc-peligro-contenedor: #fee2e2;
+  --conc-peligro-suave: #fef2f2;
+  --conc-informacion: #1e40af;
+  --conc-informacion-contenedor: #dbeafe;
+  --conc-neutro: #475569;
+  --conc-neutro-contenedor: #eef1f5;
+
+  // Barras y medidores, nunca texto: todos llegan a 3:1 sobre blanco (D3).
+  --conc-barra-peligro: #dc2626;
+  --conc-barra-advertencia: #b45309;
+  --conc-barra-exito: #16a34a;
+  --conc-barra-informacion: #0284c7;
+  --conc-barra-neutro: #64748b;
+
+  // Forma y medidas.
+  --conc-radio-tarjeta: 12px;
+  --conc-radio-control: 8px;
+  --conc-ancho-pagina: 1240px;
+  --conc-ancho-pagina-con-panel: 1320px;
+  --conc-alto-barra: 64px;
+  --conc-ancho-menu: 232px;
+  --conc-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
 }
 
 body {
   margin: 0;
-  background: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
+  background: var(--conc-fondo);
+  color: var(--conc-texto);
   font: var(--mat-sys-body-medium);
 }
 
+// Foco visible de 2 px en el azul de la marca (en blanco dentro del menú, ver el marco).
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--conc-marca);
+  outline-offset: 2px;
+}
+
+a {
+  color: var(--conc-marca);
+}
+
+a:hover {
+  color: var(--conc-marca-intenso);
+}
+
+// Títulos (D7): uno solo por pantalla, 28/36 en negrita; las secciones, 16/24 en seminegrita.
 .encabezado {
-  font: var(--mat-sys-headline-small);
+  margin: 0;
+  font: 700 28px/36px var(--mat-sys-body-medium-font);
+  letter-spacing: -0.01em;
+  color: var(--conc-texto);
+}
+
+.titulo-seccion {
+  margin: 0;
+  font: 600 16px/24px var(--mat-sys-body-medium-font);
+  color: var(--conc-texto);
+}
+
+.texto-secundario {
+  color: var(--conc-texto-secundario);
+}
+
+.ayuda {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--conc-texto-secundario);
+}
+
+// Una sección de contenido: blanca, con borde y sin sombra.
+.seccion {
+  background: var(--conc-superficie);
+  border: 1px solid var(--conc-borde);
+  border-radius: var(--conc-radio-tarjeta);
+  padding: 20px 24px;
+  margin: 0 0 24px;
+  min-width: 0;
+
+  > .titulo-seccion,
+  > header {
+    margin-bottom: 12px;
+  }
+}
+
+// Una tabla que no cabe se desplaza dentro de su caja: la página nunca se desplaza a lo ancho.
+.caja-tabla {
+  overflow-x: auto;
+  max-width: 100%;
+
+  > .tabla {
+    margin: 0;
+  }
+}
+
+.seccion > .caja-tabla {
+  margin: 0 -24px;
+  padding: 0;
+
+  .tabla th:first-child,
+  .tabla td:first-child {
+    padding-left: 24px;
+  }
+
+  .tabla th:last-child,
+  .tabla td:last-child {
+    padding-right: 24px;
+  }
 }
 
 .tarjeta {
@@ -93,8 +226,8 @@ body {
   margin-top: 1.5rem;
 }
 
-// CUI-09: la tabla base. Encabezado fijo al desplazarse, importes a la derecha (.numero) y filas que se distinguen
-// al pasar el cursor (UI_DESIGN_GUIDELINES §5).
+// CUI-09: la tabla base. Encabezado fijo al desplazarse, importes a la derecha (.numero), filas de unos 40 px (D8) que
+// se distinguen al pasar el cursor (UI_DESIGN_GUIDELINES §5).
 .tabla {
   width: 100%;
   border-collapse: separate;
@@ -103,27 +236,45 @@ body {
 
   caption {
     text-align: left;
-    font: var(--mat-sys-title-small);
+    font: 600 16px/24px var(--mat-sys-body-medium-font);
     padding-bottom: 0.5rem;
   }
 
   th,
   td {
-    padding: 0.4rem 0.6rem;
-    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--conc-separador);
     text-align: left;
+    vertical-align: middle;
   }
 
   thead th {
     position: sticky;
     top: 0;
     z-index: 1;
-    font: var(--mat-sys-label-large);
-    background: var(--mat-sys-surface-container);
+    padding-top: 10px;
+    padding-bottom: 10px;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--conc-texto-secundario);
+    background: var(--conc-cabecera-tabla);
+    border-bottom-color: var(--conc-borde);
   }
 
   tbody tr:hover {
-    background: var(--mat-sys-surface-container-low);
+    background: var(--conc-fila-hover);
+  }
+
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  tfoot th,
+  tfoot td {
+    font-weight: 600;
+    border-top: 1px solid var(--conc-borde);
+    border-bottom: 0;
   }
 }
 
@@ -140,14 +291,24 @@ body {
 .numero {
   text-align: right !important;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .importe {
-  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-family: var(--conc-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+// Lote, voucher, autorización, documentos y huellas.
+.mono {
+  font-family: var(--conc-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 .huella {
-  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-family: var(--conc-mono);
   font-size: 0.8em;
   overflow-wrap: anywhere;
 }
@@ -158,7 +319,10 @@ body {
   gap: 0.25rem 1rem;
 
   dt {
-    font: var(--mat-sys-label-large);
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 500;
+    color: var(--conc-texto-secundario);
   }
 
   dd {
@@ -167,21 +331,22 @@ body {
 }
 
 .veredicto {
-  font: var(--mat-sys-title-medium);
+  font: 600 16px/24px var(--mat-sys-body-medium-font);
 }
 
 .cuadra {
-  color: var(--mat-sys-primary);
+  color: var(--conc-exito);
 }
 
 .no-cuadra {
-  color: var(--mat-sys-error);
+  color: var(--conc-peligro);
 }
 
 .acciones {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  align-items: center;
+  gap: 8px;
 }
 
 // Una tabla con su detalle al lado (SCR-017); en pantallas estrechas, el detalle va debajo.
@@ -198,8 +363,9 @@ body {
 
   .detalle {
     padding: 1rem;
-    border: 1px solid var(--mat-sys-outline-variant);
-    border-radius: 0.5rem;
+    background: var(--conc-superficie);
+    border: 1px solid var(--conc-borde);
+    border-radius: var(--conc-radio-tarjeta);
     align-self: start;
 
     pre {
@@ -209,6 +375,30 @@ body {
   }
 }
 
+// La fila o el elemento elegido: azul suave con el texto en azul marino o en el azul intenso (5,2:1).
 .elegida {
-  background: var(--mat-sys-secondary-container);
+  background: var(--conc-marca-suave);
 }
+
+// Una rejilla de tarjetas de cifra.
+.cifras-de-la-pantalla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 16px;
+  margin: 0 0 24px;
+}
+
+// Una lista con su panel lateral (conc-panel-lateral): al lado en pantalla ancha, encima en la estrecha.
+.lista-con-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+
+  @media (min-width: 1120px) {
+    &.con-panel-abierto {
+      grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+    }
+  }
+}
+

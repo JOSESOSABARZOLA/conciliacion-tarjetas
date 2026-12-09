@@ -1,4 +1,4 @@
-import { formatearFecha, formatearFechaHora, formatearImporte, formatearPeriodo } from './formatos';
+import { formatearFecha, formatearFechaHora, formatearImporte, formatearPeriodo, formatearPorcentaje } from './formatos';
 
 describe('Formatos de Ecuador (CUI-23)', () => {
   it('da formato al importe sin convertirlo a número: miles con punto, coma decimal y signo', () => {
@@ -21,5 +21,15 @@ describe('Formatos de Ecuador (CUI-23)', () => {
     expect(formatearFecha(null)).toBe('—');
     expect(formatearPeriodo('2026-11-16 a 2026-11-30')).toBe('16-nov-2026 a 30-nov-2026');
     expect(formatearPeriodo('otro texto')).toBe('otro texto');
+  });
+
+  it('CP-RNF073-1 da formato al porcentaje con coma decimal sin convertirlo a número', () => {
+    expect(formatearPorcentaje('26.32')).toBe('26,32 %');
+    expect(formatearPorcentaje('100.00')).toBe('100,00 %');
+    expect(formatearPorcentaje('0')).toBe('0 %');
+    expect(formatearPorcentaje('-3.50')).toBe('-3,50 %');
+    expect(formatearPorcentaje(null)).toBe('—');
+    expect(formatearPorcentaje(' ')).toBe('—');
+    expect(formatearPorcentaje('sin dato')).toBe('sin dato');
   });
 });

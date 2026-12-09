@@ -17,11 +17,17 @@ import { DominioDeEstado, estadoLegible } from './catalogo-de-estados';
     .estado {
       display: inline-flex;
       align-items: center;
-      gap: 0.3rem;
-      padding: 0.1rem 0.55rem 0.1rem 0.35rem;
-      border-radius: 1rem;
-      font: var(--mat-sys-label-large);
+      gap: 4px;
+      min-height: 24px;
+      padding: 0 10px 0 6px;
+      border-radius: 999px;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 600;
       white-space: nowrap;
+    }
+    .estado conc-icono {
+      font-size: 14px;
     }
     .estado--exito {
       color: var(--conc-exito);
@@ -32,16 +38,16 @@ import { DominioDeEstado, estadoLegible } from './catalogo-de-estados';
       background: var(--conc-advertencia-contenedor);
     }
     .estado--peligro {
-      color: var(--mat-sys-on-error-container);
-      background: var(--mat-sys-error-container);
+      color: var(--conc-peligro);
+      background: var(--conc-peligro-contenedor);
     }
     .estado--informacion {
-      color: var(--mat-sys-on-primary-container);
-      background: var(--mat-sys-primary-container);
+      color: var(--conc-informacion);
+      background: var(--conc-informacion-contenedor);
     }
     .estado--neutro {
-      color: var(--mat-sys-on-surface-variant);
-      background: var(--mat-sys-surface-container-high);
+      color: var(--conc-neutro);
+      background: var(--conc-neutro-contenedor);
     }
   `,
 })
