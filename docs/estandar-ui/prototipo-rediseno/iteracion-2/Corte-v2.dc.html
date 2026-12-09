@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="es-EC">
+<head>
+<meta charset="utf-8">
+<title>Detalle del corte</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F5F6F8}
+*{box-sizing:border-box}
+a{color:#276CF0}a:hover{color:#1F5BD1}
+.app{font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:20px;color:#05243F}
+h1,h2,h3,p{margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-size:13px;font-variant-numeric:tabular-nums}
+.muted{color:#5A6576}
+.nav a{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px;border-radius:8px;color:#FFFFFF;text-decoration:none;font-weight:500}
+.nav a:hover{background:#1F5BD1;color:#fff}
+.nav a:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
+.nav a[aria-current="page"]{background:#FFFFFF;color:#05243F;font-weight:600}
+.grp{margin:20px 12px 6px;font-size:11px;line-height:16px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#FFFFFF}
+.badge{margin-left:auto;min-width:22px;height:20px;padding:0 7px;border-radius:999px;background:#05243F;color:#fff;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;font:600 14px/20px Inter,system-ui,sans-serif;border:1px solid transparent;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn svg.i{width:16px;height:16px}
+.btn.pri{background:#276CF0;color:#fff}.btn.pri:hover{background:#1F5BD1;color:#fff}
+.btn.sec{background:#fff;color:#05243F;border-color:#D5DAE1}.btn.sec:hover{background:#F5F6F8;color:#05243F}
+.btn.ghost{background:transparent;color:#276CF0;padding:0 8px}.btn.ghost:hover{background:#E6EEFD}
+.btn.peligro{background:transparent;color:#B91C1C;padding:0 8px}
+.btn[disabled]{background:#E3E6EB;color:#5A6576;border-color:transparent;cursor:not-allowed}
+.ibtn{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:8px;border:0;background:transparent;color:#334155;cursor:pointer;text-decoration:none}
+.ibtn:hover{background:#F1F3F6}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #276CF0;outline-offset:2px}
+.card{background:#fff;border:1px solid #E3E6EB;border-radius:12px}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px 0 6px;border-radius:999px;font-size:12px;line-height:16px;font-weight:600;white-space:nowrap}
+.chip svg.i{width:14px;height:14px}
+.ok{background:#DCFCE7;color:#166534}.warn{background:#FEF3C7;color:#92400E}.bad{background:#FEE2E2;color:#991B1B}.info{background:#DBEAFE;color:#1E40AF}.neu{background:#EEF1F5;color:#475569}
+.kl{font-size:13px;line-height:18px;font-weight:500;color:#5A6576}
+.kv{font-size:28px;line-height:36px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.h1{font-size:28px;line-height:36px;font-weight:700;letter-spacing:-.015em}
+.h2{font-size:16px;line-height:24px;font-weight:600}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{padding:12px;border-bottom:1px solid #EDF0F3;text-align:left;vertical-align:middle}
+.t thead th{padding:10px 12px;background:#F8F9FB;font-size:12px;line-height:16px;font-weight:600;color:#5A6576;border-bottom:1px solid #E3E6EB;white-space:nowrap}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.t tbody tr:hover td,.t tbody tr:hover th{background:#FAFBFC}
+.t td.sel,.t th.sel,.t tbody tr:hover td.sel,.t tbody tr:hover th.sel{background:#E6EEFD}
+.t tfoot td,.t tfoot th{background:#F8F9FB;font-weight:600;border-top:1px solid #E3E6EB;border-bottom:0}
+.t input[type="checkbox"]{width:18px;height:18px;accent-color:#276CF0;margin:0}
+.srch::placeholder{color:#6B7585}
+.crumbs{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0;font-size:13px;line-height:18px;color:#5A6576}
+.crumbs li+li::before{content:"/";margin-right:6px;color:#98A2B3}
+.crumbs a{color:#5A6576}
+.fchip{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:999px;border:1px solid #D5DAE1;background:#fff;color:#05243F;font:500 13px/18px Inter,system-ui,sans-serif;cursor:pointer}
+.fchip[aria-pressed="true"]{background:#E6EEFD;border-color:#276CF0;color:#1F5BD1}
+.fchip .n{font-variant-numeric:tabular-nums;color:#5A6576;font-weight:600}
+.fchip.cero{color:#5A6576;border-style:dashed}
+.campo{display:flex;flex-direction:column;gap:6px;min-width:150px}
+.campo label{font-size:12px;font-weight:600;color:#334155}
+.campo select,.campo input{height:40px;padding:0 12px;border:1px solid #C9D0DA;border-radius:8px;font:inherit;color:#05243F;background:#fff}
+.dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0}
+.dl dt{color:#5A6576;font-weight:500}.dl dd{margin:0;min-width:0}
+.no{background:#FEF2F2;color:#991B1B}
+.llave{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;font-size:10.5px;line-height:16px;font-weight:600;background:#D6E8F8;color:#1F5BD1;vertical-align:1px}
+.nueva{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;background:#FEF3C7;color:#92400E;font-size:11px;font-weight:700;letter-spacing:.02em}
+details>summary{cursor:pointer;list-style:none}
+details>summary::-webkit-details-marker{display:none}
+.vacio{display:flex;flex-direction:column;align-items:center;gap:8px;padding:32px 16px;text-align:center}
+.vacio .ico{display:grid;place-items:center;width:44px;height:44px;border-radius:12px}
+</style>
+</helmet>
+<div class="app" style="display: flex; flex-wrap: wrap; min-height: 100vh; width: 100%; background: #F5F6F8">
+<nav aria-label="Principal" class="nav" style="flex: 1 1 232px; background: #276CF0; padding: 20px 12px 24px; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 0 8px 16px">
+<div style="align-self: flex-start; padding: 6px 12px; border-radius: 10px; background: #FFFFFF"><img src="/_blob/e80c1ea067ac78e3b34e2eeae9b42e47" alt="Veris, Hacemos fácil cuidarte" style="display: block; height: 44px; width: auto"></div>
+<div style="color: #FFFFFF; font-size: 12px; line-height: 16px; font-weight: 600">Conciliación de tarjetas</div>
+</div>
+<a href="Main-v2.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Resumen</a>
+<div class="grp">Insumos</div>
+<a href="/Carga.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"></path></svg>Carga de archivos</a>
+<a href="/Archivos.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"></path></svg>Archivos recibidos</a>
+<div class="grp">Conciliación</div>
+<a href="/Cortes.dc.html" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"></path></svg>Cortes y corridas</a>
+<a href="EstadoCuenta-v2.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"></path></svg>Estado de cuenta</a>
+<a href="Vacios-v2.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="12 7.5v5.5M12 16.5h.01"></path></svg>Errores</a>
+<a href="/Cruces.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>Cruces por confirmar<span class="badge">2</span></a>
+<a href="Vacios-v2.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="12 8v8M8 12h8"></path></svg>Sobrantes</a>
+<div class="grp">Salidas</div>
+<a href="/ExportacionErp.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"></path></svg>Archivo para el ERP</a>
+<a href="Vacios-v2.dc.html#exportables"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 14l2 2 4-4"></path></svg>Exportables</a>
+<a href="/Historico.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="12 7v5l3 2"></path></svg>Histórico</a>
+<div class="grp">Configuración</div>
+<a href="/Reglas.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"></path></svg>Reglas por liquidador</a>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 64px; padding: 12px 32px; background: #fff; border-bottom: 1px solid #E3E6EB">
+<div style="flex: 1 1 0"></div>
+<div style="display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #D6E8F8; color: #1F5BD1; font-weight: 700; font-size: 13px">AS</span>
+<div style="line-height: 16px"><div style="font-weight: 600">Analista sintético</div><div class="muted" style="font-size: 12px">Analista</div></div>
+</div>
+<a class="ibtn" href="/Acceso.dc.html" aria-label="Salir"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"></path></svg></a>
+</header>
+<p style="padding: 6px 32px; background: #E6EEFD; color: #1F5BD1; font-size: 12px; line-height: 16px">Datos sintéticos y formatos provisionales: las cifras y los archivos de este panel no son definitivos.</p>
+<div style="width: 100%; max-width: 1440px; margin: 0 auto; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<ol class="crumbs" aria-label="Estás en"><li><a href="Main-v2.dc.html">Inicio</a></li><li><a href="/Cortes.dc.html">Cortes y corridas</a></li><li aria-current="page">Diners Club · 04 al 10-nov-2026</li></ol>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 class="h1">Diners Club</h1>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><span class="num muted">Corte del 04 al 10-nov-2026</span><span class="chip info"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Abierto</span><span class="chip ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.5 2.5L16 9.5"></path></svg>La ecuación de control cuadra</span></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<a class="btn sec" href="EstadoCuenta-v2.dc.html">Estado de cuenta</a>
+<a class="btn sec" href="/ExportacionErp.dc.html">Archivo para el ERP</a>
+<button class="btn pri" type="button">Conciliar con las cuentas por cobrar</button>
+<button class="ibtn" type="button" aria-label="Más acciones del corte" style="border: 1px solid #D5DAE1"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"></path></svg></button>
+</div>
+</div>
+</div>
+
+<section class="card" aria-labelledby="t-etapas">
+<h2 id="t-etapas" class="sr">Etapas del corte</h2>
+<ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr))">
+<li style="display: flex; gap: 12px; padding: 16px"><span aria-hidden="true" style="display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #16A34A; color: #fff; flex: none"><svg class="i" viewBox="0 0 24 24" style="width: 16px; height: 16px"><path d="M6 12.5l4 4 8-9"></path></svg></span><div><p style="font-weight: 600"><span class="sr">Lista: </span>1. Preparar</p><p class="muted" style="font-size: 13px; line-height: 18px">Preparado</p></div></li>
+<li style="display: flex; gap: 12px; padding: 16px; border-left: 1px solid #EDF0F3"><span aria-hidden="true" style="display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #16A34A; color: #fff; flex: none"><svg class="i" viewBox="0 0 24 24" style="width: 16px; height: 16px"><path d="M6 12.5l4 4 8-9"></path></svg></span><div><p style="font-weight: 600"><span class="sr">Lista: </span>2. Decidir con el banco</p><p class="muted" style="font-size: 13px; line-height: 18px">12 de 12 conciliadas</p></div></li>
+<li style="display: flex; gap: 12px; padding: 16px; border-left: 1px solid #EDF0F3"><span aria-hidden="true" style="display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #16A34A; color: #fff; flex: none"><svg class="i" viewBox="0 0 24 24" style="width: 16px; height: 16px"><path d="M6 12.5l4 4 8-9"></path></svg></span><div><p style="font-weight: 600"><span class="sr">Lista: </span>3. Conciliar con CxC</p><p class="muted" style="font-size: 13px; line-height: 18px">Corrida 2 · 08-dic-2026 14:19</p></div></li>
+<li style="display: flex; gap: 12px; padding: 16px; border-left: 1px solid #EDF0F3; background: #F2F6FE"><span aria-hidden="true" style="display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #276CF0; color: #276CF0; font-weight: 700; font-size: 13px; flex: none">4</span><div><p style="font-weight: 600"><span class="sr">En curso: </span>4. Cerrar el corte</p><p class="muted" style="font-size: 13px; line-height: 18px"><a href="#t-cierre">Ver lo que falta</a></p></div></li>
+</ol>
+</section>
+
+<section aria-label="Cifras del corte" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px">
+<div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 6px"><span class="kl">Vales del corte</span><div class="kv">3.567</div><p class="muted num" style="font-size: 13px">USD 105.864,77 declarados</p></div>
+<div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 6px"><span class="kl">Cruce con cuentas por cobrar</span><div class="kv">99,94 %</div><div aria-hidden="true" style="height: 6px; border-radius: 3px; background: #EEF0F4; overflow: hidden; display: flex"><span style="width: 99.94%; background: #276CF0"></span></div></div>
+<div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 6px"><span class="kl">Errores abiertos</span><div class="kv" style="display: flex; align-items: center; gap: 8px">0<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 22px; height: 22px; color: #16A34A"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.5 2.5L16 9.5"></path></svg></div><p class="muted" style="font-size: 13px">Ningún vale con error</p></div>
+<div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 6px; border-color: #FCD34D; box-shadow: inset 0 3px 0 #F59E0B"><span class="kl">Cruces débiles por confirmar</span><div class="kv">2</div><p class="muted num" style="font-size: 13px">USD 143,72 · <a href="/Cruces.dc.html" style="font-weight: 600">Confirmar</a></p></div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<section class="card" aria-labelledby="t-comp" style="flex: 999 1 560px; min-width: 0; overflow: hidden">
+<div style="padding: 18px 20px 12px; display: flex; flex-direction: column; gap: 2px"><h2 id="t-comp" class="h2">Composición del corte</h2><p class="muted" style="font-size: 13px">Dónde está cada vale después de la última conciliación</p></div>
+<div style="padding: 0 20px 16px"><div aria-hidden="true" style="display: flex; gap: 2px; height: 16px; border-radius: 6px; overflow: hidden"><span style="flex: 3565 1 0; background: #16A34A"></span><span style="flex: 2 0 0; min-width: 6px; background: #F59E0B"></span><span style="flex: 24 0 0; min-width: 6px; background: #64748B"></span></div></div>
+<table class="t">
+<thead><tr><th scope="col" style="width: 56%">Categoría</th><th scope="col" style="width: 16%; text-align: right">Vales</th><th scope="col" style="width: 28%; text-align: right">Importe</th></tr></thead>
+<tbody>
+<tr><th scope="row" style="font-weight: 500"><span style="display: inline-flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 2px; background: #16A34A"></span>Conciliadas</span></th><td class="num" style="text-align: right">3.565</td><td class="num" style="text-align: right">USD 105.721,05</td></tr>
+<tr><th scope="row" style="font-weight: 500"><span style="display: inline-flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 2px; background: #F59E0B"></span><a href="/Cruces.dc.html">Cruces débiles por confirmar</a></span></th><td class="num" style="text-align: right">2</td><td class="num" style="text-align: right">USD 143,72</td></tr>
+<tr><th scope="row" style="font-weight: 500"><span style="display: inline-flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 2px; background: #64748B"></span>Excluidas</span></th><td class="num" style="text-align: right">24</td><td class="num" style="text-align: right">USD 0,00</td></tr>
+</tbody>
+<tfoot><tr><th scope="row">Total declarado</th><td class="num" style="text-align: right">3.567</td><td class="num" style="text-align: right">USD 105.864,77</td></tr></tfoot>
+</table>
+<p class="muted" style="padding: 10px 20px 14px; font-size: 12px; line-height: 16px; border-top: 1px solid #EDF0F3">Sin vales en: pendientes legítimas, esperando al banco, errores abiertos, sobrantes y rechazadas. Diferencia contra lo declarado: 0 vales · USD 0,00.</p>
+</section>
+
+<div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<section class="card" aria-labelledby="t-cierre" style="padding: 18px 20px 6px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><h2 id="t-cierre" class="h2" style="margin-bottom: 8px">Para cerrar el corte</h2></div>
+<ul style="list-style: none; margin: 0; padding: 0">
+<li style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #EDF0F3"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="color: #D97706"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><span style="flex: 1"><span class="sr">Pendiente: </span>Cruces débiles</span><a href="/Cruces.dc.html" style="font-size: 13px; font-weight: 600">2 por confirmar</a></li>
+<li style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #EDF0F3"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="color: #D97706"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><span style="flex: 1"><span class="sr">Pendiente: </span>Archivo contabilizado en el ERP</span><a href="/ExportacionErp.dc.html" style="font-size: 13px; font-weight: 600">Generado, sin entregar</a></li>
+<li style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #EDF0F3"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="color: #64748B"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><span style="flex: 1"><span class="sr">Pendiente: </span>Cuenta transitoria en cero</span><span class="muted" style="font-size: 13px">Sin calcular</span></li>
+<li style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #EDF0F3"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="color: #16A34A"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.5 2.5L16 9.5"></path></svg><span style="flex: 1"><span class="sr">Listo: </span>Errores abiertos</span><span class="muted" style="font-size: 13px">Ninguno</span></li>
+<li style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #EDF0F3"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="color: #16A34A"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.5 2.5L16 9.5"></path></svg><span style="flex: 1"><span class="sr">Listo: </span>Sobrantes sin exportar</span><span class="muted" style="font-size: 13px">Ninguno</span></li>
+<li style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #EDF0F3"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="color: #16A34A"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.5 2.5L16 9.5"></path></svg><span style="flex: 1"><span class="sr">Listo: </span>Vales esperando al banco</span><span class="muted" style="font-size: 13px">Ninguno</span></li>
+</ul>
+</section>
+<section class="card" aria-labelledby="t-corridas" style="padding: 18px 20px">
+<h2 id="t-corridas" class="h2" style="margin-bottom: 10px">Corridas</h2>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px">
+<li style="display: flex; gap: 10px"><span aria-hidden="true" style="width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: #16A34A; flex: none"></span><div><p style="font-weight: 600">2 · Conciliación <span class="muted" style="font-weight: 400">· completada</span></p><p class="muted num" style="font-size: 13px">08-dic-2026 14:19 · cuadra · 99,94 %</p></div></li>
+<li style="display: flex; gap: 10px"><span aria-hidden="true" style="width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: #16A34A; flex: none"></span><div><p style="font-weight: 600">1 · Preparación <span class="muted" style="font-weight: 400">· completada</span></p><p class="muted num" style="font-size: 13px">08-dic-2026 09:57 · cuadra</p></div></li>
+</ol>
+</section>
+</div>
+</div>
+
+<section class="card" aria-labelledby="t-vouchers" style="overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 20px 12px">
+<h2 id="t-vouchers" class="h2">Vouchers del corte</h2>
+<button class="btn sec" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"></path></svg>Exportar a Excel</button>
+</div>
+<form role="search" aria-label="Filtros de los vouchers" style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 0 20px 16px">
+<div class="campo" style="flex: 2 1 260px"><label for="v-buscar">Buscar</label><input id="v-buscar" class="srch" type="search" placeholder="Voucher, lote o autorización"></div>
+<div class="campo" style="flex: 1 1 200px"><label for="v-estado">Estado</label><select id="v-estado"><option>Todos los estados</option><option>Conciliado</option><option>Por confirmar</option><option>Exportado</option><option>Contabilizado</option><option>Con error</option></select></div>
+<div class="campo" style="flex: 1 1 200px"><label for="v-orden">Ordenar por</label><select id="v-orden"><option>Voucher, ascendente</option><option>Valor, de mayor a menor</option></select></div>
+</form>
+<div style="overflow-x: auto; border-top: 1px solid #E3E6EB">
+<table class="t" style="min-width: 860px">
+<thead><tr>
+<th scope="col" style="width: 14%">Voucher</th>
+<th scope="col" style="width: 13%">Lote</th>
+<th scope="col" style="width: 14%">Autorización</th>
+<th scope="col" style="width: 15%">Liquidación</th>
+<th scope="col" style="width: 14%; text-align: right">Valor</th>
+<th scope="col" style="width: 12%; text-align: right">Comisión</th>
+<th scope="col" style="width: 18%">Estado</th>
+</tr></thead>
+<tbody>
+<tr><th scope="row" class="mono" style="font-weight: 600"><a href="/Voucher.dc.html">10086</a></th><td class="mono">266010</td><td class="mono">814720</td><td class="mono">56808000</td><td class="num" style="text-align: right">USD 55,54</td><td class="num muted" style="text-align: right">USD 3,83</td><td><span class="chip info"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>Exportado</span></td></tr>
+<tr><th scope="row" class="mono" style="font-weight: 600"><a href="/Voucher.dc.html">1019</a></th><td class="mono">267001</td><td class="mono">433756</td><td class="mono">56843842</td><td class="num" style="text-align: right">USD 61,73</td><td class="num muted" style="text-align: right">USD 3,55</td><td><span class="chip info"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>Exportado</span></td></tr>
+<tr><th scope="row" class="mono" style="font-weight: 600"><a href="/Voucher.dc.html">112001</a></th><td class="mono">268112</td><td class="mono">283066</td><td class="mono">56829206</td><td class="num" style="text-align: right">USD 38,99</td><td class="num muted" style="text-align: right">USD 1,26</td><td><span class="chip info"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>Exportado</span></td></tr>
+<tr><th scope="row" class="mono" style="font-weight: 600"><a href="/Voucher.dc.html">12010</a></th><td class="mono">271012</td><td class="mono">181054</td><td class="mono">56884294</td><td class="num" style="text-align: right">USD 46,62</td><td class="num muted" style="text-align: right">USD 1,50</td><td><span class="chip info"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>Exportado</span></td></tr>
+<tr><th scope="row" class="mono" style="font-weight: 600"><a href="/Voucher.dc.html">16015</a></th><td class="mono">267016</td><td class="mono">780207</td><td class="mono">56843842</td><td class="num" style="text-align: right">USD 112,65</td><td class="num muted" style="text-align: right">USD 6,48</td><td><span class="chip info"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>Exportado</span></td></tr>
+<tr><th scope="row" class="mono" style="font-weight: 600"><a href="/Voucher.dc.html">161003</a></th><td class="mono">268161</td><td class="mono">719293</td><td class="mono">56870334</td><td class="num" style="text-align: right">USD 225,40</td><td class="num muted" style="text-align: right">USD 12,96</td><td><span class="chip info"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>Exportado</span></td></tr>
+</tbody>
+</table>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px 8px 20px; border-top: 1px solid #EDF0F3">
+<p class="muted num" style="font-size: 13px">1–50 de 3.567 vouchers</p>
+<div style="display: flex; align-items: center; gap: 8px"><label for="v-tam" class="muted" style="font-size: 13px">Por página</label><select id="v-tam" style="height: 36px; padding: 0 8px; border: 1px solid #C9D0DA; border-radius: 8px; font: inherit; background: #fff"><option>50</option><option>100</option><option>200</option></select><button class="ibtn" type="button" aria-label="Página anterior" disabled style="opacity: 0.4"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><span class="num" style="font-size: 13px">1 de 72</span><button class="ibtn" type="button" aria-label="Página siguiente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button></div>
+</div>
+</section>
+
+<p class="card" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 20px"><span class="muted">Las liquidaciones del corte y su pago están en el estado de cuenta.</span><a class="btn ghost" href="EstadoCuenta-v2.dc.html">Ver en el estado de cuenta<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a></p>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
