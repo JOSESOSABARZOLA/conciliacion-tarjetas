@@ -1,5 +1,6 @@
 import { Page, test } from '@playwright/test';
 import { apiDeLosArchivos } from '../datos/archivos-de-ejemplo';
+import { apiDeLosCortes } from '../datos/cortes-de-ejemplo';
 import { apiDelCorte7 } from '../datos/corte-de-ejemplo';
 import { apiDeLosCruces7 } from '../datos/cruces-de-ejemplo';
 import { apiDeLosErrores7 } from '../datos/errores-de-ejemplo';
@@ -28,6 +29,15 @@ const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica; antes?
     ruta: '/ingesta',
     api: () => apiDeLosArchivos(),
     antes: (page) => page.getByRole('button', { name: 'Ver el detalle de liquidacion-liq-a-sintetica.xlsx' }).click(),
+  },
+  {
+    nombre: 'cortes',
+    ruta: '/corridas',
+    api: () => apiDeLosCortes(),
+    antes: async (page) => {
+      await page.getByRole('button', { name: /Acciones de el corte del 17-nov-2026/ }).click();
+      await page.getByRole('menuitem', { name: 'Ver resultado' }).click();
+    },
   },
 ];
 

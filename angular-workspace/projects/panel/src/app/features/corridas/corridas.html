@@ -1,59 +1,17 @@
-<h1 class="encabezado">Cortes y corridas</h1>
-<mat-form-field appearance="outline">
-  <mat-label>Liquidador</mat-label>
-  <mat-select [formControl]="banco">
-    @for (opcion of bancos(); track opcion.id) {
-      <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
-    }
-  </mat-select>
-</mat-form-field>
+<conc-encabezado titulo="Cortes y corridas" contexto="Un corte agrupa una semana de liquidaciones de un liquidador." />
+
+@if (bancos().length > 0) {
+  <conc-chips-de-filtro
+    etiqueta="Liquidador"
+    [opciones]="opcionesDeBanco()"
+    [elegido]="banco.value === null ? '' : '' + banco.value"
+    (cambio)="elegirBanco($event)"
+  />
+}
 
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />
 }
-
-<table class="tabla">
-  <caption>Cortes del liquidador, del más reciente al más antiguo</caption>
-  <thead>
-    <tr>
-      <th scope="col">Desde</th>
-      <th scope="col">Hasta</th>
-      <th scope="col">Estado</th>
-      <th scope="col" class="numero">Archivos por preparar</th>
-      <th scope="col">Última corrida</th>
-      <th scope="col">Acciones</th>
-    </tr>
-  </thead>
-  <tbody>
-    @for (corte of cortes(); track corte.corteId) {
-      <tr>
-        <td>{{ corte.fechaDesde | fecha }}</td>
-        <td>{{ corte.fechaHasta | fecha }}</td>
-        <td><conc-estado dominio="corte" [codigo]="corte.estado" /></td>
-        <td class="numero">{{ corte.insumosPorConciliar }}</td>
-        <td>
-          @if (corte.ultimaCorridaEstado; as estado) {
-            <conc-estado dominio="corrida" [codigo]="estado" />
-          } @else {
-            Ninguna
-          }
-        </td>
-        <td class="acciones">
-          @if (sePuedePreparar(corte)) {
-            <button mat-flat-button type="button" (click)="preparar(corte)">Preparar</button>
-          }
-          <conc-acciones-de-fila [acciones]="acciones(corte)" [fila]="'el corte del ' + (corte.fechaHasta | fecha)" />
-        </td>
-      </tr>
-    } @empty {
-      <tr>
-        <td colspan="6">
-          <conc-estado-vacio mensaje="Este liquidador todavía no tiene cortes: cargue una liquidación." />
-        </td>
-      </tr>
-    }
-  </tbody>
-</table>
 
 @if (corrida(); as actual) {
   @if (actual.estado === 'EN_EJECUCION') {
@@ -61,3 +19,66 @@
   }
   <conc-resultado-de-corrida [corrida]="actual" />
 }
+
+<section class="seccion" aria-labelledby="titulo-cortes">
+  <h2 id="titulo-cortes" class="titulo-seccion">Cortes de {{ nombreDelBanco() }}</h2>
+  <p class="texto-secundario subtitulo">Del más reciente al más antiguo</p>
+  <div class="caja-tabla">
+    <table class="tabla">
+      <caption class="solo-lector">Cortes del liquidador, del más reciente al más antiguo</caption>
+      <thead>
+        <tr>
+          <th scope="col">Periodo</th>
+          <th scope="col">Estado</th>
+          <th scope="col" class="numero">Archivos por preparar</th>
+          <th scope="col">Última corrida</th>
+          <th scope="col"><span class="solo-lector">Acciones</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (corte of cortes(); track corte.corteId) {
+          <tr>
+            <td>
+              <span class="fecha">{{ corte.fechaDesde | fecha }}</span> al
+              <span class="fecha">{{ corte.fechaHasta | fecha }}</span>
+            </td>
+            <td><conc-estado dominio="corte" [codigo]="corte.estado" /></td>
+            <td class="numero">{{ corte.insumosPorConciliar }}</td>
+            <td>
+              @if (corte.ultimaCorridaEstado; as estado) {
+                <conc-estado dominio="corrida" [codigo]="estado" />
+                <span class="texto-secundario numero-de-corrida">Corrida {{ corte.ultimaCorridaId }}</span>
+              } @else {
+                <span class="texto-secundario">Ninguna</span>
+              }
+            </td>
+            <td class="acciones">
+              @if (puedeOperar() && corte.estado === 'ABIERTO') {
+                @let motivo = motivoParaNoPreparar(corte);
+                <button
+                  mat-flat-button
+                  type="button"
+                  [disabled]="motivo !== null"
+                  [attr.aria-describedby]="motivo ? 'motivo-preparar-' + corte.corteId : null"
+                  (click)="preparar(corte)"
+                >
+                  Preparar
+                </button>
+                @if (motivo) {
+                  <span [id]="'motivo-preparar-' + corte.corteId" class="motivo">{{ motivo }}</span>
+                }
+              }
+              <conc-acciones-de-fila [acciones]="acciones(corte)" [fila]="'el corte del ' + (corte.fechaHasta | fecha)" />
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5">
+              <conc-estado-vacio mensaje="Este liquidador todavía no tiene cortes: cargue una liquidación." />
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

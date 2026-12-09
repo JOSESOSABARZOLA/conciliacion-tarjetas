@@ -2,12 +2,12 @@ import { AccionDeFila, AccionesDeFila } from '../../shared/acciones-de-fila/acci
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { FormControl } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSelectModule } from '@angular/material/select';
+import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
+import { Encabezado } from '../../shared/encabezado/encabezado';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { BancosApi } from '../../core/api/bancos-api';
@@ -36,14 +36,35 @@ const SONDEO_OCULTO_MS = 10_000;
     EstadoVacio,
     EtiquetaDeEstado,
     FechaPipe,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatSelectModule,
     MatButtonModule,
     MatProgressBarModule,
     ResultadoDeCorrida,
+    ChipsDeFiltro,
+    Encabezado,
   ],
   templateUrl: './corridas.html',
+  styles: `
+    conc-chips-de-filtro {
+      display: block;
+      margin-bottom: 16px;
+    }
+    .subtitulo {
+      margin: 0 0 12px;
+      font-size: 13px;
+      line-height: 18px;
+    }
+    .numero-de-corrida {
+      display: block;
+      margin-top: 2px;
+      font-size: 13px;
+      line-height: 18px;
+    }
+    .motivo {
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--conc-texto-secundario);
+    }
+  `,
 })
 export class Corridas implements OnInit {
   private readonly bancosApi = inject(BancosApi);
@@ -59,10 +80,21 @@ export class Corridas implements OnInit {
   protected readonly corrida = signal<Corrida | null>(null);
   protected readonly error = signal<Diagnostico | null>(null);
   protected readonly puedeOperar = signal(false);
+  /** El liquidador elegido, como señal, para el título de la tabla. */
+  private readonly bancoElegido = signal<number | null>(null);
+  protected readonly opcionesDeBanco = computed<OpcionDeFiltro[]>(() =>
+    this.bancos().map((banco) => ({ valor: String(banco.id), texto: banco.nombre })),
+  );
+  protected readonly nombreDelBanco = computed(
+    () => this.bancos().find((banco) => banco.id === this.bancoElegido())?.nombre ?? 'el liquidador',
+  );
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.detenerSondeo());
-    this.banco.valueChanges.subscribe(() => void this.cargarCortes());
+    this.banco.valueChanges.subscribe((banco) => {
+      this.bancoElegido.set(banco);
+      void this.cargarCortes();
+    });
   }
 
   async ngOnInit(): Promise<void> {
@@ -109,19 +141,27 @@ export class Corridas implements OnInit {
     return acciones;
   }
 
-  /** Preparar es la etapa 1 (AP-293): hay archivos validados del corte que esperan su preparación. */
-  protected sePuedePreparar(corte: CorteDeBanco): boolean {
-    return (
-      this.puedeOperar() &&
-      corte.estado === 'ABIERTO' &&
-      corte.insumosPorConciliar > 0 &&
-      corte.ultimaCorridaEstado !== 'EN_EJECUCION'
-    );
+  protected elegirBanco(valor: string): void {
+    this.banco.setValue(Number(valor));
+  }
+
+  /**
+   * Preparar es la etapa 1 (AP-293): hay archivos validados del corte que esperan su preparación. Si no se puede, el
+   * botón queda deshabilitado y dice por qué (rediseño, plan §7).
+   */
+  protected motivoParaNoPreparar(corte: CorteDeBanco): string | null {
+    if (corte.ultimaCorridaEstado === 'EN_EJECUCION') {
+      return 'Hay una corrida en curso';
+    }
+    if (corte.insumosPorConciliar === 0) {
+      return 'Sin archivos nuevos que preparar';
+    }
+    return null;
   }
 
   protected async preparar(corte: CorteDeBanco): Promise<void> {
     const banco = this.banco.value;
-    if (banco === null) {
+    if (banco === null || !this.puedeOperar() || corte.estado !== 'ABIERTO' || this.motivoParaNoPreparar(corte) !== null) {
       return;
     }
     this.error.set(null);

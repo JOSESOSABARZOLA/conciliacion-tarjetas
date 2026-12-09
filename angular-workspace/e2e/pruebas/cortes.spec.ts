@@ -1,0 +1,44 @@
+import { expect, test } from '@playwright/test';
+import { apiDeLosCortes } from '../datos/cortes-de-ejemplo';
+import { conApiSintetica } from '../soporte/api-sintetica';
+
+test.describe('Cortes y corridas (rediseño, plan §7)', () => {
+  test('CP-RNF070-18 el liquidador se elige con botones y «Preparar» deshabilitado dice por qué', async ({ page }) => {
+    const { sinRespuesta } = await conApiSintetica(page, apiDeLosCortes());
+    await page.goto('/corridas');
+
+    const liquidadores = page.getByRole('group', { name: 'Liquidador' });
+    await expect(liquidadores.getByRole('button', { name: 'Liquidador A' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('heading', { name: 'Cortes de Liquidador A' })).toBeVisible();
+
+    const filas = page.locator('tbody tr');
+    await expect(filas).toHaveCount(3);
+    await expect(filas.nth(0).getByRole('button', { name: 'Preparar' })).toBeEnabled();
+    const sinArchivos = filas.nth(1).getByRole('button', { name: 'Preparar' });
+    await expect(sinArchivos).toBeDisabled();
+    await expect(sinArchivos).toHaveAccessibleDescription('Sin archivos nuevos que preparar');
+    await expect(filas.nth(2).getByRole('button', { name: 'Preparar' })).toHaveCount(0);
+    expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF075-9 el resultado de la corrida muestra los términos de la ecuación tal como llegan', async ({ page }) => {
+    const { sinRespuesta } = await conApiSintetica(page, apiDeLosCortes());
+    await page.goto('/corridas');
+
+    await page.getByRole('button', { name: /Acciones de el corte del 17-nov-2026/ }).click();
+    await page.getByRole('menuitem', { name: 'Ver resultado' }).click();
+    const resultado = page.getByRole('region', { name: 'Corrida 15' });
+    await expect(resultado).toContainText('La ecuación de control cuadra');
+    await expect(resultado.locator('tbody tr').first()).toContainText('19');
+    await expect(resultado).toContainText('USD 4.910,44');
+    expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF070-19 a 400 px la pantalla no se desplaza a lo ancho', async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 800 });
+    await conApiSintetica(page, apiDeLosCortes());
+    await page.goto('/corridas');
+    await expect(page.locator('tbody tr')).toHaveCount(3);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
+  });
+});
