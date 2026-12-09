@@ -58,6 +58,8 @@ export CONCILIACION_PACKS_COMMIT=$(git rev-parse HEAD)   # el commit de config/,
 java -jar conciliacion-api/target/conciliacion-api-0.1.0-SNAPSHOT.jar   # arranca; necesita la base de datos (abajo)
 ```
 
+**Pruebas en una terminal con `.env` cargado:** heredan `SPRING_PROFILES_ACTIVE=local`, y CP-SEC012-1, que comprueba que fuera de ese perfil no existe el acceso de prueba, falla con 401. `verificar-todo.sh` quita la variable para el backend; a mano, usa `env -u SPRING_PROFILES_ACTIVE mvn -B verify` (AP-307).
+
 ### Packs al arrancar (AP-186)
 
 Después de las migraciones, la aplicación lee `config/` (`CONCILIACION_PACKS_RUTA`). Valida el pack común y el de cada liquidador, y registra cada pack en `bank_packs` con su commit y su huella. Lo audita como `PACK_DESPLEGADO`.

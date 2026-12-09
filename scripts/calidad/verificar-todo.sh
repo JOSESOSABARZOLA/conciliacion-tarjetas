@@ -8,7 +8,8 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
 Uso: scripts/calidad/verificar-todo.sh
 
 Comprueba las versiones de Java (21) y Node.js (24), y ejecuta:
-  1. mvn -B verify      (backend: Checkstyle, compilación, pruebas, cobertura con JaCoCo y formato con Spotless)
+  1. mvn -B verify      (backend: Checkstyle, compilación, pruebas, cobertura con JaCoCo y formato con Spotless),
+                        sin el SPRING_PROFILES_ACTIVE de la terminal
   2. npm ci; ng lint; ng build --configuration production; ng test --watch=false --coverage   (panel)
 Informes de cobertura: <módulo>/target/site/jacoco/index.html y angular-workspace/coverage/panel/index.html.
 No se conecta a ningún ambiente compartido ni usa secretos.
@@ -30,7 +31,9 @@ if [[ "$node_mayor" != "24" ]]; then
 fi
 
 echo "== Backend: mvn -B verify"
-(cd "$raiz" && mvn -B verify)
+# Sin el perfil de la terminal: con .env cargado sería «local», y las pruebas que comprueban lo que no existe fuera
+# de él (CP-SEC012-1) fallarían según desde dónde se ejecute el script (AP-307).
+(cd "$raiz" && env -u SPRING_PROFILES_ACTIVE mvn -B verify)
 
 echo "== Panel: npm ci, ng lint, ng build, ng test"
 (cd "$raiz/angular-workspace" \
