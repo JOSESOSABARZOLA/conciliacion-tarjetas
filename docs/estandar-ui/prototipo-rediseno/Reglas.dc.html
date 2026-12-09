@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="es-EC">
+<head>
+<meta charset="utf-8">
+<title>Reglas por liquidador</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F5F6F8}
+*{box-sizing:border-box}
+a{color:#276CF0}a:hover{color:#1F5BD1}
+.app{font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:20px;color:#05243F}
+h1,h2,h3,p{margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-size:13px;font-variant-numeric:tabular-nums}
+.muted{color:#5A6576}
+.nav a{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px;border-radius:8px;color:#FFFFFF;text-decoration:none;font-weight:500}
+.nav a:hover{background:#1F5BD1;color:#fff}
+.nav a:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
+.nav a[aria-current="page"]{background:#FFFFFF;color:#05243F;font-weight:600}
+.grp{margin:20px 12px 6px;font-size:11px;line-height:16px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#FFFFFF}
+.badge{margin-left:auto;min-width:22px;height:20px;padding:0 7px;border-radius:999px;background:#05243F;color:#fff;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;font:600 14px/20px Inter,system-ui,sans-serif;border:1px solid transparent;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn.sec{background:#fff;color:#05243F;border-color:#D5DAE1}.btn.sec:hover{background:#F5F6F8;color:#05243F}
+.btn.ghost{background:transparent;color:#276CF0;padding:0 8px}.btn.ghost:hover{background:#E6EEFD}
+.ibtn{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:8px;border:0;background:transparent;color:#334155;cursor:pointer;text-decoration:none}
+.ibtn:hover{background:#F1F3F6}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #276CF0;outline-offset:2px}
+.card{background:#fff;border:1px solid #E3E6EB;border-radius:12px}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px 0 6px;border-radius:999px;font-size:12px;line-height:16px;font-weight:600;white-space:nowrap}
+.chip svg.i{width:14px;height:14px}
+.ok{background:#DCFCE7;color:#166534}.neu{background:#EEF1F5;color:#475569}
+.kl{font-size:12px;line-height:16px;font-weight:500;color:#5A6576}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{padding:12px;border-bottom:1px solid #EDF0F3;text-align:left;vertical-align:middle}
+.t thead th{padding:10px 12px;background:#F8F9FB;font-size:12px;line-height:16px;font-weight:600;color:#5A6576;border-bottom:1px solid #E3E6EB;white-space:nowrap}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.srch::placeholder{color:#6B7585}
+.crumbs{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0;font-size:13px;line-height:18px;color:#5A6576}
+.crumbs li+li::before{content:"/";margin-right:6px;color:#98A2B3}
+.crumbs a{color:#5A6576}
+.liq{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:10px;border:1px solid #D5DAE1;background:#fff;color:#05243F;font:500 14px/20px Inter,system-ui,sans-serif;cursor:pointer}
+.liq[aria-pressed="true"]{background:#E6EEFD;border-color:#276CF0;color:#1F5BD1;font-weight:600}
+</style>
+</helmet>
+<div class="app" style="display: flex; flex-wrap: wrap; min-height: 100vh; width: 100%; background: #F5F6F8">
+
+<nav aria-label="Principal" class="nav" style="flex: 1 1 232px; background: #276CF0; padding: 20px 12px 24px; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 0 8px 16px">
+<div style="align-self: flex-start; padding: 6px 12px; border-radius: 10px; background: #FFFFFF"><img src="/_blob/e80c1ea067ac78e3b34e2eeae9b42e47" alt="Veris, Hacemos fácil cuidarte" style="display: block; height: 44px; width: auto"></div>
+<div style="color: #FFFFFF; font-size: 12px; line-height: 16px; font-weight: 600">Conciliación de tarjetas</div>
+</div>
+<a href="Main.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Resumen</a>
+<div class="grp">Insumos</div>
+<a href="Carga.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"></path></svg>Carga de archivos</a>
+<a href="Archivos.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"></path></svg>Archivos recibidos</a>
+<div class="grp">Conciliación</div>
+<a href="Cortes.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"></path></svg>Cortes y corridas</a>
+<a href="EstadoCuenta.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"></path></svg>Estado de cuenta</a>
+<a href="Errores.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5M12 16.5h.01"></path></svg>Errores<span class="badge">20</span></a>
+<a href="Cruces.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>Cruces por confirmar<span class="badge">4</span></a>
+<a href="Sobrantes.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg>Sobrantes</a>
+<div class="grp">Salidas</div>
+<a href="ExportacionErp.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"></path></svg>Archivo para el ERP</a>
+<a href="Exportables.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 14l2 2 4-4"></path></svg>Exportables</a>
+<a href="Historico.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Histórico</a>
+<a href="Auditoria.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"></path></svg>Auditoría</a>
+<div class="grp">Configuración</div>
+<a href="Reglas.dc.html" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"></path><circle cx="15" cy="6" r="2"></circle><circle cx="9" cy="12" r="2"></circle><circle cx="17" cy="18" r="2"></circle></svg>Reglas por liquidador</a>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 64px; padding: 12px 32px; background: #fff; border-bottom: 1px solid #E3E6EB">
+<label style="flex: 1 1 260px; max-width: 440px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; color: #5A6576"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="M20 20l-4.5-4.5"></path></svg><span class="sr">Buscar</span><input class="srch" type="search" placeholder="Buscar liquidación, voucher o lote" style="border: 0; outline: 0; flex: 1; min-width: 0; font: inherit; color: #05243F; background: transparent"></label>
+<div style="flex: 1 1 0"></div>
+<button class="ibtn" type="button" aria-label="Avisos"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21a2 2 0 0 0 4 0"></path></svg></button>
+<div style="display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #D6E8F8; color: #1F5BD1; font-weight: 700; font-size: 13px">AA</span>
+<div style="line-height: 16px"><div style="font-weight: 600">Ana Analista</div><div class="muted" style="font-size: 12px">Analista</div></div>
+</div>
+<a class="ibtn" href="Acceso.dc.html" aria-label="Salir"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"></path></svg></a>
+</header>
+
+<div style="width: 100%; max-width: 1240px; margin: 0 auto; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 20px">
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<ol class="crumbs" aria-label="Estás en"><li><a href="Main.dc.html">Inicio</a></li><li>Configuración</li><li aria-current="page">Reglas por liquidador</li></ol>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.015em">Reglas por liquidador</h1>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><span class="chip neu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>Solo lectura</span><span class="muted" style="font-size: 13px">Las reglas se cambian en su configuración versionada y se despliegan con la aplicación.</span></div>
+</div>
+</div>
+
+<div role="group" aria-label="Configuración" style="display: flex; flex-wrap: wrap; gap: 8px">
+<button class="liq" type="button" aria-pressed="true">Liquidador A</button>
+<button class="liq" type="button" aria-pressed="false">Liquidador B</button>
+<button class="liq" type="button" aria-pressed="false">Liquidador C</button>
+<button class="liq" type="button" aria-pressed="false">Liquidador D</button>
+<button class="liq" type="button" aria-pressed="false">Liquidador E</button>
+<button class="liq" type="button" aria-pressed="false">Configuración común</button>
+</div>
+
+<section class="card" aria-labelledby="t-version" style="overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 20px">
+<div style="display: flex; align-items: center; gap: 12px"><h2 id="t-version" style="font-size: 18px; line-height: 26px; font-weight: 600">Versión 1.3.0</h2><span class="chip ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.5 2.5L16 9.5"></path></svg>Activa</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 24px"><div><p class="kl">Desplegada</p><p class="num">01-dic-2026 18:00</p></div><div><p class="kl">Commit</p><p class="mono">a41c0e9</p></div></div>
+</div>
+<div style="overflow-x: auto; border-top: 1px solid #E3E6EB">
+<table class="t" style="min-width: 720px">
+<thead><tr><th scope="col" style="width: 34%">Parámetro</th><th scope="col" style="width: 22%">Valor</th><th scope="col" style="width: 30%">De dónde sale</th><th scope="col" style="width: 14%">Manda</th></tr></thead>
+<tbody>
+<tr><th scope="row" style="font-weight: 500">Comisión del liquidador</th><td class="num" style="font-weight: 600">4,50 %</td><td>Configuración del liquidador</td><td><span style="display: inline-flex; align-items: center; gap: 4px; color: #166534; font-weight: 600"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px"><path d="M6 12.5l4 4 8-9"></path></svg>Sí</span></td></tr>
+<tr><th scope="row" style="font-weight: 500">Llaves del cruce exacto</th><td style="font-weight: 600">Lote + voucher</td><td>Configuración del liquidador</td><td><span style="display: inline-flex; align-items: center; gap: 4px; color: #166534; font-weight: 600"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px"><path d="M6 12.5l4 4 8-9"></path></svg>Sí</span></td></tr>
+<tr><th scope="row" style="font-weight: 500">Perfiles excluidos del cruce</th><td style="font-weight: 600">Clientes generales</td><td>Configuración común</td><td><span style="display: inline-flex; align-items: center; gap: 4px; color: #166534; font-weight: 600"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px"><path d="M6 12.5l4 4 8-9"></path></svg>Sí</span></td></tr>
+<tr><th scope="row" style="font-weight: 500">Tolerancia de diferencia</th><td class="num" style="font-weight: 600">USD 0,00</td><td>Configuración común</td><td><span style="display: inline-flex; align-items: center; gap: 4px; color: #166534; font-weight: 600"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px"><path d="M6 12.5l4 4 8-9"></path></svg>Sí</span></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<section class="card" aria-labelledby="t-historial" style="flex: 1 1 420px; min-width: 0; overflow: hidden">
+<div style="padding: 16px 20px"><h2 id="t-historial" style="font-size: 16px; line-height: 24px; font-weight: 600">Versiones desplegadas</h2></div>
+<div style="overflow-x: auto; border-top: 1px solid #E3E6EB">
+<table class="t" style="min-width: 440px">
+<thead><tr><th scope="col" style="width: 18%">Versión</th><th scope="col" style="width: 24%">Fecha</th><th scope="col" style="width: 20%">Commit</th><th scope="col" style="width: 18%">Estado</th><th scope="col" style="width: 20%; text-align: right">Acciones</th></tr></thead>
+<tbody>
+<tr><th scope="row" class="mono" style="font-weight: 600">1.3.0</th><td class="num">01-dic-2026</td><td class="mono muted">a41c0e9</td><td><span class="chip ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.5 2.5L16 9.5"></path></svg>Activa</span></td><td style="text-align: right"><button class="btn ghost" type="button">Ver</button></td></tr>
+<tr><th scope="row" class="mono" style="font-weight: 500">1.2.0</th><td class="num">30-nov-2026</td><td class="mono muted">7be2d13</td><td><span class="chip neu">Anterior</span></td><td style="text-align: right"><button class="btn ghost" type="button">Comparar</button></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="card" aria-labelledby="t-diff" style="flex: 1 1 420px; min-width: 0; overflow: hidden">
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 2px"><h2 id="t-diff" style="font-size: 16px; line-height: 24px; font-weight: 600">Qué cambió de 1.2.0 a 1.3.0</h2><p class="muted" style="font-size: 13px">1 cambio</p></div>
+<div style="border-top: 1px solid #E3E6EB; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px">
+<p><span class="mono" style="font-size: 12px">layouts.yaml</span> <span class="muted">·</span> <span class="mono muted" style="font-size: 12px">/reporteErp/formato</span> <span class="chip neu" style="margin-left: 6px">Modificado</span></p>
+<div style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; line-height: 18px; border: 1px solid #E3E6EB; border-radius: 8px; overflow: hidden">
+<p style="padding: 4px 10px; background: #FEF2F2; color: #991B1B"><span aria-hidden="true">− </span><span class="sr">Antes: </span>"xls"</p>
+<p style="padding: 4px 10px; background: #F0FDF4; color: #166534"><span aria-hidden="true">+ </span><span class="sr">Después: </span>"xlsx"</p>
+</div>
+</div>
+</section>
+</div>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

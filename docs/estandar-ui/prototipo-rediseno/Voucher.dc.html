@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="es-EC">
+<head>
+<meta charset="utf-8">
+<title>Detalle del voucher</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F5F6F8}
+*{box-sizing:border-box}
+a{color:#276CF0}a:hover{color:#1F5BD1}
+.app{font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:20px;color:#05243F}
+h1,h2,h3,p{margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-size:13px;font-variant-numeric:tabular-nums}
+.muted{color:#5A6576}
+.nav a{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px;border-radius:8px;color:#FFFFFF;text-decoration:none;font-weight:500}
+.nav a:hover{background:#1F5BD1;color:#fff}
+.nav a:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
+.nav a[aria-current="page"]{background:#FFFFFF;color:#05243F;font-weight:600}
+.grp{margin:20px 12px 6px;font-size:11px;line-height:16px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#FFFFFF}
+.badge{margin-left:auto;min-width:22px;height:20px;padding:0 7px;border-radius:999px;background:#05243F;color:#fff;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;font:600 14px/20px Inter,system-ui,sans-serif;border:1px solid transparent;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn.pri{background:#276CF0;color:#fff}.btn.pri:hover{background:#1F5BD1;color:#fff}
+.btn.sec{background:#fff;color:#05243F;border-color:#D5DAE1}.btn.sec:hover{background:#F5F6F8;color:#05243F}
+.ibtn{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:8px;border:0;background:transparent;color:#334155;cursor:pointer;text-decoration:none}
+.ibtn:hover{background:#F1F3F6}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #276CF0;outline-offset:2px}
+.card{background:#fff;border:1px solid #E3E6EB;border-radius:12px}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px 0 6px;border-radius:999px;font-size:12px;line-height:16px;font-weight:600;white-space:nowrap}
+.chip svg.i{width:14px;height:14px}
+.ok{background:#DCFCE7;color:#166534}.warn{background:#FEF3C7;color:#92400E}.bad{background:#FEE2E2;color:#991B1B}.info{background:#DBEAFE;color:#1E40AF}.neu{background:#EEF1F5;color:#475569}
+.kl{font-size:12px;line-height:16px;font-weight:500;color:#5A6576}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{padding:10px 12px;border-bottom:1px solid #EDF0F3;text-align:left;vertical-align:middle}
+.t thead th{padding:8px 12px;background:#F8F9FB;font-size:12px;line-height:16px;font-weight:600;color:#5A6576;border-bottom:1px solid #E3E6EB;white-space:nowrap}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.srch::placeholder{color:#6B7585}
+.crumbs{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0;font-size:13px;line-height:18px;color:#5A6576}
+.crumbs li+li::before{content:"/";margin-right:6px;color:#98A2B3}
+.crumbs a{color:#5A6576}
+.no{background:#FEF2F2;color:#991B1B}
+.llave{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;font-size:10.5px;line-height:16px;font-weight:600;background:#D6E8F8;color:#1F5BD1;vertical-align:1px}
+.sec-h{font-size:16px;line-height:24px;font-weight:600}
+.hito{display:flex;gap:12px;padding-bottom:16px;position:relative}
+</style>
+</helmet>
+<div class="app" style="display: flex; flex-wrap: wrap; min-height: 100vh; width: 100%; background: #F5F6F8">
+
+<nav aria-label="Principal" class="nav" style="flex: 1 1 232px; background: #276CF0; padding: 20px 12px 24px; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 0 8px 16px">
+<div style="align-self: flex-start; padding: 6px 12px; border-radius: 10px; background: #FFFFFF"><img src="/_blob/e80c1ea067ac78e3b34e2eeae9b42e47" alt="Veris, Hacemos fácil cuidarte" style="display: block; height: 44px; width: auto"></div>
+<div style="color: #FFFFFF; font-size: 12px; line-height: 16px; font-weight: 600">Conciliación de tarjetas</div>
+</div>
+<a href="Main.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Resumen</a>
+<div class="grp">Insumos</div>
+<a href="Carga.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"></path></svg>Carga de archivos</a>
+<a href="Archivos.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"></path></svg>Archivos recibidos</a>
+<div class="grp">Conciliación</div>
+<a href="Cortes.dc.html" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"></path></svg>Cortes y corridas</a>
+<a href="EstadoCuenta.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"></path></svg>Estado de cuenta</a>
+<a href="Errores.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5M12 16.5h.01"></path></svg>Errores<span class="badge">20</span></a>
+<a href="Cruces.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>Cruces por confirmar<span class="badge">4</span></a>
+<a href="Sobrantes.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg>Sobrantes</a>
+<div class="grp">Salidas</div>
+<a href="ExportacionErp.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"></path></svg>Archivo para el ERP</a>
+<a href="Exportables.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 14l2 2 4-4"></path></svg>Exportables</a>
+<a href="Historico.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Histórico</a>
+<a href="Auditoria.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"></path></svg>Auditoría</a>
+<div class="grp">Configuración</div>
+<a href="Reglas.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"></path><circle cx="15" cy="6" r="2"></circle><circle cx="9" cy="12" r="2"></circle><circle cx="17" cy="18" r="2"></circle></svg>Reglas por liquidador</a>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 64px; padding: 12px 32px; background: #fff; border-bottom: 1px solid #E3E6EB">
+<label style="flex: 1 1 260px; max-width: 440px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; color: #5A6576"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="M20 20l-4.5-4.5"></path></svg><span class="sr">Buscar</span><input class="srch" type="search" placeholder="Buscar liquidación, voucher o lote" style="border: 0; outline: 0; flex: 1; min-width: 0; font: inherit; color: #05243F; background: transparent"></label>
+<div style="flex: 1 1 0"></div>
+<button class="ibtn" type="button" aria-label="Avisos"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21a2 2 0 0 0 4 0"></path></svg></button>
+<div style="display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #D6E8F8; color: #1F5BD1; font-weight: 700; font-size: 13px">AA</span>
+<div style="line-height: 16px"><div style="font-weight: 600">Ana Analista</div><div class="muted" style="font-size: 12px">Analista</div></div>
+</div>
+<a class="ibtn" href="Acceso.dc.html" aria-label="Salir"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"></path></svg></a>
+</header>
+
+<div style="width: 100%; max-width: 1240px; margin: 0 auto; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 20px">
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<ol class="crumbs" aria-label="Estás en"><li><a href="Main.dc.html">Inicio</a></li><li>Liquidador A</li><li><a href="Corte.dc.html">Corte del 11-nov-2026 al 17-nov-2026</a></li><li aria-current="page">Voucher 596700</li></ol>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.015em">Voucher <span class="mono" style="font-size: 26px">596700</span></h1>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><span class="chip warn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.4M12 16.5h.01"></path></svg>Por confirmar</span><span class="chip neu">Sin contabilizar</span></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><a class="btn sec" href="Corte.dc.html">Volver al corte</a><a class="btn pri" href="Cruces.dc.html">Confirmar o rechazar el cruce</a></div>
+</div>
+</div>
+
+<section class="card" aria-label="Datos del vale" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr))">
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 4px"><span class="kl">Valor</span><span class="num" style="font-size: 20px; line-height: 28px; font-weight: 700">USD 243,41</span></div>
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; border-left: 1px solid #EDF0F3"><span class="kl">Liquidación</span><span class="mono" style="font-size: 15px; line-height: 28px">52079069</span></div>
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; border-left: 1px solid #EDF0F3"><span class="kl">Lote</span><span class="mono" style="font-size: 15px; line-height: 28px">884644</span></div>
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; border-left: 1px solid #EDF0F3"><span class="kl">Autorización</span><span class="mono" style="font-size: 15px; line-height: 28px">675782</span></div>
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; border-left: 1px solid #EDF0F3"><span class="kl">Fecha del vale</span><span class="num" style="font-size: 15px; line-height: 28px">12-nov-2026</span></div>
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; border-left: 1px solid #EDF0F3"><span class="kl">Marca</span><span style="font-size: 15px; line-height: 28px">Marca propia</span></div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+<section class="card" aria-labelledby="t-cruce" style="overflow: hidden">
+<div style="padding: 18px 20px; display: flex; flex-direction: column; gap: 4px">
+<h2 id="t-cruce" class="sec-h">Vale frente a su cuenta por cobrar</h2>
+<p class="muted" style="font-size: 13px; line-height: 18px">Primero van los datos que exige la regla <span class="mono" style="font-size: 12px">lote-voucher-valor-fecha</span>, marcados como llave.</p>
+</div>
+<div style="overflow-x: auto; border-top: 1px solid #E3E6EB">
+<table class="t" style="min-width: 560px">
+<thead><tr><th scope="col" style="width: 24%">Dato</th><th scope="col" style="width: 28%">Vale (liquidador)</th><th scope="col" style="width: 28%">Cuenta por cobrar (ERP)</th><th scope="col" style="width: 20%">Resultado</th></tr></thead>
+<tbody>
+<tr><th scope="row" style="font-weight: 500">Lote<span class="llave">Llave</span></th><td class="mono">884644</td><td class="mono">884644</td><td style="color: #166534; font-weight: 600"><span style="display: inline-flex; align-items: center; gap: 4px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px"><path d="M6 12.5l4 4 8-9"></path></svg>Coincide</span></td></tr>
+<tr><th scope="row" style="font-weight: 500">Voucher<span class="llave">Llave</span></th><td class="mono">596700</td><td class="mono">596700</td><td style="color: #166534; font-weight: 600"><span style="display: inline-flex; align-items: center; gap: 4px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px"><path d="M6 12.5l4 4 8-9"></path></svg>Coincide</span></td></tr>
+<tr><th scope="row" style="font-weight: 500">Valor<span class="llave">Llave</span></th><td class="num">USD 243,41</td><td class="num">USD 243,41</td><td style="color: #166534; font-weight: 600"><span style="display: inline-flex; align-items: center; gap: 4px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px"><path d="M6 12.5l4 4 8-9"></path></svg>Coincide</span></td></tr>
+<tr><th scope="row" style="font-weight: 500">Fecha<span class="llave">Llave</span></th><td class="num">12-nov-2026</td><td class="num">12-nov-2026</td><td style="color: #166534; font-weight: 600"><span style="display: inline-flex; align-items: center; gap: 4px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px"><path d="M6 12.5l4 4 8-9"></path></svg>Coincide</span></td></tr>
+<tr><th scope="row" class="no" style="font-weight: 600">Autorización</th><td class="mono no">675782</td><td class="mono no">675728</td><td class="no" style="font-weight: 600"><span style="display: inline-flex; align-items: center; gap: 4px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px"><path d="M7 7l10 10M17 7L7 17"></path></svg>No coincide</span></td></tr>
+<tr><th scope="row" style="font-weight: 500">Asiento</th><td class="muted">—</td><td class="mono">AS-00102</td><td class="muted">Solo en el ERP</td></tr>
+</tbody>
+</table>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 20px; border-top: 1px solid #EDF0F3; background: #FFFBEB; color: #92400E; font-size: 13px; line-height: 18px">
+<span>Propuesto por el motor en la corrida 13 · diferencia de valor USD 0,00 · espera que una persona lo confirme o lo rechace.</span>
+</div>
+</section>
+
+<section class="card" aria-labelledby="t-datos" style="overflow: hidden">
+<div style="padding: 18px 20px; display: flex; flex-direction: column; gap: 4px">
+<h2 id="t-datos" class="sec-h">Cómo llegó y cómo se concilia</h2>
+<p class="muted" style="font-size: 13px; line-height: 18px">LIQUIDADOS_1.XLS, fila 4 · parte de <a href="Archivos.dc.html" class="mono" style="font-size: 12px">entrega-20261117.zip</a>, recibido el 01-dic-2026 18:30</p>
+</div>
+<div style="overflow-x: auto; border-top: 1px solid #E3E6EB">
+<table class="t" style="min-width: 560px">
+<thead><tr><th scope="col" style="width: 22%">Columna</th><th scope="col" style="width: 26%">Dato del motor</th><th scope="col" style="width: 26%">Como llegó</th><th scope="col" style="width: 26%">Con el que se concilia</th></tr></thead>
+<tbody>
+<tr><th scope="row" class="mono" style="font-weight: 500">LOTE</th><td>Lote</td><td class="mono">884644</td><td class="mono">884644</td></tr>
+<tr><th scope="row" class="mono" style="font-weight: 500">VOUCHER</th><td>Voucher</td><td class="mono">596700</td><td class="mono">596700</td></tr>
+<tr><th scope="row" class="mono" style="font-weight: 500">AUTORIZACION</th><td>Autorización</td><td class="mono" style="background: #FFFBEB">0675782</td><td class="mono" style="background: #FFFBEB">675782</td></tr>
+<tr><th scope="row" class="mono" style="font-weight: 500">FECHA</th><td>Fecha del vale</td><td class="mono" style="background: #FFFBEB">12/11/2026</td><td class="mono" style="background: #FFFBEB">2026-11-12</td></tr>
+<tr><th scope="row" class="mono" style="font-weight: 500">VALOR</th><td>Valor</td><td class="mono">243.41</td><td class="mono">243.41</td></tr>
+</tbody>
+</table>
+</div>
+<p class="muted" style="padding: 10px 20px; border-top: 1px solid #EDF0F3; font-size: 12px; line-height: 16px">Resaltado: lo que cambió al normalizarlo.</p>
+</section>
+</div>
+
+<div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<section class="card" aria-labelledby="t-calc" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 4px">
+<h2 id="t-calc" class="sec-h" style="margin-bottom: 6px">Cálculos</h2>
+<div style="display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid #EDF0F3"><div><p style="font-weight: 500">Comisión</p><p class="muted" style="font-size: 12px; line-height: 16px">4,50 % · regla <span class="mono" style="font-size: 11.5px">comision</span></p></div><span class="num" style="font-weight: 600">USD 10,95</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid #EDF0F3"><div><p style="font-weight: 500">Retención de IVA</p><p class="muted" style="font-size: 12px; line-height: 16px">0,40 % · regla <span class="mono" style="font-size: 11.5px">retencion-iva</span></p></div><span class="num" style="font-weight: 600">USD 0,97</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid #EDF0F3"><div><p style="font-weight: 500">Retención de renta</p><p class="muted" style="font-size: 12px; line-height: 16px">1,00 % · regla <span class="mono" style="font-size: 11.5px">retencion-renta</span></p></div><span class="num" style="font-weight: 600">USD 2,43</span></div>
+<p class="muted" style="font-size: 12px; line-height: 16px; padding-top: 8px; border-top: 1px solid #EDF0F3">Base USD 243,41 · corrida 12 · reglas versión 1.3.0</p>
+</section>
+
+<section class="card" aria-labelledby="t-hist" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 id="t-hist" class="sec-h">Historia</h2>
+<ol style="list-style: none; margin: 0; padding: 0">
+<li class="hito"><span aria-hidden="true" style="width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: #94A3B8; flex: none"></span><div><p style="font-weight: 500">Leyó el vale</p><p class="muted num" style="font-size: 12px; line-height: 16px">01-dic-2026 18:35 · el motor · fila 4 del archivo</p></div></li>
+<li class="hito"><span aria-hidden="true" style="width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: #F59E0B; flex: none"></span><div><p style="font-weight: 500">Propuso el cruce</p><p class="muted num" style="font-size: 12px; line-height: 16px">01-dic-2026 18:51 · el motor · regla lote-voucher-valor-fecha</p></div></li>
+<li class="hito" style="padding-bottom: 0"><span aria-hidden="true" style="width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; border: 2px dashed #94A3B8; flex: none"></span><div><p style="font-weight: 500; color: #5A6576">Falta: decisión de una persona</p></div></li>
+</ol>
+<dl style="display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; font-size: 13px; padding-top: 12px; border-top: 1px solid #EDF0F3">
+<dt class="muted">Error</dt><dd style="margin: 0">Ninguno</dd>
+<dt class="muted">Sobrante</dt><dd style="margin: 0">No es sobrante</dd>
+<dt class="muted">ERP</dt><dd style="margin: 0">Sin contabilizar</dd>
+</dl>
+</section>
+</div>
+
+</div>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

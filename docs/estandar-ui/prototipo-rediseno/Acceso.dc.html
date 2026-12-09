@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es-EC">
+<head>
+<meta charset="utf-8">
+<title>Acceso</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F5F6F8}
+*{box-sizing:border-box}
+a{color:#276CF0}a:hover{color:#1F5BD1}
+.app{font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:20px;color:#05243F}
+h1,h2,h3,p{margin:0}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.muted{color:#5A6576}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 16px;border-radius:8px;font:600 14px/20px Inter,system-ui,sans-serif;border:1px solid transparent;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn.pri{background:#276CF0;color:#fff}.btn.pri:hover{background:#1F5BD1;color:#fff}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #276CF0;outline-offset:2px}
+.campo{display:flex;flex-direction:column;gap:6px}
+.campo label{font-size:13px;font-weight:600;color:#334155}
+.campo input{height:44px;padding:0 12px;border:1px solid #C9D0DA;border-radius:8px;font:inherit;color:#05243F;background:#fff}
+</style>
+</helmet>
+<div class="app" style="display: flex; flex-wrap: wrap; min-height: 100vh; width: 100%; background: #F5F6F8">
+
+<section aria-label="Presentación" style="flex: 1 1 420px; background: #276CF0; color: #fff; padding: 48px; display: flex; flex-direction: column; justify-content: space-between; gap: 48px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="align-self: flex-start; padding: 10px 16px; border-radius: 12px; background: #FFFFFF"><img src="/_blob/e80c1ea067ac78e3b34e2eeae9b42e47" alt="Veris, Hacemos fácil cuidarte" style="display: block; height: 68px; width: auto"></div>
+<div style="color: #FFFFFF; font-size: 14px; line-height: 20px; font-weight: 500">Conciliación de tarjetas</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px; max-width: 460px">
+<h2 style="font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -0.02em">Cada vale, cada liquidación y cada pago, cuadrados al centavo.</h2>
+<p style="color: #FFFFFF; font-size: 15px; line-height: 22px">Liquidaciones, estado de cuenta del banco y cuentas por cobrar del ERP en un mismo lugar.</p>
+</div>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; color: #FFFFFF">
+<li style="display: flex; align-items: center; gap: 10px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="color: #FFFFFF"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.5 2.5L16 9.5"></path></svg>Las cifras las calcula el servidor</li>
+<li style="display: flex; align-items: center; gap: 10px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="color: #FFFFFF"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.5 2.5L16 9.5"></path></svg>Toda acción contable pide confirmación</li>
+<li style="display: flex; align-items: center; gap: 10px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="color: #FFFFFF"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.5 2.5L16 9.5"></path></svg>Cada cambio queda en la auditoría</li>
+</ul>
+</section>
+
+<main style="flex: 1 1 420px; display: grid; place-items: center; padding: 48px 24px">
+<div style="width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.015em">Entrar</h1>
+<p class="muted">Usa el correo de tu usuario del panel.</p>
+</div>
+<form style="display: flex; flex-direction: column; gap: 16px">
+<div class="campo"><label for="correo">Correo</label><input id="correo" type="email" autocomplete="username" value="ana.analista@ejemplo.invalid"></div>
+<div class="campo"><label for="clave">Contraseña</label><input id="clave" type="password" autocomplete="current-password" value="contrasena"></div>
+<a class="btn pri" href="Main.dc.html" style="width: 100%">Entrar</a>
+</form>
+<div style="display: flex; gap: 10px; padding: 12px 14px; border-radius: 8px; background: #FEF3C7; color: #92400E; font-size: 13px; line-height: 18px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5M12 16.5h.01"></path></svg><span>Prototipo con datos inventados.</span></div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
