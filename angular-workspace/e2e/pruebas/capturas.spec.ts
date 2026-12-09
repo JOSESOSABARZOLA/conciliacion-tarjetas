@@ -1,5 +1,6 @@
 import { Page, test } from '@playwright/test';
 import { apiDeLosArchivos } from '../datos/archivos-de-ejemplo';
+import { apiDeLaAuditoria } from '../datos/auditoria-de-ejemplo';
 import { apiDeLasConsultas } from '../datos/consultas-de-ejemplo';
 import { apiDeLosCortes } from '../datos/cortes-de-ejemplo';
 import { apiDeLaExportacion7 } from '../datos/exportacion-de-ejemplo';
@@ -65,6 +66,13 @@ const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica; antes?
     api: () => apiDeLasConsultas(),
     antes: (page) => page.getByRole('button', { name: 'Ver diferencias' }).click(),
   },
+  {
+    nombre: 'auditoria',
+    ruta: '/auditoria',
+    api: () => apiDeLaAuditoria(),
+    antes: (page) => page.getByRole('button', { name: 'Ver el detalle del evento 31' }).click(),
+  },
+  { nombre: 'acceso', ruta: '/acceso', api: () => ({ 'GET /me': { estado: 401, cuerpo: { title: 'Sin sesión' } } }) },
 ];
 
 test.describe('Capturas de referencia', () => {

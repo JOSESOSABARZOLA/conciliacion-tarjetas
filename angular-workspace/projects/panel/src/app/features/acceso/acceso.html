@@ -1,9 +1,21 @@
-<mat-card appearance="outlined" class="tarjeta">
-  <mat-card-header>
-    <mat-card-title>Acceso de prueba</mat-card-title>
-    <mat-card-subtitle>Solo en el ambiente local y con datos sintéticos</mat-card-subtitle>
-  </mat-card-header>
-  <mat-card-content>
+<div class="acceso">
+  <section class="presentacion" aria-labelledby="titulo-aplicacion">
+    @if (logotipo) {
+      <span class="placa"><img [src]="logotipo.ruta" [alt]="logotipo.texto" width="113" height="63" /></span>
+    }
+    <h1 id="titulo-aplicacion">Conciliación de tarjetas</h1>
+    <p class="lema">Cada vale, cada liquidación y cada pago, cuadrados al centavo.</p>
+    <p>Liquidaciones, estado de cuenta del banco y cuentas por cobrar del ERP en un mismo lugar.</p>
+    <ul class="promesas">
+      <li><conc-icono nombre="verificacion" /> Las cifras las calcula el servidor</li>
+      <li><conc-icono nombre="escudo" /> Toda acción contable pide confirmación</li>
+      <li><conc-icono nombre="historial" /> Cada cambio queda en la auditoría</li>
+    </ul>
+  </section>
+
+  <section class="seccion formulario-de-acceso" aria-labelledby="titulo-entrar">
+    <h2 id="titulo-entrar">Entrar</h2>
+    <p class="texto-secundario">Acceso de prueba: solo en el ambiente local y con datos sintéticos. Use el correo de su usuario del panel.</p>
     <form [formGroup]="formulario" (ngSubmit)="entrar()">
       <mat-form-field appearance="outline" class="campo">
         <mat-label>Correo del usuario</mat-label>
@@ -15,7 +27,7 @@
       @if (error(); as mensaje) {
         <p class="error" role="alert">{{ mensaje }}</p>
       }
-      <button mat-flat-button type="submit" [disabled]="enviando()">Entrar</button>
+      <button mat-flat-button type="submit" class="entrar" [disabled]="enviando()">Entrar</button>
     </form>
-  </mat-card-content>
-</mat-card>
+  </section>
+</div>

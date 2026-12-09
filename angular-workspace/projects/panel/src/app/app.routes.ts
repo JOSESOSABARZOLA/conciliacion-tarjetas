@@ -100,7 +100,7 @@ export const routes: Routes = [
   },
   {
     path: 'auditoria',
-    data: { modulo: 'Salidas' },
+    data: { modulo: 'Salidas', conPanel: true },
     title: 'Auditoría',
     canActivate: [conRol(AUDITAN)],
     loadComponent: () => import('./features/auditoria/auditoria').then((m) => m.Auditoria),

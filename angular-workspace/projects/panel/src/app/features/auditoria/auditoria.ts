@@ -8,6 +8,9 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { Encabezado } from '../../shared/encabezado/encabezado';
+import { Icono } from '../../shared/icono/icono';
+import { PanelLateral } from '../../shared/panel-lateral/panel-lateral';
 import { firstValueFrom } from 'rxjs';
 import { AuditoriaApi, FiltrosDeAuditoria } from '../../core/api/auditoria-api';
 import { BancosApi } from '../../core/api/bancos-api';
@@ -25,7 +28,7 @@ import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diag
 const TAMANO = 50;
 
 /**
- * SCR-017: la auditoría (HU-059; AP-231). Quién hizo qué y cuándo, con el liquidador de la fila auditada, y el detalle
+ * SCR-017: la auditoría (HU-059; AP-231). El detalle de un evento se abre en el panel lateral (rediseño, plan §7). Quién hizo qué y cuándo, con el liquidador de la fila auditada, y el detalle
  * de cada evento tal como se guardó. Solo lectura. Los eventos se filtran por su código: el catálogo de acciones aún no
  * está en el contrato.
  */
@@ -42,8 +45,51 @@ const TAMANO = 50;
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    Encabezado,
+    Icono,
+    PanelLateral,
   ],
   templateUrl: './auditoria.html',
+  styles: `
+    .filtros {
+      margin-bottom: 8px;
+    }
+    .filtros .eventos {
+      width: 18rem;
+    }
+    .codigo {
+      color: var(--conc-texto-secundario);
+    }
+    .ficha {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: 4px 12px;
+      margin: 0;
+    }
+    .ficha dt {
+      color: var(--conc-texto-secundario);
+    }
+    .ficha dd {
+      margin: 0;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    h3 {
+      margin: 20px 0 8px;
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 600;
+    }
+    pre {
+      margin: 0;
+      padding: 12px;
+      overflow-x: auto;
+      border-radius: 8px;
+      background: var(--conc-fondo);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  `,
 })
 export class Auditoria implements OnInit {
   private readonly api = inject(AuditoriaApi);
