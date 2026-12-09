@@ -11,10 +11,28 @@ test.describe('Cruces por confirmar (rediseño, plan §7)', () => {
 
     const cruce = page.getByRole('article', { name: 'Voucher 596700 · lote 884644' });
     await expect(cruce).toBeVisible();
-    await expect(cruce.locator('.difiere')).toHaveCount(1);
-    await expect(cruce.locator('.difiere')).toContainText('675728 (no coincide con el vale)');
+    await expect(cruce.locator('.comparacion .difiere')).toHaveCount(1);
+    await expect(cruce.locator('.comparacion .difiere')).toContainText('675728 (no coincide con el vale)');
     await expect(page.getByRole('group', { name: 'Estado de los cruces' }).getByRole('button', { name: /Por confirmar/ })).toContainText('2');
     await expect(cruce.getByRole('button', { name: 'Confirmar' })).toBeVisible();
+    expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF070-29 las otras cuentas por cobrar del lote y el voucher van en una tabla con nombre, y lo que no coincide se dice en texto', async ({
+    page,
+  }) => {
+    const { sinRespuesta } = await conApiSintetica(page, apiDeLosCruces7());
+    await page.goto('/cortes/7/cruces-propuestos');
+
+    const cruce = page.getByRole('article', { name: 'Voucher 596700 · lote 884644' });
+    const otras = cruce.getByRole('region', { name: 'Otras cuentas por cobrar con el mismo lote y voucher (1)' });
+    await expect(otras).toBeVisible();
+    const fila = otras.getByRole('row').nth(1);
+    await expect(fila).toContainText('AS-SINT-00047');
+    await expect(fila.getByRole('cell').nth(2)).toHaveText('autorización y valor');
+    await expect(fila.getByRole('cell').nth(5)).toHaveText('No');
+    await expect(cruce).toContainText('Se pueden elegir en su lugar: 0');
+    await expect(page.getByRole('article', { name: 'Voucher 601188 · lote 884644' }).getByRole('region')).toHaveCount(0);
     expect(sinRespuesta).toEqual([]);
   });
 
@@ -25,5 +43,9 @@ test.describe('Cruces por confirmar (rediseño, plan §7)', () => {
     await expect(page.locator('.cruce')).toHaveCount(2);
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
+    for (const tarjeta of await page.locator('.cruce').all()) {
+      const caja = await tarjeta.boundingBox();
+      expect(caja!.x + caja!.width).toBeLessThanOrEqual(400);
+    }
   });
 });

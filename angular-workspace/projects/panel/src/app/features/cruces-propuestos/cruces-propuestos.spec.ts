@@ -34,6 +34,8 @@ const SIN_OTRA: CrucePropuesto = {
   },
   noCoinciden: ['autorizacion'],
   candidatasAlternas: 0,
+  porImporte: false,
+  otrasDelLoteYVoucher: [],
 };
 
 const CON_OTRA: CrucePropuesto = {
@@ -208,6 +210,7 @@ describe('CrucesPropuestos', () => {
       vale: { ...SIN_OTRA.vale, transaccionId: 503, voucher: '450023' },
       cuentaPorCobrar: { ...SIN_OTRA.cuentaPorCobrar, partidaId: 903, autorizacion: '998811' },
       noCoinciden: [],
+      porImporte: true,
     };
     const { http, estable, elemento } = await abrir(true, { ...PAGINA, content: [SIN_OTRA, porImporte], totalElements: 2 });
 
@@ -220,6 +223,61 @@ describe('CrucesPropuestos', () => {
     boton(fila, 'Confirmar').click();
     await estable();
     expect(http.expectOne('/api/v1/matches/43/confirmar').request.body).toEqual({});
+  });
+
+  it('CP-021-01-16 la propuesta por el importe muestra las otras cuentas por cobrar de su lote y su voucher, con lo que no coincide', async () => {
+    const porImporte: CrucePropuesto = {
+      ...SIN_OTRA,
+      matchId: 44,
+      regla: 'vale-cxc',
+      cuentaPorCobrar: { ...SIN_OTRA.cuentaPorCobrar, partidaId: 904, autorizacion: '998811' },
+      noCoinciden: ['fecha'],
+      porImporte: true,
+      otrasDelLoteYVoucher: [
+        {
+          partidaId: 905,
+          asiento: 'AS-SINT-00009',
+          lote: '00777001',
+          voucher: '00450021',
+          autorizacion: '998811',
+          fecha: '2026-11-17',
+          valor: '62.70',
+          perfil: 'TARJETAS DINERS SINTETICO',
+          noCoinciden: ['valor'],
+          cruzadaConOtroVale: false,
+        },
+        {
+          partidaId: 906,
+          asiento: 'AS-SINT-00010',
+          lote: '00777001',
+          voucher: '00450021',
+          autorizacion: '551200',
+          fecha: '2026-11-18',
+          valor: '80.00',
+          perfil: 'TARJETAS DINERS SINTETICO',
+          noCoinciden: ['autorizacion', 'fecha', 'valor'],
+          cruzadaConOtroVale: true,
+        },
+      ],
+    };
+    const { elemento } = await abrir(true, { ...PAGINA, content: [SIN_OTRA, porImporte], totalElements: 2 });
+
+    const [sinOtras, conOtras] = Array.from(elemento.querySelectorAll('.cruce'));
+    expect(sinOtras.querySelector('.otras')).toBeNull();
+    expect(conOtras.querySelector('.por-que')?.textContent).toContain('se propone la única con el importe del vale');
+    expect(conOtras.querySelector('.otras h4')?.textContent).toContain('Otras cuentas por cobrar con el mismo lote y voucher (2)');
+    const filas = Array.from(conOtras.querySelectorAll('.otras tbody tr')).map((fila) =>
+      Array.from(fila.querySelectorAll('td')).map((celda) => celda.textContent?.trim()),
+    );
+    expect(filas[0][0]).toBe('AS-SINT-00009');
+    expect(filas[0][2]).toBe('valor');
+    expect(filas[0][5]).toBe('No');
+    expect(filas[1][2]).toBe('autorización, fecha y valor');
+    expect(filas[1][5]).toBe('Sí');
+    const celdasQueDifieren = conOtras.querySelectorAll('.otras tbody tr')[0].querySelectorAll('.difiere');
+    expect(celdasQueDifieren.length).toBe(1);
+    expect(celdasQueDifieren[0].classList).toContain('importe');
+    expect(conOtras.querySelector('.pie')?.textContent).toContain('Se pueden elegir en su lugar: 0');
   });
 
   it('CP-020-02-10 el contador del encabezado cuenta los propuestos aunque se vean los confirmados', async () => {

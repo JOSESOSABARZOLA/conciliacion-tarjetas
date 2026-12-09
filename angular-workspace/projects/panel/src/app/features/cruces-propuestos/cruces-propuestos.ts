@@ -7,7 +7,13 @@ import { Icono } from '../../shared/icono/icono';
 import { MatDialog } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { CruceConfirmado, CrucePropuesto, EstadoDeCrucePropuesto, Pagina } from '../../core/api/contrato';
+import {
+  CruceConfirmado,
+  CrucePropuesto,
+  CuentaPorCobrarDelRastro,
+  EstadoDeCrucePropuesto,
+  Pagina,
+} from '../../core/api/contrato';
 import { CrucesPropuestosApi } from '../../core/api/cruces-propuestos-api';
 import { Avisos } from '../../core/avisos/avisos';
 import { diagnosticoDe } from '../../core/http/problema';
@@ -18,6 +24,7 @@ import { confirmar, DatoDelResumen } from '../../shared/confirmacion/confirmacio
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
+import { datosEnPalabras } from '../../shared/formato/datos-del-cruce';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { formatearFecha, formatearFechaHora, formatearImporte } from '../../shared/formato/formatos';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
@@ -28,17 +35,12 @@ const TAMANO_DE_PAGINA = 50;
 /** Cómo se dice en pantalla cada dato que puede no coincidir. */
 const DATOS: Record<string, string> = { autorizacion: 'otra autorización', fecha: 'otra fecha' };
 
-/**
- * Si el motor lo propone porque varias cuentas por cobrar tienen las llaves del vale y solo esta tiene su importe
- * (AP-266): todo coincide, y el vale trae autorización.
- */
-function esPorImporte(cruce: CrucePropuesto): boolean {
-  return cruce.noCoinciden.length === 0 && (cruce.vale.autorizacion ?? '') !== '';
-}
+/** Cuántas otras cuentas por cobrar del lote y el voucher da como mucho el backend por cruce (AP-312). */
+const MAXIMO_DE_OTRAS = 10;
 
 /** Si se puede confirmar junto con otros: propuesto y sin otra cuenta por cobrar que revisar (AP-266). */
 function seConfirmaEnLote(cruce: CrucePropuesto): boolean {
-  return cruce.estado === 'PROPUESTO' && cruce.candidatasAlternas === 0 && !esPorImporte(cruce);
+  return cruce.estado === 'PROPUESTO' && cruce.candidatasAlternas === 0 && !cruce.porImporte;
 }
 
 /** El voucher con que se nombra el cruce en los avisos. */
@@ -124,6 +126,7 @@ function quienYCuando(confirmado: CruceConfirmado): string {
       list-style: none;
     }
     .cruce {
+      min-width: 0;
       padding: 16px 20px;
       background: var(--conc-superficie);
       border: 1px solid var(--conc-borde);
@@ -179,6 +182,21 @@ function quienYCuando(confirmado: CruceConfirmado): string {
       font-weight: 700;
       color: var(--conc-peligro);
       background: var(--conc-peligro-suave);
+    }
+    .otras {
+      margin-top: 16px;
+    }
+    .otras h4 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 600;
+    }
+    .otras p {
+      margin: 8px 0 0;
+    }
+    .no-coincide {
+      font-weight: 600;
     }
     .pie {
       display: flex;
@@ -237,20 +255,31 @@ export class CrucesPropuestos implements OnInit {
     () => this.sinOtraCandidata().length > 0 && this.sinOtraCandidata().every((cruce) => this.seleccion().has(cruce.matchId)),
   );
   protected readonly seConfirmaEnLote = seConfirmaEnLote;
+  protected readonly maximoDeOtras = MAXIMO_DE_OTRAS;
 
   async ngOnInit(): Promise<void> {
     this.puedeOperar.set(this.sesion.tieneRol(OPERAN));
     await this.verPagina(0);
   }
 
-  /** Por qué el cruce espera a una persona: lo que no coincide, o la otra cuenta por cobrar de otro importe. */
+  /** Por qué el cruce espera a una persona: la otra cuenta por cobrar de otro importe, o lo que no coincide. */
   protected porQue(cruce: CrucePropuesto): string {
+    if (cruce.porImporte) {
+      return 'En el ERP hay otra cuenta por cobrar con el mismo lote, voucher y autorización, pero con otro importe; se propone la única con el importe del vale';
+    }
     if (cruce.noCoinciden.length > 0) {
       return 'En el ERP tiene ' + cruce.noCoinciden.map((dato) => DATOS[dato] ?? dato).join(' y ');
     }
-    return esPorImporte(cruce)
-      ? 'En el ERP hay otra cuenta por cobrar con el mismo lote, voucher y autorización, pero con otro importe; se propone la única con el importe del vale'
-      : 'El vale no trae autorización';
+    return 'El vale no trae autorización';
+  }
+
+  /** Lo que no coincide de otra cuenta por cobrar con el vale, en palabras, como en el rastro de un error. */
+  protected queNoCoincide(otra: CuentaPorCobrarDelRastro): string {
+    return otra.noCoinciden.length === 0 ? 'Nada' : datosEnPalabras(otra.noCoinciden);
+  }
+
+  protected otraDifiere(otra: CuentaPorCobrarDelRastro, dato: string): boolean {
+    return otra.noCoinciden.includes(dato);
   }
 
   protected async elegirEstado(valor: string): Promise<void> {

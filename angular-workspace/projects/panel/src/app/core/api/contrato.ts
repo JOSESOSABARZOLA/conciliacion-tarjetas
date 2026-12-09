@@ -657,6 +657,10 @@ export interface CrucePropuesto {
   /** Los datos del vale que no coinciden con los de la cuenta por cobrar: `autorizacion` o `fecha`. */
   noCoinciden: string[];
   candidatasAlternas: number;
+  /** Si se propone por ser la única cuenta por cobrar con el importe del vale (AP-266; contrato 0.24.0-borrador). */
+  porImporte: boolean;
+  /** Las otras cuentas por cobrar de la carga con el lote y el voucher del vale, sin la del cruce; hasta 10 (AP-312). */
+  otrasDelLoteYVoucher: CuentaPorCobrarDelRastro[];
 }
 
 /** `CandidataDeCruce`: una cuenta por cobrar que se puede cruzar con el vale de una propuesta. */

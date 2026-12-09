@@ -1,7 +1,11 @@
 import type { CrucePropuesto, Pagina } from '../../projects/panel/src/app/core/api/contrato';
 import { apiDelCorte7 } from './corte-de-ejemplo';
 
-/** Los dos cruces débiles del corte 7, **inventados**: el de la autorización distinta y el de otra candidata. */
+/**
+ * Los dos cruces débiles del corte 7, **inventados**: el de la autorización distinta y el de otra candidata. El
+ * primero tiene en el reporte otra cuenta por cobrar con su lote y su voucher, de otra autorización y otro valor: no es
+ * candidata en ningún nivel (AP-312).
+ */
 const CRUCE_DE_LA_AUTORIZACION: CrucePropuesto = {
   matchId: 41,
   estado: 'PROPUESTO',
@@ -27,6 +31,21 @@ const CRUCE_DE_LA_AUTORIZACION: CrucePropuesto = {
   },
   noCoinciden: ['autorizacion'],
   candidatasAlternas: 0,
+  porImporte: false,
+  otrasDelLoteYVoucher: [
+    {
+      partidaId: 907,
+      asiento: 'AS-SINT-00047',
+      lote: '00884644',
+      voucher: '00596700',
+      autorizacion: '402215',
+      fecha: '2026-11-12',
+      valor: '121.70',
+      perfil: 'TARJETAS SINTETICO',
+      noCoinciden: ['autorizacion', 'valor'],
+      cruzadaConOtroVale: false,
+    },
+  ],
 };
 
 export const CRUCES_DEL_CORTE_7: Pagina<CrucePropuesto> = {
@@ -47,6 +66,7 @@ export const CRUCES_DEL_CORTE_7: Pagina<CrucePropuesto> = {
       },
       noCoinciden: ['autorizacion', 'fecha'],
       candidatasAlternas: 1,
+      otrasDelLoteYVoucher: [],
     },
   ],
   page: 0,
