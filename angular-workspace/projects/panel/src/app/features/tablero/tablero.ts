@@ -6,11 +6,13 @@ import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
+import { Encabezado } from '../../shared/encabezado/encabezado';
+import { PorcentajePipe } from '../../shared/formato/porcentaje-pipe';
+import { ListaDeTareas, Tarea } from '../../shared/lista-de-tareas/lista-de-tareas';
 import { firstValueFrom } from 'rxjs';
 import { BancosApi } from '../../core/api/bancos-api';
 import {
@@ -45,14 +47,16 @@ function hoy(): string {
   return `${ahora.getFullYear()}-${mes}-${dia}`;
 }
 
-/** SCR-002: una tarjeta por liquidador con el corte de la semana, y el trabajo pendiente (HU-050). */
+/**
+ * SCR-002: lo que requiere acción y la salud del cruce de cada liquidador en la semana (HU-050; rediseño, plan §7). Sin
+ * tarjetas de cifra ni importes de la semana: el contrato no los trae (C1, C2; D4 de AP-310).
+ */
 @Component({
   selector: 'conc-tablero',
   imports: [
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
-    MatCardModule,
     MatFormFieldModule,
     MatInputModule,
     MatProgressBarModule,
@@ -61,6 +65,9 @@ function hoy(): string {
     Cargando,
     TarjetaDeDiagnostico,
     FechaPipe,
+    Encabezado,
+    ListaDeTareas,
+    PorcentajePipe,
   ],
   templateUrl: './tablero.html',
   styleUrl: './tablero.scss',
@@ -76,7 +83,43 @@ export class Tablero implements OnInit {
   protected readonly fallo = signal(false);
   /** Sin día: el corte más reciente de cada liquidador, tras «Limpiar filtros». */
   protected readonly masReciente = signal(false);
-  protected readonly nombreDelPendiente = NOMBRE_DEL_PENDIENTE;
+  /** El trabajo pendiente como tareas, en el orden del servidor, con su cantidad tal como llega. */
+  protected readonly tareas = computed<Tarea[]>(() =>
+    (this.tablero()?.trabajoPendiente ?? []).map((pendiente) => {
+      const contexto = `${this.nombreDelBanco(pendiente.bancoId)} · corte ${pendiente.corteId}`;
+      if (pendiente.tipo === 'ERRORES') {
+        return {
+          icono: 'exclamacion',
+          tono: 'peligro',
+          textoDelTono: 'Por corregir',
+          titulo: `${pendiente.cantidad} ${pendiente.cantidad === 1 ? 'error por corregir' : 'errores por corregir'}`,
+          contexto,
+          importe: null,
+          accion: { texto: 'Ir a la bandeja', ruta: ['/errores', pendiente.corteId] },
+        };
+      }
+      if (pendiente.tipo === 'DEBILES') {
+        return {
+          icono: 'interrogacion',
+          tono: 'advertencia',
+          textoDelTono: 'Por confirmar',
+          titulo: `${pendiente.cantidad} ${pendiente.cantidad === 1 ? 'cruce débil por confirmar' : 'cruces débiles por confirmar'}`,
+          contexto,
+          importe: null,
+          accion: { texto: 'Revisar los cruces', ruta: ['/cortes', pendiente.corteId, 'cruces-propuestos'] },
+        };
+      }
+      return {
+        icono: 'reloj',
+        tono: 'neutro',
+        textoDelTono: 'Pendiente',
+        titulo: `${NOMBRE_DEL_PENDIENTE[pendiente.tipo] ?? pendiente.tipo}: ${pendiente.cantidad}`,
+        contexto,
+        importe: null,
+        accion: { texto: 'Ver el corte', ruta: ['/cortes', pendiente.corteId] },
+      };
+    }),
+  );
   protected readonly sinTarjetas = computed(() => this.tablero()?.tarjetas.length === 0);
   /** Si falla, se conservan los últimos datos buenos (SCR-002 §5.7). */
   protected readonly diagnosticoDelFallo = computed<Diagnostico>(() => ({

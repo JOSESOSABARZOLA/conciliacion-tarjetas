@@ -1,11 +1,12 @@
-<div class="titulo">
-  <h1 class="encabezado">Inicio</h1>
-  <mat-form-field appearance="outline">
-    <mat-label>Semana</mat-label>
-    <input matInput type="date" [formControl]="semana" />
-    <mat-hint>{{ masReciente() ? 'Mostrando el corte más reciente de cada liquidador' : 'Cualquier día de la semana' }}</mat-hint>
-  </mat-form-field>
-</div>
+<conc-encabezado titulo="Inicio" contexto="Cómo va la conciliación de cada liquidador en la semana elegida">
+  <ng-container conc-acciones>
+    <mat-form-field appearance="outline" class="semana" subscriptSizing="dynamic">
+      <mat-label>Semana</mat-label>
+      <input matInput type="date" [formControl]="semana" />
+      <mat-hint>{{ masReciente() ? 'Mostrando el corte más reciente de cada liquidador' : 'Cualquier día de la semana' }}</mat-hint>
+    </mat-form-field>
+  </ng-container>
+</conc-encabezado>
 
 @if (cargando()) {
   <mat-progress-bar mode="indeterminate" aria-label="Cargando el tablero" />
@@ -15,111 +16,93 @@
   <conc-diagnostico [diagnostico]="diagnosticoDelFallo()" [reintentable]="true" (reintentar)="cargar()" />
 }
 
-<p class="nota" role="note">
-  Semáforo provisional, hasta que se acuerden los plazos de cada liquidador: rojo si la última corrida falló o su
-  ecuación de control no cuadra; amarillo si el corte aún no tiene una corrida completada o le quedan errores abiertos;
-  verde si cuadra y no quedan errores.
-</p>
-
 @if (!tablero() && cargando()) {
   <conc-cargando [lineas]="4" texto="Cargando el tablero" />
 }
 
 @if (tablero(); as datos) {
-  @if (sinTarjetas()) {
-    @if (masReciente()) {
-      <conc-estado-vacio mensaje="Aún no hay cortes. Carga tu primer archivo.">
-        <a mat-flat-button routerLink="/carga">Cargar archivos</a>
-      </conc-estado-vacio>
+  <section class="seccion" aria-labelledby="titulo-pendiente">
+    <h2 id="titulo-pendiente" class="titulo-seccion">Qué requiere acción</h2>
+    @if (datos.trabajoPendiente.length === 0) {
+      <conc-estado-vacio tipo="exito" mensaje="No tienes trabajo pendiente." />
     } @else {
-      <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún resultado con estos filtros.">
-        <button mat-stroked-button type="button" (click)="verMasRecientes()">Limpiar filtros</button>
-      </conc-estado-vacio>
+      <conc-lista-de-tareas [tareas]="tareas()" />
     }
-  } @else {
-    <section class="tarjetas" aria-label="Liquidadores">
-      @for (tarjeta of datos.tarjetas; track tarjeta.bancoId) {
-        <mat-card appearance="outlined" class="tarjeta-liquidador">
-          <mat-card-header>
-            <mat-card-title>{{ nombreDelBanco(tarjeta.bancoId) }}</mat-card-title>
-            <mat-card-subtitle>
-              Corte del {{ tarjeta.fechaDesde | fecha }} al {{ tarjeta.fechaHasta | fecha }}
-              <conc-estado dominio="corte" [codigo]="tarjeta.estadoCorte" />
-            </mat-card-subtitle>
-          </mat-card-header>
-          <mat-card-content>
-            <p class="semaforo">Semáforo: <conc-estado dominio="semaforo" [codigo]="tarjeta.semaforo" /></p>
-            <p class="cruce">
-              <span class="cifra-cruce">{{ tarjeta.pctCruce === null ? '—' : tarjeta.pctCruce + ' %' }}</span>
-              {{ tarjeta.pctCruce === null ? 'sin corrida completada' : 'de cruce' }}
-            </p>
-            @if (tarjeta.pctCruce !== null) {
-              <div class="barra-cruce" aria-hidden="true"><span [style.width.%]="tarjeta.pctCruce"></span></div>
-            }
-            <dl class="cifras">
-              <dt>Errores abiertos</dt>
-              <dd class="numero">{{ tarjeta.errores }}</dd>
-              <dt>Cruces débiles</dt>
-              <dd class="numero">{{ tarjeta.debiles }}</dd>
-              <dt>Sobrantes</dt>
-              <dd class="numero">{{ tarjeta.sobrantes }}</dd>
-              <dt>Diario del ERP</dt>
-              <dd>{{ tarjeta.numeroDiarioAx ?? 'Sin registrar' }}</dd>
-              <dt>Estado de cuenta</dt>
-              <dd class="estado-de-cuenta">
-                @if (tarjeta.estadoCuenta; as cuenta) {
-                  <conc-estado dominio="semaforo-estado-cuenta" [codigo]="peorColor(cuenta)" />
-                  <a [routerLink]="['/cortes', tarjeta.corteId, 'estado-cuenta']">
-                    {{ cuenta.conciliadas }} de {{ cuenta.liquidaciones }}
-                    {{ cuenta.liquidaciones === 1 ? 'liquidación conciliada' : 'liquidaciones conciliadas' }}
-                  </a>
-                } @else {
-                  Sin estado de cuenta
-                }
-              </dd>
-            </dl>
-          </mat-card-content>
-          <mat-card-actions>
-            <a mat-button [routerLink]="['/cortes', tarjeta.corteId]">Ver detalle</a>
-            @if (tarjeta.errores > 0) {
-              <a mat-button [routerLink]="['/errores', tarjeta.corteId]">Ver errores</a>
-            }
-          </mat-card-actions>
-        </mat-card>
-      }
-    </section>
-  }
+  </section>
 
-  <h2>Mi trabajo pendiente</h2>
-  @if (datos.trabajoPendiente.length === 0) {
-    <conc-estado-vacio tipo="exito" mensaje="No tienes trabajo pendiente." />
-  } @else {
-    <table class="tabla">
-      <caption>Lo que queda por hacer en los cortes de la semana</caption>
-      <thead>
-        <tr>
-          <th scope="col">Tipo</th>
-          <th scope="col">Liquidador</th>
-          <th scope="col">Corte</th>
-          <th scope="col" class="numero">Cantidad</th>
-          <th scope="col">Acciones</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (pendiente of datos.trabajoPendiente; track pendiente.tipo + pendiente.corteId) {
-          <tr>
-            <td>{{ nombreDelPendiente[pendiente.tipo] ?? pendiente.tipo }}</td>
-            <td>{{ nombreDelBanco(pendiente.bancoId) }}</td>
-            <td>Corte {{ pendiente.corteId }}</td>
-            <td class="numero">{{ pendiente.cantidad }}</td>
-            <td class="acciones">
-              @if (pendiente.tipo === 'ERRORES') {
-                <a mat-button [routerLink]="['/errores', pendiente.corteId]">Ir a la bandeja</a>
-              }
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  }
+  <section class="seccion" aria-labelledby="titulo-salud">
+    <h2 id="titulo-salud" class="titulo-seccion">Salud del cruce por liquidador</h2>
+    <p class="nota texto-secundario" role="note">
+      Semáforo provisional, hasta que se acuerden los plazos de cada liquidador: rojo si la última corrida falló o su
+      ecuación de control no cuadra; amarillo si el corte aún no tiene una corrida completada o le quedan errores
+      abiertos; verde si cuadra y no quedan errores.
+    </p>
+    @if (sinTarjetas()) {
+      @if (masReciente()) {
+        <conc-estado-vacio mensaje="Aún no hay cortes. Carga tu primer archivo.">
+          <a mat-flat-button routerLink="/carga">Cargar archivos</a>
+        </conc-estado-vacio>
+      } @else {
+        <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún resultado con estos filtros.">
+          <button mat-stroked-button type="button" (click)="verMasRecientes()">Limpiar filtros</button>
+        </conc-estado-vacio>
+      }
+    } @else {
+      <div class="caja-tabla">
+        <table class="tabla salud">
+          <caption class="solo-lector">Un liquidador por fila, con el corte de la semana</caption>
+          <thead>
+            <tr>
+              <th scope="col">Liquidador</th>
+              <th scope="col">Semáforo</th>
+              <th scope="col">Cruce</th>
+              <th scope="col" class="numero">Errores abiertos</th>
+              <th scope="col" class="numero">Cruces débiles</th>
+              <th scope="col" class="numero">Sobrantes</th>
+              <th scope="col">Estado de cuenta</th>
+              <th scope="col">Diario del ERP</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (tarjeta of datos.tarjetas; track tarjeta.bancoId) {
+              <tr>
+                <th scope="row" class="liquidador">
+                  <a class="nombre" [routerLink]="['/cortes', tarjeta.corteId]">{{ nombreDelBanco(tarjeta.bancoId) }}</a>
+                  <span class="corte">
+                    Corte del <span class="fecha">{{ tarjeta.fechaDesde | fecha }}</span> al
+                    <span class="fecha">{{ tarjeta.fechaHasta | fecha }}</span>
+                  </span>
+                  <conc-estado dominio="corte" [codigo]="tarjeta.estadoCorte" />
+                </th>
+                <td><conc-estado dominio="semaforo" [codigo]="tarjeta.semaforo" /></td>
+                <td class="cruce">
+                  @if (tarjeta.pctCruce === null) {
+                    <span class="texto-secundario">Sin corrida completada</span>
+                  } @else {
+                    <span class="cifra-cruce">{{ tarjeta.pctCruce | porcentaje }}</span>
+                    <span class="barra-cruce" aria-hidden="true"><span [style.width.%]="tarjeta.pctCruce"></span></span>
+                  }
+                </td>
+                <td class="numero">{{ tarjeta.errores }}</td>
+                <td class="numero">{{ tarjeta.debiles }}</td>
+                <td class="numero">{{ tarjeta.sobrantes }}</td>
+                <td class="estado-de-cuenta">
+                  @if (tarjeta.estadoCuenta; as cuenta) {
+                    <conc-estado dominio="semaforo-estado-cuenta" [codigo]="peorColor(cuenta)" />
+                    <a [routerLink]="['/cortes', tarjeta.corteId, 'estado-cuenta']">
+                      {{ cuenta.conciliadas }} de {{ cuenta.liquidaciones }}
+                      {{ cuenta.liquidaciones === 1 ? 'liquidación conciliada' : 'liquidaciones conciliadas' }}
+                    </a>
+                  } @else {
+                    Sin estado de cuenta
+                  }
+                </td>
+                <td class="diario">{{ tarjeta.numeroDiarioAx ?? 'Sin registrar' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
 }

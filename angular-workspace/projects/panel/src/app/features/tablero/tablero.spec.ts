@@ -75,7 +75,7 @@ describe('Tablero', () => {
     http.expectOne((peticion) => peticion.url === '/api/v1/dashboard').flush(conCuenta);
     await estable();
 
-    const lineas = Array.from(elemento.querySelectorAll('mat-card .estado-de-cuenta')) as HTMLElement[];
+    const lineas = Array.from(elemento.querySelectorAll('tbody .estado-de-cuenta')) as HTMLElement[];
     expect(lineas[0].textContent).toContain('9 de 12 liquidaciones conciliadas');
     expect(lineas[0].textContent).toContain('Decidir');
     expect(lineas[0].querySelector('a')?.getAttribute('href')).toBe('/cortes/7/estado-cuenta');
@@ -85,7 +85,7 @@ describe('Tablero', () => {
     expect(lineas[2].querySelector('a')).toBeNull();
   });
 
-  it('CP-050-01-10 muestra la tarjeta del liquidador con las cifras del backend y su trabajo pendiente', async () => {
+  it('CP-050-01-10 muestra la fila del liquidador con las cifras del backend, y su trabajo pendiente como tarea', async () => {
     const { elemento, http, estable } = await abrir();
 
     const consulta = http.expectOne((peticion) => peticion.url === '/api/v1/dashboard');
@@ -93,12 +93,12 @@ describe('Tablero', () => {
     consulta.flush(CON_UN_CORTE);
     await estable();
 
-    const tarjeta = elemento.querySelector('mat-card') as HTMLElement;
+    const tarjeta = elemento.querySelector('tbody tr') as HTMLElement;
     expect(tarjeta.textContent).toContain('Diners Club');
-    expect(tarjeta.textContent).toContain('Semáforo: Con pendientes');
-    expect(tarjeta.textContent).toContain('73.68 %');
+    expect(tarjeta.textContent).toContain('Con pendientes');
+    expect(tarjeta.querySelector('.cifra-cruce')?.textContent).toBe('73,68 %');
     expect(tarjeta.textContent).toContain('Sin registrar');
-    const bandeja = elemento.querySelector('table a') as HTMLAnchorElement;
+    const bandeja = elemento.querySelector('conc-lista-de-tareas a') as HTMLAnchorElement;
     expect(bandeja.textContent).toContain('Ir a la bandeja');
     expect(bandeja.getAttribute('href')).toBe('/errores/7');
   });
@@ -122,7 +122,7 @@ describe('Tablero', () => {
     expect(masReciente.request.params.has('semana')).toBe(false);
     masReciente.flush(CON_UN_CORTE);
     await estable();
-    expect(elemento.querySelector('mat-card')?.textContent).toContain('Diners Club');
+    expect(elemento.querySelector('tbody tr')?.textContent).toContain('Diners Club');
   });
 
   it('CP-050-01-12 si la consulta falla, avisa y ofrece reintentar', async () => {
