@@ -1,3 +1,24 @@
+<!-- El título de la sección, la búsqueda y la exportación en una fila, como en el prototipo (AP-313). -->
+<div class="cabecera" [formGroup]="filtros">
+  <ng-content select="[conc-titulo]" />
+  <div class="herramientas">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="busqueda">
+      <conc-icono matPrefix nombre="lupa" />
+      <input
+        matInput
+        formControlName="texto"
+        maxlength="100"
+        placeholder="Voucher, lote o autorización"
+        aria-label="Buscar por voucher, lote o autorización"
+      />
+    </mat-form-field>
+    <a mat-stroked-button [href]="exportacion()" download>
+      <conc-icono nombre="descargar" />
+      Exportar a Excel
+    </a>
+  </div>
+</div>
+
 <conc-chips-de-filtro
   etiqueta="Estado del voucher"
   [opciones]="opcionesDeEstado"
@@ -5,13 +26,8 @@
   (cambio)="elegirEstado($event)"
 />
 <form class="formulario filtros" [formGroup]="filtros" aria-label="Filtros del detalle voucher a voucher">
-  <mat-form-field appearance="outline" class="busqueda">
-    <mat-label>Buscar</mat-label>
-    <input matInput formControlName="texto" maxlength="100" />
-    <mat-hint>Voucher, lote o autorización</mat-hint>
-  </mat-form-field>
   @if (marcas().length > 0) {
-    <mat-form-field appearance="outline">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Marca</mat-label>
       <mat-select formControlName="marca">
         <mat-option [value]="null">Todas</mat-option>
@@ -21,7 +37,7 @@
       </mat-select>
     </mat-form-field>
   }
-  <mat-form-field appearance="outline">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
     <mat-label>Ordenar por</mat-label>
     <mat-select formControlName="orden">
       @for (orden of ordenes; track orden.valor) {
@@ -29,7 +45,7 @@
       }
     </mat-select>
   </mat-form-field>
-  <mat-form-field appearance="outline">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
     <mat-label>Por página</mat-label>
     <mat-select formControlName="tamano">
       @for (tamano of tamanos; track tamano) {
@@ -37,10 +53,6 @@
       }
     </mat-select>
   </mat-form-field>
-  <a mat-stroked-button [href]="exportacion()" download>
-    <conc-icono nombre="descargar" />
-    Exportar a Excel
-  </a>
 </form>
 
 @if (error(); as diagnostico) {

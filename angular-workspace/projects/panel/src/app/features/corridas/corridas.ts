@@ -8,7 +8,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { BancosApi } from '../../core/api/bancos-api';
 import { Banco, Corrida, CorteDeBanco } from '../../core/api/contrato';
@@ -23,6 +23,12 @@ import { ResultadoDeCorrida } from './resultado-de-corrida';
 /** Cada cuánto se mira el avance: 2 s con la pestaña visible y 10 s oculta (contrato, OPA-015). */
 const SONDEO_VISIBLE_MS = 2_000;
 const SONDEO_OCULTO_MS = 10_000;
+
+const VERBOS: Record<string, string> = {
+  PREPARACION: 'Preparando',
+  CONCILIACION: 'Conciliando',
+  REPROCESO_ERRORES: 'Reprocesando los errores de',
+};
 
 /**
  * Los cortes de un banco, preparar los que tienen archivos validados y ver el avance y el resultado de su corrida
@@ -41,6 +47,7 @@ const SONDEO_OCULTO_MS = 10_000;
     ResultadoDeCorrida,
     ChipsDeFiltro,
     Encabezado,
+    RouterLink,
   ],
   templateUrl: './corridas.html',
   styles: `
@@ -48,10 +55,39 @@ const SONDEO_OCULTO_MS = 10_000;
       display: block;
       margin-bottom: 16px;
     }
+    .cabecera-cortes {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4px 16px;
+    }
     .subtitulo {
-      margin: 0 0 12px;
+      margin: 0;
       font-size: 13px;
       line-height: 18px;
+    }
+    .periodo {
+      font-weight: 500;
+    }
+    .en-curso {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px 20px;
+    }
+    .cabecera-en-curso {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+    }
+    .cabecera-en-curso .numero-de-corrida {
+      margin: 0;
+    }
+    .cabecera-en-curso .titulo-seccion {
+      font-size: 15px;
+      line-height: 22px;
     }
     .numero-de-corrida {
       display: block;
@@ -78,6 +114,8 @@ export class Corridas implements OnInit {
   protected readonly bancos = signal<Banco[]>([]);
   protected readonly cortes = signal<CorteDeBanco[]>([]);
   protected readonly corrida = signal<Corrida | null>(null);
+  /** El corte de la corrida que se ve: el de la fila desde la que se preparó o se pidió su resultado. */
+  protected readonly corteDeLaCorrida = signal<CorteDeBanco | null>(null);
   protected readonly error = signal<Diagnostico | null>(null);
   protected readonly puedeOperar = signal(false);
   /** El liquidador elegido, como señal, para el título de la tabla. */
@@ -128,7 +166,7 @@ export class Corridas implements OnInit {
     const ultima = corte.ultimaCorridaId;
     if (ultima !== null) {
       acciones.push(
-        { texto: 'Ver resultado', ejecutar: () => void this.ver(ultima) },
+        { texto: 'Ver resultado', ejecutar: () => void this.ver(ultima, corte) },
         { texto: 'Ver errores', ejecutar: () => void this.router.navigate(['/errores', corte.corteId]) },
       );
       if (this.puedeOperar()) {
@@ -139,6 +177,11 @@ export class Corridas implements OnInit {
       }
     }
     return acciones;
+  }
+
+  /** Lo que hace la corrida en curso, para el título de su tarjeta. */
+  protected verboDe(tipo: string): string {
+    return VERBOS[tipo] ?? 'Procesando';
   }
 
   protected elegirBanco(valor: string): void {
@@ -167,20 +210,21 @@ export class Corridas implements OnInit {
     this.error.set(null);
     try {
       const lanzada = await firstValueFrom(this.corridasApi.lanzar(banco, corte.corteId, 'PREPARAR'));
-      await this.ver(lanzada.corridaId);
+      await this.ver(lanzada.corridaId, corte);
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     }
   }
 
-  protected async ver(corridaId: number): Promise<void> {
+  protected async ver(corridaId: number, corte: CorteDeBanco | null = this.corteDeLaCorrida()): Promise<void> {
     this.detenerSondeo();
+    this.corteDeLaCorrida.set(corte);
     try {
       const corrida = await firstValueFrom(this.corridasApi.corrida(corridaId));
       this.corrida.set(corrida);
       if (corrida.estado === 'EN_EJECUCION') {
         const espera = document.hidden ? SONDEO_OCULTO_MS : SONDEO_VISIBLE_MS;
-        this.sondeo = setTimeout(() => void this.ver(corridaId), espera);
+        this.sondeo = setTimeout(() => void this.ver(corridaId, corte), espera);
       } else {
         await this.cargarCortes();
       }

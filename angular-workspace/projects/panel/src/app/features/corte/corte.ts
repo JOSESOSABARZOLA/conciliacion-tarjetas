@@ -6,6 +6,7 @@ import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -76,6 +77,7 @@ interface CifraDelCorte {
     FechaPipe,
     RouterLink,
     MatButtonModule,
+    MatMenuModule,
     MatProgressBarModule,
     TransaccionesDelCorte,
   ],

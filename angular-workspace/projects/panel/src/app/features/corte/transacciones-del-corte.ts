@@ -61,15 +61,34 @@ function voucherPorEnfocar(estado: unknown): number | null {
     Icono,
   ],
   styles: `
+    .cabecera {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 16px;
+      margin-bottom: 16px;
+    }
+    .herramientas {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .busqueda {
+      width: 18rem;
+      max-width: 100%;
+    }
+    .busqueda conc-icono {
+      margin: 0 4px 0 12px;
+      color: var(--conc-texto-secundario);
+    }
     conc-chips-de-filtro {
       display: block;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
     }
     .filtros {
       align-items: flex-start;
-    }
-    .busqueda {
-      flex: 1 1 16rem;
     }
     .paginas {
       justify-content: flex-end;

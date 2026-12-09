@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Banco, Corrida, CorteDetalle, Progreso } from '../../core/api/contrato';
 import { Sesion } from '../../core/sesion/sesion';
@@ -136,17 +136,15 @@ function progreso(cambios: Partial<Progreso>): Progreso {
 
 describe('Corte', () => {
   it('CP-024-01-6 muestra el historial con el resultado de cada corrida y lo que falta para cerrar', async () => {
-    const { elemento } = await abrir();
+    const { fixture, elemento } = await abrir();
 
-    expect(elemento.querySelector('h1')?.textContent).toContain('Diners Club');
-    const historial = elemento.querySelectorAll('table')[0] as HTMLTableElement;
+    expect(elemento.querySelector('h1')?.textContent).toContain('Diners Club · ');
+    const historial = elemento.querySelector('[aria-labelledby="titulo-historial"] .corridas') as HTMLElement;
     expect(historial.textContent).toContain('Conciliación');
     expect(historial.textContent).toContain('Cuadra · 73,68 % de cruce');
     expect(elemento.textContent).toContain('Sin calcular');
-    expect(elemento.querySelectorAll('table')[1]?.textContent).toContain('000123');
-    const resumen = Array.from(elemento.querySelectorAll('a')).find((enlace) =>
-      enlace.textContent?.includes('Descargar resumen'),
-    );
+    expect(elemento.querySelector('[aria-labelledby="titulo-liquidaciones"] table')?.textContent).toContain('000123');
+    const resumen = await enMasAcciones(fixture, 'Descargar resumen');
     expect(resumen?.getAttribute('href')).toBe('/api/v1/corridas/12/resumen.xlsx');
   });
 
@@ -252,10 +250,8 @@ describe('Corte', () => {
   });
 
   it('CP-052-01-5 quien opera ve «Reporte para el banco», que descarga el reporte del corte para su liquidador', async () => {
-    const { elemento } = await abrir();
-    const enlace = Array.from(elemento.querySelectorAll('a[download]')).find((a) =>
-      a.textContent?.includes('Reporte para el banco'),
-    );
+    const { fixture } = await abrir();
+    const enlace = await enMasAcciones(fixture, 'Reporte para el banco');
     expect(enlace?.getAttribute('href')).toBe('/api/v1/cortes/7/reporte-banco.xlsx');
   });
 
@@ -263,8 +259,11 @@ describe('Corte', () => {
     const { fixture, http, elemento } = await abrir();
     const conciliar = boton(elemento, 'Conciliar con las cuentas por cobrar');
     expect(conciliar.disabled).toBe(false);
-    expect(boton(elemento, 'Preparar el corte').disabled).toBe(true);
+    expect(boton(elemento, 'Preparar el corte')).toBeUndefined();
     expect(elemento.querySelector('#motivo-preparar')?.textContent).toContain('ya está preparado');
+    const preparar = await enMasAcciones(fixture, 'Preparar el corte');
+    expect((preparar as HTMLButtonElement).disabled).toBe(true);
+    expect(preparar?.getAttribute('aria-describedby')).toBe('motivo-preparar');
     conciliar.click();
 
     const lanzar = http.expectOne('/api/v1/corridas');
@@ -346,16 +345,27 @@ describe('Corte', () => {
     expect(elemento.querySelector('#motivo-conciliar')?.textContent).toContain(
       'Faltan por decidir 3 liquidaciones frente al estado de cuenta.',
     );
-    const irAlEstado = Array.from(elemento.querySelectorAll('.acciones-de-etapa a')).find((enlace) =>
-      enlace.textContent?.includes('Ir al estado de cuenta'),
+    const irAlEstado = Array.from(elemento.querySelectorAll('conc-encabezado a')).find(
+      (enlace) => enlace.textContent?.trim() === 'Estado de cuenta',
     );
     expect(irAlEstado?.getAttribute('href')).toBe('/cortes/7/estado-cuenta');
-    const historial = elemento.querySelectorAll('table')[0] as HTMLTableElement;
+    const historial = elemento.querySelector('[aria-labelledby="titulo-historial"] .corridas') as HTMLElement;
     expect(historial.textContent).toContain('Preparación');
     const cierre = Array.from(elemento.querySelectorAll('[aria-labelledby="titulo-cierre"] .pasos li'));
     expect(cierre[3].textContent).toContain('18 esperan su pago');
   });
 });
+
+/** Abre «Más acciones» del encabezado y devuelve la opción con ese texto: el menú se pinta fuera del componente. */
+async function enMasAcciones(fixture: ComponentFixture<unknown>, texto: string): Promise<HTMLElement | undefined> {
+  const elemento = fixture.nativeElement as HTMLElement;
+  (elemento.querySelector('button[aria-label="Más acciones"]') as HTMLButtonElement).click();
+  fixture.detectChanges();
+  await fixture.whenStable();
+  return Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-menu-panel [mat-menu-item], .mat-mdc-menu-panel .mat-mdc-menu-item')).find(
+    (opcion) => opcion.textContent?.includes(texto),
+  );
+}
 
 function boton(raiz: ParentNode, texto: string): HTMLButtonElement {
   return Array.from(raiz.querySelectorAll('button')).find((candidato) =>

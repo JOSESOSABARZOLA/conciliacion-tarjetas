@@ -3,27 +3,54 @@
 }
 
 @if (corte(); as datos) {
+  @let opera = puedeOperar() && datos.estado === 'ABIERTO';
+  @let motivoPreparar = motivoParaPreparar(datos);
+  @let motivoConciliar = motivoParaConciliar(datos);
   <conc-encabezado
-    [titulo]="liquidador(datos.bancoId)"
-    [contexto]="'Corte del ' + (datos.fechaDesde | fecha) + ' al ' + (datos.fechaHasta | fecha)"
+    [titulo]="liquidador(datos.bancoId) + ' · ' + (datos.fechaDesde | fecha) + ' al ' + (datos.fechaHasta | fecha)"
   >
     <conc-estado conc-estados dominio="corte" [codigo]="datos.estado" />
+    <!-- Como en el prototipo (AP-313): la acción principal, dos secundarias y el resto en «Más acciones». -->
     <ng-container conc-acciones>
-      @if (ultimaCompletada(); as completada) {
-        <a mat-button [href]="rutaDelResumen(completada.id)" download>
-          <conc-icono nombre="descargar" />
-          Descargar resumen
-        </a>
-      }
-      @if (puedeOperar()) {
-        <a mat-button [href]="rutaDelReporteParaElBanco(datos.corteId)" download>
-          <conc-icono nombre="descargar" />
-          Reporte para el banco
-        </a>
-      }
       <a mat-stroked-button [routerLink]="['/cortes', datos.corteId, 'estado-cuenta']">Estado de cuenta</a>
-      @if (puedeOperar() && datos.estado === 'ABIERTO') {
+      @if (opera) {
         <a mat-stroked-button [routerLink]="['/exportacion', datos.corteId]">Archivo para el ERP</a>
+        @if (motivoPreparar === null) {
+          <button mat-stroked-button type="button" [disabled]="lanzando()" (click)="lanzar(datos, 'PREPARAR')">
+            Preparar el corte
+          </button>
+        }
+        <button
+          mat-flat-button
+          type="button"
+          [disabled]="lanzando() || motivoConciliar !== null"
+          [attr.aria-describedby]="motivoConciliar ? 'motivo-conciliar' : null"
+          (click)="lanzar(datos, 'CONCILIAR')"
+        >
+          Conciliar con las cuentas por cobrar
+        </button>
+      }
+      @if (ultimaCompletada() || puedeOperar()) {
+        <button mat-icon-button type="button" aria-label="Más acciones" title="Más acciones" [matMenuTriggerFor]="mas">
+          <conc-icono nombre="mas-opciones" />
+        </button>
+        <mat-menu #mas="matMenu" xPosition="before">
+          @if (opera && motivoPreparar !== null) {
+            <button mat-menu-item type="button" disabled aria-describedby="motivo-preparar">Preparar el corte</button>
+          }
+          @if (ultimaCompletada(); as completada) {
+            <a mat-menu-item [href]="rutaDelResumen(completada.id)" download>
+              <conc-icono nombre="descargar" />
+              <span>Descargar resumen</span>
+            </a>
+          }
+          @if (puedeOperar()) {
+            <a mat-menu-item [href]="rutaDelReporteParaElBanco(datos.corteId)" download>
+              <conc-icono nombre="descargar" />
+              <span>Reporte para el banco</span>
+            </a>
+          }
+        </mat-menu>
       }
     </ng-container>
   </conc-encabezado>
@@ -54,30 +81,7 @@
         </span>
       </p>
     }
-    @if (puedeOperar() && datos.estado === 'ABIERTO') {
-      @let motivoPreparar = motivoParaPreparar(datos);
-      @let motivoConciliar = motivoParaConciliar(datos);
-      <div class="acciones-de-etapa">
-        <button
-          mat-stroked-button
-          type="button"
-          [disabled]="lanzando() || motivoPreparar !== null"
-          [attr.aria-describedby]="motivoPreparar ? 'motivo-preparar' : null"
-          (click)="lanzar(datos, 'PREPARAR')"
-        >
-          Preparar el corte
-        </button>
-        <a mat-stroked-button [routerLink]="['/cortes', datos.corteId, 'estado-cuenta']">Ir al estado de cuenta</a>
-        <button
-          mat-flat-button
-          type="button"
-          [disabled]="lanzando() || motivoConciliar !== null"
-          [attr.aria-describedby]="motivoConciliar ? 'motivo-conciliar' : null"
-          (click)="lanzar(datos, 'CONCILIAR')"
-        >
-          Conciliar con las cuentas por cobrar
-        </button>
-      </div>
+    @if (opera) {
       @if (motivoPreparar) {
         <p id="motivo-preparar" class="motivo">Preparar: {{ motivoPreparar }}</p>
       }
@@ -136,6 +140,7 @@
     @if (balance(); as corrida) {
       <conc-balance-de-la-corrida class="seccion" role="region" aria-labelledby="titulo-balance" [corrida]="corrida" />
     }
+    <div class="lateral">
     <section class="seccion" aria-labelledby="titulo-cierre">
       <h2 id="titulo-cierre" class="titulo-seccion">Para cerrar el corte</h2>
       <ol class="pasos">
@@ -153,46 +158,40 @@
         }
       </ol>
     </section>
+
+    <!-- Las corridas del corte en una tarjeta compacta, al lado, como en el prototipo (AP-313). -->
+    <section class="seccion" aria-labelledby="titulo-historial">
+      <h2 id="titulo-historial" class="titulo-seccion">Corridas</h2>
+      @if (datos.corridas.length === 0) {
+        <conc-estado-vacio mensaje="El corte aún no tiene corridas: empiece por prepararlo." />
+      } @else {
+        <ol class="corridas" aria-label="Corridas del corte, de la más reciente a la más antigua">
+          @for (corrida of datos.corridas; track corrida.id) {
+            <li>
+              <p class="corrida">
+                <span class="nombre-de-corrida">{{ corrida.id }} · {{ tipo(corrida) }}</span>
+                <conc-estado dominio="corrida" [codigo]="corrida.estado" />
+              </p>
+              <p class="ayuda">
+                <span class="fecha">{{ corrida.iniciadaAt | fechaHora }}</span>
+                @if (corrida.finalizadaAt === null) {
+                  · en curso
+                } @else if (resultado(corrida) !== '—') {
+                  · {{ resultado(corrida) }}
+                }
+              </p>
+            </li>
+          }
+        </ol>
+      }
+    </section>
+    </div>
   </div>
 
-  <section class="seccion" aria-labelledby="titulo-historial">
-    <h2 id="titulo-historial" class="titulo-seccion">Historial de corridas</h2>
-    @if (datos.corridas.length === 0) {
-      <conc-estado-vacio mensaje="El corte aún no tiene corridas: empiece por prepararlo." />
-    } @else {
-      <div class="caja-tabla">
-        <table class="tabla">
-          <caption class="solo-lector">Corridas del corte, de la más reciente a la más antigua</caption>
-          <thead>
-            <tr>
-              <th scope="col" class="numero">Número</th>
-              <th scope="col">Tipo</th>
-              <th scope="col">Inicio</th>
-              <th scope="col">Fin</th>
-              <th scope="col">Estado</th>
-              <th scope="col">Resultado</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (corrida of datos.corridas; track corrida.id) {
-              <tr>
-                <td class="numero">{{ corrida.id }}</td>
-                <td>{{ tipo(corrida) }}</td>
-                <td class="fecha">{{ corrida.iniciadaAt | fechaHora }}</td>
-                <td class="fecha">{{ corrida.finalizadaAt ? (corrida.finalizadaAt | fechaHora) : 'En curso' }}</td>
-                <td><conc-estado dominio="corrida" [codigo]="corrida.estado" /></td>
-                <td>{{ resultado(corrida) }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    }
-  </section>
-
   <section class="seccion" aria-labelledby="titulo-vouchers">
-    <h2 id="titulo-vouchers" class="titulo-seccion">Vouchers del corte</h2>
-    <conc-transacciones-del-corte [corteId]="datos.corteId" [marcas]="marcas(datos.bancoId)" [version]="version()" />
+    <conc-transacciones-del-corte [corteId]="datos.corteId" [marcas]="marcas(datos.bancoId)" [version]="version()">
+      <h2 conc-titulo id="titulo-vouchers" class="titulo-seccion">Vouchers del corte</h2>
+    </conc-transacciones-del-corte>
   </section>
 
   <section class="seccion" aria-labelledby="titulo-liquidaciones">

@@ -15,14 +15,28 @@
 
 @if (corrida(); as actual) {
   @if (actual.estado === 'EN_EJECUCION') {
-    <mat-progress-bar mode="indeterminate" aria-label="Corrida en curso" />
+    <section class="seccion en-curso" aria-live="polite" aria-labelledby="titulo-en-curso">
+      <div class="cabecera-en-curso">
+        <conc-estado dominio="corrida" codigo="EN_EJECUCION" />
+        <h2 id="titulo-en-curso" class="titulo-seccion">
+          {{ verboDe(actual.tipo) }} el corte
+          @if (corteDeLaCorrida(); as corte) {
+            del <span class="fecha">{{ corte.fechaDesde | fecha }}</span> al
+            <span class="fecha">{{ corte.fechaHasta | fecha }}</span>
+          }
+        </h2>
+        <span class="texto-secundario numero-de-corrida">Corrida {{ actual.id }}</span>
+      </div>
+      <mat-progress-bar mode="indeterminate" aria-label="Corrida en curso" />
+    </section>
   }
-  <conc-resultado-de-corrida [corrida]="actual" />
 }
 
 <section class="seccion" aria-labelledby="titulo-cortes">
-  <h2 id="titulo-cortes" class="titulo-seccion">Cortes de {{ nombreDelBanco() }}</h2>
-  <p class="texto-secundario subtitulo">Del más reciente al más antiguo</p>
+  <header class="cabecera-cortes">
+    <h2 id="titulo-cortes" class="titulo-seccion">Cortes de {{ nombreDelBanco() }}</h2>
+    <p class="texto-secundario subtitulo">Del más reciente al más antiguo</p>
+  </header>
   <div class="caja-tabla">
     <table class="tabla">
       <caption class="solo-lector">Cortes del liquidador, del más reciente al más antiguo</caption>
@@ -39,8 +53,10 @@
         @for (corte of cortes(); track corte.corteId) {
           <tr>
             <td>
-              <span class="fecha">{{ corte.fechaDesde | fecha }}</span> al
-              <span class="fecha">{{ corte.fechaHasta | fecha }}</span>
+              <a [routerLink]="['/cortes', corte.corteId]" class="periodo">
+                <span class="fecha">{{ corte.fechaDesde | fecha }}</span> al
+                <span class="fecha">{{ corte.fechaHasta | fecha }}</span>
+              </a>
             </td>
             <td><conc-estado dominio="corte" [codigo]="corte.estado" /></td>
             <td class="numero">{{ corte.insumosPorConciliar }}</td>
@@ -82,3 +98,9 @@
     </table>
   </div>
 </section>
+
+@if (corrida(); as actual) {
+  @if (actual.estado !== 'EN_EJECUCION') {
+    <conc-resultado-de-corrida [corrida]="actual" />
+  }
+}

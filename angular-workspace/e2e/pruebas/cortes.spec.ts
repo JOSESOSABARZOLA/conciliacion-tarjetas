@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { apiDeLosCortes } from '../datos/cortes-de-ejemplo';
+import { CORRIDA_15 } from '../datos/corte-de-ejemplo';
 import { conApiSintetica } from '../soporte/api-sintetica';
 
 test.describe('Cortes y corridas (rediseño, plan §7)', () => {
@@ -31,6 +32,30 @@ test.describe('Cortes y corridas (rediseño, plan §7)', () => {
     await expect(resultado).toContainText('La ecuación de control cuadra');
     await expect(resultado.locator('tbody tr').first()).toContainText('19');
     await expect(resultado).toContainText('USD 4.910,44');
+    expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF070-33 la tabla de cortes va primero; una preparación en curso se ve en su tarjeta, con el corte, encima de la tabla', async ({
+    page,
+  }) => {
+    const enCurso = { ...CORRIDA_15, id: 16, tipo: 'PREPARACION', estado: 'EN_EJECUCION', finalizadaAt: null, resultados: null, montos: null, pctCruce: null, insumos: [] };
+    const { sinRespuesta } = await conApiSintetica(page, {
+      ...apiDeLosCortes(),
+      'POST /corridas': { estado: 202, cuerpo: { corridaId: 16, estado: 'EN_EJECUCION' } },
+      'GET /corridas/16': enCurso,
+    });
+    await page.goto('/corridas');
+    const titulos = page.getByRole('main').getByRole('heading', { level: 2 });
+    await expect(titulos.first()).toHaveText('Cortes de Liquidador A');
+    await expect(page.locator('tbody tr').first().getByRole('link')).toHaveAttribute('href', '/cortes/8');
+
+    await page.locator('tbody tr').first().getByRole('button', { name: 'Preparar' }).click();
+    const tarjeta = page.getByRole('region', { name: /Preparando el corte del 18-nov-2026 al 24-nov-2026/ });
+    await expect(tarjeta).toBeVisible();
+    await expect(tarjeta.getByRole('progressbar', { name: 'Corrida en curso' })).toBeVisible();
+    const arriba = await tarjeta.boundingBox();
+    const tabla = await page.getByRole('region', { name: 'Cortes de Liquidador A' }).boundingBox();
+    expect(arriba!.y).toBeLessThan(tabla!.y);
     expect(sinRespuesta).toEqual([]);
   });
 
