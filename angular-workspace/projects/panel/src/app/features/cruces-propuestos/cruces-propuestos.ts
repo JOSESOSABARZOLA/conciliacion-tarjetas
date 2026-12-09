@@ -249,7 +249,7 @@ export class CrucesPropuestos implements OnInit {
       return 'En el ERP tiene ' + cruce.noCoinciden.map((dato) => DATOS[dato] ?? dato).join(' y ');
     }
     return esPorImporte(cruce)
-      ? 'Otra cuenta por cobrar tiene su lote, su voucher y su autorización, con otro importe'
+      ? 'En el ERP hay otra cuenta por cobrar con el mismo lote, voucher y autorización, pero con otro importe; se propone la única con el importe del vale'
       : 'El vale no trae autorización';
   }
 

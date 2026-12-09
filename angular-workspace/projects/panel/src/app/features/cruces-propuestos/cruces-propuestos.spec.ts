@@ -212,7 +212,7 @@ describe('CrucesPropuestos', () => {
     const { http, estable, elemento } = await abrir(true, { ...PAGINA, content: [SIN_OTRA, porImporte], totalElements: 2 });
 
     const fila = elemento.querySelectorAll('.cruce')[1];
-    expect(fila.textContent).toContain('Otra cuenta por cobrar tiene su lote, su voucher y su autorización, con otro importe');
+    expect(fila.textContent).toContain('En el ERP hay otra cuenta por cobrar con el mismo lote, voucher y autorización, pero con otro importe; se propone la única con el importe del vale');
     expect(boton(fila, 'Elegir otra')).toBeUndefined();
     expect(casilla(fila).disabled).toBe(true);
     expect(casilla(elemento.querySelectorAll('.cruce')[0]).disabled).toBe(false);
