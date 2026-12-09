@@ -1,57 +1,60 @@
 :host {
-  display: flex;
-  flex-direction: column;
+  display: block;
   height: 100dvh;
 }
 
-.barra {
-  gap: 0.5rem;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
-}
-
-// Una marca genérica: el logotipo del cliente no se usa (AP-240).
-.marca {
-  display: inline-grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 0.5rem;
-  background: var(--conc-marca);
-  color: #ffffff;
-}
-
-.aplicacion {
-  font: var(--mat-sys-title-large);
-}
-
-.espacio {
-  flex: 1;
-}
-
-.usuario {
-  font: var(--mat-sys-body-medium);
-}
-
-// El contenido se desplaza dentro del marco: la barra y el aviso quedan siempre a la vista y el encabezado de las
-// tablas se fija dentro del contenido (CUI-09).
+// El menú ocupa todo el alto a la izquierda; la barra superior y el contenido se desplazan a su derecha (Main del
+// prototipo del rediseño). La barra queda fija arriba y el encabezado de las tablas se fija dentro del contenido (CUI-09).
 .contenedor {
-  flex: 1;
-  min-height: 0;
+  height: 100%;
+  --mat-sidenav-content-background-color: var(--conc-fondo);
+  --mat-sidenav-container-background-color: var(--conc-fondo);
 }
 
 // El menú en el azul de la marca con texto blanco (4,7:1); el elemento activo, en blanco con texto azul marino
-// (AP-240, UI_DESIGN_GUIDELINES §2).
+// (AP-240; plan del rediseño §5).
 .menu {
   --mat-sidenav-container-background-color: var(--conc-marca);
   --mat-sidenav-container-text-color: #ffffff;
   --mat-sidenav-container-divider-color: transparent;
-  width: 15rem;
-  padding: 0.5rem 0;
+  --mat-sidenav-container-shape: 0;
+  width: var(--conc-ancho-menu);
+  padding: 16px 12px 24px;
+}
+
+.marca {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0 4px 8px;
+}
+
+// El logotipo sobre una placa blanca, para que conserve sus colores sobre el azul.
+.placa {
+  display: inline-flex;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #ffffff;
+
+  img {
+    display: block;
+    width: auto;
+    height: 36px;
+  }
+}
+
+.aplicacion {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: #ffffff;
 }
 
 .grupo {
-  margin: 1.25rem 1rem 0.25rem;
-  font: var(--mat-sys-label-small);
+  margin: 20px 12px 6px;
+  font-size: 11px;
+  line-height: 16px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -59,23 +62,29 @@
 }
 
 .menu ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .menu a {
-  display: block;
-  padding: 0.5rem 1rem;
-  margin: 0 0.5rem;
-  border-radius: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--conc-radio-control);
   color: #ffffff;
   text-decoration: none;
-  font: var(--mat-sys-label-large);
+  font-weight: 500;
 }
 
 .menu a:hover {
   background: var(--conc-marca-intenso);
+  color: #ffffff;
 }
 
 .menu a:focus-visible {
@@ -89,17 +98,84 @@
   font-weight: 600;
 }
 
-.contenido {
-  padding: 1.5rem;
-  max-width: 80rem;
-  margin: 0 auto;
+.principal {
+  display: flex;
+  flex-direction: column;
 }
 
-@media (max-width: 40rem) {
+.barra {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--conc-alto-barra);
+  padding: 0 24px;
+  background: var(--conc-superficie);
+  border-bottom: 1px solid var(--conc-borde);
+}
+
+.aplicacion-estrecha {
+  font-weight: 600;
+}
+
+.espacio {
+  flex: 1;
+}
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--conc-marca-suave);
+  color: var(--conc-marca-intenso);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.usuario {
+  display: flex;
+  flex-direction: column;
+  line-height: 18px;
+
+  .nombre {
+    font-weight: 600;
+  }
+
+  .rol {
+    font-size: 12px;
+    color: var(--conc-texto-secundario);
+  }
+}
+
+.salir {
+  gap: 6px;
+}
+
+.contenido {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--conc-ancho-pagina);
+  margin: 0 auto;
+  padding: 24px 32px 48px;
+}
+
+.contenido.con-panel {
+  max-width: var(--conc-ancho-pagina-con-panel);
+}
+
+@media (max-width: 719.98px) {
+  .barra {
+    padding: 0 12px;
+  }
+  .avatar,
   .usuario {
     display: none;
   }
   .contenido {
-    padding: 1rem;
+    padding: 16px 16px 32px;
   }
 }

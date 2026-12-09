@@ -65,7 +65,7 @@ export const routes: Routes = [
   },
   {
     path: 'cortes/:corteId/exportables',
-    data: { modulo: 'Consulta y salidas' },
+    data: { modulo: 'Salidas' },
     title: 'Exportables del corte',
     canActivate: [conRol(CONSULTAN)],
     loadComponent: () => import('./features/exportables/exportables').then((m) => m.Exportables),
@@ -93,14 +93,14 @@ export const routes: Routes = [
   },
   {
     path: 'historico',
-    data: { modulo: 'Consulta y salidas' },
+    data: { modulo: 'Salidas' },
     title: 'Histórico',
     canActivate: [conRol(CONSULTAN)],
     loadComponent: () => import('./features/historico/historico').then((m) => m.Historico),
   },
   {
     path: 'auditoria',
-    data: { modulo: 'Consulta y salidas' },
+    data: { modulo: 'Salidas' },
     title: 'Auditoría',
     canActivate: [conRol(AUDITAN)],
     loadComponent: () => import('./features/auditoria/auditoria').then((m) => m.Auditoria),

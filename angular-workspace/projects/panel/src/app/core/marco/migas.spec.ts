@@ -30,7 +30,7 @@ beforeEach(async () => {
           data: { modulo: 'Conciliación' },
           component: Vacia,
         },
-        { path: 'historico', title: 'Histórico', data: { modulo: 'Consulta y salidas' }, component: Vacia },
+        { path: 'historico', title: 'Histórico', data: { modulo: 'Salidas' }, component: Vacia },
       ]),
     ],
   }).compileComponents();
@@ -89,7 +89,7 @@ describe('Migas (CUI-33)', () => {
 
   it('una pantalla sin corte va directa a su título, sin pedir nada', async () => {
     await ir('/historico');
-    expect(migas()).toEqual(['Inicio', 'Consulta y salidas', 'Histórico']);
+    expect(migas()).toEqual(['Inicio', 'Salidas', 'Histórico']);
   });
 
   it('el tablero no lleva migas', async () => {
