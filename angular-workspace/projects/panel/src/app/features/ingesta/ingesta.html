@@ -13,7 +13,7 @@
   <section class="seccion" aria-labelledby="titulo-archivos">
     <h2 id="titulo-archivos" class="solo-lector">Lista de archivos</h2>
     <form class="filtros" [formGroup]="filtros">
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Liquidador</mat-label>
         <mat-select formControlName="bancoId">
           <mat-option [value]="null">Todos</mat-option>
@@ -22,7 +22,7 @@
           }
         </mat-select>
       </mat-form-field>
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Tipo</mat-label>
         <mat-select formControlName="tipo">
           <mat-option [value]="null">Todos</mat-option>
@@ -31,7 +31,7 @@
           }
         </mat-select>
       </mat-form-field>
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Estado</mat-label>
         <mat-select formControlName="estado">
           <mat-option [value]="null">Todos</mat-option>

@@ -38,33 +38,46 @@ async function marcoCon(rol: string | null, url: string | null = null) {
 }
 
 function enlaces(elemento: HTMLElement): string[] {
-  return Array.from(elemento.querySelectorAll('nav[aria-label="Principal"] a')).map((a) => a.textContent?.trim() ?? '');
+  return Array.from(elemento.querySelectorAll('nav[aria-label="Principal"] a')).map(
+    (a) => a.querySelector(':scope > span')?.textContent?.trim() ?? '',
+  );
 }
 
 describe('Marco (CUI-01)', () => {
+  beforeEach(() => sessionStorage.clear());
+
   it('el analista ve la carga de archivos pero no la auditoría; su nombre y su rol van en la barra', async () => {
     const { elemento } = await marcoCon('ANALISTA');
+    expect(enlaces(elemento)[0]).toBe('Resumen');
     expect(enlaces(elemento)).toContain('Carga de archivos');
     expect(enlaces(elemento)).not.toContain('Auditoría');
     expect(elemento.querySelector('.usuario')?.textContent).toContain('Persona de prueba · Analista');
     const grupos = Array.from(elemento.querySelectorAll('.grupo')).map((g) => g.textContent?.trim());
-    expect(grupos).toEqual(['Inicio', 'Insumos', 'Conciliación', 'Salidas', 'Configuración']);
+    expect(grupos).toEqual(['Insumos', 'Conciliación', 'Salidas', 'Configuración']);
   });
 
-  it('en una pantalla de un corte aparece el grupo «Este corte», con lo que el rol puede abrir de ese corte', async () => {
+  it('CP-RNF070-30 las pantallas de un corte están siempre en el menú: sin corte llevan a «Cortes y corridas» y lo dicen', async () => {
+    const { elemento } = await marcoCon('AUDITOR');
+    const errores = enlace(elemento, 'Errores');
+    expect(errores.getAttribute('href')).toBe('/corridas');
+    expect(errores.getAttribute('title')).toBe('Elige primero un corte');
+    expect(errores.textContent).toContain('elige primero un corte');
+  });
+
+  it('CP-RNF070-31 dentro de un corte, sus pantallas llevan a ese corte y «Cortes y corridas» queda activo; el corte se recuerda', async () => {
     const { elemento } = await marcoCon('AUDITOR', '/cortes/7');
-    const grupos = Array.from(elemento.querySelectorAll('.grupo')).map((g) => g.textContent?.trim());
-    expect(grupos).toEqual(['Inicio', 'Insumos', 'Conciliación', 'Este corte', 'Salidas', 'Configuración']);
     const delCorte = Array.from(elemento.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Principal"] a'))
       .filter((a) => a.getAttribute('href')?.includes('7'))
       .map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
     expect(delCorte).toEqual([
-      ['Resumen del corte', '/cortes/7'],
       ['Estado de cuenta', '/cortes/7/estado-cuenta'],
       ['Errores', '/errores/7'],
       ['Cruces por confirmar', '/cortes/7/cruces-propuestos'],
       ['Exportables', '/cortes/7/exportables'],
     ]);
+    expect(enlace(elemento, 'Cortes y corridas').getAttribute('aria-current')).toBe('page');
+    expect(enlace(elemento, 'Errores').getAttribute('aria-current')).toBeNull();
+    expect(sessionStorage.getItem('conc.corte-reciente')).toBe('7');
   });
 
   it('el logotipo del menú lleva su texto alternativo', async () => {
@@ -72,18 +85,26 @@ describe('Marco (CUI-01)', () => {
     expect(elemento.querySelector('.placa img')?.getAttribute('alt')).toBe('Veris');
   });
 
-  it('el auditor ve la auditoría pero no la carga de archivos, y «Salir» cierra la sesión', async () => {
+  it('el auditor ve la auditoría pero no la carga de archivos, y «Salir» cierra la sesión y olvida el corte', async () => {
+    sessionStorage.setItem('conc.corte-reciente', '7');
     const { elemento, cerrar } = await marcoCon('AUDITOR');
     expect(enlaces(elemento)).toContain('Auditoría');
     expect(enlaces(elemento)).not.toContain('Carga de archivos');
 
-    (Array.from(elemento.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Salir') as HTMLButtonElement).click();
+    (elemento.querySelector('button[aria-label="Salir"]') as HTMLButtonElement).click();
     expect(cerrar).toHaveBeenCalled();
+    await vi.waitFor(() => expect(sessionStorage.getItem('conc.corte-reciente')).toBeNull());
   });
 
   it('sin sesión no hay menú ni botón de salir', async () => {
     const { elemento } = await marcoCon(null);
     expect(elemento.querySelector('nav[aria-label="Principal"]')).toBeNull();
-    expect(elemento.textContent).not.toContain('Salir');
+    expect(elemento.querySelector('button[aria-label="Salir"]')).toBeNull();
   });
 });
+
+function enlace(elemento: HTMLElement, texto: string): HTMLAnchorElement {
+  return Array.from(elemento.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Principal"] a')).find(
+    (a) => a.querySelector(':scope > span')?.textContent?.trim() === texto,
+  )!;
+}

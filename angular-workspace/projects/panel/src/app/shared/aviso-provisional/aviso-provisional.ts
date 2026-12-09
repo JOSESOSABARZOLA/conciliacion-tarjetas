@@ -9,10 +9,11 @@ import { Component } from '@angular/core';
   styles: `
     .aviso {
       margin: 0;
-      padding: 0.5rem 1rem;
-      background: var(--mat-sys-tertiary-container);
-      color: var(--mat-sys-on-tertiary-container);
-      font: var(--mat-sys-label-large);
+      padding: 6px 32px;
+      background: var(--conc-informacion-contenedor);
+      color: var(--conc-informacion);
+      font-size: 12px;
+      line-height: 16px;
     }
   `,
 })

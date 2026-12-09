@@ -20,15 +20,15 @@
   <section class="seccion" aria-labelledby="titulo-eventos">
     <h2 id="titulo-eventos" class="solo-lector">Eventos</h2>
     <form class="filtros" [formGroup]="filtros" (ngSubmit)="buscar()">
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Desde</mat-label>
         <input matInput type="date" formControlName="desde" />
       </mat-form-field>
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Hasta</mat-label>
         <input matInput type="date" formControlName="hasta" />
       </mat-form-field>
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Usuario</mat-label>
         <mat-select formControlName="usuarioId">
           <mat-option [value]="null">Todos</mat-option>
@@ -37,7 +37,7 @@
           }
         </mat-select>
       </mat-form-field>
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Liquidador</mat-label>
         <mat-select formControlName="bancoId">
           <mat-option [value]="null">Todos</mat-option>
@@ -46,7 +46,7 @@
           }
         </mat-select>
       </mat-form-field>
-      <mat-form-field appearance="outline" class="eventos">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="eventos">
         <mat-label>Eventos (códigos, separados por coma)</mat-label>
         <input matInput formControlName="acciones" />
       </mat-form-field>

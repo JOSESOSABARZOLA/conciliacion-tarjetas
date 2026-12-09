@@ -51,19 +51,24 @@ export interface CorteDeLasMigas {
     .migas ol {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.25rem;
-      margin: 0 0 0.75rem;
+      gap: 6px;
+      margin: 0 0 12px;
       padding: 0;
       list-style: none;
-      font: var(--mat-sys-body-medium);
-      color: var(--mat-sys-on-surface-variant);
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--conc-texto-secundario);
     }
     .migas li + li::before {
-      content: '›';
-      margin-right: 0.25rem;
+      content: '/';
+      margin-right: 6px;
+      color: var(--conc-borde-control);
     }
     .migas a {
-      color: var(--mat-sys-primary);
+      color: var(--conc-texto-secundario);
+    }
+    .migas a:hover {
+      color: var(--conc-marca-intenso);
     }
   `,
 })

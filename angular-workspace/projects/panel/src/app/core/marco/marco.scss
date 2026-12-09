@@ -19,7 +19,7 @@
   --mat-sidenav-container-divider-color: transparent;
   --mat-sidenav-container-shape: 0;
   width: var(--conc-ancho-menu);
-  padding: 16px 12px 24px;
+  padding: 20px 12px 24px;
 }
 
 .marca {
@@ -27,26 +27,26 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
-  padding: 0 4px 8px;
+  padding: 0 8px 16px;
 }
 
 // El logotipo sobre una placa blanca, para que conserve sus colores sobre el azul.
 .placa {
   display: inline-flex;
-  padding: 6px 10px;
+  padding: 6px 12px;
   border-radius: 10px;
   background: #ffffff;
 
   img {
     display: block;
     width: auto;
-    height: 36px;
+    height: 44px;
   }
 }
 
 .aplicacion {
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 12px;
+  line-height: 16px;
   font-weight: 600;
   color: #ffffff;
 }
@@ -111,7 +111,7 @@
   align-items: center;
   gap: 12px;
   min-height: var(--conc-alto-barra);
-  padding: 0 24px;
+  padding: 0 32px;
   background: var(--conc-superficie);
   border-bottom: 1px solid var(--conc-borde);
 }
@@ -152,7 +152,7 @@
 }
 
 .salir {
-  gap: 6px;
+  color: var(--conc-neutro);
 }
 
 .contenido {
@@ -165,6 +165,14 @@
 
 .contenido.con-panel {
   max-width: var(--conc-ancho-pagina-con-panel);
+}
+
+.contenido.completa {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  max-width: none;
+  padding: 0;
 }
 
 @media (max-width: 719.98px) {

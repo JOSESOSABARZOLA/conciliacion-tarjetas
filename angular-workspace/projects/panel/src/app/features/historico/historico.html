@@ -18,7 +18,7 @@
 <section class="seccion" aria-labelledby="titulo-historico">
   <h2 id="titulo-historico" class="solo-lector">Buscar en el histórico</h2>
   <form class="filtros" [formGroup]="filtros" (ngSubmit)="buscar()">
-    <mat-form-field appearance="outline">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Liquidador</mat-label>
       <mat-select formControlName="bancoId">
         <mat-option [value]="null">Todos</mat-option>
@@ -27,15 +27,15 @@
         }
       </mat-select>
     </mat-form-field>
-    <mat-form-field appearance="outline">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Desde</mat-label>
       <input matInput type="date" formControlName="desde" />
     </mat-form-field>
-    <mat-form-field appearance="outline">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Hasta</mat-label>
       <input matInput type="date" formControlName="hasta" />
     </mat-form-field>
-    <mat-form-field appearance="outline">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Tipo</mat-label>
       <mat-select formControlName="tipo">
         <mat-option value="">Todos</mat-option>
@@ -44,11 +44,11 @@
         }
       </mat-select>
     </mat-form-field>
-    <mat-form-field appearance="outline">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Estado</mat-label>
       <input matInput formControlName="estado" />
     </mat-form-field>
-    <mat-form-field appearance="outline">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Buscar</mat-label>
       <input matInput formControlName="texto" />
     </mat-form-field>

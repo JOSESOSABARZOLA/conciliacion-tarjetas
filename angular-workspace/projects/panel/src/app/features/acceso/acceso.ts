@@ -24,79 +24,139 @@ import { Sesion } from '../../core/sesion/sesion';
   ],
   templateUrl: './acceso.html',
   styles: `
-    .acceso {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 24px;
-      align-items: center;
-      max-width: 1040px;
-      margin: 24px auto 0;
+    :host {
+      display: flex;
+      flex: 1 0 auto;
     }
-    @media (min-width: 900px) {
-      .acceso {
-        grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
-        gap: 48px;
-        margin-top: 48px;
-      }
+    .acceso {
+      display: flex;
+      flex: 1;
+      flex-wrap: wrap;
+      background: var(--conc-fondo);
+    }
+    .presentacion {
+      flex: 1 1 420px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 48px;
+      padding: 48px;
+      background: var(--conc-marca);
+      color: #ffffff;
+    }
+    .marca {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
     .placa {
+      align-self: flex-start;
       display: inline-flex;
-      padding: 8px 12px;
-      border: 1px solid var(--conc-borde);
-      border-radius: 8px;
-      background: var(--conc-superficie);
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: #ffffff;
     }
     .placa img {
       display: block;
       width: auto;
-      height: 40px;
+      height: 68px;
     }
-    h1 {
-      margin: 16px 0 8px;
-      font-size: 28px;
-      line-height: 36px;
+    .aplicacion {
+      margin: 0;
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 500;
+    }
+    .mensaje {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      max-width: 460px;
+    }
+    .mensaje p {
+      margin: 0;
+      font-size: 15px;
+      line-height: 22px;
+    }
+    .mensaje .lema {
+      font-size: 32px;
+      line-height: 40px;
       font-weight: 700;
-    }
-    .lema {
-      margin: 0 0 8px;
-      font-size: 16px;
-      line-height: 24px;
-      font-weight: 600;
-    }
-    .presentacion p {
-      color: var(--conc-texto-secundario);
+      letter-spacing: -0.02em;
     }
     .promesas {
-      display: grid;
-      gap: 8px;
-      margin: 16px 0 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin: 0;
       padding: 0;
       list-style: none;
     }
     .promesas li {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
     }
-    .promesas conc-icono {
-      color: var(--conc-marca);
+    .formulario-de-acceso {
+      flex: 1 1 420px;
+      display: grid;
+      place-items: center;
+      padding: 48px 24px;
     }
-    h2 {
-      margin: 0 0 4px;
-      font-size: 20px;
-      line-height: 28px;
+    .caja {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      width: 100%;
+      max-width: 400px;
+    }
+    .titulo {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 36px;
       font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+    .titulo p {
+      margin: 0;
     }
     form {
-      display: grid;
-      gap: 8px;
-      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
     }
-    .campo {
-      width: 100%;
-    }
+    .campo,
     .entrar {
       width: 100%;
+    }
+    .nota {
+      display: flex;
+      gap: 10px;
+      margin: 0;
+      padding: 12px 14px;
+      border-radius: var(--conc-radio-control);
+      background: var(--conc-advertencia-contenedor);
+      color: var(--conc-advertencia);
+      font-size: 13px;
+      line-height: 18px;
+    }
+    .nota conc-icono {
+      flex: none;
+    }
+    @media (max-width: 719.98px) {
+      .presentacion {
+        gap: 24px;
+        padding: 32px 24px;
+      }
+      .mensaje .lema {
+        font-size: 24px;
+        line-height: 32px;
+      }
     }
   `,
 })

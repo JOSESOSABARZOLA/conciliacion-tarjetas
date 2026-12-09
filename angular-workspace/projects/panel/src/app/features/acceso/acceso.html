@@ -1,11 +1,15 @@
 <div class="acceso">
-  <section class="presentacion" aria-labelledby="titulo-aplicacion">
-    @if (logotipo) {
-      <span class="placa"><img [src]="logotipo.ruta" [alt]="logotipo.texto" width="113" height="63" /></span>
-    }
-    <h1 id="titulo-aplicacion">Conciliación de tarjetas</h1>
-    <p class="lema">Cada vale, cada liquidación y cada pago, cuadrados al centavo.</p>
-    <p>Liquidaciones, estado de cuenta del banco y cuentas por cobrar del ERP en un mismo lugar.</p>
+  <section class="presentacion" aria-label="Presentación">
+    <div class="marca">
+      @if (logotipo) {
+        <span class="placa"><img [src]="logotipo.ruta" [alt]="logotipo.texto" width="113" height="63" /></span>
+      }
+      <p class="aplicacion">Conciliación de tarjetas</p>
+    </div>
+    <div class="mensaje">
+      <p class="lema">Cada vale, cada liquidación y cada pago, cuadrados al centavo.</p>
+      <p>Liquidaciones, estado de cuenta del banco y cuentas por cobrar del ERP en un mismo lugar.</p>
+    </div>
     <ul class="promesas">
       <li><conc-icono nombre="verificacion" /> Las cifras las calcula el servidor</li>
       <li><conc-icono nombre="escudo" /> Toda acción contable pide confirmación</li>
@@ -13,21 +17,29 @@
     </ul>
   </section>
 
-  <section class="seccion formulario-de-acceso" aria-labelledby="titulo-entrar">
-    <h2 id="titulo-entrar">Entrar</h2>
-    <p class="texto-secundario">Acceso de prueba: solo en el ambiente local y con datos sintéticos. Use el correo de su usuario del panel.</p>
-    <form [formGroup]="formulario" (ngSubmit)="entrar()">
-      <mat-form-field appearance="outline" class="campo">
-        <mat-label>Correo del usuario</mat-label>
-        <input matInput type="email" autocomplete="username" formControlName="correo" />
-        @if (correo.touched && correo.invalid) {
-          <mat-error>Escriba un correo válido</mat-error>
+  <section class="formulario-de-acceso" aria-labelledby="titulo-entrar">
+    <div class="caja">
+      <div class="titulo">
+        <h1 id="titulo-entrar">Entrar</h1>
+        <p class="texto-secundario">Use el correo de su usuario del panel.</p>
+      </div>
+      <form [formGroup]="formulario" (ngSubmit)="entrar()">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo">
+          <mat-label>Correo</mat-label>
+          <input matInput type="email" autocomplete="username" formControlName="correo" />
+          @if (correo.touched && correo.invalid) {
+            <mat-error>Escriba un correo válido</mat-error>
+          }
+        </mat-form-field>
+        @if (error(); as mensaje) {
+          <p class="error" role="alert">{{ mensaje }}</p>
         }
-      </mat-form-field>
-      @if (error(); as mensaje) {
-        <p class="error" role="alert">{{ mensaje }}</p>
-      }
-      <button mat-flat-button type="submit" class="entrar" [disabled]="enviando()">Entrar</button>
-    </form>
+        <button mat-flat-button type="submit" class="entrar" [disabled]="enviando()">Entrar</button>
+      </form>
+      <p class="nota" role="note">
+        <conc-icono nombre="alerta" />
+        <span>Acceso de prueba: solo en el ambiente local y con datos sintéticos, sin contraseña.</span>
+      </p>
+    </div>
   </section>
 </div>

@@ -12,6 +12,7 @@ export const routes: Routes = [
   {
     path: 'acceso',
     title: 'Acceso de prueba',
+    data: { pantallaCompleta: true },
     loadComponent: () => import('./features/acceso/acceso').then((m) => m.Acceso),
   },
   {

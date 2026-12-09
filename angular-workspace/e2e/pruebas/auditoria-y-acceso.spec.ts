@@ -40,8 +40,9 @@ test.describe('Auditoría y acceso (rediseño, plan §7)', () => {
     for (const ancho of [1440, 400]) {
       await page.setViewportSize({ width: ancho, height: 900 });
       await page.goto('/acceso');
-      await expect(page.getByRole('heading', { level: 1, name: 'Conciliación de tarjetas' })).toBeVisible();
-      await expect(page.getByLabel('Correo del usuario')).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Presentación' })).toContainText('Conciliación de tarjetas');
+      await expect(page.getByRole('heading', { level: 1, name: 'Entrar' })).toBeVisible();
+      await expect(page.getByLabel('Correo')).toBeVisible();
       await expect(page.locator('input[type="password"]')).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth), `${ancho}`).toBeLessThanOrEqual(ancho);
     }

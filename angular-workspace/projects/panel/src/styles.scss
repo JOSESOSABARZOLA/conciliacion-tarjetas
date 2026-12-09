@@ -60,6 +60,29 @@ html {
       text-container-height: 40px,
       protected-container-height: 40px,
       tonal-container-height: 40px,
+      // El botón secundario del prototipo: blanco, con borde gris y texto azul marino (AP-313).
+      outlined-label-text-color: #05243f,
+      outlined-outline-color: #d5dae1,
+      filled-label-text-weight: 600,
+      outlined-label-text-weight: 600,
+      text-label-text-weight: 600,
+      tonal-label-text-weight: 600,
+      protected-label-text-weight: 600,
+    )
+  );
+
+  // Campos de 40 px con texto de 14 px, como los controles del prototipo (AP-313), en el tema y no por componente.
+  @include mat.form-field-overrides(
+    (
+      container-height: 40px,
+      container-vertical-padding: 8px,
+      container-text-size: 14px,
+      outlined-label-text-size: 14px,
+    )
+  );
+  @include mat.select-overrides(
+    (
+      trigger-text-size: 14px,
     )
   );
 
@@ -69,6 +92,9 @@ html {
   --conc-marca-oscuro: #05243f;
   --conc-marca-suave: #e6eefd;
   --conc-llave: #d6e8f8;
+  // La zona para soltar un archivo y la opción elegida, en el azul más tenue del prototipo (AP-313).
+  --conc-marca-tenue: #f2f8fe;
+  --conc-borde-zona: #b3d4f0;
 
   // Neutros. El azul nunca va como texto sobre el fondo gris (4,3:1), solo sobre blanco.
   --conc-texto: #05243f;
@@ -313,19 +339,20 @@ a:hover {
   }
 }
 
-// Los filtros de una lista: los campos en fila y sus botones al final.
+// Los filtros de una lista: los campos compactos en fila y sus botones al final (AP-313).
 .filtros {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 0 16px;
+  gap: 12px;
+  margin-bottom: 16px;
 
   mat-form-field {
     width: 12rem;
   }
 
   > .acciones {
-    min-height: 56px;
+    min-height: 40px;
   }
 }
 

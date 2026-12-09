@@ -15,19 +15,24 @@
       </div>
       <nav aria-label="Principal">
         @for (grupo of grupos(); track grupo.nombre) {
-          <h2 class="grupo">{{ grupo.nombre }}</h2>
+          @if (grupo.nombre) {
+            <h2 class="grupo">{{ grupo.nombre }}</h2>
+          }
           <ul>
-            @for (enlace of grupo.enlaces; track enlace.ruta) {
+            @for (enlace of grupo.enlaces; track enlace.texto) {
               <li>
                 <a
-                  [routerLink]="enlace.ruta"
-                  routerLinkActive="activo"
-                  [routerLinkActiveOptions]="{ exact: enlace.exacta === true }"
-                  ariaCurrentWhenActive="page"
+                  [routerLink]="enlace.destino"
+                  [class.activo]="enlace.activo"
+                  [attr.aria-current]="enlace.activo ? 'page' : null"
+                  [attr.title]="enlace.sinCorte ? 'Elige primero un corte' : null"
                   (click)="alElegir()"
                 >
                   <conc-icono [nombre]="enlace.icono" />
                   <span>{{ enlace.texto }}</span>
+                  @if (enlace.sinCorte) {
+                    <span class="solo-lector">: elige primero un corte</span>
+                  }
                 </a>
               </li>
             }
@@ -57,15 +62,16 @@
         <span class="usuario">
           <span class="nombre">{{ usuario.nombre }}</span><span class="solo-lector"> · </span><span class="rol">{{ nombreDelRol(usuario.rol) }}</span>
         </span>
-        <button mat-stroked-button type="button" class="salir" (click)="salir()">
+        <button mat-icon-button type="button" class="salir" aria-label="Salir" title="Salir" (click)="salir()">
           <conc-icono nombre="salir" />
-          <span>Salir</span>
         </button>
       </header>
     }
     <ng-content select="[conc-aviso]" />
-    <main class="contenido" [class.con-panel]="conPanel()">
-      <conc-migas />
+    <main class="contenido" [class.con-panel]="conPanel()" [class.completa]="completa()">
+      @if (!completa()) {
+        <conc-migas />
+      }
       <ng-content />
     </main>
   </mat-sidenav-content>

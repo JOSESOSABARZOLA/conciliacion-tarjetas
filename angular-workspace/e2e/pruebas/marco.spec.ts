@@ -8,7 +8,7 @@ test.describe('Marco del panel (rediseño, plan §5)', () => {
     await page.goto('/dashboard');
 
     const menu = page.getByRole('navigation', { name: 'Principal' });
-    await expect(menu.getByRole('link', { name: 'Tablero' })).toHaveAttribute('aria-current', 'page');
+    await expect(menu.getByRole('link', { name: 'Resumen' })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('img', { name: 'Veris' })).toBeVisible();
     await expect(page.locator('.barra .usuario')).toHaveText('Ana Analista · Analista');
     expect(sinRespuesta).toEqual([]);
