@@ -11,17 +11,21 @@
     [titulo]="'Voucher ' + (d.vale.voucher ?? 'sin número')"
     contexto="Cómo llegó, con qué se concilia y qué se ha hecho con él"
   >
+    <conc-estado conc-estados dominio="voucher" [codigo]="d.vale.estado" />
     <ng-container conc-acciones>
-      <a mat-button [routerLink]="volverAlCorte()" [state]="alVolver()">
+      <a mat-stroked-button [routerLink]="volverAlCorte()" [state]="alVolver()">
         <conc-icono nombre="anterior" />
         Volver al corte
       </a>
+      @if (d.cruce?.estado === 'PROPUESTO') {
+        <a mat-flat-button [routerLink]="['/cortes', corte(), 'cruces-propuestos']">Confirmar o rechazar el cruce</a>
+      }
     </ng-container>
   </conc-encabezado>
   <dl class="franja" aria-label="El voucher">
-    <div>
-      <dt>Estado</dt>
-      <dd><conc-estado dominio="voucher" [codigo]="d.vale.estado" /></dd>
+    <div class="valor">
+      <dt>Valor</dt>
+      <dd class="importe">{{ d.vale.valor | importe }}</dd>
     </div>
     <div>
       <dt>Liquidación</dt>
@@ -43,10 +47,6 @@
       <dt>Fecha del vale</dt>
       <dd>{{ d.vale.fecha | fecha }}</dd>
     </div>
-    <div>
-      <dt>Valor</dt>
-      <dd class="importe">{{ d.vale.valor | importe }}</dd>
-    </div>
     @if (d.vale.esRechazo) {
       <div>
         <dt>Rechazo</dt>
@@ -55,6 +55,9 @@
     }
   </dl>
 
+  <!-- Dos columnas como en el prototipo (AP-313): el cruce y los datos; al lado, los cálculos y la historia. -->
+  <div class="cuerpo">
+  <div class="columna">
   <section class="seccion" aria-labelledby="voucher-cruce">
     <h2 id="voucher-cruce" class="titulo-seccion">Vale y cuenta por cobrar</h2>
     @if (d.cruce; as cruce) {
@@ -215,45 +218,48 @@
     </div>
   </section>
 
+  </div>
+
+  <div class="columna lateral">
   <section class="seccion" aria-labelledby="voucher-calculos">
     <h2 id="voucher-calculos" class="titulo-seccion">Cálculos</h2>
     @if (d.calculos.length === 0) {
       <p>Sin cálculos para este voucher.</p>
     } @else {
-      <div class="caja-tabla">
-        <table class="tabla">
-          <caption>Los cálculos vigentes, con la versión del pack de la corrida que los hizo</caption>
-          <thead>
-            <tr>
-              <th scope="col">Concepto</th>
-              <th scope="col" class="numero">Base</th>
-              <th scope="col" class="numero">Tasa</th>
-              <th scope="col" class="numero">Valor</th>
-              <th scope="col">Regla</th>
-              <th scope="col">Corrida</th>
-              <th scope="col">Versión del pack</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (calculo of d.calculos; track calculo.concepto) {
-              <tr>
-                <th scope="row">{{ concepto(calculo) }}</th>
-                <td class="numero importe">{{ calculo.base | importe }}</td>
-                <td class="numero">{{ tasa(calculo) }}</td>
-                <td class="numero importe">{{ calculo.valor | importe }}</td>
-                <td>{{ calculo.regla }}</td>
-                <td>{{ calculo.corridaId }}</td>
-                <td>{{ calculo.packVersion }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+      <p class="ayuda">Los vigentes, con la versión del pack de la corrida que los hizo.</p>
+      <ul class="calculos">
+        @for (calculo of d.calculos; track calculo.concepto) {
+          <li>
+            <div class="calculo">
+              <p class="concepto">{{ concepto(calculo) }}</p>
+              <p class="ayuda">{{ tasa(calculo) }} · regla <span class="mono">{{ calculo.regla }}</span></p>
+              <p class="ayuda">
+                Base <span class="importe">{{ calculo.base | importe }}</span> · corrida {{ calculo.corridaId }} · pack
+                {{ calculo.packVersion }}
+              </p>
+            </div>
+            <p class="importe valor-del-calculo">{{ calculo.valor | importe }}</p>
+          </li>
+        }
+      </ul>
     }
   </section>
 
   <section class="seccion" aria-labelledby="voucher-historia">
     <h2 id="voucher-historia" class="titulo-seccion">Historia</h2>
+    <ol class="linea-de-tiempo">
+      @for (hecho of d.historia; track $index) {
+        <li>
+          <p class="accion">{{ hecho.accion }}</p>
+          <p class="ayuda">
+            {{ hecho.fecha | fechaHora }} · {{ hecho.quien ?? 'El motor' }}
+            @if (hecho.detalle; as detalle) {
+              · {{ detalle }}
+            }
+          </p>
+        </li>
+      }
+    </ol>
     <dl>
       <dt>Error</dt>
       <dd>
@@ -275,17 +281,9 @@
       <dt>Documento del ERP</dt>
       <dd>{{ d.documentoDelErp ?? 'Sin contabilizar' }}</dd>
     </dl>
-    <ol>
-      @for (hecho of d.historia; track $index) {
-        <li>
-          {{ hecho.fecha | fechaHora }} · {{ hecho.quien ?? 'El motor' }} · {{ hecho.accion }}
-          @if (hecho.detalle; as detalle) {
-            : {{ detalle }}
-          }
-        </li>
-      }
-    </ol>
   </section>
+  </div>
+  </div>
 } @else {
   <conc-cargando [lineas]="6" texto="Cargando el detalle del voucher" />
 }

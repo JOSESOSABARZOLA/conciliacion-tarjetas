@@ -25,7 +25,6 @@ import { Sesion } from '../../core/sesion/sesion';
 import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
-import { TarjetaDeCifra } from '../../shared/tarjeta-de-cifra/tarjeta-de-cifra';
 import { AceptarConDiferencia } from './aceptar-con-diferencia';
 import { ElegirElPago, PagoElegido } from './elegir-el-pago';
 import { NingunoEsElPago } from './ninguno-es-el-pago';
@@ -51,7 +50,6 @@ interface ColorDelSemaforo {
   imports: [
     ChipsDeFiltro,
     Encabezado,
-    TarjetaDeCifra,
     TarjetaDeDiagnostico,
     Cargando,
     EstadoVacio,

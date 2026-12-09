@@ -15,7 +15,7 @@ export interface OpcionDeFiltro {
   selector: 'conc-chips-de-filtro',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="chips" role="group" [attr.aria-label]="etiqueta()">
+    <div class="chips" [class.pestanas]="variante() === 'pestanas'" role="group" [attr.aria-label]="etiqueta()">
       @for (opcion of opciones(); track opcion.valor) {
         <button
           type="button"
@@ -70,6 +70,39 @@ export interface OpcionDeFiltro {
     .chip[aria-pressed='true'] .conteo {
       color: var(--conc-marca-intenso);
     }
+    /* Como pestañas subrayadas (prototipo, AP-313): el mismo filtro de una sola elección, con otra forma. */
+    .pestanas {
+      gap: 4px;
+      border-bottom: 1px solid var(--conc-borde);
+    }
+    .pestanas .chip {
+      margin-bottom: -1px;
+      padding: 0 12px;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      background: transparent;
+      color: var(--conc-texto-secundario);
+      font-size: 14px;
+    }
+    .pestanas .chip:hover {
+      background: transparent;
+      color: var(--conc-texto);
+    }
+    .pestanas .chip[aria-pressed='true'] {
+      background: transparent;
+      border-bottom-color: var(--conc-marca);
+      color: var(--conc-marca-intenso);
+    }
+    .pestanas .conteo {
+      min-width: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--conc-neutro-contenedor);
+      font-size: 12px;
+      line-height: 20px;
+      text-align: center;
+    }
   `,
 })
 export class ChipsDeFiltro {
@@ -77,6 +110,8 @@ export class ChipsDeFiltro {
   readonly etiqueta = input.required<string>();
   readonly opciones = input.required<readonly OpcionDeFiltro[]>();
   readonly elegido = input<string>('');
+  /** `pestanas`: la misma elección con forma de pestañas subrayadas, para cambiar de vista en una pantalla. */
+  readonly variante = input<'chips' | 'pestanas'>('chips');
   readonly cambio = output<string>();
 
   protected elegir(valor: string): void {

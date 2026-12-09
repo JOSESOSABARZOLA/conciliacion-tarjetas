@@ -6,10 +6,16 @@
     <p conc-estados class="contador" role="status">{{ porRevisar() }} por revisar</p>
   }
   <ng-container conc-acciones>
-    <a mat-button [routerLink]="['/cortes', corte()]">
+    <a mat-stroked-button [routerLink]="['/cortes', corte()]">
       <conc-icono nombre="anterior" />
       Volver al corte
     </a>
+    <!-- La confirmación en bloque, en el encabezado como en el prototipo (AP-313). -->
+    @if (puedeOperar() && seleccion().size > 0) {
+      <button mat-flat-button type="button" [disabled]="trabajando()" (click)="confirmarSeleccionados()">
+        Confirmar {{ seleccion().size }} {{ seleccion().size === 1 ? 'elegido' : 'elegidos' }}
+      </button>
+    }
   </ng-container>
 </conc-encabezado>
 <p class="regla" role="note">
@@ -23,6 +29,7 @@
 </p>
 
 <conc-chips-de-filtro
+  variante="pestanas"
   etiqueta="Estado de los cruces"
   [opciones]="opcionesDeEstado()"
   [elegido]="estado()"
@@ -45,15 +52,6 @@
 }
 
 @if (pagina(); as resultado) {
-  @if (puedeOperar() && seleccion().size > 0) {
-    <div class="acciones" role="toolbar" aria-label="Acciones sobre los cruces elegidos">
-      <span>{{ seleccion().size }} {{ seleccion().size === 1 ? 'elegido' : 'elegidos' }}</span>
-      <button mat-flat-button type="button" [disabled]="trabajando()" (click)="confirmarSeleccionados()">
-        Confirmar seleccionados
-      </button>
-    </div>
-  }
-
   @if (resultado.content.length === 0) {
     <conc-estado-vacio
       [tipo]="estado() === 'PROPUESTO' ? 'exito' : 'vacio'"
@@ -89,8 +87,8 @@
                 />
               }
               <h3 [id]="'cruce-' + cruce.matchId">
-                Voucher <span class="mono">{{ cruce.vale.voucher ?? '—' }}</span> · lote
-                <span class="mono">{{ cruce.vale.lote ?? '—' }}</span>
+                Voucher <span class="mono">{{ cruce.vale.voucher ?? '—' }}</span> ·
+                <span class="importe-del-titulo">{{ cruce.vale.valor | importe }}</span>
               </h3>
               <conc-estado dominio="cruce" [codigo]="cruce.estado" />
               <span class="regla-del-cruce">Regla <span class="mono">{{ cruce.regla }}</span></span>
@@ -101,12 +99,13 @@
             </p>
             <div class="caja-tabla">
               <table class="tabla comparacion">
-                <caption class="solo-lector">El vale frente a la cuenta por cobrar del ERP</caption>
+                <caption class="solo-lector">El vale frente a la cuenta por cobrar del ERP, dato por dato</caption>
                 <thead>
                   <tr>
                     <th scope="col"><span class="solo-lector">Dato</span></th>
                     <th scope="col">Vale del liquidador</th>
                     <th scope="col" class="inicio-erp">Cuenta por cobrar en el ERP</th>
+                    <th scope="col"><span class="texto-del-resultado">Resultado</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -114,32 +113,19 @@
                     <th scope="row">Liquidación · asiento</th>
                     <td class="mono">{{ cruce.vale.liquidacion ?? '—' }}</td>
                     <td class="mono inicio-erp">{{ cruce.cuentaPorCobrar.asiento ?? '—' }}</td>
+                    <td class="texto-secundario"><span class="texto-del-resultado">No se compara</span></td>
                   </tr>
-                  <tr>
-                    <th scope="row">Fecha</th>
-                    <td class="fecha">{{ cruce.vale.fecha | fecha }}</td>
-                    <td class="fecha inicio-erp" [class.difiere]="noCoincide(cruce, 'fecha')">
-                      {{ cruce.cuentaPorCobrar.fecha | fecha }}
-                      @if (noCoincide(cruce, 'fecha')) {
-                        <span class="solo-lector">(no coincide con el vale)</span>
-                      }
-                    </td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Valor</th>
-                    <td class="importe">{{ cruce.vale.valor | importe }}</td>
-                    <td class="importe inicio-erp">{{ cruce.cuentaPorCobrar.valor | importe }}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Autorización</th>
-                    <td class="mono">{{ cruce.vale.autorizacion ?? '—' }}</td>
-                    <td class="mono inicio-erp" [class.difiere]="noCoincide(cruce, 'autorizacion')">
-                      {{ cruce.cuentaPorCobrar.autorizacion ?? '—' }}
-                      @if (noCoincide(cruce, 'autorizacion')) {
-                        <span class="solo-lector">(no coincide con el vale)</span>
-                      }
-                    </td>
-                  </tr>
+                  @for (fila of comparacion(cruce); track fila.dato) {
+                    <tr [class.fila-difiere]="!fila.coincide">
+                      <th scope="row">{{ fila.nombre }}</th>
+                      <td [class]="fila.clase">{{ fila.vale }}</td>
+                      <td [class]="fila.clase + ' inicio-erp'" [class.difiere]="!fila.coincide">{{ fila.erp }}</td>
+                      <td class="resultado" [class.no-coincide]="!fila.coincide">
+                        <conc-icono [nombre]="fila.coincide ? 'verificacion' : 'cruz'" />
+                        <span class="texto-del-resultado">{{ fila.coincide ? 'Coincide' : 'No coincide' }}</span>
+                      </td>
+                    </tr>
+                  }
                 </tbody>
               </table>
             </div>

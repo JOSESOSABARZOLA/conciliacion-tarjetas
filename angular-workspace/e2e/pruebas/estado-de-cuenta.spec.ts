@@ -10,12 +10,13 @@ test.describe('Estado de cuenta (rediseño, plan §7)', () => {
     await page.goto('/cortes/7/estado-cuenta');
 
     const control = page.getByRole('region', { name: 'Control del corte' });
-    await expect(control.locator('conc-tarjeta-de-cifra .valor')).toHaveText([
+    await expect(control.locator('.cifras .cifra')).toHaveText([
       'USD 3.840,25',
       'USD 1.500,00',
       'USD -2.340,25',
     ]);
-    await expect(control.locator('conc-tarjeta-de-cifra').nth(2)).toContainText('No cuadra');
+    await expect(control.locator('.veredicto')).toContainText('No cuadra');
+    await expect(control.locator('.cifras > div').nth(2)).toHaveClass(/no-cuadra/);
     await expect(control).toContainText('1 crédito por USD 150,00');
 
     const semaforo = page.getByRole('group', { name: 'Filtrar las liquidaciones por semáforo' });
@@ -29,7 +30,7 @@ test.describe('Estado de cuenta (rediseño, plan §7)', () => {
     await page.setViewportSize({ width: 400, height: 800 });
     await conApiSintetica(page, apiDelEstadoDeCuenta7());
     await page.goto('/cortes/7/estado-cuenta');
-    await expect(page.locator('conc-tarjeta-de-cifra')).toHaveCount(3);
+    await expect(page.locator('.cifras .cifra')).toHaveCount(3);
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   });

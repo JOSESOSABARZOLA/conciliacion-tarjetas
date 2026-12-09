@@ -43,12 +43,83 @@
   }
 }
 
-// El control del corte: tres cifras del backend y si cuadra (HU-041).
-.control {
-  margin-bottom: 24px;
+// El resumen del banco (AP-313): el control del corte con tres cifras del backend y si cuadra (HU-041), la etapa 2
+// debajo y, al lado, cuántas liquidaciones hay de cada resultado.
+.resumen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
 
-  .cifras-de-la-pantalla {
-    margin-top: 12px;
+  @media (min-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+  }
+}
+
+.principal {
+  min-width: 0;
+  padding: 20px 24px;
+}
+
+.cifras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 12px 24px;
+  margin: 16px 0 0;
+
+  div {
+    min-width: 0;
+  }
+
+  dt {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    color: var(--conc-texto-secundario);
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  .cifra {
+    margin-top: 2px;
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .no-cuadra .cifra {
+    color: var(--conc-peligro);
+  }
+
+  .ayuda {
+    font-size: 12px;
+    line-height: 16px;
+  }
+}
+
+.etapa {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--conc-separador);
+}
+
+.desglose {
+  padding: 20px 24px;
+  border-top: 1px solid var(--conc-borde);
+  background: var(--conc-cabecera-tabla);
+  border-radius: 0 0 var(--conc-radio-tarjeta) var(--conc-radio-tarjeta);
+
+  @media (min-width: 1100px) {
+    border-top: 0;
+    border-left: 1px solid var(--conc-borde);
+    border-radius: 0 var(--conc-radio-tarjeta) var(--conc-radio-tarjeta) 0;
+  }
+
+  .titulo-seccion {
+    margin-bottom: 8px;
   }
 }
 
@@ -76,29 +147,29 @@
 
 // Cuántas liquidaciones hay de cada resultado, como las da el backend.
 .resultados {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-  gap: 12px 16px;
-  margin: 0 0 20px;
+  margin: 0;
 
   div {
     display: flex;
-    flex-direction: column-reverse;
-    justify-content: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 0;
+    border-top: 1px solid var(--conc-separador);
+  }
+
+  div:first-child {
+    border-top: 0;
   }
 
   dt {
     font-size: 13px;
-    line-height: 18px;
+    line-height: 20px;
     color: var(--conc-texto-secundario);
   }
 
   dd {
     margin: 0;
-    font-size: 20px;
-    line-height: 28px;
-    font-weight: 700;
-    text-align: left !important;
+    font-weight: 600;
   }
 }
 

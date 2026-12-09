@@ -130,7 +130,7 @@ describe('DetalleDeVoucher (SCR-007)', () => {
     expect(cruce).toContain('Propuesto por el motor');
     expect(cruce).toContain('Prueba ANALISTA, el 06-dic-2026 10:00');
 
-    const filas = seccion(elemento, 'Cálculos').querySelectorAll('tbody tr');
+    const filas = seccion(elemento, 'Cálculos').querySelectorAll('.calculos li');
     expect(filas[0].textContent).toContain('Comisión');
     expect(filas[0].textContent).toContain('4,0000 %');
     expect(filas[0].textContent).toContain('USD 5,02');

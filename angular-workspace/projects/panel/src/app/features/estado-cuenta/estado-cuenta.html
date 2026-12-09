@@ -31,39 +31,140 @@
 
 @if (vista(); as datos) {
   @if (datos.liquidaciones.length > 0) {
-    <section class="etapa seccion" aria-labelledby="titulo-etapa">
-      <h2 id="titulo-etapa" class="titulo-seccion">Etapa 2 · Banco</h2>
-      @let porDecidir = datos.resumen.liquidacionesPorDecidir;
-      <p class="veredicto" [class.cuadra]="datos.resumen.bancoListo" [class.no-cuadra]="!datos.resumen.bancoListo">
-        <conc-icono [nombre]="datos.resumen.bancoListo ? 'verificacion' : 'exclamacion'" />
-        @if (datos.resumen.bancoListo) {
-          Etapa 2 lista: ninguna liquidación espera una decisión
-        } @else if (porDecidir === 1) {
-          Falta 1 liquidación por decidir
-        } @else {
-          Faltan {{ porDecidir }} liquidaciones por decidir
-        }
-      </p>
-      <p>
-        @if (datos.resumen.bancoListo) {
-          Se puede conciliar con las cuentas por cobrar lo que el banco pagó, desde el corte.
-          <a [routerLink]="['/cortes', corte()]">Ir al corte</a>
-        } @else {
-          Mientras falte, no se concilia con las cuentas por cobrar ni se genera el archivo para el ERP: cruce, y confirme
-          o rechace cada liquidación por confirmar o con otro monto.
-        }
-      </p>
-      @if (datos.resumen.colisiones > 0) {
-        <p role="note">
-          {{
-            datos.resumen.colisiones === 1
-              ? '1 liquidación tiene varias acreditaciones posibles'
-              : datos.resumen.colisiones + ' liquidaciones tienen varias acreditaciones posibles'
-          }}: no frenan la etapa, pero sus vales esperan al banco hasta que una persona decida cuál es el pago. Revíselas
-          en «Varias acreditaciones por revisar».
-        </p>
-      }
-    </section>
+    <!-- Arriba, el resumen del banco como en el prototipo (AP-313): el control con sus tres cifras y la etapa 2; al
+         lado, cuántas liquidaciones hay de cada resultado. Los importes por resultado no los trae el contrato (C4). -->
+    <div class="resumen seccion">
+      <div class="principal">
+        <section class="control" aria-labelledby="titulo-control">
+          <div class="cabecera-de-control">
+            <h2 id="titulo-control" class="titulo-seccion">Control del corte</h2>
+            <p class="veredicto" [class.cuadra]="datos.resumen.totales.cuadra" [class.no-cuadra]="!datos.resumen.totales.cuadra">
+              <conc-icono [nombre]="datos.resumen.totales.cuadra ? 'verificacion' : 'exclamacion'" />
+              {{
+                datos.resumen.totales.cuadra
+                  ? 'Cuadra: lo acreditado es igual al valor a pagar de las liquidaciones'
+                  : 'No cuadra: lo acreditado no es igual al valor a pagar de las liquidaciones'
+              }}
+            </p>
+          </div>
+          <dl class="cifras">
+            <div>
+              <dt>Valor a pagar de las liquidaciones</dt>
+              <dd class="cifra">{{ datos.resumen.totales.valorEsperado | importe }}</dd>
+              <dd class="ayuda">Lo que debe llegar al banco</dd>
+            </div>
+            <div>
+              <dt>Acreditado a esas liquidaciones</dt>
+              <dd class="cifra">{{ datos.resumen.totales.acreditado | importe }}</dd>
+              <dd class="ayuda">Según el estado de cuenta</dd>
+            </div>
+            <div [class.no-cuadra]="!datos.resumen.totales.cuadra">
+              <dt>Diferencia</dt>
+              <dd class="cifra">{{ datos.resumen.totales.diferencia | importe }}</dd>
+              <dd class="ayuda">Acreditado − valor a pagar</dd>
+            </div>
+          </dl>
+          @if (datos.resumen.totales.cuadra && (datos.resumen.semaforo.amarillo > 0 || datos.resumen.semaforo.rojo > 0)) {
+            <p role="note">
+              El total cuadra, pero hay liquidaciones por decidir o sin su pago: una diferencia puede compensar otra. Revíselas
+              por el semáforo.
+            </p>
+          }
+          <dl class="datos creditos-aparte">
+            <dt>Créditos sin liquidación de este corte</dt>
+            <dd>
+              @switch (datos.resumen.creditosSinLiquidacion.conteo) {
+                @case (0) {
+                  Ninguno
+                }
+                @case (1) {
+                  1 crédito por <span class="importe">{{ datos.resumen.creditosSinLiquidacion.monto | importe }}</span>
+                }
+                @default {
+                  {{ datos.resumen.creditosSinLiquidacion.conteo }} créditos por
+                  <span class="importe">{{ datos.resumen.creditosSinLiquidacion.monto | importe }}</span>
+                }
+              }
+              · aparte del control
+            </dd>
+          </dl>
+        </section>
+        <section class="etapa" aria-labelledby="titulo-etapa">
+          <h2 id="titulo-etapa" class="titulo-seccion">Etapa 2 · Banco</h2>
+          @let porDecidir = datos.resumen.liquidacionesPorDecidir;
+          <p class="veredicto" [class.cuadra]="datos.resumen.bancoListo" [class.no-cuadra]="!datos.resumen.bancoListo">
+            <conc-icono [nombre]="datos.resumen.bancoListo ? 'verificacion' : 'exclamacion'" />
+            @if (datos.resumen.bancoListo) {
+              Etapa 2 lista: ninguna liquidación espera una decisión
+            } @else if (porDecidir === 1) {
+              Falta 1 liquidación por decidir
+            } @else {
+              Faltan {{ porDecidir }} liquidaciones por decidir
+            }
+          </p>
+          <p>
+            @if (datos.resumen.bancoListo) {
+              Se puede conciliar con las cuentas por cobrar lo que el banco pagó, desde el corte.
+              <a [routerLink]="['/cortes', corte()]">Ir al corte</a>
+            } @else {
+              Mientras falte, no se concilia con las cuentas por cobrar ni se genera el archivo para el ERP: cruce, y confirme
+              o rechace cada liquidación por confirmar o con otro monto.
+            }
+          </p>
+          @if (datos.resumen.colisiones > 0) {
+            <p role="note">
+              {{
+                datos.resumen.colisiones === 1
+                  ? '1 liquidación tiene varias acreditaciones posibles'
+                  : datos.resumen.colisiones + ' liquidaciones tienen varias acreditaciones posibles'
+              }}: no frenan la etapa, pero sus vales esperan al banco hasta que una persona decida cuál es el pago. Revíselas
+              en «Varias acreditaciones por revisar».
+            </p>
+          }
+        </section>
+      </div>
+      <section class="desglose" aria-labelledby="titulo-desglose">
+        <h2 id="titulo-desglose" class="titulo-seccion">Liquidaciones por resultado</h2>
+        <dl class="resultados">
+          <div>
+            <dt>Por confirmar</dt>
+            <dd class="numero">{{ datos.resumen.propuestas }}</dd>
+          </div>
+          <div>
+            <dt>Conciliadas con el banco</dt>
+            <dd class="numero">{{ datos.resumen.confirmadas }}</dd>
+          </div>
+          <div>
+            <dt>Conciliadas con diferencia</dt>
+            <dd class="numero">{{ datos.resumen.confirmadasConDiferencia }}</dd>
+          </div>
+          <div>
+            <dt>Por cruzar</dt>
+            <dd class="numero">{{ datos.resumen.porCruzar }}</dd>
+          </div>
+          <div>
+            <dt>Con otro monto</dt>
+            <dd class="numero">{{ datos.resumen.conDiferencia }}</dd>
+          </div>
+          <div>
+            <dt>Varias acreditaciones</dt>
+            <dd class="numero">{{ datos.resumen.colisiones }}</dd>
+          </div>
+          <div>
+            <dt>Sin acreditación</dt>
+            <dd class="numero">{{ datos.resumen.sinAcreditacion }}</dd>
+          </div>
+          <div>
+            <dt>Pendientes legítimos</dt>
+            <dd class="numero">{{ datos.resumen.pendientesLegitimos }}</dd>
+          </div>
+          <div>
+            <dt>Rechazadas</dt>
+            <dd class="numero">{{ datos.resumen.rechazadas }}</dd>
+          </div>
+        </dl>
+      </section>
+    </div>
 
     @if (porRevisar().length > 0) {
       <section class="revisar seccion" aria-labelledby="titulo-revisar">
@@ -127,62 +228,6 @@
       </section>
     }
 
-    <section class="control" aria-labelledby="titulo-control">
-      <div class="cabecera-de-control">
-        <h2 id="titulo-control" class="titulo-seccion">Control del corte</h2>
-        <p class="veredicto" [class.cuadra]="datos.resumen.totales.cuadra" [class.no-cuadra]="!datos.resumen.totales.cuadra">
-          <conc-icono [nombre]="datos.resumen.totales.cuadra ? 'verificacion' : 'exclamacion'" />
-          {{
-            datos.resumen.totales.cuadra
-              ? 'Cuadra: lo acreditado es igual al valor a pagar de las liquidaciones'
-              : 'No cuadra: lo acreditado no es igual al valor a pagar de las liquidaciones'
-          }}
-        </p>
-      </div>
-      <div class="cifras-de-la-pantalla">
-        <conc-tarjeta-de-cifra
-          etiqueta="Valor a pagar de las liquidaciones"
-          [cifra]="datos.resumen.totales.valorEsperado | importe"
-          detalle="Lo que debe llegar al banco"
-        />
-        <conc-tarjeta-de-cifra
-          etiqueta="Acreditado a esas liquidaciones"
-          [cifra]="datos.resumen.totales.acreditado | importe"
-          detalle="Según el estado de cuenta"
-        />
-        <conc-tarjeta-de-cifra
-          etiqueta="Diferencia"
-          [cifra]="datos.resumen.totales.diferencia | importe"
-          detalle="Acreditado − valor a pagar"
-          [pideAccion]="datos.resumen.totales.cuadra ? 'no' : 'peligro'"
-          [motivo]="datos.resumen.totales.cuadra ? null : 'No cuadra'"
-        />
-      </div>
-      @if (datos.resumen.totales.cuadra && (datos.resumen.semaforo.amarillo > 0 || datos.resumen.semaforo.rojo > 0)) {
-        <p role="note">
-          El total cuadra, pero hay liquidaciones por decidir o sin su pago: una diferencia puede compensar otra. Revíselas
-          por el semáforo.
-        </p>
-      }
-      <dl class="datos creditos-aparte">
-        <dt>Créditos sin liquidación de este corte</dt>
-        <dd>
-          @switch (datos.resumen.creditosSinLiquidacion.conteo) {
-            @case (0) {
-              Ninguno
-            }
-            @case (1) {
-              1 crédito por <span class="importe">{{ datos.resumen.creditosSinLiquidacion.monto | importe }}</span>
-            }
-            @default {
-              {{ datos.resumen.creditosSinLiquidacion.conteo }} créditos por
-              <span class="importe">{{ datos.resumen.creditosSinLiquidacion.monto | importe }}</span>
-            }
-          }
-          · aparte del control
-        </dd>
-      </dl>
-    </section>
   }
 
   <section class="seccion" aria-labelledby="titulo-liquidaciones">
@@ -192,44 +237,6 @@
         Ver la tabla completa
       </button>
     </div>
-    <dl class="resultados">
-      <div>
-        <dt>Por confirmar</dt>
-        <dd class="numero">{{ datos.resumen.propuestas }}</dd>
-      </div>
-      <div>
-        <dt>Conciliadas con el banco</dt>
-        <dd class="numero">{{ datos.resumen.confirmadas }}</dd>
-      </div>
-      <div>
-        <dt>Conciliadas con diferencia</dt>
-        <dd class="numero">{{ datos.resumen.confirmadasConDiferencia }}</dd>
-      </div>
-      <div>
-        <dt>Por cruzar</dt>
-        <dd class="numero">{{ datos.resumen.porCruzar }}</dd>
-      </div>
-      <div>
-        <dt>Con otro monto</dt>
-        <dd class="numero">{{ datos.resumen.conDiferencia }}</dd>
-      </div>
-      <div>
-        <dt>Varias acreditaciones</dt>
-        <dd class="numero">{{ datos.resumen.colisiones }}</dd>
-      </div>
-      <div>
-        <dt>Sin acreditación</dt>
-        <dd class="numero">{{ datos.resumen.sinAcreditacion }}</dd>
-      </div>
-      <div>
-        <dt>Pendientes legítimos</dt>
-        <dd class="numero">{{ datos.resumen.pendientesLegitimos }}</dd>
-      </div>
-      <div>
-        <dt>Rechazadas</dt>
-        <dd class="numero">{{ datos.resumen.rechazadas }}</dd>
-      </div>
-    </dl>
 
     <conc-chips-de-filtro
       etiqueta="Filtrar las liquidaciones por semáforo"

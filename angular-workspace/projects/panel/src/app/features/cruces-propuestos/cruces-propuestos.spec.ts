@@ -112,7 +112,12 @@ describe('CrucesPropuestos', () => {
     expect(filas[0].textContent).toContain('vale-cxc-por-fecha');
     expect(celdas.filter((celda) => celda === '17-nov-2026').length).toBe(2);
     expect(celdas.filter((celda) => celda.includes('125,40')).length).toBe(2);
-    expect(celdas).toContain('9988117 (no coincide con el vale)');
+    const autorizacion = Array.from(filas[0].querySelectorAll('.comparacion tbody tr')).find(
+      (fila) => fila.querySelector('th')?.textContent?.trim() === 'Autorización',
+    ) as HTMLElement;
+    expect(autorizacion.querySelector('.difiere')?.textContent?.trim()).toBe('9988117');
+    expect(autorizacion.querySelector('.resultado')?.textContent?.trim()).toBe('No coincide');
+    expect(filas[0].querySelectorAll('.comparacion .resultado:not(.no-coincide)').length).toBe(4);
     expect(elemento.querySelector('[role="status"]')?.textContent?.trim()).toBe('2 por revisar');
     expect(boton(filas[0], 'Confirmar')).toBeDefined();
     expect(boton(filas[0], 'Elegir otra')).toBeUndefined();
@@ -180,11 +185,11 @@ describe('CrucesPropuestos', () => {
   it('CP-020-02-9 en bloque se envían solo los que no tienen otra candidata, y se muestra el que no se confirmó', async () => {
     const { http, estable, elemento } = await abrir(true);
 
-    expect(boton(elemento, 'Confirmar seleccionados')).toBeUndefined();
+    expect(boton(elemento, 'Confirmar 1 elegido')).toBeUndefined();
     casilla(elemento.querySelector('.elegir-todos') as HTMLElement).click();
     await estable();
-    expect(elemento.querySelector('[role="toolbar"]')?.textContent).toContain('1 elegido');
-    boton(elemento, 'Confirmar seleccionados').click();
+    expect(elemento.querySelector('conc-encabezado')?.textContent).toContain('Confirmar 1 elegido');
+    boton(elemento, 'Confirmar 1 elegido').click();
     await estable();
     boton(document.querySelector('mat-dialog-container') as HTMLElement, 'Confirmar').click();
     await estable();
@@ -312,7 +317,7 @@ describe('CrucesPropuestos', () => {
     expect(casilla(filas[2]).disabled).toBe(true);
     casilla(filas[1]).click();
     await estable();
-    boton(elemento, 'Confirmar seleccionados').click();
+    boton(elemento, 'Confirmar 1 elegido').click();
     await estable();
     boton(document.querySelector('mat-dialog-container') as HTMLElement, 'Confirmar').click();
     await estable();

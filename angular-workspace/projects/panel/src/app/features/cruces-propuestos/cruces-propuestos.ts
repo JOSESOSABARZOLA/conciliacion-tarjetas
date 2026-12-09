@@ -58,6 +58,16 @@ function quienYCuando(confirmado: CruceConfirmado): string {
  * cambia por otra candidata (HU-020; AP-264). Nada se concilia sin esa decisión, y los datos recibidos no se modifican
  * (AP-262).
  */
+/** Un dato de la comparación entre el vale y la cuenta por cobrar, ya en texto. */
+interface FilaDeComparacion {
+  dato: string;
+  nombre: string;
+  clase: string;
+  vale: string;
+  erp: string;
+  coincide: boolean;
+}
+
 @Component({
   selector: 'conc-cruces-propuestos',
   imports: [
@@ -108,15 +118,6 @@ function quienYCuando(confirmado: CruceConfirmado): string {
     }
     .elegir-todos {
       margin-bottom: 8px;
-    }
-    [role='toolbar'] {
-      align-items: center;
-      margin-bottom: 12px;
-      padding: 8px 12px;
-      border-radius: var(--conc-radio-control);
-      background: var(--conc-marca-suave);
-      color: var(--conc-marca-intenso);
-      font-weight: 600;
     }
     .cruces {
       display: grid;
@@ -182,6 +183,43 @@ function quienYCuando(confirmado: CruceConfirmado): string {
       font-weight: 700;
       color: var(--conc-peligro);
       background: var(--conc-peligro-suave);
+    }
+    .comparacion .fila-difiere th {
+      font-weight: 600;
+      color: var(--conc-peligro);
+    }
+    .resultado {
+      white-space: nowrap;
+      font-weight: 600;
+      color: var(--conc-exito);
+    }
+    .resultado conc-icono {
+      vertical-align: -3px;
+    }
+    .resultado.no-coincide {
+      color: var(--conc-peligro);
+    }
+    /* En pantalla estrecha la columna del dato no reserva 12rem y el resultado se ve por su icono; el texto sigue
+       para el lector de pantalla. */
+    @media (max-width: 719.98px) {
+      .comparacion tbody th {
+        width: auto;
+      }
+      .comparacion th,
+      .comparacion td {
+        padding-inline: 8px;
+      }
+      .texto-del-resultado {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    }
+    .importe-del-titulo {
+      font-variant-numeric: tabular-nums;
     }
     .otras {
       margin-top: 16px;
@@ -298,6 +336,29 @@ export class CrucesPropuestos implements OnInit {
   /** Si lo que el vale y la cuenta por cobrar tienen en ese dato no coincide. */
   protected noCoincide(cruce: CrucePropuesto, dato: string): boolean {
     return cruce.noCoinciden.includes(dato);
+  }
+
+  /**
+   * Los cinco datos que compara el servidor (lote, voucher, valor, fecha y autorización), con lo que tiene cada lado y
+   * si coinciden según `noCoinciden`: el panel no compara nada (AP-313). La cuenta por cobrar va como está en el ERP.
+   */
+  protected comparacion(cruce: CrucePropuesto): FilaDeComparacion[] {
+    const { vale, cuentaPorCobrar: erp } = cruce;
+    const fila = (dato: string, nombre: string, clase: string, deVale: string, deErp: string): FilaDeComparacion => ({
+      dato,
+      nombre,
+      clase,
+      vale: deVale,
+      erp: deErp,
+      coincide: !this.noCoincide(cruce, dato),
+    });
+    return [
+      fila('lote', 'Lote', 'mono', vale.lote ?? '—', erp.lote ?? '—'),
+      fila('voucher', 'Voucher', 'mono', vale.voucher ?? '—', erp.voucher ?? '—'),
+      fila('valor', 'Valor', 'importe', formatearImporte(vale.valor), formatearImporte(erp.valor)),
+      fila('fecha', 'Fecha', 'fecha', formatearFecha(vale.fecha), erp.fecha ? formatearFecha(erp.fecha) : '—'),
+      fila('autorizacion', 'Autorización', 'mono', vale.autorizacion ?? '—', erp.autorizacion ?? '—'),
+    ];
   }
 
   protected async verPagina(numero: number): Promise<void> {

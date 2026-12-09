@@ -101,6 +101,7 @@ function listaDeOrigen(estado: unknown): string | null {
       gap: 12px 24px;
       margin: 0 0 24px;
       padding: 16px 20px;
+      align-items: end;
       background: var(--conc-superficie);
       border: 1px solid var(--conc-borde);
       border-radius: var(--conc-radio-tarjeta);
@@ -121,6 +122,73 @@ function listaDeOrigen(estado: unknown): string | null {
       margin: 0;
       font-weight: 600;
       overflow-wrap: anywhere;
+    }
+    .franja .valor dd {
+      font-family: inherit;
+      font-size: 20px;
+      line-height: 28px;
+      font-weight: 700;
+    }
+    .cuerpo {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0 24px;
+      align-items: start;
+    }
+    @media (min-width: 1100px) {
+      .cuerpo {
+        grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+      }
+    }
+    .columna {
+      min-width: 0;
+    }
+    .lateral p {
+      margin: 0;
+    }
+    .calculos,
+    .linea-de-tiempo {
+      margin: 8px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    .calculos li {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-top: 1px solid var(--conc-separador);
+    }
+    .calculos li:first-child {
+      border-top: 0;
+    }
+    .concepto,
+    .accion {
+      font-weight: 600;
+    }
+    .valor-del-calculo {
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .linea-de-tiempo {
+      margin-bottom: 16px;
+    }
+    .linea-de-tiempo li {
+      position: relative;
+      padding: 0 0 12px 20px;
+    }
+    .linea-de-tiempo li::before {
+      content: '';
+      position: absolute;
+      top: 6px;
+      left: 2px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--conc-barra-neutro);
+    }
+    .linea-de-tiempo li:last-child::before {
+      background: var(--conc-barra-informacion);
     }
     .seccion dl {
       display: grid;
