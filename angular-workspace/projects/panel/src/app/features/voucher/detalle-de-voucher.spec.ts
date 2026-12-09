@@ -53,6 +53,8 @@ const DETALLE: Detalle = {
     diferenciaValor: '0.00',
     confirmadoPor: 'Prueba ANALISTA',
     confirmadoAt: '2026-12-06T15:00:00Z',
+    llaves: ['lote', 'voucher', 'valor', 'fecha'],
+    noCoinciden: ['autorizacion'],
   },
   calculos: [
     {
@@ -116,14 +118,14 @@ describe('DetalleDeVoucher (SCR-007)', () => {
 
     expect(elemento.querySelector('h1')?.textContent).toContain('Voucher 450021');
     expect(Array.from(elemento.querySelectorAll('h2')).map((h2) => h2.textContent?.trim())).toEqual([
+      'Vale y cuenta por cobrar',
       'Datos',
-      'Cruce',
       'Cálculos',
       'Historia',
     ]);
 
-    const cruce = seccion(elemento, 'Cruce').textContent ?? '';
-    expect(cruce).toContain('Asiento AS-SINT-00003');
+    const cruce = seccion(elemento, 'Vale y cuenta por cobrar').textContent ?? '';
+    expect(cruce).toContain('AS-SINT-00003');
     expect(cruce).toContain('vale-cxc-por-fecha');
     expect(cruce).toContain('Propuesto por el motor');
     expect(cruce).toContain('Prueba ANALISTA, el 06-dic-2026 10:00');
@@ -160,7 +162,7 @@ describe('DetalleDeVoucher (SCR-007)', () => {
       .flush({ ...DETALLE, cruce: null, calculos: [], cambios: [], error: null });
     await estable();
 
-    expect(seccion(elemento, 'Cruce').textContent).toContain('Sin cruce con una cuenta por cobrar.');
+    expect(seccion(elemento, 'Vale y cuenta por cobrar').textContent).toContain('Sin cruce con una cuenta por cobrar.');
     expect(seccion(elemento, 'Cálculos').textContent).toContain('Sin cálculos para este voucher.');
     expect(seccion(elemento, 'Datos').textContent).toContain('Ningún dato cambió al normalizarlo.');
     expect(seccion(elemento, 'Historia').textContent).toContain('Ninguno');
@@ -191,5 +193,70 @@ describe('DetalleDeVoucher (SCR-007)', () => {
     await estable();
 
     expect(volverAlCorte(elemento).getAttribute('href')).toBe('/cortes/7');
+  });
+
+  it('CP-051-01-15 pone el vale y su cuenta por cobrar lado a lado: primero las llaves de la regla, y si cada dato coincide según el backend (AP-306)', async () => {
+    const { http, estable, elemento } = await abrir();
+    http.expectOne('/api/v1/transacciones/501').flush(DETALLE);
+    await estable();
+
+    const tabla = seccion(elemento, 'Vale y cuenta por cobrar').querySelector('table') as HTMLTableElement;
+    const filas = Array.from(tabla.querySelectorAll('tbody tr'));
+    const titulo = (fila: Element) => fila.querySelector('th')?.textContent?.replace(/\s+/g, ' ').trim();
+    expect(filas.map(titulo)).toEqual([
+      'Lote Llave',
+      'Voucher Llave',
+      'Valor Llave',
+      'Fecha Llave',
+      'Autorización',
+      'Asiento',
+    ]);
+
+    const celdas = (fila: Element) => Array.from(fila.querySelectorAll('td')).map((td) => td.textContent?.trim());
+    expect(celdas(filas[0])).toEqual(['777001', '00777001', 'Coincide']);
+    expect(celdas(filas[2])).toEqual(['USD 125,40', 'USD 125,40', 'Coincide']);
+    expect(celdas(filas[4])).toEqual(['998811', '9988117', 'No coincide']);
+    expect(filas[4].classList).toContain('difiere');
+    expect(filas[0].classList).not.toContain('difiere');
+    expect(celdas(filas[5])).toEqual(['—', 'AS-SINT-00003', 'Solo en el ERP']);
+
+    const texto = seccion(elemento, 'Vale y cuenta por cobrar').textContent ?? '';
+    expect(texto).toContain('Primero van los datos que exige la regla vale-cxc-por-fecha, marcados como llave.');
+    expect(texto).toContain('La cuenta por cobrar se muestra como está en el ERP');
+  });
+
+  it('CP-051-01-15 un cruce manual no marca llaves y lo dice', async () => {
+    const { http, estable, elemento } = await abrir();
+    http.expectOne('/api/v1/transacciones/501').flush({
+      ...DETALLE,
+      cruce: { ...DETALLE.cruce!, tipo: 'MANUAL', regla: 'manual', llaves: [], noCoinciden: [] },
+    });
+    await estable();
+
+    const seccionDelCruce = seccion(elemento, 'Vale y cuenta por cobrar');
+    expect(seccionDelCruce.querySelectorAll('.llave').length).toBe(0);
+    expect(seccionDelCruce.textContent).toContain('Lo eligió una persona: no hay llaves de una regla.');
+    expect(seccionDelCruce.querySelectorAll('tbody tr.difiere').length).toBe(0);
+  });
+
+  it('CP-051-01-16 un cruce por confirmar dice por qué y lleva a «Cruces por confirmar» del corte; uno confirmado, no', async () => {
+    const propuesto = await abrir();
+    propuesto.http.expectOne('/api/v1/transacciones/501').flush({
+      ...DETALLE,
+      vale: { ...DETALLE.vale, estado: 'PROPUESTA_DEBIL' },
+      cruce: { ...DETALLE.cruce!, estado: 'PROPUESTO', confirmadoPor: null, confirmadoAt: null },
+    });
+    await propuesto.estable();
+
+    const aviso = propuesto.elemento.querySelector('.por-confirmar') as HTMLElement;
+    expect(aviso.textContent).toContain('Por confirmar');
+    expect(aviso.textContent).toContain('una persona lo confirme o lo rechace');
+    expect(aviso.querySelector('a')?.getAttribute('href')).toBe('/cortes/7/cruces-propuestos');
+
+    TestBed.resetTestingModule();
+    const confirmado = await abrir();
+    confirmado.http.expectOne('/api/v1/transacciones/501').flush(DETALLE);
+    await confirmado.estable();
+    expect(confirmado.elemento.querySelector('.por-confirmar')).toBeNull();
   });
 });

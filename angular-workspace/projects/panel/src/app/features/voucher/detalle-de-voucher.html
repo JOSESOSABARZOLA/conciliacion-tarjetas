@@ -34,6 +34,104 @@
     }
   </dl>
 
+  <section aria-labelledby="voucher-cruce">
+    <h2 id="voucher-cruce">Vale y cuenta por cobrar</h2>
+    @if (d.cruce; as cruce) {
+      <table class="tabla">
+        <caption>
+          El vale y la cuenta por cobrar con que cruzó
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Dato</th>
+            <th scope="col">Vale (liquidador)</th>
+            <th scope="col" class="inicio-erp">Cuenta por cobrar (ERP)</th>
+            <th scope="col">Resultado</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (fila of filas(cruce); track fila.dato) {
+            <tr [class.difiere]="!fila.coincide">
+              <th scope="row">
+                {{ fila.nombre }}
+                @if (fila.llave) {
+                  <span class="llave">Llave</span>
+                }
+              </th>
+              @switch (fila.dato) {
+                @case ('lote') {
+                  <td>{{ d.vale.lote ?? '—' }}</td>
+                  <td class="inicio-erp">{{ cruce.cuentaPorCobrar.lote ?? '—' }}</td>
+                }
+                @case ('voucher') {
+                  <td>{{ d.vale.voucher ?? '—' }}</td>
+                  <td class="inicio-erp">{{ cruce.cuentaPorCobrar.voucher ?? '—' }}</td>
+                }
+                @case ('autorizacion') {
+                  <td>{{ d.vale.autorizacion ?? '—' }}</td>
+                  <td class="inicio-erp">{{ cruce.cuentaPorCobrar.autorizacion ?? '—' }}</td>
+                }
+                @case ('fecha') {
+                  <td>{{ d.vale.fecha | fecha }}</td>
+                  <td class="inicio-erp">{{ cruce.cuentaPorCobrar.fecha | fecha }}</td>
+                }
+                @case ('valor') {
+                  <td class="importe">{{ d.vale.valor | importe }}</td>
+                  <td class="inicio-erp importe">{{ cruce.cuentaPorCobrar.valor | importe }}</td>
+                }
+              }
+              <td [class.cuadra]="fila.coincide" [class.no-cuadra]="!fila.coincide">
+                <conc-icono [nombre]="fila.coincide ? 'verificacion' : 'cruz'" />
+                {{ fila.coincide ? 'Coincide' : 'No coincide' }}
+              </td>
+            </tr>
+          }
+          <tr>
+            <th scope="row">Asiento</th>
+            <td>—</td>
+            <td class="inicio-erp">{{ cruce.cuentaPorCobrar.asiento ?? '—' }}</td>
+            <td>Solo en el ERP</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        @if (cruce.llaves.length > 0) {
+          Primero van los datos que exige la regla {{ cruce.regla }}, marcados como llave.
+        } @else if (cruce.tipo === 'MANUAL') {
+          Lo eligió una persona: no hay llaves de una regla.
+        } @else {
+          No se marcan llaves: la regla {{ cruce.regla }} no está en el pack desplegado con que se leyó el vale.
+        }
+        La cuenta por cobrar se muestra como está en el ERP; el motor compara los datos normalizados.
+      </p>
+      @if (cruce.estado === 'PROPUESTO') {
+        <div class="por-confirmar" role="note">
+          <conc-estado dominio="cruce" [codigo]="cruce.estado" />
+          <span>El motor lo cruzó con una regla que pide que una persona lo confirme o lo rechace.</span>
+          <a mat-stroked-button [routerLink]="['/cortes', corte(), 'cruces-propuestos']">Ir a cruces por confirmar</a>
+        </div>
+      }
+      <dl>
+        <dt>Cómo se cruzó</dt>
+        <dd>{{ tipo(cruce) }}</dd>
+        <dt>Regla</dt>
+        <dd>{{ cruce.regla }}</dd>
+        <dt>Corrida</dt>
+        <dd>{{ cruce.corridaId ?? '—' }}</dd>
+        <dt>Estado</dt>
+        <dd><conc-estado dominio="cruce" [codigo]="cruce.estado" /></dd>
+        <dt>Diferencia de valor</dt>
+        <dd class="importe">{{ cruce.diferenciaValor | importe }}</dd>
+        @if (cruce.confirmadoPor) {
+          <dt>Confirmado por</dt>
+          <dd>{{ cruce.confirmadoPor }}, el {{ cruce.confirmadoAt | fechaHora }}</dd>
+        }
+      </dl>
+    } @else {
+      <p>Sin cruce con una cuenta por cobrar.</p>
+    }
+  </section>
+
   <section aria-labelledby="voucher-datos">
     <h2 id="voucher-datos">Datos</h2>
     @if (d.cambios.length === 0) {
@@ -88,41 +186,6 @@
         }
       </tbody>
     </table>
-  </section>
-
-  <section aria-labelledby="voucher-cruce">
-    <h2 id="voucher-cruce">Cruce</h2>
-    @if (d.cruce; as cruce) {
-      <dl>
-        <dt>Cuenta por cobrar</dt>
-        <dd>Asiento {{ cruce.cuentaPorCobrar.asiento ?? '—' }}</dd>
-        <dt>Lote, voucher y autorización en el ERP</dt>
-        <dd>
-          {{ cruce.cuentaPorCobrar.lote ?? '—' }} · {{ cruce.cuentaPorCobrar.voucher ?? '—' }} ·
-          {{ cruce.cuentaPorCobrar.autorizacion ?? '—' }}
-        </dd>
-        <dt>Fecha contable</dt>
-        <dd>{{ cruce.cuentaPorCobrar.fecha | fecha }}</dd>
-        <dt>Valor contable</dt>
-        <dd class="importe">{{ cruce.cuentaPorCobrar.valor | importe }}</dd>
-        <dt>Diferencia de valor</dt>
-        <dd class="importe">{{ cruce.diferenciaValor | importe }}</dd>
-        <dt>Cómo se cruzó</dt>
-        <dd>{{ tipo(cruce) }}</dd>
-        <dt>Regla</dt>
-        <dd>{{ cruce.regla }}</dd>
-        <dt>Corrida</dt>
-        <dd>{{ cruce.corridaId ?? '—' }}</dd>
-        <dt>Estado</dt>
-        <dd><conc-estado dominio="cruce" [codigo]="cruce.estado" /></dd>
-        @if (cruce.confirmadoPor) {
-          <dt>Confirmado por</dt>
-          <dd>{{ cruce.confirmadoPor }}, el {{ cruce.confirmadoAt | fechaHora }}</dd>
-        }
-      </dl>
-    } @else {
-      <p>Sin cruce con una cuenta por cobrar.</p>
-    }
   </section>
 
   <section aria-labelledby="voucher-calculos">

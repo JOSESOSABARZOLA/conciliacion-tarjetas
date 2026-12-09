@@ -752,6 +752,13 @@ export interface CruceDelVale {
   diferenciaValor: Dinero;
   confirmadoPor: string | null;
   confirmadoAt: string | null;
+  /**
+   * Los datos que exigía la regla del cruce, en el orden del pack: `lote`, `voucher`, `autorizacion`, `fecha` o `valor`.
+   * Vacío en un cruce manual o si la regla ya no está en el pack del vale (contrato 0.23.0-borrador, AP-306).
+   */
+  llaves: string[];
+  /** Los datos del vale que no coinciden con los de la cuenta por cobrar, comparados normalizados (AP-306). */
+  noCoinciden: string[];
 }
 
 /** `CalculoDelVale`: un cálculo vigente; la tasa es nula si el valor viene en el archivo. */

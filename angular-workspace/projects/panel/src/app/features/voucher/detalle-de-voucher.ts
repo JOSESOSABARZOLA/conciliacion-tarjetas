@@ -10,6 +10,7 @@ import { diagnosticoDe } from '../../core/http/problema';
 import { Cargando } from '../../shared/cargando/cargando';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
+import { Icono } from '../../shared/icono/icono';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
@@ -43,6 +44,30 @@ const DATOS: Record<string, string> = {
   liquidador: 'liquidador',
 };
 
+/** Los datos que se comparan entre el vale y su cuenta por cobrar, en el orden en que los da el backend (AP-306). */
+const COMPARABLES = ['lote', 'voucher', 'autorizacion', 'fecha', 'valor'] as const;
+type DatoComparable = (typeof COMPARABLES)[number];
+
+const NOMBRES_COMPARABLES: Record<DatoComparable, string> = {
+  lote: 'Lote',
+  voucher: 'Voucher',
+  autorizacion: 'Autorización',
+  fecha: 'Fecha',
+  valor: 'Valor',
+};
+
+/** Una fila de la comparación: si el dato es llave de la regla y si coincide, tal como lo dice el backend. */
+interface FilaDeComparacion {
+  dato: DatoComparable;
+  nombre: string;
+  llave: boolean;
+  coincide: boolean;
+}
+
+function esComparable(dato: string): dato is DatoComparable {
+  return (COMPARABLES as readonly string[]).includes(dato);
+}
+
 /** La lista del corte de donde se vino, si se llegó con «Ver detalle» (AP-305). */
 function listaDeOrigen(estado: unknown): string | null {
   const valor = typeof estado === 'object' && estado !== null ? (estado as Record<string, unknown>)['volverA'] : null;
@@ -61,6 +86,7 @@ function listaDeOrigen(estado: unknown): string | null {
     Cargando,
     TarjetaDeDiagnostico,
     EtiquetaDeEstado,
+    Icono,
     FechaPipe,
     FechaHoraPipe,
     ImportePipe,
@@ -80,6 +106,25 @@ function listaDeOrigen(estado: unknown): string | null {
     }
     dd {
       margin: 0;
+    }
+    .inicio-erp {
+      border-inline-start: 2px solid var(--mat-sys-outline-variant);
+    }
+    .difiere {
+      font-weight: 600;
+    }
+    .llave {
+      font: var(--mat-sys-label-small);
+      border: 1px solid var(--mat-sys-outline);
+      border-radius: 4px;
+      padding: 0 0.25rem;
+      margin-inline-start: 0.5rem;
+    }
+    .por-confirmar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
     }
   `,
 })
@@ -119,6 +164,21 @@ export class DetalleDeVoucher implements OnInit {
         this.error.set(diagnosticoDe(error));
       }
     }
+  }
+
+  /**
+   * La comparación del vale con su cuenta por cobrar: primero las llaves de la regla, en el orden del pack, y después
+   * los demás datos. Si coinciden lo dice el backend, que compara los datos normalizados: el panel no compara.
+   */
+  protected filas(cruce: CruceDelVale): FilaDeComparacion[] {
+    const llaves = cruce.llaves.filter(esComparable);
+    const resto = COMPARABLES.filter((dato) => !llaves.includes(dato));
+    return [...llaves, ...resto].map((dato) => ({
+      dato,
+      nombre: NOMBRES_COMPARABLES[dato],
+      llave: llaves.includes(dato),
+      coincide: !cruce.noCoinciden.includes(dato),
+    }));
   }
 
   protected concepto(calculo: CalculoDelVale): string {
