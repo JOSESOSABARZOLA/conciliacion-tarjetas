@@ -4,13 +4,11 @@ import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FormControl } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -18,6 +16,7 @@ import {
   ErrorDeConciliacion,
   Pagina,
   Progreso,
+  RastroDeError,
   ResultadoDeAcciones,
   ResumenDeErrores,
 } from '../../core/api/contrato';
@@ -32,6 +31,10 @@ import { ConfirmarDerivacion } from './confirmar-derivacion';
 import { ConfirmarReproceso } from './confirmar-reproceso';
 import { DescartarErrores } from './descartar-errores';
 import { RastroDelError } from './rastro-del-error';
+import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
+import { Encabezado } from '../../shared/encabezado/encabezado';
+import { Icono } from '../../shared/icono/icono';
+import { PanelLateral } from '../../shared/panel-lateral/panel-lateral';
 
 const TAMANO_DE_PAGINA = 50;
 /** Cada cuánto se pregunta el avance del reproceso: 2 s, y 10 s con la pestaña oculta (DOC-015 §5.6.2). */
@@ -57,18 +60,20 @@ const NO_DISPONIBLES = [
 @Component({
   selector: 'conc-errores',
   imports: [
+    ChipsDeFiltro,
+    Encabezado,
+    Icono,
+    PanelLateral,
+    RastroDelError,
     TarjetaDeDiagnostico,
     Cargando,
     EstadoVacio,
     EtiquetaDeEstado,
     ImportePipe,
-    ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
     MatCheckboxModule,
-    MatFormFieldModule,
     MatProgressBarModule,
-    MatSelectModule,
   ],
   templateUrl: './errores.html',
   styleUrl: './errores.scss',
@@ -95,7 +100,14 @@ export class Errores implements OnInit {
     return this.resumen()?.porMotivo.find((grupo) => grupo.motivo === codigo)?.etiqueta ?? codigo;
   });
   protected readonly estado = new FormControl<string | null>(null);
-  protected readonly estados = ESTADOS_DEL_ERROR.map((valor) => ({ valor, nombre: estadoLegible('error', valor).etiqueta }));
+  /** Los estados como chips, sin conteo: el backend no lo da por estado (C6). */
+  protected readonly opcionesDeEstado: OpcionDeFiltro[] = [
+    { valor: '', texto: 'Todos' },
+    ...ESTADOS_DEL_ERROR.map((valor) => ({ valor, texto: estadoLegible('error', valor).etiqueta })),
+  ];
+  /** El rastro que se está mirando en el panel lateral, y de qué error es. */
+  protected readonly rastroAbierto = signal<RastroDeError | null>(null);
+  protected readonly errorDelRastro = signal<number | null>(null);
   protected readonly pagina = signal<Pagina<ErrorDeConciliacion> | null>(null);
   protected readonly error = signal<Diagnostico | null>(null);
   protected readonly puedeOperar = signal(false);
@@ -127,7 +139,7 @@ export class Errores implements OnInit {
   }
 
 
-  /** El rastro del error, en un diálogo (OPA-081; AP-276). */
+  /** El rastro del error, en el panel lateral junto a la lista (OPA-081; AP-276; rediseño, plan §7). */
   protected async verRastro(fila: ErrorDeConciliacion): Promise<void> {
     await this.abrirRastro(fila.id);
   }
@@ -135,10 +147,20 @@ export class Errores implements OnInit {
   private async abrirRastro(errorId: number): Promise<void> {
     try {
       const rastro = await firstValueFrom(this.erroresApi.rastro(errorId));
-      this.dialogo.open(RastroDelError, { data: rastro, width: '64rem', maxWidth: '95vw' });
+      this.errorDelRastro.set(errorId);
+      this.rastroAbierto.set(rastro);
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     }
+  }
+
+  protected cerrarRastro(): void {
+    this.rastroAbierto.set(null);
+    this.errorDelRastro.set(null);
+  }
+
+  protected elegirEstado(valor: string): void {
+    this.estado.setValue(valor === '' ? null : valor);
   }
 
   protected async verPagina(motivo: string | null, numero: number): Promise<void> {

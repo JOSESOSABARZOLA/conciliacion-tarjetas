@@ -289,6 +289,11 @@ a:hover {
   white-space: nowrap;
 }
 
+// Un texto largo en una tabla ancha no se estrecha a una palabra por línea: la tabla se desplaza en su caja.
+.texto-largo {
+  min-width: 16rem;
+}
+
 // Una fecha no se parte por sus guiones.
 .fecha {
   white-space: nowrap;
@@ -406,7 +411,7 @@ a:hover {
   gap: 16px;
   align-items: start;
 
-  @media (min-width: 1120px) {
+  @media (min-width: 1280px) {
     &.con-panel-abierto {
       grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
     }

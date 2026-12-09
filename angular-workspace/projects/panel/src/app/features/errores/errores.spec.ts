@@ -191,7 +191,7 @@ describe('Errores', () => {
     expect(encabezado.textContent).not.toContain('SIN_REGISTRO');
   });
 
-  it('CP-051-01-4 «Ver rastro» abre el rastro del error: de dónde viene, con qué se buscó, qué encontró y su historia', async () => {
+  it('CP-051-01-4 «Ver rastro» abre el rastro del error en el panel lateral, junto a la lista: de dónde viene, con qué se buscó, qué encontró y su historia', async () => {
     const { http, estable, elemento } = await abrir(false);
 
     boton(elemento.querySelectorAll('tbody tr')[0], 'Ver rastro').click();
@@ -199,7 +199,10 @@ describe('Errores', () => {
     http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
     await estable();
 
-    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    const dialogo = elemento.querySelector('conc-panel-lateral aside') as HTMLElement;
+    expect(dialogo.getAttribute('role')).toBe('region');
+    expect(elemento.querySelectorAll('tbody tr')[0].classList).toContain('elegida');
+    expect(elemento.querySelector('.lista-con-panel')?.classList).toContain('con-panel-abierto');
     expect(dialogo.textContent).toContain('Rastro del error: Sin registro contable');
     expect(dialogo.textContent).toContain('LIQ-SINT-01.XLS');
     expect(dialogo.textContent).toContain('EUNREC');
@@ -208,6 +211,11 @@ describe('Errores', () => {
     expect(dialogo.textContent).toContain('autorización y valor');
     expect(dialogo.textContent).toContain('El motor · Abierto por la corrida 20');
     expect(dialogo.textContent).toContain('Asignado a Analista Sintética');
+
+    (dialogo.querySelector('button[aria-label="Cerrar el rastro"]') as HTMLButtonElement).click();
+    await estable();
+    expect(elemento.querySelector('conc-panel-lateral aside')).toBeNull();
+    expect(elemento.querySelector('.elegida')).toBeNull();
   });
 
   it('CP-051-01-8 cada error lleva al detalle de su voucher, y desde «Ir al error» del voucher se abre su rastro', async () => {
@@ -215,7 +223,7 @@ describe('Errores', () => {
 
     http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
     await estable();
-    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    const dialogo = elemento.querySelector('conc-panel-lateral aside') as HTMLElement;
     expect(dialogo.textContent).toContain('Rastro del error: Sin registro contable');
 
     const enlace = Array.from(elemento.querySelectorAll<HTMLAnchorElement>('tbody tr a')).find((candidato) =>

@@ -1,8 +1,13 @@
-<div class="titulo">
-  <h1 class="encabezado">Errores del corte {{ corte() }}</h1>
-  <div class="acciones">
-    <a mat-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
-    <a mat-button routerLink="/sobrantes" [queryParams]="{ corteId: corte() }">Sobrantes del corte</a>
+<conc-encabezado
+  [titulo]="'Errores del corte ' + corte()"
+  contexto="Lo que el motor no pudo conciliar, por motivo, con qué hacer en cada caso"
+>
+  <ng-container conc-acciones>
+    <a mat-button [routerLink]="['/cortes', corte()]">
+      <conc-icono nombre="anterior" />
+      Volver al corte
+    </a>
+    <a mat-stroked-button routerLink="/sobrantes" [queryParams]="{ corteId: corte() }">Sobrantes del corte</a>
     @if (puedeOperar()) {
       <button
         mat-flat-button
@@ -13,8 +18,8 @@
         Reprocesar pendientes
       </button>
     }
-  </div>
-</div>
+  </ng-container>
+</conc-encabezado>
 
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />
@@ -22,8 +27,8 @@
 
 @if (reproceso(); as avance) {
   @if (avance.estado === 'EN_EJECUCION') {
-    <section class="resultado" aria-live="polite" aria-labelledby="titulo-reproceso">
-      <h2 id="titulo-reproceso">Reproceso en curso</h2>
+    <section class="seccion" aria-live="polite" aria-labelledby="titulo-reproceso">
+      <h2 id="titulo-reproceso" class="titulo-seccion">Reproceso en curso</h2>
       <p>{{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} %</p>
       <mat-progress-bar
         mode="determinate"
@@ -32,8 +37,8 @@
       />
     </section>
   } @else {
-    <section class="resultado" role="alert">
-      <h2 class="no-cuadra">El reproceso falló</h2>
+    <section class="seccion aviso-de-fallo" role="alert">
+      <h2 class="titulo-seccion no-cuadra">El reproceso falló</h2>
       <p>En el paso «{{ avance.pasoEtiqueta }}»: {{ avance.error ?? 'sin motivo registrado' }}.</p>
       <p>Tus correcciones están guardadas y los errores siguen en la bandeja; reintenta el reproceso.</p>
     </section>
@@ -41,7 +46,7 @@
 }
 
 @if (resultado(); as hecho) {
-  <section class="resultado" aria-live="polite">
+  <section class="seccion" aria-live="polite">
     <p>
       {{ hecho.aplicados.length }} {{ hecho.aplicados.length === 1 ? 'error tratado' : 'errores tratados' }}
       @if (hecho.rechazados.length > 0) {
@@ -69,14 +74,14 @@
       [mensaje]="'Bandeja vacía. Los ' + datos.resueltos + ' errores del corte se resolvieron.'"
     />
   } @else {
-    <p>{{ datos.pendientes }} pendientes · {{ datos.resueltos }} resueltos</p>
+    <p class="texto-secundario conteo">{{ datos.pendientes }} pendientes · {{ datos.resueltos }} resueltos</p>
   }
   @if (datos.porMotivo.length > 0) {
-    <section aria-labelledby="titulo-motivos">
-      <h2 id="titulo-motivos">Errores pendientes por motivo</h2>
+    <section class="motivos-pendientes" aria-labelledby="titulo-motivos">
+      <h2 id="titulo-motivos" class="titulo-seccion">Errores pendientes por motivo</h2>
       <ul class="motivos">
         @for (grupo of datos.porMotivo; track grupo.motivo) {
-          <li class="motivo">
+          <li class="motivo" [class.motivo--elegido]="motivo() === grupo.motivo">
             <h3>{{ grupo.etiqueta }}</h3>
             <p class="cifras">
               <span class="cantidad">{{ grupo.cantidad }}</span>
@@ -88,6 +93,7 @@
               mat-stroked-button
               type="button"
               [attr.aria-label]="'Ver errores: ' + grupo.etiqueta"
+              [attr.aria-pressed]="motivo() === grupo.motivo"
               (click)="verPagina(grupo.motivo, 0)"
             >
               Ver errores
@@ -100,152 +106,170 @@
 }
 
 @if (pagina(); as resultadoDePagina) {
-  <div class="titulo">
-    <h2>
-      {{ motivo() ? 'Errores: ' + nombreDelMotivo() : 'Todos los errores' }}
-      @if (motivo()) {
-        <button mat-button type="button" (click)="verPagina(null, 0)">Ver todos</button>
-      }
-    </h2>
-    <mat-form-field appearance="outline">
-      <mat-label>Estado</mat-label>
-      <mat-select [formControl]="estado">
-        <mat-option [value]="null">Todos</mat-option>
-        @for (opcion of estados; track opcion.valor) {
-          <mat-option [value]="opcion.valor">{{ opcion.nombre }}</mat-option>
+  <div class="lista-con-panel" [class.con-panel-abierto]="rastroAbierto() !== null">
+    <section class="seccion lista" aria-labelledby="titulo-lista">
+      <div class="titulo">
+        <h2 id="titulo-lista" class="titulo-seccion">
+          {{ motivo() ? 'Errores: ' + nombreDelMotivo() : 'Todos los errores' }}
+        </h2>
+        @if (motivo()) {
+          <button mat-button type="button" (click)="verPagina(null, 0)">Ver todos</button>
         }
-      </mat-select>
-    </mat-form-field>
-  </div>
-
-  @if (puedeOperar() && seleccion().size > 0) {
-    <div class="acciones" role="toolbar" aria-label="Acciones sobre los errores elegidos">
-      <span>{{ seleccion().size }} {{ seleccion().size === 1 ? 'elegido' : 'elegidos' }}</span>
-      <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="descartar()">Descartar</button>
-      <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="tomarParaInvestigar()">
-        Tomar para investigar
-      </button>
-      @if (derivables()) {
-        <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="derivarASobrante()">
-          Derivar a sobrante
-        </button>
-      }
     </div>
-  }
+    <conc-chips-de-filtro
+      etiqueta="Estado del error"
+      [opciones]="opcionesDeEstado"
+      [elegido]="estado.value ?? ''"
+      (cambio)="elegirEstado($event)"
+    />
 
-  @if (resultadoDePagina.content.length === 0) {
-    <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún error con estos filtros." />
-  } @else {
-    <table class="tabla">
-      <caption>
-        Página {{ resultadoDePagina.page + 1 }} de {{ resultadoDePagina.totalPages }} ·
-        {{ resultadoDePagina.totalElements }} errores
-      </caption>
-      <thead>
-        <tr>
-          @if (puedeOperar()) {
-            <th scope="col">
-              <mat-checkbox
-                [checked]="todosElegidos()"
-                [disabled]="tratables().length === 0"
-                (change)="elegirTodos($event.checked)"
-                aria-label="Elegir todos los errores que se pueden tratar"
-              />
-            </th>
-          }
-          <th scope="col">Voucher</th>
-          <th scope="col">Lote</th>
-          <th scope="col">Autorización</th>
-          <th scope="col" class="numero">Valor del liquidador</th>
-          <th scope="col" class="numero">Valor en el ERP</th>
-          <th scope="col" class="numero">Diferencia (liquidador − ERP)</th>
-          <th scope="col">Motivo</th>
-          <th scope="col">Diagnóstico</th>
-          <th scope="col">Estado</th>
-          <th scope="col">Asignado a</th>
-          <th scope="col">Resuelto en</th>
-          <th scope="col">Rastro y voucher</th>
-          @if (puedeOperar()) {
-            <th scope="col">Acciones</th>
-          }
-        </tr>
-      </thead>
-      <tbody>
-        @for (fila of resultadoDePagina.content; track fila.id) {
-          <tr>
-            @if (puedeOperar()) {
-              <td>
-                <mat-checkbox
-                  [checked]="seleccion().has(fila.id)"
-                  [disabled]="fila.accionesDisponibles.length === 0"
-                  (change)="elegir(fila, $event.checked)"
-                  [aria-label]="'Elegir el error del voucher ' + (fila.voucher ?? fila.id)"
-                />
-              </td>
-            }
-            <td>{{ fila.voucher ?? '—' }}</td>
-            <td>{{ fila.lote ?? '—' }}</td>
-            <td>{{ fila.autorizacion ?? '—' }}</td>
-            <td class="numero importe">{{ fila.valorBanco | importe }}</td>
-            <td class="numero importe">{{ fila.valorAx | importe }}</td>
-            <td class="numero importe">{{ fila.diferencia | importe }}</td>
-            <td>{{ fila.diagnostico.porQue }}</td>
-            <td>
-              {{ fila.diagnostico.quePaso }}
-              @if (fila.diagnostico.queHacer; as queHacer) {
-                <br />
-                <strong>Qué hacer:</strong> {{ queHacer }}
-              }
-            </td>
-            <td><conc-estado dominio="error" [codigo]="fila.estado" /></td>
-            <td>{{ fila.asignadoA?.nombre ?? '—' }}</td>
-            <td>{{ fila.corridaResolucionId === null ? '—' : 'Corrida ' + fila.corridaResolucionId }}</td>
-            <td>
-              <button
-                mat-button
-                type="button"
-                [attr.aria-label]="'Ver el rastro del error del voucher ' + (fila.voucher ?? fila.id)"
-                (click)="verRastro(fila)"
-              >
-                Ver rastro
-              </button>
-              <a
-                mat-button
-                [routerLink]="['/cortes', corteId(), 'vouchers', fila.transaccionId]"
-                [attr.aria-label]="'Ver el voucher ' + (fila.voucher ?? fila.id)"
-                >Ver voucher</a
-              >
-            </td>
-            @if (puedeOperar()) {
-              <td class="acciones">
-                @if (fila.accionesDisponibles.includes('MARCAR_INVESTIGACION')) {
-                  <button mat-button type="button" [disabled]="trabajando()" (click)="tomar(fila)">Tomar</button>
-                }
-              </td>
-            }
-          </tr>
+    @if (puedeOperar() && seleccion().size > 0) {
+      <div class="acciones" role="toolbar" aria-label="Acciones sobre los errores elegidos">
+        <span>{{ seleccion().size }} {{ seleccion().size === 1 ? 'elegido' : 'elegidos' }}</span>
+        <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="descartar()">Descartar</button>
+        <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="tomarParaInvestigar()">
+          Tomar para investigar
+        </button>
+        @if (derivables()) {
+          <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="derivarASobrante()">
+            Derivar a sobrante
+          </button>
         }
-      </tbody>
-    </table>
-    <nav class="acciones" aria-label="Páginas de errores">
-      <button
-        mat-button
-        type="button"
-        [disabled]="resultadoDePagina.page === 0"
-        (click)="verPagina(motivo(), resultadoDePagina.page - 1)"
-      >
-        Anterior
-      </button>
-      <button
-        mat-button
-        type="button"
-        [disabled]="resultadoDePagina.page + 1 >= resultadoDePagina.totalPages"
-        (click)="verPagina(motivo(), resultadoDePagina.page + 1)"
-      >
-        Siguiente
-      </button>
-    </nav>
-  }
+      </div>
+    }
+
+    @if (resultadoDePagina.content.length === 0) {
+      <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún error con estos filtros." />
+    } @else {
+      <div class="caja-tabla">
+        <table class="tabla">
+          <caption class="solo-lector">
+            Página {{ resultadoDePagina.page + 1 }} de {{ resultadoDePagina.totalPages }} ·
+            {{ resultadoDePagina.totalElements }} errores
+          </caption>
+          <thead>
+            <tr>
+              @if (puedeOperar()) {
+                <th scope="col">
+                  <mat-checkbox
+                    [checked]="todosElegidos()"
+                    [disabled]="tratables().length === 0"
+                    (change)="elegirTodos($event.checked)"
+                    aria-label="Elegir todos los errores que se pueden tratar"
+                  />
+                </th>
+              }
+              <th scope="col">Voucher</th>
+              <th scope="col">Lote</th>
+              <th scope="col">Autorización</th>
+              <th scope="col" class="numero">Valor del liquidador</th>
+              <th scope="col" class="numero">Valor en el ERP</th>
+              <th scope="col" class="numero">Diferencia (liquidador − ERP)</th>
+              <th scope="col">Motivo</th>
+              <th scope="col">Diagnóstico</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Asignado a</th>
+              <th scope="col">Resuelto en</th>
+              <th scope="col">Rastro y voucher</th>
+              @if (puedeOperar()) {
+                <th scope="col">Acciones</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (fila of resultadoDePagina.content; track fila.id) {
+              <tr [class.elegida]="errorDelRastro() === fila.id">
+                @if (puedeOperar()) {
+                  <td>
+                    <mat-checkbox
+                      [checked]="seleccion().has(fila.id)"
+                      [disabled]="fila.accionesDisponibles.length === 0"
+                      (change)="elegir(fila, $event.checked)"
+                      [aria-label]="'Elegir el error del voucher ' + (fila.voucher ?? fila.id)"
+                    />
+                  </td>
+                }
+                <td class="mono">{{ fila.voucher ?? '—' }}</td>
+                <td class="mono">{{ fila.lote ?? '—' }}</td>
+                <td class="mono">{{ fila.autorizacion ?? '—' }}</td>
+                <td class="numero importe">{{ fila.valorBanco | importe }}</td>
+                <td class="numero importe">{{ fila.valorAx | importe }}</td>
+                <td class="numero importe">{{ fila.diferencia | importe }}</td>
+                <td class="texto-corto">{{ fila.diagnostico.porQue }}</td>
+                <td class="texto-largo">
+                  {{ fila.diagnostico.quePaso }}
+                  @if (fila.diagnostico.queHacer; as queHacer) {
+                    <br />
+                    <strong>Qué hacer:</strong> {{ queHacer }}
+                  }
+                </td>
+                <td><conc-estado dominio="error" [codigo]="fila.estado" /></td>
+                <td>{{ fila.asignadoA?.nombre ?? '—' }}</td>
+                <td>{{ fila.corridaResolucionId === null ? '—' : 'Corrida ' + fila.corridaResolucionId }}</td>
+                <td>
+                  <button
+                    mat-button
+                    type="button"
+                    [attr.aria-label]="'Ver el rastro del error del voucher ' + (fila.voucher ?? fila.id)"
+                    (click)="verRastro(fila)"
+                  >
+                    Ver rastro
+                  </button>
+                  <a
+                    mat-button
+                    [routerLink]="['/cortes', corteId(), 'vouchers', fila.transaccionId]"
+                    [attr.aria-label]="'Ver el voucher ' + (fila.voucher ?? fila.id)"
+                    >Ver voucher</a
+                  >
+                </td>
+                @if (puedeOperar()) {
+                  <td class="acciones">
+                    @if (fila.accionesDisponibles.includes('MARCAR_INVESTIGACION')) {
+                      <button mat-button type="button" [disabled]="trabajando()" (click)="tomar(fila)">Tomar</button>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <nav class="acciones paginas" aria-label="Páginas de errores">
+        <span class="texto-secundario">
+          Página {{ resultadoDePagina.page + 1 }} de {{ resultadoDePagina.totalPages }} ·
+          {{ resultadoDePagina.totalElements }} errores
+        </span>
+        <button
+          mat-button
+          type="button"
+          [disabled]="resultadoDePagina.page === 0"
+          (click)="verPagina(motivo(), resultadoDePagina.page - 1)"
+        >
+          Anterior
+        </button>
+        <button
+          mat-button
+          type="button"
+          [disabled]="resultadoDePagina.page + 1 >= resultadoDePagina.totalPages"
+          (click)="verPagina(motivo(), resultadoDePagina.page + 1)"
+        >
+          Siguiente
+        </button>
+      </nav>
+    }
+  </section>
+
+  <conc-panel-lateral
+    [abierto]="rastroAbierto() !== null"
+    [titulo]="'Rastro del error: ' + (rastroAbierto()?.error.etiqueta ?? '')"
+    textoDeCerrar="Cerrar el rastro"
+    (cerrar)="cerrarRastro()"
+  >
+    @if (rastroAbierto(); as rastro) {
+      <conc-rastro-del-error [rastro]="rastro" />
+    }
+  </conc-panel-lateral>
+  </div>
 
   <details>
     <summary>Acciones que aún no están disponibles</summary>

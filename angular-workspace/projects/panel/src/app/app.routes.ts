@@ -72,7 +72,7 @@ export const routes: Routes = [
   },
   {
     path: 'errores/:corteId',
-    data: { modulo: 'Conciliación' },
+    data: { modulo: 'Conciliación', conPanel: true },
     title: 'Errores del corte',
     canActivate: [conRol(CONSULTAN)],
     loadComponent: () => import('./features/errores/errores').then((m) => m.Errores),

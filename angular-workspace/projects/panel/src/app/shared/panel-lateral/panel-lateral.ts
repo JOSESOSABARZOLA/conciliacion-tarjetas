@@ -19,7 +19,7 @@ import { map } from 'rxjs';
 import { Icono } from '../icono/icono';
 
 /** Por debajo de este ancho no cabe junto a la lista: se abre encima, como diálogo lateral. */
-export const PANEL_ENCIMA = '(max-width: 1119.98px)';
+export const PANEL_ENCIMA = '(max-width: 1279.98px)';
 
 let siguienteId = 0;
 
