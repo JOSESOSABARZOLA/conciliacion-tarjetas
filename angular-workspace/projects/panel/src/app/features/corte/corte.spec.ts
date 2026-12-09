@@ -141,7 +141,7 @@ describe('Corte', () => {
     expect(elemento.querySelector('h1')?.textContent).toContain('Diners Club');
     const historial = elemento.querySelectorAll('table')[0] as HTMLTableElement;
     expect(historial.textContent).toContain('Conciliación');
-    expect(historial.textContent).toContain('Cuadra · 73.68 % de cruce');
+    expect(historial.textContent).toContain('Cuadra · 73,68 % de cruce');
     expect(elemento.textContent).toContain('Sin calcular');
     expect(elemento.querySelectorAll('table')[1]?.textContent).toContain('000123');
     const resumen = Array.from(elemento.querySelectorAll('a')).find((enlace) =>
@@ -150,7 +150,7 @@ describe('Corte', () => {
     expect(resumen?.getAttribute('href')).toBe('/api/v1/corridas/12/resumen.xlsx');
   });
 
-  it('el balance de la última corrida completada muestra cada término con las cifras del backend', async () => {
+  it('la composición de la última corrida completada muestra cada término con vales con las cifras del backend', async () => {
     const { fixture, http, elemento } = await abrir();
 
     http.expectOne('/api/v1/corridas/12').flush(CORRIDA_12);
@@ -159,21 +159,48 @@ describe('Corte', () => {
 
     const balance = elemento.querySelector('conc-balance-de-la-corrida') as HTMLElement;
     expect(balance.textContent).toContain('La ecuación de control cuadra');
-    expect(balance.textContent).toContain('USD 9.876,54');
-    expect(balance.textContent).toContain('73.68 % de cruce');
-    const conciliadas = Array.from(balance.querySelectorAll('li')).find((li) => li.textContent?.includes('Conciliadas'));
+    expect(balance.querySelector('tfoot')?.textContent).toContain('USD 9.876,54');
+    const conciliadas = Array.from(balance.querySelectorAll('tbody tr')).find((fila) =>
+      fila.textContent?.includes('Conciliadas'),
+    );
     expect(conciliadas?.textContent).toContain('14');
     expect(conciliadas?.textContent).toContain('USD 7.376,54');
+    expect(balance.querySelectorAll('tbody tr').length).toBe(2);
     expect(balance.querySelectorAll('.segmento').length).toBe(2);
+    expect(balance.textContent).toContain(
+      'Sin vales en: pendientes legítimas, esperando al banco, cruces débiles por confirmar, sobrantes, excluidas y rechazadas por el liquidador.',
+    );
   });
 
-  it('la lista para cerrar marca lo que está listo y dice cuántos pasos faltan', async () => {
+  it('CP-RNF075-2 las tarjetas del corte muestran las cifras de la última corrida tal como llegan, con el porcentaje en formato local', async () => {
+    const { fixture, http, elemento } = await abrir();
+
+    http.expectOne('/api/v1/corridas/12').flush(CORRIDA_12);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const tarjetas = Array.from(elemento.querySelectorAll('conc-tarjeta-de-cifra')).map((tarjeta) => [
+      tarjeta.querySelector('.valor')?.textContent?.trim(),
+      tarjeta.querySelector('.detalle')?.textContent?.trim(),
+    ]);
+    expect(tarjetas).toEqual([
+      ['19', 'USD 9.876,54 declarados'],
+      ['73,68 %', 'De la última conciliación'],
+      ['0', 'USD 0,00 · se cruzan al pagar'],
+      ['5', 'USD 2.500,00'],
+    ]);
+    const revisar = elemento.querySelectorAll('conc-tarjeta-de-cifra')[3].querySelector('a');
+    expect(revisar?.getAttribute('href')).toBe('/errores/7');
+  });
+
+  it('la lista para cerrar marca lo que está listo y lleva a donde se resuelve lo pendiente, sin contar los pasos (D6)', async () => {
     const { elemento } = await abrir();
 
     const pasos = Array.from(elemento.querySelectorAll('[aria-labelledby="titulo-cierre"] .pasos li'));
-    expect(elemento.textContent).toContain('3 de 6 listos');
+    expect(elemento.textContent).not.toContain('de 6');
     expect(pasos[0].textContent).toContain('Pendiente:');
-    expect(pasos[0].textContent).toContain('5 por resolver');
+    expect(pasos[0].querySelector('a')?.textContent).toContain('5 por resolver');
+    expect(pasos[0].querySelector('a')?.getAttribute('href')).toBe('/errores/7');
     expect(pasos[1].textContent).toContain('Listo:');
     expect(pasos[3].textContent).toContain('Vales esperando al banco');
     expect(pasos[3].textContent).toContain('Listo:');
@@ -281,7 +308,9 @@ describe('Corte', () => {
       'Por preparar',
       'Espera la preparación',
       'Por conciliar',
+      'Ver lo que falta en «Para cerrar el corte»',
     ]);
+    expect(etapas[0].getAttribute('aria-current')).toBe('step');
     const conciliar = boton(elemento, 'Conciliar con las cuentas por cobrar');
     expect(conciliar.disabled).toBe(true);
     expect(conciliar.getAttribute('aria-describedby')).toBe('motivo-conciliar');
@@ -309,7 +338,8 @@ describe('Corte', () => {
 
     const etapas = Array.from(elemento.querySelectorAll('[aria-labelledby="titulo-etapas"] .pasos li'));
     expect(etapas[0].textContent).toContain('Lista:');
-    expect(etapas[1].textContent).toContain('Pendiente:');
+    expect(etapas[1].textContent).toContain('En curso:');
+    expect(etapas[1].getAttribute('aria-current')).toBe('step');
     expect(etapas[1].querySelector('.detalle')?.textContent).toContain('3 por decidir');
     expect(elemento.querySelector('.etapas [role="note"]')?.textContent).toContain('18 vales esperan al banco');
     expect(boton(elemento, 'Conciliar con las cuentas por cobrar').disabled).toBe(true);

@@ -18,6 +18,10 @@ import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
+import { Encabezado } from '../../shared/encabezado/encabezado';
+import { formatearImporte, formatearPorcentaje } from '../../shared/formato/formatos';
+import { Paso, Pasos } from '../../shared/pasos/pasos';
+import { EnlaceDeTarjeta, PideAccion, TarjetaDeCifra } from '../../shared/tarjeta-de-cifra/tarjeta-de-cifra';
 import { BalanceDeLaCorrida } from './balance-de-la-corrida';
 import { TransaccionesDelCorte } from './transacciones-del-corte';
 
@@ -32,11 +36,23 @@ const NOMBRE_DEL_TIPO: Record<CorridaResumen['tipo'], { historial: string; enCur
   REPROCESO_ERRORES: { historial: 'Reproceso', enCurso: 'Reproceso en curso', fallo: 'El último reproceso falló' },
 };
 
-/** Un paso de la lista para cerrar el corte, leído de `checklistCierre`. */
+/** Un paso de la lista para cerrar el corte, leído de `checklistCierre`, con la pantalla donde se resuelve. */
 interface PasoDelCierre {
   texto: string;
   listo: boolean;
   detalle: string;
+  ruta: readonly (string | number)[] | null;
+  parametros?: Record<string, number>;
+}
+
+/** Una tarjeta de cifra del corte: las cifras son las de la última corrida completada, formateadas, sin cuentas. */
+interface CifraDelCorte {
+  etiqueta: string;
+  cifra: string;
+  detalle: string | null;
+  enlace: EnlaceDeTarjeta | null;
+  pideAccion: PideAccion;
+  motivo: string | null;
 }
 
 /**
@@ -48,7 +64,10 @@ interface PasoDelCierre {
   selector: 'conc-corte',
   imports: [
     BalanceDeLaCorrida,
+    Encabezado,
     Icono,
+    Pasos,
+    TarjetaDeCifra,
     TarjetaDeDiagnostico,
     Cargando,
     EstadoVacio,
@@ -102,6 +121,7 @@ export class Corte implements OnInit {
     if (!lista) {
       return [];
     }
+    const corteId = this.corte()?.corteId ?? 0;
     const {
       erroresAbiertos,
       debilesPendientes,
@@ -115,36 +135,118 @@ export class Corte implements OnInit {
         texto: 'Errores abiertos',
         listo: erroresAbiertos === 0,
         detalle: erroresAbiertos === 0 ? 'Ninguno' : `${erroresAbiertos} por resolver`,
+        ruta: ['/errores', corteId],
       },
       {
         texto: 'Cruces débiles por confirmar',
         listo: debilesPendientes === 0,
         detalle: debilesPendientes === 0 ? 'Ninguno' : `${debilesPendientes} por confirmar`,
+        ruta: ['/cortes', corteId, 'cruces-propuestos'],
       },
       {
         texto: 'Sobrantes sin exportar',
         listo: sobrantesSinExportar === 0,
         detalle: sobrantesSinExportar === 0 ? 'Ninguno' : `${sobrantesSinExportar} por exportar`,
+        ruta: ['/sobrantes'],
+        parametros: { corteId },
       },
       {
         // D-P4: el corte no se cierra con vales esperando al banco (provisional, Q-113)
         texto: 'Vales esperando al banco',
         listo: valesEsperandoBanco === 0,
         detalle: valesEsperandoBanco === 0 ? 'Ninguno' : `${valesEsperandoBanco} esperan su pago`,
+        ruta: ['/cortes', corteId, 'estado-cuenta'],
       },
       {
         texto: 'Exportaciones contabilizadas',
         listo: exportacionesContabilizadas,
         detalle: exportacionesContabilizadas ? 'Sí' : 'Aún no',
+        ruta: null,
       },
       {
         texto: 'Cuenta transitoria en cero',
         listo: transitoriaCero === true,
         detalle: transitoriaCero === null ? 'Sin calcular' : transitoriaCero ? 'Sí' : 'No',
+        ruta: null,
       },
     ];
   });
-  protected readonly pasosListos = computed(() => this.pasosDelCierre().filter((paso) => paso.listo).length);
+  /**
+   * Las tres etapas (AP-293) y el cierre como cuarto paso. El cierre no dice cuántas condiciones están listas (D6 de
+   * AP-310): eso sería contarlas en el navegador. Su detalle lleva a la lista de abajo.
+   */
+  protected readonly pasosDelCorte = computed<Paso[]>(() => {
+    const corte = this.corte();
+    if (!corte) {
+      return [];
+    }
+    const { preparada, bancoListo, conciliada } = corte.etapas;
+    const etapa = (lista: boolean, enCurso: boolean): Pick<Paso, 'estado' | 'textoDelEstado'> =>
+      lista ? { estado: 'hecho', textoDelEstado: 'Lista' } : { estado: enCurso ? 'en-curso' : 'pendiente' };
+    const cerrado = corte.estado === 'CERRADO';
+    return [
+      {
+        titulo: 'Preparar',
+        detalle: preparada ? 'Preparado' : 'Por preparar',
+        ...etapa(preparada, !preparada),
+      },
+      { titulo: 'Decidir con el banco', detalle: this.estadoDelBanco(corte), ...etapa(bancoListo, preparada && !bancoListo) },
+      {
+        titulo: 'Conciliar con las cuentas por cobrar',
+        detalle: conciliada ? 'Conciliado' : 'Por conciliar',
+        ...etapa(conciliada, preparada && bancoListo && !conciliada),
+      },
+      {
+        titulo: 'Cerrar el corte',
+        detalle: cerrado ? 'Cerrado' : 'Ver lo que falta en «Para cerrar el corte»',
+        estado: cerrado ? 'hecho' : conciliada ? 'en-curso' : 'pendiente',
+      },
+    ];
+  });
+  /** Las cuatro cifras del corte, de la última corrida completada: no hay tarjetas sin ella. */
+  protected readonly cifras = computed<CifraDelCorte[] | null>(() => {
+    const corrida = this.balance();
+    const corte = this.corte();
+    if (!corte || !corrida?.resultados || !corrida.montos) {
+      return null;
+    }
+    const { resultados, montos } = corrida;
+    const conErrores = resultados.erroresAbiertos > 0;
+    return [
+      {
+        etiqueta: 'Vales del corte',
+        cifra: String(resultados.totalRegistros),
+        detalle: `${formatearImporte(resultados.totalMonto)} declarados`,
+        enlace: null,
+        pideAccion: 'no',
+        motivo: null,
+      },
+      {
+        etiqueta: 'Cruce con cuentas por cobrar',
+        cifra: formatearPorcentaje(corrida.pctCruce),
+        detalle: corrida.tipo === 'PREPARACION' ? 'Aún sin conciliar' : 'De la última conciliación',
+        enlace: null,
+        pideAccion: 'no',
+        motivo: null,
+      },
+      {
+        etiqueta: 'Esperando al banco',
+        cifra: String(resultados.esperandoBanco),
+        detalle: `${formatearImporte(montos.esperandoBanco)} · se cruzan al pagar`,
+        enlace: resultados.esperandoBanco > 0 ? { texto: 'Ver el estado de cuenta', ruta: ['/cortes', corte.corteId, 'estado-cuenta'] } : null,
+        pideAccion: 'no',
+        motivo: null,
+      },
+      {
+        etiqueta: 'Errores abiertos',
+        cifra: String(resultados.erroresAbiertos),
+        detalle: formatearImporte(montos.erroresAbiertos),
+        enlace: conErrores ? { texto: 'Revisar los errores', ruta: ['/errores', corte.corteId] } : null,
+        pideAccion: conErrores ? 'advertencia' : 'no',
+        motivo: conErrores ? 'Por resolver' : null,
+      },
+    ];
+  });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.detenerSondeo());
@@ -219,7 +321,7 @@ export class Corte implements OnInit {
     if (corrida.cuadra === null) {
       return '—';
     }
-    const cruce = corrida.pctCruce === null ? '' : ` · ${corrida.pctCruce} % de cruce`;
+    const cruce = corrida.pctCruce === null ? '' : ` · ${formatearPorcentaje(corrida.pctCruce)} de cruce`;
     return (corrida.cuadra ? 'Cuadra' : 'No cuadra') + cruce;
   }
 

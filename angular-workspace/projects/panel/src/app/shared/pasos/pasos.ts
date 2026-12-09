@@ -9,6 +9,8 @@ export interface Paso {
   titulo: string;
   detalle?: string | null;
   estado: EstadoDePaso;
+  /** Lo que dice el estado en texto, si no es el de siempre: «Lista» para una etapa. */
+  textoDelEstado?: string;
   enlace?: { texto: string; ruta: string | readonly (string | number)[]; parametros?: Params } | null;
 }
 
@@ -47,7 +49,7 @@ export const TEXTO_DEL_PASO: Record<EstadoDePaso, string> = {
           </span>
           <div class="textos">
             <p class="titulo">
-              <span class="solo-lector">{{ textoDelPaso[paso.estado] }}: </span>{{ numero + 1 }}. {{ paso.titulo }}
+              <span class="solo-lector">{{ paso.textoDelEstado ?? textoDelPaso[paso.estado] }}: </span>{{ numero + 1 }}. {{ paso.titulo }}
             </p>
             @if (paso.detalle) {
               <p class="detalle">{{ paso.detalle }}</p>

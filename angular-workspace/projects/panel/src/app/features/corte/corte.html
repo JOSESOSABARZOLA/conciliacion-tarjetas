@@ -3,66 +3,55 @@
 }
 
 @if (corte(); as datos) {
-  <div class="titulo">
-    <h1 class="encabezado">
-      {{ liquidador(datos.bancoId) }} · corte del {{ datos.fechaDesde | fecha }} al {{ datos.fechaHasta | fecha }}
-    </h1>
-    <div class="acciones">
+  <conc-encabezado
+    [titulo]="liquidador(datos.bancoId)"
+    [contexto]="'Corte del ' + (datos.fechaDesde | fecha) + ' al ' + (datos.fechaHasta | fecha)"
+  >
+    <conc-estado conc-estados dominio="corte" [codigo]="datos.estado" />
+    <ng-container conc-acciones>
+      @if (ultimaCompletada(); as completada) {
+        <a mat-button [href]="rutaDelResumen(completada.id)" download>
+          <conc-icono nombre="descargar" />
+          Descargar resumen
+        </a>
+      }
+      @if (puedeOperar()) {
+        <a mat-button [href]="rutaDelReporteParaElBanco(datos.corteId)" download>
+          <conc-icono nombre="descargar" />
+          Reporte para el banco
+        </a>
+      }
+      <a mat-stroked-button [routerLink]="['/cortes', datos.corteId, 'estado-cuenta']">Estado de cuenta</a>
       @if (puedeOperar() && datos.estado === 'ABIERTO') {
         <a mat-stroked-button [routerLink]="['/exportacion', datos.corteId]">Archivo para el ERP</a>
       }
-      @if (ultimaCompletada(); as completada) {
-        <a mat-stroked-button [href]="rutaDelResumen(completada.id)" download>Descargar resumen</a>
-      }
-      @if (puedeOperar()) {
-        <a mat-stroked-button [href]="rutaDelReporteParaElBanco(datos.corteId)" download>Reporte para el banco</a>
-      }
-      <a mat-button [routerLink]="['/errores', datos.corteId]">Ver errores</a>
-      <a mat-button routerLink="/sobrantes" [queryParams]="{ corteId: datos.corteId }">Ver sobrantes</a>
-      <a mat-button [routerLink]="['/cortes', datos.corteId, 'cruces-propuestos']">Cruces por confirmar</a>
-      <a mat-button [routerLink]="['/cortes', datos.corteId, 'estado-cuenta']">Estado de cuenta</a>
-      <a mat-button [routerLink]="['/cortes', datos.corteId, 'exportables']">Exportables</a>
-    </div>
-  </div>
-  <p>Estado del corte: <conc-estado dominio="corte" [codigo]="datos.estado" /></p>
+    </ng-container>
+  </conc-encabezado>
 
   @let etapas = datos.etapas;
-  <section class="panel etapas" aria-labelledby="titulo-etapas">
-    <h2 id="titulo-etapas">Etapas del corte</h2>
-    <ol class="pasos">
-      <li [class.listo]="etapas.preparada">
-        <conc-icono [nombre]="etapas.preparada ? 'verificacion' : 'punto'" />
-        <span class="solo-lector">{{ etapas.preparada ? 'Lista:' : 'Pendiente:' }}</span>
-        <span class="texto">1. Preparar: leer los vales, separar los rechazados y calcular</span>
-        <span class="detalle">{{ etapas.preparada ? 'Preparado' : 'Por preparar' }}</span>
-      </li>
-      <li [class.listo]="etapas.bancoListo">
-        <conc-icono [nombre]="etapas.bancoListo ? 'verificacion' : 'punto'" />
-        <span class="solo-lector">{{ etapas.bancoListo ? 'Lista:' : 'Pendiente:' }}</span>
-        <span class="texto">2. Banco: decidir cada liquidación frente al estado de cuenta</span>
-        <span class="detalle">{{ estadoDelBanco(datos) }}</span>
-      </li>
-      <li [class.listo]="etapas.conciliada">
-        <conc-icono [nombre]="etapas.conciliada ? 'verificacion' : 'punto'" />
-        <span class="solo-lector">{{ etapas.conciliada ? 'Lista:' : 'Pendiente:' }}</span>
-        <span class="texto">3. Conciliar con las cuentas por cobrar lo que el banco pagó</span>
-        <span class="detalle">{{ etapas.conciliada ? 'Conciliado' : 'Por conciliar' }}</span>
-      </li>
-    </ol>
+  <section class="etapas" aria-labelledby="titulo-etapas">
+    <h2 id="titulo-etapas" class="solo-lector">Etapas del corte</h2>
+    <conc-pasos [pasos]="pasosDelCorte()" />
     @if (etapas.liquidacionesPorRevisar > 0) {
       <p class="nota" role="note">
-        {{
-          etapas.liquidacionesPorRevisar === 1
-            ? '1 liquidación tiene varias acreditaciones posibles'
-            : etapas.liquidacionesPorRevisar + ' liquidaciones tienen varias acreditaciones posibles'
-        }}: no frenan la conciliación, pero sus vales esperan al banco hasta que una persona decida, en el estado de
-        cuenta, cuál es el pago.
+        <conc-icono nombre="alerta" />
+        <span>
+          {{
+            etapas.liquidacionesPorRevisar === 1
+              ? '1 liquidación tiene varias acreditaciones posibles'
+              : etapas.liquidacionesPorRevisar + ' liquidaciones tienen varias acreditaciones posibles'
+          }}: no frenan la conciliación, pero sus vales esperan al banco hasta que una persona decida, en el estado de
+          cuenta, cuál es el pago.
+        </span>
       </p>
     }
     @if (etapas.valesEsperandoBanco > 0) {
       <p class="nota" role="note">
-        {{ etapas.valesEsperandoBanco === 1 ? '1 vale espera' : etapas.valesEsperandoBanco + ' vales esperan' }} al
-        banco: se cruzan con las cuentas por cobrar cuando su liquidación esté pagada.
+        <conc-icono nombre="reloj" />
+        <span>
+          {{ etapas.valesEsperandoBanco === 1 ? '1 vale espera' : etapas.valesEsperandoBanco + ' vales esperan' }} al
+          banco: se cruzan con las cuentas por cobrar cuando su liquidación esté pagada.
+        </span>
       </p>
     }
     @if (puedeOperar() && datos.estado === 'ABIERTO') {
@@ -100,8 +89,8 @@
 
   @if (progreso(); as avance) {
     @if (avance.estado === 'EN_EJECUCION') {
-      <section class="resultado" aria-live="polite" aria-labelledby="titulo-avance">
-        <h2 id="titulo-avance">{{ nombreDeLaUltima().enCurso }}</h2>
+      <section class="seccion" aria-live="polite" aria-labelledby="titulo-avance">
+        <h2 id="titulo-avance" class="titulo-seccion">{{ nombreDeLaUltima().enCurso }}</h2>
         <p>
           {{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} % ·
           {{ faltan(avance.etaSegundos) }}
@@ -116,91 +105,122 @@
         }
       </section>
     } @else if (avance.estado === 'FALLIDA') {
-      <section class="resultado" role="alert">
-        <h2 class="no-cuadra">{{ nombreDeLaUltima().fallo }}</h2>
+      <section class="seccion aviso-de-fallo" role="alert">
+        <h2 class="titulo-seccion no-cuadra">
+          <conc-icono nombre="cruz" />
+          {{ nombreDeLaUltima().fallo }}
+        </h2>
         <p>En el paso «{{ avance.pasoEtiqueta }}»: {{ avance.error ?? 'sin motivo registrado' }}.</p>
         <p>Nada se contabilizó. Revise los archivos en la ingesta o vuelva a lanzar la etapa.</p>
-        <a mat-button routerLink="/ingesta">Volver a la ingesta</a>
+        <a mat-stroked-button routerLink="/ingesta">Volver a la ingesta</a>
       </section>
     }
   }
 
+  @if (cifras(); as tarjetas) {
+    <section class="cifras-de-la-pantalla" aria-label="Cifras del corte">
+      @for (tarjeta of tarjetas; track tarjeta.etiqueta) {
+        <conc-tarjeta-de-cifra
+          [etiqueta]="tarjeta.etiqueta"
+          [cifra]="tarjeta.cifra"
+          [detalle]="tarjeta.detalle"
+          [enlace]="tarjeta.enlace"
+          [pideAccion]="tarjeta.pideAccion"
+          [motivo]="tarjeta.motivo"
+        />
+      }
+    </section>
+  }
+
   <div class="resumen-del-corte">
     @if (balance(); as corrida) {
-      <conc-balance-de-la-corrida class="panel" role="region" aria-labelledby="titulo-balance" [corrida]="corrida" />
+      <conc-balance-de-la-corrida class="seccion" role="region" aria-labelledby="titulo-balance" [corrida]="corrida" />
     }
-    <section class="panel" aria-labelledby="titulo-cierre">
-      <h2 id="titulo-cierre">Para cerrar el corte</h2>
-      <p class="avance-del-cierre">{{ pasosListos() }} de {{ pasosDelCierre().length }} listos</p>
+    <section class="seccion" aria-labelledby="titulo-cierre">
+      <h2 id="titulo-cierre" class="titulo-seccion">Para cerrar el corte</h2>
       <ol class="pasos">
         @for (paso of pasosDelCierre(); track paso.texto) {
           <li [class.listo]="paso.listo">
-            <conc-icono [nombre]="paso.listo ? 'verificacion' : 'punto'" />
+            <conc-icono [nombre]="paso.listo ? 'verificacion' : 'reloj'" />
             <span class="solo-lector">{{ paso.listo ? 'Listo:' : 'Pendiente:' }}</span>
             <span class="texto">{{ paso.texto }}</span>
-            <span class="detalle">{{ paso.detalle }}</span>
+            @if (paso.ruta && !paso.listo) {
+              <a class="detalle" [routerLink]="paso.ruta" [queryParams]="paso.parametros">{{ paso.detalle }}</a>
+            } @else {
+              <span class="detalle">{{ paso.detalle }}</span>
+            }
           </li>
         }
       </ol>
     </section>
   </div>
 
-  <h2>Historial de corridas</h2>
-  @if (datos.corridas.length === 0) {
-    <conc-estado-vacio mensaje="El corte aún no tiene corridas: empiece por prepararlo." />
-  } @else {
-    <table class="tabla">
-      <caption>Corridas del corte, de la más reciente a la más antigua</caption>
-      <thead>
-        <tr>
-          <th scope="col" class="numero">Número</th>
-          <th scope="col">Tipo</th>
-          <th scope="col">Inicio</th>
-          <th scope="col">Fin</th>
-          <th scope="col">Estado</th>
-          <th scope="col">Resultado</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (corrida of datos.corridas; track corrida.id) {
-          <tr>
-            <td class="numero">{{ corrida.id }}</td>
-            <td>{{ tipo(corrida) }}</td>
-            <td>{{ corrida.iniciadaAt | fechaHora }}</td>
-            <td>{{ corrida.finalizadaAt ? (corrida.finalizadaAt | fechaHora) : 'En curso' }}</td>
-            <td><conc-estado dominio="corrida" [codigo]="corrida.estado" /></td>
-            <td>{{ resultado(corrida) }}</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  }
+  <section class="seccion" aria-labelledby="titulo-historial">
+    <h2 id="titulo-historial" class="titulo-seccion">Historial de corridas</h2>
+    @if (datos.corridas.length === 0) {
+      <conc-estado-vacio mensaje="El corte aún no tiene corridas: empiece por prepararlo." />
+    } @else {
+      <div class="caja-tabla">
+        <table class="tabla">
+          <caption class="solo-lector">Corridas del corte, de la más reciente a la más antigua</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="numero">Número</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Inicio</th>
+              <th scope="col">Fin</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Resultado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (corrida of datos.corridas; track corrida.id) {
+              <tr>
+                <td class="numero">{{ corrida.id }}</td>
+                <td>{{ tipo(corrida) }}</td>
+                <td class="fecha">{{ corrida.iniciadaAt | fechaHora }}</td>
+                <td class="fecha">{{ corrida.finalizadaAt ? (corrida.finalizadaAt | fechaHora) : 'En curso' }}</td>
+                <td><conc-estado dominio="corrida" [codigo]="corrida.estado" /></td>
+                <td>{{ resultado(corrida) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
 
-  <h2>Detalle voucher a voucher</h2>
-  <conc-transacciones-del-corte [corteId]="datos.corteId" [marcas]="marcas(datos.bancoId)" [version]="version()" />
+  <section class="seccion" aria-labelledby="titulo-vouchers">
+    <h2 id="titulo-vouchers" class="titulo-seccion">Vouchers del corte</h2>
+    <conc-transacciones-del-corte [corteId]="datos.corteId" [marcas]="marcas(datos.bancoId)" [version]="version()" />
+  </section>
 
-  <h2>Liquidaciones</h2>
-  @if (datos.liquidaciones.length === 0) {
-    <conc-estado-vacio mensaje="El corte aún no tiene liquidaciones leídas." />
-  } @else {
-    <table class="tabla">
-      <caption>Liquidaciones del corte, por fecha de corte</caption>
-      <thead>
-        <tr>
-          <th scope="col">Liquidación</th>
-          <th scope="col">Fecha de corte</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (liquidacion of datos.liquidaciones; track $index) {
-          <tr>
-            <td>{{ liquidacion.numeroLiquidacion ?? '—' }}</td>
-            <td>{{ liquidacion.fechaCorte | fecha }}</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  }
+  <section class="seccion" aria-labelledby="titulo-liquidaciones">
+    <h2 id="titulo-liquidaciones" class="titulo-seccion">Liquidaciones</h2>
+    @if (datos.liquidaciones.length === 0) {
+      <conc-estado-vacio mensaje="El corte aún no tiene liquidaciones leídas." />
+    } @else {
+      <div class="caja-tabla">
+        <table class="tabla">
+          <caption class="solo-lector">Liquidaciones del corte, por fecha de corte</caption>
+          <thead>
+            <tr>
+              <th scope="col">Liquidación</th>
+              <th scope="col">Fecha de corte</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (liquidacion of datos.liquidaciones; track $index) {
+              <tr>
+                <td class="mono">{{ liquidacion.numeroLiquidacion ?? '—' }}</td>
+                <td class="fecha">{{ liquidacion.fechaCorte | fecha }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
 } @else if (!error()) {
   <conc-cargando [lineas]="6" texto="Cargando el corte" />
 }

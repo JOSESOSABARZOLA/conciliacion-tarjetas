@@ -25,6 +25,8 @@ import { FiltrosDeTransacciones, Pagina, TransaccionDelCorte } from '../../core/
 import { CortesApi } from '../../core/api/cortes-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
+import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
+import { Icono } from '../../shared/icono/icono';
 import { ESTADOS_DEL_VOUCHER } from './estados-del-voucher';
 import { aLaDireccion, EstadoDeLaLista, leerDeLaDireccion, OpcionesDeLaLista } from './lista-en-la-direccion';
 
@@ -55,7 +57,26 @@ function voucherPorEnfocar(estado: unknown): number | null {
     MatInputModule,
     MatSelectModule,
     RouterLink,
+    ChipsDeFiltro,
+    Icono,
   ],
+  styles: `
+    conc-chips-de-filtro {
+      display: block;
+      margin-bottom: 16px;
+    }
+    .filtros {
+      align-items: flex-start;
+    }
+    .busqueda {
+      flex: 1 1 16rem;
+    }
+    .paginas {
+      justify-content: flex-end;
+      align-items: center;
+      margin-top: 12px;
+    }
+  `,
   templateUrl: './transacciones-del-corte.html',
 })
 export class TransaccionesDelCorte {
@@ -70,7 +91,13 @@ export class TransaccionesDelCorte {
   private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
-  protected readonly estados = ESTADOS_DEL_VOUCHER;
+  /** Los estados como chips (rediseño, plan §7), sin conteo: el backend no lo da por estado (C6). */
+  protected readonly opcionesDeEstado: OpcionDeFiltro[] = [
+    { valor: '', texto: 'Todos' },
+    ...ESTADOS_DEL_VOUCHER.map((estado) => ({ valor: estado.codigo, texto: estado.nombre })),
+  ];
+  /** El chip elegido: el único estado del filtro, o «Todos» sin ninguno. */
+  protected readonly estadoElegido = signal('');
   protected readonly ordenes = [
     { valor: 'voucher,asc', etiqueta: 'Voucher, ascendente' },
     { valor: 'voucher,desc', etiqueta: 'Voucher, descendente' },
@@ -130,6 +157,7 @@ export class TransaccionesDelCorte {
       texto: texto === '' ? null : texto,
     };
     this.elegidos.set(filtros);
+    this.estadoElegido.set(valores.estados.join(','));
     try {
       const pagina = await firstValueFrom(
         this.cortes.transacciones(this.corteId(), filtros, numero, valores.tamano, valores.orden),
@@ -150,6 +178,11 @@ export class TransaccionesDelCorte {
 
   protected limpiar(): void {
     this.filtros.reset();
+  }
+
+  protected elegirEstado(codigo: string): void {
+    this.estadoElegido.set(codigo);
+    this.filtros.controls.estados.setValue(codigo === '' ? [] : [codigo]);
   }
 
   /** Reemplaza la entrada del historial: Atrás lleva a la pantalla anterior, no a la página anterior de la lista. */

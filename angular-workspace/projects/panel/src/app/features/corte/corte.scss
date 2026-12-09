@@ -1,52 +1,57 @@
-// Las tres etapas del corte, con sus botones y el motivo de los que no se pueden usar todavía (AP-293).
+// Las etapas del corte, con sus botones y el motivo de los que no se pueden usar todavía (AP-293).
 .etapas {
-  margin-block: 1.5rem;
+  margin-bottom: 24px;
+}
 
-  .nota {
-    margin: 0.75rem 0 0;
+.nota {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--conc-radio-control);
+  background: var(--conc-informacion-contenedor);
+  color: var(--conc-informacion);
+
+  conc-icono {
+    margin-top: 1px;
   }
 }
 
 .acciones-de-etapa {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 1rem;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 .motivo {
-  margin: 0.5rem 0 0;
-  font: var(--mat-sys-body-small);
-  color: var(--mat-sys-on-surface-variant);
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--conc-texto-secundario);
 }
 
-// El balance y la lista para cerrar, lado a lado en pantallas anchas (AP-240).
+.aviso-de-fallo {
+  border-color: var(--conc-peligro);
+  background: var(--conc-peligro-suave);
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+// La composición y la lista para cerrar, lado a lado en pantallas anchas (AP-240).
 .resumen-del-corte {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  margin-block: 1.5rem;
+  gap: 0 24px;
 
   @media (min-width: 64rem) {
     grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr);
   }
-}
-
-.panel {
-  display: block;
-  padding: 1.25rem 1.5rem;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 0.75rem;
-  background: var(--mat-sys-surface);
-
-  h2 {
-    margin: 0;
-  }
-}
-
-.avance-del-cierre {
-  margin: 0.25rem 0 0.75rem;
-  color: var(--mat-sys-on-surface-variant);
 }
 
 .pasos {
@@ -56,11 +61,20 @@
 
   li {
     display: grid;
-    grid-template-columns: 1.5rem 1fr auto;
+    grid-template-columns: 20px 1fr auto;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0;
-    border-top: 1px solid var(--mat-sys-outline-variant);
+    gap: 10px;
+    min-height: 40px;
+    padding: 8px 0;
+    border-top: 1px solid var(--conc-separador);
+  }
+
+  li:first-child {
+    border-top: 0;
+  }
+
+  conc-icono {
+    color: var(--conc-advertencia);
   }
 
   li.listo conc-icono {
@@ -68,6 +82,12 @@
   }
 
   .detalle {
-    font: var(--mat-sys-label-large);
+    font-weight: 600;
+    text-align: end;
+  }
+
+  li.listo .detalle {
+    font-weight: 400;
+    color: var(--conc-texto-secundario);
   }
 }

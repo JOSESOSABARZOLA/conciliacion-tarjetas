@@ -1,4 +1,5 @@
 import { test } from '@playwright/test';
+import { apiDelCorte7 } from '../datos/corte-de-ejemplo';
 import { apiDelTablero } from '../datos/semana-de-ejemplo';
 import { ApiSintetica, conApiSintetica } from '../soporte/api-sintetica';
 
@@ -10,6 +11,7 @@ const CARPETA = process.env['CAPTURAS'];
 
 const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica }[] = [
   { nombre: 'tablero', ruta: '/dashboard', api: () => apiDelTablero() },
+  { nombre: 'corte', ruta: '/cortes/7', api: () => apiDelCorte7() },
 ];
 
 test.describe('Capturas de referencia', () => {
@@ -22,7 +24,10 @@ test.describe('Capturas de referencia', () => {
         await conApiSintetica(page, pantalla.api());
         await page.goto(pantalla.ruta);
         await page.waitForLoadState('networkidle');
-        await page.screenshot({ path: `${CARPETA}/${pantalla.nombre}-${ancho}.png`, fullPage: true });
+        // El que se desplaza es el contenido del marco, no el documento: la ventana crece hasta su alto
+        const alto = await page.evaluate(() => document.querySelector('mat-sidenav-content')?.scrollHeight ?? 900);
+        await page.setViewportSize({ width: ancho, height: Math.max(alto, 900) });
+        await page.screenshot({ path: `${CARPETA}/${pantalla.nombre}-${ancho}.png` });
       });
     }
   }

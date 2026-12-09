@@ -1,0 +1,43 @@
+import { expect, test } from '@playwright/test';
+import { apiDelCorte7 } from '../datos/corte-de-ejemplo';
+import { conApiSintetica } from '../soporte/api-sintetica';
+
+test.describe('Corte (rediseño, plan §7)', () => {
+  test('CP-RNF075-3 las tarjetas y la composición muestran las cifras del backend tal como llegan', async ({ page }) => {
+    const { sinRespuesta } = await conApiSintetica(page, apiDelCorte7());
+    await page.goto('/cortes/7');
+
+    const cifras = page.getByRole('region', { name: 'Cifras del corte' });
+    await expect(cifras.locator('conc-tarjeta-de-cifra .valor')).toHaveText(['19', '26,32 %', '7', '4']);
+    await expect(cifras.locator('conc-tarjeta-de-cifra').first()).toContainText('USD 4.910,44 declarados');
+
+    const composicion = page.locator('conc-balance-de-la-corrida');
+    await expect(composicion.locator('tfoot')).toContainText('Total declarado19USD 4.910,44');
+    await expect(composicion.locator('tbody tr')).toHaveCount(5);
+    await expect(composicion).toContainText('La ecuación de control cuadra');
+
+    await expect(page.getByRole('table', { name: 'Vouchers del corte (7)' }).locator('tbody tr')).toHaveCount(7);
+    expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF070-8 las etapas dicen su estado en texto y el cierre no cuenta condiciones', async ({ page }) => {
+    await conApiSintetica(page, apiDelCorte7());
+    await page.goto('/cortes/7');
+
+    const etapas = page.getByRole('region', { name: 'Etapas del corte' }).locator('conc-pasos li');
+    await expect(etapas).toHaveCount(4);
+    await expect(etapas.nth(0)).toContainText('Lista: 1. Preparar');
+    await expect(etapas.nth(3)).toContainText('En curso: 4. Cerrar el corte');
+    await expect(etapas.nth(3)).toHaveAttribute('aria-current', 'step');
+    await expect(page.getByRole('region', { name: 'Para cerrar el corte' })).not.toContainText(' de 6');
+  });
+
+  test('CP-RNF070-9 a 400 px el corte no se desplaza a lo ancho: las tablas se desplazan dentro de su caja', async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 800 });
+    await conApiSintetica(page, apiDelCorte7());
+    await page.goto('/cortes/7');
+    await expect(page.locator('conc-tarjeta-de-cifra')).toHaveCount(4);
+
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
+  });
+});
