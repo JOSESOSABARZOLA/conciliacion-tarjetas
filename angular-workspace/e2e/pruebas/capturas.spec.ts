@@ -1,5 +1,6 @@
 import { test } from '@playwright/test';
 import { apiDelCorte7 } from '../datos/corte-de-ejemplo';
+import { apiDeLosCruces7 } from '../datos/cruces-de-ejemplo';
 import { apiDeLosErrores7 } from '../datos/errores-de-ejemplo';
 import { apiDelEstadoDeCuenta7 } from '../datos/estado-de-cuenta-de-ejemplo';
 import { apiDelTablero } from '../datos/semana-de-ejemplo';
@@ -16,6 +17,7 @@ const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica }[] = [
   { nombre: 'corte', ruta: '/cortes/7', api: () => apiDelCorte7() },
   { nombre: 'estado-de-cuenta', ruta: '/cortes/7/estado-cuenta', api: () => apiDelEstadoDeCuenta7() },
   { nombre: 'errores', ruta: '/errores/7?rastro=1', api: () => apiDeLosErrores7() },
+  { nombre: 'cruces', ruta: '/cortes/7/cruces-propuestos', api: () => apiDeLosCruces7() },
 ];
 
 test.describe('Capturas de referencia', () => {

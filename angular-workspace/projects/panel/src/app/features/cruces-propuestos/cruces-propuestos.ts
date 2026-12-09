@@ -1,6 +1,9 @@
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
+import { Encabezado } from '../../shared/encabezado/encabezado';
+import { Icono } from '../../shared/icono/icono';
 import { MatDialog } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -56,6 +59,9 @@ function quienYCuando(confirmado: CruceConfirmado): string {
 @Component({
   selector: 'conc-cruces-propuestos',
   imports: [
+    ChipsDeFiltro,
+    Encabezado,
+    Icono,
     TarjetaDeDiagnostico,
     Cargando,
     EstadoVacio,
@@ -69,14 +75,122 @@ function quienYCuando(confirmado: CruceConfirmado): string {
   templateUrl: './cruces-propuestos.html',
   styles: `
     .contador {
-      font: var(--mat-sys-title-medium);
+      margin: 0;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: var(--conc-advertencia-contenedor);
+      color: var(--conc-advertencia);
+      font-size: 12px;
+      line-height: 20px;
+      font-weight: 600;
+    }
+    .regla {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin: -8px 0 20px;
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--conc-texto-secundario);
+    }
+    .regla conc-icono {
+      flex: none;
+      margin-top: 1px;
+    }
+    conc-chips-de-filtro {
+      display: block;
+      margin-bottom: 16px;
+    }
+    .cuantos {
+      margin: 0 0 8px;
+    }
+    .elegir-todos {
+      margin-bottom: 8px;
+    }
+    [role='toolbar'] {
+      align-items: center;
+      margin-bottom: 12px;
+      padding: 8px 12px;
+      border-radius: var(--conc-radio-control);
+      background: var(--conc-marca-suave);
+      color: var(--conc-marca-intenso);
+      font-weight: 600;
+    }
+    .cruces {
+      display: grid;
+      gap: 16px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .cruce {
+      padding: 16px 20px;
+      background: var(--conc-superficie);
+      border: 1px solid var(--conc-borde);
+      border-radius: var(--conc-radio-tarjeta);
+    }
+    .cruce--elegido {
+      border-color: var(--conc-marca);
+      box-shadow: 0 0 0 1px var(--conc-marca);
+    }
+    .cabecera {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+    }
+    h3 {
+      margin: 0;
+      font-size: 16px;
+      line-height: 24px;
+      font-weight: 600;
+    }
+    .regla-del-cruce {
+      margin-left: auto;
+      font-size: 13px;
+      color: var(--conc-texto-secundario);
+    }
+    .por-que {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin: 12px 0;
+      padding: 8px 12px;
+      border-radius: var(--conc-radio-control);
+      background: var(--conc-advertencia-contenedor);
+      color: var(--conc-advertencia);
+    }
+    .por-que conc-icono {
+      flex: none;
+      margin-top: 1px;
+    }
+    .comparacion {
       margin: 0;
     }
+    .comparacion tbody th {
+      width: 12rem;
+      font-weight: 500;
+      color: var(--conc-texto-secundario);
+    }
     .inicio-erp {
-      border-inline-start: 2px solid var(--mat-sys-outline-variant);
+      border-inline-start: 2px solid var(--conc-borde);
     }
     .difiere {
-      font-weight: 600;
+      font-weight: 700;
+      color: var(--conc-peligro);
+      background: var(--conc-peligro-suave);
+    }
+    .pie {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      margin-top: 12px;
+    }
+    .aviso-de-fallo {
+      border-color: var(--conc-peligro);
+      background: var(--conc-peligro-suave);
     }
   `,
 })
@@ -96,6 +210,14 @@ export class CrucesPropuestos implements OnInit {
   ];
 
   protected readonly corte = computed(() => Number(this.corteId()));
+  /** Las pestañas de estado: solo «Por confirmar» lleva cifra, la que da el servidor (`totalElements`). */
+  protected readonly opcionesDeEstado = computed<OpcionDeFiltro[]>(() =>
+    this.estados.map((opcion) => ({
+      valor: opcion.valor,
+      texto: opcion.nombre,
+      conteo: opcion.valor === 'PROPUESTO' ? this.porRevisar() : null,
+    })),
+  );
   protected readonly estado = signal<EstadoDeCrucePropuesto>('PROPUESTO');
   protected readonly pagina = signal<Pagina<CrucePropuesto> | null>(null);
   /** Los propuestos del corte, sea cual sea la vista: el contador «N por revisar» del encabezado. */
@@ -129,6 +251,13 @@ export class CrucesPropuestos implements OnInit {
     return esPorImporte(cruce)
       ? 'Otra cuenta por cobrar tiene su lote, su voucher y su autorización, con otro importe'
       : 'El vale no trae autorización';
+  }
+
+  protected async elegirEstado(valor: string): Promise<void> {
+    const opcion = this.estados.find((candidata) => candidata.valor === valor);
+    if (opcion) {
+      await this.verEstado(opcion.valor);
+    }
   }
 
   protected async verEstado(estado: EstadoDeCrucePropuesto): Promise<void> {
