@@ -209,7 +209,8 @@
             <dt>Documento del ERP</dt>
             <dd>{{ exportacion.numeroDocumentoErp ?? '—' }}</dd>
             <dt>Huella</dt>
-            <dd class="huella">{{ exportacion.hash }}</dd>
+            <!-- Abreviada, con el valor entero en el título y un botón para copiarla (plan de la iteración 2, 1.14). -->
+            <dd><conc-copiable [valor]="exportacion.hash" nombre="la huella completa" /></dd>
           </dl>
           <div class="acciones">
             @if (exportacion.estado !== 'ANULADA') {

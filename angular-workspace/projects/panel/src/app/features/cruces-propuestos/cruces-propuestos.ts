@@ -247,6 +247,9 @@ interface FilaDeComparacion {
       gap: 8px 16px;
       margin-top: 12px;
     }
+    .pie .acciones {
+      margin-left: auto;
+    }
     .aviso-de-fallo {
       border-color: var(--conc-peligro);
       background: var(--conc-peligro-suave);

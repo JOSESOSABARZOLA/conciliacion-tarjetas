@@ -50,6 +50,13 @@ describe('Reglas', () => {
 
     expect(elemento.textContent).toContain('Versión 0.9.0 · vigente');
     expect(elemento.textContent).toContain('perfiles_excluidos');
+    // El valor en una lista y el commit abreviado con su botón para copiarlo, sin JSON (iteración 2, 1.14)
+    const valor = elemento.querySelector('tbody conc-valor-legible li');
+    expect(valor?.textContent?.trim()).toBe('clientes generales');
+    expect(elemento.querySelector('tbody')?.textContent).not.toContain('["');
+    expect(elemento.querySelector('.datos conc-copiable button')?.getAttribute('aria-label')).toBe(
+      'Copiar el commit completo',
+    );
     const secciones = Array.from(elemento.querySelectorAll('summary')).map((s) => s.textContent?.trim());
     expect(secciones).toEqual(['Liquidador, calendario y plazos (bank.yaml)', 'Formato del archivo: sftp (layouts/sftp.yaml)']);
 

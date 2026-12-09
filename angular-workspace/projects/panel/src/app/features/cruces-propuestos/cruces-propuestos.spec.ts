@@ -282,7 +282,8 @@ describe('CrucesPropuestos', () => {
     const celdasQueDifieren = conOtras.querySelectorAll('.otras tbody tr')[0].querySelectorAll('.difiere');
     expect(celdasQueDifieren.length).toBe(1);
     expect(celdasQueDifieren[0].classList).toContain('importe');
-    expect(conOtras.querySelector('.pie')?.textContent).toContain('Se pueden elegir en su lugar: 0');
+    // Con 0, la línea no se muestra (iteración 2, 1.14)
+    expect(conOtras.querySelector('.pie')?.textContent).not.toContain('Se pueden elegir en su lugar');
   });
 
   it('CP-020-02-10 el contador del encabezado cuenta los propuestos aunque se vean los confirmados', async () => {
@@ -351,4 +352,13 @@ describe('CrucesPropuestos', () => {
     expect(boton(elemento, 'Rechazar')).toBeUndefined();
     expect(casilla(elemento)).toBeNull();
   });
+
+  it('CP-RNF070-46 «Se pueden elegir en su lugar» solo aparece cuando hay alguna', async () => {
+    const { elemento } = await abrir(true);
+
+    const [sinOtra, conOtra] = Array.from(elemento.querySelectorAll('.cruce'));
+    expect(sinOtra.querySelector('.pie')?.textContent).not.toContain('Se pueden elegir en su lugar');
+    expect(conOtra.querySelector('.pie')?.textContent?.replace(/\s+/g, ' ')).toContain('Se pueden elegir en su lugar: 1');
+  });
 });
+

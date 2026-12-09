@@ -130,6 +130,11 @@ const CATALOGO: Record<DominioDeEstado, Record<string, EstadoLegible>> = {
   },
 };
 
+/** Los estados de un dominio, en el orden del catálogo, para un filtro (plan de la iteración 2, 1.14). */
+export function estadosDelDominio(dominio: DominioDeEstado): { codigo: string; nombre: string }[] {
+  return Object.entries(CATALOGO[dominio]).map(([codigo, estado]) => ({ codigo, nombre: estado.etiqueta }));
+}
+
 /** Un código que el catálogo no conoce se muestra tal cual, sin papel: mejor visible que oculto. */
 export function estadoLegible(dominio: DominioDeEstado, codigo: string): EstadoLegible {
   return CATALOGO[dominio][codigo] ?? e(codigo, 'neutro', 'punto');

@@ -1,6 +1,7 @@
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
-import { JsonPipe } from '@angular/common';
+import { Copiable } from '../../shared/copiable/copiable';
+import { ValorLegible } from '../../shared/valor-legible/valor-legible';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
@@ -39,7 +40,8 @@ const TITULO_DEL_ARCHIVO: Record<string, string> = {
     TarjetaDeDiagnostico,
     EstadoVacio,
     FechaHoraPipe,
-    JsonPipe,
+    Copiable,
+    ValorLegible,
     MatButtonModule,
     ChipsDeFiltro,
     Encabezado,
@@ -69,13 +71,11 @@ const TITULO_DEL_ARCHIVO: Record<string, string> = {
       font-weight: 400;
       color: var(--conc-texto-secundario);
     }
-    pre {
+    .contenido-del-archivo {
       margin: 8px 0 0;
       padding: 12px;
-      overflow-x: auto;
       border-radius: 8px;
       background: var(--conc-fondo);
-      white-space: pre-wrap;
     }
   `,
 })

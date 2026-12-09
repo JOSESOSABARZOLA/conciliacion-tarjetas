@@ -116,7 +116,8 @@
 // Cada archivo para el ERP como un comprobante con su ciclo (AP-240).
 .comprobantes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+  // Comprobantes de al menos 320 px: caben tres en 1240 px y uno a 400 px (plan de la iteración 2, 1.14)
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: 16px;
   margin: 4px 0 0;
   padding: 0;

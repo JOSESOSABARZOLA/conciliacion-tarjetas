@@ -42,7 +42,7 @@
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Tipo</mat-label>
       <mat-select formControlName="tipo">
-        <mat-option value="">Todos</mat-option>
+        <mat-option value="">Todos los tipos</mat-option>
         @for (tipo of tipos; track tipo[0]) {
           <mat-option [value]="tipo[0]">{{ tipo[1] }}</mat-option>
         }
@@ -50,7 +50,16 @@
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Estado</mat-label>
-      <input matInput formControlName="estado" />
+      <!-- Una lista en lugar de texto libre; cada tipo tiene sus estados (plan de la iteración 2, 1.14). -->
+      <mat-select formControlName="estado">
+        <mat-option value="">Todos los estados</mat-option>
+        @for (estado of estadosDelTipo(); track estado.codigo) {
+          <mat-option [value]="estado.codigo">{{ estado.nombre }}</mat-option>
+        }
+      </mat-select>
+      @if (estadosDelTipo().length === 0) {
+        <mat-hint>Elija antes un tipo</mat-hint>
+      }
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Buscar</mat-label>

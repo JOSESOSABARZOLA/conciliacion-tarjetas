@@ -9,7 +9,14 @@
     >
       <div class="marca">
         @if (logotipo) {
-          <span class="placa"><img [src]="logotipo.ruta" [alt]="logotipo.texto" width="113" height="63" /></span>
+          <span class="placa">
+            <picture>
+              @if (logotipo.vectorial) {
+                <source type="image/svg+xml" [attr.srcset]="logotipo.vectorial" />
+              }
+              <img [src]="logotipo.ruta" [alt]="logotipo.texto" width="113" height="63" />
+            </picture>
+          </span>
         }
         <span class="aplicacion">Conciliación de tarjetas</span>
       </div>

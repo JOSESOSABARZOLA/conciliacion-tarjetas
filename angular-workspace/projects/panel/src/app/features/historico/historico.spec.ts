@@ -68,4 +68,54 @@ describe('Historico', () => {
     const acciones = Array.from(elemento.querySelectorAll('tbody tr a')).map((a) => a.textContent?.trim());
     expect(acciones).toEqual(['Abrir']);
   });
+
+  it('CP-RNF070-48 el estado se elige de la lista del tipo; sin tipo no se filtra por estado', async () => {
+    await TestBed.configureTestingModule({
+      imports: [Historico],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Sesion, useValue: { tieneRol: () => false } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(Historico);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/bancos').flush([]);
+    await fixture.whenStable();
+    http.expectOne('/api/v1/historico?page=0&size=50').flush(pagina([ELEMENTO]));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const elemento = fixture.nativeElement as HTMLElement;
+    const componente = fixture.componentInstance as unknown as {
+      filtros: { patchValue(valor: object): void; controls: { estado: { disabled: boolean; value: string } } };
+      estadosDelTipo(): { codigo: string; nombre: string }[];
+    };
+
+    expect(componente.filtros.controls.estado.disabled).toBe(true);
+    expect(elemento.querySelector('mat-hint')?.textContent).toBe('Elija antes un tipo');
+
+    componente.filtros.patchValue({ tipo: 'EXPORTACION' });
+    componente.filtros.patchValue({ estado: 'DEPOSITADA' });
+    fixture.detectChanges();
+    expect(componente.estadosDelTipo().map((estado) => estado.nombre)).toEqual([
+      'Generado',
+      'Entregado al ERP',
+      'Contabilizado',
+      'Rechazado por el ERP',
+      'Anulado',
+    ]);
+    expect(elemento.querySelector('mat-hint')).toBeNull();
+    elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    const busqueda = http.expectOne((peticion) => peticion.url === '/api/v1/historico');
+    expect(busqueda.request.params.get('estado')).toBe('DEPOSITADA');
+    busqueda.flush(pagina([]));
+
+    // Al cambiar de tipo, el estado vuelve a «Todos los estados»
+    componente.filtros.patchValue({ tipo: '' });
+    expect(componente.filtros.controls.estado.value).toBe('');
+    expect(componente.filtros.controls.estado.disabled).toBe(true);
+  });
 });
+

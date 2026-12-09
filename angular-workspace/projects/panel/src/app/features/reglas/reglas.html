@@ -37,7 +37,8 @@
       <dt>Desplegada</dt>
       <dd>{{ version.desplegadoAt | fechaHora }}</dd>
       <dt>Commit</dt>
-      <dd class="mono">{{ version.gitCommit }}</dd>
+      <!-- En 7 caracteres, con el completo en el título y un botón para copiarlo (plan de la iteración 2, 1.14). -->
+      <dd><conc-copiable [valor]="version.gitCommit" nombre="el commit completo" [largo]="7" /></dd>
     </dl>
 
     <h3>Parámetros efectivos</h3>
@@ -59,7 +60,7 @@
             @for (parametro of version.parametrosEfectivos; track parametro.clave) {
               <tr>
                 <td>{{ parametro.clave }}</td>
-                <td class="huella">{{ parametro.valor | json }}</td>
+                <td><conc-valor-legible [valor]="parametro.valor" /></td>
                 <td>{{ parametro.fuente ?? '—' }}</td>
                 <td>{{ parametro.origen === 'PACK' ? 'El pack' : 'Versión publicada ' + parametro.versionId }}</td>
               </tr>
@@ -73,7 +74,7 @@
     @for (archivo of archivos(); track archivo.ruta) {
       <details>
         <summary>{{ archivo.titulo }} <span class="huella">({{ archivo.ruta }})</span></summary>
-        <pre class="huella">{{ archivo.contenido | json }}</pre>
+        <conc-valor-legible class="contenido-del-archivo" [valor]="archivo.contenido" />
       </details>
     }
   </section>
@@ -99,7 +100,7 @@
             <tr [class.elegida]="reglas()?.id === version.id">
               <td>{{ version.packVersion }}</td>
               <td class="fecha">{{ version.desplegadoAt | fechaHora }}</td>
-              <td class="mono">{{ version.gitCommit }}</td>
+              <td><conc-copiable [valor]="version.gitCommit" nombre="el commit completo" [largo]="7" /></td>
               <td>{{ version.vigente ? 'Vigente' : 'Anterior' }}</td>
               <td class="acciones">
                 <button mat-button type="button" (click)="ver(version)">Ver</button>
@@ -141,8 +142,8 @@
                 <td>{{ cambio.archivo }}</td>
                 <td class="huella">{{ cambio.ruta || '(todo el archivo)' }}</td>
                 <td>{{ cambio.cambio }}</td>
-                <td class="huella">{{ cambio.antes === null ? '—' : (cambio.antes | json) }}</td>
-                <td class="huella">{{ cambio.despues === null ? '—' : (cambio.despues | json) }}</td>
+                <td><conc-valor-legible [valor]="cambio.antes" /></td>
+                <td><conc-valor-legible [valor]="cambio.despues" /></td>
               </tr>
             }
           </tbody>

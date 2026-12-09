@@ -110,9 +110,15 @@ export function estaActivo(enlace: EnlaceDelMenu, camino: string): boolean {
 
 /**
  * El logotipo del menú (D1, AP-310). Es **provisional**: un PNG de 113 × 63 px en `public/`, hasta que llegue la
- * versión SVG oficial con la guía de estilos del cliente (Q-61). Para cambiarlo o quitarlo, basta con esta constante.
+ * versión SVG oficial con la guía de estilos del cliente (Q-61). Cuando llegue, se deja en `public/` y se pone su ruta
+ * en `vectorial`: el menú la usa y el PNG queda de respaldo (plan de la iteración 2, 1.14). Mientras sea `null`, no se
+ * apunta a un archivo que no existe. Para cambiarlo o quitarlo, basta con esta constante.
  */
-export const LOGOTIPO: { ruta: string; texto: string } | null = { ruta: 'logo-veris.png', texto: 'Veris' };
+export const LOGOTIPO: { ruta: string; vectorial: string | null; texto: string } | null = {
+  ruta: 'logo-veris.png',
+  vectorial: null,
+  texto: 'Veris',
+};
 
 /** El nombre de cada rol para la persona. */
 export const NOMBRE_DEL_ROL: Record<string, string> = {

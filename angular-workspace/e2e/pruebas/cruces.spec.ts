@@ -32,7 +32,7 @@ test.describe('Cruces por confirmar (rediseño, plan §7)', () => {
     await expect(fila).toContainText('AS-SINT-00047');
     await expect(fila.getByRole('cell').nth(2)).toHaveText('autorización y valor');
     await expect(fila.getByRole('cell').nth(5)).toHaveText('No');
-    await expect(cruce).toContainText('Se pueden elegir en su lugar: 0');
+    await expect(cruce).not.toContainText('Se pueden elegir en su lugar');
     await expect(page.getByRole('article', { name: 'Voucher 601188 · USD 48,00' }).getByRole('region')).toHaveCount(0);
     expect(sinRespuesta).toEqual([]);
   });

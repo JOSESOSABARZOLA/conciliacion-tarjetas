@@ -80,9 +80,12 @@ describe('Marco (CUI-01)', () => {
     expect(sessionStorage.getItem('conc.corte-reciente')).toBe('7');
   });
 
-  it('el logotipo del menú lleva su texto alternativo', async () => {
+  it('CP-RNF070-50 el logotipo del menú lleva su texto alternativo y el PNG de respaldo', async () => {
     const { elemento } = await marcoCon('ANALISTA');
     expect(elemento.querySelector('.placa img')?.getAttribute('alt')).toBe('Veris');
+    // En un <picture>, sin fuente SVG mientras no exista (iteración 2, 1.14)
+    expect(elemento.querySelector('.placa picture img')?.getAttribute('src')).toBe('logo-veris.png');
+    expect(elemento.querySelector('.placa picture source')).toBeNull();
   });
 
   it('el auditor ve la auditoría pero no la carga de archivos, y «Salir» cierra la sesión y olvida el corte', async () => {

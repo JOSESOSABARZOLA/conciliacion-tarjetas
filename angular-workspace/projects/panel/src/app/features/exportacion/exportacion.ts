@@ -34,6 +34,7 @@ import { RegistrarRechazo } from './registrar-rechazo';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { aFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
 import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
+import { Copiable } from '../../shared/copiable/copiable';
 
 /** Qué estados admiten cada acción (EST-07; AP-228). */
 const SE_ENTREGA: EstadoDeExportacion[] = ['GENERADA'];
@@ -50,6 +51,7 @@ const SE_ANULA: EstadoDeExportacion[] = ['GENERADA', 'DEPOSITADA', 'FALLIDA'];
   // El selector de fecha en dd/mm/aaaa (plan de la iteración 2, 1.4), solo donde se usa.
   providers: [proveerFechas()],
   imports: [
+    Copiable,
     MatDatepickerModule,
     CicloDeExportacion,
     TarjetaDeDiagnostico,

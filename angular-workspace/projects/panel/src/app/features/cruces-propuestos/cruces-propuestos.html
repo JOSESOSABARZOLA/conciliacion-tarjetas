@@ -172,9 +172,12 @@
               </section>
             }
             <footer class="pie">
-              <span class="texto-secundario">
-                Se pueden elegir en su lugar: <span class="numero">{{ cruce.candidatasAlternas }}</span>
-              </span>
+              <!-- Solo si hay alguna: un «0» no dice nada (plan de la iteración 2, 1.14). -->
+              @if (cruce.candidatasAlternas > 0) {
+                <span class="texto-secundario">
+                  Se pueden elegir en su lugar: <span class="numero">{{ cruce.candidatasAlternas }}</span>
+                </span>
+              }
               @if (puedeOperar() && cruce.estado === 'PROPUESTO') {
                 <div class="acciones">
                   <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="rechazar(cruce)">

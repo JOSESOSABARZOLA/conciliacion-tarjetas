@@ -1,6 +1,6 @@
 import { Cargando } from '../../shared/cargando/cargando';
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
-import { DominioDeEstado } from '../../shared/estado/catalogo-de-estados';
+import { DominioDeEstado, estadosDelDominio } from '../../shared/estado/catalogo-de-estados';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
@@ -108,11 +108,29 @@ export class Historico implements OnInit {
     desde: new FormControl<Date | null>(null),
     hasta: new FormControl<Date | null>(null),
     tipo: new FormControl<TipoDelHistorico | ''>('', { nonNullable: true }),
-    estado: new FormControl('', { nonNullable: true }),
+    estado: new FormControl({ value: '', disabled: true }, { nonNullable: true }),
     texto: new FormControl('', { nonNullable: true }),
   });
+  /**
+   * Los estados del tipo elegido: el mismo código significa cosas distintas en cada tipo, así que sin tipo no se filtra
+   * por estado (plan de la iteración 2, 1.14).
+   */
+  protected readonly estadosDelTipo = signal<{ codigo: string; nombre: string }[]>([]);
   /** Los filtros de la última búsqueda: los usa el Excel. */
   private readonly aplicados = signal<FiltrosDelHistorico>(this.filtrosDeLaApi());
+
+  constructor() {
+    this.filtros.controls.tipo.valueChanges.subscribe((tipo) => {
+      const estado = this.filtros.controls.estado;
+      this.estadosDelTipo.set(tipo ? estadosDelDominio(DOMINIO_DEL_TIPO[tipo]) : []);
+      estado.setValue('');
+      if (tipo) {
+        estado.enable();
+      } else {
+        estado.disable();
+      }
+    });
+  }
 
   async ngOnInit(): Promise<void> {
     try {

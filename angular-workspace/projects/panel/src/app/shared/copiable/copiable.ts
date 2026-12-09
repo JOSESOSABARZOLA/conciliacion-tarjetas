@@ -1,0 +1,70 @@
+import { ClipboardModule } from '@angular/cdk/clipboard';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { Avisos } from '../../core/avisos/avisos';
+import { Icono } from '../icono/icono';
+
+/**
+ * Un valor largo que se lee abreviado y se copia entero (plan de la iteración 2, 1.14): una huella o un commit. Se ve
+ * el principio, el valor completo queda en `title` y para el lector de pantalla, y el botón lo copia con el `Clipboard`
+ * del CDK, que ya viene con Material.
+ */
+@Component({
+  selector: 'conc-copiable',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ClipboardModule, MatButtonModule, Icono],
+  template: `
+    <span class="valor" [title]="valor()">
+      <span aria-hidden="true">{{ abreviado() }}</span>
+      <span class="solo-lector">{{ valor() }}</span>
+    </span>
+    <button
+      mat-icon-button
+      type="button"
+      class="copiar"
+      [cdkCopyToClipboard]="valor()"
+      (cdkCopyToClipboardCopied)="copiado($event)"
+      [attr.aria-label]="'Copiar ' + nombre()"
+      [title]="'Copiar ' + nombre()"
+    >
+      <conc-icono nombre="copiar" />
+    </button>
+  `,
+  styles: `
+    :host {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      max-width: 100%;
+    }
+    .valor {
+      font-family: var(--conc-mono);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+    .copiar {
+      flex: none;
+    }
+  `,
+})
+export class Copiable {
+  readonly valor = input.required<string>();
+  /** Qué se copia, para el botón: «la huella completa», «el commit completo». */
+  readonly nombre = input.required<string>();
+  /** Cuántos caracteres se ven; el resto se cambia por «…». */
+  readonly largo = input(12);
+
+  private readonly avisos = inject(Avisos);
+
+  protected readonly abreviado = computed(() => {
+    const valor = this.valor();
+    return valor.length > this.largo() ? `${valor.slice(0, this.largo())}…` : valor;
+  });
+
+  protected copiado(bien: boolean): void {
+    if (bien) {
+      this.avisos.exito('Copiado al portapapeles');
+    }
+  }
+}
