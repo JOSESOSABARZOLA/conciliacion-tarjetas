@@ -29,11 +29,15 @@
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Desde</mat-label>
-      <input matInput type="date" formControlName="desde" />
+      <input matInput [matDatepicker]="calendarioDesde" formControlName="desde" placeholder="dd/mm/aaaa" />
+      <mat-datepicker-toggle matIconSuffix [for]="calendarioDesde" />
+      <mat-datepicker #calendarioDesde />
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Hasta</mat-label>
-      <input matInput type="date" formControlName="hasta" />
+      <input matInput [matDatepicker]="calendarioHasta" formControlName="hasta" placeholder="dd/mm/aaaa" />
+      <mat-datepicker-toggle matIconSuffix [for]="calendarioHasta" />
+      <mat-datepicker #calendarioHasta />
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Tipo</mat-label>

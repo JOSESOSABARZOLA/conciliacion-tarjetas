@@ -26,7 +26,7 @@ test.describe('Archivo para el ERP (rediseño, plan §7)', () => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLaExportacion7());
     await page.goto('/exportacion/7');
 
-    await page.getByLabel('Fecha contable').fill('2026-11-30');
+    await page.getByLabel('Fecha contable').fill('30/11/2026');
     await page.getByRole('button', { name: 'Ver la vista previa' }).click();
     const vista = page.getByRole('region', { name: 'Vista previa' });
     await expect(vista).toContainText('Control contable: Cuadra al centavo');

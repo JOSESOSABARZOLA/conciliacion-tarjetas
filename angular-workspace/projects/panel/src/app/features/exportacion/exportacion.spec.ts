@@ -56,9 +56,10 @@ function boton(elemento: HTMLElement, texto: string): HTMLButtonElement | undefi
   return Array.from(elemento.querySelectorAll('button')).find((b) => b.textContent?.trim() === texto);
 }
 
+/** Se escribe como dd/mm/aaaa (plan de la iteración 2, 1.4); a la API va como AAAA-MM-DD. */
 function ponerFecha(elemento: HTMLElement): void {
-  const fecha = elemento.querySelector('input[type="date"]') as HTMLInputElement;
-  fecha.value = '2026-12-03';
+  const fecha = elemento.querySelector('input[placeholder="dd/mm/aaaa"]') as HTMLInputElement;
+  fecha.value = '03/12/2026';
   fecha.dispatchEvent(new Event('input'));
 }
 

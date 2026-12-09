@@ -2,7 +2,9 @@
   <ng-container conc-acciones>
     <mat-form-field appearance="outline" class="semana" subscriptSizing="dynamic">
       <mat-label>Semana</mat-label>
-      <input matInput type="date" [formControl]="semana" />
+      <input matInput [matDatepicker]="calendarioSemana" [formControl]="semana" placeholder="dd/mm/aaaa" />
+      <mat-datepicker-toggle matIconSuffix [for]="calendarioSemana" />
+      <mat-datepicker #calendarioSemana />
       <mat-hint>{{ masReciente() ? 'Mostrando el corte más reciente de cada liquidador' : 'Cualquier día de la semana' }}</mat-hint>
     </mat-form-field>
   </ng-container>
@@ -44,7 +46,7 @@
         </conc-estado-vacio>
       } @else {
         <!-- El rango de la semana lo dirá el backend (parte A, A8): el panel no calcula semanas. -->
-        <conc-estado-vacio tipo="sin-periodo" [mensaje]="'No hay cortes que incluyan el ' + (semana.value | fecha)">
+        <conc-estado-vacio tipo="sin-periodo" [mensaje]="'No hay cortes que incluyan el ' + (diaElegido() | fecha)">
           <button mat-flat-button type="button" (click)="verMasRecientes()">Ver la semana más reciente</button>
         </conc-estado-vacio>
       }

@@ -22,6 +22,8 @@ import {
   Tablero as TableroDeLaApi,
 } from '../../core/api/contrato';
 import { TableroApi } from '../../core/api/tablero-api';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { aFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
 
 /**
  * Los colores del semáforo del estado de cuenta, del que más urge revisar al que menos (AP-286): falta el pago, decidir,
@@ -39,21 +41,16 @@ const NOMBRE_DEL_PENDIENTE: Record<string, string> = {
   DEBILES: 'Cruces débiles por confirmar',
 };
 
-/** Hoy en el huso del navegador, como AAAA-MM-DD: el día que elige el selector de semana al abrir. */
-function hoy(): string {
-  const ahora = new Date();
-  const mes = String(ahora.getMonth() + 1).padStart(2, '0');
-  const dia = String(ahora.getDate()).padStart(2, '0');
-  return `${ahora.getFullYear()}-${mes}-${dia}`;
-}
-
 /**
  * SCR-002: lo que requiere acción y la salud del cruce de cada liquidador en la semana (HU-050; rediseño, plan §7). Sin
  * tarjetas de cifra ni importes de la semana: el contrato no los trae (C1, C2; D4 de AP-310).
  */
 @Component({
   selector: 'conc-tablero',
+  // El selector de fecha en dd/mm/aaaa (plan de la iteración 2, 1.4), solo donde se usa.
+  providers: [proveerFechas()],
   imports: [
+    MatDatepickerModule,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
@@ -76,7 +73,8 @@ export class Tablero implements OnInit {
   private readonly tableroApi = inject(TableroApi);
   private readonly bancosApi = inject(BancosApi);
 
-  protected readonly semana = new FormControl<string>(hoy(), { nonNullable: true });
+  /** El día de la semana que se consulta; al abrir, hoy en el huso del navegador. */
+  protected readonly semana = new FormControl<Date | null>(new Date());
   protected readonly bancos = signal<Banco[]>([]);
   protected readonly tablero = signal<TableroDeLaApi | null>(null);
   protected readonly cargando = signal(false);
@@ -130,7 +128,11 @@ export class Tablero implements OnInit {
   }));
 
   constructor() {
-    this.semana.valueChanges.subscribe(() => {
+    this.semana.valueChanges.subscribe((dia) => {
+      if (dia === null) {
+        // Vacío o una fecha que no existe: el campo lo marca y la consulta sigue con la última semana pedida
+        return;
+      }
       this.masReciente.set(false);
       void this.cargar();
     });
@@ -158,7 +160,7 @@ export class Tablero implements OnInit {
   protected async cargar(): Promise<void> {
     this.cargando.set(true);
     try {
-      const dia = this.masReciente() ? null : this.semana.value;
+      const dia = this.masReciente() || this.semana.value === null ? null : aFechaDeLaApi(this.semana.value);
       this.tablero.set(await firstValueFrom(this.tableroApi.deLaSemana(dia)));
       this.fallo.set(false);
     } catch {
@@ -166,6 +168,11 @@ export class Tablero implements OnInit {
     } finally {
       this.cargando.set(false);
     }
+  }
+
+  /** El día elegido como `AAAA-MM-DD`, para mostrarlo con el formato del panel. */
+  protected diaElegido(): string {
+    return aFechaDeLaApi(this.semana.value);
   }
 
   protected async verMasRecientes(): Promise<void> {

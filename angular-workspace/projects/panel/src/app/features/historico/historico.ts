@@ -24,6 +24,8 @@ import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { aFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
 
 const NOMBRE_DEL_TIPO: Record<TipoDelHistorico, string> = {
   CORRIDA: 'Corrida',
@@ -56,7 +58,10 @@ interface Destino {
  */
 @Component({
   selector: 'conc-historico',
+  // El selector de fecha en dd/mm/aaaa (plan de la iteración 2, 1.4), solo donde se usa.
+  providers: [proveerFechas()],
   imports: [
+    MatDatepickerModule,
     TarjetaDeDiagnostico,
     Cargando,
     EstadoVacio,
@@ -93,14 +98,14 @@ export class Historico implements OnInit {
   protected readonly error = signal<Diagnostico | null>(null);
   protected readonly filtros = new FormGroup({
     bancoId: new FormControl<number | null>(null),
-    desde: new FormControl('', { nonNullable: true }),
-    hasta: new FormControl('', { nonNullable: true }),
+    desde: new FormControl<Date | null>(null),
+    hasta: new FormControl<Date | null>(null),
     tipo: new FormControl<TipoDelHistorico | ''>('', { nonNullable: true }),
     estado: new FormControl('', { nonNullable: true }),
     texto: new FormControl('', { nonNullable: true }),
   });
   /** Los filtros de la última búsqueda: los usa el Excel. */
-  private readonly aplicados = signal<FiltrosDelHistorico>(this.filtros.getRawValue());
+  private readonly aplicados = signal<FiltrosDelHistorico>(this.filtrosDeLaApi());
 
   async ngOnInit(): Promise<void> {
     try {
@@ -150,8 +155,14 @@ export class Historico implements OnInit {
   }
 
   protected async buscar(): Promise<void> {
-    this.aplicados.set(this.filtros.getRawValue());
+    this.aplicados.set(this.filtrosDeLaApi());
     await this.verPagina(0);
+  }
+
+  /** Los filtros como los pide la API: las fechas en `AAAA-MM-DD`. */
+  private filtrosDeLaApi(): FiltrosDelHistorico {
+    const valor = this.filtros.getRawValue();
+    return { ...valor, desde: aFechaDeLaApi(valor.desde), hasta: aFechaDeLaApi(valor.hasta) };
   }
 
   protected async limpiar(): Promise<void> {

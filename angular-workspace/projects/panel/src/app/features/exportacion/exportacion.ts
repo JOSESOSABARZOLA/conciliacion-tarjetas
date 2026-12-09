@@ -31,6 +31,8 @@ import { AnularExportacion } from './anular-exportacion';
 import { CicloDeExportacion } from './ciclo-de-exportacion';
 import { DocumentoDelErp, RegistrarDocumento } from './registrar-documento';
 import { RegistrarRechazo } from './registrar-rechazo';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { aFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
 
 /** Qué estados admiten cada acción (EST-07; AP-228). */
 const SE_ENTREGA: EstadoDeExportacion[] = ['GENERADA'];
@@ -44,7 +46,10 @@ const SE_ANULA: EstadoDeExportacion[] = ['GENERADA', 'DEPOSITADA', 'FALLIDA'];
  */
 @Component({
   selector: 'conc-exportacion',
+  // El selector de fecha en dd/mm/aaaa (plan de la iteración 2, 1.4), solo donde se usa.
+  providers: [proveerFechas()],
   imports: [
+    MatDatepickerModule,
     CicloDeExportacion,
     TarjetaDeDiagnostico,
     AccionesDeFila,
@@ -73,7 +78,7 @@ export class Exportacion implements OnInit {
   readonly corteId = input.required<string>();
 
   protected readonly corte = computed(() => Number(this.corteId()));
-  protected readonly fechaContable = new FormControl('', { nonNullable: true, validators: [Validators.required] });
+  protected readonly fechaContable = new FormControl<Date | null>(null, { validators: [Validators.required] });
   protected readonly confirmarParcial = new FormControl(false, { nonNullable: true });
   /** El formulario reactivo: sin él, el envío sería el nativo del navegador y recargaría la página. */
   protected readonly formulario = new FormGroup({
@@ -157,7 +162,7 @@ export class Exportacion implements OnInit {
     await this.hacer(async () => {
       this.vistaPrevia.set(
         await firstValueFrom(
-          this.exportaciones.previsualizar(this.corte(), this.fechaContable.value, this.confirmarParcial.value),
+          this.exportaciones.previsualizar(this.corte(), aFechaDeLaApi(this.fechaContable.value), this.confirmarParcial.value),
         ),
       );
     });
@@ -169,7 +174,7 @@ export class Exportacion implements OnInit {
     }
     await this.hacer(async () => {
       const generada = await firstValueFrom(
-        this.exportaciones.generar(this.corte(), this.fechaContable.value, this.confirmarParcial.value),
+        this.exportaciones.generar(this.corte(), aFechaDeLaApi(this.fechaContable.value), this.confirmarParcial.value),
       );
       this.vistaPrevia.set(null);
       this.avisos.exito(

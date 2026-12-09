@@ -54,7 +54,7 @@ const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica; antes?
     ruta: '/exportacion/7',
     api: () => apiDeLaExportacion7(),
     antes: async (page) => {
-      await page.getByLabel('Fecha contable').fill('2026-11-30');
+      await page.getByLabel('Fecha contable').fill('30/11/2026');
       await page.getByRole('button', { name: 'Ver la vista previa' }).click();
     },
   },

@@ -24,6 +24,8 @@ import {
 import { UsuariosApi } from '../../core/api/usuarios-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { aFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
 
 const TAMANO = 50;
 
@@ -34,7 +36,10 @@ const TAMANO = 50;
  */
 @Component({
   selector: 'conc-auditoria',
+  // El selector de fecha en dd/mm/aaaa (plan de la iteración 2, 1.4), solo donde se usa.
+  providers: [proveerFechas()],
   imports: [
+    MatDatepickerModule,
     TarjetaDeDiagnostico,
     Cargando,
     EstadoVacio,
@@ -102,8 +107,8 @@ export class Auditoria implements OnInit {
   protected readonly detalle = signal<DetalleDeEventoDeAuditoria | null>(null);
   protected readonly error = signal<Diagnostico | null>(null);
   protected readonly filtros = new FormGroup({
-    desde: new FormControl('', { nonNullable: true }),
-    hasta: new FormControl('', { nonNullable: true }),
+    desde: new FormControl<Date | null>(null),
+    hasta: new FormControl<Date | null>(null),
     usuarioId: new FormControl<number | null>(null),
     bancoId: new FormControl<number | null>(null),
     acciones: new FormControl('', { nonNullable: true }),
@@ -177,8 +182,8 @@ export class Auditoria implements OnInit {
   private leerFiltros(): FiltrosDeAuditoria {
     const valor = this.filtros.getRawValue();
     return {
-      desde: valor.desde,
-      hasta: valor.hasta,
+      desde: aFechaDeLaApi(valor.desde),
+      hasta: aFechaDeLaApi(valor.hasta),
       usuarioId: valor.usuarioId,
       bancoId: valor.bancoId,
       acciones: valor.acciones
