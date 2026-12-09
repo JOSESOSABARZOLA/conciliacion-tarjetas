@@ -198,6 +198,8 @@ tfoot td {
 }
 
 .linea.documento {
+  // El documento no se parte por sus guiones
+  white-space: nowrap;
   font-family: var(--conc-mono);
   font-size: 12px;
   line-height: 16px;

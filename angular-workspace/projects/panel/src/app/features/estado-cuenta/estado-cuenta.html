@@ -389,7 +389,7 @@
     @if (datos.creditosSinLiquidacion.length === 0) {
       <conc-estado-vacio tipo="exito" mensaje="Ningún crédito del periodo queda sin liquidación." />
     } @else {
-      <mat-form-field class="buscar-creditos" subscriptSizing="dynamic">
+      <mat-form-field class="buscar-creditos" appearance="outline" subscriptSizing="dynamic">
         <mat-label>Buscar</mat-label>
         <input matInput type="search" [formControl]="busquedaDeCreditos" placeholder="Concepto o documento" />
       </mat-form-field>

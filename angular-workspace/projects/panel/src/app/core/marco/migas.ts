@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map, startWith, tap } from 'rxjs';
-import { formatearFecha } from '../../shared/formato/formatos';
+import { formatearRangoDeFechas } from '../../shared/formato/formatos';
 import { CorteConocido, CortesConocidos } from './cortes-conocidos';
 
 /** Un nivel de las migas: con ruta, se puede volver a él. */
@@ -117,7 +117,7 @@ export function migasDe(raiz: ActivatedRouteSnapshot, corte?: CorteConocido): Mi
   ];
   if (corteId) {
     const nombreDelCorte = corte
-      ? `Corte del ${formatearFecha(corte.fechaDesde)} al ${formatearFecha(corte.fechaHasta)}`
+      ? `Corte del ${formatearRangoDeFechas(corte.fechaDesde, corte.fechaHasta)}`
       : `Corte ${corteId}`;
     migas.push({ texto: nombreDelCorte, ruta: esElCorte ? null : ['/cortes', corteId] });
     if (esElCorte) {

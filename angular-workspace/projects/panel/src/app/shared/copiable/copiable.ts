@@ -43,8 +43,14 @@ import { Icono } from '../icono/icono';
       font-variant-numeric: tabular-nums;
       overflow-wrap: anywhere;
     }
+    // Compacto, para no alargar la fila de una tabla o de una lista de datos; sigue por encima de los 24 px de WCAG 2.5.8
     .copiar {
       flex: none;
+      --mat-icon-button-state-layer-size: 32px;
+      width: 32px;
+      height: 32px;
+      padding: 6px;
+      font-size: 14px;
     }
   `,
 })

@@ -16,8 +16,10 @@ import { ApiSintetica, conApiSintetica } from '../soporte/api-sintetica';
 /**
  * Capturas de referencia de cada pantalla con los datos sintéticos, a 1440 y a 400 px, para revisar el rediseño a ojo
  * (plan §9). No comprueban nada: solo corren con `CAPTURAS=<carpeta>`, que es donde se guardan, fuera del repositorio.
+ * Otros anchos, con `CAPTURAS_ANCHOS=1366,1920,400` (iteración 2: 1366 y 400 px, y 1920 para el ancho de datos).
  */
 const CARPETA = process.env['CAPTURAS'];
+const ANCHOS = (process.env['CAPTURAS_ANCHOS'] ?? '1440,400').split(',').map(Number);
 
 /** `antes`: lo que se hace en la pantalla antes de la captura, como abrir el panel lateral. */
 const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica; antes?: (page: Page) => Promise<void> }[] = [
@@ -79,7 +81,7 @@ test.describe('Capturas de referencia', () => {
   test.skip(!CARPETA, 'Solo con CAPTURAS=<carpeta>');
 
   for (const pantalla of PANTALLAS) {
-    for (const ancho of [1440, 400]) {
+    for (const ancho of ANCHOS) {
       test(`${pantalla.nombre} a ${ancho} px`, async ({ page }) => {
         await page.setViewportSize({ width: ancho, height: 900 });
         await conApiSintetica(page, pantalla.api());
