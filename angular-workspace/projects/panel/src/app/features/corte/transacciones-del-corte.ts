@@ -1,26 +1,46 @@
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Location } from '@angular/common';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { debounceTime, firstValueFrom } from 'rxjs';
 import { FiltrosDeTransacciones, Pagina, TransaccionDelCorte } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { ESTADOS_DEL_VOUCHER } from './estados-del-voucher';
+import { aLaDireccion, EstadoDeLaLista, leerDeLaDireccion, OpcionesDeLaLista } from './lista-en-la-direccion';
 
 /** Espera tras la última tecla de la búsqueda, para no pedir una página por letra. */
 const ESPERA_DE_BUSQUEDA_MS = 300;
 
+/** El voucher que se acaba de ver, si se volvió de su detalle con «Volver al corte» (AP-305). */
+function voucherPorEnfocar(estado: unknown): number | null {
+  const valor = typeof estado === 'object' && estado !== null ? (estado as Record<string, unknown>)['enfocar'] : null;
+  return typeof valor === 'number' && Number.isSafeInteger(valor) && valor > 0 ? valor : null;
+}
+
 /**
  * SCR-006, detalle voucher a voucher: paginado en el servidor, con filtros por estado y marca, búsqueda, exportación a
- * Excel con los mismos filtros y el enlace al detalle de cada voucher (SCR-007; AP-302).
+ * Excel con los mismos filtros y el enlace al detalle de cada voucher (SCR-007; AP-302). Filtros, orden, tamaño y página
+ * viven en la dirección, para volver a la lista como estaba (AP-305).
  */
 @Component({
   selector: 'conc-transacciones-del-corte',
@@ -45,6 +65,10 @@ export class TransaccionesDelCorte {
   readonly version = input(0);
 
   private readonly cortes = inject(CortesApi);
+  private readonly router = inject(Router);
+  private readonly ruta = inject(ActivatedRoute);
+  private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly estados = ESTADOS_DEL_VOUCHER;
   protected readonly ordenes = [
@@ -57,6 +81,11 @@ export class TransaccionesDelCorte {
     { valor: 'estado,asc', etiqueta: 'Estado' },
   ];
   protected readonly tamanos = [50, 100, 200];
+  private readonly opciones: OpcionesDeLaLista = {
+    estados: ESTADOS_DEL_VOUCHER.map((estado) => estado.codigo),
+    ordenes: this.ordenes.map((orden) => orden.valor),
+    tamanos: this.tamanos,
+  };
   protected readonly filtros = new FormGroup({
     estados: new FormControl<string[]>([], { nonNullable: true }),
     marca: new FormControl<string | null>(null),
@@ -68,13 +97,27 @@ export class TransaccionesDelCorte {
   protected readonly error = signal<Diagnostico | null>(null);
   private readonly elegidos = signal<FiltrosDeTransacciones>({ estados: [], marca: null, texto: null });
   protected readonly exportacion = computed(() => this.cortes.rutaDeLaExportacion(this.corteId(), this.elegidos()));
+  /** La dirección de la lista tal como está, que «Ver detalle» guarda para «Volver al corte» (AP-305). */
+  protected readonly direccion = signal(this.router.url);
+  private porEnfocar = voucherPorEnfocar(inject(Location).getState());
+  private corteMostrado: number | null = null;
 
   constructor() {
     this.filtros.valueChanges.pipe(debounceTime(ESPERA_DE_BUSQUEDA_MS)).subscribe(() => void this.verPagina(0));
     effect(() => {
-      this.corteId();
+      const corte = this.corteId();
       this.version();
-      untracked(() => void this.verPagina(0));
+      untracked(() => {
+        if (corte === this.corteMostrado) {
+          // Terminó una corrida: los estados cambiaron, así que se vuelve a la primera página con los mismos filtros
+          void this.verPagina(0);
+          return;
+        }
+        this.corteMostrado = corte;
+        const { pagina, ...filtros } = leerDeLaDireccion(this.ruta.snapshot.queryParamMap, this.opciones);
+        this.filtros.setValue(filtros, { emitEvent: false });
+        void this.verPagina(pagina);
+      });
     });
   }
 
@@ -88,10 +131,18 @@ export class TransaccionesDelCorte {
     };
     this.elegidos.set(filtros);
     try {
-      this.pagina.set(
-        await firstValueFrom(this.cortes.transacciones(this.corteId(), filtros, numero, valores.tamano, valores.orden)),
+      const pagina = await firstValueFrom(
+        this.cortes.transacciones(this.corteId(), filtros, numero, valores.tamano, valores.orden),
       );
+      if (pagina.content.length === 0 && numero > 0 && pagina.totalPages > 0) {
+        // La página de la dirección ya no existe: se muestra la última que hay
+        await this.verPagina(pagina.totalPages - 1);
+        return;
+      }
+      this.pagina.set(pagina);
       this.error.set(null);
+      this.enfocarElVoucherVisto();
+      await this.guardarEnLaDireccion({ ...valores, pagina: numero });
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     }
@@ -99,5 +150,31 @@ export class TransaccionesDelCorte {
 
   protected limpiar(): void {
     this.filtros.reset();
+  }
+
+  /** Reemplaza la entrada del historial: Atrás lleva a la pantalla anterior, no a la página anterior de la lista. */
+  private async guardarEnLaDireccion(estado: EstadoDeLaLista): Promise<void> {
+    await this.router.navigate([], {
+      relativeTo: this.ruta,
+      queryParams: aLaDireccion(estado, this.opciones),
+      replaceUrl: true,
+    });
+    this.direccion.set(this.router.url);
+  }
+
+  /** Al volver del detalle, el foco va al «Ver detalle» del voucher visto, como al cerrar un diálogo (WCAG 2.4.3). */
+  private enfocarElVoucherVisto(): void {
+    const transaccionId = this.porEnfocar;
+    if (transaccionId === null) {
+      return;
+    }
+    this.porEnfocar = null;
+    afterNextRender(
+      {
+        write: () =>
+          this.anfitrion.nativeElement.querySelector<HTMLElement>(`[data-transaccion="${transaccionId}"]`)?.focus(),
+      },
+      { injector: this.injector },
+    );
   }
 }

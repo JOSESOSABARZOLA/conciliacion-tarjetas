@@ -1,8 +1,13 @@
+import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideLocationMocks, SpyLocation } from '@angular/common/testing';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
-import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { Pagina, TransaccionDelCorte } from '../../core/api/contrato';
 import { TransaccionesDelCorte } from './transacciones-del-corte';
 
@@ -30,7 +35,7 @@ const UNA_PAGINA: Pagina<TransaccionDelCorte> = {
 async function abrir() {
   await TestBed.configureTestingModule({
     imports: [TransaccionesDelCorte],
-    providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), provideLocationMocks()],
   }).compileComponents();
   const fixture = TestBed.createComponent(TransaccionesDelCorte);
   fixture.componentRef.setInput('corteId', 7);
@@ -45,6 +50,54 @@ async function abrir() {
 }
 
 const delCorte = (peticion: { url: string }) => peticion.url === '/api/v1/cortes/7/transacciones';
+
+/** La página del corte, con la lista dentro, para probarla con la dirección del navegador (AP-305). */
+@Component({
+  imports: [TransaccionesDelCorte],
+  template: `<conc-transacciones-del-corte [corteId]="7" [marcas]="['DINERS', 'DISCOVER']" />`,
+})
+class CorteDePrueba {}
+
+@Component({ template: '' })
+class VoucherDePrueba {}
+
+async function abrirEnLaRuta(url: string, estado?: Record<string, unknown>) {
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideLocationMocks(),
+      provideRouter([
+        { path: 'cortes/:corteId', component: CorteDePrueba },
+        { path: 'cortes/:corteId/vouchers/:transaccionId', component: VoucherDePrueba },
+      ]),
+    ],
+  });
+  const harness = await RouterTestingHarness.create();
+  const router = TestBed.inject(Router);
+  await router.navigateByUrl(url, { state: estado });
+  harness.detectChanges();
+  // Tras responder, la lista escribe la dirección en una promesa: se deja correr antes de esperar la navegación
+  const estable = async (): Promise<void> => {
+    await new Promise((resolver) => setTimeout(resolver));
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+  };
+  return {
+    harness,
+    router,
+    estable,
+    http: TestBed.inject(HttpTestingController),
+    historial: TestBed.inject(Location) as SpyLocation,
+    elemento: harness.routeNativeElement as HTMLElement,
+  };
+}
+
+function enlacesVerDetalle(elemento: HTMLElement): HTMLAnchorElement[] {
+  return Array.from(elemento.querySelectorAll<HTMLAnchorElement>('tbody tr a')).filter((enlace) =>
+    enlace.textContent?.includes('Ver detalle'),
+  );
+}
 
 describe('TransaccionesDelCorte', () => {
   it('CP-051-02-2 pide la primera página por voucher ascendente y muestra cada voucher con su estado', async () => {
@@ -103,5 +156,73 @@ describe('TransaccionesDelCorte', () => {
     );
     expect(enlaces.map((enlace) => enlace.getAttribute('href'))).toEqual(['/cortes/7/vouchers/501', '/cortes/7/vouchers/502']);
     expect(enlaces[0].getAttribute('aria-label')).toBe('Ver el detalle del voucher 004512');
+  });
+
+  it('CP-051-02-3 con la lista en la dirección, pide esa página con esos filtros, ignora lo que no reconoce y, si la página ya no existe, muestra la última', async () => {
+    const { http, estable, router, elemento } = await abrirEnLaRuta(
+      '/cortes/7?estado=CONCILIADA,INVENTADO&marca=DINERS&q=4512&sort=lote,asc&size=7&page=4',
+    );
+
+    const pedida = http.expectOne(delCorte);
+    expect(pedida.request.params.get('estado')).toBe('CONCILIADA');
+    expect(pedida.request.params.get('marca')).toBe('DINERS');
+    expect(pedida.request.params.get('q')).toBe('4512');
+    expect(pedida.request.params.get('sort')).toBe('lote,asc');
+    expect(pedida.request.params.get('size')).toBe('50');
+    expect(pedida.request.params.get('page')).toBe('4');
+    pedida.flush({ ...UNA_PAGINA, content: [], page: 4, totalElements: 60, totalPages: 2 });
+    await estable();
+
+    const ultima = http.expectOne(delCorte);
+    expect(ultima.request.params.get('page')).toBe('1');
+    expect(ultima.request.params.get('marca')).toBe('DINERS');
+    ultima.flush({ ...UNA_PAGINA, page: 1, totalElements: 60, totalPages: 2 });
+    await estable();
+
+    expect(router.url).toBe('/cortes/7?estado=CONCILIADA&marca=DINERS&q=4512&sort=lote,asc&page=1');
+    expect((elemento.querySelector('input') as HTMLInputElement).value).toBe('4512');
+    expect(elemento.textContent).toContain('Página 2 de 2');
+  });
+
+  it('CP-051-02-4 cambiar la página o un filtro reemplaza la dirección, sin los valores por omisión ni entradas nuevas en el historial', async () => {
+    const { harness, http, estable, router, historial, elemento } = await abrirEnLaRuta('/cortes/7');
+    http.expectOne(delCorte).flush({ ...UNA_PAGINA, totalElements: 120, totalPages: 3 });
+    await estable();
+    expect(router.url).toBe('/cortes/7');
+
+    const siguiente = Array.from(elemento.querySelectorAll('button')).find((boton) =>
+      boton.textContent?.includes('Siguiente'),
+    ) as HTMLButtonElement;
+    siguiente.click();
+    http.expectOne(delCorte).flush({ ...UNA_PAGINA, page: 1, totalElements: 120, totalPages: 3 });
+    await estable();
+    expect(router.url).toBe('/cortes/7?page=1');
+
+    const lista = harness.routeDebugElement?.query(By.directive(TransaccionesDelCorte)).componentInstance as {
+      filtros: FormGroup;
+    };
+    lista.filtros.patchValue({ marca: 'DINERS', tamano: 100 });
+    await new Promise((resolver) => setTimeout(resolver, 350));
+    const filtrada = http.expectOne(delCorte);
+    expect(filtrada.request.params.get('page')).toBe('0');
+    filtrada.flush(UNA_PAGINA);
+    await estable();
+
+    expect(router.url).toBe('/cortes/7?marca=DINERS&size=100');
+    expect(historial.urlChanges.filter((cambio) => !cambio.startsWith('replace: '))).toEqual(['/cortes/7']);
+  });
+
+  it('CP-051-02-5 al volver del detalle con «Volver al corte», el foco va al voucher visto; «Ver detalle» guarda la lista tal como está', async () => {
+    const { http, estable, router, historial, elemento } = await abrirEnLaRuta('/cortes/7?page=1', { enfocar: 502 });
+    http.expectOne(delCorte).flush({ ...UNA_PAGINA, page: 1, totalElements: 60, totalPages: 2 });
+    await estable();
+
+    const enlaces = enlacesVerDetalle(elemento);
+    expect(document.activeElement).toBe(enlaces[1]);
+
+    enlaces[0].click();
+    await estable();
+    expect(router.url).toBe('/cortes/7/vouchers/501');
+    expect(historial.getState()).toEqual(expect.objectContaining({ volverA: '/cortes/7?page=1' }));
   });
 });

@@ -1,7 +1,8 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { CalculoDelVale, CruceDelVale, DetalleDeVoucher as Detalle } from '../../core/api/contrato';
 import { TransaccionesApi } from '../../core/api/transacciones-api';
@@ -42,6 +43,12 @@ const DATOS: Record<string, string> = {
   liquidador: 'liquidador',
 };
 
+/** La lista del corte de donde se vino, si se llegó con «Ver detalle» (AP-305). */
+function listaDeOrigen(estado: unknown): string | null {
+  const valor = typeof estado === 'object' && estado !== null ? (estado as Record<string, unknown>)['volverA'] : null;
+  return typeof valor === 'string' ? valor : null;
+}
+
 /**
  * SCR-007: contra qué cruzó un voucher, con qué regla y qué le pasó (HU-051; OPA-086; AP-302). Solo muestra lo que da el
  * backend: no calcula nada, y los datos recibidos no se modifican (AP-262).
@@ -78,12 +85,26 @@ const DATOS: Record<string, string> = {
 })
 export class DetalleDeVoucher implements OnInit {
   private readonly api = inject(TransaccionesApi);
+  private readonly router = inject(Router);
+  private readonly listaGuardada = listaDeOrigen(inject(Location).getState());
 
   /** El corte y el vale de la ruta {@code cortes/:corteId/vouchers/:transaccionId}. */
   readonly corteId = input.required<string>();
   readonly transaccionId = input.required<string>();
 
   protected readonly corte = computed(() => Number(this.corteId()));
+  /**
+   * «Volver al corte» regresa a la lista tal como estaba (AP-305). Solo se acepta una dirección de la lista de este
+   * mismo corte; si no la hay, se va al corte sin filtros.
+   */
+  protected readonly volverAlCorte = computed(() => {
+    const corte = `/cortes/${this.corte()}`;
+    const guardada = this.listaGuardada;
+    const esDeEsteCorte = guardada !== null && (guardada === corte || guardada.startsWith(`${corte}?`));
+    return this.router.parseUrl(esDeEsteCorte ? guardada : corte);
+  });
+  /** Al volver, la lista pone el foco en este voucher. */
+  protected readonly alVolver = computed(() => ({ enfocar: Number(this.transaccionId()) }));
   protected readonly detalle = signal<Detalle | null>(null);
   protected readonly noEncontrado = signal(false);
   protected readonly error = signal<Diagnostico | null>(null);

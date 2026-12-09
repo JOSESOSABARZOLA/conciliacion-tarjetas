@@ -84,6 +84,8 @@
               <a
                 mat-button
                 [routerLink]="['/cortes', corteId(), 'vouchers', voucher.transaccionId]"
+                [state]="{ volverA: direccion() }"
+                [attr.data-transaccion]="voucher.transaccionId"
                 [attr.aria-label]="'Ver el detalle del voucher ' + (voucher.voucher ?? 'sin número')"
                 >Ver detalle</a
               >

@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -74,11 +75,15 @@ const DETALLE: Detalle = {
   ],
 };
 
-async function abrir(transaccionId = '501') {
+/** {@code volverA}: la lista del corte que «Ver detalle» guardó en el estado de la navegación (AP-305). */
+async function abrir(transaccionId = '501', volverA?: string) {
   await TestBed.configureTestingModule({
     imports: [DetalleDeVoucher],
     providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
   }).compileComponents();
+  if (volverA !== undefined) {
+    TestBed.inject(Location).replaceState(`/cortes/7/vouchers/${transaccionId}`, '', { volverA });
+  }
   const fixture = TestBed.createComponent(DetalleDeVoucher);
   fixture.componentRef.setInput('corteId', '7');
   fixture.componentRef.setInput('transaccionId', transaccionId);
@@ -95,6 +100,12 @@ function seccion(elemento: HTMLElement, titulo: string): HTMLElement {
   return Array.from(elemento.querySelectorAll('section')).find(
     (candidata) => candidata.querySelector('h2')?.textContent?.trim() === titulo,
   ) as HTMLElement;
+}
+
+function volverAlCorte(elemento: HTMLElement): HTMLAnchorElement {
+  return Array.from(elemento.querySelectorAll('a')).find((enlace) =>
+    enlace.textContent?.includes('Volver al corte'),
+  ) as HTMLAnchorElement;
 }
 
 describe('DetalleDeVoucher (SCR-007)', () => {
@@ -164,5 +175,21 @@ describe('DetalleDeVoucher (SCR-007)', () => {
 
     expect(elemento.querySelector('[role="alert"]')?.textContent).toContain('No se encontró el voucher.');
     expect(elemento.querySelector('a')?.getAttribute('href')).toBe('/cortes/7');
+  });
+
+  it('CP-051-01-12 «Volver al corte» regresa a la lista del corte tal como estaba, con el foco en este voucher (AP-305)', async () => {
+    const { http, estable, elemento } = await abrir('501', '/cortes/7?estado=CONCILIADA,NO_CUADRADA&page=2');
+    http.expectOne('/api/v1/transacciones/501').flush(DETALLE);
+    await estable();
+
+    expect(volverAlCorte(elemento).getAttribute('href')).toBe('/cortes/7?estado=CONCILIADA,NO_CUADRADA&page=2');
+  });
+
+  it('CP-051-01-13 si la lista guardada no es la de este corte, «Volver al corte» va al corte sin filtros', async () => {
+    const { http, estable, elemento } = await abrir('501', '/cortes/70?page=2');
+    http.expectOne('/api/v1/transacciones/501').flush(DETALLE);
+    await estable();
+
+    expect(volverAlCorte(elemento).getAttribute('href')).toBe('/cortes/7');
   });
 });

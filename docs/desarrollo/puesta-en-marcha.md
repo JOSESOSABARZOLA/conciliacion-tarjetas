@@ -162,6 +162,12 @@ SCR-007 es una página, `/cortes/{corteId}/vouchers/{transaccionId}`, que se abr
 
 El modelo de lectura es `DetalleDeVoucherRepository`, en el área de vouchers. No calcula nada. **Todavía no:** el valor acreditado (POR_CONFIRMAR), «Ver en auditoría» (RIP-06, con SCR-017 en el H4) ni el voucher anterior y el siguiente.
 
+**Volver a la lista (AP-305).** La lista de vouchers del corte guarda sus filtros, su orden, su tamaño y su página en la dirección, con los nombres de OPA-022: `/cortes/7?estado=CONCILIADA,NO_CUADRADA&marca=DINERS&q=4512&sort=lote,asc&size=100&page=2`. Solo escribe lo que difiere del valor por omisión, y reemplaza la entrada del historial en lugar de añadir otra. Al abrir el corte, la lee como dato no confiable (`features/corte/lista-en-la-direccion.ts`): ignora lo que no reconoce y, si la página ya no existe, muestra la última.
+
+- **Ver detalle** guarda la dirección de la lista en el estado de la navegación (`volverA`). **Volver al corte** la usa si es de ese mismo corte; si no, va al corte sin filtros.
+- Al volver así, el foco va al **Ver detalle** del voucher visto (`enfocar`).
+- Con Atrás del navegador, la lista vuelve con su página y sus filtros, pero la vista empieza arriba del corte.
+
 ### Filas observadas y reporte para el liquidador (HU-015, HU-052; AP-276)
 
 - **Filas observadas de un archivo** (`GET /api/v1/archivos/{id}/filas-observadas`, OPA-082), en el detalle de cada archivo recibido: la línea y el motivo vienen de los metadatos; el contenido se lee del archivo original guardado (`LecturaDeExcel.filas`), sin las columnas que el layout marca con `dato_personal` (PM-08). Hasta 500 filas, con el total.

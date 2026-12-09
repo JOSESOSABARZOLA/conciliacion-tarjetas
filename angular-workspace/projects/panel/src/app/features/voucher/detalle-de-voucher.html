@@ -1,16 +1,16 @@
 @if (noEncontrado()) {
   <h1 class="encabezado">Detalle del voucher</h1>
   <p role="alert">No se encontró el voucher.</p>
-  <a mat-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
+  <a mat-button [routerLink]="volverAlCorte()" [state]="alVolver()">Volver al corte</a>
 } @else if (error(); as diagnostico) {
   <h1 class="encabezado">Detalle del voucher</h1>
   <conc-diagnostico [diagnostico]="diagnostico" />
-  <a mat-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
+  <a mat-button [routerLink]="volverAlCorte()" [state]="alVolver()">Volver al corte</a>
 } @else if (detalle(); as d) {
   <div class="titulo">
     <h1 class="encabezado">Voucher {{ d.vale.voucher ?? 'sin número' }}</h1>
     <div class="acciones">
-      <a mat-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
+      <a mat-button [routerLink]="volverAlCorte()" [state]="alVolver()">Volver al corte</a>
     </div>
   </div>
   <dl aria-label="El voucher">
