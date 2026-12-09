@@ -1,0 +1,64 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { PanelLateral } from './panel-lateral';
+
+@Component({
+  imports: [PanelLateral],
+  template: `
+    <button type="button" id="abrir" (click)="abierto.set(true)">Ver rastro</button>
+    <conc-panel-lateral titulo="Rastro del error" [abierto]="abierto()" (cerrar)="abierto.set(false)">
+      <p>Qué pasó</p>
+      <button type="button">Tomar</button>
+    </conc-panel-lateral>
+  `,
+})
+class Anfitrion {
+  readonly abierto = signal(false);
+}
+
+async function anfitrion(encima: boolean) {
+  TestBed.configureTestingModule({
+    providers: [{ provide: BreakpointObserver, useValue: { observe: () => of({ matches: encima, breakpoints: {} }) } }],
+  });
+  const fixture = TestBed.createComponent(Anfitrion);
+  document.body.appendChild(fixture.nativeElement);
+  await fixture.whenStable();
+  const elemento = fixture.nativeElement as HTMLElement;
+  const abrir = elemento.querySelector<HTMLButtonElement>('#abrir') as HTMLButtonElement;
+  abrir.focus();
+  abrir.click();
+  await fixture.whenStable();
+  return { fixture, elemento, abrir };
+}
+
+describe('PanelLateral (rediseño, plan §6)', () => {
+  afterEach(() => document.body.replaceChildren());
+
+  it('CP-RNF070-3 en pantalla ancha es una región con nombre que recibe el foco, y al cerrarse lo devuelve', async () => {
+    const { fixture, elemento, abrir } = await anfitrion(false);
+    const panel = elemento.querySelector('aside') as HTMLElement;
+    expect(panel.getAttribute('role')).toBe('region');
+    expect(document.getElementById(panel.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Rastro del error');
+    expect(document.activeElement).toBe(panel);
+
+    (elemento.querySelector('button[aria-label="Cerrar el detalle"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(elemento.querySelector('aside')).toBeNull();
+    expect(document.activeElement).toBe(abrir);
+  });
+
+  it('CP-RNF070-4 en pantalla estrecha es un diálogo modal con velo, y Esc lo cierra', async () => {
+    const { fixture, elemento, abrir } = await anfitrion(true);
+    const panel = elemento.querySelector('aside') as HTMLElement;
+    expect(panel.getAttribute('role')).toBe('dialog');
+    expect(panel.getAttribute('aria-modal')).toBe('true');
+    expect(elemento.querySelector('.velo')).not.toBeNull();
+
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+    expect(elemento.querySelector('aside')).toBeNull();
+    expect(document.activeElement).toBe(abrir);
+  });
+});

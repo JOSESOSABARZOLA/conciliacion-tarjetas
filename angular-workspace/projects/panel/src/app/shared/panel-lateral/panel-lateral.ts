@@ -1,0 +1,160 @@
+import { A11yModule } from '@angular/cdk/a11y';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { map } from 'rxjs';
+import { Icono } from '../icono/icono';
+
+/** Por debajo de este ancho no cabe junto a la lista: se abre encima, como diálogo lateral. */
+export const PANEL_ENCIMA = '(max-width: 1119.98px)';
+
+let siguienteId = 0;
+
+/**
+ * El detalle junto a la lista, sin perderla (rediseño, plan §6; UI_DESIGN_GUIDELINES §5, paneles laterales). En
+ * pantalla ancha es una región al lado de la lista; en pantalla estrecha, un diálogo lateral que atrapa el foco. En los
+ * dos casos, al abrirse recibe el foco, Esc lo cierra y al cerrarse el foco vuelve a lo que lo abrió.
+ *
+ * La pantalla lo pone dentro de un `.lista-con-panel` junto a su lista y decide cuándo está abierto.
+ */
+@Component({
+  selector: 'conc-panel-lateral',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [A11yModule, MatButtonModule, Icono],
+  template: `
+    @if (abierto()) {
+      @if (encima()) {
+        <div class="velo" (click)="cerrar.emit()" aria-hidden="true"></div>
+      }
+      <aside
+        #panel
+        class="panel"
+        [class.panel--encima]="encima()"
+        [attr.role]="encima() ? 'dialog' : 'region'"
+        [attr.aria-modal]="encima() ? 'true' : null"
+        [attr.aria-labelledby]="idDelTitulo"
+        tabindex="-1"
+        [cdkTrapFocus]="encima()"
+        (keydown.escape)="cerrar.emit()"
+      >
+        <header class="cabecera">
+          <div>
+            @if (sobretitulo()) {
+              <p class="sobretitulo">{{ sobretitulo() }}</p>
+            }
+            <h2 class="titulo-seccion" [id]="idDelTitulo">{{ titulo() }}</h2>
+          </div>
+          <button mat-icon-button type="button" [attr.aria-label]="textoDeCerrar()" (click)="cerrar.emit()">
+            <conc-icono nombre="cerrar" />
+          </button>
+        </header>
+        <div class="cuerpo"><ng-content /></div>
+      </aside>
+    }
+  `,
+  styles: `
+    :host {
+      display: contents;
+    }
+    .panel {
+      align-self: start;
+      position: sticky;
+      top: calc(var(--conc-alto-barra) + 16px);
+      max-height: calc(100dvh - var(--conc-alto-barra) - 32px);
+      overflow-y: auto;
+      box-sizing: border-box;
+      background: var(--conc-superficie);
+      border: 1px solid var(--conc-borde);
+      border-radius: var(--conc-radio-tarjeta);
+      outline: none;
+    }
+    .panel--encima {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 20;
+      width: min(440px, 100vw);
+      max-height: none;
+      border-radius: 0;
+      border-width: 0 0 0 1px;
+      box-shadow: -8px 0 24px rgb(5 36 63 / 16%);
+    }
+    .velo {
+      position: fixed;
+      inset: 0;
+      z-index: 19;
+      background: rgb(5 36 63 / 32%);
+    }
+    .cabecera {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 16px 16px 12px 20px;
+      background: var(--conc-superficie);
+      border-bottom: 1px solid var(--conc-separador);
+    }
+    .sobretitulo {
+      margin: 0 0 2px;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 600;
+      color: var(--conc-texto-secundario);
+    }
+    .cuerpo {
+      padding: 16px 20px 20px;
+    }
+  `,
+})
+export class PanelLateral {
+  readonly titulo = input.required<string>();
+  readonly sobretitulo = input<string | null>(null);
+  readonly abierto = input(false);
+  readonly textoDeCerrar = input('Cerrar el detalle');
+  readonly cerrar = output<void>();
+
+  protected readonly idDelTitulo = `panel-lateral-${++siguienteId}`;
+  protected readonly encima = toSignal(
+    inject(BreakpointObserver)
+      .observe(PANEL_ENCIMA)
+      .pipe(map((estado) => estado.matches)),
+    { initialValue: false },
+  );
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  private readonly injector = inject(Injector);
+  /** Lo que tenía el foco al abrirse: allí vuelve al cerrarse. */
+  private origen: HTMLElement | null = null;
+
+  constructor() {
+    effect(() => {
+      const abierto = this.abierto();
+      untracked(() => {
+        if (abierto) {
+          this.origen ??= document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          afterNextRender({ write: () => this.panel()?.nativeElement.focus() }, { injector: this.injector });
+        } else if (this.origen) {
+          const origen = this.origen;
+          this.origen = null;
+          afterNextRender({ write: () => origen.focus() }, { injector: this.injector });
+        }
+      });
+    });
+  }
+}
