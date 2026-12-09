@@ -155,8 +155,12 @@ El **Excel de errores** del corte (`/cortes/{id}/exportables/errores.xlsx`) aña
 
 SCR-007 es una página, `/cortes/{corteId}/vouchers/{transaccionId}`, que se abre con **Ver detalle** desde el corte y con **Ver voucher** desde la bandeja. Lee `GET /api/v1/transacciones/{id}` (OPA-086), que ven los cuatro roles; OPA-022 da el `transaccionId` de cada vale.
 
+- **Vale y cuenta por cobrar (AP-306):** va primero, bajo el resumen del voucher. Es el cruce vivo (propuesto o confirmado) en una tabla que pone el vale y su cuenta por cobrar lado a lado. Arriba van las llaves de la regla, en el orden del pack y marcadas como «Llave»; después, los demás datos y el asiento.
+  - Cada fila dice «Coincide» o «No coincide» según `noCoinciden`, que compara los datos normalizados (`DatosDelCruce`, la misma comparación del rastro de un error). La cuenta por cobrar se muestra como está en el ERP, así que un dato que coincide puede verse distinto.
+  - Las llaves (`llaves`) salen de los niveles del pack con que se leyó el vale, con los nombres del contrato: `valor_total` es `valor` y `fecha_vale` es `fecha`. Van vacías en un cruce manual, o si el pack con que se leyó el vale ya no está desplegado o no tiene esa regla.
+  - Si el cruce está propuesto, un aviso lo explica y lleva a **Cruces por confirmar** del corte.
+  - Debajo, la regla, la corrida, el estado, la diferencia de valor y quién lo confirmó y cuándo.
 - **Datos:** cada campo que una transformación del pack cambió, con su valor original (`transacciones_canonicas.valores_originales`) y el que quedó en la columna del vale; la reclasificación de la marca o del liquidador; y el registro tal como llegó, con el mismo método que el rastro (`RastroDeErrorQueryService.comoLlego`).
-- **Cruce:** el cruce vivo (propuesto o confirmado), con su cuenta por cobrar como está en el ERP, la regla, la corrida, la diferencia de valor y quién lo confirmó y cuándo.
 - **Cálculos:** los vigentes del vale, con la versión del pack de la corrida que los hizo.
 - **Historia:** el error abierto o el último (con **Ir al error**, que abre la bandeja con `?rastro={errorId}`), el sobrante, el documento del ERP y los hechos en orden: la recepción, los errores con su auditoría, los cruces (propuestos, confirmados, rechazados o deshechos) y el sobrante con la suya.
 
