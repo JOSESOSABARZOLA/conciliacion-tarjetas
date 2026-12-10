@@ -64,7 +64,7 @@ public class ExportableService {
     private static final Set<String> CONCILIADOS = Set.of("CONCILIADA", "EXPORTADA", "CONTABILIZADA");
     private static final List<String> COLUMNAS_CONCILIADO = List.of(
             "Liquidación",
-            "Voucher",
+            "Vale",
             "Lote",
             "Autorización",
             "Marca",
@@ -75,7 +75,7 @@ public class ExportableService {
             "Documento del ERP");
     /** Las del error de la bandeja, más su rastro (AP-276): de dónde vino, sus candidatas y lo último que se hizo. */
     private static final List<String> COLUMNAS_ERRORES = List.of(
-            "Voucher",
+            "Vale",
             "Lote",
             "Autorización",
             "Fecha del vale",

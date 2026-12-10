@@ -4,7 +4,7 @@
 #
 # Forma real (AP-260, paso B-04): la del archivo que entregó VERIS (`Resultado_Envia_Bussines_Central.csv`), leído
 # solo en su estructura (evidencias/2026-12-04_paso-a-estructura-dc.md §5): 15 columnas con cabecera, de las que solo
-# 6 van pobladas (Cuenta, Fecha, Valor, Lote, Voucher y Asiento); las otras 9 van vacías y se declaran con la
+# 6 van pobladas (Cuenta, Fecha, Valor, Lote, Vale y Asiento); las otras 9 van vacías y se declaran con la
 # constante vacía ''. La cabecera es la que escribe el código del robot, con el espacio final de "Factura "
 # (evidencias/2026-11-30_codigo-robot-cruce.md); la exportación directa del robot no la llevaba (PM-04): si el ERP la
 # quiere o no lo dice Q-116, y se cambia aquí con `cabecera`. Valor con dos decimales fijos (AP-260).
@@ -49,7 +49,7 @@ contabilizacion:
         - { nombre: "Electrónico",           fuente: "''" }
         - { nombre: "Tipo Impuesto",         fuente: "''" }
         - { nombre: "Lote",                  fuente: lote }
-        - { nombre: "Voucher",               fuente: voucher }
+        - { nombre: "Vale",                  fuente: voucher }   # «Voucher» hasta AP-322
         - { nombre: "Asiento",               fuente: asiento }
   reclasificacion:
     representacion: POR_CONFIRMAR

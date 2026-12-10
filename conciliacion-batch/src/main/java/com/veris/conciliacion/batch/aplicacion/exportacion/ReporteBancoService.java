@@ -145,7 +145,7 @@ public class ReporteBancoService {
                 List.of(
                         "Liquidación",
                         "Lote",
-                        "Voucher",
+                        "Vale",
                         "Autorización",
                         "Fecha del vale",
                         "Valor",

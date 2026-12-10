@@ -23,6 +23,6 @@ public class DetalleDeVoucherController {
     public DetalleDeVoucherResponse detalle(@PathVariable("id") long transaccionId) {
         return detalles.detalle(transaccionId)
                 .map(DetalleDeVoucherResponse::de)
-                .orElseThrow(() -> ErrorDeLaApi.noEncontrado("No existe el voucher " + transaccionId));
+                .orElseThrow(() -> ErrorDeLaApi.noEncontrado("No existe el vale " + transaccionId));
     }
 }

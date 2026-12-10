@@ -34,7 +34,7 @@ public record ErrorDelVoucher(long voucherId, MotivoDeError motivo, String detal
     /** Cómo se nombra cada llave del cruce en un mensaje para la analista (AP-271). */
     private static final Map<String, String> NOMBRES_DE_LLAVES = Map.of(
             "lote", "lote",
-            "voucher", "voucher",
+            "voucher", "número de vale",
             "autorizacion", "autorización",
             "referencia", "referencia",
             "valor_total", "valor",

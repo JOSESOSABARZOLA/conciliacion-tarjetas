@@ -251,8 +251,8 @@ class FlujoDelPanelTest {
                 .andExpect(
                         jsonPath("$.content[0].diagnostico.quePaso")
                                 .value(
-                                        "No hay en el reporte de AX ninguna cuenta por cobrar sin cruzar con el mismo lote, voucher"
-                                                + " y autorización que este vale, ni con el mismo lote, voucher, valor y fecha."))
+                                        "No hay en el reporte de AX ninguna cuenta por cobrar sin cruzar con el mismo lote, número de vale"
+                                                + " y autorización que este vale, ni con el mismo lote, número de vale, valor y fecha."))
                 .andExpect(jsonPath("$.content[0].diagnostico.queHacer").value(startsWith("Pida a caja")));
         mvc.perform(get("/api/v1/cortes/" + corteId + "/errores")
                         .param("motivo", "COLISION")
@@ -260,8 +260,9 @@ class FlujoDelPanelTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].diagnostico.porQue").value("Más de una cuenta por cobrar posible"))
                 .andExpect(jsonPath("$.content[0].diagnostico.quePaso")
-                        .value("Hay 2 cuentas por cobrar en AX con el mismo lote, voucher y autorización que este vale,"
-                                + " y las 2 tienen su importe. El motor no elige entre ellas."))
+                        .value(
+                                "Hay 2 cuentas por cobrar en AX con el mismo lote, número de vale y autorización que este vale,"
+                                        + " y las 2 tienen su importe. El motor no elige entre ellas."))
                 .andExpect(jsonPath("$.content[0].diagnostico.queHacer").value(startsWith("Busque en AX")));
         mvc.perform(get("/api/v1/cortes/" + corteId + "/errores")
                         .param("motivo", "DIF_VALOR_CENTAVOS")

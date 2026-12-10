@@ -172,7 +172,7 @@ public class ExportacionService {
         if (conciliados.isEmpty()) {
             throw new ExportacionNoValida(
                     Motivo.NADA_POR_EXPORTAR,
-                    "El corte no tiene vouchers conciliados por exportar: los que había ya se"
+                    "El corte no tiene vales conciliados por exportar: los que había ya se"
                             + " exportaron (CA-043-04)");
         }
         List<Map<String, Valor>> lineas = lineas(conciliados, solicitud.fechaContable());
@@ -208,7 +208,7 @@ public class ExportacionService {
             exportaciones.insertarDetalle(id, detalle);
         } catch (DuplicateKeyException e) {
             throw new ExportacionNoValida(
-                    Motivo.NADA_POR_EXPORTAR, "Otro archivo ya incluye alguno de estos vouchers (VF-36)");
+                    Motivo.NADA_POR_EXPORTAR, "Otro archivo ya incluye alguno de estos vales (VF-36)");
         }
         enTrozos(conciliados.stream().map(VoucherDeCorrida::id).toList(), estados::exportar);
         auditoria.registrar(
@@ -295,7 +295,7 @@ public class ExportacionService {
         validaciones.add(new Validacion(
                 "HAY_QUE_EXPORTAR",
                 !conciliados.isEmpty(),
-                "El corte no tiene vouchers conciliados por exportar: los que había ya se exportaron (CA-043-04)"));
+                "El corte no tiene vales conciliados por exportar: los que había ya se exportaron (CA-043-04)"));
         Money cxc = conciliados.stream().map(VoucherDeCorrida::valor).reduce(Money.CERO, Money::mas);
         List<LineaPrevia> previas = new ArrayList<>();
         if (!conciliados.isEmpty()) {
@@ -575,7 +575,7 @@ public class ExportacionService {
         for (VoucherDeCorrida voucher : conciliados) {
             PartidaParaExportar partida = partidas.get(partidaDelVoucher.get(voucher.id()));
             if (partida == null) {
-                throw new IllegalStateException("El voucher " + voucher.id() + " está conciliado sin cruce vivo");
+                throw new IllegalStateException("El vale " + voucher.id() + " está conciliado sin cruce vivo");
             }
             Map<String, Valor> campos = new HashMap<>();
             campos.put("lote", Valor.texto(partida.lote()));

@@ -344,8 +344,8 @@ class CorteYCorridasTest {
         byte[] libro = descarga.getResponse().getContentAsByteArray();
 
         try (XSSFWorkbook leido = new XSSFWorkbook(new ByteArrayInputStream(libro))) {
-            Sheet hoja = leido.getSheet("Vouchers");
-            assertThat(hoja.getRow(0).getCell(1).getStringCellValue()).isEqualTo("Voucher");
+            Sheet hoja = leido.getSheet("Vales");
+            assertThat(hoja.getRow(0).getCell(1).getStringCellValue()).isEqualTo("Vale");
             assertThat(hoja.getLastRowNum()).isEqualTo(conciliadas);
             assertThat(hoja.getRow(1).getCell(7).getStringCellValue()).isEqualTo("CONCILIADA");
         }

@@ -92,13 +92,13 @@ class ErrorDelVoucherTest {
 
         assertThat(ErrorDelVoucher.de(new SinRegistro(2), niveles).orElseThrow().detalle())
                 .isEqualTo(
-                        "No hay en el reporte de AX ninguna cuenta por cobrar sin cruzar con el mismo lote, voucher y"
-                                + " autorización que este vale, ni con el mismo lote, voucher, valor y fecha.");
+                        "No hay en el reporte de AX ninguna cuenta por cobrar sin cruzar con el mismo lote, número de vale y"
+                                + " autorización que este vale, ni con el mismo lote, número de vale, valor y fecha.");
         assertThat(ErrorDelVoucher.de(new SinRegistro(2), List.of(niveles.getFirst()))
                         .orElseThrow()
                         .detalle())
                 .isEqualTo(
-                        "No hay en el reporte de AX ninguna cuenta por cobrar sin cruzar con el mismo lote, voucher y"
+                        "No hay en el reporte de AX ninguna cuenta por cobrar sin cruzar con el mismo lote, número de vale y"
                                 + " autorización que este vale.");
         assertThat(ErrorDelVoucher.de(new SinRegistro(2)).orElseThrow().detalle())
                 .as("sin los niveles, una frase general")
@@ -206,14 +206,17 @@ class ErrorDelVoucherTest {
             + " sin «colisión», «llaves» ni códigos de reglas (AP-271)")
     void detalleDeLaColision() {
         assertThat(detalle(CausaDeColision.VARIAS_CANDIDATAS, NIVEL_1, 0, PARTIDA, OTRA))
-                .isEqualTo("Hay 2 cuentas por cobrar en AX con el mismo lote, voucher y autorización que este vale, y"
-                        + " ninguna tiene su importe. El motor no elige entre ellas.");
+                .isEqualTo(
+                        "Hay 2 cuentas por cobrar en AX con el mismo lote, número de vale y autorización que este vale, y"
+                                + " ninguna tiene su importe. El motor no elige entre ellas.");
         assertThat(detalle(CausaDeColision.VARIAS_CANDIDATAS, NIVEL_2, 2, PARTIDA, OTRA))
-                .isEqualTo("Hay 2 cuentas por cobrar en AX con el mismo lote, voucher, valor y fecha que este vale, y"
-                        + " las 2 tienen su importe. El motor no elige entre ellas.");
+                .isEqualTo(
+                        "Hay 2 cuentas por cobrar en AX con el mismo lote, número de vale, valor y fecha que este vale, y"
+                                + " las 2 tienen su importe. El motor no elige entre ellas.");
         assertThat(detalle(CausaDeColision.VARIAS_CANDIDATAS, NIVEL_1, 2, PARTIDA, OTRA, TERCERA))
-                .isEqualTo("Hay 3 cuentas por cobrar en AX con el mismo lote, voucher y autorización que este vale, y"
-                        + " 2 de ellas tienen su importe. El motor no elige entre ellas.");
+                .isEqualTo(
+                        "Hay 3 cuentas por cobrar en AX con el mismo lote, número de vale y autorización que este vale, y"
+                                + " 2 de ellas tienen su importe. El motor no elige entre ellas.");
         assertThat(detalle(CausaDeColision.REPETIDA_EN_EL_REPORTE, NIVEL_1, 2, gemela(20), gemela(21)))
                 .isEqualTo(
                         "La cuenta por cobrar de este vale está repetida en el reporte de AX: aparece 2 veces, con el"
@@ -224,11 +227,12 @@ class ErrorDelVoucherTest {
                         + " importe. El motor no sabe cuál cerrar.");
         assertThat(detalle(CausaDeColision.COMPARTIDA_CON_OTRO_VALE, NIVEL_1, 1, PARTIDA))
                 .isEqualTo(
-                        "Otro vale del corte tiene el mismo lote, voucher y autorización, y los dos apuntan a la misma"
+                        "Otro vale del corte tiene el mismo lote, número de vale y autorización, y los dos apuntan a la misma"
                                 + " cuenta por cobrar. El motor no la asigna a ninguno.");
         assertThat(detalle(CausaDeColision.COMPARTIDA_CON_OTRO_VALE, NIVEL_1, 1, PARTIDA, OTRA))
-                .isEqualTo("Otro vale del corte tiene el mismo lote, voucher y autorización, y los dos apuntan a las"
-                        + " mismas cuentas por cobrar. El motor no las asigna a ninguno.");
+                .isEqualTo(
+                        "Otro vale del corte tiene el mismo lote, número de vale y autorización, y los dos apuntan a las"
+                                + " mismas cuentas por cobrar. El motor no las asigna a ninguno.");
         for (CausaDeColision causa : CausaDeColision.values()) {
             assertThat(detalle(causa, NIVEL_1, 0, PARTIDA, OTRA))
                     .doesNotContainIgnoringCase("colisi")

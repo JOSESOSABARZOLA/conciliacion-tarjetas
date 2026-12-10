@@ -48,15 +48,7 @@ public class TransaccionDelCorteController {
             "estado,asc", OrdenDeTransacciones.ESTADO_ASC,
             "estado,desc", OrdenDeTransacciones.ESTADO_DESC);
     private static final List<String> COLUMNAS = List.of(
-            "Liquidación",
-            "Voucher",
-            "Lote",
-            "Autorización",
-            "Marca",
-            "Valor",
-            "Comisión",
-            "Estado",
-            "Documento del ERP");
+            "Liquidación", "Vale", "Lote", "Autorización", "Marca", "Valor", "Comisión", "Estado", "Documento del ERP");
 
     private final CorteQueryService cortes;
     private final VoucherQueryService vouchers;
@@ -123,8 +115,8 @@ public class TransaccionDelCorteController {
                     fila.estado(),
                     fila.numeroDiarioAx()));
         }
-        List<LibroDeSalida.Hoja> libro = List.of(new LibroDeSalida.Hoja("Vouchers", COLUMNAS, filas));
-        return DescargaDeExcel.de("corte-" + id + "-vouchers.xlsx", salida -> LibroDeSalida.escribir(libro, salida));
+        List<LibroDeSalida.Hoja> libro = List.of(new LibroDeSalida.Hoja("Vales", COLUMNAS, filas));
+        return DescargaDeExcel.de("corte-" + id + "-vales.xlsx", salida -> LibroDeSalida.escribir(libro, salida));
     }
 
     private void existente(long corteId) {

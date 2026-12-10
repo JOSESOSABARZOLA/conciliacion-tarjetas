@@ -248,7 +248,7 @@ class ExportacionCompletaTest {
 
         byte[] conciliado = descargar("/api/v1/cortes/" + corte + "/exportables/conciliado.xlsx");
         List<List<String>> filas = filas(conciliado);
-        assertThat(filas.getFirst()).startsWith("Liquidación", "Voucher", "Lote");
+        assertThat(filas.getFirst()).startsWith("Liquidación", "Vale", "Lote");
         BigDecimal suma = filas.stream()
                 .skip(1)
                 .map(fila -> new BigDecimal(fila.get(5)))

@@ -30,7 +30,7 @@ matching:
   catalogo_motivos_error:
     - { id: SIN_REGISTRO,             descripcion: "Sin registro contable" }
     - { id: OTRO_BANCO,               descripcion: "Registrado en otro banco" }
-    - { id: VOUCHER_MAL_DIGITADO,     descripcion: "Voucher mal digitado" }
+    - { id: VOUCHER_MAL_DIGITADO,     descripcion: "Vale mal digitado" }
     - { id: COLISION,                 descripcion: "Varios candidatos" }
     - { id: DIF_VALOR_CENTAVOS,       descripcion: "Diferencia de valor en centavos" }
     - { id: PARTIDA_EN_VARIAS_LINEAS, descripcion: "Partida en varias líneas" }

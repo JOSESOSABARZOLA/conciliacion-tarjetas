@@ -10,7 +10,7 @@ ON CONFLICT (codigo) DO UPDATE SET nombre = EXCLUDED.nombre, tipo = EXCLUDED.tip
 INSERT INTO motivos_error (codigo, nombre, grupo_v4) VALUES
   ('SIN_REGISTRO','Sin registro contable','SIN_COINCIDENCIA'),
   ('OTRO_BANCO','Registrado en otro banco','SIN_COINCIDENCIA'),
-  ('VOUCHER_MAL_DIGITADO','Voucher mal digitado','SIN_COINCIDENCIA'),
+  ('VOUCHER_MAL_DIGITADO','Vale mal digitado','SIN_COINCIDENCIA'),
   ('COLISION','Más de una cuenta por cobrar posible','SIN_COINCIDENCIA'),               -- AP-271
   ('DIF_VALOR_CENTAVOS','Diferencia de valor','DIFERENCIA_VALOR'),                             -- AP-271: de cualquier importe
   ('PARTIDA_EN_VARIAS_LINEAS','Partida en varias líneas','DIFERENCIA_VALOR'),

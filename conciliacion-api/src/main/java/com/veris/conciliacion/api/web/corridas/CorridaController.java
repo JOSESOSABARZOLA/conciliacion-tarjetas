@@ -166,7 +166,7 @@ public class CorridaController {
                                         .orElse(NINGUNO)))));
         resultados.ifPresent(terminada -> {
             hojas.add(new LibroDeSalida.Hoja(
-                    "Ecuación de control", List.of("Término", "Vouchers", "Importe"), ecuacion(terminada)));
+                    "Ecuación de control", List.of("Término", "Vales", "Importe"), ecuacion(terminada)));
             hojas.add(new LibroDeSalida.Hoja(
                     "Desglose",
                     List.of("Concepto", "Importe"),

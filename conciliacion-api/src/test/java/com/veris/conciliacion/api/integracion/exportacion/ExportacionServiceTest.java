@@ -155,7 +155,7 @@ class ExportacionServiceTest {
         assertThat(lineas).hasSize(CONCILIADOS + 1);
         assertThat(lineas.getFirst())
                 .isEqualTo("Cuenta|Factura |Fecha|Número de Transacción|Valor|Cod Impuesto|Retención"
-                        + "|Fecha de retención|Aut Electrónica|Autorización|Electrónico|Tipo Impuesto|Lote|Voucher"
+                        + "|Fecha de retención|Aut Electrónica|Autorización|Electrónico|Tipo Impuesto|Lote|Vale"
                         + "|Asiento");
         List<String> vales = lineas.subList(1, lineas.size());
         assertThat(vales).allSatisfy(linea -> {

@@ -400,8 +400,7 @@ public class IngestaService {
         }
         Optional<LocalDate> fecha = resultado.fechaMasReciente(FECHA_DEL_VALE);
         if (fecha.isEmpty()) {
-            return new LiquidacionNoValida(
-                    "El archivo no trae ningún voucher con fecha del vale que se pueda normalizar");
+            return new LiquidacionNoValida("El archivo no trae ningún vale con una fecha que se pueda normalizar");
         }
         Optional<DayOfWeek> dia = pack.pack().diaDeCorte();
         if (dia.isEmpty()) {

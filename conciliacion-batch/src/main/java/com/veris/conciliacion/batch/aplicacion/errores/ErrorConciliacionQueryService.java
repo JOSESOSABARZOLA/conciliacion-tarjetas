@@ -47,7 +47,7 @@ public class ErrorConciliacionQueryService {
             "Compare fecha, valor y autorización con AX. Si el dato está mal, corríjalo en AX, cargue el reporte"
                     + " nuevo y reprocese",
             "COLISION",
-            "Busque en AX las cuentas por cobrar con el lote y el voucher del vale. Si una está repetida o no"
+            "Busque en AX las cuentas por cobrar con el lote y el número del vale. Si una está repetida o no"
                     + " corresponde, corríjala en AX, cargue el reporte nuevo y reprocese. Elegir una desde el"
                     + " panel todavía no está disponible",
             "DIF_VALOR_CENTAVOS",
