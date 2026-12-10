@@ -65,9 +65,6 @@ public class ErrorConciliacionRepository {
 
     private static final String COLUMNAS_DE_LA_FILA = "id, transaccion_id, motivo, detalle,"
             + " CAST(candidatos AS text) AS candidatos, estado, asignado_a, resuelto_match_id";
-    private static final String FILTROS = " WHERE corte_id = :corte"
-            + " AND (CAST(:motivo AS text) IS NULL OR motivo = CAST(:motivo AS text))"
-            + " AND (CAST(:estado AS text) IS NULL OR estado = CAST(:estado AS text))";
 
     /** Cuántos errores de un corte siguen pendientes y cuántos se resolvieron o descartaron. */
     public record Recuentos(long pendientes, long resueltos) {}
@@ -111,7 +108,7 @@ public class ErrorConciliacionRepository {
     /** Una página de los errores de un corte, opcionalmente de un motivo y un estado, en orden de id. */
     public List<ErrorFila> pagina(long corteId, String motivo, String estado, long desde, int cuantos) {
         return plantilla.query(
-                "SELECT " + COLUMNAS_DE_LA_FILA + " FROM errores_conciliacion" + FILTROS
+                "SELECT " + COLUMNAS_DE_LA_FILA + " FROM errores_conciliacion" + donde(motivo, estado)
                         + " ORDER BY id LIMIT :cuantos OFFSET :desde",
                 filtros(corteId, motivo, estado).addValue("cuantos", cuantos).addValue("desde", desde),
                 (fila, n) -> fila(fila));
@@ -119,7 +116,18 @@ public class ErrorConciliacionRepository {
 
     public long contar(long corteId, String motivo, String estado) {
         return plantilla.queryForObject(
-                "SELECT count(*) FROM errores_conciliacion" + FILTROS, filtros(corteId, motivo, estado), Long.class);
+                "SELECT count(*) FROM errores_conciliacion" + donde(motivo, estado),
+                filtros(corteId, motivo, estado),
+                Long.class);
+    }
+
+    /**
+     * Solo con los filtros presentes: un {@code (:motivo IS NULL OR motivo = :motivo)} no puede usar un índice cuando
+     * PostgreSQL elige un plan genérico para la sentencia preparada (AP-323).
+     */
+    private static String donde(String motivo, String estado) {
+        return " WHERE corte_id = :corte" + (motivo == null ? "" : " AND motivo = :motivo")
+                + (estado == null ? "" : " AND estado = :estado");
     }
 
     private static MapSqlParameterSource filtros(long corteId, String motivo, String estado) {

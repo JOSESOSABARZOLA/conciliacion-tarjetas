@@ -52,10 +52,10 @@ class MigracionesTest {
     private JdbcTemplate jdbc;
 
     @Test
-    @DisplayName("TSK-021 V001 a V008 y las semillas están aplicadas, sin fallos ni pendientes")
+    @DisplayName("TSK-021 V001 a V009 y las semillas están aplicadas, sin fallos ni pendientes")
     void migracionesAplicadas() {
         MigrationInfo[] aplicadas = flyway.info().applied();
-        assertThat(aplicadas).hasSize(9);
+        assertThat(aplicadas).hasSize(10);
         assertThat(aplicadas).allSatisfy(m -> assertThat(m.getState()).isEqualTo(MigrationState.SUCCESS));
         assertThat(flyway.info().pending()).isEmpty();
     }
@@ -69,6 +69,28 @@ class MigracionesTest {
                 .contains("UNIQUE")
                 .contains("(hash_sha256)")
                 .contains("WHERE (estado <> 'ANULADO'::text)");
+    }
+
+    @Test
+    @DisplayName(
+            "AP-357 Los índices de consulta de la V009: la carga sellada por lote y voucher, y los errores por corte")
+    void indicesDeConsulta() {
+        assertThat(jdbc.queryForObject(
+                        "SELECT indexdef FROM pg_indexes WHERE schemaname = 'conciliacion'"
+                                + " AND indexname = 'ix_pax_carga_lote_voucher'",
+                        String.class))
+                .contains("partidas_abiertas_erp")
+                .contains("(archivo_id, lote, voucher, valor)");
+        assertThat(jdbc.queryForObject(
+                        "SELECT indexdef FROM pg_indexes WHERE schemaname = 'conciliacion'"
+                                + " AND indexname = 'ix_err_corte_estado_motivo'",
+                        String.class))
+                .contains("errores_conciliacion")
+                .contains("(corte_id, estado, motivo)");
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM pg_indexes WHERE schemaname = 'conciliacion' AND indexname = 'ix_aud_fecha_id'",
+                        Long.class))
+                .isZero();
     }
 
     @Test

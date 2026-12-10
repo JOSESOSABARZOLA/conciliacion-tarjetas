@@ -1,5 +1,6 @@
 package com.veris.conciliacion.batch.persistencia.auditoria;
 
+import com.veris.conciliacion.core.puertos.Reloj;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -87,11 +88,11 @@ public class AuditoriaRepository {
             + " JOIN acciones_auditoria c ON c.codigo = a.accion";
     private static final String DETALLE =
             ", a.antes::text AS antes, a.despues::text AS despues, a.contexto::text AS contexto";
-    private static final String FECHA = "CAST(a.created_at AT TIME ZONE 'America/Guayaquil' AS date)";
 
     public long contar(Filtros filtros) {
         Map<String, Object> parametros = new HashMap<>();
-        return jdbc.sql("SELECT count(*)" + ORIGEN + donde(filtros, parametros))
+        // Sin las uniones: usuario_id y accion son claves foráneas obligatorias, así que no cambian la cuenta (AP-323)
+        return jdbc.sql("SELECT count(*) FROM v_auditoria a" + donde(filtros, parametros))
                 .params(parametros)
                 .query(Long.class)
                 .single();
@@ -137,13 +138,14 @@ public class AuditoriaRepository {
 
     private static String donde(Filtros filtros, Map<String, Object> parametros) {
         List<String> condiciones = new ArrayList<>();
+        // Los días de Ecuador como un rango de created_at, sin transformar la columna, para que use su índice (AP-323)
         if (filtros.desde() != null) {
-            condiciones.add(FECHA + " >= :desde");
-            parametros.put("desde", filtros.desde());
+            condiciones.add("a.created_at >= :inicio");
+            parametros.put("inicio", inicioDelDia(filtros.desde()));
         }
         if (filtros.hasta() != null) {
-            condiciones.add(FECHA + " <= :hasta");
-            parametros.put("hasta", filtros.hasta());
+            condiciones.add("a.created_at < :fin");
+            parametros.put("fin", inicioDelDia(filtros.hasta().plusDays(1)));
         }
         if (filtros.usuarioId() != null) {
             condiciones.add("a.usuario_id = :usuario");
@@ -158,6 +160,10 @@ public class AuditoriaRepository {
             parametros.put("acciones", filtros.acciones());
         }
         return condiciones.isEmpty() ? "" : " WHERE " + String.join(" AND ", condiciones);
+    }
+
+    private static OffsetDateTime inicioDelDia(LocalDate dia) {
+        return dia.atStartOfDay(Reloj.ZONA_NEGOCIO).toOffsetDateTime();
     }
 
     private static EventoFila evento(ResultSet fila) throws SQLException {

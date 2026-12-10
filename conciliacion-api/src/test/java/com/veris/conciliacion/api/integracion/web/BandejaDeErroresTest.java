@@ -35,6 +35,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @Tag("integracion")
 @SpringBootTest(
@@ -364,6 +365,61 @@ class BandejaDeErroresTest {
         Escenario escenario = escenarios.preparar(salida);
         escenarios.conciliar(escenario);
         return escenario;
+    }
+
+    @Test
+    @DisplayName("CP-036-02-3 La bandeja filtra por motivo, por estado, por los dos o por ninguno, y cada página trae"
+            + " exactamente los errores guardados que cumplen los filtros (AP-323)")
+    void filtros() throws Exception {
+        Escenario escenario = conciliado();
+        long corte = escenario.corteId();
+        String motivo = jdbc.queryForObject(
+                "SELECT motivo FROM errores_conciliacion WHERE corte_id = ? AND estado = 'ABIERTO'"
+                        + " GROUP BY motivo ORDER BY count(*) DESC, motivo LIMIT 1",
+                String.class,
+                corte);
+        mvc.perform(acciones("ANALISTA", descartar(unError(escenario, motivo)))).andExpect(status().isOk());
+
+        comprobarFiltros(corte, null, null);
+        comprobarFiltros(corte, motivo, null);
+        comprobarFiltros(corte, null, "DESCARTADO");
+        comprobarFiltros(corte, motivo, "ABIERTO");
+    }
+
+    /** La bandeja con unos filtros trae, en orden de id, los errores guardados del corte que los cumplen. */
+    private void comprobarFiltros(long corte, String motivo, String estado) throws Exception {
+        MockHttpServletRequestBuilder pedido = get("/api/v1/cortes/" + corte + "/errores")
+                .param("size", "500")
+                .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR"));
+        if (motivo != null) {
+            pedido.param("motivo", motivo);
+        }
+        if (estado != null) {
+            pedido.param("estado", estado);
+        }
+        String cuerpo = mvc.perform(pedido)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        List<Long> esperados = jdbc
+                .queryForList(
+                        "SELECT id, motivo, estado FROM errores_conciliacion WHERE corte_id = ? ORDER BY id", corte)
+                .stream()
+                .filter(fila -> motivo == null || motivo.equals(fila.get("motivo")))
+                .filter(fila -> estado == null || estado.equals(fila.get("estado")))
+                .map(fila -> ((Number) fila.get("id")).longValue())
+                .toList();
+        String filtros = "motivo %s y estado %s".formatted(motivo, estado);
+        assertThat(esperados).as(filtros).isNotEmpty();
+        assertThat(JsonPath.<List<Number>>read(cuerpo, "$.content[*].id").stream()
+                        .map(Number::longValue)
+                        .toList())
+                .as(filtros)
+                .containsExactlyElementsOf(esperados);
+        assertThat(JsonPath.<Number>read(cuerpo, "$.totalElements").longValue())
+                .as(filtros)
+                .isEqualTo(esperados.size());
     }
 
     private long unError(Escenario escenario, String motivo) {
