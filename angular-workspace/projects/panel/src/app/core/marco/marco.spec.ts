@@ -56,12 +56,17 @@ describe('Marco (CUI-01)', () => {
     expect(grupos).toEqual(['Insumos', 'Conciliación', 'Salidas', 'Configuración']);
   });
 
-  it('CP-RNF070-30 las pantallas de un corte están siempre en el menú: sin corte llevan a «Cortes y corridas» y lo dicen', async () => {
-    const { elemento } = await marcoCon('AUDITOR');
+  it('CP-RNF070-30 las pantallas de un corte están siempre en el menú: sin corte llevan a «Cortes y corridas» con la pantalla pedida y lo dicen', async () => {
+    const { elemento } = await marcoCon('ANALISTA');
     const errores = enlace(elemento, 'Errores');
-    expect(errores.getAttribute('href')).toBe('/corridas');
-    expect(errores.getAttribute('title')).toBe('Elige primero un corte');
-    expect(errores.textContent).toContain('elige primero un corte');
+    expect(errores.getAttribute('href')).toBe('/corridas?para=errores');
+    expect(errores.getAttribute('title')).toBe('Elija primero un corte');
+    expect(errores.textContent).toContain('elija primero un corte');
+    expect(enlace(elemento, 'Estado de cuenta').getAttribute('href')).toBe('/corridas?para=estado-cuenta');
+    expect(enlace(elemento, 'Cruces por confirmar').getAttribute('href')).toBe('/corridas?para=cruces-propuestos');
+    expect(enlace(elemento, 'Archivo para el ERP').getAttribute('href')).toBe('/corridas?para=exportacion');
+    expect(enlace(elemento, 'Exportables').getAttribute('href')).toBe('/corridas?para=exportables');
+    expect(enlace(elemento, 'Cortes y corridas').getAttribute('href')).toBe('/corridas');
   });
 
   it('CP-RNF070-31 dentro de un corte, sus pantallas llevan a ese corte y «Cortes y corridas» queda activo; el corte se recuerda', async () => {

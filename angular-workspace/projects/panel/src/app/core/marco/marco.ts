@@ -86,13 +86,17 @@ export class Marco {
       nombre: grupo.nombre,
       enlaces: grupo.enlaces
         .filter((enlace) => !enlace.roles || enlace.roles.includes(usuario.rol))
-        .map((enlace) => ({
-          texto: enlace.texto,
-          icono: enlace.icono,
-          destino: destinoDe(enlace, corteId),
-          activo: estaActivo(enlace, camino),
-          sinCorte: enlace.delCorte !== undefined && corteId === null,
-        })),
+        .map((enlace) => {
+          const destino = destinoDe(enlace, corteId);
+          return {
+            texto: enlace.texto,
+            icono: enlace.icono,
+            destino: destino.ruta,
+            parametros: destino.parametros,
+            activo: estaActivo(enlace, camino),
+            sinCorte: enlace.pantalla !== undefined && corteId === null,
+          };
+        }),
     })).filter((grupo) => grupo.enlaces.length > 0);
   });
 

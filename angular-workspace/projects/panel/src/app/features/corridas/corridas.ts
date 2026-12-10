@@ -2,12 +2,13 @@ import { AccionDeFila, AccionesDeFila } from '../../shared/acciones-de-fila/acci
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
-import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
+import { Icono } from '../../shared/icono/icono';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { BancosApi } from '../../core/api/bancos-api';
@@ -15,6 +16,7 @@ import { Banco, Corrida, CorteDeBanco } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
 import { CorridasApi } from '../../core/api/corridas-api';
 import { diagnosticoDe } from '../../core/http/problema';
+import { pantallaDeUnCorte } from '../../core/marco/navegacion';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
@@ -47,6 +49,7 @@ const VERBOS: Record<string, string> = {
     ResultadoDeCorrida,
     ChipsDeFiltro,
     Encabezado,
+    Icono,
     RouterLink,
   ],
   templateUrl: './corridas.html',
@@ -100,6 +103,23 @@ const VERBOS: Record<string, string> = {
       line-height: 18px;
       color: var(--conc-texto-secundario);
     }
+    .nota {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin: 0 0 16px;
+      padding: 10px 12px;
+      border-radius: var(--conc-radio-control);
+      background: var(--conc-informacion-contenedor);
+      color: var(--conc-informacion);
+    }
+    .nota conc-icono {
+      margin-top: 1px;
+    }
+    .nota a {
+      color: inherit;
+      font-weight: 500;
+    }
   `,
 })
 export class Corridas implements OnInit {
@@ -110,6 +130,12 @@ export class Corridas implements OnInit {
   private readonly router = inject(Router);
   private sondeo: ReturnType<typeof setTimeout> | null = null;
 
+  /** La pantalla de un corte que se pidió en el menú sin corte: el parámetro `para` de la dirección (AP-319). */
+  readonly para = input<string | undefined>();
+  /** Esa pantalla, si la clave es una de ellas: se avisa de que falta el corte, y el corte que se elija la abre. */
+  protected readonly pantallaPedida = computed(() => pantallaDeUnCorte(this.para()));
+  /** Si ya llegaron los cortes del liquidador: hasta entonces no se puede decir si hay alguno. */
+  protected readonly cortesCargados = signal(false);
   protected readonly banco = new FormControl<number | null>(null);
   protected readonly bancos = signal<Banco[]>([]);
   protected readonly cortes = signal<CorteDeBanco[]>([]);
@@ -153,9 +179,15 @@ export class Corridas implements OnInit {
     }
     try {
       this.cortes.set(await firstValueFrom(this.cortesApi.delBanco(banco)));
+      this.cortesCargados.set(true);
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     }
+  }
+
+  /** Adónde lleva el periodo de un corte: la pantalla pedida en el menú, si se pidió una; si no, el corte (AP-319). */
+  protected destinoDelCorte(corte: CorteDeBanco): string {
+    return this.pantallaPedida()?.delCorte(corte.corteId) ?? `/cortes/${corte.corteId}`;
   }
 
   /** Adónde se puede ir desde cada corte (CUI-09): en un menú si son más de dos. */

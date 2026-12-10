@@ -1,5 +1,29 @@
 <conc-encabezado titulo="Cortes y corridas" contexto="Un corte agrupa una semana de liquidaciones de un liquidador." />
 
+<!-- Se llegó desde una entrada del menú de un corte sin haber abierto ninguno (AP-319) -->
+<div role="status">
+  @if (pantallaPedida(); as pantalla) {
+    @if (cortesCargados()) {
+      <p class="nota">
+        <conc-icono nombre="flecha" />
+        @if (cortes().length > 0) {
+          <span>Para ver {{ pantalla.nombre }}, elija primero un corte: pulse su periodo en la tabla.</span>
+        } @else if (puedeOperar()) {
+          <span>
+            Todavía no hay cortes de {{ nombreDelBanco() }}. Para ver {{ pantalla.nombre }}, cargue primero la
+            liquidación en <a routerLink="/carga">Carga de archivos</a>: con ella se crea el corte.
+          </span>
+        } @else {
+          <span>
+            Todavía no hay cortes de {{ nombreDelBanco() }}. Para ver {{ pantalla.nombre }}, primero hay que cargar la
+            liquidación: con ella se crea el corte.
+          </span>
+        }
+      </p>
+    }
+  }
+</div>
+
 @if (bancos().length > 0) {
   <conc-chips-de-filtro
     etiqueta="Liquidador"
@@ -53,9 +77,12 @@
         @for (corte of cortes(); track corte.corteId) {
           <tr>
             <td>
-              <a [routerLink]="['/cortes', corte.corteId]" class="periodo">
+              <a [routerLink]="destinoDelCorte(corte)" class="periodo">
                 <span class="fecha">{{ corte.fechaDesde | fecha }}</span> al
                 <span class="fecha">{{ corte.fechaHasta | fecha }}</span>
+                @if (pantallaPedida(); as pantalla) {
+                  <span class="solo-lector">: ver {{ pantalla.nombre }}</span>
+                }
               </a>
             </td>
             <td><conc-estado dominio="corte" [codigo]="corte.estado" /></td>

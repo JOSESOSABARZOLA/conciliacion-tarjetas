@@ -30,15 +30,16 @@
               <li>
                 <a
                   [routerLink]="enlace.destino"
+                  [queryParams]="enlace.parametros"
                   [class.activo]="enlace.activo"
                   [attr.aria-current]="enlace.activo ? 'page' : null"
-                  [attr.title]="enlace.sinCorte ? 'Elige primero un corte' : null"
+                  [attr.title]="enlace.sinCorte ? 'Elija primero un corte' : null"
                   (click)="alElegir()"
                 >
                   <conc-icono [nombre]="enlace.icono" />
                   <span>{{ enlace.texto }}</span>
                   @if (enlace.sinCorte) {
-                    <span class="solo-lector">: elige primero un corte</span>
+                    <span class="solo-lector">: elija primero un corte</span>
                   }
                 </a>
               </li>
