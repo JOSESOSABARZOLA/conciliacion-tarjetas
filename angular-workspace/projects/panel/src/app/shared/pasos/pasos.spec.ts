@@ -2,31 +2,64 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Pasos } from './pasos';
 
-describe('Pasos (rediseño, plan §6)', () => {
-  it('CP-RNF070-5 cada paso dice su estado en texto, el que está en curso es el actual, y el enlace lleva a lo que falta', async () => {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+/** Una ruta para cualquier dirección: los enlaces que se pulsan navegan sin error. */
+const RUTAS = [{ path: '**', children: [] }];
+
+describe('Pasos (rediseño, plan §6; AP-325)', () => {
+  it('CP-RNF070-5 cada paso dice su estado en texto, el actual lleva aria-current y el listo, su enlace de consulta', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter(RUTAS)] });
     const fixture = TestBed.createComponent(Pasos);
     fixture.componentRef.setInput('pasos', [
-      { titulo: 'Preparar', detalle: '19 vales leídos', estado: 'hecho' },
       {
-        titulo: 'Decidir con el banco',
-        estado: 'en-curso',
-        enlace: { texto: '1 liquidación por revisar', ruta: '/cortes/7/estado-cuenta' },
+        titulo: 'Preparar',
+        detalle: 'Preparado · 19 vales',
+        estado: 'hecho',
+        textoDelEstado: 'Lista',
+        enlace: { texto: 'Ver el estado de cuenta', ruta: '/cortes/7/estado-cuenta' },
       },
-      { titulo: 'Conciliar con las cuentas por cobrar', estado: 'bloqueado' },
-      { titulo: 'Cerrar el corte', estado: 'pendiente' },
+      { titulo: 'Decidir con el banco', detalle: 'Paso actual', estado: 'en-curso' },
+      { titulo: 'Conciliar con las cuentas por cobrar', detalle: 'Se habilita al decidir con el banco', estado: 'bloqueado' },
     ]);
     await fixture.whenStable();
     const pasos = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('li'));
 
     expect(pasos.map((paso) => paso.querySelector('.titulo')?.textContent?.trim())).toEqual([
-      'Listo: 1. Preparar',
-      'En curso: 2. Decidir con el banco',
+      'Lista: 1. Preparar',
+      'Paso actual: 2. Decidir con el banco',
       'Bloqueado: 3. Conciliar con las cuentas por cobrar',
-      'Pendiente: 4. Cerrar el corte',
     ]);
-    expect(pasos.map((paso) => paso.getAttribute('aria-current'))).toEqual([null, 'step', null, null]);
-    expect(pasos[1].querySelector('a')?.getAttribute('href')).toBe('/cortes/7/estado-cuenta');
-    expect(pasos[0].querySelector('.detalle')?.textContent).toBe('19 vales leídos');
+    expect(pasos.map((paso) => paso.getAttribute('aria-current'))).toEqual([null, 'step', null]);
+    expect(pasos[0].querySelector('a')?.getAttribute('href')).toBe('/cortes/7/estado-cuenta');
+    expect(pasos[0].querySelector('.detalle')?.textContent).toBe('Preparado · 19 vales');
+    expect(pasos[2].querySelector('.detalle')?.textContent).toBe('Se habilita al decidir con el banco');
+    // Ni el actual ni el bloqueado llevan acciones: la del actual va fuera de la franja
+    expect(pasos[1].querySelector('a, button')).toBeNull();
+    expect(pasos[2].querySelector('a, button')).toBeNull();
+  });
+
+  it('CP-RNF070-65 un enlace a una sección de la misma pantalla lleva la vista a su título y le pasa el foco', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter(RUTAS)] });
+    const destino = document.createElement('h2');
+    destino.id = 'titulo-historial';
+    destino.tabIndex = -1;
+    destino.scrollIntoView = vi.fn();
+    document.body.appendChild(destino);
+    const fixture = TestBed.createComponent(Pasos);
+    fixture.componentRef.setInput('pasos', [
+      {
+        titulo: 'Preparar',
+        estado: 'hecho',
+        enlace: { texto: 'Ver la corrida 3', ruta: ['/cortes', 7], fragmento: 'titulo-historial' },
+      },
+    ]);
+    await fixture.whenStable();
+
+    const enlace = (fixture.nativeElement as HTMLElement).querySelector('a') as HTMLAnchorElement;
+    expect(enlace.getAttribute('href')).toBe('/cortes/7#titulo-historial');
+    enlace.click();
+
+    expect(destino.scrollIntoView).toHaveBeenCalled();
+    expect(document.activeElement).toBe(destino);
+    destino.remove();
   });
 });

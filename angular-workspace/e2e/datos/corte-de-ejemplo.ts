@@ -161,3 +161,76 @@ export function apiDelCorte7() {
     'GET /cortes/7/transacciones': VOUCHERS_DEL_CORTE_7,
   };
 }
+
+/**
+ * La preparación del corte 7 (corrida 12), también **inventada**: los 19 vales, el rechazado por el liquidador y los
+ * demás esperando al banco, sin cruzar todavía con las cuentas por cobrar.
+ */
+const PREPARACION_12: Corrida = {
+  ...CORRIDA_15,
+  id: 12,
+  tipo: 'PREPARACION',
+  iniciadaAt: '2026-12-01T18:35:00-05:00',
+  finalizadaAt: '2026-12-01T18:35:12-05:00',
+  resultados: {
+    ...CORRIDA_15.resultados!,
+    conciliadas: 0,
+    erroresAbiertos: 0,
+    propuestasDebiles: 0,
+    esperandoBanco: 18,
+  },
+  montos: {
+    ...CORRIDA_15.montos!,
+    conciliadas: '0.00',
+    erroresAbiertos: '0.00',
+    propuestasDebiles: '0.00',
+    esperandoBanco: '4671.34',
+  },
+  pctCruce: null,
+};
+
+/** En qué etapa está el corte 7 (AP-325): la 1 sin preparar, la 4 como está en `CORTE_7`, o cerrado. */
+export type EtapaDelCorte7 = 1 | 2 | 3 | 4 | 'cerrado';
+
+const SIN_PENDIENTES: CorteDetalle['checklistCierre'] = {
+  erroresAbiertos: 0,
+  debilesPendientes: 0,
+  sobrantesSinExportar: 0,
+  exportacionesContabilizadas: false,
+  transitoriaCero: null,
+  valesEsperandoBanco: 0,
+};
+
+const CORTE_7_EN_LA_ETAPA: Record<EtapaDelCorte7, CorteDetalle> = {
+  1: {
+    ...CORTE_7,
+    checklistCierre: SIN_PENDIENTES,
+    etapas: { preparada: false, bancoListo: false, liquidacionesPorDecidir: 0, liquidacionesPorRevisar: 0, conciliada: false, valesEsperandoBanco: 0 },
+    corridas: [],
+  },
+  2: {
+    ...CORTE_7,
+    checklistCierre: { ...SIN_PENDIENTES, valesEsperandoBanco: 18 },
+    etapas: { preparada: true, bancoListo: false, liquidacionesPorDecidir: 2, liquidacionesPorRevisar: 0, conciliada: false, valesEsperandoBanco: 18 },
+    corridas: [CORTE_7.corridas[2]],
+  },
+  3: {
+    ...CORTE_7,
+    checklistCierre: SIN_PENDIENTES,
+    etapas: { preparada: true, bancoListo: true, liquidacionesPorDecidir: 0, liquidacionesPorRevisar: 0, conciliada: false, valesEsperandoBanco: 0 },
+    corridas: [CORTE_7.corridas[2]],
+  },
+  4: CORTE_7,
+  cerrado: {
+    ...CORTE_7,
+    estado: 'CERRADO',
+    estadoCorte: 'CERRADO',
+    checklistCierre: { ...SIN_PENDIENTES, exportacionesContabilizadas: true, transitoriaCero: true },
+    etapas: { ...CORTE_7.etapas, liquidacionesPorRevisar: 0, valesEsperandoBanco: 0 },
+  },
+};
+
+/** Lo que pide el panel al abrir el corte 7 en una etapa: el mismo corte, con sus etapas y sus corridas. */
+export function apiDelCorte7EnLaEtapa(etapa: EtapaDelCorte7) {
+  return { ...apiDelCorte7(), 'GET /cortes/7': CORTE_7_EN_LA_ETAPA[etapa], 'GET /corridas/12': PREPARACION_12 };
+}

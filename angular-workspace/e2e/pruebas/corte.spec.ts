@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { apiDelCorte7 } from '../datos/corte-de-ejemplo';
+import { apiDelCorte7, apiDelCorte7EnLaEtapa, EtapaDelCorte7 } from '../datos/corte-de-ejemplo';
 import { conApiSintetica } from '../soporte/api-sintetica';
 
 test.describe('Corte (rediseño, plan §7)', () => {
@@ -29,7 +29,7 @@ test.describe('Corte (rediseño, plan §7)', () => {
     const etapas = page.getByRole('region', { name: 'Etapas del corte' }).locator('conc-pasos li');
     await expect(etapas).toHaveCount(4);
     await expect(etapas.nth(0)).toContainText('Lista: 1. Preparar');
-    await expect(etapas.nth(3)).toContainText('En curso: 4. Cerrar el corte');
+    await expect(etapas.nth(3)).toContainText('Paso actual: 4. Cerrar el corte');
     await expect(etapas.nth(3)).toHaveAttribute('aria-current', 'step');
     await expect(page.getByRole('region', { name: 'Para cerrar el corte' })).not.toContainText(' de 6');
   });
@@ -42,4 +42,31 @@ test.describe('Corte (rediseño, plan §7)', () => {
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   });
+
+  // AP-325: una sola acción principal, la del paso actual; el corte cerrado no tiene ninguna
+  const PRINCIPAL: [EtapaDelCorte7, string | null][] = [
+    [1, 'Preparar el corte'],
+    [2, 'Ir al estado de cuenta'],
+    [3, 'Conciliar con las cuentas por cobrar'],
+    [4, 'Ver lo que falta'],
+    ['cerrado', null],
+  ];
+  for (const [etapa, accion] of PRINCIPAL) {
+    test(`CP-019-01-21 en la etapa ${etapa}, la única acción principal es ${accion ?? 'ninguna'}, también a 400 px`, async ({ page }) => {
+      const { sinRespuesta } = await conApiSintetica(page, apiDelCorte7EnLaEtapa(etapa));
+      await page.goto('/cortes/7');
+      const tarjeta = page.getByRole('region', { name: 'Etapas del corte' });
+      await expect(tarjeta.locator('conc-pasos li')).toHaveCount(4);
+
+      const principales = page.locator('[mat-flat-button]');
+      await expect(principales).toHaveCount(accion === null ? 0 : 1);
+      if (accion !== null) {
+        await expect(principales).toHaveText(accion);
+        await expect(tarjeta.locator('.paso-actual [mat-flat-button]')).toBeVisible();
+      }
+      await page.setViewportSize({ width: 400, height: 800 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
+      expect(sinRespuesta).toEqual([]);
+    });
+  }
 });

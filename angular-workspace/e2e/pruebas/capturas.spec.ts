@@ -5,7 +5,7 @@ import { apiDeLasConsultas } from '../datos/consultas-de-ejemplo';
 import { apiDeLosCortes } from '../datos/cortes-de-ejemplo';
 import { apiDeLaExportacion7 } from '../datos/exportacion-de-ejemplo';
 import { apiDeLosSobrantes } from '../datos/sobrantes-de-ejemplo';
-import { apiDelCorte7 } from '../datos/corte-de-ejemplo';
+import { apiDelCorte7, apiDelCorte7EnLaEtapa } from '../datos/corte-de-ejemplo';
 import { apiDeLosCruces7 } from '../datos/cruces-de-ejemplo';
 import { apiDeLosErrores7 } from '../datos/errores-de-ejemplo';
 import { apiDelEstadoDeCuenta7 } from '../datos/estado-de-cuenta-de-ejemplo';
@@ -25,6 +25,11 @@ const ANCHOS = (process.env['CAPTURAS_ANCHOS'] ?? '1440,400').split(',').map(Num
 const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica; antes?: (page: Page) => Promise<void> }[] = [
   { nombre: 'tablero', ruta: '/dashboard', api: () => apiDelTablero() },
   { nombre: 'corte', ruta: '/cortes/7', api: () => apiDelCorte7() },
+  // El corte en cada etapa (AP-325): la 4 es la de `corte`
+  { nombre: 'corte-etapa-1', ruta: '/cortes/7', api: () => apiDelCorte7EnLaEtapa(1) },
+  { nombre: 'corte-etapa-2', ruta: '/cortes/7', api: () => apiDelCorte7EnLaEtapa(2) },
+  { nombre: 'corte-etapa-3', ruta: '/cortes/7', api: () => apiDelCorte7EnLaEtapa(3) },
+  { nombre: 'corte-cerrado', ruta: '/cortes/7', api: () => apiDelCorte7EnLaEtapa('cerrado') },
   { nombre: 'estado-de-cuenta', ruta: '/cortes/7/estado-cuenta', api: () => apiDelEstadoDeCuenta7() },
   { nombre: 'errores', ruta: '/errores/7?rastro=1', api: () => apiDeLosErrores7() },
   { nombre: 'cruces', ruta: '/cortes/7/cruces-propuestos', api: () => apiDeLosCruces7() },
