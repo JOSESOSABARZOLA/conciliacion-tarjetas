@@ -45,4 +45,46 @@ test.describe('Carga y archivos recibidos (rediseño, plan §7)', () => {
       expect(ancho, ruta).toBeLessThanOrEqual(400);
     }
   });
+
+  test('CP-RNF070-64 mientras el servidor no responde, la carga muestra su avance con el formulario quieto, y la respuesta la reemplaza', async ({
+    page,
+  }) => {
+    const { sinRespuesta } = await conApiSintetica(page, apiDeLosArchivos());
+    // El servidor retiene su respuesta. Interceptada, la subida no informa su avance: las fases se prueban en la unitaria
+    let responder = (): void => undefined;
+    const retenida = new Promise<void>((resolver) => (responder = resolver));
+    await page.route(
+      (url) => url.pathname === '/api/v1/archivos',
+      async (ruta) => {
+        if (ruta.request().method() !== 'POST') {
+          await ruta.fallback();
+          return;
+        }
+        await retenida;
+        await ruta.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: 40, estado: 'VALIDADO', totalRegistros: 120, totalMonto: '1520.30' }),
+        });
+      },
+    );
+    await page.goto('/carga');
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles({ name: 'liquidacion-sintetica.zip', mimeType: 'application/zip', buffer: Buffer.alloc(2048, 1) });
+    await page.getByRole('button', { name: 'Cargar y validar' }).click();
+
+    const progreso = page.locator('conc-progreso-de-carga');
+    await expect(page.getByRole('progressbar', { name: 'Avance de la carga de liquidacion-sintetica.zip' })).toBeVisible();
+    await expect(progreso).toContainText('liquidacion-sintetica.zip');
+    await expect(page.getByRole('button', { name: 'Cargando…' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Elegir archivo' })).toBeDisabled();
+    await expect(page.getByRole('radio').first()).toBeDisabled();
+
+    responder();
+    await expect(page.locator('.resultado--exito')).toContainText('Archivo recibido y validado');
+    await expect(progreso).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Cargar y validar' })).toBeEnabled();
+    expect(sinRespuesta).toEqual([]);
+  });
 });

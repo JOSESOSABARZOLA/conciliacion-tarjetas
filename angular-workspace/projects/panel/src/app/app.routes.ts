@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { AUDITAN, CONSULTAN, conRol, OPERAN } from './core/sesion/guardas';
+import { confirmarSalida } from './core/marco/salida-confirmable';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
@@ -20,6 +21,7 @@ export const routes: Routes = [
     data: { modulo: 'Insumos' },
     title: 'Carga de archivos',
     canActivate: [conRol(OPERAN)],
+    canDeactivate: [confirmarSalida],
     loadComponent: () => import('./features/carga/carga').then((m) => m.Carga),
   },
   {

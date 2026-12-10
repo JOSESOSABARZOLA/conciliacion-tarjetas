@@ -38,6 +38,7 @@
       <div
         class="zona"
         [class.encima]="encima()"
+        [class.deshabilitada]="cargando()"
         (dragover)="alArrastrar($event)"
         (dragleave)="encima.set(false)"
         (drop)="alSoltar($event)"
@@ -45,25 +46,47 @@
         <span class="icono-zona" aria-hidden="true"><conc-icono nombre="subir" /></span>
         <p class="arrastre">Arrastre el archivo aquí</p>
         <p class="ayuda">Un archivo por carga</p>
-        <button mat-stroked-button type="button" (click)="entrada.click()">Elegir archivo</button>
+        <button mat-stroked-button type="button" [disabled]="cargando()" (click)="entrada.click()">Elegir archivo</button>
         <input #entrada type="file" hidden (change)="elegir($event)" />
       </div>
       @if (archivo(); as elegido) {
-        <div class="elegido">
-          <conc-icono nombre="documento" />
-          <span class="mono nombre-archivo">{{ elegido.name }}</span>
-          <span class="ayuda">Listo para cargar</span>
-          <button mat-icon-button type="button" aria-label="Quitar el archivo" title="Quitar el archivo" (click)="quitar(entrada)">
-            <conc-icono nombre="cerrar" />
-          </button>
-        </div>
+        @if (avance(); as enCurso) {
+          <!-- Mientras dura la carga, su avance reemplaza a la fila del archivo (AP-320) -->
+          <conc-progreso-de-carga
+            [nombre]="elegido.name"
+            [fase]="enCurso.fase"
+            [cargados]="subida()?.cargados ?? 0"
+            [total]="subida()?.total ?? null"
+            [espera]="espera()"
+          />
+        } @else {
+          <div class="elegido">
+            <conc-icono nombre="documento" />
+            <span class="mono nombre-archivo">{{ elegido.name }}</span>
+            <span class="ayuda">Listo para cargar</span>
+            <button
+              mat-icon-button
+              type="button"
+              aria-label="Quitar el archivo"
+              title="Quitar el archivo"
+              (click)="quitar(entrada)"
+            >
+              <conc-icono nombre="cerrar" />
+            </button>
+          </div>
+        }
       }
     </div>
 
     <div class="pie">
-      <button mat-flat-button type="submit" [disabled]="enviando()">
+      @if (avance()?.fase === 'subiendo') {
+        <button mat-button type="button" (click)="cancelar()">Cancelar la carga</button>
+      } @else if (avance()?.fase === 'validando') {
+        <p class="ayuda">Ya no se puede cancelar: el servidor recibió el archivo y lo está validando.</p>
+      }
+      <button mat-flat-button type="submit" [disabled]="cargando()">
         <conc-icono nombre="subir" />
-        Cargar y validar
+        {{ cargando() ? 'Cargando…' : 'Cargar y validar' }}
       </button>
     </div>
   </form>

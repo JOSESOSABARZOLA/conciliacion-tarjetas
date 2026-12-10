@@ -1,16 +1,22 @@
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { Icono } from '../../shared/icono/icono';
-import { firstValueFrom } from 'rxjs';
-import { ArchivosApi } from '../../core/api/archivos-api';
+import { firstValueFrom, Subscription } from 'rxjs';
+import { ArchivosApi, AvanceDeCarga, ResultadoDeCarga } from '../../core/api/archivos-api';
+import { Avisos } from '../../core/avisos/avisos';
+import { SalidaConfirmable } from '../../core/marco/salida-confirmable';
+import { confirmar } from '../../shared/confirmacion/confirmacion';
+import { ProgresoDeCarga } from '../../shared/progreso-de-carga/progreso-de-carga';
 import { BancosApi } from '../../core/api/bancos-api';
 import { ArchivoCargado, ArchivoNoProcesado, ArchivoRecibido, Banco, TipoDeArchivo } from '../../core/api/contrato';
 import { EstadoLegible, estadoLegible } from '../../shared/estado/catalogo-de-estados';
@@ -26,6 +32,13 @@ interface CargaReciente {
 }
 
 const RECIENTES = 5;
+
+/** Una carga que todavía no terminó: subiendo el archivo o esperando a que el servidor lo valide. */
+type CargaEnCurso = Exclude<AvanceDeCarga, { fase: 'listo' }>;
+
+/** Lo que se pide mientras el servidor valida; el reporte del ERP, que también se carga, es el que más tarda. */
+const ESPERA = 'No cierre esta pantalla.';
+const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. No cierre esta pantalla.';
 
 /**
  * La carga manual de archivos (HU-003): se valida en la misma petición. Como en el prototipo del rediseño (AP-313): el
@@ -46,6 +59,7 @@ const RECIENTES = 5;
     RouterLink,
     Encabezado,
     Icono,
+    ProgresoDeCarga,
   ],
   templateUrl: './carga.html',
   styles: `
@@ -148,6 +162,9 @@ const RECIENTES = 5;
       background: var(--conc-marca-tenue);
       text-align: center;
     }
+    .zona.deshabilitada {
+      opacity: 0.6;
+    }
     .zona.encima {
       border-color: var(--conc-marca);
       background: var(--conc-marca-suave);
@@ -181,9 +198,15 @@ const RECIENTES = 5;
       min-width: 0;
       overflow-wrap: anywhere;
     }
+    .pie p {
+      margin: 0;
+    }
     .pie {
       display: flex;
+      flex-wrap: wrap;
+      align-items: center;
       justify-content: flex-end;
+      gap: 8px 12px;
       padding-top: 16px;
       border-top: 1px solid var(--conc-separador);
     }
@@ -270,9 +293,14 @@ const RECIENTES = 5;
     }
   `,
 })
-export class Carga implements OnInit {
+export class Carga implements OnInit, SalidaConfirmable {
   private readonly archivos = inject(ArchivosApi);
   private readonly bancosApi = inject(BancosApi);
+  private readonly avisos = inject(Avisos);
+  private readonly dialogo = inject(MatDialog);
+  private readonly destruccion = inject(DestroyRef);
+  /** La petición de la carga en curso: anularla aborta la subida. */
+  private envio: Subscription | null = null;
 
   protected readonly tipos: { valor: TipoDeArchivo; etiqueta: string; ayuda: string }[] = [
     { valor: 'LIQUIDACION', etiqueta: 'Liquidación', ayuda: 'Del liquidador, en ZIP o Excel' },
@@ -289,7 +317,14 @@ export class Carga implements OnInit {
   protected readonly cargado = signal<ArchivoCargado | null>(null);
   protected readonly noProcesado = signal<ArchivoNoProcesado | null>(null);
   protected readonly error = signal<Diagnostico | null>(null);
-  protected readonly enviando = signal(false);
+  /** La carga en curso, con su avance (AP-320); nula si no hay ninguna. */
+  protected readonly avance = signal<CargaEnCurso | null>(null);
+  protected readonly cargando = computed(() => this.avance() !== null);
+  /** La carga en curso mientras sube, con sus bytes; nula mientras valida. */
+  protected readonly subida = computed(() => {
+    const avance = this.avance();
+    return avance?.fase === 'subiendo' ? avance : null;
+  });
   protected readonly recientes = signal<CargaReciente[] | null>(null);
   protected readonly sinRecientes = signal(false);
 
@@ -319,9 +354,10 @@ export class Carga implements OnInit {
     this.archivo.set(entrada.files?.item(0) ?? null);
   }
 
+  /** Durante una carga la zona no recibe archivos, pero sigue evitando que el navegador abra el que se suelte. */
   protected alArrastrar(evento: DragEvent): void {
     evento.preventDefault();
-    this.encima.set(true);
+    this.encima.set(!this.cargando());
   }
 
   /** Un archivo soltado sobre la zona; si se sueltan varios, solo el primero: una carga es un archivo. */
@@ -329,7 +365,7 @@ export class Carga implements OnInit {
     evento.preventDefault();
     this.encima.set(false);
     const soltado = evento.dataTransfer?.files.item(0) ?? null;
-    if (soltado) {
+    if (soltado && !this.cargando()) {
       this.archivo.set(soltado);
     }
   }
@@ -359,31 +395,94 @@ export class Carga implements OnInit {
       : this.bancos().filter((banco) => banco.esAdquirente);
   }
 
-  protected async cargar(): Promise<void> {
+  /** Lo que se pide mientras el servidor valida, según el tipo del archivo que se está cargando. */
+  protected espera(): string {
+    return this.tipo.value === 'PARTIDAS_ABIERTAS_ERP' ? ESPERA_DEL_ERP : ESPERA;
+  }
+
+  /**
+   * Sube el archivo y sigue su avance (AP-320). Mientras dura, el formulario queda quieto; al terminar, el resultado
+   * reemplaza a la barra, como antes.
+   */
+  protected cargar(): void {
     const archivo = this.archivo();
     if (!archivo) {
       this.error.set({ quePaso: 'Elija un archivo.', porQue: null, queHacer: null, detalles: [] });
       return;
     }
-    this.enviando.set(true);
+    if (this.cargando()) {
+      return;
+    }
     this.error.set(null);
     this.cargado.set(null);
     this.noProcesado.set(null);
-    try {
-      const resultado = await firstValueFrom(
-        this.archivos.cargar(archivo, this.tipo.value, this.necesitaBanco() ? this.banco.value : null),
-      );
-      if (resultado.estado === 'DUPLICADO' || resultado.estado === 'RECHAZADO') {
-        this.noProcesado.set(resultado as ArchivoNoProcesado);
-      } else {
-        this.cargado.set(resultado as ArchivoCargado);
-      }
-      void this.leerRecientes();
-    } catch (error) {
-      this.error.set(diagnosticoDe(error));
-    } finally {
-      this.enviando.set(false);
+    const bancoId = this.necesitaBanco() ? this.banco.value : null;
+    this.avance.set({ fase: 'subiendo', cargados: 0, total: archivo.size || null });
+    this.formulario.disable({ emitEvent: false });
+    this.envio = this.archivos
+      .cargarConAvance(archivo, this.tipo.value, bancoId)
+      .pipe(takeUntilDestroyed(this.destruccion))
+      .subscribe({
+        next: (avance) => (avance.fase === 'listo' ? this.mostrar(avance.resultado) : this.avance.set(avance)),
+        error: (error: unknown) => {
+          this.error.set(diagnosticoDe(error));
+          this.terminar();
+        },
+      });
+  }
+
+  /**
+   * Solo mientras sube: anular la petición aborta la subida y el servidor no recibe el archivo. Mientras valida ya no
+   * se puede, porque el servidor lo recibió y sigue aunque el navegador deje de esperar.
+   */
+  protected cancelar(): void {
+    if (this.avance()?.fase !== 'subiendo') {
+      return;
     }
+    this.envio?.unsubscribe();
+    this.terminar();
+    this.avisos.exito('Carga cancelada: el archivo no se procesó.');
+  }
+
+  /** Con una carga a medias, pregunta antes de dejar la pantalla, con lo que pasará en cada fase. */
+  async puedeSalir(): Promise<boolean> {
+    const avance = this.avance();
+    if (avance === null) {
+      return true;
+    }
+    const respuesta = await confirmar(
+      this.dialogo,
+      avance.fase === 'subiendo'
+        ? {
+            titulo: '¿Salir y cancelar la carga?',
+            consecuencia: 'El archivo todavía se está subiendo: si sale, la carga se cancela y el archivo no se procesa.',
+            accion: 'Salir y cancelar',
+            destructiva: true,
+          }
+        : {
+            titulo: '¿Salir mientras se valida el archivo?',
+            consecuencia:
+              'El servidor ya recibió el archivo y seguirá con él aunque salga. El resultado quedará en «Archivos recibidos».',
+            accion: 'Salir',
+          },
+    );
+    return respuesta !== null;
+  }
+
+  private mostrar(resultado: ResultadoDeCarga): void {
+    if (resultado.estado === 'DUPLICADO' || resultado.estado === 'RECHAZADO') {
+      this.noProcesado.set(resultado as ArchivoNoProcesado);
+    } else {
+      this.cargado.set(resultado as ArchivoCargado);
+    }
+    this.terminar();
+    void this.leerRecientes();
+  }
+
+  private terminar(): void {
+    this.envio = null;
+    this.avance.set(null);
+    this.formulario.enable({ emitEvent: false });
   }
 
   /** Las últimas cargas; si no se pueden leer, se dice en su tarjeta y la carga sigue disponible. */

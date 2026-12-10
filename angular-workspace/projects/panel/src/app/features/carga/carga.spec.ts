@@ -1,10 +1,59 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpEventType, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { FormControl } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
 import { Banco } from '../../core/api/contrato';
+import { Avisos } from '../../core/avisos/avisos';
 import { Carga } from './carga';
+
+/** Datos sintéticos. */
+const DINERS: Banco = { id: 1, codigo: 'diners', nombre: 'Diners Club', esAdquirente: true, esReceptor: false, marcas: [] };
+const SIN_RECIENTES = { content: [], page: 0, size: 5, totalElements: 0, totalPages: 0 };
+
+/** La pantalla con un archivo elegido y la carga ya enviada, con la petición a la vista para guiar su avance. */
+async function cargaEnviada(respuestaDelDialogo: unknown = null) {
+  const exito = vi.fn();
+  const abrir = vi.fn(() => ({ afterClosed: () => of(respuestaDelDialogo) }));
+  await TestBed.configureTestingModule({
+    imports: [Carga],
+    providers: [
+      provideRouter([]),
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      { provide: Avisos, useValue: { exito } },
+      { provide: MatDialog, useValue: { open: abrir } },
+    ],
+  }).compileComponents();
+  const fixture = TestBed.createComponent(Carga);
+  fixture.detectChanges();
+  const http = TestBed.inject(HttpTestingController);
+  http.expectOne('/api/v1/bancos').flush([DINERS]);
+  const recientes = (peticion: { url: string; method: string }) => peticion.url === '/api/v1/archivos' && peticion.method === 'GET';
+  http.expectOne(recientes).flush(SIN_RECIENTES);
+  await fixture.whenStable();
+  const componente = fixture.componentInstance as unknown as {
+    archivo: { set(archivo: File): void };
+    puedeSalir(): Promise<boolean>;
+  };
+  componente.archivo.set(new File(['x'.repeat(1000)], 'liquidacion-sintetica.zip'));
+  fixture.detectChanges();
+  const elemento = fixture.nativeElement as HTMLElement;
+  elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+  fixture.detectChanges();
+  const peticion = http.expectOne((p) => p.url === '/api/v1/archivos' && p.method === 'POST');
+  const avanzar = (loaded: number) => {
+    peticion.event({ type: HttpEventType.UploadProgress, loaded, total: 1000 });
+    fixture.detectChanges();
+  };
+  return { fixture, elemento, http, recientes, peticion, avanzar, componente, exito, abrir };
+}
+
+function boton(elemento: HTMLElement, texto: string): HTMLButtonElement | undefined {
+  return Array.from(elemento.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === texto);
+}
 
 describe('Carga', () => {
   it('al enviar el formulario sin archivo, lo dice en la pantalla en lugar de recargarla', async () => {
@@ -95,4 +144,83 @@ describe('Carga', () => {
     ]);
     expect(elemento.querySelector('.opcion.elegida')?.textContent).toContain('Cuentas por cobrar');
   });
+
+  it('CP-RNF070-60 mientras sube, el formulario queda quieto con «Cargando…»; cancelar aborta la subida y lo dice', async () => {
+    const { fixture, elemento, peticion, avanzar, exito } = await cargaEnviada();
+    avanzar(420);
+
+    expect(elemento.querySelector('conc-progreso-de-carga')?.textContent).toContain('Subiendo… 42 %');
+    expect(elemento.querySelector('.elegido')).toBeNull();
+    expect(boton(elemento, 'Cargando…')?.disabled).toBe(true);
+    expect(boton(elemento, 'Elegir archivo')?.disabled).toBe(true);
+    expect(Array.from(elemento.querySelectorAll<HTMLInputElement>('input[type="radio"]')).every((r) => r.disabled)).toBe(true);
+    expect(elemento.querySelector('.zona')?.classList).toContain('deshabilitada');
+
+    boton(elemento, 'Cancelar la carga')?.click();
+    fixture.detectChanges();
+
+    expect(peticion.cancelled).toBe(true);
+    expect(exito).toHaveBeenCalledWith('Carga cancelada: el archivo no se procesó.');
+    expect(elemento.querySelector('conc-progreso-de-carga')).toBeNull();
+    expect(elemento.querySelector('.elegido')?.textContent).toContain('liquidacion-sintetica.zip');
+    expect(boton(elemento, 'Cargar y validar')?.disabled).toBe(false);
+    expect(Array.from(elemento.querySelectorAll<HTMLInputElement>('input[type="radio"]')).some((r) => r.disabled)).toBe(false);
+  });
+
+  it('CP-RNF070-61 mientras valida no se puede cancelar y lo dice; al terminar, el resultado reemplaza a la barra', async () => {
+    const { fixture, elemento, http, recientes, peticion, avanzar } = await cargaEnviada();
+    avanzar(1000);
+
+    expect(boton(elemento, 'Cancelar la carga')).toBeUndefined();
+    expect(elemento.querySelector('.pie')?.textContent).toContain(
+      'Ya no se puede cancelar: el servidor recibió el archivo y lo está validando.',
+    );
+    expect(elemento.querySelector('conc-progreso-de-carga')?.textContent).toContain('Validando el archivo en el servidor…');
+    expect(elemento.querySelector('conc-progreso-de-carga')?.textContent).toContain('No cierre esta pantalla.');
+
+    peticion.flush({ id: 9, estado: 'VALIDADO', totalRegistros: 120, totalMonto: '1520.30' }, { status: 201, statusText: 'Created' });
+    http.expectOne(recientes).flush(SIN_RECIENTES);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('conc-progreso-de-carga')).toBeNull();
+    expect(elemento.querySelector('.resultado--exito')?.textContent).toContain('Archivo recibido y validado');
+    expect(boton(elemento, 'Cargar y validar')?.disabled).toBe(false);
+  });
+
+  it('CP-RNF070-62 salir a media carga pide confirmarlo, con lo que pasará en cada fase; sin carga, sale sin preguntar', async () => {
+    const { componente, avanzar, abrir, peticion } = await cargaEnviada({ motivo: null });
+
+    expect(await componente.puedeSalir()).toBe(true);
+    expect(abrir).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        data: expect.objectContaining({ titulo: '¿Salir y cancelar la carga?', destructiva: true }),
+      }),
+    );
+
+    avanzar(1000);
+    expect(await componente.puedeSalir()).toBe(true);
+    expect(abrir).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        data: expect.objectContaining({
+          titulo: '¿Salir mientras se valida el archivo?',
+          consecuencia: expect.stringContaining('seguirá con él aunque salga'),
+        }),
+      }),
+    );
+
+    peticion.flush({ estado: 'DUPLICADO', archivoOriginalId: 3, cargadoAt: '2026-12-01T10:00:00-05:00' });
+    abrir.mockClear();
+    expect(await componente.puedeSalir()).toBe(true);
+    expect(abrir).not.toHaveBeenCalled();
+  });
+
+  it('CP-RNF070-63 si se responde que no al salir, la pantalla se queda con su carga', async () => {
+    const { componente, elemento } = await cargaEnviada(null);
+    expect(await componente.puedeSalir()).toBe(false);
+    expect(elemento.querySelector('conc-progreso-de-carga')).not.toBeNull();
+  });
 });
+
