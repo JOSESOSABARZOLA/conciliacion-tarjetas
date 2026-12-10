@@ -270,6 +270,27 @@ public class ErrorConciliacionRepository {
                 .findFirst();
     }
 
+    /**
+     * Los errores abiertos de los vales de archivos anulados (AP-321) se descartan con su justificación: el vale ya no
+     * existe para la conciliación.
+     *
+     * @return los descartados
+     */
+    public List<Long> descartarDeArchivos(
+            List<Long> archivos, String justificacion, long usuarioId, OffsetDateTime ahora) {
+        return plantilla.queryForList(
+                "UPDATE errores_conciliacion SET estado = 'DESCARTADO', justificacion = :justificacion,"
+                        + " resuelto_por = :usuario, resuelto_at = :ahora"
+                        + " WHERE estado NOT IN " + CERRADOS
+                        + " AND transaccion_id IN (SELECT id FROM transacciones_canonicas WHERE archivo_id IN (:archivos))"
+                        + " RETURNING id",
+                new MapSqlParameterSource("archivos", archivos)
+                        .addValue("justificacion", justificacion)
+                        .addValue("usuario", usuarioId)
+                        .addValue("ahora", ahora),
+                Long.class);
+    }
+
     /** @return el estado en que queda, o vacío si el error ya no se podía investigar */
     public Optional<String> investigar(long id, long asignadoA) {
         return plantilla

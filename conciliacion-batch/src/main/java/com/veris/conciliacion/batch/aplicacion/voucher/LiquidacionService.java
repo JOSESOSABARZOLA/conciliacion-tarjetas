@@ -82,6 +82,12 @@ public class LiquidacionService {
         return existente.id();
     }
 
+    /** Las de archivos anulados (AP-321): las abiertas quedan anuladas y su número se puede volver a recibir. */
+    @Transactional
+    public int anularDeArchivos(List<Long> archivos) {
+        return liquidaciones.anularDeArchivos(archivos);
+    }
+
     /** Al confirmar su cruce con el estado de cuenta (AP-226): conciliada con el banco y con su fecha de pago real. */
     @Transactional
     public boolean conciliarConBanco(long liquidacionId, LocalDate fechaPagoReal) {

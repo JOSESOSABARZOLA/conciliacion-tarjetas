@@ -107,6 +107,21 @@ El reporte llega por carga manual: la subida desde el panel llega con la pieza 8
 - **Si la carga falla,** el archivo queda `ERROR_PROCESO` y se puede reintentar: lo ya insertado no se duplica. Solo hay una carga a la vez.
 - **`banco_id` queda vacío:** el reporte es de todos los bancos, y no está definido cómo se relaciona su cuenta con el banco.
 
+### Anular un archivo (AP-219; AP-321)
+
+`POST /archivos/{id}/anular`, con motivo obligatorio. Lo pueden hacer la analista, la contadora y el administrador, regla provisional hasta Q-65. Un archivo anulado ya no se usa para nada: `AnulacionService` lo retira todo en una transacción, cada parte con su servicio dueño (DEC-057).
+
+- **La ingesta:**
+  - anula el archivo y los Excel que salieron de él;
+  - retira las partidas del reporte de BC, que dejan de ser vigentes;
+  - anula los movimientos del estado de cuenta;
+  - lo audita como `ARCHIVO_ANULADO`, con el motivo y lo que retiró.
+- **Los vales y las liquidaciones** de una entrega quedan `ANULADA`, y sus errores abiertos, descartados con el motivo. Solo puede haberlos de una preparación que no terminó.
+- **Los cruces bancarios propuestos** con un movimiento o una liquidación anulados se rechazan con el motivo.
+- **No se anula** lo que ya usó una corrida completada, ni un archivo con un cruce bancario confirmado: responde 409 y no cambia nada.
+- **Si se anula el último reporte de BC, no queda ninguno vigente.** El anterior no vuelve, porque está desactualizado: no se concilia hasta cargar otro.
+- **El mismo archivo se puede volver a subir** como uno nuevo: la huella solo es única entre los no anulados (V008).
+
 ### Corrida de conciliación (HU-019, HU-021, HU-024, HU-026, HU-036, HU-062; AP-191)
 
 `CorridaService.lanzar(banco, corte, usuario)` lanza la corrida de un corte; la llamada desde el panel llega con la pieza 8.

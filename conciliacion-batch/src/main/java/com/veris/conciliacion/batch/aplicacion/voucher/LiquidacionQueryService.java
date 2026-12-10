@@ -58,6 +58,12 @@ public class LiquidacionQueryService {
                 .toList();
     }
 
+    /** Si alguna liquidación de esos archivos ya está conciliada con el banco o cerrada: el archivo no se anula (AP-321). */
+    @Transactional(readOnly = true)
+    public boolean algunaConciliadaConBanco(List<Long> archivos) {
+        return liquidaciones.algunaConciliadaConBanco(archivos);
+    }
+
     /** El corte de una liquidación. */
     @Transactional(readOnly = true)
     public Optional<Long> corteDe(long liquidacionId) {

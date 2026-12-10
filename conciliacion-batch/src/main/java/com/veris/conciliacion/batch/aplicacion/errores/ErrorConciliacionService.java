@@ -278,6 +278,20 @@ public class ErrorConciliacionService {
         return errores.liberarReproceso(corteId);
     }
 
+    /**
+     * Los errores abiertos de los vales de archivos anulados quedan descartados, cada uno en la auditoría como si lo
+     * hubiera descartado quien anuló el archivo (AP-321).
+     *
+     * @return cuántos se descartaron
+     */
+    @Transactional
+    public int descartarDeArchivosAnulados(List<Long> archivos, String justificacion, long usuarioId) {
+        List<Long> descartados = errores.descartarDeArchivos(archivos, justificacion, usuarioId, ahora());
+        descartados.forEach(errorId -> auditoria.registrar(
+                usuarioId, "ERROR_DESCARTADO", TABLA, errorId, Map.of("justificacion", justificacion)));
+        return descartados.size();
+    }
+
     private Optional<String> descartarUno(long errorId, String justificacion, long usuarioId) {
         Optional<String> estado = errores.descartar(errorId, justificacion, usuarioId, ahora());
         estado.ifPresent(nuevo -> auditoria.registrar(

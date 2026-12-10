@@ -234,6 +234,23 @@ public class CruceBancarioRepository {
                 == 1;
     }
 
+    /** Los cruces propuestos con un movimiento o una liquidación de esos archivos, ya anulados (AP-321). */
+    public List<Long> propuestosDeArchivosAnulados(List<Long> archivos) {
+        return jdbc.queryForList("""
+                SELECT c.id FROM cruces_bancarios c
+                WHERE c.estado = 'PROPUESTO'
+                  AND (EXISTS (SELECT 1 FROM cruce_bancario_partidas p
+                               JOIN partidas_estado_cuenta m ON m.id = p.partida_estado_cuenta_id
+                               WHERE p.cruce_bancario_id = c.id AND m.archivo_id IN (:archivos)
+                                 AND m.estado_conciliacion = 'ANULADA')
+                    OR EXISTS (SELECT 1 FROM cruce_bancario_liquidaciones l
+                               JOIN liquidaciones q ON q.id = l.liquidacion_id
+                               WHERE l.cruce_bancario_id = c.id AND q.archivo_id IN (:archivos)
+                                 AND q.estado = 'ANULADA'))
+                ORDER BY c.id
+                """, new MapSqlParameterSource("archivos", archivos), Long.class);
+    }
+
     /** @return si pasó de propuesto a rechazado, con quién y cuándo */
     public boolean rechazar(long id, long usuarioId, OffsetDateTime ahora) {
         return jdbc.update(

@@ -173,7 +173,7 @@ public class IngestaService {
                     e);
             return new ResultadoRecepcion.NoGuardado(e.getMessage());
         }
-        Optional<ArchivoIngestado> original = archivos.findByHashSha256(almacenado.huella());
+        Optional<ArchivoIngestado> original = archivos.noAnuladoConHuella(almacenado.huella());
         if (original.isPresent()) {
             auditoria.registrar(
                     entrada.usuarioId(),
@@ -262,7 +262,7 @@ public class IngestaService {
     private boolean registrarMiembro(
             ArchivoIngestado zip, PackDesplegado pack, ExpansionZip.Miembro miembro, ObjectNode fila) {
         ArchivoAlmacenado copia = miembro.almacenado();
-        Optional<ArchivoIngestado> repetido = archivos.findByHashSha256(copia.huella());
+        Optional<ArchivoIngestado> repetido = archivos.noAnuladoConHuella(copia.huella());
         if (repetido.isPresent()) {
             auditoria.registrar(
                     zip.getCreatedBy(),
@@ -807,15 +807,18 @@ public class IngestaService {
     }
 
     /**
-     * Anula un archivo y los que salieron de él, que son la misma entrega (AP-219, provisional hasta Q-65). Un archivo
-     * anulado ya no se concilia ni se carga. Cada uno queda en la auditoría con el motivo y quién lo anuló.
+     * Anula un archivo y los que salieron de él, que son la misma entrega (AP-219, provisional hasta Q-65), y retira lo
+     * que la ingesta cargó de ellos: un archivo anulado no se usa para nada (AP-321). Las partidas del reporte de BC dejan
+     * de ser vigentes y los movimientos del estado de cuenta quedan anulados. Cada archivo queda en la auditoría con el
+     * motivo, quién lo anuló y lo que se retiró. Lo que otros dueños sacaron de ellos lo retira {@link AnulacionService}.
      *
+     * @return los archivos anulados
      * @throws java.util.NoSuchElementException si el archivo no existe
-     * @throws ArchivoNoAnulable si alguno ya lo usó una corrida completada
+     * @throws ArchivoNoAnulable si alguno ya lo usó una corrida completada o tiene un movimiento conciliado con el banco
      * @throws com.veris.conciliacion.core.comun.TransicionInvalida si alguno está en un estado que no se anula
      */
     @Transactional
-    public void anular(long archivoId, String motivo, long usuarioId) {
+    public List<Long> anular(long archivoId, String motivo, long usuarioId) {
         ArchivoIngestado archivo = archivos.findById(archivoId)
                 .orElseThrow(() -> new java.util.NoSuchElementException("No existe el archivo " + archivoId));
         List<ArchivoIngestado> afectados = new ArrayList<>();
@@ -823,21 +826,32 @@ public class IngestaService {
         archivos.findByArchivoPadreIdOrderById(archivoId).stream()
                 .filter(hijo -> !EstadoArchivo.ANULADO.name().equals(hijo.getEstado()))
                 .forEach(afectados::add);
-        if (corridas.algunoEnCorridaCompletada(
-                afectados.stream().map(ArchivoIngestado::getId).toList())) {
-            throw new ArchivoNoAnulable(archivoId);
+        List<Long> ids = afectados.stream().map(ArchivoIngestado::getId).toList();
+        if (corridas.algunoEnCorridaCompletada(ids)) {
+            throw ArchivoNoAnulable.porCorrida(archivoId);
+        }
+        if (movimientos.algunoConciliado(ids)) {
+            throw ArchivoNoAnulable.porCruceConfirmado(archivoId);
         }
         for (ArchivoIngestado afectado : afectados) {
             EstadoArchivo.valueOf(afectado.getEstado()).pasarA(EstadoArchivo.ANULADO);
             afectado.cambiarEstado(EstadoArchivo.ANULADO.name());
             archivos.save(afectado);
-            auditoria.registrar(
-                    usuarioId,
-                    "ARCHIVO_ANULADO",
-                    TABLA,
-                    afectado.getId(),
-                    Map.of("tipo", afectado.getTipo(), "motivo", motivo, "anulado_con", Long.toString(archivoId)));
+            Map<String, String> contexto = new LinkedHashMap<>();
+            contexto.put("tipo", afectado.getTipo());
+            contexto.put("motivo", motivo);
+            contexto.put("anulado_con", Long.toString(archivoId));
+            int partidas = partidasErp.retirar(afectado.getId());
+            if (partidas > 0) {
+                contexto.put("partidas_retiradas", Integer.toString(partidas));
+            }
+            int anulados = movimientos.anularDelArchivo(afectado.getId());
+            if (anulados > 0) {
+                contexto.put("movimientos_anulados", Integer.toString(anulados));
+            }
+            auditoria.registrar(usuarioId, "ARCHIVO_ANULADO", TABLA, afectado.getId(), contexto);
         }
+        return ids;
     }
 
     private void auditar(ArchivoIngestado archivo, String accion, Map<String, String> contexto) {

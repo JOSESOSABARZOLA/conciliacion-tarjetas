@@ -143,6 +143,18 @@ public class PartidaAbiertaErpRepository {
     }
 
     /**
+     * Las partidas de una carga anulada dejan de ser vigentes (AP-321). Si era la vigente, no queda ninguna: la anterior
+     * no vuelve.
+     *
+     * @return cuántas se retiraron
+     */
+    public int retirar(long archivoId) {
+        return jdbc.sql("UPDATE partidas_abiertas_erp SET vigente = false WHERE archivo_id = :archivo AND vigente")
+                .param("archivo", archivoId)
+                .update();
+    }
+
+    /**
      * Las partidas de una carga: las que pueden entrar en el cruce de la corrida que la selló, sea o no la vigente hoy
      * (DEC-006 p. 4). Las de identidad repetida también salen, marcadas: son candidatas, pero no se cruzan solas
      * (DEC-006 p. 2; HU-021).

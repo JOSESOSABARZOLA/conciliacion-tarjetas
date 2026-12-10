@@ -82,7 +82,7 @@ public class LiquidacionRepository {
         return jdbc.sql("""
                         SELECT id, archivo_id FROM liquidaciones
                         WHERE banco_id = :banco AND numero_liquidacion IS NOT DISTINCT FROM CAST(:numero AS TEXT)
-                          AND marca IS NOT DISTINCT FROM CAST(:marca AS TEXT)
+                          AND marca IS NOT DISTINCT FROM CAST(:marca AS TEXT) AND estado <> 'ANULADA'
                         """)
                 .param("banco", bancoId)
                 .param("numero", numeroLiquidacion)
@@ -131,6 +131,23 @@ public class LiquidacionRepository {
                         UPDATE liquidaciones SET estado = 'CONCILIADA_BANCO', fecha_pago_real = :fecha
                         WHERE id = :id AND estado = 'ABIERTA'
                         """).param("id", id).param("fecha", fechaPagoReal).update() == 1;
+    }
+
+    /** Las liquidaciones abiertas de archivos anulados quedan anuladas (AP-321). */
+    public int anularDeArchivos(List<Long> archivos) {
+        return jdbc.sql(
+                        "UPDATE liquidaciones SET estado = 'ANULADA' WHERE archivo_id IN (:archivos) AND estado = 'ABIERTA'")
+                .param("archivos", archivos)
+                .update();
+    }
+
+    /** Si alguna liquidación de esos archivos ya está conciliada con el banco o cerrada. */
+    public boolean algunaConciliadaConBanco(List<Long> archivos) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM liquidaciones WHERE archivo_id IN (:archivos)"
+                        + " AND estado IN ('CONCILIADA_BANCO','CERRADA'))")
+                .param("archivos", archivos)
+                .query(Boolean.class)
+                .single();
     }
 
     public Optional<Long> corteDe(long liquidacionId) {

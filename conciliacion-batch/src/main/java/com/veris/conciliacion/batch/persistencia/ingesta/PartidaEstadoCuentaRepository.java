@@ -147,6 +147,28 @@ public class PartidaEstadoCuentaRepository {
                 > 0;
     }
 
+    /** Si alguno de los movimientos de esos archivos ya está conciliado con una liquidación (AP-321). */
+    public boolean algunoConciliado(Collection<Long> archivoIds) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM partidas_estado_cuenta WHERE archivo_id IN (:archivos)"
+                        + " AND estado_conciliacion = 'CONCILIADA')",
+                new MapSqlParameterSource("archivos", archivoIds),
+                Boolean.class));
+    }
+
+    /**
+     * Los movimientos de un estado de cuenta anulado quedan anulados (AP-321): ni se cruzan ni cuentan. Es el único campo
+     * que V002 deja cambiar.
+     *
+     * @return cuántos se anularon
+     */
+    public int anularDelArchivo(long archivoId) {
+        return jdbc.update(
+                "UPDATE partidas_estado_cuenta SET estado_conciliacion = 'ANULADA'"
+                        + " WHERE archivo_id = :archivo AND estado_conciliacion <> 'ANULADA'",
+                new MapSqlParameterSource("archivo", archivoId));
+    }
+
     private static MovimientoFila fila(ResultSet fila) throws SQLException {
         return new MovimientoFila(
                 fila.getLong("id"),

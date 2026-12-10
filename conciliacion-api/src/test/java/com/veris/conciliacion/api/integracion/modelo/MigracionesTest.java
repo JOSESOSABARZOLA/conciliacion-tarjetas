@@ -52,12 +52,23 @@ class MigracionesTest {
     private JdbcTemplate jdbc;
 
     @Test
-    @DisplayName("TSK-021 V001 a V007 y las semillas están aplicadas, sin fallos ni pendientes")
+    @DisplayName("TSK-021 V001 a V008 y las semillas están aplicadas, sin fallos ni pendientes")
     void migracionesAplicadas() {
         MigrationInfo[] aplicadas = flyway.info().applied();
-        assertThat(aplicadas).hasSize(8);
+        assertThat(aplicadas).hasSize(9);
         assertThat(aplicadas).allSatisfy(m -> assertThat(m.getState()).isEqualTo(MigrationState.SUCCESS));
         assertThat(flyway.info().pending()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("AP-321 La huella de un archivo es única solo entre los no anulados (V008)")
+    void huellaUnicaSinAnulados() {
+        assertThat(jdbc.queryForObject(
+                        "SELECT indexdef FROM pg_indexes WHERE schemaname = 'conciliacion' AND indexname = 'ux_archivos_hash'",
+                        String.class))
+                .contains("UNIQUE")
+                .contains("(hash_sha256)")
+                .contains("WHERE (estado <> 'ANULADO'::text)");
     }
 
     @Test

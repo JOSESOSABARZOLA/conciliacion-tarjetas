@@ -273,6 +273,14 @@ public class VoucherRepository {
                 .update();
     }
 
+    /** Los vales de archivos anulados (AP-321): quedan anulados, en el estado que estuvieran. */
+    public int anularDeArchivos(List<Long> archivos) {
+        return jdbc.sql("UPDATE transacciones_canonicas SET estado = 'ANULADA'"
+                        + " WHERE archivo_id IN (:archivos) AND estado <> 'ANULADA'")
+                .param("archivos", archivos)
+                .update();
+    }
+
     public List<RecuentoFila> recuentoPorEstado(List<Long> archivos) {
         if (archivos.isEmpty()) {
             return List.of();

@@ -210,6 +210,28 @@ public class EstadoDeCuentaService {
     }
 
     /**
+     * Retira los cruces propuestos con un movimiento o una liquidación de archivos anulados (AP-321): se rechazan, cada
+     * uno en la auditoría con el motivo de la anulación. Los confirmados no llegan aquí: su archivo no se anula.
+     *
+     * @return cuántos se retiraron
+     */
+    @Transactional
+    public int retirarCrucesDeArchivosAnulados(List<Long> archivos, String motivo, long usuarioId) {
+        List<Long> propuestos = cruces.propuestosDeArchivosAnulados(archivos);
+        for (long cruceId : propuestos) {
+            CruceFila cruce = cruces.porId(cruceId).orElseThrow();
+            cruces.rechazar(cruceId, usuarioId, reloj.ahora().atOffset(ZoneOffset.UTC));
+            auditoria.registrar(
+                    usuarioId,
+                    "CRUCE_BANCARIO_RECHAZADO",
+                    TABLA,
+                    cruceId,
+                    Map.of("liquidacion_id", Long.toString(cruce.liquidacionId()), "motivo", motivo));
+        }
+        return propuestos.size();
+    }
+
+    /**
      * Decide cuál es el pago de una liquidación con varias acreditaciones posibles (OPA-085; AP-296). ELEGIR crea un
      * cruce manual confirmado con los créditos elegidos, uno o varios: la liquidación queda conciliada con el banco con
      * la fecha del último (D-B3) y cada movimiento, conciliado; si su suma difiere de lo esperado, quien decide deja su

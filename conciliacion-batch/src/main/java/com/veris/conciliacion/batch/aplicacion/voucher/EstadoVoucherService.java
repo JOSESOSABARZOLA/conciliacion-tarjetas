@@ -93,6 +93,15 @@ public class EstadoVoucherService {
         return vouchers.cambiarEstado(ids, "EXPORTADA", "CONCILIADA");
     }
 
+    /**
+     * Los vales de archivos anulados (AP-321). Solo puede haberlos de una preparación que no terminó: lo que usó una
+     * corrida completada no se anula.
+     */
+    @Transactional
+    public int anularDeArchivos(List<Long> archivos) {
+        return vouchers.anularDeArchivos(archivos);
+    }
+
     /** Solo los que el liquidador rechazó: el modelo exige {@code es_rechazo} ({@code ck_tc_rechazada}). */
     @Transactional
     public int rechazar(List<Long> ids) {

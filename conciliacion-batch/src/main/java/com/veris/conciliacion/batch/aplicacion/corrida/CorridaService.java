@@ -41,6 +41,9 @@ import tools.jackson.databind.node.ObjectNode;
 @Service
 public class CorridaService {
 
+    /** También cuando se anuló el último: el anterior no vuelve (AP-321). */
+    private static final String SIN_REPORTE = "No hay un reporte de BC vigente: cargue uno antes";
+
     private static final Logger LOG = LoggerFactory.getLogger(CorridaService.class);
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String TABLA = "corridas";
@@ -148,8 +151,7 @@ public class CorridaService {
                 ? Optional.empty()
                 : Optional.of(ingestaConsultas
                         .ultimaCargaDelReporte()
-                        .orElseThrow(() -> new LanzamientoNoValido(
-                                Motivo.SIN_REPORTE_ERP, "No hay ningún reporte de BC cargado: cárguelo antes")));
+                        .orElseThrow(() -> new LanzamientoNoValido(Motivo.SIN_REPORTE_ERP, SIN_REPORTE)));
         BankPackRef ref = pack.pack().ref();
         long corridaId;
         try {
@@ -305,8 +307,7 @@ public class CorridaService {
                         "El banco " + bancoCodigo + " no tiene un pack habilitado: revise el despliegue de packs"));
         CargaDelReporte carga = ingestaConsultas
                 .ultimaCargaDelReporte()
-                .orElseThrow(() -> new LanzamientoNoValido(
-                        Motivo.SIN_REPORTE_ERP, "No hay ningún reporte de BC cargado: cárguelo antes"));
+                .orElseThrow(() -> new LanzamientoNoValido(Motivo.SIN_REPORTE_ERP, SIN_REPORTE));
         BankPackRef ref = pack.pack().ref();
         long corridaId;
         try {

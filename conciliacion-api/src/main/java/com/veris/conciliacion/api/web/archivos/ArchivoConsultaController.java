@@ -4,12 +4,12 @@ import com.veris.conciliacion.api.web.comun.ErrorDeLaApi;
 import com.veris.conciliacion.api.web.comun.UsuarioAutenticado;
 import com.veris.conciliacion.api.web.errores.PaginaResponse;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
+import com.veris.conciliacion.batch.aplicacion.ingesta.AnulacionService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.ArchivoRecibido;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.FiltrosDeArchivos;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.OrdenDeArchivos;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.PaginaDeArchivos;
-import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
 import com.veris.conciliacion.core.canonical.Money;
 import jakarta.validation.Valid;
@@ -49,17 +49,17 @@ public class ArchivoConsultaController {
             "estado,desc", OrdenDeArchivos.ESTADO_DESC);
 
     private final IngestaQueryService consultas;
-    private final IngestaService ingesta;
+    private final AnulacionService anulacion;
     private final CorridaQueryService corridas;
     private final UsuarioQueryService usuarios;
 
     public ArchivoConsultaController(
             IngestaQueryService consultas,
-            IngestaService ingesta,
+            AnulacionService anulacion,
             CorridaQueryService corridas,
             UsuarioQueryService usuarios) {
         this.consultas = consultas;
-        this.ingesta = ingesta;
+        this.anulacion = anulacion;
         this.corridas = corridas;
         this.usuarios = usuarios;
     }
@@ -125,7 +125,7 @@ public class ArchivoConsultaController {
             @Valid @RequestBody ArchivoAnularRequest peticion,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
         existente(id);
-        ingesta.anular(id, peticion.motivo().strip(), usuario.id());
+        anulacion.anular(id, peticion.motivo().strip(), usuario.id());
         return respuestas(List.of(existente(id))).getFirst();
     }
 
