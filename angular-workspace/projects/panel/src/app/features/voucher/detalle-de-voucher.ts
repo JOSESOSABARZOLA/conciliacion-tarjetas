@@ -51,7 +51,7 @@ type DatoComparable = (typeof COMPARABLES)[number];
 
 const NOMBRES_COMPARABLES: Record<DatoComparable, string> = {
   lote: 'Lote',
-  voucher: 'Voucher',
+  voucher: 'Número de vale',
   autorizacion: 'Autorización',
   fecha: 'Fecha',
   valor: 'Valor',

@@ -1,7 +1,7 @@
 /** Cómo se dice en pantalla cada dato con que se cruzan un vale y una cuenta por cobrar. */
 const DATOS: Record<string, string> = {
   lote: 'lote',
-  voucher: 'voucher',
+  voucher: 'número de vale',
   autorizacion: 'autorización',
   referencia: 'referencia',
   valor_total: 'valor',

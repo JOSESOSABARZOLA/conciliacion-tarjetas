@@ -21,8 +21,8 @@
 <p class="regla" role="note">
   <conc-icono nombre="alerta" />
   <span>
-    El motor propone un cruce en dos casos: cuando la cuenta por cobrar coincide con el vale en el lote, el voucher, el
-    valor y la fecha, pero no en la autorización; y cuando varias cuentas por cobrar tienen el lote, el voucher y la
+    El motor propone un cruce en dos casos: cuando la cuenta por cobrar coincide con el vale en el lote, el número, el
+    valor y la fecha, pero no en la autorización; y cuando varias cuentas por cobrar tienen el lote, el número y la
     autorización del vale y solo una tiene su importe. Ninguno queda conciliado hasta que una persona lo confirma. El vale
     y la cuenta por cobrar no se modifican: solo se guarda la decisión.
   </span>
@@ -83,11 +83,11 @@
                   [checked]="seleccion().has(cruce.matchId)"
                   [disabled]="!seConfirmaEnLote(cruce)"
                   (change)="elegir(cruce, $event.checked)"
-                  [aria-label]="'Elegir el cruce del voucher ' + (cruce.vale.voucher ?? cruce.matchId)"
+                  [aria-label]="'Elegir el cruce del vale ' + (cruce.vale.voucher ?? cruce.matchId)"
                 />
               }
               <h3 [id]="'cruce-' + cruce.matchId">
-                Voucher <span class="mono">{{ cruce.vale.voucher ?? '—' }}</span> ·
+                Vale <span class="mono">{{ cruce.vale.voucher ?? '—' }}</span> ·
                 <span class="importe-del-titulo">{{ cruce.vale.valor | importe }}</span>
               </h3>
               <conc-estado dominio="cruce" [codigo]="cruce.estado" />
@@ -132,21 +132,21 @@
             @if (cruce.otrasDelLoteYVoucher.length > 0) {
               <section class="otras" [attr.aria-labelledby]="'otras-' + cruce.matchId">
                 <h4 [id]="'otras-' + cruce.matchId">
-                  Otras cuentas por cobrar con el mismo lote y voucher
+                  Otras cuentas por cobrar con el mismo lote y número de vale
                   <span class="numero">({{ cruce.otrasDelLoteYVoucher.length }})</span>
                 </h4>
                 <div class="caja-tabla">
                   <table class="tabla">
                     <caption class="solo-lector">
-                      Las otras cuentas por cobrar del ERP con el lote y el voucher del vale, tal como están en el ERP,
+                      Las otras cuentas por cobrar del ERP con el lote y el número del vale, tal como están en el ERP,
                       y lo que no coincide con él
                     </caption>
                     <thead>
                       <tr>
                         <th scope="col">Asiento</th>
-                        <!-- El lote y el voucher como están en el ERP, para buscarlos en sus cuentas por cobrar (AP-317) -->
+                        <!-- El lote y el número del vale como están en el ERP, para buscarlos en sus cuentas por cobrar (AP-317) -->
                         <th scope="col">Lote</th>
-                        <th scope="col">Voucher</th>
+                        <th scope="col">Vale</th>
                         <th scope="col">Valor</th>
                         <th scope="col">No coincide con el vale</th>
                         <th scope="col">Fecha</th>

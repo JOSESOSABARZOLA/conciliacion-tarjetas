@@ -247,7 +247,7 @@ export class Exportacion implements OnInit {
     }
     await this.hacer(async () => {
       await firstValueFrom(this.exportaciones.rechazada(exportacion.id, detalle));
-      this.avisos.exito(`${exportacion.nombre} rechazado por el ERP. Anúlelo para volver a exportar sus vouchers.`);
+      this.avisos.exito(`${exportacion.nombre} rechazado por el ERP. Anúlelo para volver a exportar sus vales.`);
     });
   }
 
@@ -260,7 +260,7 @@ export class Exportacion implements OnInit {
     }
     await this.hacer(async () => {
       await firstValueFrom(this.exportaciones.anular(exportacion.id, motivo));
-      this.avisos.exito(`${exportacion.nombre} anulado: sus vouchers se pueden exportar otra vez.`);
+      this.avisos.exito(`${exportacion.nombre} anulado: sus vales se pueden exportar otra vez.`);
     });
   }
 

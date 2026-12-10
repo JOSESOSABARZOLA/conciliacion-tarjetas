@@ -18,7 +18,7 @@ test.describe('Corte (rediseño, plan §7)', () => {
     await expect(composicion.locator('tbody tr')).toHaveCount(5);
     await expect(composicion).toContainText('La ecuación de control cuadra');
 
-    await expect(page.getByRole('table', { name: 'Vouchers del corte (7)' }).locator('tbody tr')).toHaveCount(7);
+    await expect(page.getByRole('table', { name: 'Vales del corte (7)' }).locator('tbody tr')).toHaveCount(7);
     expect(sinRespuesta).toEqual([]);
   });
 

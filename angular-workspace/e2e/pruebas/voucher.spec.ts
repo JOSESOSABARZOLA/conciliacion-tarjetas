@@ -7,7 +7,7 @@ test.describe('Detalle del voucher (rediseño, plan §7)', () => {
     const { sinRespuesta } = await conApiSintetica(page, apiDelVoucher501());
     await page.goto('/cortes/7/vouchers/501');
 
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Voucher 979018');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vale 979018');
     const franja = page.locator('dl.franja');
     await expect(franja).toContainText('USD 377,70');
     const cruce = page.getByRole('region', { name: 'Vale y cuenta por cobrar' });

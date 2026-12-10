@@ -44,7 +44,7 @@ describe('Confirmacion (CUI-29)', () => {
       consecuencia: 'El vale vuelve a la bandeja de errores.',
       accion: 'Rechazar',
       resumen: [
-        { etiqueta: 'Voucher', valor: '450021' },
+        { etiqueta: 'Vale', valor: '450021' },
         { etiqueta: 'Regla', valor: 'vale-cxc-por-fecha' },
       ],
     });
@@ -52,7 +52,7 @@ describe('Confirmacion (CUI-29)', () => {
     TestBed.tick();
     const etiquetas = Array.from(document.querySelectorAll('conc-confirmacion dt')).map((dt) => dt.textContent?.trim());
     const valores = Array.from(document.querySelectorAll('conc-confirmacion dd')).map((dd) => dd.textContent?.trim());
-    expect(etiquetas).toEqual(['Voucher', 'Regla']);
+    expect(etiquetas).toEqual(['Vale', 'Regla']);
     expect(valores).toEqual(['450021', 'vale-cxc-por-fecha']);
     boton('Cancelar').click();
     expect(await respuesta).toBeNull();

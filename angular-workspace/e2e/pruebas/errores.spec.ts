@@ -20,7 +20,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await conApiSintetica(page, apiDeLosErrores7());
     await page.goto('/errores/7');
 
-    const verRastro = page.getByRole('button', { name: 'Ver el rastro del error del voucher 916583' });
+    const verRastro = page.getByRole('button', { name: 'Ver el rastro del error del vale 916583' });
     await verRastro.click();
     const panel = page.getByRole('region', { name: 'Rastro del error: Sin registro contable' });
     await expect(panel).toBeVisible();
@@ -38,7 +38,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await conApiSintetica(page, apiDeLosErrores7());
     await page.goto('/errores/7');
 
-    await page.getByRole('button', { name: 'Ver el rastro del error del voucher 916583' }).click();
+    await page.getByRole('button', { name: 'Ver el rastro del error del vale 916583' }).click();
     const dialogo = page.getByRole('dialog', { name: 'Rastro del error: Sin registro contable' });
     await expect(dialogo).toBeVisible();
     await expect(dialogo).toHaveAttribute('aria-modal', 'true');

@@ -116,7 +116,7 @@ describe('DetalleDeVoucher (SCR-007)', () => {
     http.expectOne('/api/v1/transacciones/501').flush(DETALLE);
     await estable();
 
-    expect(elemento.querySelector('h1')?.textContent).toContain('Voucher 450021');
+    expect(elemento.querySelector('h1')?.textContent).toContain('Vale 450021');
     expect(Array.from(elemento.querySelectorAll('h2')).map((h2) => h2.textContent?.trim())).toEqual([
       'Vale y cuenta por cobrar',
       'Datos',
@@ -163,7 +163,7 @@ describe('DetalleDeVoucher (SCR-007)', () => {
     await estable();
 
     expect(seccion(elemento, 'Vale y cuenta por cobrar').textContent).toContain('Sin cruce con una cuenta por cobrar.');
-    expect(seccion(elemento, 'Cálculos').textContent).toContain('Sin cálculos para este voucher.');
+    expect(seccion(elemento, 'Cálculos').textContent).toContain('Sin cálculos para este vale.');
     expect(seccion(elemento, 'Datos').textContent).toContain('Ningún dato cambió al normalizarlo.');
     expect(seccion(elemento, 'Historia').textContent).toContain('Ninguno');
   });
@@ -175,7 +175,7 @@ describe('DetalleDeVoucher (SCR-007)', () => {
       .flush({ codigo: 'RECURSO_NO_ENCONTRADO' }, { status: 404, statusText: 'Not Found' });
     await estable();
 
-    expect(elemento.querySelector('[role="alert"]')?.textContent).toContain('No se encontró el voucher.');
+    expect(elemento.querySelector('[role="alert"]')?.textContent).toContain('No se encontró el vale.');
     expect(elemento.querySelector('a')?.getAttribute('href')).toBe('/cortes/7');
   });
 
@@ -205,7 +205,7 @@ describe('DetalleDeVoucher (SCR-007)', () => {
     const titulo = (fila: Element) => fila.querySelector('th')?.textContent?.replace(/\s+/g, ' ').trim();
     expect(filas.map(titulo)).toEqual([
       'Lote Llave',
-      'Voucher Llave',
+      'Número de vale Llave',
       'Valor Llave',
       'Fecha Llave',
       'Autorización',

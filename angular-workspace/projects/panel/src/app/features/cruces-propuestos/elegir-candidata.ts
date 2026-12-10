@@ -22,11 +22,11 @@ export interface DatosDeLaEleccion {
     <h2 mat-dialog-title>Elegir la cuenta por cobrar</h2>
     <mat-dialog-content>
       <p>
-        Vale del lote {{ datos.cruce.vale.lote ?? '—' }}, voucher {{ datos.cruce.vale.voucher ?? '—' }}, del
+        Vale {{ datos.cruce.vale.voucher ?? '—' }} del lote {{ datos.cruce.vale.lote ?? '—' }}, del
         {{ datos.cruce.vale.fecha | fecha }}, por {{ datos.cruce.vale.valor | importe }}, con la autorización
         {{ datos.cruce.vale.autorizacion ?? '—' }}.
       </p>
-      <p>Todas tienen su lote, su voucher y su valor. El vale y la cuenta por cobrar no se modifican.</p>
+      <p>Todas tienen su lote, su número de vale y su valor. El vale y la cuenta por cobrar no se modifican.</p>
       <table class="tabla">
         <caption>Cuentas por cobrar que se pueden cruzar con el vale</caption>
         <thead>

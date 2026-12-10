@@ -90,7 +90,7 @@ export class RastroDelError {
   protected readonly grupos = computed(() => [
     { titulo: 'Cuentas por cobrar candidatas', cuentas: this.rastro().candidatas },
     {
-      titulo: 'Cuentas por cobrar parecidas: tienen su lote y su voucher, pero no son candidatas',
+      titulo: 'Cuentas por cobrar parecidas: tienen el lote y el número del vale, pero no son candidatas',
       cuentas: this.rastro().parecidas,
     },
   ]);

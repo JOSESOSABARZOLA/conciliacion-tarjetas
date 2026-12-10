@@ -138,7 +138,7 @@ describe('TransaccionesDelCorte', () => {
     await estable();
 
     const vacio = elemento.querySelector('conc-estado-vacio') as HTMLElement;
-    expect(vacio.querySelector('.titulo')?.textContent).toBe('Ningún voucher coincide con los filtros');
+    expect(vacio.querySelector('.titulo')?.textContent).toBe('Ningún vale coincide con los filtros');
     expect(vacio.querySelector('.detalle')?.textContent).toMatch(/^Estado «.+» · estado «.+» · búsqueda «4512» · marca «DINERS»$/);
     expect(vacio.textContent).toContain('Limpiar filtros');
     const exportar = Array.from(elemento.querySelectorAll('a')).find((enlace) =>
@@ -158,7 +158,7 @@ describe('TransaccionesDelCorte', () => {
       enlace.textContent?.includes('Ver detalle'),
     );
     expect(enlaces.map((enlace) => enlace.getAttribute('href'))).toEqual(['/cortes/7/vouchers/501', '/cortes/7/vouchers/502']);
-    expect(enlaces[0].getAttribute('aria-label')).toBe('Ver el detalle del voucher 004512');
+    expect(enlaces[0].getAttribute('aria-label')).toBe('Ver el detalle del vale 004512');
   });
 
   it('CP-051-02-3 con la lista en la dirección, pide esa página con esos filtros, ignora lo que no reconoce y, si la página ya no existe, muestra la última', async () => {

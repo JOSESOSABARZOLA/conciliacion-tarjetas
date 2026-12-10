@@ -1,14 +1,14 @@
 @if (noEncontrado()) {
-  <h1 class="encabezado">Detalle del voucher</h1>
-  <p role="alert">No se encontró el voucher.</p>
+  <h1 class="encabezado">Detalle del vale</h1>
+  <p role="alert">No se encontró el vale.</p>
   <a mat-button [routerLink]="volverAlCorte()" [state]="alVolver()">Volver al corte</a>
 } @else if (error(); as diagnostico) {
-  <h1 class="encabezado">Detalle del voucher</h1>
+  <h1 class="encabezado">Detalle del vale</h1>
   <conc-diagnostico [diagnostico]="diagnostico" />
   <a mat-button [routerLink]="volverAlCorte()" [state]="alVolver()">Volver al corte</a>
 } @else if (detalle(); as d) {
   <conc-encabezado
-    [titulo]="'Voucher ' + (d.vale.voucher ?? 'sin número')"
+    [titulo]="'Vale ' + (d.vale.voucher ?? 'sin número')"
     contexto="Cómo llegó, con qué se concilia y qué se ha hecho con él"
   >
     <conc-estado conc-estados dominio="voucher" [codigo]="d.vale.estado" />
@@ -22,7 +22,7 @@
       }
     </ng-container>
   </conc-encabezado>
-  <dl class="franja" aria-label="El voucher">
+  <dl class="franja" aria-label="El vale">
     <div class="valor">
       <dt>Valor</dt>
       <dd class="importe">{{ d.vale.valor | importe }}</dd>
@@ -224,7 +224,7 @@
   <section class="seccion" aria-labelledby="voucher-calculos">
     <h2 id="voucher-calculos" class="titulo-seccion">Cálculos</h2>
     @if (d.calculos.length === 0) {
-      <p>Sin cálculos para este voucher.</p>
+      <p>Sin cálculos para este vale.</p>
     } @else {
       <p class="ayuda">Los vigentes, con la versión del pack de la corrida que los hizo.</p>
       <ul class="calculos">
@@ -285,5 +285,5 @@
   </div>
   </div>
 } @else {
-  <conc-cargando [lineas]="6" texto="Cargando el detalle del voucher" />
+  <conc-cargando [lineas]="6" texto="Cargando el detalle del vale" />
 }

@@ -212,7 +212,7 @@ describe('Errores', () => {
     expect(dialogo.textContent).toContain('Rastro del error: Sin registro contable');
     expect(dialogo.textContent).toContain('LIQ-SINT-01.XLS');
     expect(dialogo.textContent).toContain('EUNREC');
-    expect(dialogo.textContent).toContain('lote, voucher y autorización (concilia solo)');
+    expect(dialogo.textContent).toContain('lote, número de vale y autorización (concilia solo)');
     expect(dialogo.textContent).toContain('Cuentas por cobrar parecidas');
     expect(dialogo.textContent).toContain('autorización y valor');
     expect(dialogo.textContent).toContain('El motor · Abierto por la corrida 20');
@@ -233,7 +233,7 @@ describe('Errores', () => {
     expect(dialogo.textContent).toContain('Rastro del error: Sin registro contable');
 
     const enlace = Array.from(elemento.querySelectorAll<HTMLAnchorElement>('tbody tr a')).find((candidato) =>
-      candidato.textContent?.includes('Ver voucher'),
+      candidato.textContent?.includes('Ver vale'),
     ) as HTMLAnchorElement;
     expect(enlace.getAttribute('href')).toBe('/cortes/7/vouchers/51');
   });

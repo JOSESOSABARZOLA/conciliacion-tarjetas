@@ -30,7 +30,7 @@ export interface DocumentoDelErp {
     <h2 mat-dialog-title>Registrar el documento del ERP</h2>
     <form [formGroup]="formulario" (ngSubmit)="confirmar()">
       <mat-dialog-content>
-        <p>El archivo queda contabilizado y ya no se puede anular. Sus vouchers quedan contabilizados con este documento.</p>
+        <p>El archivo queda contabilizado y ya no se puede anular. Sus vales quedan contabilizados con este documento.</p>
         <mat-form-field appearance="outline" class="campo">
           <mat-label>Número de documento</mat-label>
           <input matInput formControlName="numero" maxlength="100" />

@@ -186,7 +186,7 @@
                   />
                 </th>
               }
-              <th scope="col">Voucher</th>
+              <th scope="col">Vale</th>
               <th scope="col">Lote</th>
               <th scope="col">Autorización</th>
               <th scope="col" class="numero">Valor del liquidador</th>
@@ -197,7 +197,7 @@
               <th scope="col">Estado</th>
               <th scope="col">Asignado a</th>
               <th scope="col">Resuelto en</th>
-              <th scope="col">Rastro y voucher</th>
+              <th scope="col">Rastro y vale</th>
               @if (puedeOperar()) {
                 <th scope="col">Acciones</th>
               }
@@ -212,7 +212,7 @@
                       [checked]="seleccion().has(fila.id)"
                       [disabled]="fila.accionesDisponibles.length === 0"
                       (change)="elegir(fila, $event.checked)"
-                      [aria-label]="'Elegir el error del voucher ' + (fila.voucher ?? fila.id)"
+                      [aria-label]="'Elegir el error del vale ' + (fila.voucher ?? fila.id)"
                     />
                   </td>
                 }
@@ -237,7 +237,7 @@
                   <button
                     mat-button
                     type="button"
-                    [attr.aria-label]="'Ver el rastro del error del voucher ' + (fila.voucher ?? fila.id)"
+                    [attr.aria-label]="'Ver el rastro del error del vale ' + (fila.voucher ?? fila.id)"
                     (click)="verRastro(fila)"
                   >
                     Ver rastro
@@ -245,8 +245,8 @@
                   <a
                     mat-button
                     [routerLink]="['/cortes', corteId(), 'vouchers', fila.transaccionId]"
-                    [attr.aria-label]="'Ver el voucher ' + (fila.voucher ?? fila.id)"
-                    >Ver voucher</a
+                    [attr.aria-label]="'Ver el vale ' + (fila.voucher ?? fila.id)"
+                    >Ver vale</a
                   >
                 </td>
                 @if (puedeOperar()) {

@@ -317,7 +317,7 @@ export class CrucesPropuestos implements OnInit {
   /** Por qué el cruce espera a una persona: la otra cuenta por cobrar de otro importe, o lo que no coincide. */
   protected porQue(cruce: CrucePropuesto): string {
     if (cruce.porImporte) {
-      return 'En el ERP hay otra cuenta por cobrar con el mismo lote, voucher y autorización, pero con otro importe; se propone la única con el importe del vale';
+      return 'En el ERP hay otra cuenta por cobrar con el mismo lote, número de vale y autorización, pero con otro importe; se propone la única con el importe del vale';
     }
     if (cruce.noCoinciden.length > 0) {
       return 'En el ERP tiene ' + cruce.noCoinciden.map((dato) => DATOS[dato] ?? dato).join(' y ');
@@ -416,7 +416,7 @@ export class CrucesPropuestos implements OnInit {
   protected async confirmar(cruce: CrucePropuesto): Promise<void> {
     await this.hacer(async () => {
       const confirmado = await firstValueFrom(this.api.confirmar(cruce.matchId));
-      this.avisos.exito(`Cruce del voucher ${nombreDelVoucher(cruce)} confirmado ${quienYCuando(confirmado)}.`);
+      this.avisos.exito(`Cruce del vale ${nombreDelVoucher(cruce)} confirmado ${quienYCuando(confirmado)}.`);
     });
   }
 
@@ -439,7 +439,7 @@ export class CrucesPropuestos implements OnInit {
     await this.hacer(async () => {
       const confirmado = await firstValueFrom(this.api.confirmar(cruce.matchId, elegida));
       this.avisos.exito(
-        `Voucher ${nombreDelVoucher(cruce)} cruzado con la cuenta por cobrar elegida ${quienYCuando(confirmado)}.`,
+        `Vale ${nombreDelVoucher(cruce)} cruzado con la cuenta por cobrar elegida ${quienYCuando(confirmado)}.`,
       );
     });
   }
@@ -459,7 +459,7 @@ export class CrucesPropuestos implements OnInit {
     const motivo = respuesta.motivo;
     await this.hacer(async () => {
       await firstValueFrom(this.api.rechazar(cruce.matchId, motivo));
-      this.avisos.exito(`Cruce del voucher ${nombreDelVoucher(cruce)} rechazado.`);
+      this.avisos.exito(`Cruce del vale ${nombreDelVoucher(cruce)} rechazado.`);
     });
   }
 
@@ -489,7 +489,7 @@ export class CrucesPropuestos implements OnInit {
   private resumen(cruce: CrucePropuesto): DatoDelResumen[] {
     const { vale, cuentaPorCobrar } = cruce;
     return [
-      { etiqueta: 'Voucher', valor: `${vale.voucher ?? '—'}, lote ${vale.lote ?? '—'}` },
+      { etiqueta: 'Número de vale', valor: `${vale.voucher ?? '—'}, lote ${vale.lote ?? '—'}` },
       { etiqueta: 'Liquidación', valor: vale.liquidacion ?? '—' },
       {
         etiqueta: 'Vale',

@@ -7,15 +7,15 @@
   </a>
 </div>
 
-<form class="formulario filtros" [formGroup]="filtros" aria-label="Filtros del detalle voucher a voucher">
+<form class="formulario filtros" [formGroup]="filtros" aria-label="Filtros del detalle vale a vale">
   <mat-form-field appearance="outline" subscriptSizing="dynamic" class="busqueda">
     <conc-icono matPrefix nombre="lupa" />
     <input
       matInput
       formControlName="texto"
       maxlength="100"
-      placeholder="Voucher, lote o autorización"
-      aria-label="Buscar por voucher, lote o autorización"
+      placeholder="Vale, lote o autorización"
+      aria-label="Buscar por vale, lote o autorización"
     />
   </mat-form-field>
   <!-- Diez estados sin conteo: una lista y no chips (plan de la iteración 2, 1.10). -->
@@ -64,19 +64,19 @@
 @if (pagina(); as resultado) {
   @if (resultado.content.length === 0) {
     @if (textoDeLosFiltros(); as filtrosActivos) {
-      <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún voucher coincide con los filtros" [detalle]="filtrosActivos">
+      <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún vale coincide con los filtros" [detalle]="filtrosActivos">
         <button mat-stroked-button type="button" (click)="limpiar()">Limpiar filtros</button>
       </conc-estado-vacio>
     } @else {
-      <conc-estado-vacio mensaje="Este corte no tiene vouchers" />
+      <conc-estado-vacio mensaje="Este corte no tiene vales" />
     }
   } @else {
     <div class="caja-tabla">
       <table class="tabla">
-        <caption class="solo-lector">Vouchers del corte ({{ resultado.totalElements }})</caption>
+        <caption class="solo-lector">Vales del corte ({{ resultado.totalElements }})</caption>
         <thead>
           <tr>
-            <th scope="col">Voucher</th>
+            <th scope="col">Vale</th>
             <th scope="col">Lote</th>
             <th scope="col">Autorización</th>
             <th scope="col">Liquidación</th>
@@ -114,7 +114,7 @@
                   [routerLink]="['/cortes', corteId(), 'vouchers', voucher.transaccionId]"
                   [state]="{ volverA: direccion() }"
                   [attr.data-transaccion]="voucher.transaccionId"
-                  [attr.aria-label]="'Ver el detalle del voucher ' + (voucher.voucher ?? 'sin número')"
+                  [attr.aria-label]="'Ver el detalle del vale ' + (voucher.voucher ?? 'sin número')"
                   >Ver detalle</a
                 >
               </td>
@@ -123,6 +123,6 @@
         </tbody>
       </table>
     </div>
-    <conc-paginacion [pagina]="resultado" nombre="vouchers" (cambio)="verPagina($event)" />
+    <conc-paginacion [pagina]="resultado" nombre="vales" (cambio)="verPagina($event)" />
   }
 }

@@ -9,7 +9,7 @@ test.describe('Cruces por confirmar (rediseño, plan §7)', () => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLosCruces7());
     await page.goto('/cortes/7/cruces-propuestos');
 
-    const cruce = page.getByRole('article', { name: 'Voucher 596700 · USD 243,41' });
+    const cruce = page.getByRole('article', { name: 'Vale 596700 · USD 243,41' });
     await expect(cruce).toBeVisible();
     await expect(cruce.locator('.comparacion .difiere')).toHaveCount(1);
     await expect(cruce.locator('.comparacion .difiere')).toHaveText('675728');
@@ -25,8 +25,8 @@ test.describe('Cruces por confirmar (rediseño, plan §7)', () => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLosCruces7());
     await page.goto('/cortes/7/cruces-propuestos');
 
-    const cruce = page.getByRole('article', { name: 'Voucher 596700 · USD 243,41' });
-    const otras = cruce.getByRole('region', { name: 'Otras cuentas por cobrar con el mismo lote y voucher (1)' });
+    const cruce = page.getByRole('article', { name: 'Vale 596700 · USD 243,41' });
+    const otras = cruce.getByRole('region', { name: 'Otras cuentas por cobrar con el mismo lote y número de vale (1)' });
     await expect(otras).toBeVisible();
     const fila = otras.getByRole('row').nth(1);
     await expect(fila).toContainText('AS-SINT-00047');
@@ -34,7 +34,7 @@ test.describe('Cruces por confirmar (rediseño, plan §7)', () => {
     await expect(otras.getByRole('columnheader')).toHaveText([
       'Asiento',
       'Lote',
-      'Voucher',
+      'Vale',
       'Valor',
       'No coincide con el vale',
       'Fecha',
@@ -46,7 +46,7 @@ test.describe('Cruces por confirmar (rediseño, plan §7)', () => {
     await expect(fila.getByRole('cell').nth(4)).toHaveText('autorización y valor');
     await expect(fila.getByRole('cell').nth(7)).toHaveText('No');
     await expect(cruce).not.toContainText('Se pueden elegir en su lugar');
-    await expect(page.getByRole('article', { name: 'Voucher 601188 · USD 48,00' }).getByRole('region')).toHaveCount(0);
+    await expect(page.getByRole('article', { name: 'Vale 601188 · USD 48,00' }).getByRole('region')).toHaveCount(0);
     expect(sinRespuesta).toEqual([]);
   });
 

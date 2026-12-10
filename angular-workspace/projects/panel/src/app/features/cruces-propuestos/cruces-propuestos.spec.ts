@@ -138,7 +138,7 @@ describe('CrucesPropuestos', () => {
     await estable();
 
     expect(document.body.textContent).toContain(
-      'Cruce del voucher 450021 confirmado por Prueba ANALISTA el 06-dic-2026 10:00.',
+      'Cruce del vale 450021 confirmado por Prueba ANALISTA el 06-dic-2026 10:00.',
     );
     expect(elemento.querySelectorAll('.cruce').length).toBe(1);
   });
@@ -220,7 +220,7 @@ describe('CrucesPropuestos', () => {
     const { http, estable, elemento } = await abrir(true, { ...PAGINA, content: [SIN_OTRA, porImporte], totalElements: 2 });
 
     const fila = elemento.querySelectorAll('.cruce')[1];
-    expect(fila.textContent).toContain('En el ERP hay otra cuenta por cobrar con el mismo lote, voucher y autorización, pero con otro importe; se propone la única con el importe del vale');
+    expect(fila.textContent).toContain('En el ERP hay otra cuenta por cobrar con el mismo lote, número de vale y autorización, pero con otro importe; se propone la única con el importe del vale');
     expect(boton(fila, 'Elegir otra')).toBeUndefined();
     expect(casilla(fila).disabled).toBe(true);
     expect(casilla(elemento.querySelectorAll('.cruce')[0]).disabled).toBe(false);
@@ -270,7 +270,7 @@ describe('CrucesPropuestos', () => {
     const [sinOtras, conOtras] = Array.from(elemento.querySelectorAll('.cruce'));
     expect(sinOtras.querySelector('.otras')).toBeNull();
     expect(conOtras.querySelector('.por-que')?.textContent).toContain('se propone la única con el importe del vale');
-    expect(conOtras.querySelector('.otras h4')?.textContent).toContain('Otras cuentas por cobrar con el mismo lote y voucher (2)');
+    expect(conOtras.querySelector('.otras h4')?.textContent).toContain('Otras cuentas por cobrar con el mismo lote y número de vale (2)');
     const filas = Array.from(conOtras.querySelectorAll('.otras tbody tr')).map((fila) =>
       Array.from(fila.querySelectorAll('td')).map((celda) => celda.textContent?.trim()),
     );
@@ -279,7 +279,7 @@ describe('CrucesPropuestos', () => {
     expect(filas[0][7]).toBe('No');
     // El lote y el voucher como están en el ERP, para buscarlos en sus cuentas por cobrar (AP-317)
     const cabeceras = Array.from(conOtras.querySelectorAll('.otras thead th')).map((th) => th.textContent?.trim());
-    expect(cabeceras.slice(0, 3)).toEqual(['Asiento', 'Lote', 'Voucher']);
+    expect(cabeceras.slice(0, 3)).toEqual(['Asiento', 'Lote', 'Vale']);
     expect(filas[1].slice(1, 3)).toEqual(['00777001', '00450021']);
     expect(filas[1][4]).toBe('autorización, fecha y valor');
     expect(filas[1][7]).toBe('Sí');
@@ -339,7 +339,7 @@ describe('CrucesPropuestos', () => {
     const resumen = Object.fromEntries(
       Array.from(dialogo.querySelectorAll('dt')).map((dt) => [dt.textContent?.trim(), dt.nextElementSibling?.textContent?.trim()]),
     );
-    expect(resumen['Voucher']).toBe('450021, lote 777001');
+    expect(resumen['Número de vale']).toBe('450021, lote 777001');
     expect(resumen['Vale']).toBe('17-nov-2026, USD 125,40, autorización 998811');
     expect(resumen['Cuenta por cobrar en el ERP']).toBe('asiento AS-SINT-00003, 17-nov-2026, USD 125,40, autorización 9988117');
     expect(resumen['Regla']).toBe('vale-cxc-por-fecha');

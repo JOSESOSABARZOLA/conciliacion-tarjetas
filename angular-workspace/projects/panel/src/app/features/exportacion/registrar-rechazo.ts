@@ -19,7 +19,7 @@ import { MatInputModule } from '@angular/material/input';
     <h2 mat-dialog-title>Registrar el rechazo del ERP</h2>
     <form [formGroup]="formulario" (ngSubmit)="confirmar()">
       <mat-dialog-content>
-        <p>El archivo queda rechazado. Para volver a exportar sus vouchers, anúlelo después.</p>
+        <p>El archivo queda rechazado. Para volver a exportar sus vales, anúlelo después.</p>
         <mat-form-field appearance="outline" class="campo">
           <mat-label>Qué dijo el ERP</mat-label>
           <textarea matInput formControlName="detalle" rows="3" maxlength="1000"></textarea>

@@ -106,8 +106,8 @@ export class TransaccionesDelCorte {
   /** El chip elegido: el único estado del filtro, o «Todos» sin ninguno. */
   protected readonly estadoElegido = signal('');
   protected readonly ordenes = [
-    { valor: 'voucher,asc', etiqueta: 'Voucher, ascendente' },
-    { valor: 'voucher,desc', etiqueta: 'Voucher, descendente' },
+    { valor: 'voucher,asc', etiqueta: 'Vale, ascendente' },
+    { valor: 'voucher,desc', etiqueta: 'Vale, descendente' },
     { valor: 'lote,asc', etiqueta: 'Lote' },
     { valor: 'liquidacion,asc', etiqueta: 'Liquidación' },
     { valor: 'valorBruto,desc', etiqueta: 'Valor, de mayor a menor' },
