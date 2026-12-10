@@ -40,6 +40,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @Tag("integracion")
@@ -128,6 +129,64 @@ class CorteYCorridasTest {
                         .containsEntry("estado", "COMPLETADA")
                         .containsEntry("cuadra", true)
                         .containsEntry("pctCruce", "73.68"));
+    }
+
+    @Test
+    @DisplayName("CP-024-01-11 Lo que falta para cerrar el corte está al día: confirmar un cruce débil y declarar un"
+            + " sobrante bajan los débiles y suben los sobrantes sin otra corrida (AP-327)")
+    void loQueFaltaEstaAlDia() throws Exception {
+        EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.cargarReporteConNovedadesDeCaja(escenario);
+        escenarios.conciliar(escenario);
+        long debiles = contarVales(escenario, "PROPUESTA_DEBIL");
+        assertThat(debiles).as("el escenario deja cruces débiles por confirmar").isPositive();
+        long match = jdbc.queryForObject(
+                "SELECT min(m.id) FROM matches m JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
+                        + " WHERE t.corte_id = ? AND m.estado = 'PROPUESTO'",
+                Long.class,
+                escenario.corteId());
+        Long error = jdbc.queryForObject(
+                "SELECT min(id) FROM errores_conciliacion WHERE corte_id = ? AND motivo = 'SIN_REGISTRO'",
+                Long.class,
+                escenario.corteId());
+        assertThat(error)
+                .as("el escenario deja un vale sin registro para declararlo sobrante")
+                .isNotNull();
+        detalle(escenario)
+                .andExpect(jsonPath("$.checklistCierre.debilesPendientes").value(debiles))
+                .andExpect(jsonPath("$.checklistCierre.sobrantesSinExportar").value(0));
+
+        mvc.perform(post("/api/v1/matches/" + match + "/confirmar")
+                        .with(UsuariosDePrueba.sesion(usuarios, "ANALISTA"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/errores/acciones")
+                        .with(UsuariosDePrueba.sesion(usuarios, "ANALISTA"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"errorIds\":[" + error + "],\"accion\":\"DERIVAR_SOBRANTE\",\"parametros\":{}}"))
+                .andExpect(status().isOk());
+
+        detalle(escenario)
+                .andExpect(jsonPath("$.checklistCierre.debilesPendientes").value(debiles - 1))
+                .andExpect(jsonPath("$.checklistCierre.sobrantesSinExportar").value(1));
+    }
+
+    private ResultActions detalle(Escenario escenario) throws Exception {
+        return mvc.perform(
+                        get("/api/v1/cortes/" + escenario.corteId()).with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk());
+    }
+
+    private long contarVales(Escenario escenario, String estado) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM transacciones_canonicas WHERE corte_id = ? AND estado = ?",
+                Long.class,
+                escenario.corteId(),
+                estado);
     }
 
     @Test

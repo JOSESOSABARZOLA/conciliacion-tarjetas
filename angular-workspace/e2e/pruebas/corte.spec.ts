@@ -10,7 +10,9 @@ test.describe('Corte (rediseño, plan §7)', () => {
     const cifras = page.getByRole('region', { name: 'Cifras del corte' });
     // Vales, cruce, errores abiertos y cruces débiles por confirmar; los 7 que esperan al banco, en la composición (I2-D12)
     await expect(cifras.locator('conc-tarjeta-de-cifra .valor')).toHaveText(['19', '26,32 %', '4', '2']);
-    await expect(cifras.locator('conc-tarjeta-de-cifra').last()).toContainText('USD 291,41');
+    // Los débiles son los de ahora (checklistCierre), sin el importe de la corrida (AP-327)
+    await expect(cifras.locator('conc-tarjeta-de-cifra').last()).toContainText('Pendiente');
+    await expect(cifras.locator('conc-tarjeta-de-cifra').last()).not.toContainText('USD');
     await expect(cifras.locator('conc-tarjeta-de-cifra').first()).toContainText('USD 4.910,44 declarados');
 
     const composicion = page.locator('conc-balance-de-la-corrida');

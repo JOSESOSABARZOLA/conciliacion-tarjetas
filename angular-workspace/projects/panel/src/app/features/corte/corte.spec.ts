@@ -212,7 +212,7 @@ describe('Corte', () => {
       ['19', 'USD 9.876,54 declarados'],
       ['73,68 %', 'De la última conciliación'],
       ['5', 'USD 2.500,00'],
-      ['0', 'USD 0,00'],
+      ['0', 'Ninguno por confirmar'],
     ]);
     const revisar = elemento.querySelectorAll('conc-tarjeta-de-cifra')[2].querySelector('a');
     expect(revisar?.getAttribute('href')).toBe('/errores/7');
@@ -220,7 +220,7 @@ describe('Corte', () => {
   });
 
   it('CP-RNF070-45 la cuarta tarjeta son los cruces débiles por confirmar; sin errores abiertos, la tarjeta lo celebra', async () => {
-    const { fixture, http, elemento } = await abrir();
+    const { fixture, http, elemento } = await abrir({ ...CORTE, checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 2 } });
 
     http.expectOne('/api/v1/corridas/12').flush({
       ...CORRIDA_12,
@@ -237,10 +237,29 @@ describe('Corte', () => {
     expect(errores.querySelector('a')).toBeNull();
     expect(debiles.querySelector('.etiqueta')?.textContent).toBe('Cruces débiles por confirmar');
     expect(debiles.querySelector('.valor')?.textContent?.trim()).toBe('2');
-    expect(debiles.querySelector('.detalle')?.textContent).toBe('USD 143,72');
     expect(debiles.querySelector('.motivo')?.textContent?.trim()).toBe('Pendiente');
     expect(debiles.querySelector('a')?.getAttribute('href')).toBe('/cortes/7/cruces-propuestos');
     expect(elemento.textContent).not.toContain('Esperando al banco');
+  });
+
+  it('CP-RNF070-67 los débiles de la tarjeta son los de ahora: confirmados después de la corrida, ya no piden nada y no muestran el importe de la corrida (AP-327)', async () => {
+    const { fixture, http, elemento } = await abrir({ ...CORTE, checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 0 } });
+
+    http.expectOne('/api/v1/corridas/12').flush({
+      ...CORRIDA_12,
+      resultados: { ...CORRIDA_12.resultados!, propuestasDebiles: 1 },
+      montos: { ...CORRIDA_12.montos!, propuestasDebiles: '143.72' },
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const debiles = elemento.querySelectorAll('conc-tarjeta-de-cifra')[3];
+    expect(debiles.querySelector('.valor')?.textContent?.trim()).toBe('0');
+    expect(debiles.querySelector('.detalle')?.textContent).toBe('Ninguno por confirmar');
+    expect(debiles.querySelector('.resuelta')).not.toBeNull();
+    expect(debiles.querySelector('.motivo')).toBeNull();
+    expect(debiles.querySelector('a')).toBeNull();
+    expect(debiles.textContent).not.toContain('USD 143,72');
   });
 
   it('la lista para cerrar marca lo que está listo y lleva a donde se resuelve lo pendiente, sin contar los pasos (D6)', async () => {

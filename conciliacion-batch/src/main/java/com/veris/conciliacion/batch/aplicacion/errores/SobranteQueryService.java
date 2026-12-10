@@ -93,6 +93,14 @@ public class SobranteQueryService {
         return new PaginaDeSobrantes(listados(filas), pagina, tamano, total, (int) ((total + tamano - 1) / tamano));
     }
 
+    /**
+     * Los sobrantes del corte que siguen registrados, sin exportar, contados ahora (AP-327): no los de la última corrida.
+     */
+    @Transactional(readOnly = true)
+    public long sinExportarDelCorte(long corteId) {
+        return sobrantes.contar(new SobranteRepository.Filtros(null, corteId, "REGISTRADO", null, null, null));
+    }
+
     @Transactional(readOnly = true)
     public Optional<SobranteListado> porId(long id) {
         return sobrantes.porId(id).map(fila -> listados(List.of(fila)).getFirst());

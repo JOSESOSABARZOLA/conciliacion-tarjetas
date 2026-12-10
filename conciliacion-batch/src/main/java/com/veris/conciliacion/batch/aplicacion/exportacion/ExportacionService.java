@@ -18,8 +18,6 @@ import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
 import com.veris.conciliacion.batch.aplicacion.voucher.EstadoVoucherService;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
-import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.FiltrosDeTransacciones;
-import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.OrdenDeTransacciones;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.VoucherDeCorrida;
 import com.veris.conciliacion.batch.persistencia.exportacion.ExportacionRepository;
 import com.veris.conciliacion.batch.persistencia.exportacion.ExportacionRepository.ExportacionFila;
@@ -52,7 +50,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.springframework.dao.DuplicateKeyException;
@@ -246,13 +243,7 @@ public class ExportacionService {
                 .orElseThrow(() -> new ExportacionNoValida(Motivo.CORTE_INEXISTENTE, "No existe el corte " + corteId));
         List<VoucherDeCorrida> conciliados = vouchers.conciliadosDelCorte(corte.id());
         Money total = conciliados.stream().map(VoucherDeCorrida::valor).reduce(Money.CERO, Money::mas);
-        long debiles = vouchers.delCorte(
-                        corte.id(),
-                        new FiltrosDeTransacciones(Set.of("PROPUESTA_DEBIL"), Optional.empty(), Optional.empty()),
-                        OrdenDeTransacciones.VOUCHER_ASC,
-                        0,
-                        1)
-                .totalElementos();
+        long debiles = vouchers.propuestasDebilesDelCorte(corte.id());
         return new Opciones(
                 List.of(new PlantillaDisponible(PLANTILLA_CXC, conciliados.size(), total)),
                 errores.abiertosDelCorte(corte.id()),
