@@ -73,8 +73,12 @@
   <form class="anulacion" [formGroup]="formulario" (ngSubmit)="anular()">
     <!-- Quién anula sigue por definir (Q-65). -->
     <p>
-      Anular lo saca de la conciliación; si es una entrega, también sus Excel. No se puede anular lo que ya usó una
-      corrida completada. Regla provisional hasta que VERIS defina quién anula.
+      Un archivo anulado ya no se usa para nada: {{ efectoDeAnular() }} No se puede deshacer, pero el mismo archivo se
+      puede volver a subir.
+    </p>
+    <p>
+      No se puede anular lo que ya usó una corrida completada ni un estado de cuenta con un cruce bancario confirmado.
+      Regla provisional hasta que VERIS defina quién anula.
     </p>
     <mat-form-field appearance="outline" class="motivo">
       <mat-label>Motivo de la anulación</mat-label>

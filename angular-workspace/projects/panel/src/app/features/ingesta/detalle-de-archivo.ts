@@ -126,6 +126,9 @@ export class DetalleDeArchivo {
     }
   }
 
+  /** Qué deja inválido anular, según el tipo de archivo (AP-321). */
+  protected readonly efectoDeAnular = computed(() => efectoDeAnular(this.datos().archivo.tipo));
+
   protected sePuedeAnular(): boolean {
     return this.datos().puedeAnular && this.datos().archivo.estado !== 'ANULADO';
   }
@@ -145,5 +148,24 @@ export class DetalleDeArchivo {
     } finally {
       this.anulando.set(false);
     }
+  }
+}
+
+function efectoDeAnular(tipo: string): string {
+  switch (tipo) {
+    case 'LIQUIDACION':
+      return (
+        'sus vales y sus liquidaciones quedan anulados y sus errores, descartados; si es una entrega, también' +
+        ' sus Excel.'
+      );
+    case 'PARTIDAS_ABIERTAS_ERP':
+      return (
+        'sus cuentas por cobrar dejan de estar vigentes y, si es el último reporte del ERP, no se podrá' +
+        ' conciliar hasta cargar otro.'
+      );
+    case 'ESTADO_CUENTA':
+      return 'sus movimientos quedan anulados y sus cruces bancarios propuestos, rechazados.';
+    default:
+      return '';
   }
 }

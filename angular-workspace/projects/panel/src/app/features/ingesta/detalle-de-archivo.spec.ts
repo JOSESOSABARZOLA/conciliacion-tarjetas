@@ -91,6 +91,13 @@ describe('DetalleDeArchivo', () => {
     expect(tabla.textContent).toContain('EUN5NU: 2; Columna 33: DATO-SUELTO');
   });
 
+  it('AP-321 dice qué deja inválido anular: los vales y las liquidaciones de una entrega', async () => {
+    const { elemento } = await abrir(true);
+    const aviso = elemento.querySelector('form.anulacion')?.textContent ?? '';
+    expect(aviso).toContain('ya no se usa para nada');
+    expect(aviso).toContain('sus vales y sus liquidaciones quedan anulados');
+    expect(aviso).toContain('el mismo archivo se puede volver a subir');
+  });
   it('AP-219 sin motivo no anula, y un rol que no opera no ve la anulación', async () => {
     const { elemento } = await abrir(true);
     elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
