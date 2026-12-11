@@ -172,6 +172,15 @@ public class VoucherQueryService {
         return vouchers.normalizadosDeLiquidacionesPagadas(archivos);
     }
 
+    /**
+     * Los vales del corte con un cruce débil que nadie confirmó ni rechazó todavía, contados ahora: confirmar o rechazar
+     * uno los baja sin otra corrida (AP-327).
+     */
+    @Transactional(readOnly = true)
+    public long propuestasDebilesDelCorte(long corteId) {
+        return vouchers.contarDelCorte(corteId, "PROPUESTA_DEBIL");
+    }
+
     /** Los vales del corte que esperan al banco: siguen normalizados (AP-293, D-P3). */
     @Transactional(readOnly = true)
     public long esperandoAlBanco(long corteId) {

@@ -217,7 +217,9 @@ export class Corte implements OnInit {
   protected readonly mostrar = mostrarLaSeccion;
   /**
    * Las cuatro cifras del corte, de la última corrida completada: no hay tarjetas sin ella. Como `Corte-v2`, la cuarta
-   * son los cruces débiles por confirmar; los vales esperando al banco siguen en la composición (I2-D12, AP-316).
+   * son los cruces débiles por confirmar; los vales esperando al banco siguen en la composición (I2-D12, AP-316). Los
+   * débiles se cuentan ahora, con `checklistCierre`, no en la corrida: confirmar uno lo baja sin otra corrida, y por eso
+   * la tarjeta no lleva importe, que sería el de la corrida (AP-327).
    */
   protected readonly cifras = computed<CifraDelCorte[] | null>(() => {
     const corrida = this.balance();
@@ -227,7 +229,8 @@ export class Corte implements OnInit {
     }
     const { resultados, montos } = corrida;
     const conErrores = resultados.erroresAbiertos > 0;
-    const conDebiles = resultados.propuestasDebiles > 0;
+    const debiles = corte.checklistCierre.debilesPendientes;
+    const conDebiles = debiles > 0;
     return [
       {
         etiqueta: 'Vales del corte',
@@ -259,12 +262,12 @@ export class Corte implements OnInit {
       },
       {
         etiqueta: 'Cruces débiles por confirmar',
-        cifra: String(resultados.propuestasDebiles),
-        detalle: formatearImporte(montos.propuestasDebiles),
+        cifra: String(debiles),
+        detalle: conDebiles ? null : 'Ninguno por confirmar',
         enlace: conDebiles ? { texto: 'Confirmar', ruta: ['/cortes', corte.corteId, 'cruces-propuestos'] } : null,
         pideAccion: conDebiles ? 'advertencia' : 'no',
         motivo: conDebiles ? 'Pendiente' : null,
-        resuelta: false,
+        resuelta: !conDebiles,
       },
     ];
   });
