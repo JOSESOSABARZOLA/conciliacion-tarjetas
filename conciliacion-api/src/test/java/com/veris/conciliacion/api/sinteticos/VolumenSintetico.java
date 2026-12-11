@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -34,6 +35,14 @@ public final class VolumenSintetico {
     private static final int AUTORIZACIONES = 900_000;
     private static final int PRIMER_LOTE = 200_000;
     private static final int PRIMERA_LIQUIDACION = 30_000_000;
+
+    /**
+     * Un número de liquidación llega una sola vez (LiquidacionService): cada corte numera las suyas desde su propio
+     * millar, contado en semanas desde este martes. Una entrega tiene como mucho 189 bloques, uno por liquidación.
+     */
+    private static final LocalDate PRIMER_CORTE = LocalDate.of(2020, 1, 7);
+
+    private static final int LIQUIDACIONES_POR_CORTE = 1_000;
 
     private VolumenSintetico() {}
 
@@ -139,6 +148,8 @@ public final class VolumenSintetico {
         }
         List<ValeSintetico> todos = new ArrayList<>(vales);
         int porArchivo = vales / grupos.length;
+        int primeraLiquidacion = PRIMERA_LIQUIDACION
+                + Math.toIntExact(ChronoUnit.WEEKS.between(PRIMER_CORTE, corte)) * LIQUIDACIONES_POR_CORTE;
         int bloques = 0;
         for (GrupoDiners grupo : grupos) {
             for (int enElArchivo = 0; enElArchivo < porArchivo; enElArchivo++) {
@@ -152,7 +163,7 @@ public final class VolumenSintetico {
                         grupo,
                         "DINERS",
                         enElArchivo / VALES_POR_BLOQUE + 1,
-                        Integer.toString(PRIMERA_LIQUIDACION + bloques),
+                        Integer.toString(primeraLiquidacion + bloques),
                         Integer.toString(PRIMER_LOTE + bloques),
                         Integer.toString(PRIMER_VOUCHER + todos.size()),
                         Integer.toString(PRIMERA_AUTORIZACION + azar.nextInt(AUTORIZACIONES)),
