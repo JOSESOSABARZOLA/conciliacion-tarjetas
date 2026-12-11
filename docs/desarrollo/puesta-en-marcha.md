@@ -238,6 +238,27 @@ scripts/datos/generar-sinteticos.sh --help                                      
 - **Con los mismos argumentos salen los mismos bytes**, y lo que ya está igual no se reescribe. Volver a dejar la misma entrega en la carpeta sirve para probar los repetidos.
 - **Todo es inventado:** el nombre del titular va vacío, las tarjetas usan el BIN 999999 y la comisión del 4,50 % no es la de ningún contrato. Lo probado con estos datos queda `pendiente-validar-con-real`.
 
+### Datos sintéticos de volumen (PROMPT 22.2)
+
+`scripts/datos/generar-volumen.sh` genera una entrega de Diners y su reporte de BC del tamaño que se pida, para las pruebas de volumen. Solo escribe en disco, en `./volumen-local` por omisión, y no toca ninguna base de datos.
+
+```bash
+scripts/datos/generar-volumen.sh --escenario VALIDO --filas 25000   # un escenario y un tamaño
+scripts/datos/generar-volumen.sh --escenario todos --filas 10000     # los seis escenarios
+scripts/datos/generar-volumen.sh --help                             # opciones y salida
+```
+
+- **El tamaño** son las filas de datos del reporte, sin la cabecera, con un mínimo de 3.000. La entrega lleva el múltiplo de 3.000 vales más cercano por debajo, y dos de cada tres vales tienen su partida.
+- **Los escenarios:**
+  - `VALIDO`;
+  - `REPETIDAS`: una de cada diez partidas de vales, repetida con otro asiento;
+  - `DESCUADRADO`: el primer bloque de cada Excel, un centavo por encima;
+  - `SIN_COLUMNA`: el reporte sin la columna del voucher;
+  - `EN_EL_LIMITE` y `SOBRE_EL_LIMITE`: el reporte en el límite de filas, y una por encima.
+- **El manifiesto `manifiesto.md`** de cada carpeta dice qué trae el escenario, lo que se espera según la regla que cita y el tamaño de cada archivo. Si un archivo supera el tamaño máximo, también lo avisa. Lo esperado lo confirma la medición.
+- **Los límites** con que se generan son los de `.env.example` (`CONCILIACION_ENTRADA_FILAS` y `CONCILIACION_ENTRADA_TAMANO`), y se cambian con `--limite-filas` y `--tamano-maximo`. Un reporte de más de 65.535 filas de datos se rechaza con la configuración actual.
+- **Todo es inventado**, como en TSK-040. Lo probado con estos datos queda `pendiente-validar-con-real`.
+
 ### Base de datos (DEC-013)
 
 - **La aplicación necesita PostgreSQL 18** con la base, los roles `conciliacion_owner`, `conciliacion_app` y `conciliacion_lectura`, y el esquema `conciliacion` del dueño. Eso lo crea quien administra la base de datos, no una migración (DEC-013 §2.2).
