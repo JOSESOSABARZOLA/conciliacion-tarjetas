@@ -10,8 +10,11 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
+import java.util.Random;
 import java.util.function.UnaryOperator;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -253,14 +256,65 @@ class LectorXlsxTest {
     }
 
     @Test
-    @DisplayName("CP-SEC050-11 Un .xlsx que se descomprime mucho más de lo permitido se rechaza")
+    @DisplayName(
+            "CP-SEC050-11 Un .xlsx que se descomprime mucho más de lo permitido se rechaza, diciendo qué límite pasa")
     void bombaDeDescompresion() throws IOException {
         String relleno = " ".repeat(3 * 1024 * 1024);
         byte[] bomba = conHoja(
                 libro(hoja -> fila(hoja, 0, "Num. Lote")), xml -> xml.replace("<sheetData>", "<sheetData>" + relleno));
 
         assertThatThrownBy(() -> LectorXlsx.leer(new ByteArrayInputStream(bomba), CON_CABECERA, 10, LIMITES))
-                .isInstanceOf(LecturaNoValida.class);
+                .isInstanceOf(LecturaNoValida.class)
+                .hasMessage(
+                        "Una parte del Excel crece más de 100 veces al descomprimirse y el máximo es 100 (DEC-014)");
+    }
+
+    @Test
+    @DisplayName(
+            "CP-SEC050-12 Un .xlsx con una parte más grande que el máximo descomprimido se rechaza, diciendo el máximo")
+    void parteDemasiadoGrande() throws IOException {
+        // Texto al azar, que se comprime poco: pasa el máximo de tamaño sin pasar el de la relación (AP-341)
+        byte[] azar = new byte[3 * 1024 * 1024];
+        new Random(1).nextBytes(azar);
+        String relleno = "<!--" + HexFormat.of().formatHex(azar) + "-->";
+        byte[] grande = conHoja(
+                libro(hoja -> fila(hoja, 0, "Num. Lote")), xml -> xml.replace("<sheetData>", "<sheetData>" + relleno));
+
+        assertThatThrownBy(() -> LectorXlsx.leer(new ByteArrayInputStream(grande), CON_CABECERA, 10, LIMITES))
+                .isInstanceOf(LecturaNoValida.class)
+                .hasMessage(
+                        "Una parte del Excel ocupa más de 4194304 bytes descomprimida y el máximo es 4194304 (DEC-014)");
+    }
+
+    @Test
+    @DisplayName("CP-SEC050-13 Un .xlsx con más partes que el máximo se rechaza, diciendo el máximo")
+    void demasiadasPartes() throws IOException {
+        byte[] muchas = conPartesDeMas(libro(hoja -> fila(hoja, 0, "Num. Lote")), 1_000);
+
+        assertThatThrownBy(() -> LectorXlsx.leer(new ByteArrayInputStream(muchas), CON_CABECERA, 10, LIMITES))
+                .isInstanceOf(LecturaNoValida.class)
+                .hasMessage("El Excel trae más de 1000 partes y el máximo es 1000 (DEC-014)");
+    }
+
+    @Test
+    @DisplayName("CP-015-03-6 La cabecera de un .xlsx se entrega en cuanto se lee: si se rechaza, las filas no se leen")
+    void cabeceraAntesQueLasFilas() throws IOException {
+        byte[] libro = libro(hoja -> {
+            fila(hoja, 0, "Num. Lote", "Num. Voucher");
+            fila(hoja, 1, "000123", "4567");
+            hoja.createRow(2).createCell(0).setCellFormula("SUM(A2:A2)");
+        });
+        List<List<String>> recibidas = new ArrayList<>();
+
+        // Si se leyeran las filas, la fórmula de la fila 3 rechazaría el archivo con otro motivo
+        assertThatThrownBy(
+                        () -> LectorXlsx.leer(new ByteArrayInputStream(libro), CON_CABECERA, 10, LIMITES, cabecera -> {
+                            recibidas.add(cabecera);
+                            throw new LecturaNoValida("Otra cabecera");
+                        }))
+                .isInstanceOf(LecturaNoValida.class)
+                .hasMessage("Otra cabecera");
+        assertThat(recibidas).containsExactly(List.of("Num. Lote", "Num. Voucher"));
     }
 
     @Test
@@ -326,6 +380,25 @@ class LectorXlsxTest {
     /** El mismo libro con el XML de su primera hoja cambiado: así se fabrica un .xlsx malicioso. */
     private static byte[] conHoja(byte[] libro, UnaryOperator<String> cambio) throws IOException {
         return conParte(libro, HOJA, cambio);
+    }
+
+    /** El mismo libro con partes de relleno de más, que no son del libro. */
+    private static byte[] conPartesDeMas(byte[] libro, int cuantas) throws IOException {
+        ByteArrayOutputStream salida = new ByteArrayOutputStream();
+        try (ZipInputStream entrada = new ZipInputStream(new ByteArrayInputStream(libro));
+                ZipOutputStream zip = new ZipOutputStream(salida)) {
+            for (ZipEntry parte = entrada.getNextEntry(); parte != null; parte = entrada.getNextEntry()) {
+                zip.putNextEntry(new ZipEntry(parte.getName()));
+                zip.write(entrada.readAllBytes());
+                zip.closeEntry();
+            }
+            for (int i = 0; i < cuantas; i++) {
+                zip.putNextEntry(new ZipEntry("relleno/parte" + i + ".xml"));
+                zip.write("<a/>".getBytes(StandardCharsets.UTF_8));
+                zip.closeEntry();
+            }
+        }
+        return salida.toByteArray();
     }
 
     /** El mismo libro con el XML de una de sus partes cambiado. */

@@ -86,6 +86,23 @@ class LectorXlsTest {
                 .hasMessageContaining("hoja 2");
     }
 
+    @Test
+    @DisplayName("CP-015-03-7 La cabecera de un .xls se entrega antes de leer las filas: si se rechaza, no se leen")
+    void cabeceraAntesQueLasFilas() {
+        byte[] libro = ExcelDePrueba.libro(List.of(List.of("A", "B"), List.of(1, new ExcelDePrueba.Formula("A2*2"))));
+        List<List<String>> recibidas = new java.util.ArrayList<>();
+
+        // Si se leyeran las filas, la fórmula de la fila 2 rechazaría el archivo con otro motivo
+        assertThatThrownBy(
+                        () -> LectorXls.leer(new ByteArrayInputStream(libro), CON_CABECERA, FILAS_MAXIMAS, cabecera -> {
+                            recibidas.add(cabecera);
+                            throw new LecturaNoValida("Otra cabecera");
+                        }))
+                .isInstanceOf(LecturaNoValida.class)
+                .hasMessage("Otra cabecera");
+        assertThat(recibidas).containsExactly(List.of("A", "B"));
+    }
+
     private static HojaLeida leer(List<List<Object>> filas) {
         return LectorXls.leer(new ByteArrayInputStream(ExcelDePrueba.libro(filas)), CON_CABECERA, FILAS_MAXIMAS);
     }

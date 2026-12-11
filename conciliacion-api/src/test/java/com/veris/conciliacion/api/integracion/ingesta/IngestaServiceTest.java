@@ -38,6 +38,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.FormulaError;
 import org.apache.poi.ss.usermodel.Row;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -833,6 +834,25 @@ class IngestaServiceTest {
 
             assertThat(ingesta.validar(id)).isEqualTo(EstadoArchivo.RECHAZADO);
             assertThat((String) fila(id).get("error_detalle")).contains("Importe para liquidar");
+        }
+
+        @Test
+        @DisplayName("CP-015-03-8 Un reporte con otra cabecera se rechaza por la cabecera sin leer sus filas (AP-341)")
+        void otraCabeceraSinLeerLasFilas() {
+            long id = recibido(reporteBc(ArchivosSinteticos.reporteBc(hoja -> {
+                hoja.getRow(0)
+                        .getCell(ArchivosSinteticos.columna(hoja, "Importe para liquidar"))
+                        .setCellValue("importe");
+                // Si se leyeran las filas, esta celda rechazaría el archivo con otro motivo (SEC-052)
+                hoja.getRow(1)
+                        .createCell(ArchivosSinteticos.columna(hoja, "Num. Voucher"))
+                        .setCellErrorValue(FormulaError.DIV0.getCode());
+            })));
+
+            assertThat(ingesta.validar(id)).isEqualTo(EstadoArchivo.RECHAZADO);
+            assertThat((String) fila(id).get("error_detalle"))
+                    .contains("La cabecera no es la del layout")
+                    .doesNotContain("celda con error");
         }
 
         @Test

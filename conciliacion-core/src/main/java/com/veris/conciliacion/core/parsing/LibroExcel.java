@@ -4,6 +4,7 @@ import com.veris.conciliacion.core.pack.LayoutDelPack.ArchivoDelLayout;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Row;
@@ -23,7 +24,9 @@ final class LibroExcel {
 
     private LibroExcel() {}
 
-    static HojaLeida leer(Workbook libro, ArchivoDelLayout archivo, int filasMaximas) {
+    /** @param alLeerLaCabecera recibe la cabecera antes de leer las filas, como en {@link HojaEnFlujo} (AP-341) */
+    static HojaLeida leer(
+            Workbook libro, ArchivoDelLayout archivo, int filasMaximas, Consumer<List<String>> alLeerLaCabecera) {
         Sheet hoja = hoja(libro, archivo);
         int filas = hoja.getLastRowNum() + 1;
         if (filas > filasMaximas) {
@@ -31,6 +34,9 @@ final class LibroExcel {
         }
         List<String> cabecera =
                 archivo.tieneCabecera() ? textos(hoja.getRow(archivo.filaInicioDatos() - 2), "la cabecera") : List.of();
+        if (archivo.tieneCabecera()) {
+            alLeerLaCabecera.accept(cabecera);
+        }
         List<HojaLeida.Fila> datos = new ArrayList<>();
         for (int indice = archivo.filaInicioDatos() - 1; indice < filas; indice++) {
             Row fila = hoja.getRow(indice);

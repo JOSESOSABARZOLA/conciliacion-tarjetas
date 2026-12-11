@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
@@ -105,8 +106,10 @@ public class LecturaDeExcel {
         CamposCanonicos campos = packs.comun()
                 .flatMap(comun -> comun.pack().camposCanonicos())
                 .orElseThrow(() -> new LecturaNoValida("El pack común no está habilitado"));
-        return normalizer.normalizar(
-                new Normalizer.Entrada(layout, campos, llaves, parametros, nombre, hoja(ruta, layout)));
+        // La cabecera se comprueba en cuanto se lee: un archivo con otra cabecera se rechaza sin leer sus filas
+        // (AP-341)
+        HojaLeida hoja = hoja(ruta, layout, cabecera -> Normalizer.comprobarCabecera(layout, cabecera));
+        return normalizer.normalizar(new Normalizer.Entrada(layout, campos, llaves, parametros, nombre, hoja));
     }
 
     /**
@@ -127,7 +130,7 @@ public class LecturaDeExcel {
                 .filter(LayoutDelPack.CampoDelLayout::datoPersonal)
                 .flatMap(campo -> campo.columna().stream())
                 .collect(Collectors.toSet());
-        HojaLeida hoja = hoja(ruta, layout);
+        HojaLeida hoja = hoja(ruta, layout, cabecera -> {});
         Map<Integer, Map<String, String>> filas = new TreeMap<>();
         for (HojaLeida.Fila fila : hoja.filas()) {
             if (lineas.contains(fila.linea())) {
@@ -146,7 +149,7 @@ public class LecturaDeExcel {
         return filas;
     }
 
-    private HojaLeida hoja(String ruta, LayoutDelPack layout) {
+    private HojaLeida hoja(String ruta, LayoutDelPack layout, Consumer<List<String>> alLeerLaCabecera) {
         try (InputStream contenido = almacen.abrir(ruta)) {
             return esXlsx(layout)
                     ? LectorXlsx.leer(
@@ -154,8 +157,9 @@ public class LecturaDeExcel {
                             layout.archivo(),
                             limites.filas(),
                             new LectorXlsx.Limites(
-                                    limites.zip().descomprimido(), limites.zip().relacion()))
-                    : LectorXls.leer(contenido, layout.archivo(), limites.filas());
+                                    limites.zip().descomprimido(), limites.zip().relacion()),
+                            alLeerLaCabecera)
+                    : LectorXls.leer(contenido, layout.archivo(), limites.filas(), alLeerLaCabecera);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

@@ -361,33 +361,51 @@ public final class Normalizer {
     }
 
     /**
-     * La posición de cada columna del layout. Con cabecera, el archivo tiene que traer exactamente las columnas del
-     * layout, sin que importe el orden (CA-015-03).
+     * Comprueba la cabecera de un archivo con la de su layout: tiene que traer exactamente sus columnas, sin que importe
+     * el orden (CA-015-03). Los lectores la aplican en cuanto leen la fila de la cabecera, para no leer entero un archivo
+     * que se va a rechazar (AP-341); {@link #normalizar} la vuelve a aplicar, así que es la regla que manda.
+     *
+     * @param cabecera los títulos de la fila de la cabecera, tal como se leyeron
+     * @throws LecturaNoValida si al archivo le falta una columna del layout o trae una de más
      */
+    public static void comprobarCabecera(LayoutDelPack layout, List<String> cabecera) {
+        if (!layout.archivo().tieneCabecera()) {
+            return;
+        }
+        List<String> esperadas = columnas(layout);
+        List<String> titulos = cabecera.stream().map(String::strip).toList();
+        Set<String> faltan = new LinkedHashSet<>(esperadas);
+        titulos.forEach(faltan::remove);
+        Set<String> sobran = new LinkedHashSet<>(titulos);
+        sobran.removeIf(nombre -> nombre.isEmpty() || esperadas.contains(nombre));
+        if (!faltan.isEmpty() || !sobran.isEmpty()) {
+            throw new LecturaNoValida("La cabecera no es la del layout " + layout.id() + ": faltan " + faltan
+                    + " y sobran " + sobran + " (CA-015-03)");
+        }
+    }
+
+    /** La posición de cada columna del layout, después de comprobar la cabecera. */
     private static Map<String, Integer> posiciones(LayoutDelPack layout, HojaLeida hoja) {
         Map<String, Integer> posiciones = new HashMap<>();
-        List<String> esperadas = layout.campos().stream()
-                .flatMap(campo -> campo.columna().stream())
-                .toList();
+        List<String> esperadas = columnas(layout);
         if (!layout.archivo().tieneCabecera()) {
             for (String origen : esperadas) {
                 posiciones.put(origen, Integer.parseInt(origen) - 1);
             }
             return posiciones;
         }
+        comprobarCabecera(layout, hoja.cabecera());
         List<String> cabecera = hoja.cabecera().stream().map(String::strip).toList();
-        Set<String> faltan = new LinkedHashSet<>(esperadas);
-        cabecera.forEach(faltan::remove);
-        Set<String> sobran = new LinkedHashSet<>(cabecera);
-        sobran.removeIf(nombre -> nombre.isEmpty() || esperadas.contains(nombre));
-        if (!faltan.isEmpty() || !sobran.isEmpty()) {
-            throw new LecturaNoValida("La cabecera no es la del layout " + layout.id() + ": faltan " + faltan
-                    + " y sobran " + sobran + " (CA-015-03)");
-        }
         for (String origen : esperadas) {
             posiciones.put(origen, cabecera.indexOf(origen));
         }
         return posiciones;
+    }
+
+    private static List<String> columnas(LayoutDelPack layout) {
+        return layout.campos().stream()
+                .flatMap(campo -> campo.columna().stream())
+                .toList();
     }
 
     /**
