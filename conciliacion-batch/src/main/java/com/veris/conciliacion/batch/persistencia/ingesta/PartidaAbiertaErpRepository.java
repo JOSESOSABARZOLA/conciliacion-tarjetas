@@ -1,5 +1,6 @@
 package com.veris.conciliacion.batch.persistencia.ingesta;
 
+import com.veris.conciliacion.batch.persistencia.compartido.ListaDeIds;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.HashMap;
@@ -195,9 +196,9 @@ public class PartidaAbiertaErpRepository {
                         SELECT id, coalesce(valores_originales->>'lote', lote) AS lote,
                                coalesce(valores_originales->>'voucher', voucher) AS voucher,
                                asiento_erp, cuenta_ruc_liquidador
-                        FROM partidas_abiertas_erp WHERE id IN (:ids) ORDER BY id
+                        FROM partidas_abiertas_erp WHERE id = ANY(CAST(:ids AS bigint[])) ORDER BY id
                         """)
-                .param("ids", ids)
+                .param("ids", ListaDeIds.comoArreglo(ids))
                 .query((fila, n) -> new PartidaExportable(
                         fila.getLong("id"),
                         fila.getString("lote"),
@@ -213,8 +214,8 @@ public class PartidaAbiertaErpRepository {
         if (ids.isEmpty()) {
             return valores;
         }
-        jdbc.sql("SELECT id, valor FROM partidas_abiertas_erp WHERE id IN (:ids)")
-                .param("ids", ids)
+        jdbc.sql("SELECT id, valor FROM partidas_abiertas_erp WHERE id = ANY(CAST(:ids AS bigint[]))")
+                .param("ids", ListaDeIds.comoArreglo(ids))
                 .query(fila -> {
                     valores.put(fila.getLong("id"), fila.getBigDecimal("valor"));
                 });
