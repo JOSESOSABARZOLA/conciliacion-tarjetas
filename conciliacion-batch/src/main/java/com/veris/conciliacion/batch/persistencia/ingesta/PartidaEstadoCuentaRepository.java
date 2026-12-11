@@ -1,5 +1,6 @@
 package com.veris.conciliacion.batch.persistencia.ingesta;
 
+import com.veris.conciliacion.batch.persistencia.compartido.ListaDeIds;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -131,8 +132,9 @@ public class PartidaEstadoCuentaRepository {
             return List.of();
         }
         return jdbc.query(
-                "SELECT " + COLUMNAS + " FROM partidas_estado_cuenta WHERE id IN (:ids) ORDER BY fecha, id",
-                new MapSqlParameterSource("ids", ids),
+                "SELECT " + COLUMNAS
+                        + " FROM partidas_estado_cuenta WHERE id = ANY(CAST(:ids AS bigint[])) ORDER BY fecha, id",
+                new MapSqlParameterSource("ids", ListaDeIds.comoArreglo(ids)),
                 (fila, n) -> fila(fila));
     }
 

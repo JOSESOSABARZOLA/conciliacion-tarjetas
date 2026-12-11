@@ -1,5 +1,6 @@
 package com.veris.conciliacion.batch.persistencia.errores;
 
+import com.veris.conciliacion.batch.persistencia.compartido.ListaDeIds;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -201,8 +202,9 @@ public class ErrorConciliacionRepository {
             return 0;
         }
         return plantilla.update(
-                "UPDATE errores_conciliacion SET estado = 'EN_REPROCESO' WHERE id IN (:ids) AND estado IN " + TRATABLES,
-                new MapSqlParameterSource("ids", ids));
+                "UPDATE errores_conciliacion SET estado = 'EN_REPROCESO' WHERE id = ANY(CAST(:ids AS bigint[])) AND estado IN "
+                        + TRATABLES,
+                new MapSqlParameterSource("ids", ListaDeIds.comoArreglo(ids)));
     }
 
     /** El cruce que resolvió el vale de un error en reproceso. */
@@ -365,8 +367,8 @@ public class ErrorConciliacionRepository {
             return candidatos;
         }
         plantilla.query(
-                "SELECT id, CAST(candidatos AS text) AS candidatos FROM errores_conciliacion WHERE id IN (:ids)",
-                new MapSqlParameterSource("ids", ids),
+                "SELECT id, CAST(candidatos AS text) AS candidatos FROM errores_conciliacion WHERE id = ANY(CAST(:ids AS bigint[]))",
+                new MapSqlParameterSource("ids", ListaDeIds.comoArreglo(ids)),
                 (RowCallbackHandler) fila -> candidatos.put(fila.getLong("id"), fila.getString("candidatos")));
         return candidatos;
     }

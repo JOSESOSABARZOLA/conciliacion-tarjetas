@@ -1,5 +1,6 @@
 package com.veris.conciliacion.batch.persistencia.exportacion;
 
+import com.veris.conciliacion.batch.persistencia.compartido.ListaDeIds;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -163,12 +164,13 @@ public class ExportacionRepository {
         if (sobrantes.isEmpty()) {
             return documentos;
         }
-        plantilla.query("""
+        plantilla.query(
+                """
                 SELECT d.sobrante_id, e.numero_documento_erp
                 FROM exportacion_detalle d JOIN exportaciones_erp e ON e.id = d.exportacion_id
-                WHERE d.sobrante_id IN (:sobrantes) AND NOT d.anulada AND e.estado = 'CONTABILIZADA'
-                """, new MapSqlParameterSource("sobrantes", sobrantes), (RowCallbackHandler)
-                fila -> documentos.put(fila.getLong("sobrante_id"), fila.getString("numero_documento_erp")));
+                WHERE d.sobrante_id = ANY(CAST(:sobrantes AS bigint[])) AND NOT d.anulada AND e.estado = 'CONTABILIZADA'
+                """, new MapSqlParameterSource("sobrantes", ListaDeIds.comoArreglo(sobrantes)), (RowCallbackHandler)
+                        fila -> documentos.put(fila.getLong("sobrante_id"), fila.getString("numero_documento_erp")));
         return documentos;
     }
 

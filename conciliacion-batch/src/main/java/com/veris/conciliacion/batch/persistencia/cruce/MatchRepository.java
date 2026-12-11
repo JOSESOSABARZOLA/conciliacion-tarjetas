@@ -1,5 +1,6 @@
 package com.veris.conciliacion.batch.persistencia.cruce;
 
+import com.veris.conciliacion.batch.persistencia.compartido.ListaDeIds;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -62,8 +63,8 @@ public class MatchRepository {
         }
         jdbc.sql("""
                         SELECT transaccion_id, partida_erp_id FROM matches
-                        WHERE estado IN ('PROPUESTO','CONFIRMADO') AND transaccion_id IN (:vouchers)
-                        """).param("vouchers", vouchers).query(fila -> {
+                        WHERE estado IN ('PROPUESTO','CONFIRMADO') AND transaccion_id = ANY(CAST(:vouchers AS bigint[]))
+                        """).param("vouchers", ListaDeIds.comoArreglo(vouchers)).query(fila -> {
             partidas.put(fila.getLong("transaccion_id"), fila.getLong("partida_erp_id"));
         });
         return partidas;
@@ -121,8 +122,8 @@ public class MatchRepository {
         }
         jdbc.sql("""
                         SELECT transaccion_id, id FROM matches
-                        WHERE estado IN ('PROPUESTO','CONFIRMADO') AND transaccion_id IN (:vouchers)
-                        """).param("vouchers", vouchers).query(fila -> {
+                        WHERE estado IN ('PROPUESTO','CONFIRMADO') AND transaccion_id = ANY(CAST(:vouchers AS bigint[]))
+                        """).param("vouchers", ListaDeIds.comoArreglo(vouchers)).query(fila -> {
             cruces.put(fila.getLong("transaccion_id"), fila.getLong("id"));
         });
         return cruces;
@@ -145,8 +146,9 @@ public class MatchRepository {
         if (matches.isEmpty()) {
             return corridas;
         }
-        jdbc.sql("SELECT id, corrida_id FROM matches WHERE id IN (:matches) AND corrida_id IS NOT NULL")
-                .param("matches", matches)
+        jdbc.sql(
+                        "SELECT id, corrida_id FROM matches WHERE id = ANY(CAST(:matches AS bigint[])) AND corrida_id IS NOT NULL")
+                .param("matches", ListaDeIds.comoArreglo(matches))
                 .query(fila -> {
                     corridas.put(fila.getLong("id"), fila.getLong("corrida_id"));
                 });
@@ -161,8 +163,8 @@ public class MatchRepository {
         }
         jdbc.sql("""
                         SELECT transaccion_id, estado FROM matches
-                        WHERE estado IN ('PROPUESTO','CONFIRMADO') AND transaccion_id IN (:vouchers)
-                        """).param("vouchers", vouchers).query(fila -> {
+                        WHERE estado IN ('PROPUESTO','CONFIRMADO') AND transaccion_id = ANY(CAST(:vouchers AS bigint[]))
+                        """).param("vouchers", ListaDeIds.comoArreglo(vouchers)).query(fila -> {
             estados.put(fila.getLong("transaccion_id"), fila.getString("estado"));
         });
         return estados;
@@ -295,8 +297,8 @@ public class MatchRepository {
         }
         jdbc.sql("""
                         SELECT transaccion_id, identidad_hash FROM matches
-                        WHERE estado = 'RECHAZADO' AND transaccion_id IN (:vouchers)
-                        """).param("vouchers", vouchers).query(fila -> {
+                        WHERE estado = 'RECHAZADO' AND transaccion_id = ANY(CAST(:vouchers AS bigint[]))
+                        """).param("vouchers", ListaDeIds.comoArreglo(vouchers)).query(fila -> {
             rechazados
                     .computeIfAbsent(fila.getLong("transaccion_id"), vale -> new HashSet<>())
                     .add(fila.getString("identidad_hash"));

@@ -1,5 +1,6 @@
 package com.veris.conciliacion.batch.persistencia.voucher;
 
+import com.veris.conciliacion.batch.persistencia.compartido.ListaDeIds;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -180,8 +181,8 @@ public class VoucherRepository {
             return causales;
         }
         jdbc.sql("SELECT id, causal_rechazo FROM transacciones_canonicas"
-                        + " WHERE id IN (:ids) AND causal_rechazo IS NOT NULL")
-                .param("ids", ids)
+                        + " WHERE id = ANY(CAST(:ids AS bigint[])) AND causal_rechazo IS NOT NULL")
+                .param("ids", ListaDeIds.comoArreglo(ids))
                 .query((fila, n) -> causales.put(fila.getLong("id"), fila.getString("causal_rechazo")))
                 .list();
         return causales;
@@ -226,8 +227,8 @@ public class VoucherRepository {
         LLAVES.forEach((llave, expresion) ->
                 columnas.append(", ").append(expresion).append(" AS llave_").append(llave));
         return jdbc.sql("SELECT id, valor_bruto, es_rechazo" + columnas + " FROM transacciones_canonicas WHERE "
-                        + filtro + " IN (:valores) ORDER BY id")
-                .param("valores", valores)
+                        + filtro + " = ANY(CAST(:valores AS bigint[])) ORDER BY id")
+                .param("valores", ListaDeIds.comoArreglo(valores))
                 .query((fila, n) -> {
                     Map<String, String> llaves = new HashMap<>();
                     for (String llave : LLAVES.keySet()) {
@@ -249,9 +250,9 @@ public class VoucherRepository {
         return jdbc.sql("""
                         SELECT id, archivo_id, liquidacion_id, corte_id, lote, voucher, autorizacion, referencia,
                                valor_bruto, es_rechazo, estado, CAST(raw AS text) AS raw
-                        FROM transacciones_canonicas WHERE %s IN (:valores) ORDER BY id
+                        FROM transacciones_canonicas WHERE %s = ANY(CAST(:valores AS bigint[])) ORDER BY id
                         """.formatted(filtro))
-                .param("valores", valores)
+                .param("valores", ListaDeIds.comoArreglo(valores))
                 .query(VoucherRepository::fila)
                 .list();
     }
@@ -266,9 +267,10 @@ public class VoucherRepository {
         if (vouchers.isEmpty()) {
             return 0;
         }
-        return jdbc.sql("UPDATE transacciones_canonicas SET estado = :hasta WHERE id IN (:ids) AND estado = :desde")
+        return jdbc.sql(
+                        "UPDATE transacciones_canonicas SET estado = :hasta WHERE id = ANY(CAST(:ids AS bigint[])) AND estado = :desde")
                 .param("hasta", hasta)
-                .param("ids", vouchers)
+                .param("ids", ListaDeIds.comoArreglo(vouchers))
                 .param("desde", desde)
                 .update();
     }
@@ -355,9 +357,9 @@ public class VoucherRepository {
         return jdbc.sql("""
                         SELECT id, banco_id, numero_liquidacion, lote, referencia, fecha_transaccion, autorizacion,
                                valor_bruto, estado
-                        FROM transacciones_canonicas WHERE id IN (:ids) ORDER BY id
+                        FROM transacciones_canonicas WHERE id = ANY(CAST(:ids AS bigint[])) ORDER BY id
                         """)
-                .param("ids", ids)
+                .param("ids", ListaDeIds.comoArreglo(ids))
                 .query((fila, n) -> new ValeDelSobranteFila(
                         fila.getLong("id"),
                         fila.getLong("banco_id"),

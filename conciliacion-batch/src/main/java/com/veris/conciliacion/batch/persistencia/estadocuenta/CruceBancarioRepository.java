@@ -1,5 +1,6 @@
 package com.veris.conciliacion.batch.persistencia.estadocuenta;
 
+import com.veris.conciliacion.batch.persistencia.compartido.ListaDeIds;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -182,8 +183,9 @@ public class CruceBancarioRepository {
         }
         jdbc.query(
                 COLUMNAS
-                        + " WHERE p.partida_estado_cuenta_id IN (:partidas) AND c.estado IN ('PROPUESTO','CONFIRMADO')",
-                new MapSqlParameterSource("partidas", partidas),
+                        + " WHERE p.partida_estado_cuenta_id = ANY(CAST(:partidas AS bigint[]))"
+                        + " AND c.estado IN ('PROPUESTO','CONFIRMADO')",
+                new MapSqlParameterSource("partidas", ListaDeIds.comoArreglo(partidas)),
                 (RowCallbackHandler)
                         fila -> vivos.put(fila.getLong("partida_estado_cuenta_id"), fila.getLong("liquidacion_id")));
         return vivos;
