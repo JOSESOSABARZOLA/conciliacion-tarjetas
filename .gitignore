@@ -29,6 +29,7 @@ angular-workspace/projects/panel/src/app/core/api/generado/
 almacen-local/
 recepcion-local/
 sinteticos-local/
+volumen-local/
 *.log
 *.dump
 

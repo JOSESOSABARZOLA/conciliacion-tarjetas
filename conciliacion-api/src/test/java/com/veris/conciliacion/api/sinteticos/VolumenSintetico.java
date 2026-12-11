@@ -1,5 +1,6 @@
 package com.veris.conciliacion.api.sinteticos;
 
+import com.veris.conciliacion.core.pack.LayoutDelPack.CampoDelLayout;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -10,6 +11,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -47,21 +49,59 @@ public final class VolumenSintetico {
     public record Entrega(byte[] zip, byte[] reporteBc, int vales, int valesConPartida, int partidas) {}
 
     /**
+     * Cómo es la entrega, para las pruebas de volumen de PROMPT 22.2 ({@link GeneradorDeVolumen}).
+     *
+     * @param partidasRepetidas cuántas partidas de vales se repiten en el reporte con otro asiento: mismas llaves y
+     *     mismo valor, como en el caso {@link CasoSintetico#COLISION}
+     * @param variante la de los tres Excel de la entrega
+     * @param camposQueFaltan los destinos de los campos del reporte que no se escriben: llega con otra cabecera
+     */
+    record Forma(
+            int vales,
+            int valesConPartida,
+            int partidasSinVale,
+            int partidasRepetidas,
+            ExcelDinersSintetico.Variante variante,
+            Set<String> camposQueFaltan) {
+
+        Forma {
+            if (partidasRepetidas > valesConPartida) {
+                throw new IllegalArgumentException("Solo se repiten partidas de vales que tienen la suya");
+            }
+            camposQueFaltan = Set.copyOf(camposQueFaltan);
+        }
+    }
+
+    /**
      * @param vales cuántos vales, repartidos entre los tres archivos en bloques de mil
      * @param valesConPartida cuántos tienen su partida en el reporte, con sus mismas llaves, su valor y su fecha
      * @param partidasSinVale cuántas partidas más trae el reporte, sin vale en la entrega
      */
     public static Entrega generar(
             Path config, LocalDate corte, long semilla, int vales, int valesConPartida, int partidasSinVale) {
+        return generar(
+                config,
+                corte,
+                semilla,
+                new Forma(vales, valesConPartida, partidasSinVale, 0, ExcelDinersSintetico.Variante.NORMAL, Set.of()));
+    }
+
+    /** Lo mismo con otra forma. Sin repetidas ni variantes, salen los mismos bytes que con el otro método. */
+    static Entrega generar(Path config, LocalDate corte, long semilla, Forma forma) {
         LayoutsDelRepositorio layouts = LayoutsDelRepositorio.leer(config);
         Random azar = new Random(semilla);
+        int vales = forma.vales();
         List<ValeSintetico> todos = vales(corte, vales, azar);
         List<PartidaBcSintetica> partidas = new ArrayList<>();
-        for (int i = 0; i < valesConPartida; i++) {
+        for (int i = 0; i < forma.valesConPartida(); i++) {
             // Uno de cada tres vales es de cada archivo: se toman salteados para que todos tengan partidas
             partidas.add(partida(todos.get(salteado(i, vales)), partidas.size()));
         }
-        for (int i = 0; i < partidasSinVale; i++) {
+        for (int i = 0; i < forma.partidasRepetidas(); i++) {
+            // La partida de un vale que ya tiene la suya, otra vez: el cruce encuentra dos iguales
+            partidas.add(partida(todos.get(salteado(i, vales)), partidas.size()));
+        }
+        for (int i = 0; i < forma.partidasSinVale(); i++) {
             partidas.add(new PartidaBcSintetica(
                     Integer.toString(PRIMER_LOTE - 1 - i % VALES_POR_BLOQUE),
                     Integer.toString(PRIMER_VOUCHER_SIN_VALE + i),
@@ -73,11 +113,14 @@ public final class VolumenSintetico {
                     EscenarioDiners.CUENTA_DINERS,
                     CasoSintetico.PARTIDA_SIN_VALE));
         }
+        List<CampoDelLayout> campos = layouts.reporteBc().campos().stream()
+                .filter(campo -> !forma.camposQueFaltan().contains(campo.destino()))
+                .toList();
         return new Entrega(
-                zip(layouts, todos, EscenarioDiners.fechaDePago(corte)),
-                ReporteBcSintetico.escribirEnFlujo(layouts.reporteBc().campos(), partidas),
+                zip(layouts, todos, EscenarioDiners.fechaDePago(corte), forma.variante()),
+                ReporteBcSintetico.escribirEnFlujo(campos, partidas),
                 vales,
-                valesConPartida,
+                forma.valesConPartida(),
                 partidas.size());
     }
 
@@ -149,17 +192,17 @@ public final class VolumenSintetico {
         return BigDecimal.valueOf(CENTAVOS_MINIMOS + azar.nextInt(CENTAVOS_RANGO), 2);
     }
 
-    private static byte[] zip(LayoutsDelRepositorio layouts, List<ValeSintetico> vales, LocalDate fechaDePago) {
+    private static byte[] zip(
+            LayoutsDelRepositorio layouts,
+            List<ValeSintetico> vales,
+            LocalDate fechaDePago,
+            ExcelDinersSintetico.Variante variante) {
         ByteArrayOutputStream salida = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(salida)) {
             for (GrupoDiners grupo : GrupoDiners.values()) {
                 zip.putNextEntry(new ZipEntry(grupo.archivo()));
                 zip.write(ExcelDinersSintetico.escribir(
-                        grupo,
-                        layouts.liquidacionDiners().campos(),
-                        vales,
-                        ExcelDinersSintetico.Variante.NORMAL,
-                        fechaDePago));
+                        grupo, layouts.liquidacionDiners().campos(), vales, variante, fechaDePago));
                 zip.closeEntry();
             }
         } catch (IOException e) {
