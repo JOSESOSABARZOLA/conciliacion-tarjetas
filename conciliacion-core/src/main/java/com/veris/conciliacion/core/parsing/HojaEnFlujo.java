@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.util.NumberToTextConverter;
 import org.apache.poi.xssf.model.SharedStrings;
@@ -19,7 +20,8 @@ import org.xml.sax.helpers.DefaultHandler;
  * de 53.000 filas cargado entero necesita más de 1 GB. Da lo mismo que {@link LibroExcel}: la cabecera y las filas de
  * datos como texto, con las mismas reglas y los mismos rechazos (DEC-014, SEC-052).
  *
- * <p>Solo mira la fila de la cabecera y las de datos: lo que haya por encima no se lee.
+ * <p>Solo mira la fila de la cabecera y las de datos: lo que haya por encima no se lee. La cabecera se entrega en cuanto
+ * se lee, por si quien lee quiere rechazar el archivo sin recorrer el resto (AP-341).
  */
 final class HojaEnFlujo extends DefaultHandler {
 
@@ -37,6 +39,7 @@ final class HojaEnFlujo extends DefaultHandler {
     private final SharedStrings textos;
     private final StylesTable estilos;
     private final boolean base1904;
+    private final Consumer<List<String>> alLeerLaCabecera;
     private final Map<Integer, Boolean> estilosDeFecha = new HashMap<>();
 
     private List<String> cabecera = List.of();
@@ -59,14 +62,21 @@ final class HojaEnFlujo extends DefaultHandler {
      * @param textos la tabla de textos compartidos del libro
      * @param estilos los estilos del libro, para saber qué números son fechas; {@code null} si no tiene
      * @param base1904 si las fechas del libro cuentan desde 1904
+     * @param alLeerLaCabecera recibe la cabecera en cuanto se lee; si lanza {@link LecturaNoValida}, la lectura se detiene
      */
     HojaEnFlujo(
-            ArchivoDelLayout archivo, int filasMaximas, SharedStrings textos, StylesTable estilos, boolean base1904) {
+            ArchivoDelLayout archivo,
+            int filasMaximas,
+            SharedStrings textos,
+            StylesTable estilos,
+            boolean base1904,
+            Consumer<List<String>> alLeerLaCabecera) {
         this.archivo = archivo;
         this.filasMaximas = filasMaximas;
         this.textos = textos;
         this.estilos = estilos;
         this.base1904 = base1904;
+        this.alLeerLaCabecera = alLeerLaCabecera;
     }
 
     /** Lo leído, con las filas en el orden de la hoja. */
@@ -195,6 +205,7 @@ final class HojaEnFlujo extends DefaultHandler {
     private void terminarFila() {
         if (esLaCabecera()) {
             cabecera = List.copyOf(celdas);
+            alLeerLaCabecera.accept(cabecera);
         } else if (celdas.stream().anyMatch(celda -> !celda.isEmpty())) {
             datos.add(new HojaLeida.Fila(fila, celdas));
         }
