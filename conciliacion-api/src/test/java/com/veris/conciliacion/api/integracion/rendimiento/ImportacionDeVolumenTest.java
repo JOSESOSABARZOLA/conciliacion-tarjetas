@@ -1,11 +1,24 @@
 package com.veris.conciliacion.api.integracion.rendimiento;
 
+import static com.veris.conciliacion.api.integracion.rendimiento.CampanaDeVolumen.comprobarElEquipo;
+import static com.veris.conciliacion.api.integracion.rendimiento.CampanaDeVolumen.heap;
+import static com.veris.conciliacion.api.integracion.rendimiento.CampanaDeVolumen.mediana;
+import static com.veris.conciliacion.api.integracion.rendimiento.CampanaDeVolumen.medir;
+import static com.veris.conciliacion.api.integracion.rendimiento.CampanaDeVolumen.miles;
+import static com.veris.conciliacion.api.integracion.rendimiento.CampanaDeVolumen.porSegundo;
+import static com.veris.conciliacion.api.integracion.rendimiento.CampanaDeVolumen.rango;
+import static com.veris.conciliacion.api.integracion.rendimiento.CampanaDeVolumen.segundos;
+import static com.veris.conciliacion.api.integracion.rendimiento.CampanaDeVolumen.tamanos;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.veris.conciliacion.api.integracion.BaseDeDatosDePrueba;
 import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
 import com.veris.conciliacion.api.integracion.corrida.EscenarioDeConciliacion;
 import com.veris.conciliacion.api.integracion.ingesta.ArchivosSinteticos;
+import com.veris.conciliacion.api.integracion.rendimiento.CampanaDeVolumen.Ejecucion;
+import com.veris.conciliacion.api.integracion.rendimiento.CampanaDeVolumen.Informe;
+import com.veris.conciliacion.api.integracion.rendimiento.CampanaDeVolumen.Medida;
+import com.veris.conciliacion.api.integracion.rendimiento.CampanaDeVolumen.Medido;
 import com.veris.conciliacion.api.sinteticos.GeneradorDeVolumen;
 import com.veris.conciliacion.api.sinteticos.GeneradorDeVolumen.Archivos;
 import com.veris.conciliacion.api.sinteticos.GeneradorDeVolumen.Escenario;
@@ -29,28 +42,14 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.lang.management.GarbageCollectorMXBean;
-import java.lang.management.ManagementFactory;
-import java.lang.management.MemoryPoolMXBean;
-import java.lang.management.MemoryType;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Supplier;
-import java.util.function.ToLongFunction;
-import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,7 +61,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -112,14 +110,9 @@ class ImportacionDeVolumenTest {
     private static final int CALENTAMIENTO = Integer.getInteger("campana.calentamiento", 10_000);
     private static final boolean CON_LIMITE = Boolean.parseBoolean(System.getProperty("campana.con-limite", "true"));
 
-    /** Condiciones de parada comunes (12-PLAN-PRUEBAS-VOLUMEN §7). */
-    private static final long DISCO_MINIMO = 50L << 30;
-
-    private static final long MEMORIA_MAXIMA_PORCENTAJE = 90;
     private static final Duration ESPERA = Duration.ofMinutes(20);
     private static final Path SALIDA = Path.of("target", "campana-1");
     private static final String FORMATO_XLSX = "xlsx";
-    private static final ZoneId ZONA_NEGOCIO = ZoneId.of("America/Guayaquil");
     private static final AtomicInteger EJECUCIONES = new AtomicInteger();
 
     @DynamicPropertySource
@@ -142,41 +135,15 @@ class ImportacionDeVolumenTest {
     @Autowired
     private JdbcTemplate jdbc;
 
-    /** Lo que tardó una etapa, el pico de heap de la JVM mientras tanto y el tiempo del recolector. */
-    private record Medida(long milisegundos, long picoMb, long recolectorMs) {}
-
-    private record Medido<T>(T valor, Medida medida) {}
-
-    /** Una ejecución: sus etapas en orden, y lo que se anota aparte (conteos, motivo, tamaños). */
-    private record Ejecucion(Map<String, Medida> etapas, Map<String, String> datos) {
-
-        long ms(String etapa) {
-            return etapas.get(etapa).milisegundos();
-        }
-
-        long total(List<String> suma) {
-            return suma.stream().mapToLong(this::ms).sum();
-        }
-
-        long pico() {
-            return etapas.values().stream().mapToLong(Medida::picoMb).max().orElse(0);
-        }
-    }
-
     @BeforeEach
     void comprobarQueEsLaBaseDelContenedor() {
-        String esperada = BaseDeDatosDePrueba.propiedades().get("spring.datasource.url");
-        String usada = jdbc.execute(
-                (ConnectionCallback<String>) conexion -> conexion.getMetaData().getURL());
-        assertThat(usada)
-                .as("Parada: la prueba no apunta al contenedor de la campaña")
-                .startsWith(esperada.split("\\?")[0]);
+        CampanaDeVolumen.comprobarQueEsLaBaseDelContenedor(jdbc);
     }
 
     @Test
     @DisplayName("VOL-01 Reporte válido por tamaño: recepción, lectura, validación e inserción")
     void vol01ReporteValido() throws IOException {
-        Informe informe = new Informe("VOL-01");
+        Informe informe = informe("VOL-01");
         cargarReporte(Escenario.VALIDO, CALENTAMIENTO);
         List<String> total = List.of("Recepción", "Validación", "Inserción");
         informe.cabecera(
@@ -206,7 +173,7 @@ class ImportacionDeVolumenTest {
                     segundos(ejecuciones, "Validación"),
                     segundos(ejecuciones, "Inserción"),
                     segundos(ejecuciones, e -> e.total(total)),
-                    porSegundo(filas, ejecuciones, total),
+                    porSegundo(filas, ejecuciones, e -> e.total(total)),
                     heap(ejecuciones));
         }
         informe.escribir();
@@ -215,7 +182,7 @@ class ImportacionDeVolumenTest {
     @Test
     @DisplayName("VOL-02 Entrega válida por tamaño: recepción, lectura de los 3 .xls y validación")
     void vol02EntregaValida() throws IOException {
-        Informe informe = new Informe("VOL-02");
+        Informe informe = informe("VOL-02");
         recibirEntrega(Escenario.VALIDO, CALENTAMIENTO);
         List<String> total = List.of("Recepción", "Validación");
         informe.cabecera(
@@ -246,7 +213,7 @@ class ImportacionDeVolumenTest {
                     segundos(ejecuciones, "Lectura"),
                     segundos(ejecuciones, "Validación"),
                     segundos(ejecuciones, e -> e.total(total)),
-                    porSegundo(vales, ejecuciones, total),
+                    porSegundo(vales, ejecuciones, e -> e.total(total)),
                     heap(ejecuciones));
         }
         informe.escribir();
@@ -255,7 +222,7 @@ class ImportacionDeVolumenTest {
     @Test
     @DisplayName("VOL-03 Rechazos con volumen: cuánto tarda, con qué memoria y sin dejar nada cargado a medias")
     void vol03Rechazos() throws IOException {
-        Informe informe = new Informe("VOL-03");
+        Informe informe = informe("VOL-03");
         cargarReporte(Escenario.VALIDO, CALENTAMIENTO);
         informe.cabecera(
                 "Escenario",
@@ -290,7 +257,7 @@ class ImportacionDeVolumenTest {
     @Test
     @DisplayName("VOL-04 (a) Reporte de 100.000 filas con el límite actual: se rechaza por el límite")
     void vol04ReporteDeCienMilConElLimiteActual() throws IOException {
-        Informe informe = new Informe("VOL-04");
+        Informe informe = informe("VOL-04");
         cargarReporte(Escenario.VALIDO, CALENTAMIENTO);
         informe.cabecera(
                 "Variante",
@@ -323,7 +290,7 @@ class ImportacionDeVolumenTest {
     @Test
     @DisplayName("VOL-05 Partidas repetidas en el cruce, frente al válido del mismo tamaño")
     void vol05PartidasRepetidas() throws IOException {
-        Informe informe = new Informe("VOL-05");
+        Informe informe = informe("VOL-05");
         EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuarios, jdbc);
         conciliar(escenarios, Escenario.VALIDO, CALENTAMIENTO);
         informe.cabecera(
@@ -364,7 +331,7 @@ class ImportacionDeVolumenTest {
 
     /** Recibe, lee aparte, valida y carga un reporte; comprueba que se cargó entero. */
     private Ejecucion cargarReporte(Escenario escenario, int filas) {
-        comprobarElEquipo();
+        comprobarElEquipo(SALIDA);
         Archivos archivos = generar(escenario, filas);
         try {
             Map<String, Medida> etapas = new LinkedHashMap<>();
@@ -389,7 +356,7 @@ class ImportacionDeVolumenTest {
 
     /** Recibe una entrega, lee aparte sus 3 Excel y la valida; comprueba que sus 3 Excel quedan validados. */
     private Ejecucion recibirEntrega(Escenario escenario, int filas) {
-        comprobarElEquipo();
+        comprobarElEquipo(SALIDA);
         Archivos archivos = generar(escenario, filas);
         try {
             Map<String, Medida> etapas = new LinkedHashMap<>();
@@ -418,7 +385,7 @@ class ImportacionDeVolumenTest {
      * queda rechazado con su motivo y que no deja nada cargado.
      */
     private Ejecucion rechazar(Escenario escenario, int filas) {
-        comprobarElEquipo();
+        comprobarElEquipo(SALIDA);
         Archivos archivos = generar(escenario, filas);
         try {
             boolean entrega = escenario == Escenario.DESCUADRADO;
@@ -459,7 +426,7 @@ class ImportacionDeVolumenTest {
 
     /** Recibe la entrega, carga el reporte y concilia el corte; la ecuación de control tiene que cuadrar. */
     private Ejecucion conciliar(EscenarioDeConciliacion escenarios, Escenario escenario, int filas) {
-        comprobarElEquipo();
+        comprobarElEquipo(SALIDA);
         Archivos archivos = generar(escenario, filas);
         try {
             long zip = escenarios.recibirEntrega(Files.readAllBytes(archivos.entrega()));
@@ -643,190 +610,16 @@ class ImportacionDeVolumenTest {
         }
     }
 
-    /** Ejecuta la acción y anota cuánto tardó, el pico de heap y el tiempo del recolector mientras tanto. */
-    private static <T> Medido<T> medir(String que, Supplier<T> accion) {
-        List<MemoryPoolMXBean> zonas = ManagementFactory.getMemoryPoolMXBeans().stream()
-                .filter(zona -> zona.getType() == MemoryType.HEAP)
-                .toList();
-        List<GarbageCollectorMXBean> recolectores = ManagementFactory.getGarbageCollectorMXBeans();
-        System.gc();
-        zonas.forEach(MemoryPoolMXBean::resetPeakUsage);
-        long recolectorAntes = tiempoDelRecolector(recolectores);
-        Instant inicio = Instant.now();
-        T valor = accion.get();
-        long milisegundos = Duration.between(inicio, Instant.now()).toMillis();
-        long pico =
-                zonas.stream().mapToLong(zona -> zona.getPeakUsage().getUsed()).sum() >> 20;
-        Medida medida = new Medida(milisegundos, pico, tiempoDelRecolector(recolectores) - recolectorAntes);
-        LOG.info("MEDICION {}: {} ms, pico de {} MB, recolector {} ms", que, milisegundos, pico, medida.recolectorMs());
-        return new Medido<>(valor, medida);
-    }
-
-    private static long tiempoDelRecolector(List<GarbageCollectorMXBean> recolectores) {
-        return recolectores.stream()
-                .mapToLong(GarbageCollectorMXBean::getCollectionTime)
-                .filter(ms -> ms > 0)
-                .sum();
-    }
-
-    /** Las condiciones de parada del equipo: 50 GB de disco libre y no más del 90 % de su memoria en uso. */
-    private static void comprobarElEquipo() {
-        try {
-            Files.createDirectories(SALIDA);
-            assertThat(Files.getFileStore(SALIDA).getUsableSpace())
-                    .as("Parada: menos de 50 GB de disco libre")
-                    .isGreaterThanOrEqualTo(DISCO_MINIMO);
-            assertThat(memoriaEnUsoDelEquipo())
-                    .as("Parada: más del 90 % de la memoria del equipo en uso")
-                    .isLessThanOrEqualTo(MEMORIA_MAXIMA_PORCENTAJE);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
-    /** El porcentaje de memoria del equipo en uso, según Linux; fuera de Linux no se comprueba. */
-    private static long memoriaEnUsoDelEquipo() throws IOException {
-        Path memoria = Path.of("/proc/meminfo");
-        if (!Files.isReadable(memoria)) {
-            return 0;
-        }
-        Map<String, Long> kb = new LinkedHashMap<>();
-        for (String linea : Files.readAllLines(memoria, StandardCharsets.UTF_8)) {
-            String[] partes = linea.split(":\\s+");
-            if (partes.length == 2) {
-                kb.put(partes[0], Long.parseLong(partes[1].replace(" kB", "").trim()));
-            }
-        }
-        return 100 - kb.getOrDefault("MemAvailable", 0L) * 100 / kb.getOrDefault("MemTotal", 1L);
-    }
-
-    private static int[] tamanos(int[] porOmision) {
-        String pedidos = System.getProperty("campana.tamanos");
-        if (pedidos == null || pedidos.isBlank()) {
-            return porOmision;
-        }
-        return Arrays.stream(pedidos.split(","))
-                .map(String::trim)
-                .mapToInt(Integer::parseInt)
-                .toArray();
-    }
-
-    private static long mediana(List<Ejecucion> ejecuciones, ToLongFunction<Ejecucion> valor) {
-        long[] valores = ejecuciones.stream().mapToLong(valor).sorted().toArray();
-        return valores[valores.length / 2];
-    }
-
-    private static String rango(List<Ejecucion> ejecuciones, ToLongFunction<Ejecucion> valor) {
-        long minimo = ejecuciones.stream().mapToLong(valor).min().orElse(0);
-        long maximo = ejecuciones.stream().mapToLong(valor).max().orElse(0);
-        return minimo == maximo ? miles(minimo) : miles(minimo) + " a " + miles(maximo);
-    }
-
-    private static String segundos(List<Ejecucion> ejecuciones, String etapa) {
-        return segundos(ejecuciones, e -> e.ms(etapa));
-    }
-
-    /** La mediana en segundos y, entre paréntesis, el rango de las ejecuciones. */
-    private static String segundos(List<Ejecucion> ejecuciones, ToLongFunction<Ejecucion> ms) {
-        long minimo = ejecuciones.stream().mapToLong(ms).min().orElse(0);
-        long maximo = ejecuciones.stream().mapToLong(ms).max().orElse(0);
-        return "%s s (%s a %s)".formatted(centesimas(mediana(ejecuciones, ms)), centesimas(minimo), centesimas(maximo));
-    }
-
-    private static String porSegundo(int filas, List<Ejecucion> ejecuciones, List<String> total) {
-        long ms = mediana(ejecuciones, e -> e.total(total));
-        return miles(ms == 0 ? 0 : filas * 1000L / ms);
-    }
-
-    private static String heap(List<Ejecucion> ejecuciones) {
-        return "%d MB (%s MB)".formatted(mediana(ejecuciones, Ejecucion::pico), rango(ejecuciones, Ejecucion::pico));
+    /** El informe de un escenario en {@code target/campana-1/}. */
+    private static Informe informe(String escenario) {
+        return new Informe(
+                SALIDA,
+                escenario,
+                "Repeticiones: " + REPETICIONES + "; calentamiento de " + miles(CALENTAMIENTO)
+                        + " filas, que no cuenta.");
     }
 
     private static String algoCargado(List<Ejecucion> ejecuciones) {
         return ejecuciones.stream().allMatch(e -> e.datos().get("cargado").equals("0")) ? "No" : "Sí";
-    }
-
-    private static String centesimas(long ms) {
-        return "%d,%02d".formatted(ms / 1000, ms % 1000 / 10);
-    }
-
-    private static String miles(long valor) {
-        return String.format(Locale.ROOT, "%,d", valor).replace(',', '.');
-    }
-
-    /** Las cifras de un escenario: la tabla de medianas del documento 13 y, debajo, cada ejecución. */
-    private static final class Informe {
-
-        private final String escenario;
-        private final List<String> tabla = new ArrayList<>();
-        private final List<String> notas = new ArrayList<>();
-        private final List<String> ejecuciones = new ArrayList<>();
-        private final String inicio;
-
-        Informe(String escenario) {
-            this.escenario = escenario;
-            this.inicio = LocalDateTime.now(ZONA_NEGOCIO).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
-                    + "; carga del equipo " + cargaDelEquipo();
-        }
-
-        void cabecera(String... columnas) {
-            tabla.add("| " + String.join(" | ", columnas) + " |");
-            tabla.add("|" + "---|".repeat(columnas.length));
-        }
-
-        void fila(String... celdas) {
-            tabla.add("| " + String.join(" | ", celdas) + " |");
-        }
-
-        void nota(String texto) {
-            notas.add(texto);
-        }
-
-        Ejecucion anotar(long tamano, Ejecucion ejecucion) {
-            StringBuilder linea = new StringBuilder("- ").append(miles(tamano)).append(":");
-            ejecucion
-                    .etapas()
-                    .forEach((etapa, medida) -> linea.append(" %s %d ms, %d MB, recolector %d ms;"
-                            .formatted(etapa, medida.milisegundos(), medida.picoMb(), medida.recolectorMs())));
-            ejecucion.datos().forEach((clave, valor) -> linea.append(" %s: %s;".formatted(clave, valor)));
-            ejecuciones.add(linea.toString());
-            return ejecucion;
-        }
-
-        void escribir() throws IOException {
-            List<String> lineas = new ArrayList<>();
-            lineas.add("## " + escenario);
-            lineas.add("");
-            lineas.add("Inicio: " + inicio + ". Fin: "
-                    + LocalDateTime.now(ZONA_NEGOCIO).format(DateTimeFormatter.ofPattern("HH:mm"))
-                    + "; carga del equipo "
-                    + cargaDelEquipo() + ". Heap máximo de la JVM: "
-                    + (Runtime.getRuntime().maxMemory() >> 20)
-                    + " MB. Repeticiones: " + REPETICIONES + "; calentamiento de " + miles(CALENTAMIENTO)
-                    + " filas, que no cuenta.");
-            lineas.add("");
-            lineas.addAll(tabla);
-            lineas.add("");
-            notas.forEach(nota -> lineas.addAll(List.of(nota, "")));
-            lineas.add("### Cada ejecución");
-            lineas.add("");
-            lineas.addAll(ejecuciones);
-            Files.createDirectories(SALIDA);
-            Files.write(SALIDA.resolve(escenario + ".md"), lineas, StandardCharsets.UTF_8);
-        }
-
-        private static String cargaDelEquipo() {
-            Path carga = Path.of("/proc/loadavg");
-            try {
-                return Files.isReadable(carga)
-                        ? Stream.of(Files.readString(carga).split(" "))
-                                .limit(3)
-                                .reduce((a, b) -> a + " " + b)
-                                .orElse("?")
-                        : "?";
-            } catch (IOException e) {
-                return "?";
-            }
-        }
     }
 }
