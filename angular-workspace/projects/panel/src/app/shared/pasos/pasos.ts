@@ -2,29 +2,54 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { Params, RouterLink } from '@angular/router';
 import { Icono } from '../icono/icono';
 
-export type EstadoDePaso = 'hecho' | 'en-curso' | 'pendiente' | 'bloqueado';
+/** Un paso está listo, es el actual o espera a los anteriores (AP-325): no hay pasos deshabilitados sin explicación. */
+export type EstadoDePaso = 'hecho' | 'en-curso' | 'bloqueado';
 
-/** Un paso del proceso, con su estado y, si lo hay, un enlace a lo que lo frena. */
+/**
+ * Un enlace de consulta del paso: a otra pantalla, o a una sección de esta con `fragmento`, que es el `id` del título
+ * de esa sección (la vista se lleva hasta él y recibe el foco).
+ */
+export interface EnlaceDePaso {
+  texto: string;
+  ruta: string | readonly (string | number)[];
+  parametros?: Params;
+  fragmento?: string;
+}
+
+/** Un paso del proceso, con su estado y, si lo hay, un enlace para consultar su resultado. */
 export interface Paso {
   titulo: string;
+  /** El resultado del paso listo, «Paso actual» o la condición que habilita el bloqueado. */
   detalle?: string | null;
   estado: EstadoDePaso;
   /** Lo que dice el estado en texto, si no es el de siempre: «Lista» para una etapa. */
   textoDelEstado?: string;
-  enlace?: { texto: string; ruta: string | readonly (string | number)[]; parametros?: Params } | null;
+  enlace?: EnlaceDePaso | null;
 }
 
 /** Lo que cada estado dice en texto: el icono y el color nunca van solos (RNF-070). */
 export const TEXTO_DEL_PASO: Record<EstadoDePaso, string> = {
   hecho: 'Listo',
-  'en-curso': 'En curso',
-  pendiente: 'Pendiente',
+  'en-curso': 'Paso actual',
   bloqueado: 'Bloqueado',
 };
 
 /**
- * La franja de etapas de un proceso (rediseño, plan §6), como las del corte: cada paso con su número, su estado en
- * icono y en texto, un detalle y, si lo hay, un enlace. El paso en curso lleva `aria-current="step"`.
+ * Lleva la vista a una sección de la misma pantalla y le pasa el foco, para que el teclado y el lector de pantalla
+ * sigan al enlace. El destino lleva `tabindex="-1"`.
+ */
+export function mostrarLaSeccion(id: string): void {
+  const destino = document.getElementById(id);
+  if (destino) {
+    destino.scrollIntoView({ block: 'start' });
+    destino.focus({ preventScroll: true });
+  }
+}
+
+/**
+ * La franja de etapas de un proceso (rediseño, plan §6; AP-325), como las del corte: cada paso con su número, su
+ * estado en icono y en texto, un detalle y, si lo hay, un enlace. El paso actual lleva `aria-current="step"`. Sin
+ * borde propio: va dentro de la tarjeta de quien la usa. En una columna si no caben todos los pasos en fila.
  */
 @Component({
   selector: 'conc-pasos',
@@ -55,7 +80,14 @@ export const TEXTO_DEL_PASO: Record<EstadoDePaso, string> = {
               <p class="detalle">{{ paso.detalle }}</p>
             }
             @if (paso.enlace; as enlace) {
-              <a class="enlace" [routerLink]="enlace.ruta" [queryParams]="enlace.parametros">{{ enlace.texto }}</a>
+              <a
+                class="enlace"
+                [routerLink]="enlace.ruta"
+                [queryParams]="enlace.parametros"
+                [fragment]="enlace.fragmento"
+                (click)="enlace.fragmento && mostrar(enlace.fragmento)"
+                >{{ enlace.texto }}</a
+              >
             }
           </div>
         </li>
@@ -63,25 +95,41 @@ export const TEXTO_DEL_PASO: Record<EstadoDePaso, string> = {
     </ol>
   `,
   styles: `
+    :host {
+      display: block;
+      container-type: inline-size;
+    }
     .pasos {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+      grid-template-columns: minmax(0, 1fr);
       margin: 0;
       padding: 0;
       list-style: none;
-      background: var(--conc-superficie);
-      border: 1px solid var(--conc-borde);
-      border-radius: var(--conc-radio-tarjeta);
     }
     .paso {
       display: flex;
       gap: 12px;
       align-items: flex-start;
       padding: 16px;
-      border-right: 1px solid var(--conc-separador);
     }
-    .paso:last-child {
-      border-right: 0;
+    .paso + .paso {
+      border-top: 1px solid var(--conc-separador);
+    }
+    /* Todos en fila cuando cada paso tiene al menos unos 11 rem de ancho. */
+    @container (min-width: 46rem) {
+      .pasos {
+        grid-template-columns: none;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+      }
+      .paso + .paso {
+        border-top: 0;
+        border-left: 1px solid var(--conc-separador);
+      }
+    }
+    .paso--en-curso {
+      background: var(--conc-marca-tenue);
+      box-shadow: inset 0 -3px 0 var(--conc-marca);
     }
     .marca {
       display: inline-grid;
@@ -96,16 +144,12 @@ export const TEXTO_DEL_PASO: Record<EstadoDePaso, string> = {
       background: var(--conc-neutro-contenedor);
     }
     .paso--hecho .marca {
-      color: var(--conc-exito);
-      background: var(--conc-exito-contenedor);
+      color: var(--conc-superficie);
+      background: var(--conc-barra-exito);
     }
     .paso--en-curso .marca {
-      color: #ffffff;
+      color: var(--conc-superficie);
       background: var(--conc-marca);
-    }
-    .paso--bloqueado .marca {
-      color: var(--conc-advertencia);
-      background: var(--conc-advertencia-contenedor);
     }
     .textos {
       min-width: 0;
@@ -114,11 +158,18 @@ export const TEXTO_DEL_PASO: Record<EstadoDePaso, string> = {
       margin: 2px 0 0;
       font-weight: 600;
     }
+    .paso--bloqueado .titulo {
+      color: var(--conc-texto-secundario);
+    }
     .detalle {
       margin: 2px 0 0;
       font-size: 13px;
       line-height: 18px;
       color: var(--conc-texto-secundario);
+    }
+    .paso--en-curso .detalle {
+      font-weight: 500;
+      color: var(--conc-marca-intenso);
     }
     .enlace {
       font-size: 13px;
@@ -129,4 +180,5 @@ export const TEXTO_DEL_PASO: Record<EstadoDePaso, string> = {
 export class Pasos {
   readonly pasos = input.required<readonly Paso[]>();
   protected readonly textoDelPaso = TEXTO_DEL_PASO;
+  protected readonly mostrar = mostrarLaSeccion;
 }

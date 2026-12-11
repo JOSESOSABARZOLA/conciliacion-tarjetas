@@ -20,9 +20,10 @@ import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { formatearImporte, formatearPorcentaje, formatearRangoDeFechas } from '../../shared/formato/formatos';
-import { Paso, Pasos } from '../../shared/pasos/pasos';
+import { mostrarLaSeccion, Paso, Pasos } from '../../shared/pasos/pasos';
 import { EnlaceDeTarjeta, PideAccion, TarjetaDeCifra } from '../../shared/tarjeta-de-cifra/tarjeta-de-cifra';
 import { BalanceDeLaCorrida } from './balance-de-la-corrida';
+import { ETAPAS_DEL_CORTE, estadosDeLasEtapas, pasoActual } from './etapas-del-corte';
 import { TransaccionesDelCorte } from './transacciones-del-corte';
 
 /** Cada cuánto se pregunta el avance: 2 s, y 10 s con la pestaña oculta (DOC-015 §5.6.2). */
@@ -61,8 +62,9 @@ interface CifraDelCorte {
 }
 
 /**
- * SCR-006: un corte con sus tres etapas (preparar, banco, conciliar con AX; AP-293), lo que falta para cerrarlo, su
- * historial de corridas, el avance de la que está en curso y el detalle voucher a voucher (HU-024, HU-026). Los botones de cada etapa dicen por qué no se pueden usar todavía, con lo que da el backend en `etapas`.
+ * SCR-006: un corte con sus tres etapas (preparar, banco, conciliar con AX; AP-293) y el cierre, lo que falta para
+ * cerrarlo, su historial de corridas, el avance de la que está en curso y el detalle vale a vale (HU-024, HU-026). Una
+ * sola acción principal, la del paso actual, en el panel bajo la franja de etapas (AP-325): el encabezado solo navega.
  */
 @Component({
   selector: 'conc-corte',
@@ -108,6 +110,15 @@ export class Corte implements OnInit {
   protected readonly nombreDeLaUltima = computed(() => NOMBRE_DEL_TIPO[this.corte()?.corridas[0]?.tipo ?? 'CONCILIACION']);
   /** El avance de la corrida en curso, o el de la última si falló. */
   protected readonly progreso = signal<Progreso | null>(null);
+  /** El avance de la corrida en curso: ocupa el lugar del botón del paso actual (AP-325). */
+  protected readonly avanceEnCurso = computed(() => {
+    const avance = this.progreso();
+    return avance?.estado === 'EN_EJECUCION' ? avance : null;
+  });
+  protected readonly avanceFallido = computed(() => {
+    const avance = this.progreso();
+    return avance?.estado === 'FALLIDA' ? avance : null;
+  });
   protected readonly sinConexion = signal(false);
   /** Sube cuando termina una corrida, para que el detalle voucher a voucher se vuelva a pedir. */
   protected readonly version = signal(0);
@@ -176,37 +187,34 @@ export class Corte implements OnInit {
     ].sort((uno, otro) => Number(uno.listo) - Number(otro.listo));
   });
   /**
-   * Las tres etapas (AP-293) y el cierre como cuarto paso. El cierre no dice cuántas condiciones están listas (D6 de
-   * AP-310): eso sería contarlas en el navegador. Su detalle lleva a la lista de abajo.
+   * Las tres etapas (AP-293) y el cierre como cuarto paso (AP-325): las listas con su resultado y un enlace para
+   * consultarlo, la actual y las bloqueadas con la condición que las habilita. El cierre no dice cuántas condiciones
+   * están listas (D6 de AP-310): eso sería contarlas en el navegador.
    */
   protected readonly pasosDelCorte = computed<Paso[]>(() => {
     const corte = this.corte();
     if (!corte) {
       return [];
     }
-    const { preparada, bancoListo, conciliada } = corte.etapas;
-    const etapa = (lista: boolean, enCurso: boolean): Pick<Paso, 'estado' | 'textoDelEstado'> =>
-      lista ? { estado: 'hecho', textoDelEstado: 'Lista' } : { estado: enCurso ? 'en-curso' : 'pendiente' };
-    const cerrado = corte.estado === 'CERRADO';
-    return [
-      {
-        titulo: 'Preparar',
-        detalle: preparada ? 'Preparado' : 'Por preparar',
-        ...etapa(preparada, !preparada),
-      },
-      { titulo: 'Decidir con el banco', detalle: this.estadoDelBanco(corte), ...etapa(bancoListo, preparada && !bancoListo) },
-      {
-        titulo: 'Conciliar con las cuentas por cobrar',
-        detalle: conciliada ? 'Conciliado' : 'Por conciliar',
-        ...etapa(conciliada, preparada && bancoListo && !conciliada),
-      },
-      {
-        titulo: 'Cerrar el corte',
-        detalle: cerrado ? 'Cerrado' : 'Ver lo que falta en «Para cerrar el corte»',
-        estado: cerrado ? 'hecho' : conciliada ? 'en-curso' : 'pendiente',
-      },
-    ];
+    const estados = estadosDeLasEtapas(corte);
+    return ETAPAS_DEL_CORTE.map((etapa, indice) => {
+      const estado = estados[indice];
+      if (estado === 'en-curso') {
+        return { titulo: etapa.titulo, estado, detalle: 'Paso actual' };
+      }
+      if (estado === 'bloqueado') {
+        return { titulo: etapa.titulo, estado, detalle: etapa.seHabilita };
+      }
+      return { titulo: etapa.titulo, estado, textoDelEstado: 'Lista', ...this.resultadoDeLaEtapa(corte, indice) };
+    });
   });
+  /** El paso actual con lo que hace y su acción, o nulo con el corte cerrado (AP-325). */
+  protected readonly pasoActual = computed(() => {
+    const corte = this.corte();
+    return corte ? pasoActual(corte) : null;
+  });
+  protected readonly totalDeEtapas = ETAPAS_DEL_CORTE.length;
+  protected readonly mostrar = mostrarLaSeccion;
   /**
    * Las cuatro cifras del corte, de la última corrida completada: no hay tarjetas sin ella. Como `Corte-v2`, la cuarta
    * son los cruces débiles por confirmar; los vales esperando al banco siguen en la composición (I2-D12, AP-316).
@@ -232,8 +240,9 @@ export class Corte implements OnInit {
       },
       {
         etiqueta: 'Cruce con cuentas por cobrar',
-        cifra: formatearPorcentaje(corrida.pctCruce),
-        detalle: corrida.tipo === 'PREPARACION' ? 'Aún sin conciliar' : 'De la última conciliación',
+        // Una preparación no cruza: el porcentaje llega con la conciliación (Corte-etapa3-v2, AP-325)
+        cifra: corrida.tipo === 'PREPARACION' ? '—' : formatearPorcentaje(corrida.pctCruce),
+        detalle: corrida.tipo === 'PREPARACION' ? 'Se calcula al conciliar' : 'De la última conciliación',
         enlace: null,
         pideAccion: 'no',
         motivo: null,
@@ -317,21 +326,39 @@ export class Corte implements OnInit {
     return null;
   }
 
-  /** Qué dice la etapa 2 del corte. */
-  protected estadoDelBanco(corte: CorteDetalle): string {
-    const { preparada, bancoListo, liquidacionesPorDecidir, liquidacionesPorRevisar } = corte.etapas;
-    if (!preparada) {
-      return 'Espera la preparación';
+  /**
+   * Lo que dice una etapa lista y dónde se consulta. Las cifras son las del backend: los vales de la última corrida
+   * completada y el porcentaje de cruce de la última conciliación.
+   */
+  private resultadoDeLaEtapa(corte: CorteDetalle, indice: number): Pick<Paso, 'detalle' | 'enlace'> {
+    const completadas = corte.corridas.filter((corrida) => corrida.estado === 'COMPLETADA');
+    switch (indice) {
+      case 0: {
+        const vales = this.balance()?.resultados?.totalRegistros;
+        const preparacion = completadas.find((corrida) => corrida.tipo === 'PREPARACION');
+        return {
+          detalle: vales === undefined ? 'Preparado' : `Preparado · ${vales === 1 ? '1 vale' : `${vales} vales`}`,
+          enlace: preparacion
+            ? { texto: `Ver la corrida ${preparacion.id}`, ruta: ['/cortes', corte.corteId], fragmento: 'titulo-historial' }
+            : null,
+        };
+      }
+      case 1: {
+        // Las de varias acreditaciones no frenan la etapa, pero se ven (AP-296)
+        const porRevisar = corte.etapas.liquidacionesPorRevisar;
+        return {
+          detalle: porRevisar === 0 ? 'Decidido' : `Decidido · ${porRevisar} por revisar`,
+          enlace: { texto: 'Ver el estado de cuenta', ruta: ['/cortes', corte.corteId, 'estado-cuenta'] },
+        };
+      }
+      case 2: {
+        const cruce = completadas.find((corrida) => corrida.tipo === 'CONCILIACION')?.pctCruce ?? null;
+        return { detalle: cruce === null ? 'Conciliado' : `Conciliado · ${formatearPorcentaje(cruce)}` };
+      }
+      default:
+        // El cierre solo está listo con el corte cerrado
+        return { detalle: 'Cerrado' };
     }
-    // Las de varias acreditaciones no frenan la etapa, pero se ven (AP-296)
-    const porRevisar = liquidacionesPorRevisar === 0 ? '' : ` · ${liquidacionesPorRevisar} por revisar`;
-    if (bancoListo) {
-      return `Lista${porRevisar}`;
-    }
-    return (
-      (liquidacionesPorDecidir === 1 ? '1 liquidación por decidir' : `${liquidacionesPorDecidir} por decidir`) +
-      porRevisar
-    );
   }
 
   protected resultado(corrida: CorridaResumen): string {

@@ -84,7 +84,7 @@ async function abrir(corte: CorteDetalle = CORTE) {
   await TestBed.configureTestingModule({
     imports: [Corte],
     providers: [
-      provideRouter([]),
+      provideRouter(RUTAS),
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: Sesion, useValue: { tieneRol: () => true } },
@@ -117,6 +117,27 @@ const EN_CURSO: CorteDetalle = {
   ],
 };
 
+/** La preparación completada de los cortes ya preparados. */
+const PREPARACION_11: CorteDetalle['corridas'][number] = {
+  ...CORTE.corridas[0],
+  id: 11,
+  tipo: 'PREPARACION',
+  pctCruce: null,
+};
+
+const SIN_PREPARAR: CorteDetalle = {
+  ...CORTE,
+  etapas: { preparada: false, bancoListo: false, liquidacionesPorDecidir: 0, liquidacionesPorRevisar: 0, conciliada: false, valesEsperandoBanco: 0 },
+  corridas: [],
+};
+
+/** Preparado y decidido con el banco: el paso actual es conciliar (Corte-etapa3-v2). */
+const POR_CONCILIAR: CorteDetalle = {
+  ...CORTE,
+  etapas: { ...CORTE.etapas, conciliada: false },
+  corridas: [PREPARACION_11],
+};
+
 function progreso(cambios: Partial<Progreso>): Progreso {
   return {
     corridaId: 13,
@@ -133,6 +154,9 @@ function progreso(cambios: Partial<Progreso>): Progreso {
     ...cambios,
   };
 }
+
+/** Una ruta para cualquier dirección: los enlaces que se pulsan navegan sin error. */
+const RUTAS = [{ path: '**', children: [] }];
 
 describe('Corte', () => {
   it('CP-024-01-6 muestra el historial con el resultado de cada corrida y lo que falta para cerrar', async () => {
@@ -246,21 +270,21 @@ describe('Corte', () => {
     expect(pasos[2].textContent).toContain('Sin calcular');
   });
 
-  it('CP-026-01-5 mientras la corrida está en curso muestra su paso, n de m, el porcentaje y lo que falta', async () => {
+  it('CP-026-01-5 mientras la corrida está en curso, su avance ocupa el lugar del botón: paso, n de m, porcentaje y lo que falta', async () => {
     const { fixture, http, elemento } = await abrir(EN_CURSO);
 
     http.expectOne('/api/v1/corridas/13/progreso').flush(progreso({}));
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const avance = elemento.querySelector('[aria-labelledby="titulo-avance"]') as HTMLElement;
+    const avance = elemento.querySelector('.paso-actual [aria-labelledby="titulo-avance"]') as HTMLElement;
+    expect(avance.getAttribute('aria-live')).toBe('polite');
     expect(avance.textContent).toContain('Cruzar con las cuentas por cobrar: 120 de 400 · 30 %');
     expect(avance.textContent).toContain('faltan unos 14 s');
     expect(avance.querySelector('mat-progress-bar')?.getAttribute('aria-valuenow')).toBe('30');
-    const conciliar = Array.from(elemento.querySelectorAll('button')).find((boton) =>
-      boton.textContent?.includes('Conciliar'),
-    ) as HTMLButtonElement;
-    expect(conciliar.disabled).toBe(true);
+    // No se puede lanzar otra: no hay botón principal
+    expect(elemento.querySelectorAll('[mat-flat-button]')).toHaveLength(0);
+    expect(elemento.querySelectorAll('.etapas button')).toHaveLength(0);
   });
 
   it('CP-026-01-6 cuando la corrida termina deja de sondear y vuelve a leer el corte', async () => {
@@ -296,105 +320,181 @@ describe('Corte', () => {
     expect(enlace?.getAttribute('href')).toBe('/api/v1/cortes/7/reporte-banco.xlsx');
   });
 
-  it('CP-019-01-3 conciliar lanza la etapa 3 del corte y vuelve a leerlo', async () => {
-    const { fixture, http, elemento } = await abrir();
-    const conciliar = boton(elemento, 'Conciliar con las cuentas por cobrar');
-    expect(conciliar.disabled).toBe(false);
-    expect(boton(elemento, 'Preparar el corte')).toBeUndefined();
-    expect(elemento.querySelector('#motivo-preparar')?.textContent).toContain('ya está preparado');
-    const preparar = await enMasAcciones(fixture, 'Preparar el corte');
-    expect((preparar as HTMLButtonElement).disabled).toBe(true);
-    expect(preparar?.getAttribute('aria-describedby')).toBe('motivo-preparar');
-    conciliar.click();
+  it('CP-019-01-3 con el banco decidido, el único botón principal concilia; el encabezado solo navega y no hay «Volver a preparar»', async () => {
+    const { fixture, http, elemento } = await abrir(POR_CONCILIAR);
+
+    const principales = Array.from(elemento.querySelectorAll<HTMLButtonElement>('[mat-flat-button]'));
+    expect(principales.map((boton) => boton.textContent?.trim())).toEqual(['Conciliar con las cuentas por cobrar']);
+    expect(principales[0].closest('.paso-actual')).not.toBeNull();
+    expect(elemento.querySelector('.paso-actual .sobretitulo')?.textContent).toBe('Paso 3 de 4');
+    // El encabezado: solo la navegación, como botones de texto
+    const encabezado = elemento.querySelector('conc-encabezado') as HTMLElement;
+    expect(encabezado.querySelectorAll('[mat-flat-button], [mat-stroked-button]')).toHaveLength(0);
+    expect(Array.from(encabezado.querySelectorAll('[mat-button]')).map((enlace) => enlace.textContent?.trim())).toEqual([
+      'Estado de cuenta',
+      'Archivo para el ERP',
+    ]);
+    // Preparar otra vez no es una acción del panel: el paso 1 vuelve a ser el actual cuando llega otro archivo validado
+    expect(boton(elemento, 'Preparar')).toBeUndefined();
+    expect(elemento.textContent).not.toContain('Volver a preparar');
+    expect(await enMasAcciones(fixture, 'Preparar el corte')).toBeUndefined();
+    // Sin las líneas sueltas de motivos bajo la franja
+    expect(elemento.querySelector('#motivo-preparar, #motivo-conciliar')).toBeNull();
+    principales[0].click();
 
     const lanzar = http.expectOne('/api/v1/corridas');
     expect(lanzar.request.body).toEqual({ bancoId: 1, corteId: 7, etapa: 'CONCILIAR' });
     lanzar.flush({ corridaId: 13, estado: 'EN_EJECUCION' });
     await fixture.whenStable();
-    http.expectOne('/api/v1/cortes/7').flush(CORTE);
+    http.expectOne('/api/v1/cortes/7').flush(POR_CONCILIAR);
   });
 
   it('CP-019-01-13 con el banco listo, la etapa 2 dice cuántas liquidaciones tienen varias acreditaciones por revisar y que sus vales esperan (AP-296)', async () => {
     const porRevisar: CorteDetalle = {
-      ...CORTE,
-      etapas: {
-        preparada: true,
-        bancoListo: true,
-        liquidacionesPorDecidir: 0,
-        liquidacionesPorRevisar: 1,
-        conciliada: false,
-        valesEsperandoBanco: 4,
-      },
+      ...POR_CONCILIAR,
+      etapas: { ...POR_CONCILIAR.etapas, liquidacionesPorRevisar: 1, valesEsperandoBanco: 4 },
     };
     const { elemento } = await abrir(porRevisar);
 
     const etapas = Array.from(elemento.querySelectorAll('[aria-labelledby="titulo-etapas"] .pasos li'));
-    expect(etapas[1].querySelector('.detalle')?.textContent?.trim()).toBe('Lista · 1 por revisar');
-    const notas = Array.from(elemento.querySelectorAll('.etapas [role="note"]')).map((nota) => nota.textContent);
+    expect(etapas[1].querySelector('.detalle')?.textContent?.trim()).toBe('Decidido · 1 por revisar');
+    const notas = Array.from(elemento.querySelectorAll('.etapas .paso-actual [role="note"]')).map((nota) => nota.textContent);
     expect(notas[0]).toContain('1 liquidación tiene varias acreditaciones posibles: no frenan la conciliación');
     expect(notas[1]).toContain('4 vales esperan al banco');
   });
 
-  it('CP-019-01-10 sin preparar, se prepara el corte y conciliar con las cuentas por cobrar dice por qué todavía no', async () => {
-    const sinPreparar: CorteDetalle = {
-      ...CORTE,
-      etapas: { preparada: false, bancoListo: false, liquidacionesPorDecidir: 0, liquidacionesPorRevisar: 0, conciliada: false, valesEsperandoBanco: 0 },
-      corridas: [],
-    };
-    const { fixture, http, elemento } = await abrir(sinPreparar);
+  it('CP-019-01-10 sin preparar, el paso actual es preparar y los demás están bloqueados con la condición que los habilita', async () => {
+    const { fixture, http, elemento } = await abrir(SIN_PREPARAR);
 
     const etapas = Array.from(elemento.querySelectorAll('[aria-labelledby="titulo-etapas"] .pasos li'));
     expect(etapas.map((etapa) => etapa.querySelector('.detalle')?.textContent?.trim())).toEqual([
-      'Por preparar',
-      'Espera la preparación',
-      'Por conciliar',
-      'Ver lo que falta en «Para cerrar el corte»',
+      'Paso actual',
+      'Se habilita al preparar',
+      'Se habilita al decidir con el banco',
+      'Se habilita al conciliar',
     ]);
     expect(etapas[0].getAttribute('aria-current')).toBe('step');
-    const conciliar = boton(elemento, 'Conciliar con las cuentas por cobrar');
-    expect(conciliar.disabled).toBe(true);
-    expect(conciliar.getAttribute('aria-describedby')).toBe('motivo-conciliar');
-    expect(elemento.querySelector('#motivo-conciliar')?.textContent).toContain('Primero prepare el corte.');
-    expect(elemento.textContent).toContain('El corte aún no tiene corridas: empiece por prepararlo.');
+    // Los bloqueados no tienen acciones
+    expect(etapas.slice(1).flatMap((etapa) => Array.from(etapa.querySelectorAll('a, button')))).toHaveLength(0);
+    expect(elemento.querySelector('.paso-actual .titulo-del-paso')?.textContent).toBe('Preparar el corte');
+    expect(elemento.querySelector('.paso-actual .explicacion')?.textContent).toContain('No contabiliza nada.');
+    // Sin cifras todavía: ni tarjetas ni composición, sino el estado vacío
+    expect(elemento.querySelectorAll('conc-tarjeta-de-cifra')).toHaveLength(0);
+    expect(elemento.querySelector('[aria-label="Cifras del corte"] conc-estado-vacio')?.textContent).toContain(
+      'Aún no hay cifras de este corte',
+    );
+    expect(elemento.textContent).not.toContain('Primero prepare el corte.');
 
-    const preparar = boton(elemento, 'Preparar el corte');
-    expect(preparar.disabled).toBe(false);
-    preparar.click();
+    const principales = Array.from(elemento.querySelectorAll<HTMLButtonElement>('[mat-flat-button]'));
+    expect(principales.map((boton) => boton.textContent?.trim())).toEqual(['Preparar el corte']);
+    principales[0].click();
     const lanzar = http.expectOne('/api/v1/corridas');
     expect(lanzar.request.body).toEqual({ bancoId: 1, corteId: 7, etapa: 'PREPARAR' });
     lanzar.flush({ corridaId: 13, estado: 'EN_EJECUCION' });
     await fixture.whenStable();
-    http.expectOne('/api/v1/cortes/7').flush(sinPreparar);
+    http.expectOne('/api/v1/cortes/7').flush(SIN_PREPARAR);
   });
 
-  it('CP-019-01-11 preparado con liquidaciones por decidir: la etapa 3 espera al banco y los vales sin pago se cuentan', async () => {
+  it('CP-019-01-11 preparado con liquidaciones por decidir: el paso actual lleva al estado de cuenta y el cruce se calcula al conciliar', async () => {
     const preparado: CorteDetalle = {
       ...CORTE,
       checklistCierre: { ...CORTE.checklistCierre, valesEsperandoBanco: 18 },
       etapas: { preparada: true, bancoListo: false, liquidacionesPorDecidir: 3, liquidacionesPorRevisar: 0, conciliada: false, valesEsperandoBanco: 18 },
-      corridas: [{ ...CORTE.corridas[0], tipo: 'PREPARACION', pctCruce: null }],
+      corridas: [PREPARACION_11],
     };
-    const { elemento } = await abrir(preparado);
+    const { fixture, http, elemento } = await abrir(preparado);
+    http.expectOne('/api/v1/corridas/11').flush({ ...CORRIDA_12, id: 11, tipo: 'PREPARACION', pctCruce: null });
+    await fixture.whenStable();
+    fixture.detectChanges();
 
     const etapas = Array.from(elemento.querySelectorAll('[aria-labelledby="titulo-etapas"] .pasos li'));
     expect(etapas[0].textContent).toContain('Lista:');
-    expect(etapas[1].textContent).toContain('En curso:');
+    expect(etapas[0].querySelector('.detalle')?.textContent).toBe('Preparado · 19 vales');
+    expect(etapas[1].textContent).toContain('Paso actual:');
     expect(etapas[1].getAttribute('aria-current')).toBe('step');
-    expect(etapas[1].querySelector('.detalle')?.textContent).toContain('3 por decidir');
-    expect(elemento.querySelector('.etapas [role="note"]')?.textContent).toContain('18 vales esperan al banco');
-    expect(boton(elemento, 'Conciliar con las cuentas por cobrar').disabled).toBe(true);
-    expect(elemento.querySelector('#motivo-conciliar')?.textContent).toContain(
+    expect(elemento.querySelector('.paso-actual .explicacion')?.textContent).toBe(
       'Faltan por decidir 3 liquidaciones frente al estado de cuenta.',
     );
-    const irAlEstado = Array.from(elemento.querySelectorAll('conc-encabezado a')).find(
-      (enlace) => enlace.textContent?.trim() === 'Estado de cuenta',
-    );
-    expect(irAlEstado?.getAttribute('href')).toBe('/cortes/7/estado-cuenta');
+    expect(elemento.querySelector('.etapas [role="note"]')?.textContent).toContain('18 vales esperan al banco');
+    const principales = Array.from(elemento.querySelectorAll('[mat-flat-button]'));
+    expect(principales.map((enlace) => enlace.textContent?.trim())).toEqual(['Ir al estado de cuenta']);
+    expect(principales[0].getAttribute('href')).toBe('/cortes/7/estado-cuenta');
+    const cruce = elemento.querySelectorAll('conc-tarjeta-de-cifra')[1];
+    expect(cruce.querySelector('.valor')?.textContent?.trim()).toBe('—');
+    expect(cruce.querySelector('.detalle')?.textContent?.trim()).toBe('Se calcula al conciliar');
     const historial = elemento.querySelector('[aria-labelledby="titulo-historial"] .corridas') as HTMLElement;
     expect(historial.textContent).toContain('Preparación');
     const cierre = Array.from(elemento.querySelectorAll('[aria-labelledby="titulo-cierre"] .pasos li'));
     expect(cierre.find((paso) => paso.textContent?.includes('Vales esperando al banco'))?.textContent).toContain(
       '18 esperan su pago',
+    );
+  });
+
+  it('CP-019-01-18 conciliado, el paso actual es cerrar: «Ver lo que falta» lleva a «Para cerrar el corte» y le pasa el foco', async () => {
+    const { fixture, http, elemento } = await abrir();
+    http.expectOne('/api/v1/corridas/12').flush(CORRIDA_12);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const etapas = Array.from(elemento.querySelectorAll('[aria-labelledby="titulo-etapas"] .pasos li'));
+    expect(etapas[2].querySelector('.detalle')?.textContent).toBe('Conciliado · 73,68 %');
+    expect(etapas[3].getAttribute('aria-current')).toBe('step');
+    expect(elemento.querySelector('.paso-actual .sobretitulo')?.textContent).toBe('Paso 4 de 4');
+    const principales = Array.from(elemento.querySelectorAll<HTMLAnchorElement>('[mat-flat-button]'));
+    expect(principales.map((enlace) => enlace.textContent?.trim())).toEqual(['Ver lo que falta']);
+    expect(principales[0].getAttribute('href')).toBe('/cortes/7#titulo-cierre');
+    const titulo = elemento.querySelector('#titulo-cierre') as HTMLElement;
+    titulo.scrollIntoView = vi.fn();
+
+    principales[0].click();
+
+    expect(titulo.scrollIntoView).toHaveBeenCalled();
+    expect(document.activeElement).toBe(titulo);
+  });
+
+  it('CP-019-01-19 quien no opera ve la franja y el paso actual con su texto, sin botones', async () => {
+    TestBed.overrideProvider(Sesion, { useValue: { tieneRol: () => false } });
+    const { elemento } = await abrir(POR_CONCILIAR);
+
+    expect(elemento.querySelectorAll('[aria-labelledby="titulo-etapas"] .pasos li')).toHaveLength(4);
+    expect(elemento.querySelector('.paso-actual .titulo-del-paso')?.textContent).toBe('Conciliar con las cuentas por cobrar');
+    expect(elemento.querySelectorAll('.etapas button, [mat-flat-button]')).toHaveLength(0);
+    expect(elemento.textContent).not.toContain('Archivo para el ERP');
+  });
+
+  it('CP-019-01-20 con el corte cerrado, todas las etapas están listas y en lugar del paso actual dice que está cerrado', async () => {
+    const { elemento } = await abrir({ ...CORTE, estado: 'CERRADO', estadoCorte: 'CERRADO' });
+
+    const etapas = Array.from(elemento.querySelectorAll('[aria-labelledby="titulo-etapas"] .pasos li'));
+    expect(etapas.map((etapa) => etapa.querySelector('.solo-lector')?.textContent?.trim())).toEqual([
+      'Lista:',
+      'Lista:',
+      'Lista:',
+      'Lista:',
+    ]);
+    expect(etapas[3].querySelector('.detalle')?.textContent).toBe('Cerrado');
+    expect(elemento.querySelector('[aria-current="step"]')).toBeNull();
+    expect(elemento.querySelector('.cerrado')?.textContent).toContain('Corte cerrado');
+    expect(elemento.querySelector('.sobretitulo')).toBeNull();
+    expect(elemento.querySelectorAll('.etapas button, [mat-flat-button]')).toHaveLength(0);
+  });
+
+  it('CP-RNF070-66 el teclado recorre la franja y después el botón del paso actual, sin tabindex positivos', async () => {
+    const { fixture, http, elemento } = await abrir(POR_CONCILIAR);
+    http.expectOne('/api/v1/corridas/11').flush({ ...CORRIDA_12, id: 11, tipo: 'PREPARACION', pctCruce: null });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const enFoco = Array.from(elemento.querySelectorAll<HTMLElement>('.etapas a[href], .etapas button:not([disabled])'));
+    expect(enFoco.map((destino) => destino.textContent?.trim())).toEqual([
+      'Ver la corrida 11',
+      'Ver el estado de cuenta',
+      'Conciliar con las cuentas por cobrar',
+    ]);
+    expect(enFoco[0].getAttribute('href')).toBe('/cortes/7#titulo-historial');
+    expect(elemento.querySelector('[tabindex]:not([tabindex="0"]):not([tabindex="-1"])')).toBeNull();
+    expect(elemento.querySelector('.etapas [aria-current="step"]')?.textContent).toContain(
+      'Paso actual: 3. Conciliar con las cuentas por cobrar',
     );
   });
 });

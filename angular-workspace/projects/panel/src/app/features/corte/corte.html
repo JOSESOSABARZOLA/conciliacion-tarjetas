@@ -4,42 +4,23 @@
 
 @if (corte(); as datos) {
   @let opera = puedeOperar() && datos.estado === 'ABIERTO';
-  @let motivoPreparar = motivoParaPreparar(datos);
-  @let motivoConciliar = motivoParaConciliar(datos);
   <!-- El liquidador como título y el periodo como contexto: el título no se parte con tres botones al lado (Corte-v2). -->
   <conc-encabezado
     [titulo]="liquidador(datos.bancoId)"
     [contexto]="'Corte del ' + periodo(datos.fechaDesde, datos.fechaHasta)"
   >
     <conc-estado conc-estados dominio="corte" [codigo]="datos.estado" />
-    <!-- Como en el prototipo (AP-313): la acción principal, dos secundarias y el resto en «Más acciones». -->
+    <!-- Solo navegación (AP-325): la acción de la etapa va en el panel del paso actual, debajo de la franja. -->
     <ng-container conc-acciones>
-      <a mat-stroked-button [routerLink]="['/cortes', datos.corteId, 'estado-cuenta']">Estado de cuenta</a>
+      <a mat-button [routerLink]="['/cortes', datos.corteId, 'estado-cuenta']">Estado de cuenta</a>
       @if (opera) {
-        <a mat-stroked-button [routerLink]="['/exportacion', datos.corteId]">Archivo para el ERP</a>
-        @if (motivoPreparar === null) {
-          <button mat-stroked-button type="button" [disabled]="lanzando()" (click)="lanzar(datos, 'PREPARAR')">
-            Preparar el corte
-          </button>
-        }
-        <button
-          mat-flat-button
-          type="button"
-          [disabled]="lanzando() || motivoConciliar !== null"
-          [attr.aria-describedby]="motivoConciliar ? 'motivo-conciliar' : null"
-          (click)="lanzar(datos, 'CONCILIAR')"
-        >
-          Conciliar con las cuentas por cobrar
-        </button>
+        <a mat-button [routerLink]="['/exportacion', datos.corteId]">Archivo para el ERP</a>
       }
       @if (ultimaCompletada() || puedeOperar()) {
         <button mat-icon-button type="button" aria-label="Más acciones" title="Más acciones" [matMenuTriggerFor]="mas">
           <conc-icono nombre="mas-opciones" />
         </button>
         <mat-menu #mas="matMenu" xPosition="before">
-          @if (opera && motivoPreparar !== null) {
-            <button mat-menu-item type="button" disabled aria-describedby="motivo-preparar">Preparar el corte</button>
-          }
           @if (ultimaCompletada(); as completada) {
             <a mat-menu-item [href]="rutaDelResumen(completada.id)" download>
               <conc-icono nombre="descargar" />
@@ -58,69 +39,112 @@
   </conc-encabezado>
 
   @let etapas = datos.etapas;
-  <section class="etapas" aria-labelledby="titulo-etapas">
+  <!-- La franja y el paso actual en la misma tarjeta, con una sola acción principal (AP-325; Corte-etapa1-v2). -->
+  <section class="seccion etapas" aria-labelledby="titulo-etapas">
     <h2 id="titulo-etapas" class="solo-lector">Etapas del corte</h2>
     <conc-pasos [pasos]="pasosDelCorte()" />
-    @if (etapas.liquidacionesPorRevisar > 0) {
-      <p class="nota" role="note">
-        <conc-icono nombre="alerta" />
-        <span>
-          {{
-            etapas.liquidacionesPorRevisar === 1
-              ? '1 liquidación tiene varias acreditaciones posibles'
-              : etapas.liquidacionesPorRevisar + ' liquidaciones tienen varias acreditaciones posibles'
-          }}: no frenan la conciliación, pero sus vales esperan al banco hasta que una persona decida, en el estado de
-          cuenta, cuál es el pago.
-        </span>
+    @if (pasoActual(); as paso) {
+      <div class="paso-actual">
+        <div class="que-hace">
+          <p class="sobretitulo">Paso {{ paso.numero }} de {{ totalDeEtapas }}</p>
+          <h3 class="titulo-del-paso">{{ paso.tituloDelPaso }}</h3>
+          <p class="explicacion">{{ paso.explicacion }}</p>
+          @if (etapas.liquidacionesPorRevisar > 0) {
+            <p class="nota" role="note">
+              <conc-icono nombre="alerta" />
+              <span>
+                {{
+                  etapas.liquidacionesPorRevisar === 1
+                    ? '1 liquidación tiene varias acreditaciones posibles'
+                    : etapas.liquidacionesPorRevisar + ' liquidaciones tienen varias acreditaciones posibles'
+                }}: no frenan la conciliación, pero sus vales esperan al banco hasta que una persona decida, en el
+                estado de cuenta, cuál es el pago.
+              </span>
+            </p>
+          }
+          @if (etapas.valesEsperandoBanco > 0) {
+            <p class="nota" role="note">
+              <conc-icono nombre="reloj" />
+              <span>
+                {{ etapas.valesEsperandoBanco === 1 ? '1 vale espera' : etapas.valesEsperandoBanco + ' vales esperan' }}
+                al banco: se cruzan con las cuentas por cobrar cuando su liquidación esté pagada.
+              </span>
+            </p>
+          }
+        </div>
+        @if (avanceEnCurso(); as avance) {
+          <!-- Con una corrida en curso, su avance ocupa el lugar del botón: no se lanza otra. -->
+          <div class="accion avance" role="group" aria-live="polite" aria-labelledby="titulo-avance">
+            <p id="titulo-avance" class="titulo-del-avance">{{ nombreDeLaUltima().enCurso }}</p>
+            <p class="texto-del-avance">
+              {{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} % ·
+              {{ faltan(avance.etaSegundos) }}
+            </p>
+            <mat-progress-bar
+              mode="determinate"
+              [value]="avance.porcentaje"
+              [attr.aria-label]="'Avance del paso ' + avance.pasoEtiqueta"
+            />
+            @if (sinConexion()) {
+              <p class="error" role="alert">Sin conexión con el servidor; la corrida sigue en ejecución.</p>
+            }
+          </div>
+        } @else if (opera) {
+          <div class="accion">
+            @switch (paso.accion) {
+              @case ('PREPARAR') {
+                @if (motivoParaPreparar(datos); as motivo) {
+                  <p class="motivo">{{ motivo }}</p>
+                } @else {
+                  <button mat-flat-button type="button" [disabled]="lanzando()" (click)="lanzar(datos, 'PREPARAR')">
+                    Preparar el corte
+                  </button>
+                }
+              }
+              @case ('ESTADO_DE_CUENTA') {
+                <a mat-flat-button [routerLink]="['/cortes', datos.corteId, 'estado-cuenta']">Ir al estado de cuenta</a>
+              }
+              @case ('CONCILIAR') {
+                @if (motivoParaConciliar(datos); as motivo) {
+                  <p class="motivo">{{ motivo }}</p>
+                } @else {
+                  <button mat-flat-button type="button" [disabled]="lanzando()" (click)="lanzar(datos, 'CONCILIAR')">
+                    Conciliar con las cuentas por cobrar
+                  </button>
+                }
+              }
+              @case ('LO_QUE_FALTA') {
+                <!-- El cierre en sí no está definido: solo lleva a lo que falta (AP-325). -->
+                <a
+                  mat-flat-button
+                  [routerLink]="['/cortes', datos.corteId]"
+                  fragment="titulo-cierre"
+                  (click)="mostrar('titulo-cierre')"
+                  >Ver lo que falta</a
+                >
+              }
+            }
+          </div>
+        }
+      </div>
+    } @else {
+      <p class="paso-actual cerrado">
+        <conc-icono nombre="verificacion" />
+        Corte cerrado: todas sus etapas están listas.
       </p>
-    }
-    @if (etapas.valesEsperandoBanco > 0) {
-      <p class="nota" role="note">
-        <conc-icono nombre="reloj" />
-        <span>
-          {{ etapas.valesEsperandoBanco === 1 ? '1 vale espera' : etapas.valesEsperandoBanco + ' vales esperan' }} al
-          banco: se cruzan con las cuentas por cobrar cuando su liquidación esté pagada.
-        </span>
-      </p>
-    }
-    @if (opera) {
-      @if (motivoPreparar) {
-        <p id="motivo-preparar" class="motivo">Preparar: {{ motivoPreparar }}</p>
-      }
-      @if (motivoConciliar) {
-        <p id="motivo-conciliar" class="motivo">Conciliar: {{ motivoConciliar }}</p>
-      }
     }
   </section>
 
-  @if (progreso(); as avance) {
-    @if (avance.estado === 'EN_EJECUCION') {
-      <section class="seccion" aria-live="polite" aria-labelledby="titulo-avance">
-        <h2 id="titulo-avance" class="titulo-seccion">{{ nombreDeLaUltima().enCurso }}</h2>
-        <p>
-          {{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} % ·
-          {{ faltan(avance.etaSegundos) }}
-        </p>
-        <mat-progress-bar
-          mode="determinate"
-          [value]="avance.porcentaje"
-          [attr.aria-label]="'Avance del paso ' + avance.pasoEtiqueta"
-        />
-        @if (sinConexion()) {
-          <p class="error" role="alert">Sin conexión con el servidor; la corrida sigue en ejecución.</p>
-        }
-      </section>
-    } @else if (avance.estado === 'FALLIDA') {
-      <section class="seccion aviso-de-fallo" role="alert">
-        <h2 class="titulo-seccion no-cuadra">
-          <conc-icono nombre="cruz" />
-          {{ nombreDeLaUltima().fallo }}
-        </h2>
-        <p>En el paso «{{ avance.pasoEtiqueta }}»: {{ avance.error ?? 'sin motivo registrado' }}.</p>
-        <p>Nada se contabilizó. Revise los archivos en la ingesta o vuelva a lanzar la etapa.</p>
-        <a mat-stroked-button routerLink="/ingesta">Volver a la ingesta</a>
-      </section>
-    }
+  @if (avanceFallido(); as avance) {
+    <section class="seccion aviso-de-fallo" role="alert">
+      <h2 class="titulo-seccion no-cuadra">
+        <conc-icono nombre="cruz" />
+        {{ nombreDeLaUltima().fallo }}
+      </h2>
+      <p>En el paso «{{ avance.pasoEtiqueta }}»: {{ avance.error ?? 'sin motivo registrado' }}.</p>
+      <p>Nada se contabilizó. Revise los archivos en la ingesta o vuelva a lanzar la etapa.</p>
+      <a mat-stroked-button routerLink="/ingesta">Volver a la ingesta</a>
+    </section>
   }
 
   @if (cifras(); as tarjetas) {
@@ -142,10 +166,18 @@
   <div class="resumen-del-corte">
     @if (balance(); as corrida) {
       <conc-balance-de-la-corrida class="seccion" role="region" aria-labelledby="titulo-balance" [corrida]="corrida" />
+    } @else if (!ultimaCompletada()) {
+      <!-- Antes de preparar no hay cifras: ni tarjetas en cero ni composición vacía (Corte-etapa1-v2, AP-325). -->
+      <section class="seccion" aria-label="Cifras del corte">
+        <conc-estado-vacio
+          mensaje="Aún no hay cifras de este corte"
+          detalle="Los vales, el cruce y la composición aparecen al preparar el corte."
+        />
+      </section>
     }
     <div class="lateral">
     <section class="seccion" aria-labelledby="titulo-cierre">
-      <h2 id="titulo-cierre" class="titulo-seccion">Para cerrar el corte</h2>
+      <h2 id="titulo-cierre" class="titulo-seccion" tabindex="-1">Para cerrar el corte</h2>
       <ol class="pasos">
         @for (paso of pasosDelCierre(); track paso.texto) {
           <li [class.listo]="paso.listo">
@@ -164,7 +196,7 @@
 
     <!-- Las corridas del corte en una tarjeta compacta, al lado, como en el prototipo (AP-313). -->
     <section class="seccion" aria-labelledby="titulo-historial">
-      <h2 id="titulo-historial" class="titulo-seccion">Corridas</h2>
+      <h2 id="titulo-historial" class="titulo-seccion" tabindex="-1">Corridas</h2>
       @if (datos.corridas.length === 0) {
         <conc-estado-vacio mensaje="El corte aún no tiene corridas: empiece por prepararlo." />
       } @else {
