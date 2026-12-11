@@ -1,12 +1,18 @@
 package com.veris.conciliacion.api.integracion;
 
+import com.github.dockerjava.api.DockerClient;
+import com.github.dockerjava.api.command.InspectContainerResponse;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.test.context.DynamicPropertyRegistry;
+import org.testcontainers.DockerClientFactory;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
@@ -56,6 +62,49 @@ public final class BaseDeDatosDePrueba {
     /** Una conexión con el rol de lectura, para comprobar sus permisos. */
     public static Connection conexionDeLectura() throws SQLException {
         return DriverManager.getConnection(CONTENEDOR.getJdbcUrl(), ROL_LECTURA, CLAVE_LECTURA);
+    }
+
+    /** El contenedor de esta ejecución, para comprobarlo antes de provocarle un fallo. */
+    public record Contenedor(String id, String imagen, String nombre, boolean deTestcontainers) {}
+
+    public static Contenedor contenedor() {
+        InspectContainerResponse info = CONTENEDOR.getContainerInfo();
+        return new Contenedor(
+                CONTENEDOR.getContainerId(),
+                info.getConfig().getImage(),
+                info.getName(),
+                "true".equals(info.getConfig().getLabels().get("org.testcontainers")));
+    }
+
+    /**
+     * Solo para la recuperación de la campaña 2 del PROMPT 22.2 (VOL-09; AP-342): corta las sesiones de un rol en este
+     * contenedor, como lo haría quien administra la base de datos.
+     *
+     * @return cuántas sesiones cortó
+     */
+    public static int cortarSesiones(String rol) throws SQLException {
+        try (Connection conexion = DriverManager.getConnection(
+                        CONTENEDOR.getJdbcUrl(), CONTENEDOR.getUsername(), CONTENEDOR.getPassword());
+                PreparedStatement orden = conexion.prepareStatement(
+                        "SELECT count(*) FILTER (WHERE pg_terminate_backend(pid)) FROM pg_stat_activity"
+                                + " WHERE usename = ? AND datname = current_database()")) {
+            orden.setString(1, rol);
+            try (ResultSet fila = orden.executeQuery()) {
+                fila.next();
+                return fila.getInt(1);
+            }
+        }
+    }
+
+    /** Solo para VOL-09 (AP-342): congela este contenedor el tiempo pedido y lo reanuda, pase lo que pase. */
+    public static void pausar(Duration duracion) throws InterruptedException {
+        DockerClient docker = DockerClientFactory.instance().client();
+        docker.pauseContainerCmd(CONTENEDOR.getContainerId()).exec();
+        try {
+            Thread.sleep(duracion);
+        } finally {
+            docker.unpauseContainerCmd(CONTENEDOR.getContainerId()).exec();
+        }
     }
 
     /**
