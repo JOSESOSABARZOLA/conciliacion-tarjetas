@@ -2,9 +2,12 @@ package com.veris.conciliacion.batch.corrida;
 
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaLanzada;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
+import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -18,11 +21,22 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * Lanza el job de una corrida cuando su creación se confirma en la base, en otro hilo: quien la lanza no espera a que
  * termine (BACKEND_COMPONENT_DESIGN §7.2). Si el job no se puede lanzar, la corrida falla y se alerta: nunca queda una
  * corrida en ejecución sin job.
+ *
+ * <p>El job corre en el mismo hilo: cuando termina, si no terminó bien, se registra su fallo aunque la base tarde en
+ * volver (HV-08). Si el job ya lo registró, no cambia nada.
  */
 @Component
 public class LanzadorCorrida {
 
     private static final Logger LOG = LoggerFactory.getLogger(LanzadorCorrida.class);
+
+    /** Cada cuánto se reintenta registrar el fallo mientras la base no responde, y hasta cuándo (HV-08). */
+    static final Duration REINTENTO = Duration.ofSeconds(15);
+
+    static final Duration MAXIMO_DE_REINTENTOS = Duration.ofHours(1);
+
+    /** Sin la base, no se sabe si el job llegó a correr: no se dice que no se lanzó (HV-07). */
+    static final String CORRIDA_DETENIDA = "La corrida se detuvo: ";
 
     private final JobOperator operador;
     private final Job preparacion;
@@ -30,6 +44,7 @@ public class LanzadorCorrida {
     private final Job reproceso;
     private final CorridaService corridas;
     private final TaskExecutor ejecutor = new SimpleAsyncTaskExecutor("corrida-");
+    private final RegistroDelFallo registro = new RegistroDelFallo(REINTENTO, MAXIMO_DE_REINTENTOS);
 
     public LanzadorCorrida(
             JobOperator operador,
@@ -55,15 +70,30 @@ public class LanzadorCorrida {
     }
 
     private void ejecutar(Job job, long corridaId) {
+        String motivo;
         try {
-            operador.start(
+            JobExecution ejecucion = operador.start(
                     job,
                     new JobParametersBuilder()
                             .addLong(ConciliacionJob.PARAMETRO_CORRIDA, corridaId)
                             .toJobParameters());
+            if (ejecucion.getStatus() == BatchStatus.COMPLETED) {
+                return;
+            }
+            motivo = FalloDeLaCorrida.motivo(ejecucion);
         } catch (Exception e) {
-            LOG.error("ALERTA: no se pudo lanzar el job de la corrida {}", corridaId, e);
-            corridas.fallar(corridaId, "No se pudo lanzar el job: " + FalloDeLaCorrida.motivo(e));
+            // Sin la base, el job puede fallar al guardar su estado después de correr, sin pasar por FalloDeLaCorrida
+            LOG.error("ALERTA: el job de la corrida {} no se pudo lanzar o no terminó", corridaId, e);
+            motivo = motivoSinJob(e);
         }
+        String registrado = motivo;
+        registro.registrar(corridaId, () -> corridas.fallar(corridaId, registrado));
+    }
+
+    static String motivoSinJob(Exception error) {
+        if (FalloDeLaCorrida.perdidaDeConexion(error)) {
+            return CORRIDA_DETENIDA + FalloDeLaCorrida.CONEXION_PERDIDA + FalloDeLaCorrida.RELANZAR;
+        }
+        return "No se pudo lanzar el job: " + FalloDeLaCorrida.motivo(error);
     }
 }

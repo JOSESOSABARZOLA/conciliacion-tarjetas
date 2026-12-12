@@ -7,7 +7,10 @@ import com.veris.conciliacion.api.AplicacionConciliacion;
 import com.veris.conciliacion.api.integracion.BaseDeDatosDePrueba;
 import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
 import com.veris.conciliacion.batch.configuracion.PropiedadesAlmacen;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.stream.Stream;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -127,6 +130,21 @@ class ArranqueAplicacionTest {
 
         assertThatThrownBy(() -> arrancarSinBaseDeDatos(sinBloque))
                 .hasStackTraceContaining("CONCILIACION_CORRIDA_BLOQUE");
+    }
+
+    @Test
+    @DisplayName("CP-019-04-5 La conexión con la base espera 300 s como mucho, o lo que diga"
+            + " CONCILIACION_BASE_ESPERA_MAXIMA (HV-08; AP-343)")
+    void esperaMaximaDeLaBase() throws SQLException {
+        try (ConfigurableApplicationContext contexto = arrancar(PERFIL_LOCAL, CON_RUTA);
+                Connection conexion = contexto.getBean(DataSource.class).getConnection()) {
+            assertThat(conexion.getNetworkTimeout()).isEqualTo(300_000);
+        }
+        try (ConfigurableApplicationContext contexto =
+                        arrancar(PERFIL_LOCAL, CON_RUTA, "--conciliacion.base.espera-maxima=42");
+                Connection conexion = contexto.getBean(DataSource.class).getConnection()) {
+            assertThat(conexion.getNetworkTimeout()).isEqualTo(42_000);
+        }
     }
 
     @Test

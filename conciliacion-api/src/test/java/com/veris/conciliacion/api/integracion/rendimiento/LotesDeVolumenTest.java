@@ -23,6 +23,8 @@ import com.veris.conciliacion.api.integracion.rendimiento.CampanaDeVolumen.Medid
 import com.veris.conciliacion.api.sinteticos.VolumenSintetico;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
 import com.veris.conciliacion.batch.aplicacion.corrida.Etapa;
+import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionService;
+import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionService.Solicitud;
 import com.veris.conciliacion.batch.aplicacion.ingesta.EntradaArchivo;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.OrigenArchivo;
@@ -48,6 +50,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -76,6 +79,10 @@ import org.springframework.test.context.DynamicPropertySource;
  *
  * <p>Propiedades para una verificación pequeña: {@code campana.vales}, {@code campana.repeticiones},
  * {@code campana.calentamiento} (vales) y {@code campana.tamanos} (filas de VOL-08, separadas por comas).
+ *
+ * <p>La corrección de HV-07 y HV-08 (AP-343) añade dos escenarios: las sentencias más largas, con
+ * {@code -Dmedicion.consultas=true}, y la base que no responde, con {@code -Dcampana.espera-base} y
+ * {@code -Dcampana.pausa}.
  */
 @Tag("rendimiento")
 @EnabledIfSystemProperty(named = "rendimiento", matches = "true")
@@ -118,6 +125,24 @@ class LotesDeVolumenTest {
     private static final Duration ESTADISTICAS = Duration.ofSeconds(11);
 
     private static final Duration PAUSA = Duration.ofSeconds(60);
+
+    /**
+     * HV-08 (AP-343): la espera máxima de la base, en segundos, solo en esta prueba, con {@code -Dcampana.espera-base};
+     * sin ella, la de la aplicación. La pausa de HV-08, con {@code -Dcampana.pausa}, tiene que pasarla.
+     */
+    private static final String ESPERA_DE_LA_BASE = System.getProperty("campana.espera-base");
+
+    private static final Duration PAUSA_HV08 = Duration.ofSeconds(Integer.getInteger("campana.pausa", 90));
+
+    /** HV-08: tras volver la base, la corrida tiene que quedar FALLIDA en este tiempo como mucho. */
+    private static final Duration TRAS_VOLVER_LA_BASE = Duration.ofSeconds(30);
+
+    /** HV-08: parada si una sentencia tarda más: el margen de 300 s sería menor de 5 veces. */
+    private static final long SENTENCIA_MAXIMA_MS = 60_000;
+
+    private static final int SENTENCIAS = 10;
+    private static final int TEXTO_DE_LA_SENTENCIA = 160;
+    private static final LocalDate FECHA_CONTABLE = LocalDate.of(2026, 12, 3);
     private static final Duration RETRASO_DEL_FALLO = Duration.ofSeconds(Integer.getInteger("campana.retraso", 5));
     private static final String IMAGEN = "postgres:18.7";
     private static final String CONTENEDOR_LOCAL = "conciliacion-postgres-1";
@@ -136,6 +161,9 @@ class LotesDeVolumenTest {
     static void baseDeDatos(DynamicPropertyRegistry registro) {
         BaseDeDatosDePrueba.registrar(registro);
         registro.add("conciliacion.corrida.bloque", () -> BLOQUE);
+        if (ESPERA_DE_LA_BASE != null) {
+            registro.add("conciliacion.base.espera-maxima", () -> ESPERA_DE_LA_BASE);
+        }
     }
 
     @Autowired
@@ -146,6 +174,9 @@ class LotesDeVolumenTest {
 
     @Autowired
     private UsuarioQueryService usuarios;
+
+    @Autowired
+    private ExportacionService exportaciones;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -296,6 +327,90 @@ class LotesDeVolumenTest {
     }
 
     @Test
+    @DisplayName("HV-08 Las sentencias más largas, de la recepción de la entrega al archivo para el ERP (AP-343)")
+    void hv08SentenciasMasLargas() throws IOException, SQLException {
+        int vales = Integer.getInteger("campana.vales", 99_000);
+        Informe informe = informe(
+                "HV-08-sentencias",
+                "Una ejecución de %s vales, del rol de la aplicación: recepción y validación de la entrega, carga del"
+                                .formatted(miles(vales))
+                        + " reporte, preparación, conciliación y archivo para el ERP. Bloque de la corrida: "
+                        + miles(BLOQUE) + ".");
+        informe.cabecera("Sentencia, sin valores", "Veces", "La más larga", "Todas");
+        List<BaseDeDatosDePrueba.Sentencia> sentencias;
+        try {
+            BaseDeDatosDePrueba.reiniciarSentencias();
+            Medido<Long> medido = medir("de la entrega al archivo", () -> {
+                Corte corte = prepararCorte(vales);
+                long corrida = escenarios.conciliar(corte.id(), ESPERA);
+                assertThat(escenarios.estado(corrida))
+                        .as("Parada: la corrida no terminó")
+                        .isEqualTo(COMPLETADA);
+                exportaciones.generar(
+                        new Solicitud(corte.id(), FECHA_CONTABLE, List.of(ExportacionService.PLANTILLA_CXC), true),
+                        usuarios.idDelSistema());
+                return corrida;
+            });
+            sentencias = BaseDeDatosDePrueba.sentenciasMasLargas(SENTENCIAS);
+            informe.anotar(
+                    vales,
+                    new Ejecucion(
+                            Map.of("De la entrega al archivo", medido.medida()),
+                            Map.of("corrida", Long.toString(medido.valor()))));
+            sentencias.forEach(sentencia -> informe.fila(
+                    "`" + abreviar(sentencia.texto()) + "`",
+                    miles(sentencia.veces()),
+                    centesimas(sentencia.maximoMs()) + " s",
+                    centesimas(sentencia.totalMs()) + " s"));
+            informe.nota("De la entrega al archivo: %s s; corrida %d. La espera máxima que se fija es la de una sola"
+                            .formatted(centesimas(medido.medida().milisegundos()), medido.valor())
+                    + " sentencia: el tiempo de «La más larga».");
+        } finally {
+            informe.escribir();
+        }
+        assertThat(sentencias).as("Parada: no hay sentencias medidas").isNotEmpty();
+        assertThat(sentencias.getFirst().maximoMs())
+                .as("Parada: una sentencia tardó más de 60 s; el margen de 300 s sería menor de 5 veces")
+                .isLessThanOrEqualTo(SENTENCIA_MAXIMA_MS);
+    }
+
+    @Test
+    @DisplayName("HV-08 La base no responde más que la espera máxima durante CRUZAR: la corrida queda FALLIDA al volver"
+            + " y se relanza (AP-343)")
+    void hv08LaBaseNoResponde() throws IOException {
+        assertThat(ESPERA_DE_LA_BASE)
+                .as("Parada: HV-08 se pide con -Dcampana.espera-base, más corta que la pausa")
+                .isNotNull();
+        assertThat(Duration.ofSeconds(Long.parseLong(ESPERA_DE_LA_BASE)))
+                .as("Parada: la pausa tiene que pasar la espera máxima")
+                .isLessThan(PAUSA_HV08);
+        recuperacion(
+                "HV-08-sin-respuesta",
+                "`docker pause` de %d s con %s s de espera máxima".formatted(PAUSA_HV08.toSeconds(), ESPERA_DE_LA_BASE),
+                () -> {
+                    try {
+                        BaseDeDatosDePrueba.pausar(PAUSA_HV08);
+                        return "contenedor pausado " + PAUSA_HV08.toSeconds() + " s";
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException(e);
+                    }
+                },
+                (tras, motivo) -> {
+                    assertThat(tras.estado())
+                            .as("La corrida no quedó FALLIDA al volver la base")
+                            .isEqualTo("FALLIDA");
+                    assertThat(motivo)
+                            .as("El motivo no dice que se perdió la conexión (HV-07)")
+                            .contains("se perdió la conexión con la base de datos")
+                            .endsWith("Lance otra corrida del corte cuando la base responda");
+                    assertThat(Duration.ofMillis(tras.milisegundos()))
+                            .as("La corrida no quedó FALLIDA en los 30 s siguientes a volver la base")
+                            .isLessThanOrEqualTo(PAUSA_HV08.plus(TRAS_VOLVER_LA_BASE));
+                });
+    }
+
+    @Test
     @DisplayName("VOL-10 Idempotencia: la misma entrega y el mismo reporte dos veces, y relanzar una corrida terminada")
     void vol10Idempotencia() throws IOException {
         int vales = Integer.getInteger("campana.vales", 9_000);
@@ -356,6 +471,15 @@ class LotesDeVolumenTest {
 
     /** VOL-09: una corrida de conciliación con un fallo provocado cuando va por {@code CRUZAR}, y su relanzamiento. */
     private void recuperacion(String escenario, String forma, Supplier<String> fallo) throws IOException {
+        recuperacion(escenario, forma, fallo, (tras, motivo) -> {});
+    }
+
+    /**
+     * @param trasElFallo lo que se comprueba de la corrida tras el fallo y de su motivo, después de anotar la ejecución
+     */
+    private void recuperacion(
+            String escenario, String forma, Supplier<String> fallo, BiConsumer<Seguida, String> trasElFallo)
+            throws IOException {
         int vales = Integer.getInteger("campana.vales", 72_000);
         Informe informe =
                 informe(escenario, "Bloque de la corrida: " + miles(BLOQUE) + ". Repeticiones: " + REPETICIONES + ".");
@@ -440,6 +564,7 @@ class LotesDeVolumenTest {
                                         "al terminar esa corrida", confirmado.toString(),
                                         "relanzamiento", relanzamiento,
                                         "al final", fin.toString())));
+                trasElFallo.accept(tras, motivo);
                 assertThat(duplicados)
                         .as("Parada: vales o cruces duplicados tras el relanzamiento: %s", fin)
                         .isFalse();
@@ -447,8 +572,9 @@ class LotesDeVolumenTest {
                         .as("Parada: la ecuación de control no cuadra")
                         .isTrue();
             }
-            informe.nota("Forma: %s vales; el fallo se provoca %d s después de que `CRUZAR` empieza."
-                    .formatted(miles(vales), RETRASO_DEL_FALLO.toSeconds()));
+            informe.nota("Forma: %s vales; el fallo se provoca %d s después de que `CRUZAR` empieza. El tiempo tras el"
+                            .formatted(miles(vales), RETRASO_DEL_FALLO.toSeconds())
+                    + " fallo cuenta desde que se provoca: con una pausa, la incluye.");
         } finally {
             informe.escribir();
         }
@@ -734,6 +860,15 @@ class LotesDeVolumenTest {
 
     private static Informe informe(String escenario, String condiciones) {
         return new Informe(SALIDA, escenario, condiciones);
+    }
+
+    /** El texto de una sentencia en una celda: en una línea, sin barras y abreviado. */
+    private static String abreviar(String texto) {
+        String linea = texto.replaceAll("\\s+", " ")
+                .replace("|", "/")
+                .replace("`", "'")
+                .strip();
+        return linea.length() <= TEXTO_DE_LA_SENTENCIA ? linea : linea.substring(0, TEXTO_DE_LA_SENTENCIA) + "…";
     }
 
     private static void dormir(Duration duracion) {
