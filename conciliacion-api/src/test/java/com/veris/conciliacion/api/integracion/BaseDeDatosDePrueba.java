@@ -107,6 +107,14 @@ public final class BaseDeDatosDePrueba {
         }
     }
 
+    /**
+     * Solo para la campaña 4 del PROMPT 22.2 (AP-345): una conexión de quien administra este contenedor, fuera del pool
+     * de la aplicación, para muestrear sus sesiones y bloqueos mientras trabajan las demás.
+     */
+    public static Connection conexionDeAdministracion() throws SQLException {
+        return DriverManager.getConnection(CONTENEDOR.getJdbcUrl(), CONTENEDOR.getUsername(), CONTENEDOR.getPassword());
+    }
+
     /** Solo para VOL-09 (AP-342): congela este contenedor el tiempo pedido y lo reanuda, pase lo que pase. */
     public static void pausar(Duration duracion) throws InterruptedException {
         DockerClient docker = DockerClientFactory.instance().client();

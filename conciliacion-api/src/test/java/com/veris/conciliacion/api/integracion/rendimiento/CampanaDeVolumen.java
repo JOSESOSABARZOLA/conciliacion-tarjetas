@@ -43,7 +43,7 @@ final class CampanaDeVolumen {
     /** Condiciones de parada comunes (12-PLAN-PRUEBAS-VOLUMEN §7). */
     private static final long DISCO_MINIMO = 50L << 30;
 
-    private static final long MEMORIA_MAXIMA_PORCENTAJE = 90;
+    static final long MEMORIA_MAXIMA_PORCENTAJE = 90;
     private static final ZoneId ZONA_NEGOCIO = ZoneId.of("America/Guayaquil");
 
     private CampanaDeVolumen() {}
@@ -125,7 +125,7 @@ final class CampanaDeVolumen {
     }
 
     /** El porcentaje de memoria del equipo en uso, según Linux; fuera de Linux no se comprueba. */
-    private static long memoriaEnUsoDelEquipo() throws IOException {
+    static long memoriaEnUsoDelEquipo() throws IOException {
         Path memoria = Path.of("/proc/meminfo");
         if (!Files.isReadable(memoria)) {
             return 0;
