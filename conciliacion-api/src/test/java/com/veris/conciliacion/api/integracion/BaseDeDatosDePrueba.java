@@ -9,6 +9,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -33,6 +35,15 @@ public final class BaseDeDatosDePrueba {
     private static final String CLAVE_DUENO = UUID.randomUUID().toString();
     private static final String CLAVE_APLICACION = UUID.randomUUID().toString();
     private static final String CLAVE_LECTURA = UUID.randomUUID().toString();
+
+    /**
+     * Solo si se pide (HV-08; AP-343): el contenedor carga {@code pg_stat_statements} para medir cuánto tarda cada
+     * sentencia. Sin la propiedad, el contenedor es el de siempre. Antes del contenedor, que la usa al arrancar.
+     */
+    private static final String MEDICION = "medicion.consultas";
+
+    private static final boolean MEDIR_SENTENCIAS = Boolean.getBoolean(MEDICION);
+
     private static final PostgreSQLContainer CONTENEDOR = arrancar();
 
     private BaseDeDatosDePrueba() {}
@@ -107,6 +118,56 @@ public final class BaseDeDatosDePrueba {
         }
     }
 
+    /** Una sentencia de la aplicación, sin sus valores, y cuánto tardó en la base, en milisegundos. */
+    public record Sentencia(String texto, long veces, long maximoMs, long totalMs) {}
+
+    /** Solo para HV-08 (AP-343): empieza a contar de cero el tiempo de cada sentencia. */
+    public static void reiniciarSentencias() throws SQLException {
+        exigirMedicion();
+        try (Connection conexion = DriverManager.getConnection(
+                        CONTENEDOR.getJdbcUrl(), CONTENEDOR.getUsername(), CONTENEDOR.getPassword());
+                Statement orden = conexion.createStatement()) {
+            orden.execute("SELECT pg_stat_statements_reset()");
+        }
+    }
+
+    /**
+     * Solo para HV-08 (AP-343): las sentencias del rol de la aplicación que más tardaron en una sola ejecución. Su texto
+     * viene sin valores: PostgreSQL los cambia por {@code $1}, {@code $2}…
+     */
+    public static List<Sentencia> sentenciasMasLargas(int cuantas) throws SQLException {
+        exigirMedicion();
+        List<Sentencia> sentencias = new ArrayList<>();
+        try (Connection conexion = DriverManager.getConnection(
+                        CONTENEDOR.getJdbcUrl(), CONTENEDOR.getUsername(), CONTENEDOR.getPassword());
+                PreparedStatement orden =
+                        conexion.prepareStatement("SELECT s.query, s.calls, ceil(s.max_exec_time)::bigint AS maximo,"
+                                + " ceil(s.total_exec_time)::bigint AS total FROM pg_stat_statements s"
+                                + " JOIN pg_roles r ON r.oid = s.userid"
+                                + " WHERE r.rolname = ? AND s.dbid = (SELECT oid FROM pg_database"
+                                + " WHERE datname = current_database())"
+                                + " ORDER BY s.max_exec_time DESC LIMIT ?")) {
+            orden.setString(1, ROL_APLICACION);
+            orden.setInt(2, cuantas);
+            try (ResultSet fila = orden.executeQuery()) {
+                while (fila.next()) {
+                    sentencias.add(new Sentencia(
+                            fila.getString("query"),
+                            fila.getLong("calls"),
+                            fila.getLong("maximo"),
+                            fila.getLong("total")));
+                }
+            }
+        }
+        return sentencias;
+    }
+
+    private static void exigirMedicion() {
+        if (!MEDIR_SENTENCIAS) {
+            throw new IllegalStateException("La medición de sentencias se pide con -D" + MEDICION + "=true");
+        }
+    }
+
     /**
      * Cada clase de prueba con su propio {@code @DynamicPropertySource} levanta un contexto de Spring con su pool de
      * conexiones, y todos comparten este contenedor: las 100 conexiones por omisión de PostgreSQL no alcanzan.
@@ -114,9 +175,12 @@ public final class BaseDeDatosDePrueba {
     private static final String MAXIMO_DE_CONEXIONES = "max_connections=400";
 
     private static PostgreSQLContainer arrancar() {
-        PostgreSQLContainer contenedor = new PostgreSQLContainer(IMAGEN)
-                .withDatabaseName(BASE)
-                .withCommand("postgres", "-c", "fsync=off", "-c", MAXIMO_DE_CONEXIONES);
+        List<String> orden = new ArrayList<>(List.of("postgres", "-c", "fsync=off", "-c", MAXIMO_DE_CONEXIONES));
+        if (MEDIR_SENTENCIAS) {
+            orden.addAll(List.of("-c", "shared_preload_libraries=pg_stat_statements"));
+        }
+        PostgreSQLContainer contenedor =
+                new PostgreSQLContainer(IMAGEN).withDatabaseName(BASE).withCommand(orden.toArray(String[]::new));
         contenedor.start();
         crearRolesYEsquema(contenedor);
         return contenedor;
@@ -134,6 +198,9 @@ public final class BaseDeDatosDePrueba {
             orden.execute("GRANT CONNECT, TEMPORARY ON DATABASE " + BASE + " TO " + ROL_DUENO + ", " + ROL_APLICACION
                     + ", " + ROL_LECTURA);
             orden.execute("CREATE SCHEMA conciliacion AUTHORIZATION " + ROL_DUENO);
+            if (MEDIR_SENTENCIAS) {
+                orden.execute("CREATE EXTENSION pg_stat_statements");
+            }
         } catch (SQLException e) {
             throw new IllegalStateException("No se pudo preparar la base de datos de prueba", e);
         }

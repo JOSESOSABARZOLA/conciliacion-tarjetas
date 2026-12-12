@@ -27,6 +27,11 @@ spring:
     # SPRING_DATASOURCE_URL, _USERNAME (conciliacion_app) y _PASSWORD
     hikari:
       schema: conciliacion
+      data-source-properties:
+        # Cuánto espera la aplicación una respuesta de la base, en segundos, antes de dar la consulta por fallida
+        # (HV-08; AP-343): sin límite, una corrida se quedaría en ejecución bloqueando su corte si la base dejara de
+        # responder. CONCILIACION_BASE_ESPERA_MAXIMA, opcional; 0 lo desactiva. Flyway usa su propia conexión
+        socketTimeout: ${conciliacion.base.espera-maxima:300}
   flyway:
     # Las migraciones las ejecuta la aplicación al arrancar con el rol dueño: SPRING_FLYWAY_USER (conciliacion_owner)
     # y SPRING_FLYWAY_PASSWORD (DEC-013 §2.4). El esquema lo crea quien administra la base de datos.

@@ -140,6 +140,10 @@ El reporte llega por carga manual: la subida desde el panel llega con la pieza 8
   - guarda la comisión, el IVA y la renta que trae el archivo, sin ninguna tasa, y cuenta los vales que no cumplen DIN-14;
   - calcula la ecuación de control con lo que declara el banco y guarda cada término en `corridas.resultados` (DEC-007). Una corrida que no cuadra se completa, pero queda marcada y no podrá exportarse (CA-024-02).
 - **Si un paso falla,** la corrida queda `FALLIDA` y sus insumos `ERROR_PROCESO`, y otra corrida del corte los retoma con el mismo resultado. Al arrancar, una corrida que quedó en ejecución pasa a `FALLIDA`.
+- **Si falla la base** (HV-07, HV-08; AP-343):
+  - si se pierde la conexión, el motivo del fallo lo dice, con el paso, sin el texto del error;
+  - si la base deja de responder, la consulta falla a los `CONCILIACION_BASE_ESPERA_MAXIMA` segundos;
+  - el fallo se registra en cuanto la base vuelve: se reintenta cada 15 s durante una hora como máximo. Así la corrida no bloquea su corte hasta un reinicio.
 - **Pendiente:** los pendientes legítimos, la cancelación y la reanudación.
 
 ### Cruces propuestos (HU-020; AP-264)
