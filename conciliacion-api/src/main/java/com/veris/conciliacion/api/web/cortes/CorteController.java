@@ -72,6 +72,7 @@ public class CorteController {
                         .toList(),
                 new CorteDetalleResponse.Checklist(
                         errores.abiertosDelCorte(id),
+                        errores.montoAbiertosDelCorte(id).toString(),
                         vouchers.propuestasDebilesDelCorte(id),
                         sobrantes.sinExportarDelCorte(id),
                         false,

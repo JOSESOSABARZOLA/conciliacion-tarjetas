@@ -19,6 +19,8 @@ import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioService;
 import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -173,6 +175,105 @@ class CorteYCorridasTest {
         detalle(escenario)
                 .andExpect(jsonPath("$.checklistCierre.debilesPendientes").value(debiles - 1))
                 .andExpect(jsonPath("$.checklistCierre.sobrantesSinExportar").value(1));
+    }
+
+    @Test
+    @DisplayName(
+            "CP-024-01-12 Los errores abiertos del corte están al día, en conteo y en importe, con el criterio de la"
+                    + " bandeja: resolver uno los baja sin otra corrida, y la corrida conserva los suyos (AP-375)")
+    void erroresAbiertosAlDia() throws Exception {
+        EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.cargarReporteConNovedadesDeCaja(escenario);
+        long corrida = escenarios.conciliar(escenario);
+        long abiertos = erroresAbiertos(escenario);
+        assertThat(abiertos).as("el escenario deja errores abiertos").isGreaterThan(1);
+        Long error = jdbc.queryForObject(
+                "SELECT min(id) FROM errores_conciliacion WHERE corte_id = ? AND motivo = 'SIN_REGISTRO'",
+                Long.class,
+                escenario.corteId());
+        assertThat(error).as("el escenario deja un vale sin registro").isNotNull();
+        String delVale = jdbc.queryForObject(
+                "SELECT t.valor_bruto::text FROM errores_conciliacion e"
+                        + " JOIN transacciones_canonicas t ON t.id = e.transaccion_id WHERE e.id = ?",
+                String.class,
+                error);
+        String deLaCorrida = jdbc.queryForObject(
+                "SELECT resultados -> 'montos' ->> 'errores_abiertos' FROM corridas WHERE id = ?",
+                String.class,
+                corrida);
+
+        detalle(escenario)
+                .andExpect(jsonPath("$.checklistCierre.erroresAbiertos").value(abiertos))
+                .andExpect(jsonPath("$.checklistCierre.montoErroresAbiertos").value(montoAbierto(escenario)))
+                .andExpect(jsonPath("$.checklistCierre.montoErroresAbiertos").value(totalDeLaBandeja(escenario)));
+
+        mvc.perform(post("/api/v1/errores/acciones")
+                        .with(UsuariosDePrueba.sesion(usuarios, "ANALISTA"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"errorIds\":[" + error + "],\"accion\":\"DERIVAR_SOBRANTE\",\"parametros\":{}}"))
+                .andExpect(status().isOk());
+
+        String despues = montoAbierto(escenario);
+        detalle(escenario)
+                .andExpect(jsonPath("$.checklistCierre.erroresAbiertos").value(abiertos - 1))
+                .andExpect(jsonPath("$.checklistCierre.montoErroresAbiertos").value(despues))
+                .andExpect(jsonPath("$.checklistCierre.montoErroresAbiertos").value(totalDeLaBandeja(escenario)));
+        assertThat(new BigDecimal(despues).add(new BigDecimal(delVale)))
+                .as("baja exactamente el valor del vale resuelto")
+                .isEqualByComparingTo(montoAbiertoAntes(escenario, error));
+        assertThat(jdbc.queryForObject(
+                        "SELECT resultados -> 'montos' ->> 'errores_abiertos' FROM corridas WHERE id = ?",
+                        String.class,
+                        corrida))
+                .as("la corrida conserva lo que dejó al terminar")
+                .isEqualTo(deLaCorrida);
+    }
+
+    private long erroresAbiertos(Escenario escenario) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM errores_conciliacion WHERE corte_id = ?"
+                        + " AND estado NOT IN ('RESUELTO_MATCH','RESUELTO_SOBRANTE','DESCARTADO')",
+                Long.class,
+                escenario.corteId());
+    }
+
+    /** La suma, en la base, del valor de los vales de los errores abiertos, con escala 2. */
+    private String montoAbierto(Escenario escenario) {
+        return jdbc.queryForObject(
+                "SELECT round(coalesce(sum(t.valor_bruto), 0), 2)::text FROM errores_conciliacion e"
+                        + " JOIN transacciones_canonicas t ON t.id = e.transaccion_id WHERE e.corte_id = ?"
+                        + " AND e.estado NOT IN ('RESUELTO_MATCH','RESUELTO_SOBRANTE','DESCARTADO')",
+                String.class,
+                escenario.corteId());
+    }
+
+    /** Lo mismo que {@link #montoAbierto}, contando además el error ya resuelto: lo que había antes de resolverlo. */
+    private BigDecimal montoAbiertoAntes(Escenario escenario, long resuelto) {
+        return jdbc.queryForObject(
+                "SELECT coalesce(sum(t.valor_bruto), 0) FROM errores_conciliacion e"
+                        + " JOIN transacciones_canonicas t ON t.id = e.transaccion_id WHERE e.corte_id = ?"
+                        + " AND (e.estado NOT IN ('RESUELTO_MATCH','RESUELTO_SOBRANTE','DESCARTADO') OR e.id = ?)",
+                BigDecimal.class,
+                escenario.corteId(),
+                resuelto);
+    }
+
+    /** La suma de los importes por motivo del resumen de la bandeja. */
+    private String totalDeLaBandeja(Escenario escenario) throws Exception {
+        String cuerpo = mvc.perform(get("/api/v1/cortes/" + escenario.corteId() + "/errores/resumen")
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        List<String> montos = JsonPath.read(cuerpo, "$.porMotivo[*].monto");
+        return montos.stream()
+                .map(BigDecimal::new)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.UNNECESSARY)
+                .toPlainString();
     }
 
     private ResultActions detalle(Escenario escenario) throws Exception {

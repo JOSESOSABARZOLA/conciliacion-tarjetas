@@ -20,6 +20,7 @@ const CORTE: CorteDetalle = {
   liquidaciones: [{ numeroLiquidacion: '000123', fechaCorte: '2026-11-30' }],
   checklistCierre: {
     erroresAbiertos: 5,
+    montoErroresAbiertos: '2500.00',
     debilesPendientes: 0,
     sobrantesSinExportar: 0,
     exportacionesContabilizadas: false,
@@ -220,7 +221,10 @@ describe('Corte', () => {
   });
 
   it('CP-RNF070-45 la cuarta tarjeta son los cruces débiles por confirmar; sin errores abiertos, la tarjeta lo celebra', async () => {
-    const { fixture, http, elemento } = await abrir({ ...CORTE, checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 2 } });
+    const { fixture, http, elemento } = await abrir({
+      ...CORTE,
+      checklistCierre: { ...CORTE.checklistCierre, erroresAbiertos: 0, montoErroresAbiertos: '0.00', debilesPendientes: 2 },
+    });
 
     http.expectOne('/api/v1/corridas/12').flush({
       ...CORRIDA_12,
@@ -240,6 +244,29 @@ describe('Corte', () => {
     expect(debiles.querySelector('.motivo')?.textContent?.trim()).toBe('Pendiente');
     expect(debiles.querySelector('a')?.getAttribute('href')).toBe('/cortes/7/cruces-propuestos');
     expect(elemento.textContent).not.toContain('Esperando al banco');
+  });
+
+  it('CP-RNF070-68 los errores de la tarjeta son los de ahora, con su importe del backend: resueltos en la bandeja después de la corrida, bajan sin otra corrida (AP-375)', async () => {
+    const { fixture, http, elemento } = await abrir({
+      ...CORTE,
+      checklistCierre: { ...CORTE.checklistCierre, erroresAbiertos: 8, montoErroresAbiertos: '466.92' },
+    });
+
+    http.expectOne('/api/v1/corridas/12').flush({
+      ...CORRIDA_12,
+      resultados: { ...CORRIDA_12.resultados!, erroresAbiertos: 12 },
+      montos: { ...CORRIDA_12.montos!, erroresAbiertos: '512.40' },
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const errores = elemento.querySelectorAll('conc-tarjeta-de-cifra')[2];
+    expect(errores.querySelector('.valor')?.textContent?.trim()).toBe('8');
+    expect(errores.querySelector('.detalle')?.textContent).toBe('USD 466,92');
+    expect(errores.querySelector('.motivo')?.textContent?.trim()).toBe('Por resolver');
+    expect(errores.querySelector('a')?.getAttribute('href')).toBe('/errores/7');
+    // La composición sigue siendo la del final de la corrida, y lo dice
+    expect(elemento.querySelector('conc-balance-de-la-corrida')?.textContent).toContain('al terminar la última conciliación');
   });
 
   it('CP-RNF070-67 los débiles de la tarjeta son los de ahora: confirmados después de la corrida, ya no piden nada y no muestran el importe de la corrida (AP-327)', async () => {

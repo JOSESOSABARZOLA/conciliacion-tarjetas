@@ -298,7 +298,10 @@ export interface CorteDetalle {
   numeroDiarioAx: string[];
   liquidaciones: { numeroLiquidacion: string | null; fechaCorte: string | null }[];
   checklistCierre: {
+    /** Contados ahora, no en la última corrida (AP-327). */
     erroresAbiertos: number;
+    /** Lo que suman ahora los vales de esos errores, con el criterio de la bandeja (contrato 0.29.0-borrador; AP-375). */
+    montoErroresAbiertos: Dinero;
     debilesPendientes: number;
     sobrantesSinExportar: number;
     exportacionesContabilizadas: boolean;
