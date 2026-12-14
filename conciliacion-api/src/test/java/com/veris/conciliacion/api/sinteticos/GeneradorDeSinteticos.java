@@ -248,6 +248,11 @@ public final class GeneradorDeSinteticos {
         return EstadoCuentaSintetico.escribir(EscenarioDiners.crear(corte, semilla));
     }
 
+    /** El estado de cuenta de la entrega con la segunda liquidación también exacta: dos que cuadran (AP-372). */
+    public static byte[] estadoDeCuentaSinDiferencia(LocalDate corte, long semilla) {
+        return EstadoCuentaSintetico.sinDiferencia(EscenarioDiners.crear(corte, semilla));
+    }
+
     /**
      * Un segundo estado de cuenta con el pago de la tercera liquidación partido en dos depósitos, que juntos suman lo
      * que se debía pagar (AP-296).

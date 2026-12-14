@@ -272,9 +272,25 @@ public class EstadoDeCuentaQueryService {
      * Cuántas liquidaciones hay en cada resultado y de cada color, y los totales del corte.
      *
      * @param porDecidir las liquidaciones sin pagar que esperan una decisión ({@link #POR_DECIDIR})
+     * @param porConfirmarExactos las que se pueden confirmar en bloque ({@link #exacta}; RB-49)
+     * @param montoPorConfirmarExactos la suma de lo que se debía pagar de esas, igual a lo acreditado
      */
     public record Resumen(
-            Map<Resultado, Integer> porResultado, Map<Semaforo, Integer> porSemaforo, Totales totales, int porDecidir) {
+            Map<Resultado, Integer> porResultado,
+            Map<Semaforo, Integer> porSemaforo,
+            Totales totales,
+            int porDecidir,
+            int porConfirmarExactos,
+            Money montoPorConfirmarExactos) {
+
+        /** Un resumen sin ninguna que se pueda confirmar en bloque. */
+        public Resumen(
+                Map<Resultado, Integer> porResultado,
+                Map<Semaforo, Integer> porSemaforo,
+                Totales totales,
+                int porDecidir) {
+            this(porResultado, porSemaforo, totales, porDecidir, 0, Money.CERO);
+        }
 
         /** El banco está listo: ninguna liquidación espera una decisión (AP-293, D-O1). */
         public boolean bancoListo() {
@@ -431,8 +447,20 @@ public class EstadoDeCuentaQueryService {
                 .filter(linea -> POR_DECIDIR.contains(linea.resultado()))
                 .filter(linea -> !pagadas.contains(linea.liquidacionId()))
                 .count();
+        List<LineaDeLiquidacion> exactas =
+                lineas.stream().filter(EstadoDeCuentaQueryService::exacta).toList();
+        Money montoExactas = Money.CERO;
+        for (LineaDeLiquidacion exacta : exactas) {
+            montoExactas = montoExactas.mas(exacta.valorEsperado());
+        }
         return new Vista(
-                new Resumen(porResultado, porSemaforo, Totales.de(lineas, sinLiquidacion), porDecidir),
+                new Resumen(
+                        porResultado,
+                        porSemaforo,
+                        Totales.de(lineas, sinLiquidacion),
+                        porDecidir,
+                        exactas.size(),
+                        montoExactas),
                 lineas,
                 sinLiquidacion,
                 creditos);
@@ -594,6 +622,18 @@ public class EstadoDeCuentaQueryService {
                         ? enColision(linea)
                         : linea)
                 .toList();
+    }
+
+    /**
+     * La que se puede confirmar en bloque (RB-49; AP-372): su cruce está propuesto, con un solo crédito, y lo acreditado
+     * es exactamente lo que se debía pagar. La de otro monto, aunque sea un centavo, o la de varias acreditaciones, no.
+     */
+    public static boolean exacta(LineaDeLiquidacion linea) {
+        return linea.resultado() == Resultado.PROPUESTA
+                && linea.cruceBancarioId().isPresent()
+                && linea.acreditacion().isPresent()
+                && linea.creditos().isEmpty()
+                && linea.diferencia().filter(Money::esCero).isPresent();
     }
 
     /** Las que tienen un único crédito sin cruce: con el mismo monto o con otro (AP-277). */

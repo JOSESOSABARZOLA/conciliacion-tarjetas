@@ -93,10 +93,11 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.POST, BASE + "/sobrantes/**")
                         .hasAnyRole(OPERAN)
                         // El estado de cuenta (AP-226): cruzar, confirmar y rechazar; decidir el pago entre varias
-                        // acreditaciones (AP-296)
+                        // acreditaciones (AP-296); confirmar en bloque las que cuadran (AP-372)
                         .requestMatchers(
                                 HttpMethod.POST,
                                 BASE + "/cortes/*/estado-cuenta/cruzar",
+                                BASE + "/cortes/*/estado-cuenta/confirmar-exactos",
                                 BASE + "/cruces-bancarios/**",
                                 BASE + "/liquidaciones/*/decidir-acreditacion")
                         .hasAnyRole(OPERAN)

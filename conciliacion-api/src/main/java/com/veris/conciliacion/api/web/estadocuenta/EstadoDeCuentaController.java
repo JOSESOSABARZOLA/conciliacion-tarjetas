@@ -2,11 +2,13 @@ package com.veris.conciliacion.api.web.estadocuenta;
 
 import com.veris.conciliacion.api.web.comun.ErrorDeLaApi;
 import com.veris.conciliacion.api.web.comun.UsuarioAutenticado;
+import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.ConfirmacionEnBloqueResponse;
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.CreditosResponse;
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.CreditosSinLiquidacionResponse;
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.EstadoDeCuentaResponse;
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.LiquidacionResponse;
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.MovimientoResponse;
+import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.OmitidoResponse;
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.ResumenResponse;
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.SemaforoResponse;
 import com.veris.conciliacion.api.web.estadocuenta.EstadoDeCuentaResponses.SumasResponse;
@@ -21,6 +23,7 @@ import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryS
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Totales;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Vista;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaService;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaService.ConfirmacionEnBloque;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaService.DecisionDeAcreditacion;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaService.Tratado;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.MovimientoBancario;
@@ -38,8 +41,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * La conciliación de las liquidaciones de un corte contra el estado de cuenta del banco receptor (SCR-011; RIP-03;
- * HU-041): cruzar, consultar, confirmar y rechazar (OPA-075 a OPA-078; AP-226), y decidir el pago de una liquidación
- * con varias acreditaciones posibles (OPA-085; AP-296).
+ * HU-041): cruzar, consultar, confirmar y rechazar (OPA-075 a OPA-078; AP-226), decidir el pago de una liquidación
+ * con varias acreditaciones posibles (OPA-085; AP-296) y confirmar en bloque las que cuadran (OPA-087; AP-372).
  */
 @RestController
 public class EstadoDeCuentaController {
@@ -83,6 +86,23 @@ public class EstadoDeCuentaController {
         cruceExistente(cruceId);
         Optional<String> justificacion = Optional.ofNullable(peticion).map(CruceConfirmarRequest::justificacion);
         return lineaDe(estadoDeCuenta.confirmar(cruceId, justificacion, usuario.id()));
+    }
+
+    /** OPA-087 (AP-372): confirmar en bloque las que cuadran al centavo, todas o las elegidas. */
+    @PostMapping("/api/v1/cortes/{id}/estado-cuenta/confirmar-exactos")
+    public ConfirmacionEnBloqueResponse confirmarExactos(
+            @PathVariable("id") long corteId,
+            @Valid @RequestBody ConfirmarExactosRequest peticion,
+            @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        existe(corteId);
+        ConfirmacionEnBloque hecho = estadoDeCuenta.confirmarExactos(
+                corteId, Optional.ofNullable(peticion.cruceIds()), peticion.revisado(), usuario.id());
+        return new ConfirmacionEnBloqueResponse(
+                hecho.confirmados(),
+                hecho.omitidos().stream()
+                        .map(omitido -> new OmitidoResponse(omitido.cruceId(), omitido.motivo()))
+                        .toList(),
+                resumen(hecho.resumen()));
     }
 
     @PostMapping("/api/v1/cruces-bancarios/{id}/rechazar")
@@ -157,7 +177,9 @@ public class EstadoDeCuentaController {
                         totales.creditosSinLiquidacion(),
                         totales.montoSinLiquidacion().toString()),
                 resumen.bancoListo(),
-                resumen.porDecidir());
+                resumen.porDecidir(),
+                resumen.porConfirmarExactos(),
+                resumen.montoPorConfirmarExactos().toString());
     }
 
     private static SumasResponse sumas(SumasDeLiquidacion sumas) {

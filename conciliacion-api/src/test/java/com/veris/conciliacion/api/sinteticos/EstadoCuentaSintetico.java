@@ -85,6 +85,18 @@ final class EstadoCuentaSintetico {
     }
 
     static byte[] escribir(EscenarioDiners escenario) {
+        return escribir(escenario, UN_CENTAVO);
+    }
+
+    /**
+     * El mismo estado de cuenta, pero la segunda liquidación también con su acreditación exacta: dos que cuadran al
+     * centavo, para confirmarlas en bloque (AP-372).
+     */
+    static byte[] sinDiferencia(EscenarioDiners escenario) {
+        return escribir(escenario, BigDecimal.ZERO);
+    }
+
+    private static byte[] escribir(EscenarioDiners escenario, BigDecimal deMasEnLaSegunda) {
         LocalDate pago = escenario.fechaDePago();
         List<List<Object>> filas = new ArrayList<>();
         int orden = 0;
@@ -94,7 +106,7 @@ final class EstadoCuentaSintetico {
             switch (orden) {
                 case 0 -> filas.add(credito(pago, concepto, liquidacion.getValue(), orden));
                 case 1 ->
-                    filas.add(credito(pago, concepto, liquidacion.getValue().add(UN_CENTAVO), orden));
+                    filas.add(credito(pago, concepto, liquidacion.getValue().add(deMasEnLaSegunda), orden));
                 case 2 -> {
                     filas.add(credito(pago, concepto, liquidacion.getValue(), orden));
                     filas.add(credito(pago.plusDays(1), concepto, liquidacion.getValue(), orden + 100));

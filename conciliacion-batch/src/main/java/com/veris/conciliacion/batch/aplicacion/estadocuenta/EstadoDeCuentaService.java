@@ -24,6 +24,7 @@ import com.veris.conciliacion.core.puertos.Reloj;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -31,6 +32,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +60,9 @@ public class EstadoDeCuentaService {
     /** La regla del cruce manual rechazado: ninguno de los créditos posibles es el pago (AP-296). */
     static final String REGLA_NINGUNA = "ninguna-de-las-acreditaciones-posibles (AP-296)";
 
+    /** El evento del acto de confirmar en bloque, sobre el corte (D4; AP-372). */
+    static final String CONFIRMADOS_EN_BLOQUE = "CRUCES_BANCARIOS_CONFIRMADOS_EN_BLOQUE";
+
     /** Qué decide una persona sobre una liquidación con varias acreditaciones posibles (OPA-085; AP-296). */
     public enum DecisionDeAcreditacion {
         /** Uno o varios de sus créditos posibles son el pago. */
@@ -69,6 +76,17 @@ public class EstadoDeCuentaService {
 
     /** Lo que queda tras confirmar o rechazar: la liquidación y su corte, para volver a mostrarla. */
     public record Tratado(long liquidacionId, long corteId) {}
+
+    /** Un cruce elegido que no entró en el bloque, con su motivo (OPA-087). */
+    public record CruceOmitido(long cruceId, String motivo) {}
+
+    /** Lo que deja confirmar en bloque: cuántas, las elegidas que no entraron y el resumen del corte (OPA-087). */
+    public record ConfirmacionEnBloque(int confirmados, List<CruceOmitido> omitidos, Resumen resumen) {
+
+        public ConfirmacionEnBloque {
+            omitidos = List.copyOf(omitidos);
+        }
+    }
 
     private final CruceBancarioRepository cruces;
     private final EstadoDeCuentaQueryService consultas;
@@ -167,24 +185,152 @@ public class EstadoDeCuentaService {
                     "El monto acreditado difiere en " + Money.exacto(cruce.diferencia())
                             + " de lo que se debía pagar: escriba por qué acepta la diferencia");
         }
-        if (!cruces.confirmar(cruceId, usuarioId, reloj.ahora().atOffset(ZoneOffset.UTC))) {
-            throw noPropuesto(cruceId, cruce.estado());
-        }
         MovimientoBancario credito = ingestaConsultas
                 .movimientosBancarios(List.of(cruce.partidaId()))
                 .getFirst();
+        Map<String, String> adicional = new LinkedHashMap<>();
+        if (conDiferencia) {
+            adicional.put("diferencia", Money.exacto(cruce.diferencia()).toString());
+        }
+        porQue.ifPresent(texto -> adicional.put("justificacion", texto));
+        if (!conciliar(cruce, credito, adicional, usuarioId, reloj.ahora().atOffset(ZoneOffset.UTC))) {
+            throw noPropuesto(cruceId, cruce.estado());
+        }
+        return new Tratado(cruce.liquidacionId(), corteId);
+    }
+
+    /**
+     * Confirma en un solo acto las liquidaciones del corte que cuadran al centavo (OPA-087; DEC-070; RB-49; AP-372): las
+     * de un cruce propuesto, un solo crédito y diferencia cero, según la vista del backend, nunca según lo que mande el
+     * panel. Cada una queda como al confirmarla sola (OPA-077), con su evento marcado {@code en_bloque} y el
+     * {@code lote}; el acto deja además un evento del corte con el conteo, el monto y la declaración. Todo o nada: con el
+     * corte bloqueado mientras dura, si un cruce deja de estar propuesto no se confirma ninguno.
+     *
+     * @param elegidos los cruces elegidos; vacío, todos los que cumplen. Los elegidos que no cumplen vuelven en
+     *     {@code omitidos} con su motivo
+     * @param revisado quien confirma declara que revisó el estado de cuenta
+     * @throws EstadoDeCuentaNoValido si falta la declaración, el corte está cerrado o un cruce dejó de estar propuesto
+     */
+    @Transactional
+    public ConfirmacionEnBloque confirmarExactos(
+            long corteId, Optional<List<Long>> elegidos, boolean revisado, long usuarioId) {
+        if (!revisado) {
+            throw new EstadoDeCuentaNoValido(
+                    Motivo.DECLARACION_OBLIGATORIA,
+                    "Marque que revisó el estado de cuenta y que estos pagos corresponden a sus liquidaciones");
+        }
+        abierto(corteId);
+        cruces.bloquearCorte(corteId);
+        List<LineaDeLiquidacion> lineas = consultas.vista(corteId).orElseThrow().liquidaciones();
+        Map<Long, LineaDeLiquidacion> exactas = lineas.stream()
+                .filter(EstadoDeCuentaQueryService::exacta)
+                .collect(Collectors.toMap(
+                        linea -> linea.cruceBancarioId().orElseThrow(),
+                        linea -> linea,
+                        (primera, segunda) -> primera,
+                        TreeMap::new));
+        List<LineaDeLiquidacion> aConfirmar = new ArrayList<>();
+        List<CruceOmitido> omitidos = new ArrayList<>();
+        if (elegidos.isEmpty()) {
+            aConfirmar.addAll(exactas.values());
+        } else {
+            for (long cruceId : new TreeSet<>(elegidos.get())) {
+                Optional.ofNullable(exactas.get(cruceId))
+                        .ifPresentOrElse(
+                                aConfirmar::add,
+                                () -> omitidos.add(new CruceOmitido(cruceId, porQueNoEntra(cruceId, lineas))));
+            }
+        }
+        String lote = UUID.randomUUID().toString();
+        OffsetDateTime ahora = reloj.ahora().atOffset(ZoneOffset.UTC);
+        Money monto = Money.CERO;
+        int confirmados = 0;
+        for (LineaDeLiquidacion linea : aConfirmar) {
+            long cruceId = linea.cruceBancarioId().orElseThrow();
+            CruceFila cruce = cruces.porId(cruceId).orElseThrow();
+            if (cruce.diferencia() != null && cruce.diferencia().signum() != 0) {
+                // Se propuso con otro monto: aunque hoy cuadre, se confirma una a una (AP-277)
+                omitidos.add(new CruceOmitido(cruceId, otroMonto(linea, Money.exacto(cruce.diferencia()))));
+                continue;
+            }
+            if (!conciliar(cruce, linea.acreditacion().orElseThrow(), enBloque(lote), usuarioId, ahora)) {
+                throw new EstadoDeCuentaNoValido(
+                        Motivo.CRUCE_NO_PROPUESTO,
+                        "El cruce " + cruceId + " dejó de estar propuesto mientras se confirmaba el bloque: no se"
+                                + " confirmó ninguna. Vuelva a cargar el estado de cuenta");
+            }
+            monto = monto.mas(linea.valorEsperado());
+            confirmados++;
+        }
+        if (confirmados > 0) {
+            Map<String, String> acto = new LinkedHashMap<>();
+            acto.put("lote", lote);
+            acto.put("confirmados", Integer.toString(confirmados));
+            acto.put("monto", monto.toString());
+            acto.put("revisado", Boolean.toString(revisado));
+            elegidos.ifPresent(lista -> acto.put("elegidos", Integer.toString(lista.size())));
+            auditoria.registrar(usuarioId, CONFIRMADOS_EN_BLOQUE, "cortes", corteId, acto);
+        }
+        return new ConfirmacionEnBloque(
+                confirmados, omitidos, consultas.vista(corteId).orElseThrow().resumen());
+    }
+
+    private static Map<String, String> enBloque(String lote) {
+        Map<String, String> adicional = new LinkedHashMap<>();
+        adicional.put("en_bloque", "true");
+        adicional.put("lote", lote);
+        return adicional;
+    }
+
+    /** Por qué un cruce elegido no entra en el bloque: no es del corte, ya no está por confirmar o no cuadra. */
+    private static String porQueNoEntra(long cruceId, List<LineaDeLiquidacion> lineas) {
+        Optional<LineaDeLiquidacion> suya = lineas.stream()
+                .filter(linea ->
+                        linea.cruceBancarioId().filter(id -> id == cruceId).isPresent())
+                .findFirst();
+        if (suya.isEmpty()) {
+            return "El cruce " + cruceId + " no es de este corte o no está por confirmar";
+        }
+        LineaDeLiquidacion linea = suya.get();
+        String numero = linea.numeroLiquidacion().orElse(Long.toString(linea.liquidacionId()));
+        if (linea.resultado() != Resultado.PROPUESTA) {
+            return "La liquidación " + numero + " está " + linea.resultado() + ": ya no está por confirmar";
+        }
+        if (linea.conDiferencia()) {
+            return otroMonto(linea, linea.diferencia().orElseThrow());
+        }
+        return "La liquidación " + numero + " tiene varias acreditaciones: se decide una a una";
+    }
+
+    private static String otroMonto(LineaDeLiquidacion linea, Money diferencia) {
+        return "La liquidación " + linea.numeroLiquidacion().orElse(Long.toString(linea.liquidacionId()))
+                + " tiene otro monto (diferencia " + diferencia + "): se confirma una a una, con su justificación";
+    }
+
+    /**
+     * Confirma el cruce y concilia su liquidación con el banco, con la fecha del crédito como fecha de pago real (DIN-13),
+     * y el movimiento; lo deja en la auditoría con lo adicional.
+     *
+     * @return falso si el cruce ya no estaba propuesto: no se cambió nada
+     */
+    private boolean conciliar(
+            CruceFila cruce,
+            MovimientoBancario credito,
+            Map<String, String> adicional,
+            long usuarioId,
+            OffsetDateTime ahora) {
+        if (!cruces.confirmar(cruce.id(), usuarioId, ahora)) {
+            return false;
+        }
         liquidaciones.conciliarConBanco(cruce.liquidacionId(), credito.fecha());
         ingesta.conciliarMovimiento(cruce.partidaId());
         Map<String, String> detalle = new LinkedHashMap<>();
         detalle.put("liquidacion_id", Long.toString(cruce.liquidacionId()));
         detalle.put("partida_estado_cuenta_id", Long.toString(cruce.partidaId()));
         detalle.put("fecha_pago_real", credito.fecha().toString());
-        if (conDiferencia) {
-            detalle.put("diferencia", Money.exacto(cruce.diferencia()).toString());
-        }
-        porQue.ifPresent(texto -> detalle.put("justificacion", texto));
-        auditoria.registrar(usuarioId, "CRUCE_BANCARIO_CONFIRMADO", TABLA, cruceId, detalle);
-        return new Tratado(cruce.liquidacionId(), corteId);
+        detalle.putAll(adicional);
+        auditoria.registrar(usuarioId, "CRUCE_BANCARIO_CONFIRMADO", TABLA, cruce.id(), detalle);
+        return true;
     }
 
     /**
