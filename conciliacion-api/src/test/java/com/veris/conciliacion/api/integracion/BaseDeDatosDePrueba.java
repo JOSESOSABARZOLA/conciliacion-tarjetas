@@ -76,6 +76,11 @@ public final class BaseDeDatosDePrueba {
         return DriverManager.getConnection(CONTENEDOR.getJdbcUrl(), ROL_LECTURA, CLAVE_LECTURA);
     }
 
+    /** Una conexión con el rol dueño: para la historia sintética de una medición y el VACUUM de sus tablas. */
+    public static Connection conexionDelDueno() throws SQLException {
+        return DriverManager.getConnection(CONTENEDOR.getJdbcUrl(), ROL_DUENO, CLAVE_DUENO);
+    }
+
     /**
      * Solo para las campañas 3 y 5 del PROMPT 22.2 (AP-346): lo que este contenedor ha escrito en su registro, para leer
      * las sentencias de la aplicación con sus parámetros mientras {@code log_min_duration_statement} es 0.

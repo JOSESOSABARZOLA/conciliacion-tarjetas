@@ -197,6 +197,44 @@ class AuditoriaTest {
         assertThat(exportacion).isPositive();
     }
 
+    @Test
+    @DisplayName(
+            "CP-059-01-6 Filtrar por fechas toma el día de Ecuador entero, de las 00:00 a las 23:59:59 aunque en UTC ya"
+                    + " sea el día siguiente, y nada del día anterior ni del siguiente (AP-323)")
+    void diaDeEcuador() throws Exception {
+        long sistema = usuariosConsulta.idDelSistema();
+        List<Long> delDia =
+                List.of(evento(sistema, "2024-03-10 00:00:00-05"), evento(sistema, "2024-03-10 23:59:59.999-05"));
+        evento(sistema, "2024-03-09 23:59:59.999-05");
+        evento(sistema, "2024-03-10 03:00:00+00");
+        evento(sistema, "2024-03-11 00:00:00-05");
+
+        String cuerpo = mvc.perform(get("/api/v1/auditoria")
+                        .param("desde", "2024-03-10")
+                        .param("hasta", "2024-03-10")
+                        .param("size", "500")
+                        .with(UsuariosDePrueba.sesion(usuarios, "CONTADORA")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(JsonPath.<List<Number>>read(cuerpo, "$.content[*].id").stream()
+                        .map(Number::longValue)
+                        .toList())
+                .containsExactlyInAnyOrderElementsOf(delDia);
+        assertThat(JsonPath.<Number>read(cuerpo, "$.totalElements").longValue()).isEqualTo(delDia.size());
+    }
+
+    /** Un evento sintético en un momento dado, lejos de los que generan las demás pruebas. */
+    private long evento(long usuario, String momento) {
+        return jdbc.queryForObject(
+                "INSERT INTO auditoria (usuario_id, accion, created_at)"
+                        + " VALUES (?, 'EXPORT_GENERADA', CAST(? AS timestamptz)) RETURNING id",
+                Long.class,
+                usuario,
+                momento);
+    }
+
     private Escenario conciliado() throws Exception {
         EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
         Escenario escenario = escenarios.preparar(salida);
