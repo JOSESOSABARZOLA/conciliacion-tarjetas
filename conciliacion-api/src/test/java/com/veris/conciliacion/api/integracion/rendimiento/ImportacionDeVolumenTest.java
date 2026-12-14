@@ -10,6 +10,7 @@ import static com.veris.conciliacion.api.integracion.rendimiento.CampanaDeVolume
 import static com.veris.conciliacion.api.integracion.rendimiento.CampanaDeVolumen.segundos;
 import static com.veris.conciliacion.api.integracion.rendimiento.CampanaDeVolumen.tamanos;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.veris.conciliacion.api.integracion.BaseDeDatosDePrueba;
 import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
@@ -73,8 +74,9 @@ import org.springframework.test.context.DynamicPropertySource;
  *
  * <p>No corre con {@code mvn verify}: se pide con {@code -Drendimiento=true} y un escenario por ejecución de Maven
  * ({@code -Dtest=ImportacionDeVolumenTest#vol01ReporteValido}), para que cada uno use un contenedor nuevo. Datos
- * sintéticos. Los límites de entrada y el bloque son los de {@code .env.example} y no se cambian: VOL-04 (b), con el
- * límite de filas subido, no está autorizada.
+ * sintéticos. Los límites de entrada y el bloque son los de {@code .env.example}. Solo VOL-04 (b) (AP-354) los sube, y
+ * solo en esta prueba: con {@code -Dcampana.entrada.filas} y {@code -Dcampana.entrada.descomprimido}, que cambian a la
+ * vez la configuración de la aplicación de prueba y la lectura aislada. Sin ellas, VOL-04 (b) no corre.
  *
  * <p>Propiedades para una verificación pequeña: {@code campana.tamanos} (filas, separadas por comas),
  * {@code campana.repeticiones}, {@code campana.calentamiento} y {@code campana.con-limite=false}, que omite lo que
@@ -99,12 +101,19 @@ class ImportacionDeVolumenTest {
 
     private static final Logger LOG = LoggerFactory.getLogger(ImportacionDeVolumenTest.class);
 
-    /** Los de {@code .env.example}: filas por hoja con la cabecera, bytes por archivo y límites del ZIP. */
-    private static final int LIMITE_DE_FILAS = 65_536;
+    /**
+     * Los de {@code .env.example}: filas por hoja con la cabecera, bytes por archivo y límites del ZIP. Las filas y lo
+     * descomprimido solo cambian para VOL-04 (b), con sus propiedades (AP-354).
+     */
+    private static final int LIMITE_DE_FILAS = Integer.getInteger("campana.entrada.filas", 65_536);
 
     private static final long TAMANO_MAXIMO = 20_971_520L;
-    private static final long DESCOMPRIMIDO_MAXIMO = 67_108_864L;
+    private static final long DESCOMPRIMIDO_MAXIMO = Long.getLong("campana.entrada.descomprimido", 67_108_864L);
     private static final int RELACION_MAXIMA = 100;
+
+    /** VOL-04 (b): los dos límites subidos en esta prueba, nunca en la aplicación (AP-354). */
+    private static final boolean LIMITES_SUBIDOS = System.getProperty("campana.entrada.filas") != null
+            && System.getProperty("campana.entrada.descomprimido") != null;
 
     private static final int REPETICIONES = Integer.getInteger("campana.repeticiones", 3);
     private static final int CALENTAMIENTO = Integer.getInteger("campana.calentamiento", 10_000);
@@ -118,6 +127,11 @@ class ImportacionDeVolumenTest {
     @DynamicPropertySource
     static void baseDeDatos(DynamicPropertyRegistry registro) {
         BaseDeDatosDePrueba.registrar(registro);
+        if (LIMITES_SUBIDOS) {
+            // Las propiedades dinámicas mandan sobre las de @SpringBootTest: solo para VOL-04 (b)
+            registro.add("conciliacion.entrada.filas", () -> LIMITE_DE_FILAS);
+            registro.add("conciliacion.entrada.zip.descomprimido", () -> DESCOMPRIMIDO_MAXIMO);
+        }
     }
 
     @Autowired
@@ -284,6 +298,48 @@ class ImportacionDeVolumenTest {
                 heap(ejecuciones),
                 "Rechazado: " + ejecuciones.getFirst().datos().get("motivo"),
                 algoCargado(ejecuciones));
+        informe.escribir();
+    }
+
+    @Test
+    @DisplayName("VOL-04 (b) Reporte de 100.000 filas con los límites subidos solo en la prueba: el proceso completo")
+    void vol04bReporteDeCienMilConLosLimitesSubidos() throws IOException {
+        assumeTrue(
+                LIMITES_SUBIDOS,
+                "VOL-04 (b) solo corre con -Dcampana.entrada.filas y -Dcampana.entrada.descomprimido (AP-354)");
+        Informe informe = new Informe(
+                SALIDA,
+                "VOL-04b",
+                "Repeticiones: " + REPETICIONES + "; calentamiento de " + miles(CALENTAMIENTO)
+                        + " filas, que no cuenta. Límites subidos solo en la prueba (AP-354): " + miles(LIMITE_DE_FILAS)
+                        + " filas por hoja y " + DESCOMPRIMIDO_MAXIMO + " bytes descomprimidos por parte.");
+        cargarReporte(Escenario.VALIDO, CALENTAMIENTO);
+        List<String> total = List.of("Recepción", "Validación", "Inserción");
+        informe.cabecera(
+                "Filas",
+                "Tamaño del `.xlsx`",
+                "Recepción",
+                "Lectura",
+                "Validación",
+                "Inserción",
+                "Total",
+                "Filas/s",
+                "Pico de heap");
+        int filas = tamanos(new int[] {100_000})[0];
+        List<Ejecucion> ejecuciones = new ArrayList<>();
+        for (int n = 0; n < REPETICIONES; n++) {
+            ejecuciones.add(informe.anotar(filas, cargarReporte(Escenario.VALIDO, filas)));
+        }
+        informe.fila(
+                miles(filas),
+                mediana(ejecuciones, e -> Long.parseLong(e.datos().get("kb"))) + " KB",
+                segundos(ejecuciones, "Recepción"),
+                segundos(ejecuciones, "Lectura"),
+                segundos(ejecuciones, "Validación"),
+                segundos(ejecuciones, "Inserción"),
+                segundos(ejecuciones, e -> e.total(total)),
+                porSegundo(filas, ejecuciones, e -> e.total(total)),
+                heap(ejecuciones));
         informe.escribir();
     }
 
