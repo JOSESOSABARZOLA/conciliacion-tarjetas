@@ -1,0 +1,92 @@
+// La decisión pendiente, lo primero (AP-372): ámbar mientras falte decidir, verde con la etapa 2 lista.
+.etapa-banco {
+  padding: 20px 24px;
+  border-left: 4px solid var(--conc-borde);
+
+  &.pendiente {
+    border-left-color: var(--conc-advertencia);
+  }
+
+  &.lista {
+    border-left-color: var(--conc-exito);
+  }
+
+  p {
+    margin: 8px 0 0;
+  }
+}
+
+.etiqueta-de-etapa {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--conc-texto-secundario);
+}
+
+.titulo-de-etapa {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+
+  .lista & {
+    color: var(--conc-exito);
+  }
+}
+
+.chips-de-etapa {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--conc-borde);
+  border-radius: 999px;
+  font-size: 13px;
+  line-height: 18px;
+
+  &.cuadran {
+    border-color: var(--conc-exito);
+    background: var(--conc-exito-contenedor);
+  }
+}
+
+.acciones-de-etapa {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.etapa-banco .nota-de-etapa {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--conc-texto-secundario);
+}
+
+.omitidos {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: var(--conc-radio-control);
+  background: var(--conc-advertencia-contenedor);
+
+  ul {
+    margin: 4px 0 0;
+    padding-left: 20px;
+  }
+}

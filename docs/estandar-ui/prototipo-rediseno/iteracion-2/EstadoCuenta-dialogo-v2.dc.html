@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es-EC">
+<head>
+<meta charset="utf-8">
+<title>Estado de cuenta · confirmar en bloque, diálogo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F5F6F8}
+*{box-sizing:border-box}
+a{color:#276CF0}a:hover{color:#1F5BD1}
+.app{font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:20px;color:#05243F}
+h1,h2,h3,p{margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-size:13px;font-variant-numeric:tabular-nums}
+.muted{color:#5A6576}
+.nav a{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px;border-radius:8px;color:#FFFFFF;text-decoration:none;font-weight:500}
+.nav a:hover{background:#1F5BD1;color:#fff}
+.nav a:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
+.nav a[aria-current="page"]{background:#FFFFFF;color:#05243F;font-weight:600}
+.grp{margin:20px 12px 6px;font-size:11px;line-height:16px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#FFFFFF}
+.badge{margin-left:auto;min-width:22px;height:20px;padding:0 7px;border-radius:999px;background:#05243F;color:#fff;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;font:600 14px/20px Inter,system-ui,sans-serif;border:1px solid transparent;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn svg.i{width:16px;height:16px}
+.btn.pri{background:#276CF0;color:#fff}.btn.pri:hover{background:#1F5BD1;color:#fff}
+.btn.sec{background:#fff;color:#05243F;border-color:#D5DAE1}.btn.sec:hover{background:#F5F6F8;color:#05243F}
+.btn.ghost{background:transparent;color:#276CF0;padding:0 8px}.btn.ghost:hover{background:#E6EEFD}
+.btn.peligro{background:transparent;color:#B91C1C;padding:0 8px}
+.btn[disabled]{background:#E3E6EB;color:#5A6576;border-color:transparent;cursor:not-allowed}
+.ibtn{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:8px;border:0;background:transparent;color:#334155;cursor:pointer;text-decoration:none}
+.ibtn:hover{background:#F1F3F6}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #276CF0;outline-offset:2px}
+.card{background:#fff;border:1px solid #E3E6EB;border-radius:12px}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px 0 6px;border-radius:999px;font-size:12px;line-height:16px;font-weight:600;white-space:nowrap}
+.chip svg.i{width:14px;height:14px}
+.ok{background:#DCFCE7;color:#166534}.warn{background:#FEF3C7;color:#92400E}.bad{background:#FEE2E2;color:#991B1B}.info{background:#DBEAFE;color:#1E40AF}.neu{background:#EEF1F5;color:#475569}
+.kl{font-size:13px;line-height:18px;font-weight:500;color:#5A6576}
+.kv{font-size:28px;line-height:36px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.h1{font-size:28px;line-height:36px;font-weight:700;letter-spacing:-.015em}
+.h2{font-size:16px;line-height:24px;font-weight:600}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{padding:12px;border-bottom:1px solid #EDF0F3;text-align:left;vertical-align:middle}
+.t thead th{padding:10px 12px;background:#F8F9FB;font-size:12px;line-height:16px;font-weight:600;color:#5A6576;border-bottom:1px solid #E3E6EB;white-space:nowrap}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.t tbody tr:hover td,.t tbody tr:hover th{background:#FAFBFC}
+.t td.sel,.t th.sel,.t tbody tr:hover td.sel,.t tbody tr:hover th.sel{background:#E6EEFD}
+.t tfoot td,.t tfoot th{background:#F8F9FB;font-weight:600;border-top:1px solid #E3E6EB;border-bottom:0}
+.t input[type="checkbox"]{width:18px;height:18px;accent-color:#276CF0;margin:0}
+.srch::placeholder{color:#6B7585}
+.crumbs{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0;font-size:13px;line-height:18px;color:#5A6576}
+.crumbs li+li::before{content:"/";margin-right:6px;color:#98A2B3}
+.crumbs a{color:#5A6576}
+.fchip{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:999px;border:1px solid #D5DAE1;background:#fff;color:#05243F;font:500 13px/18px Inter,system-ui,sans-serif;cursor:pointer}
+.fchip[aria-pressed="true"]{background:#E6EEFD;border-color:#276CF0;color:#1F5BD1}
+.fchip .n{font-variant-numeric:tabular-nums;color:#5A6576;font-weight:600}
+.fchip.cero{color:#5A6576;border-style:dashed}
+.campo{display:flex;flex-direction:column;gap:6px;min-width:150px}
+.campo label{font-size:12px;font-weight:600;color:#334155}
+.campo select,.campo input{height:40px;padding:0 12px;border:1px solid #C9D0DA;border-radius:8px;font:inherit;color:#05243F;background:#fff}
+.dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0}
+.dl dt{color:#5A6576;font-weight:500}.dl dd{margin:0;min-width:0}
+.no{background:#FEF2F2;color:#991B1B}
+.llave{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;font-size:10.5px;line-height:16px;font-weight:600;background:#D6E8F8;color:#1F5BD1;vertical-align:1px}
+.nueva{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;background:#FEF3C7;color:#92400E;font-size:11px;font-weight:700;letter-spacing:.02em}
+details>summary{cursor:pointer;list-style:none}
+details>summary::-webkit-details-marker{display:none}
+.vacio{display:flex;flex-direction:column;align-items:center;gap:8px;padding:32px 16px;text-align:center}
+.indet{position:relative;height:8px;border-radius:4px;background:#DCE6FB;overflow:hidden}
+.indet span{position:absolute;top:0;bottom:0;width:35%;border-radius:4px;background:#276CF0;animation:indet 1.6s ease-in-out infinite}
+@keyframes indet{0%{left:-35%}100%{left:100%}}
+@media (prefers-reduced-motion:reduce){.indet span{animation:none;left:0;width:100%;opacity:.45}}
+.vacio .ico{display:grid;place-items:center;width:44px;height:44px;border-radius:12px}
+</style>
+</helmet>
+<div class="app" style="min-height: 100vh; width: 100%; display: grid; place-items: center; padding: 48px 24px; background: rgba(5, 36, 63, 0.45)">
+<div role="dialog" aria-modal="true" aria-labelledby="t-dlg" aria-describedby="d-dlg" style="width: 100%; max-width: 560px; background: #fff; border-radius: 16px; box-shadow: 0 24px 64px rgba(5, 36, 63, 0.3); padding: 28px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; gap: 14px; align-items: flex-start">
+<span aria-hidden="true" style="display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #DCFCE7; color: #166534; flex: none"><svg class="i" viewBox="0 0 24 24" style="width: 22px; height: 22px"><path d="M6 12.5l4 4 8-9"></path></svg></span>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h2 id="t-dlg" style="font-size: 20px; line-height: 28px; font-weight: 700">¿Confirmar las 42 liquidaciones que cuadran?</h2>
+<p id="d-dlg" class="muted" style="font-size: 14px; line-height: 20px">Cada una queda conciliada con el banco y registrada a tu nombre en la auditoría. Las que tienen otro monto o varias acreditaciones no entran.</p>
+</div>
+</div>
+<dl style="display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; margin: 0; padding: 16px 18px; border-radius: 12px; background: #F8F9FB; border: 1px solid #E3E6EB">
+<dt class="muted">Liquidaciones</dt><dd class="num" style="margin: 0; font-weight: 700">42</dd>
+<dt class="muted">Valor a pagar</dt><dd class="num" style="margin: 0; font-weight: 600">USD 58.420,15</dd>
+<dt class="muted">Acreditado según el banco</dt><dd class="num" style="margin: 0; font-weight: 600">USD 58.420,15</dd>
+<dt class="muted">Diferencia</dt><dd class="num" style="margin: 0; font-weight: 700; color: #166534">USD 0,00</dd>
+</dl>
+<label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 20px"><input type="checkbox" style="width: 18px; height: 18px; margin: 1px 0 0; accent-color: #276CF0">Revisé el estado de cuenta y confirmo que estos pagos corresponden a sus liquidaciones.</label>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 6px">
+<a class="btn sec" href="EstadoCuenta-confirmar-v2.dc.html">Cancelar</a>
+<a class="btn pri" href="EstadoCuenta-confirmado-v2.dc.html">Confirmar las 42</a>
+</div>
+</div>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

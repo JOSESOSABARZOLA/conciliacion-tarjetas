@@ -420,6 +420,18 @@ export interface ResumenEstadoDeCuenta {
   bancoListo: boolean;
   /** Por cruzar, propuestas o con otro monto; varias acreditaciones no cuenta (AP-295). */
   liquidacionesPorDecidir: number;
+  /** Las que se pueden confirmar en bloque: propuestas de un solo crédito con diferencia cero (0.28.0-borrador, AP-372). */
+  porConfirmarExactos: number;
+  /** Lo que se debía pagar de esas, igual a lo acreditado. */
+  montoPorConfirmarExactos: Dinero;
+}
+
+/** 200 de POST /cortes/{id}/estado-cuenta/confirmar-exactos (OPA-087; contrato 0.28.0-borrador, AP-372). */
+export interface ConfirmacionEnBloque {
+  confirmados: number;
+  /** Las que no entraron, con su motivo. */
+  omitidos: { cruceId: number; motivo: string }[];
+  resumen: ResumenEstadoDeCuenta;
 }
 
 /** Las sumas de los vales de una liquidación, sin los rechazados ni los anulados (contrato 0.19.0-borrador; AP-286). */
