@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.28.0-borrador
-  description: '**0.28.0-borrador (AP-372, 14-dic-2026):** confirmar en bloque las liquidaciones que cuadran al centavo (DEC-070; RB-49; HU-041; SCR-011). Nueva `postCortesXEstadoCuentaConfirmarExactos` (OPA-087): una persona que opera confirma en un solo acto las liquidaciones del corte con cruce propuesto, un solo crédito y diferencia cero; las de otro monto o varias acreditaciones siguen una a una (OPA-077, OPA-085). Todo o nada: si un cruce deja de estar propuesto, no se confirma ninguno (409). `ResumenEstadoDeCuenta` suma `porConfirmarExactos` y `montoPorConfirmarExactos`, calculados por el backend. Solo suma: nada de lo anterior cambia.
+  version: 0.29.0-borrador
+  description: '**0.29.0-borrador (AP-375, 14-dic-2026):** los errores abiertos del corte, en vivo (SCR-006). `getCortesX` (OPA-021) suma `checklistCierre.montoErroresAbiertos`: lo que suman los vales de los errores abiertos del corte, ahora y con el mismo criterio que el resumen de la bandeja (`getCortesXErroresResumen`); con `checklistCierre.erroresAbiertos`, que ya se contaba en vivo, el panel deja de mostrar los errores de la última corrida como si fueran los de ahora. Los `resultados` y `montos` de una corrida no cambian: son los del final de esa corrida. Solo suma: nada de lo anterior cambia.
+
+  **0.28.0-borrador (AP-372, 14-dic-2026):** confirmar en bloque las liquidaciones que cuadran al centavo (DEC-070; RB-49; HU-041; SCR-011). Nueva `postCortesXEstadoCuentaConfirmarExactos` (OPA-087): una persona que opera confirma en un solo acto las liquidaciones del corte con cruce propuesto, un solo crédito y diferencia cero; las de otro monto o varias acreditaciones siguen una a una (OPA-077, OPA-085). Todo o nada: si un cruce deja de estar propuesto, no se confirma ninguno (409). `ResumenEstadoDeCuenta` suma `porConfirmarExactos` y `montoPorConfirmarExactos`, calculados por el backend. Solo suma: nada de lo anterior cambia.
 
   **0.27.0-borrador (AP-369, 14-dic-2026):** varios ZIP de liquidación en una sola corrida (DEC-069). `postArchivos` (OPA-006) admite el campo opcional `proceso`, un UUID que genera quien sube: las liquidaciones subidas con el mismo `proceso` van a un solo corte, que cubre de la primera a la última de sus semanas. Solo lo lleva una liquidación; en otro tipo, o si no es un UUID, la petición se rechaza con 400. Si para juntarlas habría que mezclarlas con un corte que ya tiene corridas o no está abierto, la liquidación se rechaza con su motivo (200, `RECHAZADO`). Un corte puede ser de varias semanas: `fechaDesde` y `fechaHasta` ya lo expresan. Solo suma: nada de lo anterior cambia.
 
@@ -2318,6 +2320,10 @@ paths:
                     properties:
                       erroresAbiertos:
                         type: integer
+                        description: Errores del corte que siguen sin resolver, contados ahora (AP-327)
+                      montoErroresAbiertos:
+                        $ref: '#/components/schemas/Dinero'
+                        description: Lo que suman los vales de esos errores, ahora y con el criterio de la bandeja (AP-375)
                       debilesPendientes:
                         type: integer
                       sobrantesSinExportar:
@@ -2334,6 +2340,7 @@ paths:
                         description: Vales de liquidaciones que el banco todavía no pagó; el corte no se cierra con ellos (AP-293, D-P4, provisional hasta Q-113)
                     required:
                     - erroresAbiertos
+                    - montoErroresAbiertos
                     - debilesPendientes
                     - sobrantesSinExportar
                     - exportacionesContabilizadas
