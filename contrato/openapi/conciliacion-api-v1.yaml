@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.27.0-borrador
-  description: '**0.27.0-borrador (AP-369, 14-dic-2026):** varios ZIP de liquidación en una sola corrida (DEC-069). `postArchivos` (OPA-006) admite el campo opcional `proceso`, un UUID que genera quien sube: las liquidaciones subidas con el mismo `proceso` van a un solo corte, que cubre de la primera a la última de sus semanas. Solo lo lleva una liquidación; en otro tipo, o si no es un UUID, la petición se rechaza con 400. Si para juntarlas habría que mezclarlas con un corte que ya tiene corridas o no está abierto, la liquidación se rechaza con su motivo (200, `RECHAZADO`). Un corte puede ser de varias semanas: `fechaDesde` y `fechaHasta` ya lo expresan. Solo suma: nada de lo anterior cambia.
+  version: 0.28.0-borrador
+  description: '**0.28.0-borrador (AP-372, 14-dic-2026):** confirmar en bloque las liquidaciones que cuadran al centavo (DEC-070; RB-49; HU-041; SCR-011). Nueva `postCortesXEstadoCuentaConfirmarExactos` (OPA-087): una persona que opera confirma en un solo acto las liquidaciones del corte con cruce propuesto, un solo crédito y diferencia cero; las de otro monto o varias acreditaciones siguen una a una (OPA-077, OPA-085). Todo o nada: si un cruce deja de estar propuesto, no se confirma ninguno (409). `ResumenEstadoDeCuenta` suma `porConfirmarExactos` y `montoPorConfirmarExactos`, calculados por el backend. Solo suma: nada de lo anterior cambia.
+
+  **0.27.0-borrador (AP-369, 14-dic-2026):** varios ZIP de liquidación en una sola corrida (DEC-069). `postArchivos` (OPA-006) admite el campo opcional `proceso`, un UUID que genera quien sube: las liquidaciones subidas con el mismo `proceso` van a un solo corte, que cubre de la primera a la última de sus semanas. Solo lo lleva una liquidación; en otro tipo, o si no es un UUID, la petición se rechaza con 400. Si para juntarlas habría que mezclarlas con un corte que ya tiene corridas o no está abierto, la liquidación se rechaza con su motivo (200, `RECHAZADO`). Un corte puede ser de varias semanas: `fechaDesde` y `fechaHasta` ya lo expresan. Solo suma: nada de lo anterior cambia.
 
   **0.26.0-borrador (AP-367, 14-dic-2026):** aceptar una diferencia de valor desde la bandeja de errores (AP-277; HU-036; SCR-008). `postErroresAcciones` (OPA-027) implementa `ACEPTAR_AJUSTE`, que ya nombraba: en un error `DIF_VALOR_CENTAVOS`, uno a uno, con `parametros.justificacion` obligatoria y el nuevo `parametros.importeAlErp` (`VALE` o `CXC`), el importe que lleva el vale al archivo del ERP. Solo aparece en `accionesDisponibles` de un error con ese motivo. `postExportacionesPrevisualizar` (OPA-039) suma `control.diferenciasAceptadas`: lo que va de los vales a lo que lleva el archivo por las diferencias aceptadas con el importe de AX; el control cuadra si el banco es `cxc` más `erroresMasSobrantes` más `diferenciasAceptadas`. Solo suma: nada de lo anterior cambia.
 
@@ -3487,6 +3489,157 @@ paths:
               $ref: '#/components/headers/XRequestId'
         '409':
           description: 'Conflicto de estado: `PERIODO_CERRADO` si el corte está cerrado; `TRANSICION_INVALIDA` si no hay un estado de cuenta cargado'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+  /cortes/{id}/estado-cuenta/confirmar-exactos:
+    post:
+      operationId: postCortesXEstadoCuentaConfirmarExactos
+      tags:
+      - Estado de cuenta
+      summary: Confirmar en bloque las liquidaciones que cuadran al centavo
+      x-id: OPA-087
+      x-estado: propuesto
+      x-fuente: AP-372 (14-dic-2026); DEC-070
+      x-roles: AN, CO, AD
+      x-pantallas: SCR-011
+      x-historias: HU-041
+      x-validaciones: 'Solo entran los cruces propuestos de un solo crédito con diferencia exactamente cero, calculada en el backend (RB-49). `revisado` obligatorio: quien confirma declara que revisó el estado de cuenta'
+      description: 'Una persona confirma en un solo acto las liquidaciones del corte que cuadran al centavo (DEC-070; RB-49): cruce `PROPUESTO`, un solo crédito y diferencia cero. Cada una queda como con OPA-077: conciliada con el banco, con la fecha de pago real de su acreditación (DIN-13), y el movimiento conciliado. Sin `cruceIds`, entran todas las del corte que cumplen; con `cruceIds`, solo las elegidas que cumplen, y las demás vuelven en `omitidos` con su motivo. Las de otro monto, varias acreditaciones o colisión nunca entran: siguen una a una con su justificación (AP-277). Todo o nada: con el corte bloqueado mientras dura; si un cruce deja de estar propuesto, no se confirma ninguno (409). Queda en la auditoría un `CRUCE_BANCARIO_CONFIRMADO` por cruce, con `en_bloque` y `lote`, y un `CRUCES_BANCARIOS_CONFIRMADOS_EN_BLOQUE` del corte, con el conteo, el monto y la declaración'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                revisado:
+                  type: boolean
+                  description: 'Quien confirma declara que revisó el estado de cuenta y que estos pagos corresponden a sus liquidaciones. Debe ser `true`'
+                cruceIds:
+                  type: array
+                  description: 'Los cruces elegidos. Sin él, todos los del corte que cuadran al centavo'
+                  minItems: 1
+                  maxItems: 2000
+                  items:
+                    type: integer
+                    format: int64
+              required:
+              - revisado
+            examples:
+              todas:
+                summary: Todas las que cuadran
+                value:
+                  revisado: true
+              elegidas:
+                summary: Solo las elegidas
+                value:
+                  revisado: true
+                  cruceIds:
+                  - 101
+                  - 102
+                  - 103
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  confirmados:
+                    type: integer
+                    description: Cuántas liquidaciones quedaron confirmadas
+                  omitidos:
+                    type: array
+                    description: 'Los cruces que no entraron, con su motivo: los elegidos que no cumplen las condiciones, o uno que se propuso con otro monto aunque hoy cuadre'
+                    items:
+                      type: object
+                      properties:
+                        cruceId:
+                          type: integer
+                          format: int64
+                        motivo:
+                          type: string
+                      required:
+                      - cruceId
+                      - motivo
+                  resumen:
+                    $ref: '#/components/schemas/ResumenEstadoDeCuenta'
+                required:
+                - confirmados
+                - omitidos
+                - resumen
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '400':
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '403':
+          description: 'El rol no tiene permiso: `ROL_SIN_PERMISO`, `CSRF_INVALIDO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '404':
+          description: 'Recurso inexistente: `RECURSO_NO_ENCONTRADO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '409':
+          description: 'Conflicto de estado: `PERIODO_CERRADO` si el corte está cerrado; `TRANSICION_INVALIDA` si un cruce dejó de estar propuesto mientras se confirmaba: no se confirma ninguno'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '422':
+          description: 'Regla de negocio: `DECLARACION_OBLIGATORIA` si `revisado` no es `true`'
           content:
             application/problem+json:
               schema:
@@ -9562,6 +9715,12 @@ components:
         liquidacionesPorDecidir:
           type: integer
           description: 'Liquidaciones por cruzar, propuestas o con otro monto (AP-293). Varias acreditaciones no cuenta: sus vales esperan al banco (AP-295)'
+        porConfirmarExactos:
+          type: integer
+          description: 'Liquidaciones propuestas de un solo crédito con diferencia cero: las que se pueden confirmar en bloque (OPA-087; RB-49)'
+        montoPorConfirmarExactos:
+          $ref: '#/components/schemas/Dinero'
+          description: 'Suma de lo que se debía pagar de `porConfirmarExactos`, igual a lo acreditado (RB-49)'
       required:
       - propuestas
       - confirmadas
@@ -9577,6 +9736,8 @@ components:
       - creditosSinLiquidacion
       - bancoListo
       - liquidacionesPorDecidir
+      - porConfirmarExactos
+      - montoPorConfirmarExactos
     SumasDeLiquidacion:
       type: object
       description: 'Las sumas de los vales de una liquidación, sin los rechazados ni los anulados, como la tabla dinámica de la analista (AP-286). Los importes son los que trae el archivo del liquidador'
