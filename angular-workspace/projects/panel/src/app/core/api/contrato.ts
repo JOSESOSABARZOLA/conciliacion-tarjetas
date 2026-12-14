@@ -150,6 +150,9 @@ export type AccionDeError =
   /** Conciliar una partida en varias líneas con todas ellas (AP-364; contrato 0.25.0-borrador). */
   | 'CONCILIAR_VARIAS_LINEAS';
 
+/** Qué importe lleva al ERP el vale de una diferencia aceptada (AP-367; contrato 0.26.0-borrador). */
+export type ImporteAlErp = 'VALE' | 'CXC';
+
 /** 200 de POST /errores/acciones: lo que se aplicó y lo que no, fila por fila (contrato 0.9.0-borrador). */
 export interface ResultadoDeAcciones {
   aplicados: { errorId: number; estado: string }[];
@@ -510,7 +513,14 @@ export interface OpcionesDeExportacion {
 /** 200 de POST /exportaciones/previsualizar: nada se guarda. */
 export interface VistaPreviaDeExportacion {
   validaciones: { regla: string; ok: boolean; detalle: string; lineasInvalidas: { nroLinea: number; causa: string }[] }[];
-  control: { banco: Dinero; cxc: Dinero; erroresMasSobrantes: Dinero; cuadra: boolean };
+  control: {
+    banco: Dinero;
+    cxc: Dinero;
+    erroresMasSobrantes: Dinero;
+    /** Lo que va de los vales a lo que lleva el archivo por las diferencias aceptadas con el importe de AX (AP-367). */
+    diferenciasAceptadas: Dinero;
+    cuadra: boolean;
+  };
   preview: { plantilla: string; lineas: { nroLinea: number; campos: Record<string, string> }[] }[];
 }
 

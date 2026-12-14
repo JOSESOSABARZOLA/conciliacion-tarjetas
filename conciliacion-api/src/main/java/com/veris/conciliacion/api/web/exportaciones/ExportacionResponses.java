@@ -24,7 +24,8 @@ public final class ExportacionResponses {
 
         public record LineaInvalida(int nroLinea, String causa) {}
 
-        public record Control(String banco, String cxc, String erroresMasSobrantes, boolean cuadra) {}
+        public record Control(
+                String banco, String cxc, String erroresMasSobrantes, String diferenciasAceptadas, boolean cuadra) {}
 
         public record Preview(String plantilla, List<Linea> lineas) {}
 

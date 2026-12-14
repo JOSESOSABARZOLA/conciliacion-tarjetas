@@ -60,6 +60,15 @@ public class ErrorConciliacionService {
         CONCILIAR_VARIAS_LINEAS
     }
 
+    /** El motivo del error cuya diferencia de valor se acepta (AP-367). */
+    public static final String MOTIVO_DIFERENCIA = "DIF_VALOR_CENTAVOS";
+
+    /** Qué importe lleva al ERP el vale de una diferencia aceptada: el suyo o el de la cuenta por cobrar (AP-367; D1). */
+    public enum ImporteAlErp {
+        VALE,
+        CXC
+    }
+
     /** El motivo del error que se concilia con sus varias líneas. */
     public static final String MOTIVO_VARIAS_LINEAS = "PARTIDA_EN_VARIAS_LINEAS";
 
@@ -79,11 +88,17 @@ public class ErrorConciliacionService {
                 : List.of(Accion.DESCARTAR, Accion.MARCAR_INVESTIGACION);
     }
 
-    /** Lo mismo, y conciliar con sus varias líneas si el error es de una partida en varias líneas (AP-364). */
+    /**
+     * Lo mismo, y conciliar con sus varias líneas si el error es de una partida en varias líneas (AP-364), o aceptar la
+     * diferencia si es una diferencia de valor (AP-367).
+     */
     public static List<Accion> disponibles(boolean derivable, String motivo) {
         List<Accion> acciones = new ArrayList<>(disponibles(derivable));
         if (MOTIVO_VARIAS_LINEAS.equals(motivo)) {
             acciones.add(Accion.CONCILIAR_VARIAS_LINEAS);
+        }
+        if (MOTIVO_DIFERENCIA.equals(motivo)) {
+            acciones.add(Accion.ACEPTAR_AJUSTE);
         }
         return List.copyOf(acciones);
     }
@@ -195,14 +210,27 @@ public class ErrorConciliacionService {
 
     /**
      * Aplica una acción a cada error, cada uno en su transacción (TRX-09): lo que falla en uno no deshace los demás.
-     * Solo descartar y marcar para investigación están disponibles (AP-223); las demás se rechazan fila a fila con su
-     * motivo.
+     * Están disponibles descartar, marcar para investigación, derivar a sobrante, conciliar con varias líneas (AP-364) y
+     * aceptar una diferencia de valor (AP-367); las demás se rechazan fila a fila con su motivo.
      *
-     * @param justificacion obligatoria al descartar (VF-27)
+     * @param justificacion obligatoria al descartar (VF-27), al conciliar con varias líneas y al aceptar una diferencia
      * @param usuarioId quien actúa; al marcar en lote, también a quien se asigna
      */
     public ResultadoDeAccion aplicar(
             Accion accion, List<Long> errorIds, Optional<String> justificacion, long usuarioId) {
+        return aplicar(accion, errorIds, justificacion, Optional.empty(), usuarioId);
+    }
+
+    /**
+     * Lo mismo, con el importe que lleva al ERP el vale de una diferencia aceptada (AP-367), obligatorio para
+     * {@link Accion#ACEPTAR_AJUSTE}.
+     */
+    public ResultadoDeAccion aplicar(
+            Accion accion,
+            List<Long> errorIds,
+            Optional<String> justificacion,
+            Optional<ImporteAlErp> importe,
+            long usuarioId) {
         List<Aplicado> aplicados = new ArrayList<>();
         List<Rechazado> rechazados = new ArrayList<>();
         for (long errorId : errorIds) {
@@ -215,6 +243,9 @@ public class ErrorConciliacionService {
                     .or(() -> accion == Accion.DERIVAR_SOBRANTE ? noDerivable(errorId) : Optional.empty())
                     .or(() -> accion == Accion.CONCILIAR_VARIAS_LINEAS
                             ? comprobarVariasLineas(errorId).problema()
+                            : Optional.empty())
+                    .or(() -> accion == Accion.ACEPTAR_AJUSTE
+                            ? comprobarDiferencia(errorId).problema()
                             : Optional.empty());
             if (noTratable.isPresent()) {
                 rechazados.add(new Rechazado(errorId, "No se aplicó " + accion, noTratable.get()));
@@ -229,6 +260,9 @@ public class ErrorConciliacionService {
                         case DERIVAR_SOBRANTE -> derivarUno(errorId, usuarioId);
                         case CONCILIAR_VARIAS_LINEAS ->
                             conciliarVariasLineasUno(errorId, justificacion.orElseThrow(), usuarioId);
+                        case ACEPTAR_AJUSTE ->
+                            aceptarDiferenciaUno(
+                                    errorId, justificacion.orElseThrow(), importe.orElseThrow(), usuarioId);
                         default -> Optional.empty();
                     };
                     if (nuevo.isEmpty()) {
@@ -240,7 +274,7 @@ public class ErrorConciliacionService {
                 rechazados.add(new Rechazado(
                         errorId,
                         "No se aplicó " + accion,
-                        "Una de sus cuentas por cobrar ya está cruzada con otro vale: vuelva a cargar la bandeja"));
+                        "Una cuenta por cobrar del error ya está cruzada con otro vale: vuelva a cargar la bandeja"));
                 continue;
             }
             estado.ifPresentOrElse(
@@ -510,6 +544,109 @@ public class ErrorConciliacionService {
         return estado;
     }
 
+    /** Lo que se comprueba antes de aceptar una diferencia de valor (AP-367), con los datos de ahora. */
+    private record Diferencia(Optional<String> problema, ValeDelSobrante vale, LineaDeCobro linea, long pack) {
+
+        static Diferencia no(String problema) {
+            return new Diferencia(Optional.of(problema), null, null, 0);
+        }
+    }
+
+    private Diferencia comprobarDiferencia(long errorId) {
+        ErrorConciliacionRepository.ErrorFila error = errores.porId(errorId).orElseThrow();
+        if (!MOTIVO_DIFERENCIA.equals(error.motivo())) {
+            return Diferencia.no("Solo se acepta la diferencia de un error de «Diferencia de valor»");
+        }
+        ValeDelSobrante vale =
+                vouchers.paraSobrante(List.of(error.transaccionId())).get(error.transaccionId());
+        if (vale == null || !"NO_CUADRADA".equals(vale.estado())) {
+            return Diferencia.no(
+                    "Solo se concilia un vale sin cuadrar; este está " + (vale == null ? "sin datos" : vale.estado()));
+        }
+        List<Long> ids = new ArrayList<>();
+        JSON.readTree(Optional.ofNullable(error.candidatos()).orElse("[]"))
+                .forEach(candidata -> ids.add(candidata.path("partida_erp_id").asLong()));
+        List<LineaDeCobro> lineas = ingesta.lineasDeCobro(ids);
+        if (ids.size() != 1 || lineas.size() != 1) {
+            return Diferencia.no("El error no tiene una sola cuenta por cobrar: reprocese el corte");
+        }
+        LineaDeCobro linea = lineas.getFirst();
+        if (!linea.vigente()) {
+            return Diferencia.no("Se cargó un reporte de AX más reciente: reprocese el corte antes de aceptarla");
+        }
+        if (!linea.identidadUnica()) {
+            return Diferencia.no("La cuenta por cobrar está repetida en el reporte de AX");
+        }
+        if (linea.valor().compareTo(vale.valor()) == 0) {
+            return Diferencia.no("El vale y la cuenta por cobrar ya tienen el mismo importe: reprocese el corte");
+        }
+        Optional<Long> pack =
+                catalogos.codigoDeBanco(vale.bancoId()).flatMap(packs::packDe).map(PackDesplegado::bankPackId);
+        if (pack.isEmpty()) {
+            return Diferencia.no("El liquidador del vale no tiene un pack habilitado");
+        }
+        return new Diferencia(Optional.empty(), vale, linea, pack.get());
+    }
+
+    /**
+     * Acepta la diferencia de valor de un error (AP-367): un cruce manual confirmado con la diferencia y el importe que va
+     * al ERP, el vale conciliado y el error resuelto con su justificación. Vacío si algo cambió entretanto: la
+     * transacción se deshace.
+     *
+     * @throws DuplicateKeyException si la cuenta por cobrar se cruzó con otro vale entretanto (RB-33)
+     */
+    private Optional<String> aceptarDiferenciaUno(
+            long errorId, String justificacion, ImporteAlErp importe, long usuarioId) {
+        Diferencia comprobada = comprobarDiferencia(errorId);
+        if (comprobada.problema().isPresent()) {
+            return Optional.empty();
+        }
+        long valeId = comprobada.vale().id();
+        LineaDeCobro linea = comprobada.linea();
+        Money diferencia = comprobada.vale().valor().menos(linea.valor());
+        OffsetDateTime ahora = ahora();
+        long cruce = cruces.aceptarConDiferencia(
+                valeId,
+                new LineaACruzar(linea.id(), linea.identidadHash()),
+                diferencia,
+                importe == ImporteAlErp.CXC,
+                comprobada.pack(),
+                usuarioId,
+                ahora);
+        if (estados.conciliarErrores(List.of(valeId)) != 1) {
+            return Optional.empty();
+        }
+        Optional<String> estado =
+                errores.resolverConCruceManual(errorId, MOTIVO_DIFERENCIA, cruce, justificacion, usuarioId, ahora);
+        if (estado.isEmpty()) {
+            return Optional.empty();
+        }
+        auditoria.registrar(
+                usuarioId,
+                "MATCH_CONFIRMADO",
+                "matches",
+                cruce,
+                Map.of(
+                        "transaccion_id", Long.toString(valeId),
+                        "partida_erp_id", Long.toString(linea.id()),
+                        "regla",
+                                importe == ImporteAlErp.CXC
+                                        ? CruceService.REGLA_DIFERENCIA_IMPORTE_DE_AX
+                                        : CruceService.REGLA_DIFERENCIA_IMPORTE_DEL_VALE,
+                        "error_id", Long.toString(errorId)));
+        auditoria.registrar(
+                usuarioId,
+                "ERROR_AJUSTE_ACEPTADO",
+                TABLA,
+                errorId,
+                Map.of(
+                        "justificacion", justificacion,
+                        "diferencia", diferencia.toString(),
+                        "importe_al_erp", importe.name(),
+                        "match", Long.toString(cruce)));
+        return estado;
+    }
+
     private Optional<String> investigarUno(long errorId, long asignadoA, long usuarioId) {
         Optional<String> estado = errores.investigar(errorId, asignadoA);
         estado.ifPresent(nuevo -> auditoria.registrar(
@@ -542,8 +679,6 @@ public class ErrorConciliacionService {
     private static Map<Accion, String> noDisponibles() {
         Map<Accion, String> motivos = new EnumMap<>(Accion.class);
         motivos.put(Accion.RECLASIFICAR, "Falta definir qué asiento contable implica reclasificar a otro banco");
-        motivos.put(
-                Accion.ACEPTAR_AJUSTE, "Todavía no está definido cuánta diferencia se acepta ni cómo se contabiliza");
         // AP-262 y AP-273: los datos recibidos no se corrigen en la solución
         motivos.put(
                 Accion.CORREGIR_VOUCHER,

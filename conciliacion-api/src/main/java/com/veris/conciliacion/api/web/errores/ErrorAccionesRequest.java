@@ -1,6 +1,7 @@
 package com.veris.conciliacion.api.web.errores;
 
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionService.Accion;
+import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionService.ImporteAlErp;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -15,11 +16,17 @@ public record ErrorAccionesRequest(
         @NotNull(message = "es obligatoria") Accion accion,
         @NotNull(message = "es obligatorio") @Valid Parametros parametros) {
 
-    /** Según la acción: la justificación al descartar; los demás, de acciones aún no disponibles (AP-223). */
+    /**
+     * Según la acción: la justificación al descartar, al conciliar con varias líneas (AP-364) y al aceptar una
+     * diferencia; el importe que va al ERP al aceptar una diferencia (AP-367); los demás, de acciones aún no
+     * disponibles (AP-223).
+     */
     public record Parametros(
             Long bancoDestinoId,
             String valorCorregido,
 
             @Size(max = 500, message = "admite hasta 500 caracteres")
-            String justificacion) {}
+            String justificacion,
+
+            ImporteAlErp importeAlErp) {}
 }

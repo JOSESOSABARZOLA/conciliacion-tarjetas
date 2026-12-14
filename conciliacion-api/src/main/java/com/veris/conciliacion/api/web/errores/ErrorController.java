@@ -122,8 +122,20 @@ public class ErrorController {
             throw ErrorDeLaApi.campoNoValido(
                     "parametros.justificacion", "es obligatoria para conciliar con varias líneas (AP-364)");
         }
-        ResultadoDeAccion resultado =
-                tratamiento.aplicar(peticion.accion(), List.copyOf(peticion.errorIds()), justificacion, usuario.id());
+        if (peticion.accion() == Accion.ACEPTAR_AJUSTE && justificacion.isEmpty()) {
+            throw ErrorDeLaApi.campoNoValido(
+                    "parametros.justificacion", "es obligatoria para aceptar una diferencia (AP-367)");
+        }
+        if (peticion.accion() == Accion.ACEPTAR_AJUSTE && peticion.parametros().importeAlErp() == null) {
+            throw ErrorDeLaApi.campoNoValido(
+                    "parametros.importeAlErp", "es obligatorio para aceptar una diferencia: VALE o CXC (AP-367)");
+        }
+        ResultadoDeAccion resultado = tratamiento.aplicar(
+                peticion.accion(),
+                List.copyOf(peticion.errorIds()),
+                justificacion,
+                Optional.ofNullable(peticion.parametros().importeAlErp()),
+                usuario.id());
         return new ErrorAccionesResponse(
                 resultado.aplicados().stream()
                         .map(aplicado -> new ErrorAccionesResponse.Aplicado(aplicado.errorId(), aplicado.estado()))

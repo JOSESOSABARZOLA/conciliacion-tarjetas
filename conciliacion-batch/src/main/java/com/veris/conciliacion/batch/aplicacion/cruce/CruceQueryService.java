@@ -17,6 +17,12 @@ public class CruceQueryService {
         this.matches = matches;
     }
 
+    /** Los vales, de entre estos, con una diferencia aceptada que lleva al ERP el importe de AX (AP-367). */
+    @Transactional(readOnly = true)
+    public Set<Long> conImporteDeAx(List<Long> vouchers) {
+        return matches.conRegla(vouchers, CruceService.REGLA_DIFERENCIA_IMPORTE_DE_AX);
+    }
+
     /**
      * Las cuentas por cobrar de cada voucher cruzado, por voucher y en orden de id: una, o las varias líneas de una
      * partida en varias líneas (AP-364).

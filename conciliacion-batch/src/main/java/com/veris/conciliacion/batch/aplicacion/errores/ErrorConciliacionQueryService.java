@@ -52,7 +52,8 @@ public class ErrorConciliacionQueryService {
                     + " panel todavía no está disponible",
             "DIF_VALOR_CENTAVOS",
             "Compare el importe del vale con el de AX. Si el de AX está mal, corríjalo allí, cargue el reporte"
-                    + " nuevo y reprocese. Aceptar la diferencia con un ajuste todavía no está disponible",
+                    + " nuevo y reprocese. Si la diferencia es correcta, acéptela: elija qué importe va al ERP y"
+                    + " justifíquelo",
             "PARTIDA_EN_VARIAS_LINEAS",
             "Revise sus líneas en el rastro. Si son el mismo cobro registrado en varias líneas, concílielo con ellas y"
                     + " justifique la decisión; si no, corríjalas en AX, cargue el reporte nuevo y reprocese",

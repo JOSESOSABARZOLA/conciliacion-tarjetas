@@ -179,7 +179,8 @@ describe('Errores', () => {
     expect(filas[1].textContent).toContain('Analista Sintética');
     expect(filas[1].textContent).toContain('Corrida 20');
     const pendientes = elemento.querySelector('details')?.textContent ?? '';
-    expect(pendientes).toContain('Aceptar con ajuste');
+    expect(pendientes).toContain('Reclasificar a otro banco');
+    expect(pendientes).not.toContain('Aceptar con ajuste');
     expect(pendientes).not.toContain('Corregir el voucher');
     expect(pendientes).not.toMatch(/Q-\d+/);
   });
@@ -346,6 +347,49 @@ describe('Errores', () => {
       errorIds: [5],
       accion: 'CONCILIAR_VARIAS_LINEAS',
       parametros: { justificacion: 'Caja lo registró en dos líneas' },
+    });
+  });
+
+  it('CP-037-02-4 una diferencia de valor se acepta desde su fila: pide elegir el importe al ERP y la justificación (AP-367)', async () => {
+    const { fixture, http, estable, elemento } = await abrir(true);
+    http.expectNone('/api/v1/errores/acciones');
+    expect(elemento.textContent).not.toContain('Aceptar la diferencia');
+    (fixture.componentInstance as unknown as { pagina: { set(valor: unknown): void } }).pagina.set({
+      ...PAGINA,
+      content: [
+        {
+          ...ABIERTO,
+          motivo: 'DIF_VALOR_CENTAVOS',
+          valorAx: '125.41',
+          diferencia: '-0.01',
+          accionesDisponibles: ['DESCARTAR', 'MARCAR_INVESTIGACION', 'ACEPTAR_AJUSTE'],
+        },
+      ],
+    });
+    await estable();
+
+    boton(elemento, 'Aceptar la diferencia').click();
+    await estable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.textContent).toContain('¿Qué importe va al archivo del ERP?');
+    const justificacion = dialogo.querySelector('textarea') as HTMLTextAreaElement;
+    justificacion.value = 'Redondeo de caja';
+    justificacion.dispatchEvent(new Event('input'));
+    boton(dialogo, 'Aceptar la diferencia').click();
+    await estable();
+    http.expectNone('/api/v1/errores/acciones');
+    expect(dialogo.textContent).toContain('Elija qué importe va al ERP.');
+
+    (dialogo.querySelector('mat-radio-button[value="CXC"] input') as HTMLInputElement).click();
+    await estable();
+    boton(dialogo, 'Aceptar la diferencia').click();
+    await estable();
+
+    const peticion = http.expectOne('/api/v1/errores/acciones');
+    expect(peticion.request.body).toEqual({
+      errorIds: [5],
+      accion: 'ACEPTAR_AJUSTE',
+      parametros: { justificacion: 'Redondeo de caja', importeAlErp: 'CXC' },
     });
   });
 

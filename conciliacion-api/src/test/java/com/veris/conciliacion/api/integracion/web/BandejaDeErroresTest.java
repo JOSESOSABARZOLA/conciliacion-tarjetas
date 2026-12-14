@@ -2,6 +2,7 @@ package com.veris.conciliacion.api.integracion.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -18,6 +19,7 @@ import com.veris.conciliacion.api.integracion.corrida.EscenarioDeConciliacion.Es
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
 import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionService;
 import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionService.Solicitud;
+import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionService.VistaPrevia;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioService;
@@ -165,12 +167,12 @@ class BandejaDeErroresTest {
 
         mvc.perform(acciones(
                         "CONTADORA",
-                        "{\"errorIds\":[" + error + "],\"accion\":\"ACEPTAR_AJUSTE\","
-                                + "\"parametros\":{\"valorCorregido\":\"10.00\"}}"))
+                        "{\"errorIds\":[" + error + "],\"accion\":\"RECLASIFICAR\","
+                                + "\"parametros\":{\"bancoDestinoId\":1}}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.aplicados").isEmpty())
                 .andExpect(jsonPath("$.rechazados[0].errorId").value(error))
-                .andExpect(jsonPath("$.rechazados[0].porQue").value(containsString("cuánta diferencia se acepta")));
+                .andExpect(jsonPath("$.rechazados[0].porQue").value(containsString("reclasificar a otro banco")));
         mvc.perform(acciones("AUDITOR", descartar(error))).andExpect(status().isForbidden());
     }
 
@@ -487,6 +489,172 @@ class BandejaDeErroresTest {
         assertThat(suyas.stream().map(columnas -> columnas[14]).distinct())
                 .as("cada una con su asiento")
                 .hasSize(2);
+        comprobarElDetalle(exportacion, archivo);
+        assertThat(jdbc.queryForObject(
+                        "SELECT jsonb_array_length(contenido) FROM exportacion_detalle"
+                                + " WHERE exportacion_id = ? AND transaccion_id = ?",
+                        Integer.class,
+                        exportacion,
+                        vale))
+                .as("el detalle del vale guarda sus dos líneas")
+                .isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("CP-037-02-4 Una diferencia de valor se acepta desde la bandeja: con justificación y el importe de AX"
+            + " elegido, el vale queda conciliado con un cruce manual que guarda la diferencia, el archivo de BC lleva"
+            + " el importe de AX y el control de la vista previa sigue cuadrando (AP-367)")
+    void aceptarDiferenciaConElImporteDeAx() throws Exception {
+        Escenario escenario = conciliado();
+        long error = unError(escenario, "DIF_VALOR_CENTAVOS");
+        long vale =
+                jdbc.queryForObject("SELECT transaccion_id FROM errores_conciliacion WHERE id = ?", Long.class, error);
+        long analista = idDe("ANALISTA");
+
+        mvc.perform(get("/api/v1/cortes/" + escenario.corteId() + "/errores")
+                        .param("motivo", "DIF_VALOR_CENTAVOS")
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(error))
+                .andExpect(jsonPath("$.content[0].accionesDisponibles").value(hasItem("ACEPTAR_AJUSTE")));
+        mvc.perform(acciones("ANALISTA", ajuste(error, null, "CXC"))).andExpect(status().isBadRequest());
+        mvc.perform(acciones("ANALISTA", ajuste(error, "Redondeo de caja", null)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(acciones("ANALISTA", ajuste(unError(escenario, "SIN_REGISTRO"), "No corresponde", "CXC")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aplicados").isEmpty())
+                .andExpect(jsonPath("$.rechazados[0].porQue").value(containsString("Diferencia de valor")));
+        mvc.perform(acciones("ANALISTA", ajuste(error, "Redondeo de caja", "CXC")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aplicados[0].errorId").value(error))
+                .andExpect(jsonPath("$.aplicados[0].estado").value("RESUELTO_MATCH"))
+                .andExpect(jsonPath("$.rechazados").isEmpty());
+
+        Map<String, Object> cruce = jdbc.queryForMap(
+                "SELECT m.id, m.tipo, m.estado, m.regla_aplicada, m.confirmado_por, m.varias_lineas,"
+                        + " m.diferencia_valor = t.valor_bruto - p.valor AS guarda_la_diferencia,"
+                        + " m.diferencia_valor <> 0 AS con_diferencia, p.valor AS de_ax, t.estado AS estado_del_vale"
+                        + " FROM matches m JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
+                        + " JOIN partidas_abiertas_erp p ON p.id = m.partida_erp_id"
+                        + " WHERE m.transaccion_id = ? AND m.estado = 'CONFIRMADO'",
+                vale);
+        assertThat(cruce)
+                .containsEntry("tipo", "MANUAL")
+                .containsEntry("regla_aplicada", "aceptar-diferencia-importe-cxc")
+                .containsEntry("confirmado_por", analista)
+                .containsEntry("varias_lineas", false)
+                .containsEntry("guarda_la_diferencia", true)
+                .containsEntry("con_diferencia", true)
+                .containsEntry("estado_del_vale", "CONCILIADA");
+        assertThat(jdbc.queryForMap(
+                        "SELECT estado, resuelto_match_id, resuelto_por, justificacion FROM errores_conciliacion"
+                                + " WHERE id = ?",
+                        error))
+                .containsEntry("estado", "RESUELTO_MATCH")
+                .containsEntry("resuelto_match_id", cruce.get("id"))
+                .containsEntry("resuelto_por", analista)
+                .containsEntry("justificacion", "Redondeo de caja");
+        assertThat(contar(
+                        "SELECT count(*) FROM auditoria WHERE accion = 'ERROR_AJUSTE_ACEPTADO' AND registro_id = ?",
+                        error))
+                .isOne();
+        mvc.perform(acciones("ANALISTA", ajuste(error, "Otra vez", "VALE")))
+                .andExpect(jsonPath("$.aplicados").isEmpty())
+                .andExpect(jsonPath("$.rechazados[0].errorId").value(error));
+
+        VistaPrevia vista = exportaciones.previsualizar(new Solicitud(
+                escenario.corteId(), LocalDate.of(2026, 12, 3), List.of(ExportacionService.PLANTILLA_CXC), true));
+        assertThat(vista.control().diferencias().valor()).isNotZero();
+        assertThat(vista.control().cuadra())
+                .as("el banco es el archivo, el resto y las diferencias")
+                .isTrue();
+        String archivo = exportarYDescargar(escenario);
+        assertThat(lineaDelVale(archivo, vale)[4])
+                .as("el importe de la cuenta por cobrar de AX")
+                .isEqualTo(((BigDecimal) cruce.get("de_ax")).setScale(2).toPlainString());
+    }
+
+    @Test
+    @DisplayName("CP-037-02-5 Con el importe del vale elegido, el archivo de BC lleva el importe del vale (AP-367)")
+    void aceptarDiferenciaConElImporteDelVale() throws Exception {
+        Escenario escenario = conciliado();
+        long error = unError(escenario, "DIF_VALOR_CENTAVOS");
+        long vale =
+                jdbc.queryForObject("SELECT transaccion_id FROM errores_conciliacion WHERE id = ?", Long.class, error);
+
+        mvc.perform(acciones("ANALISTA", ajuste(error, "El banco pagó lo correcto", "VALE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aplicados[0].estado").value("RESUELTO_MATCH"));
+
+        assertThat(jdbc.queryForObject(
+                        "SELECT regla_aplicada FROM matches WHERE transaccion_id = ? AND estado = 'CONFIRMADO'",
+                        String.class,
+                        vale))
+                .isEqualTo("aceptar-diferencia-importe-vale");
+        BigDecimal delVale = jdbc.queryForObject(
+                "SELECT valor_bruto FROM transacciones_canonicas WHERE id = ?", BigDecimal.class, vale);
+        assertThat(lineaDelVale(exportarYDescargar(escenario), vale)[4])
+                .isEqualTo(delVale.setScale(2).toPlainString());
+    }
+
+    /** Genera el archivo de BC del corte y lo devuelve como texto. */
+    private String exportarYDescargar(Escenario escenario) {
+        long exportacion = exportaciones
+                .generar(
+                        new Solicitud(
+                                escenario.corteId(),
+                                LocalDate.of(2026, 12, 3),
+                                List.of(ExportacionService.PLANTILLA_CXC),
+                                true),
+                        usuariosConsulta.idDelSistema())
+                .archivos()
+                .getFirst()
+                .id();
+        String archivo = new String(
+                exportaciones
+                        .descargar(exportacion, usuariosConsulta.idDelSistema())
+                        .contenido(),
+                StandardCharsets.UTF_8);
+        comprobarElDetalle(exportacion, archivo);
+        return archivo;
+    }
+
+    /** La línea del archivo de BC que apunta el detalle de la exportación para un vale, en columnas. */
+    private String[] lineaDelVale(String archivo, long vale) {
+        int nroLinea = jdbc.queryForObject(
+                "SELECT nro_linea FROM exportacion_detalle WHERE transaccion_id = ? AND NOT anulada",
+                Integer.class,
+                vale);
+        return archivo.lines().skip(nroLinea).findFirst().orElseThrow().split("\\|", -1);
+    }
+
+    /**
+     * Cada fila del detalle apunta a la línea del archivo de su propio vale: la del asiento de su cuenta por cobrar
+     * (AP-364: el vale de varias líneas da más de una línea y no debe desfasar a los siguientes).
+     */
+    private void comprobarElDetalle(long exportacion, String archivo) {
+        List<String> lineas = archivo.lines().skip(1).toList();
+        List<Map<String, Object>> filas = jdbc.queryForList(
+                "SELECT d.transaccion_id, d.nro_linea, array_agg(p.asiento_erp) AS asientos"
+                        + " FROM exportacion_detalle d"
+                        + " JOIN matches m ON m.transaccion_id = d.transaccion_id AND m.estado = 'CONFIRMADO'"
+                        + " JOIN partidas_abiertas_erp p ON p.id = m.partida_erp_id"
+                        + " WHERE d.exportacion_id = ? GROUP BY d.transaccion_id, d.nro_linea",
+                exportacion);
+        assertThat(filas).isNotEmpty();
+        for (Map<String, Object> fila : filas) {
+            int nroLinea = ((Number) fila.get("nro_linea")).intValue();
+            String asiento = lineas.get(nroLinea - 1).split("\\|", -1)[14];
+            List<Object> asientos;
+            try {
+                asientos = List.of((Object[]) ((java.sql.Array) fila.get("asientos")).getArray());
+            } catch (java.sql.SQLException e) {
+                throw new IllegalStateException(e);
+            }
+            assertThat(asientos)
+                    .as("la línea %d es del vale %s", nroLinea, fila.get("transaccion_id"))
+                    .contains(asiento);
+        }
     }
 
     @Test
@@ -606,6 +774,21 @@ class BandejaDeErroresTest {
     private static String variasLineas(long error, String justificacion) {
         return "{\"errorIds\":[" + error + "],\"accion\":\"CONCILIAR_VARIAS_LINEAS\",\"parametros\":{"
                 + (justificacion == null ? "" : "\"justificacion\":\"" + justificacion + "\"") + "}}";
+    }
+
+    private static String ajuste(long error, String justificacion, String importe) {
+        StringBuilder parametros = new StringBuilder();
+        if (justificacion != null) {
+            parametros.append("\"justificacion\":\"").append(justificacion).append('"');
+        }
+        if (importe != null) {
+            parametros
+                    .append(parametros.isEmpty() ? "" : ",")
+                    .append("\"importeAlErp\":\"")
+                    .append(importe)
+                    .append('"');
+        }
+        return "{\"errorIds\":[" + error + "],\"accion\":\"ACEPTAR_AJUSTE\",\"parametros\":{" + parametros + "}}";
     }
 
     private static String descartar(long error) {
