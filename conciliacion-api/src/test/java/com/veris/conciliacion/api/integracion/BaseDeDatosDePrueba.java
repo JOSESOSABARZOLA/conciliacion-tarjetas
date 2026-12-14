@@ -2,6 +2,7 @@ package com.veris.conciliacion.api.integracion;
 
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.api.command.InspectContainerResponse;
+import java.io.IOException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -73,6 +74,27 @@ public final class BaseDeDatosDePrueba {
     /** Una conexión con el rol de lectura, para comprobar sus permisos. */
     public static Connection conexionDeLectura() throws SQLException {
         return DriverManager.getConnection(CONTENEDOR.getJdbcUrl(), ROL_LECTURA, CLAVE_LECTURA);
+    }
+
+    /**
+     * Solo para las campañas 3 y 5 del PROMPT 22.2 (AP-346): lo que este contenedor ha escrito en su registro, para leer
+     * las sentencias de la aplicación con sus parámetros mientras {@code log_min_duration_statement} es 0.
+     */
+    public static String registros() {
+        return CONTENEDOR.getLogs();
+    }
+
+    /**
+     * Solo para la campaña 5 del PROMPT 22.2 (AP-346): ejecuta una orden dentro de este contenedor, como la copia lógica
+     * con {@code pg_dump}, y devuelve su código de salida.
+     */
+    public static int ejecutarEnElContenedor(String... orden) throws IOException, InterruptedException {
+        return CONTENEDOR.execInContainer(orden).getExitCode();
+    }
+
+    /** Quien administra este contenedor y su base, para las órdenes dentro de él. */
+    public static String administrador() {
+        return CONTENEDOR.getUsername();
     }
 
     /** El contenedor de esta ejecución, para comprobarlo antes de provocarle un fallo. */
