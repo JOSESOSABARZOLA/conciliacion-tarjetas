@@ -1,6 +1,7 @@
 package com.veris.conciliacion.batch.persistencia.cruce;
 
 import com.veris.conciliacion.batch.persistencia.compartido.ListaDeIds;
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -58,6 +59,25 @@ public class MatchRepository {
     public MatchRepository(NamedParameterJdbcTemplate plantilla, JdbcClient jdbc) {
         this.plantilla = plantilla;
         this.jdbc = jdbc;
+    }
+
+    /** Los vales, de entre estos, cuyo cruce vivo se registró con esta regla. */
+    public Set<Long> conRegla(List<Long> vouchers, String regla) {
+        Set<Long> vales = new HashSet<>();
+        if (vouchers.isEmpty()) {
+            return vales;
+        }
+        jdbc.sql("""
+                        SELECT transaccion_id FROM matches
+                        WHERE estado IN ('PROPUESTO','CONFIRMADO') AND regla_aplicada = :regla
+                          AND transaccion_id = ANY(CAST(:vouchers AS bigint[]))
+                        """)
+                .param("regla", regla)
+                .param("vouchers", ListaDeIds.comoArreglo(vouchers))
+                .query(fila -> {
+                    vales.add(fila.getLong("transaccion_id"));
+                });
+        return vales;
     }
 
     /**
@@ -277,12 +297,35 @@ public class MatchRepository {
             long usuarioId,
             OffsetDateTime ahora,
             boolean variasLineas) {
+        return insertarManual(
+                transaccionId,
+                partidaErpId,
+                identidadHash,
+                regla,
+                bankPackId,
+                usuarioId,
+                ahora,
+                variasLineas,
+                BigDecimal.ZERO);
+    }
+
+    /** Lo mismo, con la diferencia de valor que aceptó una persona: el vale menos la cuenta por cobrar (AP-367). */
+    public long insertarManual(
+            long transaccionId,
+            long partidaErpId,
+            String identidadHash,
+            String regla,
+            long bankPackId,
+            long usuarioId,
+            OffsetDateTime ahora,
+            boolean variasLineas,
+            BigDecimal diferencia) {
         return jdbc.sql("""
                         INSERT INTO matches (transaccion_id, partida_erp_id, identidad_hash, tipo, regla_aplicada,
                                              bank_pack_id, corrida_id, diferencia_valor, estado, confirmado_por,
                                              confirmado_at, varias_lineas)
-                        VALUES (:transaccion, :partida, :identidad, 'MANUAL', :regla, :pack, NULL, 0, 'CONFIRMADO',
-                                :usuario, :ahora, :variasLineas)
+                        VALUES (:transaccion, :partida, :identidad, 'MANUAL', :regla, :pack, NULL, :diferencia,
+                                'CONFIRMADO', :usuario, :ahora, :variasLineas)
                         RETURNING id
                         """)
                 .param("transaccion", transaccionId)
@@ -293,6 +336,7 @@ public class MatchRepository {
                 .param("usuario", usuarioId)
                 .param("ahora", ahora)
                 .param("variasLineas", variasLineas)
+                .param("diferencia", diferencia)
                 .query(Long.class)
                 .single();
     }

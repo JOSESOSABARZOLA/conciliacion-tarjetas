@@ -2,6 +2,7 @@ package com.veris.conciliacion.batch.aplicacion.cruce;
 
 import com.veris.conciliacion.batch.persistencia.cruce.MatchRepository;
 import com.veris.conciliacion.batch.persistencia.cruce.MatchRepository.CruceNuevo;
+import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.matching.NivelDeCruce;
 import com.veris.conciliacion.core.matching.PartidaCandidata;
 import java.time.OffsetDateTime;
@@ -65,6 +66,42 @@ public class CruceService {
                             cruce.propuesto());
                 })
                 .toList());
+    }
+
+    /** La regla del cruce de una diferencia aceptada que lleva al ERP el importe del vale (AP-367). */
+    public static final String REGLA_DIFERENCIA_IMPORTE_DEL_VALE = "aceptar-diferencia-importe-vale";
+
+    /** La regla del cruce de una diferencia aceptada que lleva al ERP el importe de la cuenta por cobrar (AP-367). */
+    public static final String REGLA_DIFERENCIA_IMPORTE_DE_AX = "aceptar-diferencia-importe-cxc";
+
+    /**
+     * Cruza un vale con la cuenta por cobrar de otro importe, a mano y confirmado por quien acepta la diferencia (AP-367),
+     * en la transacción de quien lo pide. La regla dice qué importe va al ERP.
+     *
+     * @param diferencia el vale menos la cuenta por cobrar
+     * @param importeDeAx si al ERP va el importe de la cuenta por cobrar; si no, el del vale
+     * @return el id del cruce
+     * @throws org.springframework.dao.DuplicateKeyException si la cuenta por cobrar ya está cruzada con otro vale (RB-33)
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long aceptarConDiferencia(
+            long valeId,
+            LineaACruzar linea,
+            Money diferencia,
+            boolean importeDeAx,
+            long bankPackId,
+            long usuarioId,
+            OffsetDateTime ahora) {
+        return matches.insertarManual(
+                valeId,
+                linea.partidaErpId(),
+                linea.identidadHash(),
+                importeDeAx ? REGLA_DIFERENCIA_IMPORTE_DE_AX : REGLA_DIFERENCIA_IMPORTE_DEL_VALE,
+                bankPackId,
+                usuarioId,
+                ahora,
+                false,
+                diferencia.valor());
     }
 
     /** La regla con que se registran los cruces de una partida en varias líneas (AP-364). */

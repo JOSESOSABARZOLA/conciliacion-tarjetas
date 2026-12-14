@@ -91,7 +91,7 @@ describe('Exportacion', () => {
         { regla: 'CORRIDA_CUADRA', ok: true, detalle: 'cuadra', lineasInvalidas: [] },
         { regla: 'ERRORES_ABIERTOS', ok: false, detalle: 'El corte tiene 4 errores abiertos', lineasInvalidas: [] },
       ],
-      control: { banco: '2000.00', cxc: '1520.30', erroresMasSobrantes: '479.70', cuadra: true },
+      control: { banco: '2000.00', cxc: '1520.30', erroresMasSobrantes: '479.70', diferenciasAceptadas: '0.00', cuadra: true },
       preview: [{ plantilla: 'CXC', lineas: [{ nroLinea: 1, campos: { Cuenta: '1101', Valor: '100.00' } }] }],
     };
     const pedida = http.expectOne('/api/v1/exportaciones/previsualizar');

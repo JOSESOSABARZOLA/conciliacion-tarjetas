@@ -76,6 +76,7 @@ public class ExportacionController {
                         vista.control().banco().toString(),
                         vista.control().cxc().toString(),
                         vista.control().resto().toString(),
+                        vista.control().diferencias().toString(),
                         vista.control().cuadra()),
                 List.of(new VistaPreviaResponse.Preview(
                         vista.plantilla(),

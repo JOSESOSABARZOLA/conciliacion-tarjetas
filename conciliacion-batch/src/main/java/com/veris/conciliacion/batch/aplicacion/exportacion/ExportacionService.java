@@ -45,11 +45,13 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.springframework.dao.DuplicateKeyException;
@@ -172,10 +174,10 @@ public class ExportacionService {
                     "El corte no tiene vales conciliados por exportar: los que había ya se"
                             + " exportaron (CA-043-04)");
         }
-        List<Map<String, Valor>> lineas = lineas(conciliados, solicitud.fechaContable());
+        List<LineasDelVale> lineas = lineas(conciliados, solicitud.fechaContable());
         ArchivoContable.Serializado archivo;
         try {
-            archivo = ArchivoContable.serializar(plantilla, formato, lineas, CAMPO_DE_VALOR);
+            archivo = ArchivoContable.serializar(plantilla, formato, todas(lineas), CAMPO_DE_VALOR);
         } catch (ArchivoNoValido e) {
             throw new ExportacionNoValida(Motivo.ARCHIVO_NO_VALIDO, e.getMessage());
         }
@@ -194,12 +196,16 @@ public class ExportacionService {
                 archivo.totalValor().valor(),
                 pack.bankPackId(),
                 usuarioId));
+        // Una fila por vale, con el número de su primera línea; el de varias líneas guarda todas, en un arreglo
+        // (AP-364)
         List<LineaNueva> detalle = new ArrayList<>();
-        for (int i = 0; i < conciliados.size(); i++) {
+        int siguiente = 0;
+        for (LineasDelVale delVale : lineas) {
+            int cuantas = delVale.lineas().size();
+            List<Map<String, String>> suyas = archivo.lineas().subList(siguiente, siguiente + cuantas);
             detalle.add(new LineaNueva(
-                    conciliados.get(i).id(),
-                    i + 1,
-                    JSON.writeValueAsString(archivo.lineas().get(i))));
+                    delVale.valeId(), siguiente + 1, JSON.writeValueAsString(cuantas == 1 ? suyas.getFirst() : suyas)));
+            siguiente += cuantas;
         }
         try {
             exportaciones.insertarDetalle(id, detalle);
@@ -256,9 +262,10 @@ public class ExportacionService {
     /**
      * El control contable de la vista previa (DIN-23; AP-228): el total que declara el archivo del liquidador, el de la
      * plantilla y el resto (los vales que no se exportan ahora, por su estado); cuadra si el total es la plantilla más el
-     * resto. Los registros excluidos no cuentan, igual que en la ecuación de control de la corrida.
+     * resto y las diferencias aceptadas con el importe de la cuenta por cobrar (AP-367). Los registros excluidos no
+     * cuentan, igual que en la ecuación de control de la corrida.
      */
-    public record Control(Money banco, Money cxc, Money resto, boolean cuadra) {}
+    public record Control(Money banco, Money cxc, Money resto, Money diferencias, boolean cuadra) {}
 
     /** Una línea de la vista previa, tal como irá al archivo, por nombre de columna. */
     public record LineaPrevia(int nroLinea, Map<String, String> campos) {}
@@ -287,14 +294,15 @@ public class ExportacionService {
                 "HAY_QUE_EXPORTAR",
                 !conciliados.isEmpty(),
                 "El corte no tiene vales conciliados por exportar: los que había ya se exportaron (CA-043-04)"));
-        Money cxc = conciliados.stream().map(VoucherDeCorrida::valor).reduce(Money.CERO, Money::mas);
+        Money deLosVales = conciliados.stream().map(VoucherDeCorrida::valor).reduce(Money.CERO, Money::mas);
+        Money cxc = deLosVales;
         List<LineaPrevia> previas = new ArrayList<>();
         if (!conciliados.isEmpty()) {
             try {
                 PlantillaContable plantilla = plantillaCxc(pack);
                 FormatoCsv formato = pack.pack().formatoCsv().orElseThrow();
                 ArchivoContable.Serializado archivo = ArchivoContable.serializar(
-                        plantilla, formato, lineas(conciliados, solicitud.fechaContable()), CAMPO_DE_VALOR);
+                        plantilla, formato, todas(lineas(conciliados, solicitud.fechaContable())), CAMPO_DE_VALOR);
                 cxc = archivo.totalValor();
                 for (int i = 0;
                         i < Math.min(LINEAS_DE_VISTA_PREVIA, archivo.lineas().size());
@@ -306,14 +314,18 @@ public class ExportacionService {
                 validaciones.add(new Validacion("ARCHIVO_VALIDO", false, e.getMessage()));
             }
         }
-        return new VistaPrevia(validaciones, control(corte, cxc), PLANTILLA_CXC, previas);
+        return new VistaPrevia(validaciones, control(corte, cxc, deLosVales.menos(cxc)), PLANTILLA_CXC, previas);
     }
 
-    private Control control(CorteDeBanco corte, Money cxc) {
+    /**
+     * @param diferencias lo que va de los vales a lo que lleva el archivo: las diferencias aceptadas con el importe de
+     *     la cuenta por cobrar (AP-367)
+     */
+    private Control control(CorteDeBanco corte, Money cxc, Money diferencias) {
         Optional<DetalleDeCorrida> corrida =
                 corridas.ultimaCompletada(corte.id()).map(UltimaCorrida::id).flatMap(corridas::detalle);
         if (corrida.isEmpty() || corrida.get().resultados().isEmpty()) {
-            return new Control(Money.CERO, cxc, Money.CERO, false);
+            return new Control(Money.CERO, cxc, Money.CERO, diferencias, false);
         }
         ResultadosDeCorrida resultados = corrida.get().resultados().get();
         Money banco = resultados.monto(ResultadosDeCorrida.TOTAL);
@@ -327,7 +339,8 @@ public class ExportacionService {
                 resto = resto.mas(estado.getValue().monto());
             }
         }
-        return new Control(banco, cxc, resto, banco.compareTo(cxc.mas(resto)) == 0);
+        return new Control(
+                banco, cxc, resto, diferencias, banco.compareTo(cxc.mas(resto).mas(diferencias)) == 0);
     }
 
     /** Un archivo al ERP del corte, con su estado (EST-07; AP-228). */
@@ -550,35 +563,46 @@ public class ExportacionService {
                         Motivo.SIN_PACK, "El pack no tiene la plantilla de cuentas por cobrar"));
     }
 
+    /** Las líneas del archivo que da un vale: una, o una por cada línea de una partida en varias líneas (AP-364). */
+    private record LineasDelVale(long valeId, List<Map<String, Valor>> lineas) {}
+
+    private static List<Map<String, Valor>> todas(List<LineasDelVale> delVale) {
+        return delVale.stream().flatMap(vale -> vale.lineas().stream()).toList();
+    }
+
     /**
      * Los campos de cada línea: las llaves, el asiento y la cuenta de la cuenta por cobrar del cruce, como están en BC;
      * el valor del vale y la fecha contable elegida (AP-192). El vale de una partida en varias líneas da una línea por
-     * cada una, con su importe: BC cierra cada partida, y entre todas suman el valor del vale (AP-364).
+     * cada una, con su importe: BC cierra cada partida, y entre todas suman el valor del vale (AP-364). El vale con una
+     * diferencia aceptada lleva el importe que eligió la analista: el suyo o el de la cuenta por cobrar (AP-367).
      */
-    private List<Map<String, Valor>> lineas(List<VoucherDeCorrida> conciliados, LocalDate fechaContable) {
+    private List<LineasDelVale> lineas(List<VoucherDeCorrida> conciliados, LocalDate fechaContable) {
+        List<Long> vales = conciliados.stream().map(VoucherDeCorrida::id).toList();
         Map<Long, List<Long>> partidasDelVoucher = new HashMap<>();
-        enTrozos(
-                conciliados.stream().map(VoucherDeCorrida::id).toList(),
-                trozo -> partidasDelVoucher.putAll(cruces.partidaDeCadaVoucher(trozo)));
+        enTrozos(vales, trozo -> partidasDelVoucher.putAll(cruces.partidaDeCadaVoucher(trozo)));
+        Set<Long> conImporteDeAx = new HashSet<>();
+        enTrozos(vales, trozo -> conImporteDeAx.addAll(cruces.conImporteDeAx(trozo)));
         List<Long> ids =
                 partidasDelVoucher.values().stream().flatMap(List::stream).toList();
         Map<Long, PartidaParaExportar> partidas = new HashMap<>();
         enTrozos(ids, trozo -> partidas.putAll(ingesta.partidasParaExportar(trozo)));
-        List<Long> deVariasLineas = partidasDelVoucher.values().stream()
-                .filter(suyas -> suyas.size() > 1)
-                .flatMap(List::stream)
+        List<Long> conSuImporte = partidasDelVoucher.entrySet().stream()
+                .filter(vale -> vale.getValue().size() > 1 || conImporteDeAx.contains(vale.getKey()))
+                .flatMap(vale -> vale.getValue().stream())
                 .toList();
         Map<Long, Money> importes = new HashMap<>();
-        enTrozos(deVariasLineas, trozo -> importes.putAll(ingesta.valoresDePartidas(trozo)));
-        List<Map<String, Valor>> lineas = new ArrayList<>();
+        enTrozos(conSuImporte, trozo -> importes.putAll(ingesta.valoresDePartidas(trozo)));
+        List<LineasDelVale> lineas = new ArrayList<>();
         for (VoucherDeCorrida voucher : conciliados) {
             List<Long> suyas = partidasDelVoucher.getOrDefault(voucher.id(), List.of());
             if (suyas.isEmpty()) {
                 throw new IllegalStateException("El vale " + voucher.id() + " está conciliado sin cruce vivo");
             }
+            boolean delVale = suyas.size() == 1 && !conImporteDeAx.contains(voucher.id());
+            List<Map<String, Valor>> delVoucher = new ArrayList<>();
             for (long partidaId : suyas) {
                 PartidaParaExportar partida = partidas.get(partidaId);
-                Money valor = suyas.size() == 1 ? voucher.valor() : importes.get(partidaId);
+                Money valor = delVale ? voucher.valor() : importes.get(partidaId);
                 if (partida == null || valor == null) {
                     throw new IllegalStateException(
                             "La cuenta por cobrar " + partidaId + " del vale " + voucher.id() + " no existe");
@@ -590,8 +614,9 @@ public class ExportacionService {
                 campos.put("cuenta_liquidador_ruc", Valor.texto(partida.cuenta()));
                 campos.put(CAMPO_DE_VALOR, Valor.numero(valor.valor()));
                 campos.put("fecha_contable", Valor.fecha(fechaContable));
-                lineas.add(campos);
+                delVoucher.add(campos);
             }
+            lineas.add(new LineasDelVale(voucher.id(), List.copyOf(delVoucher)));
         }
         return lineas;
     }

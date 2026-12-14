@@ -17,6 +17,7 @@ import { firstValueFrom } from 'rxjs';
 import {
   AccionDeError,
   ErrorDeConciliacion,
+  ImporteAlErp,
   Pagina,
   Progreso,
   RastroDeError,
@@ -32,6 +33,7 @@ import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { ConfirmarDerivacion } from './confirmar-derivacion';
 import { ConfirmarReproceso } from './confirmar-reproceso';
+import { AceptarDiferencia, DiferenciaAceptada } from './aceptar-diferencia';
 import { ConciliarVariasLineas } from './conciliar-varias-lineas';
 import { DescartarErrores } from './descartar-errores';
 import { RastroDelError } from './rastro-del-error';
@@ -55,7 +57,6 @@ const ESTADOS_DEL_ERROR = ['ABIERTO', 'EN_INVESTIGACION', 'EN_REPROCESO', 'RESUE
  * recibidos no se corrigen aquí, sino en AX (AP-262, AP-273).
  */
 const NO_DISPONIBLES = [
-  { accion: 'Aceptar con ajuste', porQue: 'todavía no está definido cuánta diferencia se acepta ni cómo se contabiliza' },
   { accion: 'Reclasificar a otro banco', porQue: 'falta definir qué asiento contable implica' },
 ];
 
@@ -271,6 +272,23 @@ export class Errores implements OnInit {
     }
   }
 
+  /**
+   * Una diferencia de valor, desde su fila: la analista elige qué importe va al ERP y lo justifica (AP-367). Uno a uno.
+   */
+  protected async aceptarDiferencia(fila: ErrorDeConciliacion): Promise<void> {
+    const decision = await firstValueFrom(
+      this.dialogo
+        .open<AceptarDiferencia, ErrorDeConciliacion, DiferenciaAceptada>(AceptarDiferencia, {
+          data: fila,
+          width: '36rem',
+        })
+        .afterClosed(),
+    );
+    if (decision) {
+      await this.aplicar([fila.id], 'ACEPTAR_AJUSTE', decision.justificacion, decision.importeAlErp);
+    }
+  }
+
   /** En lote, el error queda asignado a quien lo toma. */
   protected async tomarParaInvestigar(): Promise<void> {
     await this.aplicar([...this.seleccion()], 'MARCAR_INVESTIGACION');
@@ -317,10 +335,15 @@ export class Errores implements OnInit {
     }
   }
 
-  private async aplicar(ids: number[], accion: AccionDeError, justificacion: string | null = null): Promise<void> {
+  private async aplicar(
+    ids: number[],
+    accion: AccionDeError,
+    justificacion: string | null = null,
+    importeAlErp: ImporteAlErp | null = null,
+  ): Promise<void> {
     this.trabajando.set(true);
     try {
-      this.resultado.set(await firstValueFrom(this.erroresApi.aplicar(ids, accion, justificacion)));
+      this.resultado.set(await firstValueFrom(this.erroresApi.aplicar(ids, accion, justificacion, importeAlErp)));
       this.error.set(null);
       await this.recargar();
     } catch (error) {

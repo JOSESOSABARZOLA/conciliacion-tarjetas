@@ -286,13 +286,23 @@ public class ErrorConciliacionRepository {
      */
     public Optional<String> resolverConVariasLineas(
             long id, long matchId, String justificacion, long usuarioId, OffsetDateTime ahora) {
+        return resolverConCruceManual(id, "PARTIDA_EN_VARIAS_LINEAS", matchId, justificacion, usuarioId, ahora);
+    }
+
+    /**
+     * El error de un motivo que una persona resolvió con un cruce manual (AP-364, AP-367): queda resuelto con ese cruce
+     * y con su justificación. Vacío si ya no se podía tratar o es de otro motivo.
+     */
+    public Optional<String> resolverConCruceManual(
+            long id, String motivo, long matchId, String justificacion, long usuarioId, OffsetDateTime ahora) {
         return plantilla
                 .queryForList(
                         "UPDATE errores_conciliacion SET estado = 'RESUELTO_MATCH', resuelto_match_id = :match,"
                                 + " justificacion = :justificacion, resuelto_por = :usuario, resuelto_at = :ahora"
-                                + " WHERE id = :id AND motivo = 'PARTIDA_EN_VARIAS_LINEAS' AND estado IN " + TRATABLES
+                                + " WHERE id = :id AND motivo = :motivo AND estado IN " + TRATABLES
                                 + " RETURNING estado",
                         new MapSqlParameterSource("id", id)
+                                .addValue("motivo", motivo)
                                 .addValue("match", matchId)
                                 .addValue("justificacion", justificacion)
                                 .addValue("usuario", usuarioId)

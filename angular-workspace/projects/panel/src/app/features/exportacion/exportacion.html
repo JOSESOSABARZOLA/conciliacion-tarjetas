@@ -150,6 +150,10 @@
         <dt>Resto (vales que no se exportan ahora)</dt>
         <dd class="importe">{{ vista.control.erroresMasSobrantes | importe }}</dd>
       </div>
+      <div>
+        <dt>Diferencias aceptadas con el importe de AX</dt>
+        <dd class="importe">{{ vista.control.diferenciasAceptadas | importe }}</dd>
+      </div>
     </dl>
     @for (plantilla of vista.preview; track plantilla.plantilla) {
       @if (plantilla.lineas.length > 0) {

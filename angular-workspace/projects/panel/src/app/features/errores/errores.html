@@ -265,6 +265,17 @@
                         Conciliar con sus líneas
                       </button>
                     }
+                    @if (fila.accionesDisponibles.includes('ACEPTAR_AJUSTE')) {
+                      <button
+                        mat-button
+                        type="button"
+                        [disabled]="trabajando()"
+                        [attr.aria-label]="'Aceptar la diferencia de valor del vale ' + (fila.voucher ?? fila.id)"
+                        (click)="aceptarDiferencia(fila)"
+                      >
+                        Aceptar la diferencia
+                      </button>
+                    }
                   </td>
                 }
               </tr>
