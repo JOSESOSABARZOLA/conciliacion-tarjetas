@@ -4,6 +4,8 @@ import com.veris.conciliacion.batch.aplicacion.auditoria.AuditoriaService;
 import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteService;
+import com.veris.conciliacion.batch.aplicacion.corte.CorteService.Asignacion;
+import com.veris.conciliacion.batch.aplicacion.corte.CorteService.CorteNoAmpliable;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
 import com.veris.conciliacion.batch.configuracion.PropiedadesEntrada;
@@ -51,6 +53,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -73,6 +76,11 @@ public class IngestaService {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String TABLA = "archivos_ingestados";
     private static final String SIN_NOMBRE = "sin-nombre";
+    /** El proceso de carga del archivo, en sus metadatos (AP-369). */
+    private static final String PROCESO = "proceso";
+    /** Los cortes que absorbió el de la liquidación, en la auditoría de su validación (AP-369). */
+    private static final String CORTES_ABSORBIDOS = "cortes_absorbidos";
+
     private static final int LARGO_MAXIMO_NOMBRE = 255;
     /** El campo canónico de la fecha del vale: el corte es la semana de la más reciente (AP-188). */
     private static final String FECHA_DEL_VALE = "fecha_vale";
@@ -192,6 +200,9 @@ public class IngestaService {
                         entrada.origen().name(),
                         entrada.usuarioId()),
                 Map.of());
+        entrada.proceso()
+                .ifPresent(proceso -> archivo.anotarMetadatos(
+                        JSON.createObjectNode().put(PROCESO, proceso.toString()).toString()));
         return new ResultadoRecepcion.Recibido(archivo.getId());
     }
 
@@ -238,6 +249,7 @@ public class IngestaService {
             throw new UncheckedIOException(e);
         }
         ObjectNode metadatos = JSON.createObjectNode();
+        proceso(zip).ifPresent(proceso -> metadatos.put(PROCESO, proceso));
         expandido.carpeta().ifPresent(carpeta -> metadatos.put("carpeta", nombreComoDato(carpeta)));
         ArrayNode detalle = metadatos.putArray("miembros");
         int utiles = 0;
@@ -310,8 +322,20 @@ public class IngestaService {
     private EstadoArchivo validarLiquidacion(ArchivoIngestado archivo, PackDesplegado pack) {
         return switch (leerLiquidacion(archivo, pack)) {
             case LiquidacionNoValida noValida -> rechazar(archivo, noValida.motivo());
-            case LiquidacionLeida leida ->
-                aceptar(archivo, pack, Map.of(IngestaQueryService.CORTE, Long.toString(anotarLectura(archivo, leida))));
+            case LiquidacionLeida leida -> {
+                Asignacion asignacion;
+                try {
+                    asignacion = anotarLectura(archivo, leida);
+                } catch (CorteNoAmpliable e) {
+                    yield rechazar(archivo, e.getMessage());
+                }
+                Map<String, String> contexto = new LinkedHashMap<>();
+                contexto.put(IngestaQueryService.CORTE, Long.toString(asignacion.corteId()));
+                if (!asignacion.absorbidos().isEmpty()) {
+                    contexto.put(CORTES_ABSORBIDOS, asignacion.absorbidos().toString());
+                }
+                yield aceptar(archivo, pack, contexto);
+            }
         };
     }
 
@@ -341,7 +365,13 @@ public class IngestaService {
         return switch (leerLiquidacion(archivo, pack)) {
             case LiquidacionNoValida noValida -> Optional.of(noValida.motivo());
             case LiquidacionLeida leida -> {
-                long corteId = anotarLectura(archivo, leida);
+                Asignacion asignacion;
+                try {
+                    asignacion = anotarLectura(archivo, leida);
+                } catch (CorteNoAmpliable e) {
+                    yield Optional.of(e.getMessage());
+                }
+                long corteId = asignacion.corteId();
                 ObjectNode metadatos = (ObjectNode) JSON.readTree(archivo.getMetadatos());
                 metadatos
                         .putObject(IngestaQueryService.REVALIDACION)
@@ -354,6 +384,9 @@ public class IngestaService {
                 contexto.put("bank_pack_id", Long.toString(pack.bankPackId()));
                 contexto.put("pack_anterior", String.valueOf(anterior));
                 contexto.put("tipo", archivo.getTipo());
+                if (!asignacion.absorbidos().isEmpty()) {
+                    contexto.put(CORTES_ABSORBIDOS, asignacion.absorbidos().toString());
+                }
                 auditoria.registrar(usuarioId, "ARCHIVO_VALIDADO", TABLA, archivo.getId(), contexto);
                 yield Optional.empty();
             }
@@ -410,16 +443,29 @@ public class IngestaService {
     }
 
     /**
-     * Le asegura a la liquidación el corte de la semana de su vale más reciente (AP-188) y deja en {@code metadatos}
-     * sus filas apartadas u observadas, con línea y motivo y sin su contenido (BDD-39; AP-189).
+     * Le asigna a la liquidación su corte y deja en {@code metadatos} sus filas apartadas u observadas, con línea y motivo
+     * y sin su contenido (BDD-39; AP-189). El corte es el de la semana de su vale más reciente (AP-188) o, si llegó en un
+     * proceso de carga, el del proceso, ampliado para cubrir su semana (AP-369): las liquidaciones de los cortes que
+     * absorba pasan a él.
      *
-     * @return el corte
+     * @return el corte y los que absorbió
+     * @throws CorteNoAmpliable si el proceso tendría que mezclarse con un corte con corridas o no abierto (D3)
      */
-    private long anotarLectura(ArchivoIngestado archivo, LiquidacionLeida leida) {
+    private Asignacion anotarLectura(ArchivoIngestado archivo, LiquidacionLeida leida) {
         ResultadoNormalizacion resultado = leida.resultado();
-        long corteId = cortes.asegurarCorte(archivo.getBancoId(), leida.semana());
-        archivo.anotarMetadatos(
-                metadatosDeLectura(resultado, corteId, leida.semana()).toString());
+        Optional<String> proceso = proceso(archivo);
+        Asignacion asignacion = cortes.asignar(
+                archivo.getBancoId(),
+                leida.semana(),
+                proceso.isPresent(),
+                proceso.flatMap(uno -> archivos.corteDelProceso(archivo.getBancoId(), uno)));
+        if (!asignacion.absorbidos().isEmpty()) {
+            archivos.moverDeCorte(asignacion.absorbidos(), asignacion.corteId());
+        }
+        long corteId = asignacion.corteId();
+        ObjectNode metadatos = metadatosDeLectura(resultado, corteId, leida.semana());
+        proceso.ifPresent(uno -> metadatos.put(PROCESO, uno));
+        archivo.anotarMetadatos(metadatos.toString());
         if (!resultado.apartados().isEmpty()
                 || !resultado.observadas().isEmpty()
                 || !resultado.avisos().isEmpty()) {
@@ -430,7 +476,24 @@ public class IngestaService {
                     resultado.observadas().size(),
                     resultado.avisos().size());
         }
-        return corteId;
+        return asignacion;
+    }
+
+    /** El proceso de carga del archivo o, si salió de un ZIP, el del ZIP (AP-369). */
+    private Optional<String> proceso(ArchivoIngestado archivo) {
+        Optional<String> propio = procesoAnotado(archivo.getMetadatos());
+        if (propio.isPresent() || archivo.getArchivoPadreId() == null) {
+            return propio;
+        }
+        return archivos.findById(archivo.getArchivoPadreId()).flatMap(zip -> procesoAnotado(zip.getMetadatos()));
+    }
+
+    private static Optional<String> procesoAnotado(String metadatos) {
+        if (metadatos == null) {
+            return Optional.empty();
+        }
+        JsonNode proceso = JSON.readTree(metadatos).path(PROCESO);
+        return proceso.isString() ? Optional.of(proceso.stringValue()) : Optional.empty();
     }
 
     private static ObjectNode metadatosDeLectura(ResultadoNormalizacion resultado, long corteId, SemanaDeCorte semana) {

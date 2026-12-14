@@ -1,5 +1,7 @@
 package com.veris.conciliacion.batch.persistencia.corte;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -61,6 +63,92 @@ public class CorteRepository {
                         fila.getObject("fecha_hasta", LocalDate.class),
                         fila.getString("estado")))
                 .list();
+    }
+
+    /**
+     * Un corte con lo que decide si otro lo puede absorber (AP-369): su estado y si ya tiene alguna corrida, de cualquier
+     * tipo y estado.
+     */
+    public record CorteConCorridas(
+            long id, LocalDate fechaDesde, LocalDate fechaHasta, String estado, boolean conCorridas) {}
+
+    /**
+     * Ordena en una transacción los cambios de periodo de los cortes de un banco (AP-369): quien asigna un corte espera a
+     * que termine quien lo está asignando, y ninguno ve un periodo a medias. Se libera al terminar la transacción.
+     */
+    public void bloquearBanco(long bancoId) {
+        jdbc.sql("SELECT pg_advisory_xact_lock(:clase, CAST(:banco AS integer))")
+                .param("clase", CLASE_DE_BLOQUEO)
+                .param("banco", bancoId)
+                .query()
+                .singleRow();
+    }
+
+    /** El corte del banco cuyo periodo contiene ese día, si lo hay. */
+    public Optional<CorteConCorridas> queContiene(long bancoId, LocalDate dia) {
+        return jdbc.sql(CON_CORRIDAS + " WHERE c.banco_id = :banco AND c.fecha_desde <= :dia AND c.fecha_hasta >= :dia"
+                        + " ORDER BY c.fecha_desde LIMIT 1")
+                .param("banco", bancoId)
+                .param("dia", dia)
+                .query(CorteRepository::conCorridas)
+                .optional();
+    }
+
+    public Optional<CorteConCorridas> conCorridas(long id) {
+        return jdbc.sql(CON_CORRIDAS + " WHERE c.id = :id")
+                .param("id", id)
+                .query(CorteRepository::conCorridas)
+                .optional();
+    }
+
+    /** Los cortes del banco, menos uno, cuyo periodo se cruza con ese, del más antiguo al más reciente. */
+    public List<CorteConCorridas> queSeCruzan(long bancoId, LocalDate desde, LocalDate hasta, long menos) {
+        return jdbc.sql(CON_CORRIDAS + " WHERE c.banco_id = :banco AND c.id <> :menos"
+                        + " AND c.fecha_desde <= :hasta AND c.fecha_hasta >= :desde ORDER BY c.fecha_desde")
+                .param("banco", bancoId)
+                .param("menos", menos)
+                .param("desde", desde)
+                .param("hasta", hasta)
+                .query(CorteRepository::conCorridas)
+                .list();
+    }
+
+    /** Cambia el periodo de un corte (AP-369). */
+    public void cambiarPeriodo(long id, LocalDate desde, LocalDate hasta) {
+        jdbc.sql("""
+                        UPDATE cortes SET fecha_desde = :desde, fecha_hasta = :hasta,
+                          version_fila = version_fila + 1, updated_at = now()
+                        WHERE id = :id
+                        """)
+                .param("id", id)
+                .param("desde", desde)
+                .param("hasta", hasta)
+                .update();
+    }
+
+    /**
+     * Borra un corte absorbido por otro (AP-369). Solo uno abierto y sin corridas: nada más apunta a él, y sus archivos
+     * pasan al otro corte.
+     */
+    public int borrarAbsorbido(long id) {
+        return jdbc.sql("""
+                        DELETE FROM cortes c WHERE c.id = :id AND c.estado = 'ABIERTO'
+                          AND NOT EXISTS (SELECT 1 FROM corridas r WHERE r.corte_id = c.id)
+                        """).param("id", id).update();
+    }
+
+    private static final int CLASE_DE_BLOQUEO = 369;
+
+    private static final String CON_CORRIDAS = "SELECT c.id, c.fecha_desde, c.fecha_hasta, c.estado,"
+            + " EXISTS (SELECT 1 FROM corridas r WHERE r.corte_id = c.id) AS con_corridas FROM cortes c";
+
+    private static CorteConCorridas conCorridas(ResultSet fila, int n) throws SQLException {
+        return new CorteConCorridas(
+                fila.getLong("id"),
+                fila.getObject("fecha_desde", LocalDate.class),
+                fila.getObject("fecha_hasta", LocalDate.class),
+                fila.getString("estado"),
+                fila.getBoolean("con_corridas"));
     }
 
     public Optional<CorteFila> porInicio(long bancoId, LocalDate desde) {

@@ -14,6 +14,8 @@ import com.veris.conciliacion.batch.aplicacion.ingesta.TipoInsumo;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
+import java.util.Optional;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -48,15 +50,17 @@ public class ArchivoController {
             @RequestPart("archivo") MultipartFile archivo,
             @RequestParam("tipo") String tipo,
             @RequestParam(name = "bancoId", required = false) Long bancoId,
+            @RequestParam(name = "proceso", required = false) String proceso,
             @AuthenticationPrincipal UsuarioAutenticado usuario)
             throws IOException {
         TipoInsumo tipoInsumo = tipo(tipo);
         String banco = banco(tipoInsumo, bancoId);
+        Optional<UUID> delProceso = proceso(tipoInsumo, proceso);
         String nombre = nombre(archivo.getOriginalFilename());
         ResultadoRecepcion resultado;
         try (InputStream contenido = archivo.getInputStream()) {
-            resultado = ingesta.recibir(
-                    new EntradaArchivo(nombre, OrigenArchivo.CARGA_MANUAL, tipoInsumo, banco, usuario.id(), contenido));
+            resultado = ingesta.recibir(new EntradaArchivo(
+                    nombre, OrigenArchivo.CARGA_MANUAL, tipoInsumo, banco, usuario.id(), contenido, delProceso));
         }
         return switch (resultado) {
             case ResultadoRecepcion.Recibido recibido -> procesar(recibido.archivoId(), tipoInsumo, nombre);
@@ -93,6 +97,24 @@ public class ArchivoController {
                         resumen.estado(),
                         resumen.totalRegistros(),
                         resumen.totalMonto().toString()));
+    }
+
+    /**
+     * El proceso de carga: las liquidaciones subidas juntas, para una sola corrida (AP-369). Lo genera quien las sube, y
+     * solo lo lleva una liquidación.
+     */
+    private static Optional<UUID> proceso(TipoInsumo tipo, String proceso) {
+        if (proceso == null || proceso.isBlank()) {
+            return Optional.empty();
+        }
+        if (tipo != TipoInsumo.LIQUIDACION) {
+            throw ErrorDeLaApi.campoNoValido("proceso", "solo lo lleva una liquidación (AP-369)");
+        }
+        try {
+            return Optional.of(UUID.fromString(proceso.strip()));
+        } catch (IllegalArgumentException e) {
+            throw ErrorDeLaApi.campoNoValido("proceso", "debe ser un UUID (AP-369)");
+        }
     }
 
     private static TipoInsumo tipo(String tipo) {

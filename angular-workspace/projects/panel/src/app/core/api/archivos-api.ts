@@ -42,14 +42,24 @@ export class ArchivosApi {
 
   /**
    * Sube un archivo como `cargar()` e informa su avance (AP-320). El avance de la subida solo lo da el backend HTTP por
-   * XHR (`withXhr()` en `app.config.ts`): el de Fetch, el que Angular usa por omisión, rechaza la petición.
+   * XHR (`withXhr()` en `app.config.ts`): el de Fetch, el que Angular usa por omisión, rechaza la petición. Con
+   * `proceso`, el archivo es parte de un proceso de carga de varias liquidaciones (AP-369; contrato 0.27.0-borrador).
    */
-  cargarConAvance(archivo: File, tipo: TipoDeArchivo, bancoId: number | null): Observable<AvanceDeCarga> {
+  cargarConAvance(
+    archivo: File,
+    tipo: TipoDeArchivo,
+    bancoId: number | null,
+    proceso: string | null = null,
+  ): Observable<AvanceDeCarga> {
     const datos = new FormData();
     datos.append('archivo', archivo, archivo.name);
     datos.append('tipo', tipo);
     if (bancoId !== null) {
       datos.append('bancoId', String(bancoId));
+    }
+    // Las liquidaciones subidas juntas comparten un proceso: van a un solo corte y una sola corrida (AP-369)
+    if (proceso !== null) {
+      datos.append('proceso', proceso);
     }
     return this.http
       .post<ResultadoDeCarga>(`${API}/archivos`, datos, { reportUploadProgress: true, observe: 'events' })

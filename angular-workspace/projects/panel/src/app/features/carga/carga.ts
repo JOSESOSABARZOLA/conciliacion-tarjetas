@@ -33,6 +33,12 @@ interface CargaReciente {
 
 const RECIENTES = 5;
 
+/** El resultado de cada archivo de una carga de varios (AP-369). */
+interface ResultadoDeVarios {
+  nombre: string;
+  resultado: ResultadoDeCarga;
+}
+
 /** Una carga que todavía no terminó: subiendo el archivo o esperando a que el servidor lo valide. */
 type CargaEnCurso = Exclude<AvanceDeCarga, { fase: 'listo' }>;
 
@@ -41,7 +47,8 @@ const ESPERA = 'No cierre esta pantalla.';
 const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. No cierre esta pantalla.';
 
 /**
- * La carga manual de archivos (HU-003): se valida en la misma petición. Como en el prototipo del rediseño (AP-313): el
+ * La carga manual de archivos (HU-003): se valida en la misma petición. Las liquidaciones se pueden subir varias a la
+ * vez: forman un proceso de carga y van a un solo corte y una sola corrida (AP-369; DEC-069). Como en el prototipo del rediseño (AP-313): el
  * tipo, el liquidador o el banco y el archivo en tres pasos, y al lado las últimas cargas, de la lista de archivos
  * recibidos (OPA-007), sin un servicio nuevo.
  */
@@ -287,6 +294,20 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       border-color: var(--conc-barra-advertencia);
       box-shadow: inset 0 3px 0 var(--conc-barra-advertencia);
     }
+    .lista-de-resultados {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .lista-de-resultados li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+    }
     .resultado--peligro {
       border-color: var(--conc-barra-peligro);
       box-shadow: inset 0 3px 0 var(--conc-barra-peligro);
@@ -312,7 +333,14 @@ export class Carga implements OnInit, SalidaConfirmable {
   /** El formulario reactivo: sin él, el envío sería el nativo del navegador y recargaría la página. */
   protected readonly formulario = new FormGroup({ tipo: this.tipo, banco: this.banco });
   protected readonly bancos = signal<Banco[]>([]);
-  protected readonly archivo = signal<File | null>(null);
+  /** Los archivos elegidos: varios solo en una liquidación (AP-369). */
+  protected readonly elegidos = signal<File[]>([]);
+  /** En una carga de varios, cuál se está subiendo, desde 0. */
+  protected readonly actual = signal(0);
+  /** El resultado de cada archivo de una carga de varios; nulo en la de uno, que se muestra como siempre. */
+  protected readonly resultados = signal<ResultadoDeVarios[] | null>(null);
+  /** El proceso de la carga de varios en curso. */
+  private proceso: string | null = null;
   protected readonly encima = signal(false);
   protected readonly cargado = signal<ArchivoCargado | null>(null);
   protected readonly noProcesado = signal<ArchivoNoProcesado | null>(null);
@@ -341,6 +369,10 @@ export class Carga implements OnInit, SalidaConfirmable {
 
   constructor() {
     this.tipo.valueChanges.subscribe((tipo) => {
+      // Solo una liquidación admite varios: los demás tipos se cargan de a uno
+      if (tipo !== 'LIQUIDACION' && this.elegidos().length > 1) {
+        this.elegidos.set(this.elegidos().slice(0, 1));
+      }
       const opciones = this.bancosDelTipo();
       if (!opciones.some((banco) => banco.id === this.banco.value)) {
         const preferido = tipo === 'ESTADO_CUENTA' ? 'pichincha' : 'diners';
@@ -351,7 +383,12 @@ export class Carga implements OnInit, SalidaConfirmable {
 
   protected elegir(evento: Event): void {
     const entrada = evento.target as HTMLInputElement;
-    this.archivo.set(entrada.files?.item(0) ?? null);
+    this.elegidos.set(this.admitidos(entrada.files));
+  }
+
+  /** Si se pueden elegir varios: solo en una liquidación (AP-369). */
+  protected admiteVarios(): boolean {
+    return this.tipo.value === 'LIQUIDACION';
   }
 
   /** Durante una carga la zona no recibe archivos, pero sigue evitando que el navegador abra el que se suelte. */
@@ -360,19 +397,25 @@ export class Carga implements OnInit, SalidaConfirmable {
     this.encima.set(!this.cargando());
   }
 
-  /** Un archivo soltado sobre la zona; si se sueltan varios, solo el primero: una carga es un archivo. */
+  /** Los archivos soltados sobre la zona: varios en una liquidación; en los demás tipos, solo el primero. */
   protected alSoltar(evento: DragEvent): void {
     evento.preventDefault();
     this.encima.set(false);
-    const soltado = evento.dataTransfer?.files.item(0) ?? null;
-    if (soltado && !this.cargando()) {
-      this.archivo.set(soltado);
+    const soltados = this.admitidos(evento.dataTransfer?.files ?? null);
+    if (soltados.length > 0 && !this.cargando()) {
+      this.elegidos.set(soltados);
     }
   }
 
-  protected quitar(entrada: HTMLInputElement): void {
+  /** Quita un archivo de los elegidos. */
+  protected quitar(entrada: HTMLInputElement, indice: number): void {
     entrada.value = '';
-    this.archivo.set(null);
+    this.elegidos.set(this.elegidos().filter((_, otro) => otro !== indice));
+  }
+
+  private admitidos(lista: FileList | null): File[] {
+    const todos = Array.from(lista ?? []);
+    return this.admiteVarios() ? todos : todos.slice(0, 1);
   }
 
   protected necesitaBanco(): boolean {
@@ -405,8 +448,8 @@ export class Carga implements OnInit, SalidaConfirmable {
    * reemplaza a la barra, como antes.
    */
   protected cargar(): void {
-    const archivo = this.archivo();
-    if (!archivo) {
+    const elegidos = this.elegidos();
+    if (elegidos.length === 0) {
       this.error.set({ quePaso: 'Elija un archivo.', porQue: null, queHacer: null, detalles: [] });
       return;
     }
@@ -416,19 +459,78 @@ export class Carga implements OnInit, SalidaConfirmable {
     this.error.set(null);
     this.cargado.set(null);
     this.noProcesado.set(null);
-    const bancoId = this.necesitaBanco() ? this.banco.value : null;
-    this.avance.set({ fase: 'subiendo', cargados: 0, total: archivo.size || null });
+    // Varias liquidaciones a la vez forman un proceso de carga: un solo corte y una sola corrida (AP-369)
+    const varios = elegidos.length > 1;
+    this.proceso = varios ? crypto.randomUUID() : null;
+    this.resultados.set(varios ? [] : null);
     this.formulario.disable({ emitEvent: false });
+    this.subir(0);
+  }
+
+  /** Sube el archivo de esa posición; al terminar, el siguiente, de uno en uno y en el orden elegido. */
+  private subir(indice: number): void {
+    const archivo = this.elegidos()[indice];
+    const bancoId = this.necesitaBanco() ? this.banco.value : null;
+    this.actual.set(indice);
+    this.avance.set({ fase: 'subiendo', cargados: 0, total: archivo.size || null });
     this.envio = this.archivos
-      .cargarConAvance(archivo, this.tipo.value, bancoId)
+      .cargarConAvance(archivo, this.tipo.value, bancoId, this.proceso)
       .pipe(takeUntilDestroyed(this.destruccion))
       .subscribe({
-        next: (avance) => (avance.fase === 'listo' ? this.mostrar(avance.resultado) : this.avance.set(avance)),
+        next: (avance) => (avance.fase === 'listo' ? this.alTerminar(indice, avance.resultado) : this.avance.set(avance)),
         error: (error: unknown) => {
           this.error.set(diagnosticoDe(error));
           this.terminar();
+          if (this.resultados() !== null) {
+            void this.leerRecientes();
+          }
         },
       });
+  }
+
+  private alTerminar(indice: number, resultado: ResultadoDeCarga): void {
+    const resultados = this.resultados();
+    if (resultados === null) {
+      this.mostrar(resultado);
+      return;
+    }
+    const elegidos = this.elegidos();
+    this.resultados.set([...resultados, { nombre: elegidos[indice].name, resultado }]);
+    if (indice + 1 < elegidos.length) {
+      this.subir(indice + 1);
+      return;
+    }
+    this.terminar();
+    void this.leerRecientes();
+  }
+
+  /** Cuántos archivos tiene la carga y cuál va, para la barra de una carga de varios. */
+  protected nombreEnCurso(): string {
+    const elegidos = this.elegidos();
+    const archivo = elegidos[this.actual()];
+    if (!archivo) {
+      return '';
+    }
+    return elegidos.length > 1 ? `${archivo.name} (${this.actual() + 1} de ${elegidos.length})` : archivo.name;
+  }
+
+  /** El resultado de un archivo de una carga de varios, en palabras. */
+  protected resumen(resultado: ResultadoDeCarga): string {
+    switch (resultado.estado) {
+      case 'DUPLICADO':
+        return `Repetido: ya se había recibido como archivo ${(resultado as ArchivoNoProcesado).archivoOriginalId}`;
+      case 'RECHAZADO':
+        return `Rechazado: ${(resultado as ArchivoNoProcesado).porQue}`;
+      default:
+        return 'Recibido y validado';
+    }
+  }
+
+  /** Si algún archivo de la carga de varios quedó en el proceso. */
+  protected algunoValidado(): boolean {
+    return (this.resultados() ?? []).some(
+      (uno) => uno.resultado.estado !== 'DUPLICADO' && uno.resultado.estado !== 'RECHAZADO',
+    );
   }
 
   /**
@@ -440,8 +542,13 @@ export class Carga implements OnInit, SalidaConfirmable {
       return;
     }
     this.envio?.unsubscribe();
+    const ya = this.resultados()?.length ?? 0;
     this.terminar();
-    this.avisos.exito('Carga cancelada: el archivo no se procesó.');
+    this.avisos.exito(
+      ya > 0
+        ? `Carga cancelada: los ${ya} archivos ya cargados quedan; los demás no se procesaron.`
+        : 'Carga cancelada: el archivo no se procesó.',
+    );
   }
 
   /** Con una carga a medias, pregunta antes de dejar la pantalla, con lo que pasará en cada fase. */
