@@ -4,9 +4,9 @@
 # para no duplicarlos (AP-253; evidencias/2026-12-04_comparacion-di-dc.md). AP-186 decidió leer el Excel.
 # Columnas: el análisis de los archivos reales aprobado en AP-009 (DINERS_FILES_COLUMN_ANALYSIS.md §4), que no es el
 # layout oficial (Q-27, P-JUL-01). Canónico, tipo y obligatoriedad: el borrador DOC-056 §6.2 (ANÁLISIS).
-# La marca va por archivo en Visa y Mastercard (AP-188 a; DIN-08, confirmado por los datos de AP-009 §3.2). DC trae
-# Diners y Discover juntos, así que queda sin marca: la marca por fila es una decisión pendiente. Estructura de las
-# celdas: AP-187.
+# La marca va por archivo (AP-188 a; DIN-08, confirmado por los datos de AP-009 §3.2): ID es Visa, IDMC es Mastercard
+# y DC es Diners. DC trae también los vales de Discover, pero todos se tratan como DINERS por decisión del líder técnico
+# (AP-361): la marca por fila con EUNLOT (F2-03, Q-97) queda sin usar. Estructura de las celdas: AP-187.
 #
 # Rechazos y retenciones (AP-260, paso B-05): el catálogo de campos de VERIS (F2-02) y el proceso manual de la analista
 # (PM-02, PM-03) dicen que la causal de rechazo es EUUCVL, que EUCAU1 es una segunda causal que en el detalle viene en
@@ -36,6 +36,7 @@ archivo:
   marca_por_archivo:                       # AP-188 a; DIN-08
     - { patron_nombre: "LIQUIDADOS_ID.XLS",   marca: VISA }
     - { patron_nombre: "LIQUIDADOS_IDMC.XLS", marca: MASTERCARD }
+    - { patron_nombre: "LIQUIDADOS_DC.XLS",   marca: DINERS }       # también lo de Discover que trae (AP-361)
 campos:
   - { origen: EUN5NU, destino: tipo_registro,      tipo: string,  obligatorio: true }   # 1 cabecera, 2 detalle, 3 total
   - { origen: EUNUVA, destino: voucher,            tipo: string }                       # confirmado
@@ -57,7 +58,7 @@ campos:
   - { origen: EUCAU1, destino: ignorar,            tipo: string }                       # segunda causal: cero en el detalle (F2-02)
   - { origen: EUTVAL, destino: estado_vale,        tipo: string }                       # 1 procesado, 2 rechazado (catálogo, F2-02)
   - { origen: EUNREC, destino: lote,               tipo: string }                       # recap o lote, confirmado
-  - { origen: EUNLOT, destino: ignorar,            tipo: string }                       # cero en las filas de Diners (Q-47)
+  - { origen: EUNLOT, destino: ignorar,            tipo: string }                       # en DC, cero en las de Discover (F2-03; Q-47, Q-97); sin usar (AP-361)
   - { origen: EUCOMR, destino: ignorar,            tipo: string }                       # comprobante de retención; sin canónico
   # Posible nombre del titular (G-61, Q-58): dato personal. No se guarda en raw; el archivo completo sigue en el
   # almacén (AP-188, decisión 3; PDA-12)

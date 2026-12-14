@@ -716,7 +716,8 @@ class CorridaServiceTest {
                                 + " JOIN archivos_ingestados a ON a.id = t.archivo_id WHERE a.archivo_padre_id = ?"
                                 + " GROUP BY 1",
                         escenario.zip()))
-                .isEqualTo(Map.of("VISA", 5, "MASTERCARD", 4, "SIN_MARCA", 10));
+                .as("todo DC es DINERS, también lo de Discover que trae (AP-361)")
+                .isEqualTo(Map.of("VISA", 5, "MASTERCARD", 4, "DINERS", 10));
         assertThat(contar(
                         "SELECT count(*) FROM transacciones_canonicas t JOIN archivos_ingestados a"
                                 + " ON a.id = t.archivo_id WHERE a.archivo_padre_id = ? AND (t.raw -> 'EUFKXT') IS NOT NULL",
