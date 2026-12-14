@@ -118,6 +118,10 @@ public class ErrorController {
         if (peticion.accion() == Accion.DESCARTAR && justificacion.isEmpty()) {
             throw ErrorDeLaApi.campoNoValido("parametros.justificacion", "es obligatoria para descartar (VF-27)");
         }
+        if (peticion.accion() == Accion.CONCILIAR_VARIAS_LINEAS && justificacion.isEmpty()) {
+            throw ErrorDeLaApi.campoNoValido(
+                    "parametros.justificacion", "es obligatoria para conciliar con varias líneas (AP-364)");
+        }
         ResultadoDeAccion resultado =
                 tratamiento.aplicar(peticion.accion(), List.copyOf(peticion.errorIds()), justificacion, usuario.id());
         return new ErrorAccionesResponse(

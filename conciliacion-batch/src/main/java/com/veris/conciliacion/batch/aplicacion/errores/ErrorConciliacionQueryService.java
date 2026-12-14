@@ -54,7 +54,8 @@ public class ErrorConciliacionQueryService {
             "Compare el importe del vale con el de AX. Si el de AX está mal, corríjalo allí, cargue el reporte"
                     + " nuevo y reprocese. Aceptar la diferencia con un ajuste todavía no está disponible",
             "PARTIDA_EN_VARIAS_LINEAS",
-            "Investigue la partida registrada en varias líneas",
+            "Revise sus líneas en el rastro. Si son el mismo cobro registrado en varias líneas, concílielo con ellas y"
+                    + " justifique la decisión; si no, corríjalas en AX, cargue el reporte nuevo y reprocese",
             "RECHAZO_BANCO",
             "Gestione la recuperación con el liquidador y descarte el error con su justificación",
             "SOBRANTE_CANDIDATO",
@@ -125,7 +126,8 @@ public class ErrorConciliacionQueryService {
 
     /**
      * Un error de la bandeja. El valor en el ERP y la diferencia solo se conocen cuando el error tiene una única cuenta
-     * por cobrar candidata, como la diferencia de valor.
+     * por cobrar candidata, como la diferencia de valor; en una partida en varias líneas, el valor es la suma de sus
+     * líneas (AP-364).
      */
     public record ErrorDeLaBandeja(
             long id,
@@ -189,7 +191,14 @@ public class ErrorConciliacionQueryService {
         Map<Long, Long> candidataUnica = new HashMap<>();
         filas.forEach(
                 fila -> candidataUnica(fila.candidatos()).ifPresent(partida -> candidataUnica.put(fila.id(), partida)));
-        Map<Long, Money> valoresErp = ingesta.valoresDePartidas(List.copyOf(candidataUnica.values()));
+        // La partida en varias líneas muestra en AX la suma de sus líneas (AP-364)
+        Map<Long, List<Long>> lineasDelError = new HashMap<>();
+        filas.stream()
+                .filter(fila -> ErrorConciliacionService.MOTIVO_VARIAS_LINEAS.equals(fila.motivo()))
+                .forEach(fila -> lineasDelError.put(fila.id(), todasLasCandidatas(fila.candidatos())));
+        List<Long> conValor = new ArrayList<>(candidataUnica.values());
+        lineasDelError.values().forEach(conValor::addAll);
+        Map<Long, Money> valoresErp = ingesta.valoresDePartidas(conValor);
         Map<String, String> etiquetas = catalogos.etiquetasDeMotivos();
         Map<Long, String> nombres = usuarios.nombres(filas.stream()
                 .map(ErrorFila::asignadoA)
@@ -217,8 +226,9 @@ public class ErrorConciliacionQueryService {
                     .map(VerificacionDeSobrante.Verificacion::pasa)
                     .orElse(false);
             Money valorBanco = voucher == null ? null : voucher.valor();
-            Money valorErp =
-                    candidataUnica.containsKey(fila.id()) ? valoresErp.get(candidataUnica.get(fila.id())) : null;
+            Money valorErp = lineasDelError.containsKey(fila.id())
+                    ? suma(lineasDelError.get(fila.id()), valoresErp)
+                    : candidataUnica.containsKey(fila.id()) ? valoresErp.get(candidataUnica.get(fila.id())) : null;
             contenido.add(new ErrorDeLaBandeja(
                     fila.id(),
                     fila.transaccionId(),
@@ -234,7 +244,7 @@ public class ErrorConciliacionQueryService {
                     fila.estado(),
                     accionSugerida(fila.motivo()),
                     tratable(fila.estado())
-                            ? ErrorConciliacionService.disponibles(derivable).stream()
+                            ? ErrorConciliacionService.disponibles(derivable, fila.motivo()).stream()
                                     .map(Enum::name)
                                     .toList()
                             : List.of(),
@@ -257,6 +267,24 @@ public class ErrorConciliacionQueryService {
         return lista.size() == 1
                 ? Optional.of(lista.get(0).path("partida_erp_id").asLong())
                 : Optional.empty();
+    }
+
+    private static List<Long> todasLasCandidatas(String candidatos) {
+        List<Long> ids = new ArrayList<>();
+        if (candidatos != null) {
+            JSON.readTree(candidatos)
+                    .forEach(candidata ->
+                            ids.add(candidata.path("partida_erp_id").asLong()));
+        }
+        return ids;
+    }
+
+    /** La suma de las líneas, o nada si falta el valor de alguna. */
+    private static Money suma(List<Long> lineas, Map<Long, Money> valores) {
+        if (lineas.isEmpty() || !valores.keySet().containsAll(lineas)) {
+            return null;
+        }
+        return lineas.stream().map(valores::get).reduce(Money.CERO, Money::mas);
     }
 
     private Map<Long, Money> valoresDeLosVales(List<Long> ids) {

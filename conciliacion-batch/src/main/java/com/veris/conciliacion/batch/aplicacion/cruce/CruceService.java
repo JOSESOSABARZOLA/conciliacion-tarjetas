@@ -4,9 +4,11 @@ import com.veris.conciliacion.batch.persistencia.cruce.MatchRepository;
 import com.veris.conciliacion.batch.persistencia.cruce.MatchRepository.CruceNuevo;
 import com.veris.conciliacion.core.matching.NivelDeCruce;
 import com.veris.conciliacion.core.matching.PartidaCandidata;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** El dueño de {@code matches} (CMP-CRU; BACKEND_COMPONENT_DESIGN §3.3). */
@@ -63,5 +65,37 @@ public class CruceService {
                             cruce.propuesto());
                 })
                 .toList());
+    }
+
+    /** La regla con que se registran los cruces de una partida en varias líneas (AP-364). */
+    public static final String REGLA_VARIAS_LINEAS = "partida-en-varias-lineas";
+
+    /** Una línea de AX que se cruza con el vale. */
+    public record LineaACruzar(long partidaErpId, String identidadHash) {}
+
+    /**
+     * Cruza un vale con las varias líneas en que AX registró su cobro, a mano y confirmado por quien lo decide (AP-364;
+     * V010), en la transacción de quien lo pide.
+     *
+     * @return el id de cada cruce, en el orden de las líneas
+     * @throws org.springframework.dao.DuplicateKeyException si una línea ya está cruzada con otro vale (RB-33)
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<Long> cruzarVariasLineas(
+            long valeId, List<LineaACruzar> lineas, long bankPackId, long usuarioId, OffsetDateTime ahora) {
+        if (lineas.size() < 2) {
+            throw new IllegalArgumentException("Una partida en varias líneas tiene al menos dos");
+        }
+        return lineas.stream()
+                .map(linea -> matches.insertarManual(
+                        valeId,
+                        linea.partidaErpId(),
+                        linea.identidadHash(),
+                        REGLA_VARIAS_LINEAS,
+                        bankPackId,
+                        usuarioId,
+                        ahora,
+                        true))
+                .toList();
     }
 }

@@ -52,10 +52,10 @@ class MigracionesTest {
     private JdbcTemplate jdbc;
 
     @Test
-    @DisplayName("TSK-021 V001 a V009 y las semillas están aplicadas, sin fallos ni pendientes")
+    @DisplayName("TSK-021 V001 a V010 y las semillas están aplicadas, sin fallos ni pendientes")
     void migracionesAplicadas() {
         MigrationInfo[] aplicadas = flyway.info().applied();
-        assertThat(aplicadas).hasSize(10);
+        assertThat(aplicadas).hasSize(11);
         assertThat(aplicadas).allSatisfy(m -> assertThat(m.getState()).isEqualTo(MigrationState.SUCCESS));
         assertThat(flyway.info().pending()).isEmpty();
     }
@@ -91,6 +91,28 @@ class MigracionesTest {
                         "SELECT count(*) FROM pg_indexes WHERE schemaname = 'conciliacion' AND indexname = 'ix_aud_fecha_id'",
                         Long.class))
                 .isZero();
+    }
+
+    @Test
+    @DisplayName("AP-364 V010: un vale puede tener varios cruces vivos solo si son las líneas de una partida en varias"
+            + " líneas, y solo manuales")
+    void variasLineas() {
+        assertThat(jdbc.queryForObject(
+                        "SELECT indexdef FROM pg_indexes WHERE schemaname = 'conciliacion' AND indexname = 'ux_match_tx_vivo'",
+                        String.class))
+                .contains("UNIQUE")
+                .contains("(transaccion_id)")
+                .contains("NOT varias_lineas");
+        assertThat(jdbc.queryForObject(
+                        "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_match_varias_lineas'",
+                        String.class))
+                .contains("varias_lineas")
+                .contains("MANUAL");
+        assertThat(jdbc.queryForObject(
+                        "SELECT indexdef FROM pg_indexes WHERE schemaname = 'conciliacion' AND indexname = 'ux_match_cxc_vivo'",
+                        String.class))
+                .as("una cuenta por cobrar sigue sin poder cruzarse con dos vales (RB-33)")
+                .doesNotContain("varias_lineas");
     }
 
     @Test
@@ -134,9 +156,9 @@ class MigracionesTest {
     }
 
     @Test
-    @DisplayName("BD-T144 Las acciones de auditoría están sembradas: las 39 del modelo y las 4 de AP-188")
+    @DisplayName("BD-T144 Las acciones de auditoría están sembradas: las 39 del modelo, las 4 de AP-188 y la de AP-364")
     void accionesDeAuditoria() {
-        assertThat(contar("SELECT count(*) FROM acciones_auditoria")).isEqualTo(43);
+        assertThat(contar("SELECT count(*) FROM acciones_auditoria")).isEqualTo(44);
     }
 
     @Test

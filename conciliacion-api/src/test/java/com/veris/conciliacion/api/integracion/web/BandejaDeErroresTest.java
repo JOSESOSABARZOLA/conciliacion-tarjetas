@@ -2,6 +2,7 @@ package com.veris.conciliacion.api.integracion.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -15,10 +16,15 @@ import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
 import com.veris.conciliacion.api.integracion.corrida.EscenarioDeConciliacion;
 import com.veris.conciliacion.api.integracion.corrida.EscenarioDeConciliacion.Escenario;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
+import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionService;
+import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionService.Solicitud;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioService;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -76,6 +82,9 @@ class BandejaDeErroresTest {
 
     @Autowired
     private CorridaService corridas;
+
+    @Autowired
+    private ExportacionService exportaciones;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -356,6 +365,154 @@ class BandejaDeErroresTest {
                 .andExpect(jsonPath("$.codigo").value("PERIODO_CERRADO"));
     }
 
+    @Test
+    @DisplayName("CP-037-02-2 Una partida en varias líneas se concilia desde la bandeja con todas sus líneas: con"
+            + " justificación, un cruce manual por línea, el vale conciliado, el error resuelto con quién y por qué, y"
+            + " una línea del archivo de BC por cada una (AP-364)")
+    void conciliarVariasLineas() throws Exception {
+        EscenarioDeConciliacion escenarios = escenarios();
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.cargarReporteConUnaEnVariasLineas(escenario);
+        escenarios.conciliar(escenario);
+        long error = unError(escenario, "PARTIDA_EN_VARIAS_LINEAS");
+        long vale =
+                jdbc.queryForObject("SELECT transaccion_id FROM errores_conciliacion WHERE id = ?", Long.class, error);
+        long analista = idDe("ANALISTA");
+
+        mvc.perform(get("/api/v1/cortes/" + escenario.corteId() + "/errores")
+                        .param("motivo", "PARTIDA_EN_VARIAS_LINEAS")
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(error))
+                .andExpect(jsonPath("$.content[0].accionesDisponibles[2]").value("CONCILIAR_VARIAS_LINEAS"))
+                .andExpect(jsonPath("$.content[0].diferencia").value(matchesPattern("0(\\.0+)?")));
+        mvc.perform(get("/api/v1/cortes/" + escenario.corteId() + "/errores")
+                        .param("motivo", "SIN_REGISTRO")
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(jsonPath("$.content[0].accionesDisponibles[?(@ == 'CONCILIAR_VARIAS_LINEAS')]")
+                        .isEmpty());
+
+        mvc.perform(acciones("ANALISTA", variasLineas(error, null))).andExpect(status().isBadRequest());
+        mvc.perform(acciones("ANALISTA", variasLineas(unError(escenario, "SIN_REGISTRO"), "No corresponde")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aplicados").isEmpty())
+                .andExpect(jsonPath("$.rechazados[0].porQue").value(containsString("Partida en varias líneas")));
+        mvc.perform(acciones("ANALISTA", variasLineas(error, "Caja registró el cobro en dos líneas")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aplicados[0].errorId").value(error))
+                .andExpect(jsonPath("$.aplicados[0].estado").value("RESUELTO_MATCH"))
+                .andExpect(jsonPath("$.rechazados").isEmpty());
+
+        List<Map<String, Object>> creados = jdbc.queryForList(
+                "SELECT id, tipo, estado, varias_lineas, confirmado_por, regla_aplicada FROM matches"
+                        + " WHERE transaccion_id = ? AND estado IN ('PROPUESTO','CONFIRMADO') ORDER BY id",
+                vale);
+        assertThat(creados)
+                .hasSize(2)
+                .allSatisfy(cruce -> assertThat(cruce)
+                        .containsEntry("tipo", "MANUAL")
+                        .containsEntry("estado", "CONFIRMADO")
+                        .containsEntry("varias_lineas", true)
+                        .containsEntry("confirmado_por", analista)
+                        .containsEntry("regla_aplicada", "partida-en-varias-lineas"));
+        assertThat(jdbc.queryForObject(
+                        "SELECT sum(p.valor) = t.valor_bruto FROM matches m"
+                                + " JOIN partidas_abiertas_erp p ON p.id = m.partida_erp_id"
+                                + " JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
+                                + " WHERE m.transaccion_id = ? AND m.estado = 'CONFIRMADO' GROUP BY t.valor_bruto",
+                        Boolean.class,
+                        vale))
+                .as("las líneas suman el vale al centavo")
+                .isTrue();
+        Map<String, Object> fila = jdbc.queryForMap(
+                "SELECT e.estado, e.resuelto_match_id, e.resuelto_por, e.justificacion, t.estado AS vale"
+                        + " FROM errores_conciliacion e JOIN transacciones_canonicas t ON t.id = e.transaccion_id"
+                        + " WHERE e.id = ?",
+                error);
+        assertThat(fila)
+                .containsEntry("estado", "RESUELTO_MATCH")
+                .containsEntry("resuelto_match_id", creados.getFirst().get("id"))
+                .containsEntry("resuelto_por", analista)
+                .containsEntry("justificacion", "Caja registró el cobro en dos líneas")
+                .containsEntry("vale", "CONCILIADA");
+        assertThat(contar(
+                        "SELECT count(*) FROM auditoria WHERE accion = 'ERROR_CONCILIADO_VARIAS_LINEAS'"
+                                + " AND registro_id = ?",
+                        error))
+                .isOne();
+        assertThat(contar(
+                        "SELECT count(*) FROM auditoria a JOIN matches m ON m.id = a.registro_id"
+                                + " WHERE a.accion = 'MATCH_CONFIRMADO' AND a.tabla = 'matches' AND m.transaccion_id = ?",
+                        vale))
+                .isEqualTo(2);
+        mvc.perform(acciones("ANALISTA", variasLineas(error, "Otra vez")))
+                .andExpect(jsonPath("$.aplicados").isEmpty())
+                .andExpect(jsonPath("$.rechazados[0].errorId").value(error));
+        mvc.perform(get("/api/v1/cortes/" + escenario.corteId() + "/matches-debiles")
+                        .param("estado", "CONFIRMADO")
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.transaccionId == " + vale + ")]")
+                        .isEmpty());
+
+        long exportacion = exportaciones
+                .generar(
+                        new Solicitud(
+                                escenario.corteId(),
+                                LocalDate.of(2026, 12, 3),
+                                List.of(ExportacionService.PLANTILLA_CXC),
+                                true),
+                        usuariosConsulta.idDelSistema())
+                .archivos()
+                .getFirst()
+                .id();
+        String archivo = new String(
+                exportaciones
+                        .descargar(exportacion, usuariosConsulta.idDelSistema())
+                        .contenido(),
+                StandardCharsets.UTF_8);
+        Map<String, Object> delVale = jdbc.queryForMap(
+                "SELECT t.valor_bruto, p.voucher FROM transacciones_canonicas t"
+                        + " JOIN matches m ON m.transaccion_id = t.id AND m.estado = 'CONFIRMADO'"
+                        + " JOIN partidas_abiertas_erp p ON p.id = m.partida_erp_id WHERE t.id = ? LIMIT 1",
+                vale);
+        List<String[]> suyas = archivo.lines()
+                .skip(1)
+                .map(linea -> linea.split("\\|", -1))
+                .filter(columnas -> columnas[13].equals(delVale.get("voucher")))
+                .toList();
+        assertThat(suyas).as("una línea por cada cuenta por cobrar").hasSize(2);
+        assertThat(suyas.stream().map(columnas -> new BigDecimal(columnas[4])).reduce(BigDecimal.ZERO, BigDecimal::add))
+                .isEqualByComparingTo((BigDecimal) delVale.get("valor_bruto"));
+        assertThat(suyas.stream().map(columnas -> columnas[14]).distinct())
+                .as("cada una con su asiento")
+                .hasSize(2);
+    }
+
+    @Test
+    @DisplayName("CP-037-02-3 Una partida en varias líneas no se concilia si entretanto se cargó un reporte de AX más"
+            + " reciente: se pide reprocesar y nada cambia (AP-364)")
+    void variasLineasConOtroReporte() throws Exception {
+        EscenarioDeConciliacion escenarios = escenarios();
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.cargarReporteConUnaEnVariasLineas(escenario);
+        escenarios.conciliar(escenario);
+        long error = unError(escenario, "PARTIDA_EN_VARIAS_LINEAS");
+        escenarios.cargarReporteConElRegistroDeCaja(escenario);
+
+        mvc.perform(acciones("ANALISTA", variasLineas(error, "Caja registró el cobro en dos líneas")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aplicados").isEmpty())
+                .andExpect(jsonPath("$.rechazados[0].porQue").value(containsString("reprocese")));
+        assertThat(jdbc.queryForObject("SELECT estado FROM errores_conciliacion WHERE id = ?", String.class, error))
+                .isEqualTo("ABIERTO");
+        assertThat(contar(
+                        "SELECT count(*) FROM matches m JOIN errores_conciliacion e ON e.transaccion_id ="
+                                + " m.transaccion_id WHERE e.id = ? AND m.estado IN ('PROPUESTO','CONFIRMADO')",
+                        error))
+                .isZero();
+    }
+
     private EscenarioDeConciliacion escenarios() {
         return new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
     }
@@ -444,6 +601,11 @@ class BandejaDeErroresTest {
 
     private int contar(String sql, long id) {
         return jdbc.queryForObject(sql, Integer.class, id);
+    }
+
+    private static String variasLineas(long error, String justificacion) {
+        return "{\"errorIds\":[" + error + "],\"accion\":\"CONCILIAR_VARIAS_LINEAS\",\"parametros\":{"
+                + (justificacion == null ? "" : "\"justificacion\":\"" + justificacion + "\"") + "}}";
     }
 
     private static String descartar(long error) {

@@ -40,10 +40,14 @@ public class CrucePropuestoRepository {
             %1$s.identidad_hash AS partida_identidad
             """;
 
-    /** Qué cruces son de un estado: los propuestos; o los que confirmó o rechazó una persona. */
+    /**
+     * Qué cruces son de un estado: los propuestos; o los que confirmó o rechazó una persona. Sin las líneas de una
+     * partida en varias líneas, que se concilian en la bandeja de errores (AP-364).
+     */
     private static final String DEL_ESTADO = """
             t.corte_id = :corte AND m.estado = :estado
             AND (m.estado <> 'CONFIRMADO' OR m.confirmado_por IS NOT NULL)
+            AND NOT m.varias_lineas
             """;
 
     private final JdbcClient jdbc;
