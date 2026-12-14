@@ -309,6 +309,46 @@ describe('Errores', () => {
     expect(boton(elemento, 'Derivar a sobrante')).toBeUndefined();
   });
 
+  it('CP-037-02-2 una partida en varias líneas se concilia desde su fila, con la justificación obligatoria (AP-364)', async () => {
+    const { fixture, http, estable, elemento } = await abrir(true);
+    http.expectNone('/api/v1/errores/acciones');
+    expect(elemento.textContent).not.toContain('Conciliar con sus líneas');
+    (fixture.componentInstance as unknown as { pagina: { set(valor: unknown): void } }).pagina.set({
+      ...PAGINA,
+      content: [
+        {
+          ...ABIERTO,
+          motivo: 'PARTIDA_EN_VARIAS_LINEAS',
+          valorAx: '125.40',
+          diferencia: '0.00',
+          accionesDisponibles: ['DESCARTAR', 'MARCAR_INVESTIGACION', 'CONCILIAR_VARIAS_LINEAS'],
+        },
+      ],
+    });
+    await estable();
+
+    boton(elemento, 'Conciliar con sus líneas').click();
+    await estable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    boton(dialogo, 'Conciliar').click();
+    await estable();
+    http.expectNone('/api/v1/errores/acciones');
+    expect(dialogo.textContent).toContain('Escriba por qué son el mismo cobro.');
+
+    const justificacion = dialogo.querySelector('textarea') as HTMLTextAreaElement;
+    justificacion.value = 'Caja lo registró en dos líneas';
+    justificacion.dispatchEvent(new Event('input'));
+    boton(dialogo, 'Conciliar').click();
+    await estable();
+
+    const peticion = http.expectOne('/api/v1/errores/acciones');
+    expect(peticion.request.body).toEqual({
+      errorIds: [5],
+      accion: 'CONCILIAR_VARIAS_LINEAS',
+      parametros: { justificacion: 'Caja lo registró en dos líneas' },
+    });
+  });
+
   it('CP-039-02-5 con un error derivable, derivar a sobrante confirma y aplica la acción', async () => {
     const { fixture, http, estable, elemento } = await abrir(true);
     http.expectNone('/api/v1/errores/acciones');
