@@ -3,6 +3,7 @@ package com.veris.conciliacion.batch.persistencia.ingesta;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -38,6 +39,27 @@ public interface ArchivoIngestadoRepository extends Repository<ArchivoIngestado,
                     ORDER BY id
                     """, nativeQuery = true)
     List<ArchivoIngestado> insumosDelCorte(@Param("banco") long bancoId, @Param("corte") long corteId);
+
+    /**
+     * El corte que ya tiene una liquidación del proceso de carga (AP-369): todas van al mismo. Vacío si ninguna lo tiene
+     * todavía.
+     */
+    @Query(value = """
+                    SELECT CAST(metadatos ->> 'corte_id' AS bigint) FROM archivos_ingestados
+                    WHERE banco_id = :banco AND tipo = 'LIQUIDACION' AND estado NOT IN ('RECHAZADO','ANULADO')
+                      AND metadatos ->> 'proceso' = :proceso AND metadatos ->> 'corte_id' IS NOT NULL
+                    ORDER BY id LIMIT 1
+                    """, nativeQuery = true)
+    Optional<Long> corteDelProceso(@Param("banco") long bancoId, @Param("proceso") String proceso);
+
+    /** Las liquidaciones de unos cortes absorbidos pasan al corte que los absorbió (AP-369). */
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+                    UPDATE archivos_ingestados
+                    SET metadatos = jsonb_set(metadatos, '{corte_id}', to_jsonb(CAST(:corte AS bigint)))
+                    WHERE tipo = 'LIQUIDACION' AND CAST(metadatos ->> 'corte_id' AS bigint) IN (:absorbidos)
+                    """, nativeQuery = true)
+    int moverDeCorte(@Param("absorbidos") Collection<Long> absorbidos, @Param("corte") long corteId);
 
     /**
      * La última carga del reporte de BC que terminó: la que sella una corrida nueva (DEC-006 p. 4). Si se anuló, no hay

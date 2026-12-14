@@ -34,7 +34,9 @@
     }
 
     <div class="campo-archivo">
-      <p class="leyenda" id="leyenda-archivo"><span class="paso" aria-hidden="true">{{ pasoDelArchivo() }}</span>Archivo</p>
+      <p class="leyenda" id="leyenda-archivo">
+        <span class="paso" aria-hidden="true">{{ pasoDelArchivo() }}</span>{{ admiteVarios() ? 'Archivos' : 'Archivo' }}
+      </p>
       <div
         class="zona"
         [class.encima]="encima()"
@@ -44,22 +46,29 @@
         (drop)="alSoltar($event)"
       >
         <span class="icono-zona" aria-hidden="true"><conc-icono nombre="subir" /></span>
-        <p class="arrastre">Arrastre el archivo aquí</p>
-        <p class="ayuda">Un archivo por carga</p>
-        <button mat-stroked-button type="button" [disabled]="cargando()" (click)="entrada.click()">Elegir archivo</button>
-        <input #entrada type="file" hidden (change)="elegir($event)" />
-      </div>
-      @if (archivo(); as elegido) {
-        @if (avance(); as enCurso) {
-          <!-- Mientras dura la carga, su avance reemplaza a la fila del archivo (AP-320) -->
-          <conc-progreso-de-carga
-            [nombre]="elegido.name"
-            [fase]="enCurso.fase"
-            [cargados]="subida()?.cargados ?? 0"
-            [total]="subida()?.total ?? null"
-            [espera]="espera()"
-          />
+        @if (admiteVarios()) {
+          <p class="arrastre">Arrastre aquí uno o varios archivos</p>
+          <p class="ayuda">Si elige varios, se procesan juntos: un solo corte y una sola corrida</p>
         } @else {
+          <p class="arrastre">Arrastre el archivo aquí</p>
+          <p class="ayuda">Un archivo por carga</p>
+        }
+        <button mat-stroked-button type="button" [disabled]="cargando()" (click)="entrada.click()">
+          {{ admiteVarios() ? 'Elegir archivos' : 'Elegir archivo' }}
+        </button>
+        <input #entrada type="file" hidden [multiple]="admiteVarios()" (change)="elegir($event)" />
+      </div>
+      @if (avance(); as enCurso) {
+        <!-- Mientras dura la carga, su avance reemplaza a la fila de los archivos (AP-320) -->
+        <conc-progreso-de-carga
+          [nombre]="nombreEnCurso()"
+          [fase]="enCurso.fase"
+          [cargados]="subida()?.cargados ?? 0"
+          [total]="subida()?.total ?? null"
+          [espera]="espera()"
+        />
+      } @else {
+        @for (elegido of elegidos(); track $index) {
           <div class="elegido">
             <conc-icono nombre="documento" />
             <span class="mono nombre-archivo">{{ elegido.name }}</span>
@@ -67,13 +76,16 @@
             <button
               mat-icon-button
               type="button"
-              aria-label="Quitar el archivo"
-              title="Quitar el archivo"
-              (click)="quitar(entrada)"
+              [attr.aria-label]="'Quitar ' + elegido.name"
+              [title]="'Quitar ' + elegido.name"
+              (click)="quitar(entrada, $index)"
             >
               <conc-icono nombre="cerrar" />
             </button>
           </div>
+        }
+        @if (elegidos().length > 1) {
+          <p class="ayuda">{{ elegidos().length }} archivos: se cargan de uno en uno y van a un solo corte.</p>
         }
       }
     </div>
@@ -121,6 +133,26 @@
 <div class="resultado-de-carga" aria-live="polite">
   @if (error(); as diagnostico) {
     <conc-diagnostico [diagnostico]="diagnostico" />
+  }
+  @if (resultados(); as lista) {
+    @if (lista.length > 0 && !cargando()) {
+      <section class="seccion resultado" [class.resultado--exito]="algunoValidado()" [class.resultado--advertencia]="!algunoValidado()">
+        <h2 class="titulo-seccion">Proceso de carga: {{ lista.length }} archivos</h2>
+        <p>Los archivos validados van a un solo corte y se procesan en una sola corrida.</p>
+        <ul class="lista-de-resultados">
+          @for (uno of lista; track $index) {
+            <li>
+              <conc-estado dominio="archivo" [codigo]="uno.resultado.estado" />
+              <span class="mono">{{ uno.nombre }}</span>
+              <span class="ayuda">{{ resumen(uno.resultado) }}</span>
+            </li>
+          }
+        </ul>
+        @if (algunoValidado()) {
+          <a mat-stroked-button routerLink="/corridas">Ir a cortes y corridas</a>
+        }
+      </section>
+    }
   }
   @if (cargado(); as archivo) {
     <section class="seccion resultado resultado--exito">

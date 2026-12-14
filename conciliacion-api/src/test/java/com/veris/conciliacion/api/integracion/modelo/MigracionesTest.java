@@ -52,10 +52,10 @@ class MigracionesTest {
     private JdbcTemplate jdbc;
 
     @Test
-    @DisplayName("TSK-021 V001 a V010 y las semillas están aplicadas, sin fallos ni pendientes")
+    @DisplayName("TSK-021 V001 a V011 y las semillas están aplicadas, sin fallos ni pendientes")
     void migracionesAplicadas() {
         MigrationInfo[] aplicadas = flyway.info().applied();
-        assertThat(aplicadas).hasSize(11);
+        assertThat(aplicadas).hasSize(12);
         assertThat(aplicadas).allSatisfy(m -> assertThat(m.getState()).isEqualTo(MigrationState.SUCCESS));
         assertThat(flyway.info().pending()).isEmpty();
     }
@@ -165,6 +165,22 @@ class MigracionesTest {
     @DisplayName("BD-T91 La aplicación no puede borrar cruces (DEC-013)")
     void aplicacionSinBorrado() {
         assertThatThrownBy(() -> jdbc.update("DELETE FROM matches")).hasStackTraceContaining("permission denied");
+    }
+
+    @Test
+    @DisplayName(
+            "AP-369 V011: la aplicación puede borrar cortes, para absorber uno abierto y sin corridas, y ninguna otra"
+                    + " tabla de las que borraría un corte")
+    void borrarSoloCortes() {
+        assertThat(jdbc.queryForObject(
+                        "SELECT has_table_privilege(current_user, 'conciliacion.cortes', 'DELETE')", Boolean.class))
+                .isTrue();
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM unnest(ARRAY['liquidaciones','transacciones_canonicas','corridas',"
+                                + "'errores_conciliacion','exportaciones_erp','archivos_ingestados']) AS t(tabla)"
+                                + " WHERE has_table_privilege(current_user, 'conciliacion.' || tabla, 'DELETE')",
+                        Integer.class))
+                .isZero();
     }
 
     @Test

@@ -35,10 +35,10 @@ async function cargaEnviada(respuestaDelDialogo: unknown = null) {
   http.expectOne(recientes).flush(SIN_RECIENTES);
   await fixture.whenStable();
   const componente = fixture.componentInstance as unknown as {
-    archivo: { set(archivo: File): void };
+    elegidos: { set(archivos: File[]): void };
     puedeSalir(): Promise<boolean>;
   };
-  componente.archivo.set(new File(['x'.repeat(1000)], 'liquidacion-sintetica.zip'));
+  componente.elegidos.set([new File(['x'.repeat(1000)], 'liquidacion-sintetica.zip')]);
   fixture.detectChanges();
   const elemento = fixture.nativeElement as HTMLElement;
   elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
@@ -133,7 +133,7 @@ describe('Carga', () => {
     expect(Array.from(elemento.querySelectorAll('.leyenda')).map((l) => l.textContent?.trim())).toEqual([
       '1Tipo de archivo',
       '2Liquidador',
-      '3Archivo',
+      '3Archivos',
     ]);
 
     (elemento.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]).click();
@@ -145,6 +145,48 @@ describe('Carga', () => {
     expect(elemento.querySelector('.opcion.elegida')?.textContent).toContain('Cuentas por cobrar');
   });
 
+  it('CP-015-04-6 varias liquidaciones se suben de una en una con el mismo proceso y se muestra el resultado de cada una (AP-369)', async () => {
+    await TestBed.configureTestingModule({
+      imports: [Carga],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(Carga);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/bancos').flush([DINERS]);
+    const recientes = (peticion: { url: string; method: string }) => peticion.url === '/api/v1/archivos' && peticion.method === 'GET';
+    http.expectOne(recientes).flush(SIN_RECIENTES);
+    await fixture.whenStable();
+    const elemento = fixture.nativeElement as HTMLElement;
+    expect((elemento.querySelector('input[type="file"]') as HTMLInputElement).multiple).toBe(true);
+    const componente = fixture.componentInstance as unknown as { elegidos: { set(archivos: File[]): void } };
+    componente.elegidos.set([new File(['uno'], 'semana-1.zip'), new File(['dos'], 'semana-2.zip')]);
+    fixture.detectChanges();
+    expect(elemento.textContent).toContain('2 archivos: se cargan de uno en uno y van a un solo corte.');
+
+    elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    fixture.detectChanges();
+    const primera = http.expectOne((p) => p.url === '/api/v1/archivos' && p.method === 'POST');
+    const proceso = (primera.request.body as FormData).get('proceso');
+    expect(proceso).toMatch(/^[0-9a-f-]{36}$/);
+    expect(elemento.textContent).toContain('semana-1.zip (1 de 2)');
+    http.expectNone((p) => p.url === '/api/v1/archivos' && p.method === 'POST');
+    primera.flush({ id: 10, estado: 'VALIDADO', totalRegistros: 3, totalMonto: '30.00' }, { status: 201, statusText: 'Created' });
+    fixture.detectChanges();
+
+    const segunda = http.expectOne((p) => p.url === '/api/v1/archivos' && p.method === 'POST');
+    expect((segunda.request.body as FormData).get('proceso')).toBe(proceso);
+    expect((segunda.request.body as FormData).get('archivo')).toEqual(expect.objectContaining({ name: 'semana-2.zip' }));
+    segunda.flush({ estado: 'RECHAZADO', quePaso: 'Archivo rechazado', porQue: 'El corte ya tiene corridas', queHacer: 'Cárguelo solo' });
+    fixture.detectChanges();
+    http.expectOne(recientes).flush(SIN_RECIENTES);
+    await fixture.whenStable();
+
+    expect(elemento.textContent).toContain('Proceso de carga: 2 archivos');
+    expect(elemento.textContent).toContain('Recibido y validado');
+    expect(elemento.textContent).toContain('Rechazado: El corte ya tiene corridas');
+  });
+
   it('CP-RNF070-60 mientras sube, el formulario queda quieto con «Cargando…»; cancelar aborta la subida y lo dice', async () => {
     const { fixture, elemento, peticion, avanzar, exito } = await cargaEnviada();
     avanzar(420);
@@ -152,7 +194,7 @@ describe('Carga', () => {
     expect(elemento.querySelector('conc-progreso-de-carga')?.textContent).toContain('Subiendo… 42 %');
     expect(elemento.querySelector('.elegido')).toBeNull();
     expect(boton(elemento, 'Cargando…')?.disabled).toBe(true);
-    expect(boton(elemento, 'Elegir archivo')?.disabled).toBe(true);
+    expect(boton(elemento, 'Elegir archivos')?.disabled).toBe(true);
     expect(Array.from(elemento.querySelectorAll<HTMLInputElement>('input[type="radio"]')).every((r) => r.disabled)).toBe(true);
     expect(elemento.querySelector('.zona')?.classList).toContain('deshabilitada');
 
