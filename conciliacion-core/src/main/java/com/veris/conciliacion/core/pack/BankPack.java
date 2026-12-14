@@ -93,7 +93,8 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
                     Recorrido.texto(nivel.path("id")),
                     debil,
                     llaves,
-                    debil || nivel.path("requiere_validacion_manual").asBoolean(false)));
+                    debil || nivel.path("requiere_validacion_manual").asBoolean(false),
+                    nivel.path("varias_lineas").asBoolean(false)));
         }
         return List.copyOf(niveles);
     }

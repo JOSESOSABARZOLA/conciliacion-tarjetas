@@ -195,6 +195,28 @@ class ErrorDelVoucherTest {
     }
 
     @Test
+    @DisplayName(
+            "CP-021-01-23 Las líneas que suman el importe del vale quedan como «Partida en varias líneas», con todas"
+                    + " sus candidatas, para que decida la analista (AP-364)")
+    void partidaEnVariasLineas() {
+        assertThat(ErrorDelVoucher.de(new Colision(
+                        3, List.of(PARTIDA, OTRA), "vale-cxc", CausaDeColision.SUMAN_EL_IMPORTE, NIVEL_1, 0)))
+                .hasValueSatisfying(error -> {
+                    assertThat(error.motivo()).isEqualTo(MotivoDeError.PARTIDA_EN_VARIAS_LINEAS);
+                    assertThat(error.candidatos()).containsExactly(PARTIDA, OTRA);
+                    assertThat(error.detalle())
+                            .isEqualTo("Hay 2 cuentas por cobrar en AX con el mismo lote, número de vale y autorización"
+                                    + " que este vale. Ninguna tiene su importe, pero juntas lo suman exactamente: puede"
+                                    + " ser el mismo cobro registrado en varias líneas. El motor no las concilia: lo"
+                                    + " decide la analista.");
+                });
+        assertThat(ErrorDelVoucher.de(new Colision(
+                        3, List.of(PARTIDA, OTRA), "vale-cxc", CausaDeColision.VARIAS_CANDIDATAS, NIVEL_1, 0)))
+                .as("si no suman, sigue siendo una colisión")
+                .hasValueSatisfying(error -> assertThat(error.motivo()).isEqualTo(MotivoDeError.COLISION));
+    }
+
+    @Test
     @DisplayName("HU-036 El detalle no lleva las llaves ni datos del registro, solo cifras")
     void detalleSinDatosDelRegistro() {
         assertThat(detalle(CausaDeColision.VARIAS_CANDIDATAS, NIVEL_1, 0, PARTIDA, OTRA))

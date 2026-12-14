@@ -43,6 +43,7 @@
                 }
               },
               "requiere_validacion_manual": { "type": "boolean" },
+              "varias_lineas": { "type": "boolean" },
               "ambito": { "$ref": "#/$defs/texto" },
               "nota": { "$ref": "#/$defs/texto" }
             }
