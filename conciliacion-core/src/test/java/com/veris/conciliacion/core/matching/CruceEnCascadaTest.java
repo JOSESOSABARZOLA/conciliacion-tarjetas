@@ -34,6 +34,10 @@ class CruceEnCascadaTest {
     private static final NivelDeCruce SIN_AUTORIZACION =
             new NivelDeCruce("vale-cxc-por-fecha", true, List.of("lote", "voucher", "valor_total", "fecha_vale"), true);
 
+    /** El mismo nivel exacto, que además señala el vale registrado en varias líneas (AP-364). */
+    private static final NivelDeCruce EXACTO_VARIAS_LINEAS =
+            new NivelDeCruce("vale-cxc", false, List.of("lote", "voucher", "autorizacion"), false, true);
+
     private static final List<NivelDeCruce> UN_NIVEL = List.of(EXACTO);
 
     private static final List<NivelDeCruce> DOS_NIVELES = List.of(EXACTO, SIN_AUTORIZACION);
@@ -426,6 +430,108 @@ class CruceEnCascadaTest {
                         DOS_NIVELES,
                         Map.of(1L, Set.of("h10"))))
                 .containsExactly(new DiferenciaDeValor(1, menor, Money.de("12.75"), "vale-cxc"));
+    }
+
+    @Test
+    @DisplayName("CP-021-01-17 Varias líneas con las llaves del vale, ninguna con su importe, que juntas lo suman al"
+            + " centavo: colisión por varias líneas, con todas, y no se concilia (AP-364)")
+    void variasLineasQueSumanElImporte() {
+        PartidaCandidata una = partida(10, "60.00", "777", "4521", "99881");
+        PartidaCandidata otra = partida(11, "49.00", "777", "4521", "99881");
+
+        assertThat(cruzar(
+                        List.of(vale(1, "109.00", "777", "4521", "99881")),
+                        List.of(otra, una),
+                        List.of(EXACTO_VARIAS_LINEAS, SIN_AUTORIZACION)))
+                .singleElement()
+                .isEqualTo(colision(1, EXACTO_VARIAS_LINEAS, CausaDeColision.SUMAN_EL_IMPORTE, 0, una, otra));
+    }
+
+    @Test
+    @DisplayName("CP-021-01-18 Si la suma de todas las líneas no es el importe del vale al centavo, ni las de una parte"
+            + " de ellas: colisión por varias candidatas, sin combinaciones parciales (AP-364; RB-27)")
+    void variasLineasQueNoSuman() {
+        PartidaCandidata sesenta = partida(10, "60.00", "777", "4521", "99881");
+        PartidaCandidata cuarentaYNueve = partida(11, "48.99", "777", "4521", "99881");
+        PartidaCandidata cuarentaYNueveJustos = partida(12, "49.00", "777", "4521", "99881");
+        PartidaCandidata cinco = partida(13, "5.00", "777", "4521", "99881");
+
+        assertThat(cruzar(
+                        List.of(vale(1, "109.00", "777", "4521", "99881")),
+                        List.of(sesenta, cuarentaYNueve),
+                        List.of(EXACTO_VARIAS_LINEAS)))
+                .singleElement()
+                .isEqualTo(colision(
+                        1, EXACTO_VARIAS_LINEAS, CausaDeColision.VARIAS_CANDIDATAS, 0, sesenta, cuarentaYNueve));
+        assertThat(cruzar(
+                        List.of(vale(1, "109.00", "777", "4521", "99881")),
+                        List.of(sesenta, cuarentaYNueveJustos, cinco),
+                        List.of(EXACTO_VARIAS_LINEAS)))
+                .as("60 + 49 + 5 no es 109, aunque 60 + 49 lo sea: el motor no elige líneas")
+                .singleElement()
+                .isEqualTo(colision(
+                        1,
+                        EXACTO_VARIAS_LINEAS,
+                        CausaDeColision.VARIAS_CANDIDATAS,
+                        0,
+                        sesenta,
+                        cuarentaYNueveJustos,
+                        cinco));
+    }
+
+    @Test
+    @DisplayName("CP-021-01-19 Un nivel que no lo declara no señala las varias líneas, aunque sumen el importe")
+    void variasLineasSoloEnElNivelQueLoDeclara() {
+        PartidaCandidata una = partida(10, "60.00", "777", "4521", "99881");
+        PartidaCandidata otra = partida(11, "49.00", "777", "4521", "99881");
+
+        assertThat(cruzar(List.of(vale(1, "109.00", "777", "4521", "99881")), List.of(una, otra), UN_NIVEL))
+                .singleElement()
+                .isEqualTo(colision(1, EXACTO, CausaDeColision.VARIAS_CANDIDATAS, 0, una, otra));
+    }
+
+    @Test
+    @DisplayName(
+            "CP-021-01-20 Si una de las líneas tiene el importe del vale, se propone esa, como hasta ahora (AP-266)")
+    void variasLineasConUnaDeSuImporte() {
+        PartidaCandidata suya = partida(10, "109.00", "777", "4521", "99881");
+        PartidaCandidata cero = partida(11, "0.00", "777", "4521", "99881");
+
+        assertThat(cruzar(
+                        List.of(vale(1, "109.00", "777", "4521", "99881")),
+                        List.of(suya, cero),
+                        List.of(EXACTO_VARIAS_LINEAS)))
+                .containsExactly(new Propuesto(1, suya, "vale-cxc", List.of(cero)));
+    }
+
+    @Test
+    @DisplayName("CP-021-01-21 Una línea repetida en el reporte no se suma: colisión por repetida (AP-364, P4)")
+    void variasLineasConUnaRepetida() {
+        PartidaCandidata una = partida(10, "60.00", "777", "4521", "99881");
+        PartidaCandidata repetida = repetida(11, "49.00", "777", "4521", "99881");
+
+        assertThat(cruzar(
+                        List.of(vale(1, "109.00", "777", "4521", "99881")),
+                        List.of(una, repetida),
+                        List.of(EXACTO_VARIAS_LINEAS)))
+                .singleElement()
+                .isEqualTo(colision(1, EXACTO_VARIAS_LINEAS, CausaDeColision.REPETIDA_EN_EL_REPORTE, 0, una, repetida));
+    }
+
+    @Test
+    @DisplayName("CP-021-01-22 Líneas que también son candidatas de otro vale no se suman: colisión para los dos"
+            + " (AP-364, P4; RB-33)")
+    void variasLineasCompartidasConOtroVale() {
+        PartidaCandidata una = partida(10, "60.00", "777", "4521", "99881");
+        PartidaCandidata otra = partida(11, "49.00", "777", "4521", "99881");
+
+        assertThat(cruzar(
+                        List.of(vale(1, "109.00", "777", "4521", "99881"), vale(2, "109.00", "777", "4521", "99881")),
+                        List.of(una, otra),
+                        List.of(EXACTO_VARIAS_LINEAS)))
+                .containsExactly(
+                        colision(1, EXACTO_VARIAS_LINEAS, CausaDeColision.COMPARTIDA_CON_OTRO_VALE, 0, una, otra),
+                        colision(2, EXACTO_VARIAS_LINEAS, CausaDeColision.COMPARTIDA_CON_OTRO_VALE, 0, una, otra));
     }
 
     @Test

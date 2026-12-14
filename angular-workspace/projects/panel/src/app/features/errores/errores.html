@@ -254,6 +254,17 @@
                     @if (fila.accionesDisponibles.includes('MARCAR_INVESTIGACION')) {
                       <button mat-button type="button" [disabled]="trabajando()" (click)="tomar(fila)">Tomar</button>
                     }
+                    @if (fila.accionesDisponibles.includes('CONCILIAR_VARIAS_LINEAS')) {
+                      <button
+                        mat-button
+                        type="button"
+                        [disabled]="trabajando()"
+                        [attr.aria-label]="'Conciliar el vale ' + (fila.voucher ?? fila.id) + ' con sus líneas de AX'"
+                        (click)="conciliarVariasLineas(fila)"
+                      >
+                        Conciliar con sus líneas
+                      </button>
+                    }
                   </td>
                 }
               </tr>

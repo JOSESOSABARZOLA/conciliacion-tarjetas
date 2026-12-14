@@ -46,7 +46,9 @@ INSERT INTO acciones_auditoria (codigo, descripcion, evento_minimo) VALUES
   -- PDT-03 (AP-061, 28-nov-2026)
   ('ARCHIVO_REASIGNADO','Archivo revalidado contra otro liquidador',false), ('CORRIDA_REANUDADA','Corrida reanudada',false),
   ('ERROR_RECLASIFICADO','Error reclasificado a otro banco',false), ('ERROR_AJUSTE_ACEPTADO','Ajuste de valor aceptado',false),
-  ('ERROR_EN_INVESTIGACION','Error marcado para investigación',false), ('DESCARGA_RPA_RESUELTA_MANUAL','Descarga resuelta con una carga manual',false)
+  ('ERROR_EN_INVESTIGACION','Error marcado para investigación',false), ('DESCARGA_RPA_RESUELTA_MANUAL','Descarga resuelta con una carga manual',false),
+  -- AP-364: la analista concilia una partida en varias líneas desde la bandeja (EXC-03)
+  ('ERROR_CONCILIADO_VARIAS_LINEAS','Error conciliado con las varias líneas de su cuenta por cobrar',true)
 ON CONFLICT (codigo) DO UPDATE SET descripcion = EXCLUDED.descripcion, evento_minimo = EXCLUDED.evento_minimo;
 
 INSERT INTO usuarios (email, nombre, rol) VALUES ('sistema@local', 'SISTEMA', 'SISTEMA')

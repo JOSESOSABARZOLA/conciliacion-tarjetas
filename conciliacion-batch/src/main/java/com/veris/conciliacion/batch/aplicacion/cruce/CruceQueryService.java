@@ -17,9 +17,12 @@ public class CruceQueryService {
         this.matches = matches;
     }
 
-    /** La cuenta por cobrar de cada voucher cruzado, por voucher. */
+    /**
+     * Las cuentas por cobrar de cada voucher cruzado, por voucher y en orden de id: una, o las varias líneas de una
+     * partida en varias líneas (AP-364).
+     */
     @Transactional(readOnly = true)
-    public Map<Long, Long> partidaDeCadaVoucher(List<Long> vouchers) {
+    public Map<Long, List<Long>> partidaDeCadaVoucher(List<Long> vouchers) {
         return matches.partidasVivas(vouchers);
     }
 

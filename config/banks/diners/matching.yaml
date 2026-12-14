@@ -15,6 +15,10 @@ matching:
       # cobrar, al centavo: si difiere, el vale va a la bandeja con la diferencia (AP-191)
       llaves: [lote, voucher, autorizacion]
       requiere_validacion_manual: false
+      # Vale registrado en AX en varias líneas (AP-364; EXC-03, V4 §4.6): si varias cuentas por cobrar tienen estas
+      # llaves, ninguna tiene el importe del vale y todas juntas lo suman al centavo, el error queda como
+      # PARTIDA_EN_VARIAS_LINEAS para que la analista decida. El motor no las concilia
+      varias_lineas: true
       nota: "Llave provisional hasta los golden files (P-10)"
     - id: vale-cxc-por-fecha
       tipo: debil

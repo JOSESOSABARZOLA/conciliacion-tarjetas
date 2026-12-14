@@ -84,7 +84,9 @@ public record ErrorDelVoucher(long voucherId, MotivoDeError motivo, String detal
             case Colision colision ->
                 Optional.of(new ErrorDelVoucher(
                         colision.voucherId(),
-                        MotivoDeError.COLISION,
+                        colision.causa() == CausaDeColision.SUMAN_EL_IMPORTE
+                                ? MotivoDeError.PARTIDA_EN_VARIAS_LINEAS
+                                : MotivoDeError.COLISION,
                         detalleDeColision(colision),
                         colision.candidatos()));
             case DiferenciaDeValor diferencia ->
@@ -131,6 +133,10 @@ public record ErrorDelVoucher(long voucherId, MotivoDeError motivo, String detal
                         + (candidatas == 1
                                 ? "la misma cuenta por cobrar. El motor no la asigna a ninguno."
                                 : "las mismas cuentas por cobrar. El motor no las asigna a ninguno.");
+            case SUMAN_EL_IMPORTE ->
+                "Hay " + candidatas + " cuentas por cobrar en AX con el mismo " + llaves + " que este vale. Ninguna"
+                        + " tiene su importe, pero juntas lo suman exactamente: puede ser el mismo cobro registrado en"
+                        + " varias líneas. El motor no las concilia: lo decide la analista.";
         };
     }
 

@@ -2,6 +2,7 @@ package com.veris.conciliacion.batch.persistencia.cruce;
 
 import com.veris.conciliacion.batch.persistencia.compartido.ListaDeIds;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -37,14 +38,18 @@ public class MatchRepository {
             boolean propuesto) {}
 
     /**
-     * Un vale ya cruzado no se cruza otra vez ({@code ux_match_tx_vivo}): repetir el paso no duplica nada. Una identidad
-     * ya cruzada con otro vale ({@code ux_match_cxc_vivo}) sí falla: no puede pasar, porque el universo las quita.
+     * Un vale ya cruzado no se cruza otra vez ({@code ux_match_tx_vivo}): repetir el paso no duplica nada. Tampoco el
+     * conciliado con las varias líneas de su partida, que el índice no cubre (AP-364; V010): lo cubre el {@code NOT
+     * EXISTS}. Una identidad ya cruzada con otro vale ({@code ux_match_cxc_vivo}) sí falla: no puede pasar, porque el
+     * universo las quita.
      */
     private static final String INSERTAR = """
             INSERT INTO matches (transaccion_id, partida_erp_id, identidad_hash, tipo, regla_aplicada, bank_pack_id,
                                  corrida_id, diferencia_valor, estado)
-            VALUES (:transaccion, :partida, :identidad, :tipo, :regla, :pack, :corrida, 0, :estado)
-            ON CONFLICT (transaccion_id) WHERE estado IN ('PROPUESTO','CONFIRMADO') DO NOTHING
+            SELECT :transaccion, :partida, :identidad, :tipo, :regla, :pack, :corrida, 0, :estado
+            WHERE NOT EXISTS (SELECT 1 FROM matches vivo WHERE vivo.transaccion_id = :transaccion
+                              AND vivo.estado IN ('PROPUESTO','CONFIRMADO'))
+            ON CONFLICT (transaccion_id) WHERE estado IN ('PROPUESTO','CONFIRMADO') AND NOT varias_lineas DO NOTHING
             """;
 
     private final NamedParameterJdbcTemplate plantilla;
@@ -55,17 +60,22 @@ public class MatchRepository {
         this.jdbc = jdbc;
     }
 
-    /** La cuenta por cobrar del cruce vivo de cada voucher, por voucher. */
-    public Map<Long, Long> partidasVivas(List<Long> vouchers) {
-        Map<Long, Long> partidas = new HashMap<>();
+    /**
+     * Las cuentas por cobrar de los cruces vivos de cada voucher, por voucher y en orden de id: una, o las varias líneas
+     * de una partida en varias líneas (AP-364).
+     */
+    public Map<Long, List<Long>> partidasVivas(List<Long> vouchers) {
+        Map<Long, List<Long>> partidas = new HashMap<>();
         if (vouchers.isEmpty()) {
             return partidas;
         }
         jdbc.sql("""
                         SELECT transaccion_id, partida_erp_id FROM matches
                         WHERE estado IN ('PROPUESTO','CONFIRMADO') AND transaccion_id = ANY(CAST(:vouchers AS bigint[]))
+                        ORDER BY transaccion_id, id
                         """).param("vouchers", ListaDeIds.comoArreglo(vouchers)).query(fila -> {
-            partidas.put(fila.getLong("transaccion_id"), fila.getLong("partida_erp_id"));
+            partidas.computeIfAbsent(fila.getLong("transaccion_id"), vale -> new ArrayList<>())
+                    .add(fila.getLong("partida_erp_id"));
         });
         return partidas;
     }
@@ -123,8 +133,10 @@ public class MatchRepository {
         jdbc.sql("""
                         SELECT transaccion_id, id FROM matches
                         WHERE estado IN ('PROPUESTO','CONFIRMADO') AND transaccion_id = ANY(CAST(:vouchers AS bigint[]))
+                        ORDER BY transaccion_id, id
                         """).param("vouchers", ListaDeIds.comoArreglo(vouchers)).query(fila -> {
-            cruces.put(fila.getLong("transaccion_id"), fila.getLong("id"));
+            // El de una partida en varias líneas tiene varios: vale el primero (AP-364)
+            cruces.putIfAbsent(fila.getLong("transaccion_id"), fila.getLong("id"));
         });
         return cruces;
     }
@@ -249,12 +261,28 @@ public class MatchRepository {
             long bankPackId,
             long usuarioId,
             OffsetDateTime ahora) {
+        return insertarManual(transaccionId, partidaErpId, identidadHash, regla, bankPackId, usuarioId, ahora, false);
+    }
+
+    /**
+     * Lo mismo; con {@code variasLineas}, el cruce es una de las líneas de una partida en varias líneas, y el vale
+     * puede tener otros cruces vivos como él (AP-364; V010).
+     */
+    public long insertarManual(
+            long transaccionId,
+            long partidaErpId,
+            String identidadHash,
+            String regla,
+            long bankPackId,
+            long usuarioId,
+            OffsetDateTime ahora,
+            boolean variasLineas) {
         return jdbc.sql("""
                         INSERT INTO matches (transaccion_id, partida_erp_id, identidad_hash, tipo, regla_aplicada,
                                              bank_pack_id, corrida_id, diferencia_valor, estado, confirmado_por,
-                                             confirmado_at)
+                                             confirmado_at, varias_lineas)
                         VALUES (:transaccion, :partida, :identidad, 'MANUAL', :regla, :pack, NULL, 0, 'CONFIRMADO',
-                                :usuario, :ahora)
+                                :usuario, :ahora, :variasLineas)
                         RETURNING id
                         """)
                 .param("transaccion", transaccionId)
@@ -264,6 +292,7 @@ public class MatchRepository {
                 .param("pack", bankPackId)
                 .param("usuario", usuarioId)
                 .param("ahora", ahora)
+                .param("variasLineas", variasLineas)
                 .query(Long.class)
                 .single();
     }

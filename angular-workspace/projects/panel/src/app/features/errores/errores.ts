@@ -32,6 +32,7 @@ import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { ConfirmarDerivacion } from './confirmar-derivacion';
 import { ConfirmarReproceso } from './confirmar-reproceso';
+import { ConciliarVariasLineas } from './conciliar-varias-lineas';
 import { DescartarErrores } from './descartar-errores';
 import { RastroDelError } from './rastro-del-error';
 import { OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
@@ -252,6 +253,21 @@ export class Errores implements OnInit {
     );
     if (confirmado) {
       await this.aplicar(ids, 'DERIVAR_SOBRANTE');
+    }
+  }
+
+  /**
+   * Una partida en varias líneas, desde su fila: la analista revisó el rastro y decide que es el mismo cobro (AP-364).
+   * Uno a uno y con su justificación.
+   */
+  protected async conciliarVariasLineas(fila: ErrorDeConciliacion): Promise<void> {
+    const justificacion = await firstValueFrom(
+      this.dialogo
+        .open<ConciliarVariasLineas, ErrorDeConciliacion, string>(ConciliarVariasLineas, { data: fila, width: '36rem' })
+        .afterClosed(),
+    );
+    if (justificacion) {
+      await this.aplicar([fila.id], 'CONCILIAR_VARIAS_LINEAS', justificacion);
     }
   }
 

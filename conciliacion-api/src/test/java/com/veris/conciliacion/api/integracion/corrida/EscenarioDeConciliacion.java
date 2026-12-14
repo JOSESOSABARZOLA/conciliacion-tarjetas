@@ -135,6 +135,14 @@ public final class EscenarioDeConciliacion {
                         Path.of(ConfiguracionDePrueba.RUTA_PACKS), escenario.fechaCorte(), escenario.semilla()));
     }
 
+    /** El reporte con un vale exacto registrado en dos líneas pasa a ser el vigente (AP-364). */
+    public long cargarReporteConUnaEnVariasLineas(Escenario escenario) {
+        return cargarReporte(
+                "reporte-bc-con-una-en-varias-lineas.xlsx",
+                GeneradorDeSinteticos.reporteBcConUnaEnVariasLineas(
+                        Path.of(ConfiguracionDePrueba.RUTA_PACKS), escenario.fechaCorte(), escenario.semilla()));
+    }
+
     /** El reporte con una cuenta por cobrar parecida para un vale sin registro pasa a ser el vigente (AP-276). */
     public long cargarReporteConUnaParecida(Escenario escenario) {
         return cargarReporte(

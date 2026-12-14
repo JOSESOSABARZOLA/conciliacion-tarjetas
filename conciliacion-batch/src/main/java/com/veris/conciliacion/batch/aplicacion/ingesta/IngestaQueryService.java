@@ -358,6 +358,27 @@ public class IngestaQueryService {
                 .toList();
     }
 
+    /**
+     * Una línea de AX de una partida en varias líneas (AP-364).
+     *
+     * @param identidadUnica si su identidad no se repite en su carga
+     * @param vigente si es del reporte cargado actualmente
+     */
+    public record LineaDeCobro(long id, String identidadHash, Money valor, boolean identidadUnica, boolean vigente) {}
+
+    /** Las líneas de AX de unas cuentas por cobrar, en orden de id; las que no existen no están. */
+    @Transactional(readOnly = true)
+    public List<LineaDeCobro> lineasDeCobro(List<Long> ids) {
+        return partidas.lineasDeCobro(ids).stream()
+                .map(fila -> new LineaDeCobro(
+                        fila.id(),
+                        fila.identidadHash(),
+                        Money.exacto(fila.valor()),
+                        fila.identidadUnica(),
+                        fila.vigente()))
+                .toList();
+    }
+
     /** El valor de unas cuentas por cobrar del reporte del ERP, por su id. */
     @Transactional(readOnly = true)
     public Map<Long, Money> valoresDePartidas(List<Long> ids) {

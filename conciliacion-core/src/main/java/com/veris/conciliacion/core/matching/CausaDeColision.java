@@ -7,5 +7,11 @@ public enum CausaDeColision {
     /** Su cuenta por cobrar está repetida en el reporte: la misma línea, con el mismo asiento e importe. */
     REPETIDA_EN_EL_REPORTE,
     /** Otro vale tiene las mismas llaves y apunta a la misma cuenta por cobrar (RB-33). */
-    COMPARTIDA_CON_OTRO_VALE
+    COMPARTIDA_CON_OTRO_VALE,
+    /**
+     * Varias cuentas por cobrar tienen las llaves del vale, ninguna tiene su importe y todas juntas lo suman al centavo:
+     * puede ser el mismo cobro registrado en varias líneas (AP-364; EXC-03). Solo en un nivel que lo declara, y solo
+     * si ninguna está repetida ni es candidata de otro vale. El motor no las concilia: lo decide la analista.
+     */
+    SUMAN_EL_IMPORTE
 }

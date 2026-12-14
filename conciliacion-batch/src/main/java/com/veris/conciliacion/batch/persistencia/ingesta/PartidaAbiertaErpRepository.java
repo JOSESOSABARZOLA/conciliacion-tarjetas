@@ -208,6 +208,31 @@ public class PartidaAbiertaErpRepository {
                 .list();
     }
 
+    /**
+     * Lo que hace falta para conciliar una partida en varias líneas (AP-364): la identidad, el valor, si la identidad es
+     * única en su carga y si la línea es del reporte vigente.
+     */
+    public record LineaDeCobroFila(
+            long id, String identidadHash, BigDecimal valor, boolean identidadUnica, boolean vigente) {}
+
+    public List<LineaDeCobroFila> lineasDeCobro(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                        SELECT id, identidad_hash, valor, identidad_unica, vigente
+                        FROM partidas_abiertas_erp WHERE id = ANY(CAST(:ids AS bigint[])) ORDER BY id
+                        """)
+                .param("ids", ListaDeIds.comoArreglo(ids))
+                .query((fila, n) -> new LineaDeCobroFila(
+                        fila.getLong("id"),
+                        fila.getString("identidad_hash"),
+                        fila.getBigDecimal("valor"),
+                        fila.getBoolean("identidad_unica"),
+                        fila.getBoolean("vigente")))
+                .list();
+    }
+
     /** El valor de unas cuentas por cobrar, por su id. */
     public Map<Long, BigDecimal> valores(List<Long> ids) {
         Map<Long, BigDecimal> valores = new HashMap<>();

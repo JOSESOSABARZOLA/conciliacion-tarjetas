@@ -552,30 +552,46 @@ public class ExportacionService {
 
     /**
      * Los campos de cada línea: las llaves, el asiento y la cuenta de la cuenta por cobrar del cruce, como están en BC;
-     * el valor del vale y la fecha contable elegida (AP-192).
+     * el valor del vale y la fecha contable elegida (AP-192). El vale de una partida en varias líneas da una línea por
+     * cada una, con su importe: BC cierra cada partida, y entre todas suman el valor del vale (AP-364).
      */
     private List<Map<String, Valor>> lineas(List<VoucherDeCorrida> conciliados, LocalDate fechaContable) {
-        Map<Long, Long> partidaDelVoucher = new HashMap<>();
+        Map<Long, List<Long>> partidasDelVoucher = new HashMap<>();
         enTrozos(
                 conciliados.stream().map(VoucherDeCorrida::id).toList(),
-                trozo -> partidaDelVoucher.putAll(cruces.partidaDeCadaVoucher(trozo)));
+                trozo -> partidasDelVoucher.putAll(cruces.partidaDeCadaVoucher(trozo)));
+        List<Long> ids =
+                partidasDelVoucher.values().stream().flatMap(List::stream).toList();
         Map<Long, PartidaParaExportar> partidas = new HashMap<>();
-        enTrozos(
-                List.copyOf(partidaDelVoucher.values()), trozo -> partidas.putAll(ingesta.partidasParaExportar(trozo)));
+        enTrozos(ids, trozo -> partidas.putAll(ingesta.partidasParaExportar(trozo)));
+        List<Long> deVariasLineas = partidasDelVoucher.values().stream()
+                .filter(suyas -> suyas.size() > 1)
+                .flatMap(List::stream)
+                .toList();
+        Map<Long, Money> importes = new HashMap<>();
+        enTrozos(deVariasLineas, trozo -> importes.putAll(ingesta.valoresDePartidas(trozo)));
         List<Map<String, Valor>> lineas = new ArrayList<>();
         for (VoucherDeCorrida voucher : conciliados) {
-            PartidaParaExportar partida = partidas.get(partidaDelVoucher.get(voucher.id()));
-            if (partida == null) {
+            List<Long> suyas = partidasDelVoucher.getOrDefault(voucher.id(), List.of());
+            if (suyas.isEmpty()) {
                 throw new IllegalStateException("El vale " + voucher.id() + " está conciliado sin cruce vivo");
             }
-            Map<String, Valor> campos = new HashMap<>();
-            campos.put("lote", Valor.texto(partida.lote()));
-            campos.put("voucher", Valor.texto(partida.voucher()));
-            campos.put("asiento", Valor.texto(partida.asiento()));
-            campos.put("cuenta_liquidador_ruc", Valor.texto(partida.cuenta()));
-            campos.put(CAMPO_DE_VALOR, Valor.numero(voucher.valor().valor()));
-            campos.put("fecha_contable", Valor.fecha(fechaContable));
-            lineas.add(campos);
+            for (long partidaId : suyas) {
+                PartidaParaExportar partida = partidas.get(partidaId);
+                Money valor = suyas.size() == 1 ? voucher.valor() : importes.get(partidaId);
+                if (partida == null || valor == null) {
+                    throw new IllegalStateException(
+                            "La cuenta por cobrar " + partidaId + " del vale " + voucher.id() + " no existe");
+                }
+                Map<String, Valor> campos = new HashMap<>();
+                campos.put("lote", Valor.texto(partida.lote()));
+                campos.put("voucher", Valor.texto(partida.voucher()));
+                campos.put("asiento", Valor.texto(partida.asiento()));
+                campos.put("cuenta_liquidador_ruc", Valor.texto(partida.cuenta()));
+                campos.put(CAMPO_DE_VALOR, Valor.numero(valor.valor()));
+                campos.put("fecha_contable", Valor.fecha(fechaContable));
+                lineas.add(campos);
+            }
         }
         return lineas;
     }

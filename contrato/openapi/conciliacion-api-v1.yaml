@@ -1,10 +1,12 @@
-# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). 0.8.0-borrador: porcentaje y error del avance de la corrida (AP-221), nulos del avance y de las transacciones del corte (D-01). 0.9.0-borrador: aplicados y asignadoA de la bandeja de errores (AP-223), nulos del error (D-01). 0.10.0-borrador: verificacion de los sobrantes y derivados (AP-225). 0.11.0-borrador: conciliación contra el estado de cuenta (AP-226). 0.12.0-borrador: líneas de la vista previa, Exportacion y Exportable (AP-228). 0.13.0-borrador: consulta, OPA-079 y OPA-080 (AP-231). 0.20.0-borrador: el proceso en tres etapas (AP-293). 0.22.0-borrador: detalle del voucher, OPA-086 (AP-302). 0.23.0-borrador: el vale y su cuenta por cobrar lado a lado, OPA-086 (AP-306). 0.24.0-borrador: las otras cuentas por cobrar de un cruce propuesto (AP-312). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
+# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). 0.8.0-borrador: porcentaje y error del avance de la corrida (AP-221), nulos del avance y de las transacciones del corte (D-01). 0.9.0-borrador: aplicados y asignadoA de la bandeja de errores (AP-223), nulos del error (D-01). 0.10.0-borrador: verificacion de los sobrantes y derivados (AP-225). 0.11.0-borrador: conciliación contra el estado de cuenta (AP-226). 0.12.0-borrador: líneas de la vista previa, Exportacion y Exportable (AP-228). 0.13.0-borrador: consulta, OPA-079 y OPA-080 (AP-231). 0.20.0-borrador: el proceso en tres etapas (AP-293). 0.22.0-borrador: detalle del voucher, OPA-086 (AP-302). 0.23.0-borrador: el vale y su cuenta por cobrar lado a lado, OPA-086 (AP-306). 0.24.0-borrador: las otras cuentas por cobrar de un cruce propuesto (AP-312). 0.25.0-borrador: conciliar una partida en varias líneas desde la bandeja (AP-364). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
 # Generado a partir de DOC-015 §5.4.3 y SCREEN_API_MAPPING.md §4 (PROMPT 11).
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.24.0-borrador
-  description: '**0.24.0-borrador (AP-312, 09-dic-2026):** las otras cuentas por cobrar de un cruce propuesto (HU-020; SCR-009). `CrucePropuesto` de `getCortesXMatchesDebiles` suma `otrasDelLoteYVoucher`, las otras cuentas por cobrar de la carga del cruce con el lote y el voucher del vale, hasta 10, con la estructura del rastro de un error (`CuentaPorCobrarDelRastro`: lo que no coincide con el vale y si ya está cruzada con otro); y `porImporte`, si se propone por ser la única con el importe del vale (AP-266). Solo suma: nada de lo anterior cambia.
+  version: 0.25.0-borrador
+  description: '**0.25.0-borrador (AP-364, 14-dic-2026):** conciliar una partida en varias líneas desde la bandeja de errores (EXC-03, V4 §4.6; HU-036; SCR-008). `postErroresAcciones` (OPA-027) suma la acción `CONCILIAR_VARIAS_LINEAS`: concilia el vale de un error `PARTIDA_EN_VARIAS_LINEAS` con todas sus cuentas por cobrar candidatas, que juntas suman su importe; uno a uno y con `parametros.justificacion` obligatoria. Solo aparece en `accionesDisponibles` de un error con ese motivo; en él, `valorAx` es la suma de sus líneas. Solo suma: nada de lo anterior cambia.
+
+  **0.24.0-borrador (AP-312, 09-dic-2026):** las otras cuentas por cobrar de un cruce propuesto (HU-020; SCR-009). `CrucePropuesto` de `getCortesXMatchesDebiles` suma `otrasDelLoteYVoucher`, las otras cuentas por cobrar de la carga del cruce con el lote y el voucher del vale, hasta 10, con la estructura del rastro de un error (`CuentaPorCobrarDelRastro`: lo que no coincide con el vale y si ya está cruzada con otro); y `porImporte`, si se propone por ser la única con el importe del vale (AP-266). Solo suma: nada de lo anterior cambia.
 
   **0.23.0-borrador (AP-306, 08-dic-2026):** el vale y su cuenta por cobrar lado a lado en el detalle de un voucher (HU-051; SCR-007). `CruceDelVale` de `getTransaccionesX` (OPA-086) suma `llaves`, los datos que exigía la regla del cruce en el orden del pack, y `noCoinciden`, los datos del vale que no coinciden con los de la cuenta por cobrar, comparados normalizados como en el rastro de un error. Los dos con los nombres `lote`, `voucher`, `autorizacion`, `fecha` y `valor`. Solo suma: nada de lo anterior cambia.
 
@@ -2981,7 +2983,7 @@ paths:
       x-historias: HU-036, HU-037, HU-038, HU-039
       x-roles-diseno: AN, CO, AD
       x-propuestas: PAP-04
-      x-validaciones: 'Lote parcial: se informa por fila; justificación obligatoria al descartar (restricción del modelo)'
+      x-validaciones: 'Lote parcial: se informa por fila; justificación obligatoria al descartar (restricción del modelo) y al conciliar con varias líneas (AP-364)'
       requestBody:
         required: true
         content:
@@ -3003,6 +3005,7 @@ paths:
                   - CORREGIR_VOUCHER
                   - DERIVAR_SOBRANTE
                   - DESCARTAR
+                  - CONCILIAR_VARIAS_LINEAS
                 parametros:
                   type: object
                   properties:

@@ -214,6 +214,13 @@ public final class GeneradorDeSinteticos {
                 EscenarioDiners.crear(corte, semilla).partidasConOtraDeOtroImporte());
     }
 
+    /** El reporte de la entrega con un vale exacto registrado en dos líneas que suman su importe (AP-364). */
+    public static byte[] reporteBcConUnaEnVariasLineas(Path config, LocalDate corte, long semilla) {
+        return ReporteBcSintetico.escribir(
+                LayoutsDelRepositorio.leer(config).reporteBc().campos(),
+                EscenarioDiners.crear(corte, semilla).partidasConUnaEnVariasLineas());
+    }
+
     /** El reporte de la entrega con una cuenta por cobrar parecida para un vale sin registro (AP-276). */
     public static byte[] reporteBcConUnaParecida(Path config, LocalDate corte, long semilla) {
         return ReporteBcSintetico.escribir(

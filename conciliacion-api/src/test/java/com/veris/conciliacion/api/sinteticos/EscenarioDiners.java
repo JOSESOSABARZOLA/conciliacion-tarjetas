@@ -236,6 +236,46 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
     }
 
     /**
+     * Las partidas del reporte con el primer vale exacto registrado en dos líneas (AP-364; EXC-03): las dos con su lote,
+     * su voucher y su autorización, ninguna con su importe, y juntas lo suman al centavo.
+     */
+    List<PartidaBcSintetica> partidasConUnaEnVariasLineas() {
+        ValeSintetico partido = vales.stream()
+                .filter(vale -> vale.caso() == CasoSintetico.EXACTO)
+                .findFirst()
+                .orElseThrow();
+        BigDecimal primera = partido.total().divide(BigDecimal.TWO, 2, RoundingMode.DOWN);
+        List<PartidaBcSintetica> enDos = new ArrayList<>();
+        for (PartidaBcSintetica partida : partidas) {
+            if (esLaDe(partida, partido)) {
+                enDos.add(new PartidaBcSintetica(
+                        partida.lote(),
+                        partida.voucher(),
+                        partida.autorizacion(),
+                        partida.asiento(),
+                        partida.perfil(),
+                        primera,
+                        partida.fechaVencimiento(),
+                        partida.cuenta(),
+                        partida.caso()));
+            } else {
+                enDos.add(partida);
+            }
+        }
+        enDos.add(new PartidaBcSintetica(
+                partido.lote(),
+                partido.voucher(),
+                partido.autorizacion(),
+                asiento(enDos.size()),
+                PERFIL_DINERS,
+                partido.total().subtract(primera),
+                partido.fechaVale(),
+                CUENTA_DINERS,
+                partido.caso()));
+        return List.copyOf(enDos);
+    }
+
+    /**
      * Las partidas del reporte y, además, una cuenta por cobrar parecida para el primer vale sin registro: con su lote y
      * su voucher, pero con otra autorización y un dólar más. No es candidata en ningún nivel: el vale sigue sin
      * registro, y el rastro la muestra como parecida (AP-276, D-T1).

@@ -146,7 +146,9 @@ export type AccionDeError =
   | 'MARCAR_INVESTIGACION'
   | 'CORREGIR_VOUCHER'
   | 'DERIVAR_SOBRANTE'
-  | 'DESCARTAR';
+  | 'DESCARTAR'
+  /** Conciliar una partida en varias líneas con todas ellas (AP-364; contrato 0.25.0-borrador). */
+  | 'CONCILIAR_VARIAS_LINEAS';
 
 /** 200 de POST /errores/acciones: lo que se aplicó y lo que no, fila por fila (contrato 0.9.0-borrador). */
 export interface ResultadoDeAcciones {

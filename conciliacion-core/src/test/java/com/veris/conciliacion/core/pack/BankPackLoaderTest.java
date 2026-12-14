@@ -601,8 +601,8 @@ class BankPackLoaderTest {
     }
 
     @Test
-    @DisplayName("CP-019-02-9 Los niveles del cruce salen del pack en su orden, cada uno con sus llaves y con si pide"
-            + " confirmación; las llaves de todos se normalizan")
+    @DisplayName("CP-019-02-9 Los niveles del cruce salen del pack en su orden, cada uno con sus llaves, con si pide"
+            + " confirmación y con si señala las varias líneas (AP-364); las llaves de todos se normalizan")
     void nivelesDeCruce() {
         ContenidoPack pack = cambiar(
                 liquidadorBase(),
@@ -610,7 +610,8 @@ class BankPackLoaderTest {
                 "  catalogo_motivos_error:",
                 "    - { id: por-valor, tipo: debil, llaves: [lote, voucher, valor_total],"
                         + " requiere_validacion_manual: true }\n"
-                        + "    - { id: revisado, tipo: exacto, llaves: [valor_pago], requiere_validacion_manual: true }\n"
+                        + "    - { id: revisado, tipo: exacto, llaves: [valor_pago], requiere_validacion_manual: true,"
+                        + " varias_lineas: true }\n"
                         + "  catalogo_motivos_error:");
 
         BankPack banco = cargar(pack).habilitados().get(BANCO);
@@ -619,7 +620,7 @@ class BankPackLoaderTest {
                 .containsExactly(
                         new NivelDeCruce("exacto", false, List.of("lote", "voucher", "autorizacion"), false),
                         new NivelDeCruce("por-valor", true, List.of("lote", "voucher", "valor_total"), true),
-                        new NivelDeCruce("revisado", false, List.of("valor_pago"), true));
+                        new NivelDeCruce("revisado", false, List.of("valor_pago"), true, true));
         assertThat(banco.llavesDeCruce())
                 .containsExactly("lote", "voucher", "autorizacion", "valor_total", "valor_pago");
     }

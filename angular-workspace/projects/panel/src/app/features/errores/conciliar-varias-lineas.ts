@@ -1,0 +1,90 @@
+import { Component, inject } from '@angular/core';
+import {
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import {
+  MAT_DIALOG_DATA,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { ErrorDeConciliacion } from '../../core/api/contrato';
+import { ImportePipe } from '../../shared/formato/importe-pipe';
+
+/**
+ * Conciliar el vale de una partida en varias líneas con todas sus líneas de AX, con la justificación obligatoria
+ * (AP-364; EXC-03). Lo decide la analista después de revisar el rastro. Devuelve la justificación.
+ */
+@Component({
+  selector: 'conc-conciliar-varias-lineas',
+  imports: [
+    ReactiveFormsModule,
+    MatDialogModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    ImportePipe,
+  ],
+  template: `
+    <h2 mat-dialog-title>Conciliar con sus líneas de AX</h2>
+    <form [formGroup]="formulario" (ngSubmit)="confirmar()">
+      <mat-dialog-content>
+        <p>
+          El vale {{ error.voucher ?? error.id }} de
+          {{ error.valorBanco | importe }} se concilia con todas las cuentas por
+          cobrar de AX con sus mismas llaves, que juntas suman
+          {{ error.valorAx | importe }}. Hágalo solo si son el mismo cobro
+          registrado en varias líneas: revise antes su rastro.
+        </p>
+        <p>
+          El vale queda conciliado y va al archivo del ERP con una línea por
+          cada cuenta por cobrar. Queda quién lo decidió, cuándo y por qué.
+        </p>
+        <mat-form-field appearance="outline" class="campo">
+          <mat-label>Justificación</mat-label>
+          <textarea
+            matInput
+            formControlName="justificacion"
+            rows="3"
+            maxlength="500"
+          ></textarea>
+          @if (justificacion.touched && justificacion.invalid) {
+            <mat-error>Escriba por qué son el mismo cobro.</mat-error>
+          }
+        </mat-form-field>
+      </mat-dialog-content>
+      <mat-dialog-actions align="end">
+        <button mat-button type="button" mat-dialog-close>Cancelar</button>
+        <button mat-flat-button type="submit">Conciliar</button>
+      </mat-dialog-actions>
+    </form>
+  `,
+})
+export class ConciliarVariasLineas {
+  protected readonly error = inject<ErrorDeConciliacion>(MAT_DIALOG_DATA);
+  private readonly dialogo =
+    inject<MatDialogRef<ConciliarVariasLineas, string>>(MatDialogRef);
+
+  protected readonly justificacion = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, Validators.maxLength(500)],
+  });
+  /** Con su grupo: un formulario sin [formGroup] se enviaría de forma nativa y recargaría la página. */
+  protected readonly formulario = new FormGroup({
+    justificacion: this.justificacion,
+  });
+
+  protected confirmar(): void {
+    const texto = this.justificacion.value.trim();
+    if (this.justificacion.invalid || texto === '') {
+      this.justificacion.markAsTouched();
+      return;
+    }
+    this.dialogo.close(texto);
+  }
+}

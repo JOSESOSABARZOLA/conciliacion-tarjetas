@@ -11,8 +11,16 @@ import java.util.List;
  * @param llaves los campos canónicos que deben coincidir, todos y por igualdad exacta
  * @param requiereConfirmacion si sus cruces se proponen para que los confirme una persona (RB-26), en lugar de
  *     conciliar solos
+ * @param variasLineas si señala el vale registrado en AX en varias líneas: varias candidatas con sus llaves, ninguna
+ *     con su importe, que juntas lo suman al centavo; no las concilia, lo decide la analista (AP-364; EXC-03)
  */
-public record NivelDeCruce(String id, boolean debil, List<String> llaves, boolean requiereConfirmacion) {
+public record NivelDeCruce(
+        String id, boolean debil, List<String> llaves, boolean requiereConfirmacion, boolean variasLineas) {
+
+    /** Un nivel que no señala las varias líneas. */
+    public NivelDeCruce(String id, boolean debil, List<String> llaves, boolean requiereConfirmacion) {
+        this(id, debil, llaves, requiereConfirmacion, false);
+    }
 
     public NivelDeCruce {
         llaves = List.copyOf(llaves);

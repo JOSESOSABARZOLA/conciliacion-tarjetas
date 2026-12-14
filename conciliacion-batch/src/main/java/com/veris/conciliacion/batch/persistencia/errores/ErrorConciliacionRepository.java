@@ -281,6 +281,28 @@ public class ErrorConciliacionRepository {
     }
 
     /**
+     * El error de una partida en varias líneas que la analista concilia (AP-364): queda resuelto con el primero de sus
+     * cruces y con su justificación. Vacío si ya no se podía tratar.
+     */
+    public Optional<String> resolverConVariasLineas(
+            long id, long matchId, String justificacion, long usuarioId, OffsetDateTime ahora) {
+        return plantilla
+                .queryForList(
+                        "UPDATE errores_conciliacion SET estado = 'RESUELTO_MATCH', resuelto_match_id = :match,"
+                                + " justificacion = :justificacion, resuelto_por = :usuario, resuelto_at = :ahora"
+                                + " WHERE id = :id AND motivo = 'PARTIDA_EN_VARIAS_LINEAS' AND estado IN " + TRATABLES
+                                + " RETURNING estado",
+                        new MapSqlParameterSource("id", id)
+                                .addValue("match", matchId)
+                                .addValue("justificacion", justificacion)
+                                .addValue("usuario", usuarioId)
+                                .addValue("ahora", ahora),
+                        String.class)
+                .stream()
+                .findFirst();
+    }
+
+    /**
      * Los errores abiertos de los vales de archivos anulados (AP-321) se descartan con su justificación: el vale ya no
      * existe para la conciliación.
      *

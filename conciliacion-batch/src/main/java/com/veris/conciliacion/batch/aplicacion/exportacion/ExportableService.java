@@ -45,6 +45,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -169,11 +170,17 @@ public class ExportableService {
         List<Long> ids = vales.stream().map(TransaccionDelCorte::id).toList();
         Map<Long, Money> comisiones = calculos.comisiones(ids);
         Map<Long, String> documentos = exportaciones.documentosDelErp(ids);
-        Map<Long, Long> partidaDelVale = cruces.partidaDeCadaVoucher(ids);
-        Map<Long, PartidaParaExportar> partidas = ingesta.partidasParaExportar(List.copyOf(partidaDelVale.values()));
+        Map<Long, List<Long>> partidasDelVale = cruces.partidaDeCadaVoucher(ids);
+        Map<Long, PartidaParaExportar> partidas = ingesta.partidasParaExportar(
+                partidasDelVale.values().stream().flatMap(List::stream).toList());
         List<List<String>> filas = new ArrayList<>();
         for (TransaccionDelCorte vale : vales) {
-            PartidaParaExportar partida = partidas.get(partidaDelVale.get(vale.id()));
+            // Una partida en varias líneas lleva todos sus asientos (AP-364)
+            String asientos = partidasDelVale.getOrDefault(vale.id(), List.of()).stream()
+                    .map(partidas::get)
+                    .filter(Objects::nonNull)
+                    .map(PartidaParaExportar::asiento)
+                    .collect(Collectors.joining("; "));
             filas.add(Arrays.asList(
                     vale.liquidacion(),
                     vale.voucher(),
@@ -185,7 +192,7 @@ public class ExportableService {
                             .map(Money::toString)
                             .orElse(null),
                     vale.estado(),
-                    partida == null ? null : partida.asiento(),
+                    asientos.isEmpty() ? null : asientos,
                     documentos.get(vale.id())));
         }
         return registrar(corte, CONCILIADO, "conciliado", "Conciliado", COLUMNAS_CONCILIADO, filas, usuarioId);

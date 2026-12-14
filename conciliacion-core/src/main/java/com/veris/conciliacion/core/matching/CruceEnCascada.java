@@ -1,5 +1,6 @@
 package com.veris.conciliacion.core.matching;
 
+import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.Colision;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.Conciliado;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.DiferenciaDeValor;
@@ -128,10 +129,17 @@ public final class CruceEnCascada {
             }
         }
         if (candidatas.size() > 1 || disputada || !partida.identidadUnica()) {
-            return new Colision(vale.id(), candidatas, nivel.id(), causa(candidatas, disputada), nivel.llaves(), (int)
-                    candidatas.stream()
-                            .filter(candidata -> candidata.valor().compareTo(vale.valor()) == 0)
-                            .count());
+            int conSuImporte = (int) candidatas.stream()
+                    .filter(candidata -> candidata.valor().compareTo(vale.valor()) == 0)
+                    .count();
+            CausaDeColision causa = causa(candidatas, disputada);
+            if (causa == CausaDeColision.VARIAS_CANDIDATAS
+                    && nivel.variasLineas()
+                    && conSuImporte == 0
+                    && sumanElImporte(vale, candidatas)) {
+                causa = CausaDeColision.SUMAN_EL_IMPORTE;
+            }
+            return new Colision(vale.id(), candidatas, nivel.id(), causa, nivel.llaves(), conSuImporte);
         }
         if (partida.valor().compareTo(vale.valor()) != 0) {
             return new DiferenciaDeValor(vale.id(), partida, vale.valor().menos(partida.valor()), nivel.id());
@@ -142,6 +150,15 @@ public final class CruceEnCascada {
     }
 
     /** Por qué no se concilia (AP-271): la disputa con otro vale primero, luego la línea repetida en el reporte. */
+    /**
+     * Si todas las candidatas juntas suman el importe del vale al centavo (AP-364, P3). Todas, nunca una parte: elegir
+     * qué líneas sumar sería elegir entre ellas (RB-27).
+     */
+    private static boolean sumanElImporte(VoucherACruzar vale, List<PartidaCandidata> candidatas) {
+        Money suma = candidatas.stream().map(PartidaCandidata::valor).reduce(Money.CERO, Money::mas);
+        return suma.compareTo(vale.valor()) == 0;
+    }
+
     private static CausaDeColision causa(List<PartidaCandidata> candidatas, boolean disputada) {
         if (disputada) {
             return CausaDeColision.COMPARTIDA_CON_OTRO_VALE;

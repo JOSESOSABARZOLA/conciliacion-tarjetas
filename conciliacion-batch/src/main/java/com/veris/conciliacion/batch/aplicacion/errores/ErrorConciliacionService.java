@@ -3,7 +3,12 @@ package com.veris.conciliacion.batch.aplicacion.errores;
 import com.veris.conciliacion.batch.aplicacion.auditoria.AuditoriaService;
 import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
+import com.veris.conciliacion.batch.aplicacion.cruce.CruceService;
+import com.veris.conciliacion.batch.aplicacion.cruce.CruceService.LineaACruzar;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.LineaDeCobro;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
+import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
 import com.veris.conciliacion.batch.aplicacion.voucher.EstadoVoucherService;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.ValeDelSobrante;
@@ -13,6 +18,7 @@ import com.veris.conciliacion.batch.persistencia.errores.ErrorConciliacionReposi
 import com.veris.conciliacion.batch.persistencia.errores.ErrorConciliacionRepository.ResolucionPorCruce;
 import com.veris.conciliacion.batch.persistencia.errores.SobranteRepository;
 import com.veris.conciliacion.batch.persistencia.errores.SobranteRepository.SobranteNuevo;
+import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.exporterp.TextoDeSobrante;
 import com.veris.conciliacion.core.matching.ErrorDelVoucher;
 import com.veris.conciliacion.core.puertos.Reloj;
@@ -24,6 +30,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
@@ -47,8 +55,13 @@ public class ErrorConciliacionService {
         MARCAR_INVESTIGACION,
         CORREGIR_VOUCHER,
         DERIVAR_SOBRANTE,
-        DESCARTAR
+        DESCARTAR,
+        /** Conciliar el vale con las varias líneas en que AX registró su cobro (AP-364; EXC-03). */
+        CONCILIAR_VARIAS_LINEAS
     }
+
+    /** El motivo del error que se concilia con sus varias líneas. */
+    public static final String MOTIVO_VARIAS_LINEAS = "PARTIDA_EN_VARIAS_LINEAS";
 
     /** Por qué cada acción que aún no se hace no está disponible (AP-223). */
     public static final Map<Accion, String> NO_DISPONIBLES = noDisponibles();
@@ -64,6 +77,15 @@ public class ErrorConciliacionService {
         return derivable
                 ? List.of(Accion.DESCARTAR, Accion.MARCAR_INVESTIGACION, Accion.DERIVAR_SOBRANTE)
                 : List.of(Accion.DESCARTAR, Accion.MARCAR_INVESTIGACION);
+    }
+
+    /** Lo mismo, y conciliar con sus varias líneas si el error es de una partida en varias líneas (AP-364). */
+    public static List<Accion> disponibles(boolean derivable, String motivo) {
+        List<Accion> acciones = new ArrayList<>(disponibles(derivable));
+        if (MOTIVO_VARIAS_LINEAS.equals(motivo)) {
+            acciones.add(Accion.CONCILIAR_VARIAS_LINEAS);
+        }
+        return List.copyOf(acciones);
     }
 
     /** Un error que entra en un reproceso, con su vale. */
@@ -89,6 +111,8 @@ public class ErrorConciliacionService {
     private final VerificacionDeSobrante verificacion;
     private final CatalogoQueryService catalogos;
     private final BankPackQueryService packs;
+    private final IngestaQueryService ingesta;
+    private final CruceService cruces;
     private final AuditoriaService auditoria;
     private final Reloj reloj;
     private final TransactionTemplate transaccion;
@@ -102,6 +126,8 @@ public class ErrorConciliacionService {
             VerificacionDeSobrante verificacion,
             CatalogoQueryService catalogos,
             BankPackQueryService packs,
+            IngestaQueryService ingesta,
+            CruceService cruces,
             AuditoriaService auditoria,
             Reloj reloj,
             PlatformTransactionManager transacciones) {
@@ -113,6 +139,8 @@ public class ErrorConciliacionService {
         this.verificacion = verificacion;
         this.catalogos = catalogos;
         this.packs = packs;
+        this.ingesta = ingesta;
+        this.cruces = cruces;
         this.auditoria = auditoria;
         this.reloj = reloj;
         this.transaccion = new TransactionTemplate(transacciones);
@@ -184,23 +212,37 @@ public class ErrorConciliacionService {
                 continue;
             }
             Optional<String> noTratable = noTratable(errorId)
-                    .or(() -> accion == Accion.DERIVAR_SOBRANTE ? noDerivable(errorId) : Optional.empty());
+                    .or(() -> accion == Accion.DERIVAR_SOBRANTE ? noDerivable(errorId) : Optional.empty())
+                    .or(() -> accion == Accion.CONCILIAR_VARIAS_LINEAS
+                            ? comprobarVariasLineas(errorId).problema()
+                            : Optional.empty());
             if (noTratable.isPresent()) {
                 rechazados.add(new Rechazado(errorId, "No se aplicó " + accion, noTratable.get()));
                 continue;
             }
-            Optional<String> estado = transaccion.execute(estadoDeLaTransaccion -> {
-                Optional<String> nuevo = switch (accion) {
-                    case DESCARTAR -> descartarUno(errorId, justificacion.orElseThrow(), usuarioId);
-                    case MARCAR_INVESTIGACION -> investigarUno(errorId, usuarioId, usuarioId);
-                    case DERIVAR_SOBRANTE -> derivarUno(errorId, usuarioId);
-                    default -> Optional.empty();
-                };
-                if (nuevo.isEmpty()) {
-                    estadoDeLaTransaccion.setRollbackOnly();
-                }
-                return nuevo;
-            });
+            Optional<String> estado;
+            try {
+                estado = transaccion.execute(estadoDeLaTransaccion -> {
+                    Optional<String> nuevo = switch (accion) {
+                        case DESCARTAR -> descartarUno(errorId, justificacion.orElseThrow(), usuarioId);
+                        case MARCAR_INVESTIGACION -> investigarUno(errorId, usuarioId, usuarioId);
+                        case DERIVAR_SOBRANTE -> derivarUno(errorId, usuarioId);
+                        case CONCILIAR_VARIAS_LINEAS ->
+                            conciliarVariasLineasUno(errorId, justificacion.orElseThrow(), usuarioId);
+                        default -> Optional.empty();
+                    };
+                    if (nuevo.isEmpty()) {
+                        estadoDeLaTransaccion.setRollbackOnly();
+                    }
+                    return nuevo;
+                });
+            } catch (DuplicateKeyException e) {
+                rechazados.add(new Rechazado(
+                        errorId,
+                        "No se aplicó " + accion,
+                        "Una de sus cuentas por cobrar ya está cruzada con otro vale: vuelva a cargar la bandeja"));
+                continue;
+            }
             estado.ifPresentOrElse(
                     nuevo -> aplicados.add(new Aplicado(errorId, nuevo)),
                     () -> rechazados.add(new Rechazado(
@@ -361,6 +403,111 @@ public class ErrorConciliacionService {
         return comprobada.pasa()
                 ? Optional.empty()
                 : Optional.of("No pasa la verificación del sobrante (VF-28): " + comprobada.queFalla());
+    }
+
+    /**
+     * Lo que se comprueba antes de conciliar una partida en varias líneas: las premisas de AP-364 otra vez, con los datos
+     * de ahora. El problema, si lo hay, va en palabras de la analista.
+     */
+    private record VariasLineas(Optional<String> problema, ValeDelSobrante vale, List<LineaDeCobro> lineas, long pack) {
+
+        static VariasLineas no(String problema) {
+            return new VariasLineas(Optional.of(problema), null, List.of(), 0);
+        }
+    }
+
+    private VariasLineas comprobarVariasLineas(long errorId) {
+        ErrorConciliacionRepository.ErrorFila error = errores.porId(errorId).orElseThrow();
+        if (!MOTIVO_VARIAS_LINEAS.equals(error.motivo())) {
+            return VariasLineas.no("Solo un error de «Partida en varias líneas» se concilia con sus líneas");
+        }
+        ValeDelSobrante vale =
+                vouchers.paraSobrante(List.of(error.transaccionId())).get(error.transaccionId());
+        if (vale == null || !"NO_CUADRADA".equals(vale.estado())) {
+            return VariasLineas.no(
+                    "Solo se concilia un vale sin cuadrar; este está " + (vale == null ? "sin datos" : vale.estado()));
+        }
+        List<Long> ids = new ArrayList<>();
+        JSON.readTree(Optional.ofNullable(error.candidatos()).orElse("[]"))
+                .forEach(candidata -> ids.add(candidata.path("partida_erp_id").asLong()));
+        List<LineaDeCobro> lineas = ingesta.lineasDeCobro(ids);
+        if (ids.size() < 2 || lineas.size() != ids.size()) {
+            return VariasLineas.no("El error no tiene sus líneas de AX completas: reprocese el corte");
+        }
+        if (lineas.stream().anyMatch(linea -> !linea.vigente())) {
+            return VariasLineas.no("Se cargó un reporte de AX más reciente: reprocese el corte antes de conciliarlo");
+        }
+        if (lineas.stream().anyMatch(linea -> !linea.identidadUnica())) {
+            return VariasLineas.no("Una de las líneas está repetida en el reporte de AX: no se suma");
+        }
+        if (lineas.stream().anyMatch(linea -> linea.valor().compareTo(vale.valor()) == 0)) {
+            return VariasLineas.no("Una de las líneas tiene el importe del vale: no es una partida en varias líneas");
+        }
+        Money suma = lineas.stream().map(LineaDeCobro::valor).reduce(Money.CERO, Money::mas);
+        if (suma.compareTo(vale.valor()) != 0) {
+            return VariasLineas.no(
+                    "Las líneas suman " + suma + " y el vale " + vale.valor() + ": no cuadran al centavo");
+        }
+        Optional<Long> pack =
+                catalogos.codigoDeBanco(vale.bancoId()).flatMap(packs::packDe).map(PackDesplegado::bankPackId);
+        if (pack.isEmpty()) {
+            return VariasLineas.no("El liquidador del vale no tiene un pack habilitado");
+        }
+        return new VariasLineas(Optional.empty(), vale, lineas, pack.get());
+    }
+
+    /**
+     * Concilia el vale del error con sus varias líneas (AP-364): un cruce manual confirmado por cada línea, el vale
+     * conciliado y el error resuelto con su justificación. Vacío si algo cambió entretanto: la transacción se deshace.
+     *
+     * @throws DuplicateKeyException si una línea se cruzó con otro vale entretanto (RB-33)
+     */
+    private Optional<String> conciliarVariasLineasUno(long errorId, String justificacion, long usuarioId) {
+        VariasLineas comprobadas = comprobarVariasLineas(errorId);
+        if (comprobadas.problema().isPresent()) {
+            return Optional.empty();
+        }
+        long valeId = comprobadas.vale().id();
+        OffsetDateTime ahora = ahora();
+        List<Long> creados = cruces.cruzarVariasLineas(
+                valeId,
+                comprobadas.lineas().stream()
+                        .map(linea -> new LineaACruzar(linea.id(), linea.identidadHash()))
+                        .toList(),
+                comprobadas.pack(),
+                usuarioId,
+                ahora);
+        if (estados.conciliarErrores(List.of(valeId)) != 1) {
+            return Optional.empty();
+        }
+        Optional<String> estado =
+                errores.resolverConVariasLineas(errorId, creados.getFirst(), justificacion, usuarioId, ahora);
+        if (estado.isEmpty()) {
+            return Optional.empty();
+        }
+        for (int i = 0; i < creados.size(); i++) {
+            auditoria.registrar(
+                    usuarioId,
+                    "MATCH_CONFIRMADO",
+                    "matches",
+                    creados.get(i),
+                    Map.of(
+                            "transaccion_id", Long.toString(valeId),
+                            "partida_erp_id",
+                                    Long.toString(comprobadas.lineas().get(i).id()),
+                            "regla", CruceService.REGLA_VARIAS_LINEAS,
+                            "error_id", Long.toString(errorId)));
+        }
+        auditoria.registrar(
+                usuarioId,
+                "ERROR_CONCILIADO_VARIAS_LINEAS",
+                TABLA,
+                errorId,
+                Map.of(
+                        "justificacion", justificacion,
+                        "lineas", Integer.toString(creados.size()),
+                        "matches", creados.stream().map(String::valueOf).collect(Collectors.joining(","))));
+        return estado;
     }
 
     private Optional<String> investigarUno(long errorId, long asignadoA, long usuarioId) {
