@@ -1,0 +1,81 @@
+@let porDecidir = resumen().liquidacionesPorDecidir;
+<section
+  class="etapa-banco seccion"
+  [class.pendiente]="!resumen().bancoListo"
+  [class.lista]="resumen().bancoListo"
+  aria-labelledby="titulo-etapa"
+>
+  <p class="etiqueta-de-etapa">Etapa 2 · Decidir con el banco</p>
+  <h2 id="titulo-etapa" class="titulo-de-etapa">
+    @if (resumen().bancoListo) {
+      <conc-icono nombre="verificacion" />
+      Etapa 2 lista
+    } @else if (resumen().propuestas === 1) {
+      1 liquidación espera su confirmación
+    } @else if (resumen().propuestas > 1) {
+      {{ resumen().propuestas }} liquidaciones esperan su confirmación
+    } @else if (porDecidir === 1) {
+      Falta 1 liquidación por decidir
+    } @else {
+      Faltan {{ porDecidir }} liquidaciones por decidir
+    }
+  </h2>
+  @if (resumen().bancoListo) {
+    <p>Ninguna liquidación espera una decisión: ya se puede conciliar con las cuentas por cobrar lo que pagó el banco.</p>
+    <a mat-flat-button [routerLink]="['/cortes', corteId()]">Ir a conciliar con las cuentas por cobrar</a>
+  } @else {
+    <p>Mientras falten, no se concilia con las cuentas por cobrar ni se genera el archivo para el ERP.</p>
+    <ul class="chips-de-etapa" aria-label="Qué espera cada liquidación">
+      <li class="chip cuadran">
+        <conc-icono nombre="verificacion" />
+        {{ resumen().porConfirmarExactos }} {{ resumen().porConfirmarExactos === 1 ? 'cuadra' : 'cuadran' }} al centavo ·
+        <span class="importe">{{ resumen().montoPorConfirmarExactos | importe }}</span>
+      </li>
+      @if (resumen().propuestas > resumen().porConfirmarExactos) {
+        <li class="chip">Hay propuestas con otro monto: se deciden una a una</li>
+      }
+      <li class="chip">{{ resumen().colisiones }} con varias acreditaciones</li>
+    </ul>
+    @if (puedeOperar()) {
+      <div class="acciones-de-etapa">
+        @if (resumen().porConfirmarExactos > 0) {
+          <button mat-flat-button type="button" [disabled]="trabajando()" (click)="confirmarLasQueCuadran.emit()">
+            <conc-icono nombre="verificacion" />
+            {{
+              resumen().porConfirmarExactos === 1
+                ? 'Confirmar la que cuadra'
+                : 'Confirmar las ' + resumen().porConfirmarExactos + ' que cuadran'
+            }}
+          </button>
+        }
+        @if (resumen().propuestas > 0) {
+          <button mat-stroked-button type="button" (click)="revisarUnaPorUna.emit()">Revisar una por una</button>
+        }
+      </div>
+    }
+    <p class="nota-de-etapa">
+      Solo entran las que tienen diferencia USD 0,00 y una sola acreditación. Las que tienen otro monto o varias
+      acreditaciones siguen pidiendo una decisión individual con justificación.
+    </p>
+  }
+  @if (omitidos().length > 0) {
+    <div class="omitidos" role="status">
+      <p><strong>No entraron en el bloque:</strong></p>
+      <ul>
+        @for (omitido of omitidos(); track omitido.cruceId) {
+          <li>{{ omitido.motivo }}</li>
+        }
+      </ul>
+    </div>
+  }
+  @if (resumen().colisiones > 0) {
+    <p role="note">
+      {{
+        resumen().colisiones === 1
+          ? '1 liquidación tiene varias acreditaciones posibles'
+          : resumen().colisiones + ' liquidaciones tienen varias acreditaciones posibles'
+      }}: no frenan la etapa, pero sus vales esperan al banco hasta que una persona decida cuál es el pago. Revíselas
+      en «Varias acreditaciones por revisar».
+    </p>
+  }
+</section>

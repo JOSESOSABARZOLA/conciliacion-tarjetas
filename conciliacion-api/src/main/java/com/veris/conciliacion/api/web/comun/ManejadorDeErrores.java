@@ -88,6 +88,8 @@ public class ManejadorDeErrores {
             // Decidir el pago entre varias acreditaciones (OPA-085; AP-296)
             case ACREDITACION_NO_VALIDA -> responder(422, "ACREDITACION_NO_VALIDA", error.getMessage(), List.of());
             case MOTIVO_OBLIGATORIO -> responder(422, "MOTIVO_OBLIGATORIO", error.getMessage(), List.of());
+            // Confirmar en bloque las que cuadran (OPA-087; AP-372)
+            case DECLARACION_OBLIGATORIA -> responder(422, "DECLARACION_OBLIGATORIA", error.getMessage(), List.of());
         };
     }
 

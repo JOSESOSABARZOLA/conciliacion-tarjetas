@@ -14,7 +14,6 @@
   }
 }
 
-.etapa p,
 .revisar > p {
   margin: 8px 0 0;
 }
@@ -100,10 +99,45 @@
   }
 }
 
-.etapa {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--conc-separador);
+.falta-confirmar {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--conc-texto-secundario);
+}
+
+.volver-a-cargar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 16px;
+}
+
+// La selección para confirmar en bloque: aparece al elegir y se anuncia al lector (aria-live).
+.barra-de-seleccion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  margin: 8px 0;
+
+  &:empty {
+    margin: 0;
+  }
+}
+
+.cuantas-elegidas {
+  font-weight: 600;
+}
+
+.eleccion {
+  width: 1%;
+}
+
+tr.elegida {
+  background: var(--conc-marca-tenue);
 }
 
 .desglose {

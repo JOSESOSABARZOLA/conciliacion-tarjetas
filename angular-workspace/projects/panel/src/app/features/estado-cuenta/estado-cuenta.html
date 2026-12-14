@@ -2,19 +2,20 @@
   [titulo]="titulo()"
   [contexto]="contexto()"
 >
+  <!-- Las migas ya llevan al corte (AP-372): sin «Volver al corte». Ya cruzado, cruzar deja de ser lo principal. -->
   <ng-container conc-acciones>
-    <a mat-button [routerLink]="['/cortes', corte()]">
-      <conc-icono nombre="anterior" />
-      Volver al corte
-    </a>
-    <a mat-stroked-button [href]="rutaDelLibro()" download>
+    <a mat-button [href]="rutaDelLibro()" download>
       <conc-icono nombre="descargar" />
-      Descargar el libro de cuadre (Excel)
+      Libro de cuadre (Excel)
     </a>
     @if (puedeOperar()) {
-      <button mat-flat-button type="button" [disabled]="trabajando()" (click)="cruzar()">
-        Cruzar con el estado de cuenta
-      </button>
+      @if (yaSeCruzo()) {
+        <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="cruzar()">Volver a cruzar</button>
+      } @else {
+        <button mat-flat-button type="button" [disabled]="trabajando()" (click)="cruzar()">
+          Cruzar con el estado de cuenta
+        </button>
+      }
     }
   </ng-container>
 </conc-encabezado>
@@ -26,12 +27,29 @@
 
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />
+  @if (bloqueFallido()) {
+    <p class="volver-a-cargar">
+      No se confirmó ninguna liquidación.
+      <button mat-stroked-button type="button" (click)="volverACargar()">Volver a cargar el estado de cuenta</button>
+    </p>
+  }
 }
 
 @if (vista(); as datos) {
   @if (datos.liquidaciones.length > 0) {
     <!-- Arriba, el resumen del banco como en el prototipo (AP-313): el control con sus tres cifras y la etapa 2; al
          lado, cuántas liquidaciones hay de cada resultado. Los importes por resultado no los trae el contrato (C4). -->
+    <!-- Lo primero, la decisión pendiente (AP-372). -->
+    <conc-etapa-banco
+      [resumen]="datos.resumen"
+      [corteId]="corte()"
+      [puedeOperar]="puedeOperar()"
+      [trabajando]="trabajando()"
+      [omitidos]="omitidos()"
+      (confirmarLasQueCuadran)="confirmarLasQueCuadran()"
+      (revisarUnaPorUna)="revisarUnaPorUna()"
+    />
+
     <div class="resumen seccion">
       <div class="principal">
         <section class="control" aria-labelledby="titulo-control">
@@ -39,12 +57,18 @@
             <h2 id="titulo-control" class="titulo-seccion">Control del corte</h2>
             <p class="veredicto" [class.cuadra]="datos.resumen.totales.cuadra" [class.no-cuadra]="!datos.resumen.totales.cuadra">
               <conc-icono [nombre]="datos.resumen.totales.cuadra ? 'verificacion' : 'exclamacion'" />
-              {{
-                datos.resumen.totales.cuadra
-                  ? 'Cuadra: lo acreditado es igual al valor a pagar de las liquidaciones'
-                  : 'No cuadra: lo acreditado no es igual al valor a pagar de las liquidaciones'
-              }}
+              @if (datos.resumen.totales.cuadra && datos.resumen.propuestas > 0) {
+                Los montos cuadran
+              } @else if (datos.resumen.totales.cuadra) {
+                Cuadra: lo acreditado es igual al valor a pagar de las liquidaciones
+              } @else {
+                No cuadra: lo acreditado no es igual al valor a pagar de las liquidaciones
+              }
             </p>
+            @if (datos.resumen.totales.cuadra && datos.resumen.propuestas > 0) {
+              <!-- Sin contradicción con la etapa 2 (AP-372): los montos cuadran, pero cada pago lo confirma una persona -->
+              <p class="falta-confirmar">Falta que una persona confirme cada pago</p>
+            }
           </div>
           <dl class="cifras">
             <div>
@@ -67,39 +91,6 @@
             <p role="note">
               El total cuadra, pero hay liquidaciones por decidir o sin su pago: una diferencia puede compensar otra. Revíselas
               por el semáforo.
-            </p>
-          }
-        </section>
-        <section class="etapa" aria-labelledby="titulo-etapa">
-          <h2 id="titulo-etapa" class="titulo-seccion">Etapa 2 · Banco</h2>
-          @let porDecidir = datos.resumen.liquidacionesPorDecidir;
-          <p class="veredicto" [class.cuadra]="datos.resumen.bancoListo" [class.no-cuadra]="!datos.resumen.bancoListo">
-            <conc-icono [nombre]="datos.resumen.bancoListo ? 'verificacion' : 'exclamacion'" />
-            @if (datos.resumen.bancoListo) {
-              Etapa 2 lista: ninguna liquidación espera una decisión
-            } @else if (porDecidir === 1) {
-              Falta 1 liquidación por decidir
-            } @else {
-              Faltan {{ porDecidir }} liquidaciones por decidir
-            }
-          </p>
-          <p>
-            @if (datos.resumen.bancoListo) {
-              Se puede conciliar con las cuentas por cobrar lo que el banco pagó, desde el corte.
-              <a [routerLink]="['/cortes', corte()]">Ir al corte</a>
-            } @else {
-              Mientras falte, no se concilia con las cuentas por cobrar ni se genera el archivo para el ERP: cruce, y confirme
-              o rechace cada liquidación por confirmar o con otro monto.
-            }
-          </p>
-          @if (datos.resumen.colisiones > 0) {
-            <p role="note">
-              {{
-                datos.resumen.colisiones === 1
-                  ? '1 liquidación tiene varias acreditaciones posibles'
-                  : datos.resumen.colisiones + ' liquidaciones tienen varias acreditaciones posibles'
-              }}: no frenan la etapa, pero sus vales esperan al banco hasta que una persona decida cuál es el pago. Revíselas
-              en «Varias acreditaciones por revisar».
             </p>
           }
         </section>
@@ -189,14 +180,15 @@
 
   <section class="seccion" aria-labelledby="titulo-liquidaciones">
     <div class="cabecera-de-seccion">
-      <h2 id="titulo-liquidaciones" class="titulo-seccion">Liquidaciones</h2>
+      <!-- tabindex: «Revisar una por una» lleva el foco aquí -->
+      <h2 id="titulo-liquidaciones" class="titulo-seccion" tabindex="-1">Liquidaciones</h2>
       <button mat-stroked-button type="button" [attr.aria-pressed]="completa()" (click)="completa.set(!completa())">
         Ver la tabla completa
       </button>
     </div>
 
     <conc-chips-de-filtro
-      etiqueta="Filtrar las liquidaciones por semáforo"
+      etiqueta="Filtrar las liquidaciones"
       [opciones]="opcionesDelSemaforo()"
       [elegido]="filtro() ?? ''"
       (cambio)="filtrarPorChip($event)"
@@ -207,12 +199,34 @@
     } @else if (lineas().length === 0) {
       <conc-estado-vacio mensaje="Ninguna liquidación tiene ese color del semáforo." />
     } @else {
+      <!-- La selección para confirmar en bloque (AP-372): se anuncia al lector cuando cambia. -->
+      <div class="barra-de-seleccion" aria-live="polite">
+        @if (elegidos().size > 0) {
+          <span class="cuantas-elegidas">{{ elegidos().size === 1 ? '1 elegida' : elegidos().size + ' elegidas' }}</span>
+          <button mat-flat-button type="button" [disabled]="trabajando()" (click)="confirmarLasElegidas()">
+            Confirmar {{ elegidos().size === 1 ? 'la elegida' : 'las ' + elegidos().size + ' elegidas' }}
+          </button>
+          <button mat-button type="button" (click)="quitarLaSeleccion()">Quitar la selección</button>
+        }
+      </div>
       <div class="caja-tabla">
         <table class="tabla">
           <caption class="solo-lector">Liquidaciones del corte frente al estado de cuenta</caption>
           <thead>
             <tr>
-              <th scope="col">Semáforo</th>
+              @if (elegiblesDeLaPagina().length > 0) {
+                <th scope="col" class="eleccion">
+                  <mat-checkbox
+                    [checked]="todaLaPaginaElegida()"
+                    [indeterminate]="parteDeLaPaginaElegida()"
+                    aria-label="Elegir todas las de esta página que cuadran"
+                    (change)="elegirLaPagina($event.checked)"
+                  />
+                </th>
+              }
+              @if (conSemaforo()) {
+                <th scope="col">Semáforo</th>
+              }
               <th scope="col">Liquidación</th>
               @if (completa()) {
                 <th scope="col" title="Los 5 últimos dígitos, los que el banco pone en el concepto del crédito">5 dígitos</th>
@@ -249,9 +263,22 @@
             </tr>
           </thead>
           <tbody>
-            @for (linea of lineas(); track linea.liquidacionId) {
-              <tr>
-                <td><conc-estado dominio="semaforo-estado-cuenta" [codigo]="linea.semaforo" /></td>
+            @for (linea of lineasDeLaPagina(); track linea.liquidacionId) {
+              <tr [class.elegida]="elegidos().has(linea.cruceBancarioId ?? -1)">
+                @if (elegiblesDeLaPagina().length > 0) {
+                  <td class="eleccion">
+                    @if (puedeOperar() && sePuedeElegir(linea)) {
+                      <mat-checkbox
+                        [checked]="elegidos().has(linea.cruceBancarioId ?? -1)"
+                        [aria-label]="'Elegir la liquidación ' + (linea.numeroLiquidacion ?? linea.liquidacionId)"
+                        (change)="elegir(linea, $event.checked)"
+                      />
+                    }
+                  </td>
+                }
+                @if (conSemaforo()) {
+                  <td><conc-estado dominio="semaforo-estado-cuenta" [codigo]="linea.semaforo" /></td>
+                }
                 <td>{{ linea.numeroLiquidacion ?? '—' }}</td>
                 @if (completa()) {
                   <td>{{ linea.numeroLiquidacion5d ?? '—' }}</td>
@@ -327,7 +354,10 @@
           </tbody>
           <tfoot>
             <tr>
-              <th scope="row" [attr.colspan]="completa() ? 4 : 3">
+              <th
+                scope="row"
+                [attr.colspan]="(completa() ? 4 : 3) - (conSemaforo() ? 0 : 1) + (elegiblesDeLaPagina().length > 0 ? 1 : 0)"
+              >
                 Total del corte
                 @if (filtro() !== null) {
                   <span class="nota">(todas sus liquidaciones, sin el filtro)</span>
@@ -356,6 +386,7 @@
           </tfoot>
         </table>
       </div>
+      <conc-paginacion [pagina]="metadatosDeLaPagina()" [nombre]="nombreDeLaPagina()" (cambio)="irAPagina($event)" />
       <p class="nota-de-la-tabla">
         La fecha de pago viene del estado de cuenta, o del archivo del liquidador si aún no hay acreditación.
       </p>

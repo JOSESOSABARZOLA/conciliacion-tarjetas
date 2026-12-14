@@ -33,6 +33,7 @@ INSERT INTO acciones_auditoria (codigo, descripcion, evento_minimo) VALUES
   ('MATCH_CONFIRMADO','Cruce confirmado',true), ('MATCH_RECHAZADO','Cruce rechazado',true), ('MATCH_DESHECHO','Cruce deshecho',false),
   ('CRUCE_BANCARIO_CONFIRMADO','Cruce bancario confirmado',false), ('CRUCE_BANCARIO_RECHAZADO','Cruce bancario rechazado',false),
   ('CRUCE_BANCARIO_DESHECHO','Cruce bancario deshecho',false),
+  ('CRUCES_BANCARIOS_CONFIRMADOS_EN_BLOQUE','Cruces bancarios confirmados en bloque',false),
   ('ERROR_CORREGIDO','Error corregido',true), ('ERROR_REPROCESADO','Error reprocesado',true), ('ERROR_DESCARTADO','Error descartado',false),
   ('SOBRANTE_DERIVADO','Sobrante derivado',true), ('SOBRANTE_DEVUELTO_A_ERRORES','Sobrante devuelto a errores',false),
   ('EXPORT_GENERADA','Archivo al ERP generado',false), ('EXPORT_ANULADA','Archivo al ERP anulado',false),

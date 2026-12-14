@@ -4,8 +4,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Las respuestas de la conciliación contra el estado de cuenta (contrato 0.21.0-borrador; AP-226, AP-277, AP-286,
- * AP-293, AP-296).
+ * Las respuestas de la conciliación contra el estado de cuenta (contrato 0.28.0-borrador; AP-226, AP-277, AP-286,
+ * AP-293, AP-296, AP-372).
  */
 public final class EstadoDeCuentaResponses {
 
@@ -26,7 +26,16 @@ public final class EstadoDeCuentaResponses {
             TotalesResponse totales,
             CreditosSinLiquidacionResponse creditosSinLiquidacion,
             boolean bancoListo,
-            int liquidacionesPorDecidir) {}
+            int liquidacionesPorDecidir,
+            int porConfirmarExactos,
+            String montoPorConfirmarExactos) {}
+
+    /** 200 de {@code POST /cortes/{id}/estado-cuenta/confirmar-exactos} (OPA-087; AP-372). */
+    public record ConfirmacionEnBloqueResponse(
+            int confirmados, List<OmitidoResponse> omitidos, ResumenResponse resumen) {}
+
+    /** Un cruce que no entró en el bloque, con su motivo. */
+    public record OmitidoResponse(long cruceId, String motivo) {}
 
     /** El control total del corte (AP-286), con las sumas de los vales de todas sus liquidaciones (AP-287). */
     public record TotalesResponse(

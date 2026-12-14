@@ -69,6 +69,9 @@ public class CruceBancarioRepository {
             JOIN cruce_bancario_partidas p ON p.cruce_bancario_id = c.id
             """;
 
+    /** La clase de los bloqueos consultivos de las confirmaciones en bloque de un corte (AP-372). */
+    private static final int CLASE_DE_BLOQUEO = 372;
+
     private final NamedParameterJdbcTemplate jdbc;
 
     public CruceBancarioRepository(NamedParameterJdbcTemplate jdbc) {
@@ -223,6 +226,17 @@ public class CruceBancarioRepository {
                 .query(COLUMNAS + " WHERE c.id = :id", new MapSqlParameterSource("id", id), (fila, n) -> fila(fila))
                 .stream()
                 .findFirst();
+    }
+
+    /**
+     * Ordena en una transacción las confirmaciones en bloque de un corte (AP-372): la segunda espera a que termine la
+     * primera y ve lo que dejó. Se libera al terminar la transacción. No detiene la confirmación de uno: esa la ordena la
+     * actualización condicional del cruce.
+     */
+    public void bloquearCorte(long corteId) {
+        jdbc.queryForList(
+                "SELECT pg_advisory_xact_lock(:clase, CAST(:corte AS integer))",
+                new MapSqlParameterSource("clase", CLASE_DE_BLOQUEO).addValue("corte", corteId));
     }
 
     /** @return si pasó de propuesto a confirmado, con quién y cuándo (D-3) */

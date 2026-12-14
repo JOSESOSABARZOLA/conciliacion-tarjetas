@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
+  ConfirmacionEnBloque,
   DecisionDeAcreditacion,
   EstadoDeCuenta,
   LiquidacionContraEstadoDeCuenta,
@@ -10,8 +11,8 @@ import {
 import { API } from './ruta';
 
 /**
- * La conciliación de un corte contra el estado de cuenta (OPA-075 a OPA-078, OPA-084 y OPA-085; AP-226, AP-277, AP-286,
- * AP-296).
+ * La conciliación de un corte contra el estado de cuenta (OPA-075 a OPA-078, OPA-084, OPA-085 y OPA-087; AP-226, AP-277,
+ * AP-286, AP-296, AP-372).
  */
 @Injectable({ providedIn: 'root' })
 export class EstadoDeCuentaApi {
@@ -36,6 +37,18 @@ export class EstadoDeCuentaApi {
     return this.http.post<LiquidacionContraEstadoDeCuenta>(
       `${API}/cruces-bancarios/${cruceId}/confirmar`,
       justificacion === undefined ? {} : { justificacion },
+    );
+  }
+
+  /**
+   * OPA-087 (AP-372): confirma en un solo acto las liquidaciones que cuadran al centavo, todas o las elegidas. Se llama
+   * solo después de que la persona marcó que revisó el estado de cuenta: por eso lleva `revisado`. Qué cuadra lo decide
+   * el backend.
+   */
+  confirmarExactos(corteId: number, cruceIds?: readonly number[]): Observable<ConfirmacionEnBloque> {
+    return this.http.post<ConfirmacionEnBloque>(
+      `${API}/cortes/${corteId}/estado-cuenta/confirmar-exactos`,
+      cruceIds === undefined ? { revisado: true } : { revisado: true, cruceIds },
     );
   }
 

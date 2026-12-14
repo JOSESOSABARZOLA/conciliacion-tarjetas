@@ -164,6 +164,19 @@ public final class EscenarioDeConciliacion {
      * banco, como la del perfil local.
      */
     public long cargarEstadoDeCuenta(Escenario escenario) {
+        return cargarEstadoDeCuenta(
+                "estado-cuenta-" + escenario.fechaCorte() + ".xlsx",
+                GeneradorDeSinteticos.estadoDeCuentaDeLaEntrega(escenario.fechaCorte(), escenario.semilla()));
+    }
+
+    /** El estado de cuenta sintético con dos liquidaciones que cuadran al centavo y ninguna con otro monto (AP-372). */
+    public long cargarEstadoDeCuentaSinDiferencia(Escenario escenario) {
+        return cargarEstadoDeCuenta(
+                "estado-cuenta-sin-diferencia-" + escenario.fechaCorte() + ".xlsx",
+                GeneradorDeSinteticos.estadoDeCuentaSinDiferencia(escenario.fechaCorte(), escenario.semilla()));
+    }
+
+    private long cargarEstadoDeCuenta(String nombre, byte[] contenido) {
         Long receptor = jdbc.queryForObject("SELECT id FROM bancos WHERE codigo = 'pichincha'", Long.class);
         jdbc.update(
                 "INSERT INTO cuentas_bancarias (banco_id, numero_cuenta, descripcion) VALUES (?, ?, ?)"
@@ -171,11 +184,7 @@ public final class EscenarioDeConciliacion {
                 receptor,
                 "CTA-SINTETICA-0001",
                 "Cuenta sintética de las pruebas");
-        long estado = recibido(
-                "estado-cuenta-" + escenario.fechaCorte() + ".xlsx",
-                TipoInsumo.ESTADO_CUENTA,
-                GeneradorDeSinteticos.estadoDeCuentaDeLaEntrega(escenario.fechaCorte(), escenario.semilla()),
-                "pichincha");
+        long estado = recibido(nombre, TipoInsumo.ESTADO_CUENTA, contenido, "pichincha");
         assertThat(ingesta.validar(estado)).isEqualTo(EstadoArchivo.VALIDADO);
         ingesta.cargarEstadoCuenta(estado);
         return estado;
