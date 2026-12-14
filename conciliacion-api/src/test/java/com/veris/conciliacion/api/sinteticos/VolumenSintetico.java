@@ -100,7 +100,7 @@ public final class VolumenSintetico {
         LayoutsDelRepositorio layouts = LayoutsDelRepositorio.leer(config);
         Random azar = new Random(semilla);
         int vales = forma.vales();
-        List<ValeSintetico> todos = vales(corte, vales, azar);
+        List<ValeSintetico> todos = vales(corte, vales, azar, PRIMER_VOUCHER);
         List<PartidaBcSintetica> partidas = new ArrayList<>();
         for (int i = 0; i < forma.valesConPartida(); i++) {
             // Uno de cada tres vales es de cada archivo: se toman salteados para que todos tengan partidas
@@ -133,6 +133,69 @@ public final class VolumenSintetico {
                 partidas.size());
     }
 
+    /**
+     * Varias entregas de cortes distintos y un solo reporte con las cuentas por cobrar de todas, para las corridas a la
+     * vez de la campaña 4 del PROMPT 22.2 (VOL-16; AP-345): el reporte vigente es uno solo para todos los cortes. Cada
+     * corte numera sus vales desde otro número, para que un vale no encuentre la partida de otro corte.
+     *
+     * @param entregas los ZIP, en el orden de los cortes
+     * @param reporteBc el reporte con las partidas de todos los cortes y las partidas sin vale una sola vez
+     */
+    public record Varias(
+            List<byte[]> entregas, byte[] reporteBc, int valesPorCorte, int conPartidaPorCorte, int partidas) {
+        public Varias {
+            entregas = List.copyOf(entregas);
+        }
+    }
+
+    /**
+     * @param valesPorCorte cuántos vales tiene cada entrega
+     * @param conPartidaPorCorte cuántos de los vales de cada corte tienen su partida en el reporte
+     * @param partidasSinVale cuántas partidas más trae el reporte, sin vale en ninguna entrega
+     */
+    public static Varias generarVarias(
+            Path config,
+            List<LocalDate> cortes,
+            long semilla,
+            int valesPorCorte,
+            int conPartidaPorCorte,
+            int partidasSinVale) {
+        if ((long) PRIMER_VOUCHER + (long) cortes.size() * valesPorCorte > PRIMER_VOUCHER_SIN_VALE) {
+            throw new IllegalArgumentException("Los vales de todos los cortes no caben antes de las partidas sin vale");
+        }
+        LayoutsDelRepositorio layouts = LayoutsDelRepositorio.leer(config);
+        Random azar = new Random(semilla);
+        List<byte[]> entregas = new ArrayList<>();
+        List<PartidaBcSintetica> partidas = new ArrayList<>();
+        for (int n = 0; n < cortes.size(); n++) {
+            LocalDate corte = cortes.get(n);
+            List<ValeSintetico> todos = vales(corte, valesPorCorte, azar, PRIMER_VOUCHER + n * valesPorCorte);
+            for (int i = 0; i < conPartidaPorCorte; i++) {
+                partidas.add(partida(todos.get(salteado(i, valesPorCorte)), partidas.size()));
+            }
+            entregas.add(zip(layouts, todos, EscenarioDiners.fechaDePago(corte), ExcelDinersSintetico.Variante.NORMAL));
+        }
+        LocalDate primero = cortes.getFirst();
+        for (int i = 0; i < partidasSinVale; i++) {
+            partidas.add(new PartidaBcSintetica(
+                    Integer.toString(PRIMER_LOTE - 1 - i % VALES_POR_BLOQUE),
+                    Integer.toString(PRIMER_VOUCHER_SIN_VALE + i),
+                    Integer.toString(PRIMERA_AUTORIZACION + azar.nextInt(AUTORIZACIONES)),
+                    asiento(partidas.size()),
+                    EscenarioDiners.PERFIL_DINERS,
+                    importe(azar),
+                    primero.minusDays(DIAS_DE_LA_SEMANA),
+                    EscenarioDiners.CUENTA_DINERS,
+                    CasoSintetico.PARTIDA_SIN_VALE));
+        }
+        return new Varias(
+                entregas,
+                ReporteBcSintetico.escribirEnFlujo(layouts.reporteBc().campos(), partidas),
+                valesPorCorte,
+                conPartidaPorCorte,
+                partidas.size());
+    }
+
     /** Recorre los vales salteando de archivo en archivo: el 0 del primero, el 0 del segundo, el 0 del tercero… */
     private static int salteado(int orden, int vales) {
         int archivos = GrupoDiners.values().length;
@@ -140,7 +203,7 @@ public final class VolumenSintetico {
         return orden % archivos * porArchivo + orden / archivos;
     }
 
-    private static List<ValeSintetico> vales(LocalDate corte, int vales, Random azar) {
+    private static List<ValeSintetico> vales(LocalDate corte, int vales, Random azar, int primerVoucher) {
         GrupoDiners[] grupos = GrupoDiners.values();
         if (vales % (grupos.length * VALES_POR_BLOQUE) != 0) {
             throw new IllegalArgumentException("Los vales se reparten en bloques de " + VALES_POR_BLOQUE + " entre "
@@ -165,7 +228,7 @@ public final class VolumenSintetico {
                         enElArchivo / VALES_POR_BLOQUE + 1,
                         Integer.toString(primeraLiquidacion + bloques),
                         Integer.toString(PRIMER_LOTE + bloques),
-                        Integer.toString(PRIMER_VOUCHER + todos.size()),
+                        Integer.toString(primerVoucher + todos.size()),
                         Integer.toString(PRIMERA_AUTORIZACION + azar.nextInt(AUTORIZACIONES)),
                         primero ? corte : corte.minusDays(azar.nextInt(DIAS_DE_LA_SEMANA)),
                         total,
