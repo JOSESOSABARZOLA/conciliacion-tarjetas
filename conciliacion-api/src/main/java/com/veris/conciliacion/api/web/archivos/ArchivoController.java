@@ -13,6 +13,7 @@ import com.veris.conciliacion.batch.aplicacion.ingesta.ResultadoRecepcion;
 import com.veris.conciliacion.batch.aplicacion.ingesta.TipoInsumo;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,7 +29,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 /**
  * La carga manual de un archivo (OPA-006; HU-003): se recibe, se valida en la misma petición y, si es el reporte de
- * cuentas por cobrar del ERP, se carga (AP-192). Un repetido o un rechazado responden 200 con su resultado.
+ * cuentas por cobrar del ERP, se carga (AP-192). Un repetido o un rechazado responden 200 con su resultado. Un reporte
+ * del ERP se sube entero con el candado de su carga: si otra carga no ha terminado, responde 409 sin registrar nada
+ * (HV-09; AP-358).
  */
 @RestController
 public class ArchivoController {
@@ -57,10 +60,32 @@ public class ArchivoController {
         String banco = banco(tipoInsumo, bancoId);
         Optional<UUID> delProceso = proceso(tipoInsumo, proceso);
         String nombre = nombre(archivo.getOriginalFilename());
+        EntradaSinContenido entrada = new EntradaSinContenido(nombre, tipoInsumo, banco, usuario.id(), delProceso);
+        if (tipoInsumo == TipoInsumo.PARTIDAS_ABIERTAS_ERP) {
+            return ingesta.conLaCargaDelReporte(() -> subir(archivo, entrada));
+        }
+        return subir(archivo, entrada);
+    }
+
+    /** Lo que se recibe con el archivo. */
+    private record EntradaSinContenido(
+            String nombre, TipoInsumo tipo, String banco, long usuarioId, Optional<UUID> proceso) {}
+
+    private ResponseEntity<Object> subir(MultipartFile archivo, EntradaSinContenido entrada) {
+        String nombre = entrada.nombre();
+        TipoInsumo tipoInsumo = entrada.tipo();
         ResultadoRecepcion resultado;
         try (InputStream contenido = archivo.getInputStream()) {
             resultado = ingesta.recibir(new EntradaArchivo(
-                    nombre, OrigenArchivo.CARGA_MANUAL, tipoInsumo, banco, usuario.id(), contenido, delProceso));
+                    nombre,
+                    OrigenArchivo.CARGA_MANUAL,
+                    tipoInsumo,
+                    entrada.banco(),
+                    entrada.usuarioId(),
+                    contenido,
+                    entrada.proceso()));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
         return switch (resultado) {
             case ResultadoRecepcion.Recibido recibido -> procesar(recibido.archivoId(), tipoInsumo, nombre);

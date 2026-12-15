@@ -44,10 +44,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
@@ -75,6 +78,10 @@ public class IngestaService {
     private static final Logger LOG = LoggerFactory.getLogger(IngestaService.class);
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String TABLA = "archivos_ingestados";
+
+    /** El índice único de la huella de un archivo vivo (V001, V008). */
+    private static final String HUELLA_UNICA = "ux_archivos_hash";
+
     private static final String SIN_NOMBRE = "sin-nombre";
     /** El proceso de carga del archivo, en sus metadatos (AP-369). */
     private static final String PROCESO = "proceso";
@@ -150,9 +157,31 @@ public class IngestaService {
     /**
      * TRX-01: guarda una copia idéntica (CA-002-01) y registra el archivo como {@code RECIBIDO}. Un archivo idéntico a
      * uno anterior no se registra otra vez (CA-002-03), y uno que supera el tamaño máximo no se guarda (SEC-050).
+     *
+     * <p>Si llega dos veces a la vez, las dos peticiones pueden no ver el original y la segunda choca con la huella única
+     * al registrarse (HV-10): entonces se busca el original en una transacción nueva, porque la que chocó quedó
+     * abortada, y el resultado es el mismo que si hubieran llegado una detrás de otra.
      */
-    @Transactional
+    @Transactional(propagation = Propagation.NEVER)
     public ResultadoRecepcion recibir(EntradaArchivo entrada) {
+        AtomicReference<String> huella = new AtomicReference<>();
+        try {
+            return Objects.requireNonNull(transaccion.execute(estado -> recibir(entrada, huella)));
+        } catch (DataIntegrityViolationException e) {
+            if (huella.get() == null || !chocaConLaHuella(e)) {
+                throw e;
+            }
+            return Objects.requireNonNull(transaccion.execute(
+                    estado -> duplicado(entrada, huella.get()).orElseThrow(() -> e)));
+        }
+    }
+
+    private static boolean chocaConLaHuella(DataIntegrityViolationException error) {
+        String mensaje = error.getMostSpecificCause().getMessage();
+        return mensaje != null && mensaje.contains(HUELLA_UNICA);
+    }
+
+    private ResultadoRecepcion recibir(EntradaArchivo entrada, AtomicReference<String> huella) {
         String nombre = nombreComoDato(entrada.nombre());
         Optional<Long> bancoId = entrada.tipo().llevaBanco()
                 ? Optional.ofNullable(entrada.bancoCodigo()).flatMap(catalogos::idDeBanco)
@@ -181,17 +210,11 @@ public class IngestaService {
                     e);
             return new ResultadoRecepcion.NoGuardado(e.getMessage());
         }
-        Optional<ArchivoIngestado> original = archivos.noAnuladoConHuella(almacenado.huella());
-        if (original.isPresent()) {
-            auditoria.registrar(
-                    entrada.usuarioId(),
-                    "ARCHIVO_DUPLICADO",
-                    TABLA,
-                    original.get().getId(),
-                    Map.of("nombre", nombre, "origen", entrada.origen().name()));
-            return new ResultadoRecepcion.Duplicado(
-                    original.get().getId(), original.get().getRecibidoAt());
+        Optional<ResultadoRecepcion> duplicado = duplicado(entrada, almacenado.huella());
+        if (duplicado.isPresent()) {
+            return duplicado.get();
         }
+        huella.set(almacenado.huella());
         ArchivoIngestado archivo = registrar(
                 new Copia(nombre, almacenado.ruta(), almacenado.huella(), almacenado.tamanoBytes(), null),
                 new Procedencia(
@@ -204,6 +227,23 @@ public class IngestaService {
                 .ifPresent(proceso -> archivo.anotarMetadatos(
                         JSON.createObjectNode().put(PROCESO, proceso.toString()).toString()));
         return new ResultadoRecepcion.Recibido(archivo.getId());
+    }
+
+    /** El archivo vivo con la misma huella, si lo hay: se audita el intento y no se registra otra vez (CA-002-03). */
+    private Optional<ResultadoRecepcion> duplicado(EntradaArchivo entrada, String huella) {
+        return archivos.noAnuladoConHuella(huella).map(original -> {
+            auditoria.registrar(
+                    entrada.usuarioId(),
+                    "ARCHIVO_DUPLICADO",
+                    TABLA,
+                    original.getId(),
+                    Map.of(
+                            "nombre",
+                            nombreComoDato(entrada.nombre()),
+                            "origen",
+                            entrada.origen().name()));
+            return new ResultadoRecepcion.Duplicado(original.getId(), original.getRecibidoAt());
+        });
     }
 
     /**
@@ -749,6 +789,25 @@ public class IngestaService {
                 transaccion.executeWithoutResult(estado -> fallarCarga(archivoId, e));
                 return EstadoArchivo.ERROR_PROCESO;
             }
+        } finally {
+            cargaDelReporte.unlock();
+        }
+    }
+
+    /**
+     * La subida de un reporte de BC, de la recepción a la carga, con el candado de la carga (HV-09; AP-358, D2): si otra
+     * carga del reporte no ha terminado, no se registra nada y el usuario puede subirlo otra vez después sin que sea un
+     * repetido. El candado es reentrante: {@link #cargarReporteErp} lo vuelve a tomar en el mismo hilo.
+     *
+     * @throws CargaEnCurso si otra carga del reporte no ha terminado
+     */
+    @Transactional(propagation = Propagation.NEVER)
+    public <T> T conLaCargaDelReporte(Supplier<T> subida) {
+        if (!cargaDelReporte.tryLock()) {
+            throw new CargaEnCurso();
+        }
+        try {
+            return subida.get();
         } finally {
             cargaDelReporte.unlock();
         }

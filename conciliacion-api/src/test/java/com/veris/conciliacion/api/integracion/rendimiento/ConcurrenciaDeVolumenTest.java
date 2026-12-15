@@ -219,9 +219,10 @@ class ConcurrenciaDeVolumenTest {
                 vigentes.add(n + ": " + cargasVigentes());
             }
             informe.nota("Lo esperado (17-INFORME §2.4): cada reporte se carga o se rechaza de forma controlada, sin"
-                    + " cambiar su estado, y al final hay **una sola** carga vigente. `CargaEnCurso` es el candado de"
-                    + " TRX-12; `ManejadorDeErrores` no la trata, así que por HTTP sería un 500. Cargas vigentes tras"
-                    + " cada tanda: " + String.join("; ", vigentes) + ".");
+                    + " cambiar su estado, y al final hay **una sola** carga vigente. Cada subida va entera con el"
+                    + " candado de la carga, como por el panel (HV-09; AP-358): `CargaEnCurso` no registra nada y por"
+                    + " HTTP es un 409 `CARGA_EN_CURSO`. Cargas vigentes tras cada tanda: "
+                    + String.join("; ", vigentes) + ".");
         } finally {
             informe.escribir();
         }
@@ -281,9 +282,9 @@ class ConcurrenciaDeVolumenTest {
                 registradas.add(n + ": " + registradasConLaHuella(misma));
             }
             informe.nota("Lo esperado (17-INFORME §2.4): **un solo** archivo registrado con la huella de la entrega, y"
-                    + " las demás con un resultado controlado (`Duplicado`). Un `DataIntegrityViolationException` no lo"
-                    + " trata `ManejadorDeErrores`: por HTTP sería un 500. Archivos registrados con la huella tras cada"
-                    + " tanda: " + String.join("; ", registradas) + ".");
+                    + " las demás con un resultado controlado (`Duplicado`): si chocan con la huella única al registrarse,"
+                    + " se busca el original en una transacción nueva (HV-10; AP-358). Archivos registrados con la huella"
+                    + " tras cada tanda: " + String.join("; ", registradas) + ".");
         } finally {
             informe.escribir();
         }
@@ -306,7 +307,17 @@ class ConcurrenciaDeVolumenTest {
                 .getSimpleName();
     }
 
+    /** Como la subida por el panel: recepción, validación y carga, con el candado de la carga (HV-09; AP-358). */
     private String cargarReporte(byte[] reporte) {
+        try {
+            return ingesta.conLaCargaDelReporte(() -> recibirValidarYCargar(reporte));
+        } catch (IngestaService.CargaEnCurso e) {
+            // Otra carga está en curso: no se registra nada y se puede volver a subir
+            return "CargaEnCurso, sin registrar";
+        }
+    }
+
+    private String recibirValidarYCargar(byte[] reporte) {
         ResultadoRecepcion recibido = recibirArchivo("reporte.xlsx", TipoInsumo.PARTIDAS_ABIERTAS_ERP, reporte);
         if (!(recibido instanceof ResultadoRecepcion.Recibido archivo)) {
             return recibido.getClass().getSimpleName();
@@ -315,16 +326,7 @@ class ConcurrenciaDeVolumenTest {
         if (!validado.equals("VALIDADO")) {
             return validado;
         }
-        try {
-            return ingesta.cargarReporteErp(archivo.archivoId()).name();
-        } catch (IngestaService.CargaEnCurso e) {
-            // TRX-12: otra carga está en curso; el archivo tiene que quedar como estaba, para volver a intentarlo
-            return "CargaEnCurso, el archivo queda " + estadoDelArchivo(archivo.archivoId());
-        }
-    }
-
-    private String estadoDelArchivo(long archivoId) {
-        return jdbc.queryForObject("SELECT estado FROM archivos_ingestados WHERE id = ?", String.class, archivoId);
+        return ingesta.cargarReporteErp(archivo.archivoId()).name();
     }
 
     private ResultadoRecepcion recibirArchivo(String nombre, TipoInsumo tipo, byte[] contenido) {
