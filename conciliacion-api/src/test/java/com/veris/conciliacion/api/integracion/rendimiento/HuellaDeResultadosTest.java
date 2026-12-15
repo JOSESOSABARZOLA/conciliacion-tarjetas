@@ -65,7 +65,8 @@ import tools.jackson.databind.json.JsonMapper;
  * </ul>
  *
  * <p>No corre con {@code mvn verify}: se pide con {@code -Dhuella=true}, sola, para que la base de la ejecución sea
- * solo suya. Con {@code -Dhuella.comparar=<huella>} compara la suya con otra y falla en la primera línea distinta.
+ * solo suya. Con {@code -Dhuella.comparar=<huella>} compara la suya con otra, el lado A: si difieren, dice en qué
+ * secciones y qué líneas están solo en un lado.
  */
 @Tag("rendimiento")
 @EnabledIfSystemProperty(named = "huella", matches = "true")
@@ -90,6 +91,7 @@ class HuellaDeResultadosTest {
     private static final Duration ESPERA_MAXIMA = Duration.ofMinutes(10);
     private static final Path PACKS = Path.of(ConfiguracionDePrueba.RUTA_PACKS);
     private static final Path HUELLA = Path.of("target", "huella-de-resultados.txt");
+    private static final Path DIFERENCIAS = Path.of("target", "huella-diferencias.txt");
 
     private static final LocalDate CORTE_DE_CASOS = LocalDate.of(2026, 11, 17);
     private static final long SEMILLA_DE_CASOS = 2L;
@@ -363,21 +365,20 @@ class HuellaDeResultadosTest {
         return JSON.readTree(resultado.getResponse().getContentAsString());
     }
 
-    /** Falla en la primera línea distinta, con las dos versiones y la sección en la que está. */
-    private static void comparar(List<String> otra, List<String> esta) {
-        String seccion = "";
-        for (int i = 0; i < Math.max(otra.size(), esta.size()); i++) {
-            String a = i < otra.size() ? otra.get(i) : "(no hay más líneas)";
-            String b = i < esta.size() ? esta.get(i) : "(no hay más líneas)";
-            if (b.startsWith("## ")) {
-                seccion = b;
-            }
-            if (!a.equals(b)) {
-                fail(
-                        "Las huellas difieren en la línea %d, sección «%s»:%n  lado A: %s%n  lado B: %s",
-                        i + 1, seccion, a, b);
-            }
+    /**
+     * Compara las dos huellas sección a sección. Si difieren, deja el detalle en {@code target/huella-diferencias.txt}
+     * y falla con su principio.
+     */
+    private static void comparar(List<String> otra, List<String> esta) throws IOException {
+        List<String> diferencias = HuellaDeResultados.diferencias(otra, esta);
+        if (diferencias.isEmpty()) {
+            LOG.info("HUELLA idéntica a {}", System.getProperty("huella.comparar"));
+            return;
         }
-        LOG.info("HUELLA idéntica a {}", System.getProperty("huella.comparar"));
+        Files.write(DIFERENCIAS, diferencias, StandardCharsets.UTF_8);
+        fail(
+                "Las huellas difieren (detalle en %s):%n%s",
+                DIFERENCIAS.toAbsolutePath(),
+                String.join(System.lineSeparator(), diferencias.subList(0, Math.min(40, diferencias.size()))));
     }
 }

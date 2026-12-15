@@ -4,9 +4,13 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -73,6 +77,60 @@ final class HuellaDeResultados {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /**
+     * Lo que cambia del lado A al lado B, sección a sección: cuántas líneas hay solo en cada lado y cuáles. Cada sección
+     * se compara como un conjunto, así que una línea de más no desplaza a las demás. Vacía si las huellas son iguales.
+     */
+    static List<String> diferencias(List<String> ladoA, List<String> ladoB) {
+        Map<String, List<String>> a = porSeccion(ladoA);
+        Map<String, List<String>> b = porSeccion(ladoB);
+        Set<String> secciones = new LinkedHashSet<>(a.keySet());
+        secciones.addAll(b.keySet());
+        List<String> informe = new ArrayList<>();
+        for (String seccion : secciones) {
+            List<String> soloEnA = resta(a.getOrDefault(seccion, List.of()), b.getOrDefault(seccion, List.of()));
+            List<String> soloEnB = resta(b.getOrDefault(seccion, List.of()), a.getOrDefault(seccion, List.of()));
+            if (soloEnA.isEmpty() && soloEnB.isEmpty()) {
+                continue;
+            }
+            informe.add("## %s: solo en el lado A, %d; solo en el lado B, %d"
+                    .formatted(seccion, soloEnA.size(), soloEnB.size()));
+            soloEnA.forEach(linea -> informe.add("A  " + linea));
+            soloEnB.forEach(linea -> informe.add("B  " + linea));
+        }
+        return informe;
+    }
+
+    /** Las líneas de cada sección, por el nombre de la sección sin su cuenta. */
+    private static Map<String, List<String>> porSeccion(List<String> huella) {
+        Map<String, List<String>> secciones = new LinkedHashMap<>();
+        List<String> actual = new ArrayList<>();
+        for (String linea : huella) {
+            if (linea.startsWith("## ")) {
+                actual = new ArrayList<>();
+                secciones.put(linea.substring(3).replaceFirst(" \\(\\d+\\)$", ""), actual);
+            } else {
+                actual.add(linea);
+            }
+        }
+        return secciones;
+    }
+
+    /** Las líneas de uno que no están en el otro, contando las repetidas. */
+    private static List<String> resta(List<String> uno, List<String> otro) {
+        Map<String, Integer> quedan = new HashMap<>();
+        otro.forEach(linea -> quedan.merge(linea, 1, Integer::sum));
+        List<String> resto = new ArrayList<>();
+        for (String linea : uno) {
+            if (quedan.getOrDefault(linea, 0) > 0) {
+                quedan.merge(linea, -1, Integer::sum);
+            } else {
+                resto.add(linea);
+            }
+        }
+        return resto;
     }
 
     private void archivos() {
