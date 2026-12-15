@@ -219,7 +219,8 @@ export class Corte implements OnInit {
    * Las cuatro cifras del corte, de la última corrida completada: no hay tarjetas sin ella. Como `Corte-v2`, la cuarta
    * son los cruces débiles por confirmar; los vales esperando al banco siguen en la composición (I2-D12, AP-316). Los
    * débiles se cuentan ahora, con `checklistCierre`, no en la corrida: confirmar uno lo baja sin otra corrida, y por eso
-   * la tarjeta no lleva importe, que sería el de la corrida (AP-327).
+   * la tarjeta no lleva importe, que sería el de la corrida (AP-327). Los errores abiertos también se cuentan ahora, con
+   * su importe del backend: resolver uno en la bandeja lo baja sin otra corrida (AP-375).
    */
   protected readonly cifras = computed<CifraDelCorte[] | null>(() => {
     const corrida = this.balance();
@@ -227,8 +228,9 @@ export class Corte implements OnInit {
     if (!corte || !corrida?.resultados || !corrida.montos) {
       return null;
     }
-    const { resultados, montos } = corrida;
-    const conErrores = resultados.erroresAbiertos > 0;
+    const { resultados } = corrida;
+    const { erroresAbiertos, montoErroresAbiertos } = corte.checklistCierre;
+    const conErrores = erroresAbiertos > 0;
     const debiles = corte.checklistCierre.debilesPendientes;
     const conDebiles = debiles > 0;
     return [
@@ -253,8 +255,8 @@ export class Corte implements OnInit {
       },
       {
         etiqueta: 'Errores abiertos',
-        cifra: String(resultados.erroresAbiertos),
-        detalle: conErrores ? formatearImporte(montos.erroresAbiertos) : 'Ningún vale con error',
+        cifra: String(erroresAbiertos),
+        detalle: conErrores ? formatearImporte(montoErroresAbiertos) : 'Ningún vale con error',
         enlace: conErrores ? { texto: 'Revisar los errores', ruta: ['/errores', corte.corteId] } : null,
         pideAccion: conErrores ? 'advertencia' : 'no',
         motivo: conErrores ? 'Por resolver' : null,

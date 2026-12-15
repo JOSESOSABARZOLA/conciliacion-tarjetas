@@ -25,8 +25,13 @@ public record CorteDetalleResponse(
 
     public record Liquidacion(String numeroLiquidacion, LocalDate fechaCorte) {}
 
+    /**
+     * Lo que falta para cerrar el corte, contado ahora (AP-327). {@code montoErroresAbiertos} es lo que suman los vales
+     * de los errores abiertos, con el criterio de la bandeja (contrato 0.29.0-borrador; AP-375).
+     */
     public record Checklist(
             long erroresAbiertos,
+            String montoErroresAbiertos,
             long debilesPendientes,
             long sobrantesSinExportar,
             boolean exportacionesContabilizadas,

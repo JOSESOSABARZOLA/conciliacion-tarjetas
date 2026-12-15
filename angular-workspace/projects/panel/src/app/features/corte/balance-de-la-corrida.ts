@@ -48,8 +48,8 @@ export class BalanceDeLaCorrida {
   );
   protected readonly subtitulo = computed(() =>
     this.corrida().tipo === 'PREPARACION'
-      ? 'Dónde está cada vale después de la preparación'
-      : 'Dónde está cada vale después de la última conciliación',
+      ? 'Dónde quedó cada vale al terminar la preparación; lo resuelto después se ve arriba, al día'
+      : 'Dónde quedó cada vale al terminar la última conciliación; lo resuelto después se ve arriba, al día',
   );
 
   private readonly terminos = computed<SegmentoDeComposicion[]>(() => {

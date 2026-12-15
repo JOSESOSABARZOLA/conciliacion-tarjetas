@@ -100,6 +100,20 @@ public class ErrorConciliacionQueryService {
         return errores.abiertosDelCorte(corteId);
     }
 
+    /**
+     * Lo que suman ahora los vales de los errores abiertos del corte, con el criterio del {@link #resumen}: el valor del
+     * vale de cada error pendiente (AP-375). Resolver un error lo baja sin otra corrida.
+     */
+    @Transactional(readOnly = true)
+    public Money montoAbiertosDelCorte(long corteId) {
+        List<Pendiente> pendientes = errores.pendientes(corteId);
+        Map<Long, Money> valores = valoresDeLosVales(
+                pendientes.stream().map(Pendiente::transaccionId).distinct().toList());
+        return pendientes.stream()
+                .map(pendiente -> valores.getOrDefault(pendiente.transaccionId(), Money.CERO))
+                .reduce(Money.CERO, Money::mas);
+    }
+
     /** Los errores pendientes de un motivo: cuántos y por cuánto, según el valor de sus vales, y qué hacer. */
     public record PorMotivo(String motivo, String etiqueta, long cantidad, Money monto, String accionSugerida) {}
 
