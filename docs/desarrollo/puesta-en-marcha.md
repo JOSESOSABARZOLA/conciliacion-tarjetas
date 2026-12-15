@@ -55,8 +55,23 @@ mvn spotless:apply                                  # formatea el Java (palantir
 mvn -B package -DskipTests                          # construye el .jar ejecutable de conciliacion-api
 set -a; . ./.env; set +a                            # carga .env en la terminal: Spring no lo lee solo
 export CONCILIACION_PACKS_COMMIT=$(git rev-parse HEAD)   # el commit de config/, que se sella en cada pack
-java -jar conciliacion-api/target/conciliacion-api-0.1.0-SNAPSHOT.jar   # arranca; necesita la base de datos (abajo)
+java -Xms512m -Xmx3g -XX:+UseG1GC -jar conciliacion-api/target/conciliacion-api-0.1.0-SNAPSHOT.jar   # arranca; necesita la base de datos (abajo)
 ```
+
+### Memoria de la JVM en desarrollo (AP-377)
+
+Sin opciones, la JVM toma como máximo el 25 % de la RAM del equipo: unos 2 GB en un equipo de 8 GB. **En desarrollo se arranca con 3 GB de heap máximo** (`-Xmx3g`), 512 MB al inicio (`-Xms512m`; crece según lo necesite) y el recolector G1 escrito de forma explícita, aunque ya es el de omisión.
+
+| Por qué 3 GB | Medido o estimado |
+|---|---|
+| Cada corrida carga su corte entero: unos 10 MB de heap por cada 1.000 vales. Pico con una sola corrida: 427 MB con 24.000 vales, 969 MB con 72.000 y 1.167 MB con 99.000 | Medido en las pruebas de volumen (documento 14 de rendimiento, VOL-06) |
+| Con 2 GB, un corte de 99.000 vales cabe justo y dos de 72.000 a la vez no caben. Con 3 GB caben | Estimado |
+| En un equipo de 8 GB también corren PostgreSQL, `ng serve`, el navegador y el editor. Con 4 GB de heap el equipo empezaría a usar swap | Estimado |
+
+- **Con menos de 8 GB de RAM,** deja el valor por omisión o baja a `-Xmx2g`.
+- **No añadas `-XX:+HeapDumpOnOutOfMemoryError`** cuando pruebes con archivos reales: el volcado contendría sus datos (C3). Si hiciera falta, el volcado va al almacén restringido fuera del repositorio y se borra al terminar.
+- **Es una configuración de desarrollo.** La memoria del despliegue se decide con el dimensionamiento del servidor (OPT-03 del plan de optimización del PROMPT 22.4), no con este valor.
+- Más memoria no sustituye a las optimizaciones: si una prueba se queda sin memoria, se informa como hallazgo.
 
 **Pruebas en una terminal con `.env` cargado:** heredan `SPRING_PROFILES_ACTIVE=local`, y CP-SEC012-1, que comprueba que fuera de ese perfil no existe el acceso de prueba, falla con 401. `verificar-todo.sh` quita la variable para el backend; a mano, usa `env -u SPRING_PROFILES_ACTIVE mvn -B verify` (AP-307).
 
