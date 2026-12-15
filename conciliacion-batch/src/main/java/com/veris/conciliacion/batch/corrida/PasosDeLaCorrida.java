@@ -173,6 +173,7 @@ public class PasosDeLaCorrida {
             }
             ResultadoNormalizacion resultado =
                     lectura.liquidacion(archivo.rutaAlmacen(), archivo.nombre(), corrida.pack());
+            normalizacion.prepararParticiones(resultado);
             registrados +=
                     normalizacion.registrarNormalizacion(archivo, resultado).vouchers();
             avance.sumar(1);

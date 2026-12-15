@@ -4,6 +4,7 @@ import com.veris.conciliacion.batch.aplicacion.ingesta.ColumnasNormalizadas;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.ArchivoParaNormalizar;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
+import com.veris.conciliacion.batch.persistencia.compartido.ParticionesMensuales;
 import com.veris.conciliacion.batch.persistencia.voucher.VoucherRepository;
 import com.veris.conciliacion.batch.persistencia.voucher.VoucherRepository.VoucherNuevo;
 import com.veris.conciliacion.core.calculation.ReglaDeRechazo;
@@ -36,6 +37,7 @@ public class VoucherService {
     private static final String CAMPO_VALOR = "valor_total";
 
     private final VoucherRepository vouchers;
+    private final ParticionesMensuales particiones;
     private final LiquidacionService liquidaciones;
     private final IngestaService ingesta;
     private final BankPackQueryService packs;
@@ -43,15 +45,32 @@ public class VoucherService {
 
     public VoucherService(
             VoucherRepository vouchers,
+            ParticionesMensuales particiones,
             LiquidacionService liquidaciones,
             IngestaService ingesta,
             BankPackQueryService packs,
             EvaluadorExpresiones evaluador) {
         this.vouchers = vouchers;
+        this.particiones = particiones;
         this.liquidaciones = liquidaciones;
         this.ingesta = ingesta;
         this.packs = packs;
         this.evaluador = evaluador;
+    }
+
+    /**
+     * Crea las particiones de los meses de los vouchers de un archivo, cada una en su transacción, antes de registrarlos
+     * (HV-12): se llama sin transacción abierta, antes de {@link #registrarNormalizacion}.
+     */
+    public void prepararParticiones(ResultadoNormalizacion resultado) {
+        CamposCanonicos campos = camposCanonicos();
+        List<LocalDate> fechas = new ArrayList<>();
+        for (VoucherNormalizado voucher : resultado.vouchers()) {
+            if (columnas(voucher, campos).get(FECHA) instanceof LocalDate fecha) {
+                fechas.add(fecha);
+            }
+        }
+        particiones.asegurar(ParticionesMensuales.Tabla.TRANSACCIONES_CANONICAS, fechas);
     }
 
     /**
@@ -61,9 +80,7 @@ public class VoucherService {
      */
     @Transactional
     public Normalizado registrarNormalizacion(ArchivoParaNormalizar archivo, ResultadoNormalizacion resultado) {
-        CamposCanonicos campos = packs.comun()
-                .flatMap(comun -> comun.pack().camposCanonicos())
-                .orElseThrow(() -> new IllegalStateException("El pack común no está habilitado"));
+        CamposCanonicos campos = camposCanonicos();
         ReglaDeRechazo rechazo = reglaDeRechazo(archivo.bankPackId(), campos);
         Map<List<String>, Long> idsDeLiquidacion = liquidaciones.registrar(
                 new LiquidacionService.Destino(
@@ -94,6 +111,7 @@ public class VoucherService {
         }
         Set<LocalDate> meses = new TreeSet<>();
         nuevos.forEach(nuevo -> meses.add(((LocalDate) nuevo.columnas().get(FECHA)).withDayOfMonth(1)));
+        // Ya las creó prepararParticiones: si falta alguna, se crea aquí, como antes de HV-12
         vouchers.asegurarParticiones(meses);
         vouchers.insertar(nuevos);
         int registrados = vouchers.contarDelArchivo(archivo.archivoId());
@@ -104,6 +122,12 @@ public class VoucherService {
         ingesta.anotarNormalizacion(
                 archivo.archivoId(), registrados, resultado.total(CAMPO_VALOR).valor(), resumen);
         return new Normalizado(registrados, idsDeLiquidacion.size(), sinColumnas);
+    }
+
+    private CamposCanonicos camposCanonicos() {
+        return packs.comun()
+                .flatMap(comun -> comun.pack().camposCanonicos())
+                .orElseThrow(() -> new IllegalStateException("El pack común no está habilitado"));
     }
 
     private ReglaDeRechazo reglaDeRechazo(long bankPackId, CamposCanonicos campos) {

@@ -52,6 +52,10 @@ spring:
     jdbc:
       # El esquema de Spring Batch lo crea Flyway (V005; DEC-013 §2.6)
       initialize-schema: never
+      # Al crear la ejecución de un job, READ_COMMITTED y no SERIALIZABLE (HV-11): con SERIALIZABLE, dos corridas
+      # lanzadas a la vez chocan y una falla. Lo que SERIALIZABLE protege, que no se lance dos veces la misma
+      # instancia, ya lo impiden el id de la corrida, único en cada job, y que no haya dos corridas de un corte
+      isolation-level-for-create: read_committed
     job:
       # Los jobs los lanza la aplicación (la corrida, el programador), nunca al arrancar (DEC-024)
       enabled: false
