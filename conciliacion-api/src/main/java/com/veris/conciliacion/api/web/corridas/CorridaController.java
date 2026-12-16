@@ -5,6 +5,7 @@ import com.veris.conciliacion.api.web.comun.ErrorDeLaApi;
 import com.veris.conciliacion.api.web.comun.UsuarioAutenticado;
 import com.veris.conciliacion.api.web.errores.PaginaResponse;
 import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
+import com.veris.conciliacion.batch.aplicacion.corrida.ColaDeCorridas;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.CorridaResumida;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.DetalleDeCorrida;
@@ -69,7 +70,13 @@ public class CorridaController {
                 .orElseThrow(() -> ErrorDeLaApi.campoNoValido("bancoId", "no existe el banco " + cuerpo.bancoId()));
         long corridaId = corridas.lanzar(banco, cuerpo.corteId(), cuerpo.etapaPedida(), usuario.id())
                 .corridaId();
-        return new CorridaCrearResponse(corridaId, EN_EJECUCION);
+        Optional<ColaDeCorridas.Turno> turno = consultas.turno(corridaId);
+        return new CorridaCrearResponse(
+                corridaId,
+                EN_EJECUCION,
+                turno.isPresent(),
+                turno.map(ColaDeCorridas.Turno::posicion).orElse(null),
+                turno.map(ColaDeCorridas.Turno::corriendo).orElse(null));
     }
 
     @GetMapping("/api/v1/corridas/{id}")
@@ -120,7 +127,10 @@ public class CorridaController {
                 progreso.etaSegundos().orElse(null),
                 progreso.iniciadaAt(),
                 progreso.actualizadoAt(),
-                progreso.error().orElse(null));
+                progreso.error().orElse(null),
+                progreso.enCola().isPresent(),
+                progreso.enCola().map(ColaDeCorridas.Turno::posicion).orElse(null),
+                progreso.enCola().map(ColaDeCorridas.Turno::corriendo).orElse(null));
     }
 
     /**
