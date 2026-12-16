@@ -69,6 +69,7 @@ public class CorridaQueryService {
     private final CorteQueryService cortes;
     private final EstadoDeCuentaQueryService estadoDeCuenta;
     private final VoucherQueryService vouchers;
+    private final ColaDeCorridas cola;
 
     public CorridaQueryService(
             CorridaRepository corridas,
@@ -78,7 +79,8 @@ public class CorridaQueryService {
             AvanceDelPaso avances,
             CorteQueryService cortes,
             EstadoDeCuentaQueryService estadoDeCuenta,
-            VoucherQueryService vouchers) {
+            VoucherQueryService vouchers,
+            ColaDeCorridas cola) {
         this.corridas = corridas;
         this.packs = packs;
         this.ingesta = ingesta;
@@ -87,6 +89,7 @@ public class CorridaQueryService {
         this.cortes = cortes;
         this.estadoDeCuenta = estadoDeCuenta;
         this.vouchers = vouchers;
+        this.cola = cola;
     }
 
     /**
@@ -272,6 +275,7 @@ public class CorridaQueryService {
      * @param porcentaje lo procesado sobre el total del paso, hacia abajo; 100 si el paso o la corrida terminaron
      * @param etaSegundos lo que falta del paso al ritmo que lleva; vacío si no está en ejecución o no procesó nada
      * @param error el motivo del fallo, solo si la corrida falló
+     * @param enCola su turno, solo si espera porque ya corren todas las que se permiten a la vez (AP-391)
      */
     public record ProgresoDeCorrida(
             long corridaId,
@@ -284,7 +288,8 @@ public class CorridaQueryService {
             Optional<Integer> etaSegundos,
             OffsetDateTime iniciadaAt,
             OffsetDateTime actualizadoAt,
-            Optional<String> error) {}
+            Optional<String> error,
+            Optional<ColaDeCorridas.Turno> enCola) {}
 
     @Transactional(readOnly = true)
     public Optional<ProgresoDeCorrida> progreso(long corridaId) {
@@ -315,8 +320,14 @@ public class CorridaQueryService {
                             : Optional.empty(),
                     corrida.iniciadaAt(),
                     actualizado,
-                    FALLIDA.equals(corrida.estado()) ? motivoDelFallo(corrida.resultados()) : Optional.empty());
+                    FALLIDA.equals(corrida.estado()) ? motivoDelFallo(corrida.resultados()) : Optional.empty(),
+                    EN_EJECUCION.equals(corrida.estado()) ? cola.turno(corridaId) : Optional.empty());
         });
+    }
+
+    /** Su turno si la corrida espera porque ya corren todas las que se permiten a la vez (AP-391). */
+    public Optional<ColaDeCorridas.Turno> turno(long corridaId) {
+        return cola.turno(corridaId);
     }
 
     /** Hacia abajo, para no mostrar 100 antes de terminar (AP-221). */

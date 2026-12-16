@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.30.0-borrador
-  description: '**0.30.0-borrador (AP-358, 15-dic-2026):** subidas del reporte de BC a la vez (HV-09). `postArchivos` (OPA-006) responde `409` `CARGA_EN_CURSO` si se sube un reporte de cuentas por cobrar del ERP mientras otro se está cargando: no registra nada y el usuario puede volver a subirlo cuando termine, sin que sea un repetido. Antes respondía 500 y el archivo quedaba registrado sin cargar. Solo suma: nada de lo anterior cambia.
+  version: 0.31.0-borrador
+  description: '**0.31.0-borrador (AP-391, 16-dic-2026):** saber que una corrida está en cola. Si ya corren todas las corridas que se permiten a la vez (`CONCILIACION_CORRIDA_SIMULTANEAS`), la nueva espera su turno, ya `EN_EJECUCION`. El avance (`Progreso`, `getCorridasXProgreso`, y sus eventos) y la respuesta de `postCorridas` (OPA-013) suman `enCola`, `posicionEnCola` (desde 1) y `corriendo`; las dos últimas son nulas si no está en cola. No hay estado nuevo. Solo suma: nada de lo anterior cambia.
+
+  **0.30.0-borrador (AP-358, 15-dic-2026):** subidas del reporte de BC a la vez (HV-09). `postArchivos` (OPA-006) responde `409` `CARGA_EN_CURSO` si se sube un reporte de cuentas por cobrar del ERP mientras otro se está cargando: no registra nada y el usuario puede volver a subirlo cuando termine, sin que sea un repetido. Antes respondía 500 y el archivo quedaba registrado sin cargar. Solo suma: nada de lo anterior cambia.
 
   **0.29.0-borrador (AP-375, 14-dic-2026):** los errores abiertos del corte, en vivo (SCR-006). `getCortesX` (OPA-021) suma `checklistCierre.montoErroresAbiertos`: lo que suman los vales de los errores abiertos del corte, ahora y con el mismo criterio que el resumen de la bandeja (`getCortesXErroresResumen`); con `checklistCierre.erroresAbiertos`, que ya se contaba en vivo, el panel deja de mostrar los errores de la última corrida como si fueran los de ahora. Los `resultados` y `montos` de una corrida no cambian: son los del final de esa corrida. Solo suma: nada de lo anterior cambia.
 
@@ -1358,9 +1360,26 @@ paths:
                     format: int64
                   estado:
                     type: string
+                  enCola:
+                    type: boolean
+                    description: Verdadero si ya corren todas las corridas que se permiten a la vez y esta espera su turno, en orden de llegada (AP-391)
+                  posicionEnCola:
+                    type:
+                    - integer
+                    - 'null'
+                    minimum: 1
+                    description: Su lugar en la cola, desde 1; nulo si no está en cola (AP-391)
+                  corriendo:
+                    type:
+                    - integer
+                    - 'null'
+                    description: Cuántas corridas corren ahora; nulo si no está en cola (AP-391)
                 required:
                 - corridaId
                 - estado
+                - enCola
+                - posicionEnCola
+                - corriendo
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -10350,6 +10369,20 @@ components:
           - string
           - 'null'
           description: Motivo con el que falló la corrida, sin datos de los archivos; nulo si no falló (AP-221)
+        enCola:
+          type: boolean
+          description: 'Verdadero si la corrida espera su turno porque ya corren todas las que se permiten a la vez: sigue `EN_EJECUCION`, en el primer paso y sin avance hasta que entre (AP-391)'
+        posicionEnCola:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          description: Su lugar en la cola, desde 1; la primera entra en cuanto termina una de las que corren. Nulo si no está en cola (AP-391)
+        corriendo:
+          type:
+          - integer
+          - 'null'
+          description: Cuántas corridas corren ahora; nulo si no está en cola (AP-391)
       required:
       - corridaId
       - estado
@@ -10362,6 +10395,9 @@ components:
       - iniciadaAt
       - actualizadoAt
       - error
+      - enCola
+      - posicionEnCola
+      - corriendo
   headers:
     XRequestId:
       description: Identificador de la petición, en toda respuesta; el mismo que requestId en los errores (PAP-09 e)

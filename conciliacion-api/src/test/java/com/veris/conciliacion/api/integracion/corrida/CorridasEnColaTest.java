@@ -6,6 +6,9 @@ import com.veris.conciliacion.api.integracion.BaseDeDatosDePrueba;
 import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
 import com.veris.conciliacion.api.integracion.ingesta.ArchivosSinteticos;
 import com.veris.conciliacion.api.sinteticos.VolumenSintetico;
+import com.veris.conciliacion.batch.aplicacion.corrida.ColaDeCorridas;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
+import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.ProgresoDeCorrida;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
 import com.veris.conciliacion.batch.aplicacion.corrida.Etapa;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
@@ -73,6 +76,46 @@ class CorridasEnColaTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private CorridaQueryService consultas;
+
+    @Test
+    @DisplayName("CP-019-04-11 La corrida que espera su turno lo dice en su progreso: en cola, su posición y cuántas"
+            + " corren; al entrar, deja de estarlo (AP-391)")
+    void laQueEsperaLoDice() {
+        EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuarios, jdbc);
+        VolumenSintetico.Varias varias = VolumenSintetico.generarVarias(
+                Path.of(ConfiguracionDePrueba.RUTA_PACKS),
+                List.of(LocalDate.of(2031, 6, 24), LocalDate.of(2031, 7, 1)),
+                ArchivosSinteticos.nuevaSemilla(),
+                VALES,
+                2_000,
+                10);
+        List<Long> cortes = new ArrayList<>();
+        for (byte[] zip : varias.entregas()) {
+            cortes.add(escenarios.corteDe(escenarios.recibirEntrega(zip)));
+        }
+        long sistema = usuarios.idDelSistema();
+        long primera = corridas.lanzar(EscenarioDeConciliacion.DINERS, cortes.get(0), Etapa.PREPARAR, sistema)
+                .corridaId();
+        long segunda = corridas.lanzar(EscenarioDeConciliacion.DINERS, cortes.get(1), Etapa.PREPARAR, sistema)
+                .corridaId();
+
+        ProgresoDeCorrida esperando = consultas.progreso(segunda).orElseThrow();
+        assertThat(esperando.estado()).isEqualTo("EN_EJECUCION");
+        assertThat(esperando.enCola()).contains(new ColaDeCorridas.Turno(1, 1));
+        assertThat(consultas.progreso(primera).orElseThrow().enCola())
+                .as("la que corre")
+                .isEmpty();
+
+        escenarios.esperar(primera);
+        escenarios.esperar(segunda);
+        assertThat(consultas.progreso(segunda).orElseThrow().enCola())
+                .as("ya corrió")
+                .isEmpty();
+        assertThat(escenarios.estado(segunda)).isEqualTo("COMPLETADA");
+    }
 
     @Test
     @DisplayName(
