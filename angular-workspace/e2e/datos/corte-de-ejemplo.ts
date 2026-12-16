@@ -1,4 +1,4 @@
-import type { Corrida, CorteDetalle, Pagina, TransaccionDelCorte } from '../../projects/panel/src/app/core/api/contrato';
+import type { Corrida, CorteDetalle, Pagina, Progreso, TransaccionDelCorte } from '../../projects/panel/src/app/core/api/contrato';
 import { apiDelTablero } from './semana-de-ejemplo';
 
 /**
@@ -233,4 +233,35 @@ const CORTE_7_EN_LA_ETAPA: Record<EtapaDelCorte7, CorteDetalle> = {
 /** Lo que pide el panel al abrir el corte 7 en una etapa: el mismo corte, con sus etapas y sus corridas. */
 export function apiDelCorte7EnLaEtapa(etapa: EtapaDelCorte7) {
   return { ...apiDelCorte7(), 'GET /cortes/7': CORTE_7_EN_LA_ETAPA[etapa], 'GET /corridas/12': PREPARACION_12 };
+}
+
+/**
+ * El corte 7 preparado, con su conciliación (corrida 16, **inventada**) esperando su turno porque ya corren todas las
+ * que se permiten a la vez (AP-391): el backend dice su posición y cuántas corren.
+ */
+export function apiDelCorte7EnCola() {
+  const corte: CorteDetalle = {
+    ...CORTE_7_EN_LA_ETAPA[3],
+    corridas: [
+      { ...CORTE_7.corridas[1], id: 16, estado: 'EN_EJECUCION', iniciadaAt: '2026-12-16T15:00:00-05:00', finalizadaAt: null, cuadra: null, pctCruce: null },
+      CORTE_7.corridas[2],
+    ],
+  };
+  const progreso: Progreso = {
+    corridaId: 16,
+    estado: 'EN_EJECUCION',
+    paso: 'PREPARAR',
+    pasoEtiqueta: 'Preparar',
+    procesados: 0,
+    total: 0,
+    porcentaje: 0,
+    etaSegundos: null,
+    iniciadaAt: '2026-12-16T15:00:00-05:00',
+    actualizadoAt: '2026-12-16T15:00:00-05:00',
+    error: null,
+    enCola: true,
+    posicionEnCola: 3,
+    corriendo: 7,
+  };
+  return { ...apiDelCorte7EnLaEtapa(3), 'GET /cortes/7': corte, 'GET /corridas/16/progreso': progreso };
 }

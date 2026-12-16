@@ -34,12 +34,17 @@
   @if (avance.estado === 'EN_EJECUCION') {
     <section class="seccion" aria-live="polite" aria-labelledby="titulo-reproceso">
       <h2 id="titulo-reproceso" class="titulo-seccion">Reproceso en curso</h2>
-      <p>{{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} %</p>
-      <mat-progress-bar
-        mode="determinate"
-        [value]="avance.porcentaje"
-        [attr.aria-label]="'Avance del paso ' + avance.pasoEtiqueta"
-      />
+      @if (avance.enCola) {
+        <!-- Espera su turno: sin barra al 0 % hasta que entre (AP-391). -->
+        <p>{{ textoDeLaCola(avance) }}</p>
+      } @else {
+        <p>{{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} %</p>
+        <mat-progress-bar
+          mode="determinate"
+          [value]="avance.porcentaje"
+          [attr.aria-label]="'Avance del paso ' + avance.pasoEtiqueta"
+        />
+      }
     </section>
   } @else {
     <section class="seccion aviso-de-fallo" role="alert">

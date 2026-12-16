@@ -293,12 +293,50 @@ describe('Errores', () => {
       iniciadaAt: '2026-12-01T10:05:00-05:00',
       actualizadoAt: '2026-12-01T10:05:01-05:00',
       error: null,
+      enCola: false,
+      posicionEnCola: null,
+      corriendo: null,
     });
     await estable();
 
     expect(elemento.querySelector('[aria-labelledby="titulo-reproceso"]')?.textContent).toContain(
       'Cruzar con las cuentas por cobrar: 1 de 2 · 50 %',
     );
+  });
+
+  it('CP-038-01-3 si el reproceso espera su turno, dice su posición y cuántas corren, sin barra (AP-391)', async () => {
+    const { http, estable, elemento } = await abrir(true);
+
+    boton(elemento, 'Reprocesar pendientes').click();
+    await estable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.textContent).toContain('los 2 errores pendientes');
+    boton(dialogo, 'Reprocesar').click();
+    await estable();
+
+    http.expectOne('/api/v1/cortes/7/reproceso').flush({ corridaId: 20, tipo: 'REPROCESO_ERRORES', alcance: 2 });
+    await estable();
+    http.expectOne('/api/v1/corridas/20/progreso').flush({
+      corridaId: 20,
+      estado: 'EN_EJECUCION',
+      paso: 'PREPARAR',
+      pasoEtiqueta: 'Preparar',
+      procesados: 0,
+      total: 0,
+      porcentaje: 0,
+      etaSegundos: null,
+      iniciadaAt: '2026-12-01T10:05:00-05:00',
+      actualizadoAt: '2026-12-01T10:05:01-05:00',
+      error: null,
+      enCola: true,
+      posicionEnCola: 1,
+      corriendo: 1,
+    });
+    await estable();
+
+    const seccion = elemento.querySelector('[aria-labelledby="titulo-reproceso"]') as HTMLElement;
+    expect(seccion.textContent).toContain('En cola: posición 1. Corre 1 corrida.');
+    expect(seccion.querySelector('mat-progress-bar')).toBeNull();
   });
 
   it('CP-039-02-4 derivar a sobrante no aparece si algún elegido no pasa la verificación', async () => {

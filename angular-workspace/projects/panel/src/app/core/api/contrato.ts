@@ -60,6 +60,12 @@ export type EtapaDeCorrida = 'PREPARAR' | 'CONCILIAR';
 export interface CorridaLanzada {
   corridaId: number;
   estado: string;
+  /** Si ya corren todas las que se permiten a la vez, espera su turno (contrato 0.31.0-borrador, AP-391). */
+  enCola: boolean;
+  /** Su lugar en la cola, desde 1; nulo si no está en cola. */
+  posicionEnCola: number | null;
+  /** Cuántas corridas corren ahora; nulo si no está en cola. */
+  corriendo: number | null;
 }
 
 export interface ResultadosDeCorrida {
@@ -328,7 +334,7 @@ export interface EtapasDelCorte {
   valesEsperandoBanco: number;
 }
 
-/** 200 de GET /corridas/{id}/progreso (`Progreso`, contrato 0.8.0-borrador, AP-221). */
+/** 200 de GET /corridas/{id}/progreso (`Progreso`, contrato 0.8.0-borrador, AP-221; la cola, 0.31.0-borrador). */
 export interface Progreso {
   corridaId: number;
   estado: string;
@@ -342,6 +348,15 @@ export interface Progreso {
   iniciadaAt: string;
   actualizadoAt: string;
   error: string | null;
+  /**
+   * Espera su turno porque ya corren todas las que se permiten a la vez: sigue EN_EJECUCION, en el primer paso y sin
+   * avance hasta que entre (contrato 0.31.0-borrador, AP-391).
+   */
+  enCola: boolean;
+  /** Su lugar en la cola, desde 1; nulo si no está en cola. */
+  posicionEnCola: number | null;
+  /** Cuántas corridas corren ahora; nulo si no está en cola. */
+  corriendo: number | null;
 }
 
 /** Una fila de GET /cortes/{id}/transacciones (contrato 0.8.0-borrador). */

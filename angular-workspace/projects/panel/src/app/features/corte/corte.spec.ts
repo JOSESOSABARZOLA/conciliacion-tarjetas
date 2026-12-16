@@ -152,6 +152,9 @@ function progreso(cambios: Partial<Progreso>): Progreso {
     iniciadaAt: '2026-12-01T10:05:00-05:00',
     actualizadoAt: '2026-12-01T10:05:06-05:00',
     error: null,
+    enCola: false,
+    posicionEnCola: null,
+    corriendo: null,
     ...cambios,
   };
 }
@@ -331,6 +334,25 @@ describe('Corte', () => {
     // No se puede lanzar otra: no hay botón principal
     expect(elemento.querySelectorAll('[mat-flat-button]')).toHaveLength(0);
     expect(elemento.querySelectorAll('.etapas button')).toHaveLength(0);
+  });
+
+  it('CP-026-01-9 si la corrida espera su turno, dice su posición y cuántas corren, sin barra ni tiempo estimado (AP-391)', async () => {
+    const { fixture, http, elemento } = await abrir(EN_CURSO);
+
+    const enCola = { paso: 'PREPARAR', pasoEtiqueta: 'Preparar', procesados: 0, total: 0, porcentaje: 0, etaSegundos: null };
+    http
+      .expectOne('/api/v1/corridas/13/progreso')
+      .flush(progreso({ ...enCola, enCola: true, posicionEnCola: 2, corriendo: 7 }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const avance = elemento.querySelector('.paso-actual [aria-labelledby="titulo-avance"]') as HTMLElement;
+    expect(avance.getAttribute('aria-live')).toBe('polite');
+    expect(avance.textContent).toContain('En cola: posición 2. Corren 7 corridas; la suya empieza en cuanto termine una.');
+    expect(avance.querySelector('mat-progress-bar')).toBeNull();
+    expect(avance.textContent).not.toContain('faltan');
+    // Tampoco se puede lanzar otra mientras espera
+    expect(elemento.querySelectorAll('[mat-flat-button]')).toHaveLength(0);
   });
 
   it('CP-026-01-6 cuando la corrida termina deja de sondear y vuelve a leer el corte', async () => {

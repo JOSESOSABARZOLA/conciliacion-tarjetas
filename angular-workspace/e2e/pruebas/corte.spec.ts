@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { apiDelCorte7, apiDelCorte7EnLaEtapa, EtapaDelCorte7 } from '../datos/corte-de-ejemplo';
+import { apiDelCorte7, apiDelCorte7EnCola, apiDelCorte7EnLaEtapa, EtapaDelCorte7 } from '../datos/corte-de-ejemplo';
 import { conApiSintetica } from '../soporte/api-sintetica';
 
 test.describe('Corte (rediseño, plan §7)', () => {
@@ -71,4 +71,15 @@ test.describe('Corte (rediseño, plan §7)', () => {
       expect(sinRespuesta).toEqual([]);
     });
   }
+
+  test('CP-026-01-10 la conciliación que espera su turno dice la posición y cuántas corren, tal como llegan del backend (AP-391)', async ({ page }) => {
+    const { sinRespuesta } = await conApiSintetica(page, apiDelCorte7EnCola());
+    await page.goto('/cortes/7');
+
+    const avance = page.locator('.paso-actual [aria-labelledby="titulo-avance"]');
+    await expect(avance).toContainText('En cola: posición 3. Corren 7 corridas; la suya empieza en cuanto termine una.');
+    await expect(avance.locator('mat-progress-bar')).toHaveCount(0);
+    await expect(page.locator('[mat-flat-button]')).toHaveCount(0);
+    expect(sinRespuesta).toEqual([]);
+  });
 });
