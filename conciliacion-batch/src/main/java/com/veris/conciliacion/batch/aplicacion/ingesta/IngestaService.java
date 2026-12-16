@@ -10,6 +10,7 @@ import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
 import com.veris.conciliacion.batch.configuracion.PropiedadesEntrada;
 import com.veris.conciliacion.batch.persistencia.compartido.ParticionesMensuales;
+import com.veris.conciliacion.batch.persistencia.compartido.ReintentoAnteInterbloqueo;
 import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestado;
 import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestado.Copia;
 import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestado.Procedencia;
@@ -102,6 +103,7 @@ public class IngestaService {
     private final PartidaAbiertaErpRepository partidasErp;
     private final PartidaEstadoCuentaRepository movimientos;
     private final ParticionesMensuales particiones;
+    private final ReintentoAnteInterbloqueo reintento;
     private final Reloj reloj;
     private final CorridaQueryService corridas;
     private final TransactionTemplate transaccion;
@@ -132,6 +134,7 @@ public class IngestaService {
             PartidaAbiertaErpRepository partidasErp,
             PartidaEstadoCuentaRepository movimientos,
             ParticionesMensuales particiones,
+            ReintentoAnteInterbloqueo reintento,
             Reloj reloj,
             PlatformTransactionManager transacciones,
             CorridaQueryService corridas) {
@@ -146,6 +149,7 @@ public class IngestaService {
         this.partidasErp = partidasErp;
         this.movimientos = movimientos;
         this.particiones = particiones;
+        this.reintento = reintento;
         this.reloj = reloj;
         this.corridas = corridas;
         this.transaccion = new TransactionTemplate(transacciones);
@@ -641,7 +645,8 @@ public class IngestaService {
      *
      * <p>Primero lee el archivo, después crea las particiones de sus meses, cada una en su transacción, y al final
      * registra todo en una sola transacción (HV-12): crear una partición dentro de la transacción que escribe puede
-     * acabar en un interbloqueo con una corrida.
+     * acabar en un interbloqueo con una corrida. La transacción que registra pide el turno de escritura y se repite si
+     * PostgreSQL la aborta por un interbloqueo (AP-383).
      *
      * @return cuántos movimientos entraron
      */
@@ -651,7 +656,9 @@ public class IngestaService {
         particiones.asegurar(
                 ParticionesMensuales.Tabla.PARTIDAS_ESTADO_CUENTA,
                 leido.nuevos().stream().map(MovimientoNuevo::fecha).toList());
-        return Objects.requireNonNull(transaccion.execute(estado -> registrarEstadoCuenta(leido)));
+        return reintento.ejecutar(
+                "Registrar los movimientos del estado de cuenta " + archivoId,
+                () -> Objects.requireNonNull(transaccion.execute(estado -> registrarEstadoCuenta(leido))));
     }
 
     /** Los movimientos de un estado de cuenta, leídos antes de registrarlos. */
@@ -693,6 +700,7 @@ public class IngestaService {
     }
 
     private int registrarEstadoCuenta(EstadoDeCuentaLeido leido) {
+        particiones.turnoParaEscribir();
         ArchivoIngestado archivo = estadoDeCuenta(leido.archivoId());
         archivo.cambiarEstado(EstadoArchivo.valueOf(archivo.getEstado())
                 .pasarA(EstadoArchivo.PROCESANDO)

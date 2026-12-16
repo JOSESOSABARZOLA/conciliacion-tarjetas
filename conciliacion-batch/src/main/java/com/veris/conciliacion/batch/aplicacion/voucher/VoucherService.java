@@ -5,6 +5,7 @@ import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.Archi
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.persistencia.compartido.ParticionesMensuales;
+import com.veris.conciliacion.batch.persistencia.compartido.ReintentoAnteInterbloqueo;
 import com.veris.conciliacion.batch.persistencia.voucher.VoucherRepository;
 import com.veris.conciliacion.batch.persistencia.voucher.VoucherRepository.VoucherNuevo;
 import com.veris.conciliacion.core.calculation.ReglaDeRechazo;
@@ -17,10 +18,12 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * El dueño de la creación de {@code transacciones_canonicas} (CMP-NOR): escribe lo normalizado de un archivo, con sus
@@ -42,6 +45,8 @@ public class VoucherService {
     private final IngestaService ingesta;
     private final BankPackQueryService packs;
     private final EvaluadorExpresiones evaluador;
+    private final ReintentoAnteInterbloqueo reintento;
+    private final TransactionTemplate transaccion;
 
     public VoucherService(
             VoucherRepository vouchers,
@@ -49,13 +54,17 @@ public class VoucherService {
             LiquidacionService liquidaciones,
             IngestaService ingesta,
             BankPackQueryService packs,
-            EvaluadorExpresiones evaluador) {
+            EvaluadorExpresiones evaluador,
+            ReintentoAnteInterbloqueo reintento,
+            PlatformTransactionManager transacciones) {
         this.vouchers = vouchers;
         this.particiones = particiones;
         this.liquidaciones = liquidaciones;
         this.ingesta = ingesta;
         this.packs = packs;
         this.evaluador = evaluador;
+        this.reintento = reintento;
+        this.transaccion = new TransactionTemplate(transacciones);
     }
 
     /**
@@ -77,9 +86,19 @@ public class VoucherService {
      * Registra las liquidaciones y los vouchers de un archivo y anota sus totales. Un voucher sin fecha o sin valor,
      * que el modelo exige, no se inserta: queda contado en el resumen. Un voucher que cumple la condición de rechazo
      * del pack queda marcado como rechazo del liquidador, y el cruce lo aparta (AP-191, decisión 2).
+     *
+     * <p>Todo va en una sola transacción, que se abre aquí: se llama sin transacción abierta. Empieza pidiendo el turno de
+     * escritura, para que nadie cree una partición mientras registra, y se repite si PostgreSQL la aborta por un
+     * interbloqueo (AP-383).
      */
-    @Transactional
     public Normalizado registrarNormalizacion(ArchivoParaNormalizar archivo, ResultadoNormalizacion resultado) {
+        return reintento.ejecutar(
+                "Registrar los vales del archivo " + archivo.archivoId(),
+                () -> Objects.requireNonNull(transaccion.execute(estado -> registrar(archivo, resultado))));
+    }
+
+    private Normalizado registrar(ArchivoParaNormalizar archivo, ResultadoNormalizacion resultado) {
+        particiones.turnoParaEscribir();
         CamposCanonicos campos = camposCanonicos();
         ReglaDeRechazo rechazo = reglaDeRechazo(archivo.bankPackId(), campos);
         Map<List<String>, Long> idsDeLiquidacion = liquidaciones.registrar(

@@ -19,9 +19,12 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -149,6 +152,46 @@ class CorridasSimultaneasTest {
         assertThat(jdbc.queryForObject(
                         "SELECT to_regclass('conciliacion.transacciones_canonicas_203109') IS NOT NULL", Boolean.class))
                 .isFalse();
+    }
+
+    @Test
+    @DisplayName("CP-019-04-9 Una partición espera su turno: se crea cuando termina el registro en curso")
+    void laParticionEsperaSuTurno() throws Exception {
+        String particion = "conciliacion.transacciones_canonicas_203110";
+        CountDownLatch conTurno = new CountDownLatch(1);
+        CountDownLatch terminar = new CountDownLatch(1);
+        try (ExecutorService hilos = Executors.newFixedThreadPool(2)) {
+            Future<?> registro =
+                    hilos.submit(() -> new TransactionTemplate(transacciones).executeWithoutResult(estado -> {
+                        particiones.turnoParaEscribir();
+                        conTurno.countDown();
+                        try {
+                            terminar.await(60, TimeUnit.SECONDS);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                    }));
+            assertThat(conTurno.await(30, TimeUnit.SECONDS)).isTrue();
+            Future<?> creacion = hilos.submit(() -> particiones.asegurar(
+                    ParticionesMensuales.Tabla.TRANSACCIONES_CANONICAS, List.of(LocalDate.of(2031, 10, 15))));
+            Thread.sleep(1_500);
+            assertThat(creacion.isDone()).as("espera a que termine el registro").isFalse();
+            assertThat(jdbc.queryForObject("SELECT to_regclass(?) IS NOT NULL", Boolean.class, particion))
+                    .isFalse();
+            terminar.countDown();
+            registro.get(30, TimeUnit.SECONDS);
+            creacion.get(30, TimeUnit.SECONDS);
+        }
+        assertThat(jdbc.queryForObject("SELECT to_regclass(?) IS NOT NULL", Boolean.class, particion))
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("CP-019-04-9 El turno de escritura se pide dentro de la transacción que registra")
+    void elTurnoVaDentroDeLaTransaccion() {
+        assertThatThrownBy(() -> particiones.turnoParaEscribir())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("dentro de la transacción");
     }
 
     /** Lanza la preparación de cada corte desde su propio hilo, todos a la vez. */
