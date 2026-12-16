@@ -20,6 +20,7 @@ import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { formatearImporte, formatearPorcentaje, formatearRangoDeFechas } from '../../shared/formato/formatos';
+import { enColaEnPalabras } from '../../shared/formato/cola';
 import { mostrarLaSeccion, Paso, Pasos } from '../../shared/pasos/pasos';
 import { EnlaceDeTarjeta, PideAccion, TarjetaDeCifra } from '../../shared/tarjeta-de-cifra/tarjeta-de-cifra';
 import { BalanceDeLaCorrida } from './balance-de-la-corrida';
@@ -115,6 +116,9 @@ export class Corte implements OnInit {
     const avance = this.progreso();
     return avance?.estado === 'EN_EJECUCION' ? avance : null;
   });
+  /** Si espera su turno, en lugar de la barra (SCR-006; AP-391). */
+  protected readonly textoDeLaCola = (avance: Progreso): string =>
+    `${enColaEnPalabras(avance.posicionEnCola, avance.corriendo)}; la suya empieza en cuanto termine una.`;
   protected readonly avanceFallido = computed(() => {
     const avance = this.progreso();
     return avance?.estado === 'FALLIDA' ? avance : null;

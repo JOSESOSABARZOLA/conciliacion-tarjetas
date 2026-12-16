@@ -43,6 +43,7 @@ import { Icono } from '../../shared/icono/icono';
 import { PanelLateral } from '../../shared/panel-lateral/panel-lateral';
 import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { Paginacion } from '../../shared/paginacion/paginacion';
+import { enColaEnPalabras } from '../../shared/formato/cola';
 
 const TAMANO_DE_PAGINA = 50;
 /** Cada cuánto se pregunta el avance del reproceso: 2 s, y 10 s con la pestaña oculta (DOC-015 §5.6.2). */
@@ -134,6 +135,9 @@ export class Errores implements OnInit {
   protected readonly resultado = signal<ResultadoDeAcciones | null>(null);
   protected readonly trabajando = signal(false);
   protected readonly reproceso = signal<Progreso | null>(null);
+  /** Si el reproceso espera su turno, en lugar de la barra (SCR-008; AP-391). */
+  protected readonly textoDeLaCola = (avance: Progreso): string =>
+    `${enColaEnPalabras(avance.posicionEnCola, avance.corriendo)}.`;
   protected readonly noDisponibles = NO_DISPONIBLES;
   /** Los de la página que se pueden tratar: solo ellos se seleccionan. */
   protected readonly tratables = computed(() =>
