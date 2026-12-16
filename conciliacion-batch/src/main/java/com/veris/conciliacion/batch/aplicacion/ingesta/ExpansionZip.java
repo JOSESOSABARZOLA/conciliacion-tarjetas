@@ -30,6 +30,10 @@ import java.util.zip.ZipInputStream;
  * <p>Se rechaza el ZIP entero si: tiene más archivos de los permitidos; lo descomprimido supera el máximo o la
  * relación de compresión; trae más de una carpeta, subcarpetas, archivos sueltos junto a la carpeta o un nombre con
  * {@code ..}; un archivo supera el tamaño máximo; trae otro ZIP; o está dañado o cifrado.
+ *
+ * <p>Las copias en texto que acompañan a cada Excel se descartan sin guardarse ni leerse, y no cuentan para el máximo de
+ * archivos ni para el de lo descomprimido (AP-390). Al leer el ZIP en flujo sus bytes pasan igual para llegar al
+ * siguiente archivo, así que siguen bajo la relación de compresión: una copia fabricada como bomba también se corta.
  */
 final class ExpansionZip {
 
@@ -72,6 +76,7 @@ final class ExpansionZip {
         Contador contador = new Contador(limites, tamanoZip);
         CarpetaRaiz carpeta = new CarpetaRaiz();
         List<Miembro> miembros = new ArrayList<>();
+        int queCuentan = 0;
         try (ZipInputStream lector = new ZipInputStream(zip)) {
             ZipEntry miembro;
             while ((miembro = lector.getNextEntry()) != null) {
@@ -79,11 +84,15 @@ final class ExpansionZip {
                     carpeta.anotarEntrada(miembro.getName());
                     continue;
                 }
-                if (miembros.size() == limites.zip().miembros()) {
+                String nombre = nombreSeguro(carpeta.quitar(miembro.getName()));
+                boolean cuenta = !esCopiaEnTexto(nombre, criterio);
+                if (cuenta && queCuentan == limites.zip().miembros()) {
                     throw new ZipNoValido("El ZIP trae más de " + limites.zip().miembros() + " archivos");
                 }
-                String nombre = nombreSeguro(carpeta.quitar(miembro.getName()));
-                miembros.add(leer(nombre, lector, contador, limites.tamano(), criterio, almacen));
+                if (cuenta) {
+                    queCuentan++;
+                }
+                miembros.add(leer(nombre, cuenta, lector, contador, limites.tamano(), criterio, almacen));
             }
         } catch (ZipException e) {
             throw new ZipNoValido(DANADO);
@@ -95,14 +104,15 @@ final class ExpansionZip {
 
     private static Miembro leer(
             String nombre,
+            boolean cuenta,
             ZipInputStream lector,
             Contador contador,
             long tamanoMaximo,
             Criterio criterio,
             AlmacenArchivos almacen)
             throws IOException {
-        long antes = contador.total;
-        InputStream contenido = sinZipDentro(new Contado(lector, contador));
+        long antes = contador.todo;
+        InputStream contenido = sinZipDentro(new Contado(lector, contador, cuenta));
         if (!criterio.deshabilitado().test(nombre) && criterio.esLiquidacion().test(nombre)) {
             try {
                 ArchivoAlmacenado almacenado = almacen.guardar(contenido, tamanoMaximo);
@@ -112,7 +122,7 @@ final class ExpansionZip {
             }
         }
         contenido.transferTo(OutputStream.nullOutputStream());
-        return new Miembro(nombre, claseSinGuardar(nombre, criterio), null, contador.total - antes);
+        return new Miembro(nombre, claseSinGuardar(nombre, criterio), null, contador.todo - antes);
     }
 
     private static Clase claseSinGuardar(String nombre, Criterio criterio) {
@@ -120,6 +130,11 @@ final class ExpansionZip {
             return Clase.DESHABILITADO;
         }
         return nombre.toLowerCase(Locale.ROOT).endsWith(EXTENSION_TEXTO) ? Clase.COPIA_EN_TEXTO : Clase.DESCONOCIDO;
+    }
+
+    private static boolean esCopiaEnTexto(String nombre, Criterio criterio) {
+        return claseSinGuardar(nombre, criterio) == Clase.COPIA_EN_TEXTO
+                && !criterio.esLiquidacion().test(nombre);
     }
 
     /** Mira la firma del archivo antes de leerlo entero: un ZIP dentro de otro se rechaza. */
@@ -208,13 +223,17 @@ final class ExpansionZip {
         }
     }
 
-    /** Lleva la cuenta de lo descomprimido y corta en cuanto se pasa de un límite. */
+    /**
+     * Lleva la cuenta de lo descomprimido y corta en cuanto se pasa de un límite: el máximo, con lo que cuenta; la
+     * relación de compresión, con todo lo que pasa, copias en texto incluidas (AP-390).
+     */
     private static final class Contador {
 
         private final long maximo;
         private final long porRelacion;
         private final int relacion;
         private long total;
+        private long todo;
 
         Contador(PropiedadesEntrada limites, long tamanoZip) {
             this.maximo = limites.zip().descomprimido();
@@ -222,12 +241,15 @@ final class ExpansionZip {
             this.porRelacion = Math.multiplyExact(Math.max(tamanoZip, 1), (long) relacion);
         }
 
-        void sumar(long leidos) {
-            total += leidos;
+        void sumar(long leidos, boolean cuenta) {
+            todo += leidos;
+            if (cuenta) {
+                total += leidos;
+            }
             if (total > maximo) {
                 throw new ZipNoValido("Lo descomprimido supera " + maximo + " bytes");
             }
-            if (total > porRelacion) {
+            if (todo > porRelacion) {
                 throw new ZipNoValido("La relación de compresión supera " + relacion + " a 1");
             }
         }
@@ -237,10 +259,12 @@ final class ExpansionZip {
     private static final class Contado extends FilterInputStream {
 
         private final Contador contador;
+        private final boolean cuenta;
 
-        Contado(InputStream lector, Contador contador) {
+        Contado(InputStream lector, Contador contador, boolean cuenta) {
             super(lector);
             this.contador = contador;
+            this.cuenta = cuenta;
         }
 
         /** Un fallo al leer es del ZIP, no del almacén que está guardando el miembro. */
@@ -249,7 +273,7 @@ final class ExpansionZip {
             try {
                 int leido = super.read();
                 if (leido >= 0) {
-                    contador.sumar(1);
+                    contador.sumar(1, cuenta);
                 }
                 return leido;
             } catch (IOException e) {
@@ -262,7 +286,7 @@ final class ExpansionZip {
             try {
                 int leidos = super.read(destino, desde, cuantos);
                 if (leidos > 0) {
-                    contador.sumar(leidos);
+                    contador.sumar(leidos, cuenta);
                 }
                 return leidos;
             } catch (IOException e) {

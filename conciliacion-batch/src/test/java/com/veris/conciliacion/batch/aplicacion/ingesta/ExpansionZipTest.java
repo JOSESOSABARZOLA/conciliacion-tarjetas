@@ -90,7 +90,7 @@ class ExpansionZipTest {
     void demasiadosMiembros() {
         Map<String, byte[]> miembros = new LinkedHashMap<>();
         for (int i = 0; i <= LIMITES.zip().miembros(); i++) {
-            miembros.put("COPIA_" + i + ".TXT", azar(64));
+            miembros.put("ANEXO_" + i + ".PDF", azar(64));
         }
 
         assertThatThrownBy(() -> expandir(zip(miembros), LIMITES))
@@ -100,7 +100,8 @@ class ExpansionZipTest {
 
     @Test
     @DisplayName(
-            "CP-SEC050-3 Una bomba de descompresión se corta al pasar la relación máxima, sin descomprimirla entera")
+            "CP-SEC050-3 Una bomba de descompresión se corta al pasar la relación máxima, sin descomprimirla entera,"
+                    + " aunque se llame como una copia en texto (AP-390)")
     void bombaDeDescompresion() {
         byte[] bomba = zip(Map.of("CEROS.TXT", new byte[3 * 1024 * 1024]));
 
@@ -115,12 +116,33 @@ class ExpansionZipTest {
     void descomprimidoMaximo() {
         Map<String, byte[]> miembros = new LinkedHashMap<>();
         for (int i = 0; i < 4; i++) {
-            miembros.put("COPIA_" + i + ".TXT", azar(1024 * 1024 + 1));
+            miembros.put("ANEXO_" + i + ".PDF", azar(1024 * 1024 + 1));
         }
 
         assertThatThrownBy(() -> expandir(zip(miembros), LIMITES))
                 .isInstanceOf(ExpansionZip.ZipNoValido.class)
                 .hasMessageContaining("Lo descomprimido supera");
+    }
+
+    @Test
+    @DisplayName("CP-SEC050-14 Las copias en texto se descartan sin contar para el máximo de archivos ni para el de lo"
+            + " descomprimido (AP-390)")
+    void copiasEnTextoFueraDeLosLimites() {
+        Map<String, byte[]> miembros = new LinkedHashMap<>();
+        miembros.put("LIBRO_A.XLS", excel(2048));
+        // Más copias que el máximo de archivos, y entre todas más que el máximo descomprimido
+        for (int i = 0; i <= LIMITES.zip().miembros(); i++) {
+            miembros.put("COPIA_" + i + ".TXT", azar(1024 * 1024 + 1));
+        }
+
+        List<ExpansionZip.Miembro> leidos = expandir(zip(miembros), LIMITES).miembros();
+
+        assertThat(leidos).hasSize(LIMITES.zip().miembros() + 2);
+        assertThat(leidos)
+                .filteredOn(m -> m.clase() == ExpansionZip.Clase.COPIA_EN_TEXTO)
+                .hasSize(LIMITES.zip().miembros() + 1)
+                .allSatisfy(m -> assertThat(m.almacenado()).isNull());
+        assertThat(almacen.guardados).hasSize(1);
     }
 
     @Test
