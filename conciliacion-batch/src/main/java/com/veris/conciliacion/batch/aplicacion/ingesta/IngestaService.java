@@ -9,6 +9,8 @@ import com.veris.conciliacion.batch.aplicacion.corte.CorteService.CorteNoAmpliab
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
 import com.veris.conciliacion.batch.configuracion.PropiedadesEntrada;
+import com.veris.conciliacion.batch.persistencia.compartido.ParticionesMensuales;
+import com.veris.conciliacion.batch.persistencia.compartido.ReintentoAnteInterbloqueo;
 import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestado;
 import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestado.Copia;
 import com.veris.conciliacion.batch.persistencia.ingesta.ArchivoIngestado.Procedencia;
@@ -100,6 +102,8 @@ public class IngestaService {
     private final CorteService cortes;
     private final PartidaAbiertaErpRepository partidasErp;
     private final PartidaEstadoCuentaRepository movimientos;
+    private final ParticionesMensuales particiones;
+    private final ReintentoAnteInterbloqueo reintento;
     private final Reloj reloj;
     private final CorridaQueryService corridas;
     private final TransactionTemplate transaccion;
@@ -129,6 +133,8 @@ public class IngestaService {
             CorteService cortes,
             PartidaAbiertaErpRepository partidasErp,
             PartidaEstadoCuentaRepository movimientos,
+            ParticionesMensuales particiones,
+            ReintentoAnteInterbloqueo reintento,
             Reloj reloj,
             PlatformTransactionManager transacciones,
             CorridaQueryService corridas) {
@@ -142,6 +148,8 @@ public class IngestaService {
         this.cortes = cortes;
         this.partidasErp = partidasErp;
         this.movimientos = movimientos;
+        this.particiones = particiones;
+        this.reintento = reintento;
         this.reloj = reloj;
         this.corridas = corridas;
         this.transaccion = new TransactionTemplate(transacciones);
@@ -635,18 +643,31 @@ public class IngestaService {
      * su banco receptor y una sola vez por cuenta (D-4; AP-226), y deja el archivo {@code PROCESADO}. Un movimiento que
      * no es crédito ni débito, o sin monto, no entra: queda contado en los metadatos.
      *
+     * <p>Primero lee el archivo, después crea las particiones de sus meses, cada una en su transacción, y al final
+     * registra todo en una sola transacción (HV-12): crear una partición dentro de la transacción que escribe puede
+     * acabar en un interbloqueo con una corrida. La transacción que registra pide el turno de escritura y se repite si
+     * PostgreSQL la aborta por un interbloqueo (AP-383).
+     *
      * @return cuántos movimientos entraron
      */
-    @Transactional
+    @Transactional(propagation = Propagation.NEVER)
     public int cargarEstadoCuenta(long archivoId) {
-        ArchivoIngestado archivo = archivos.findById(archivoId)
-                .orElseThrow(() -> new IllegalArgumentException("No existe el archivo " + archivoId));
-        if (TipoInsumo.valueOf(archivo.getTipo()) != TipoInsumo.ESTADO_CUENTA) {
-            throw new IllegalArgumentException("El archivo " + archivoId + " no es un estado de cuenta");
-        }
-        archivo.cambiarEstado(EstadoArchivo.valueOf(archivo.getEstado())
-                .pasarA(EstadoArchivo.PROCESANDO)
-                .name());
+        EstadoDeCuentaLeido leido = Objects.requireNonNull(transaccion.execute(estado -> leerEstadoCuenta(archivoId)));
+        particiones.asegurar(
+                ParticionesMensuales.Tabla.PARTIDAS_ESTADO_CUENTA,
+                leido.nuevos().stream().map(MovimientoNuevo::fecha).toList());
+        return reintento.ejecutar(
+                "Registrar los movimientos del estado de cuenta " + archivoId,
+                () -> Objects.requireNonNull(transaccion.execute(estado -> registrarEstadoCuenta(leido))));
+    }
+
+    /** Los movimientos de un estado de cuenta, leídos antes de registrarlos. */
+    private record EstadoDeCuentaLeido(long archivoId, long cuenta, List<MovimientoNuevo> nuevos, int descartados) {}
+
+    private EstadoDeCuentaLeido leerEstadoCuenta(long archivoId) {
+        ArchivoIngestado archivo = estadoDeCuenta(archivoId);
+        // Solo se comprueba: el cambio de estado se registra con los movimientos
+        EstadoArchivo.valueOf(archivo.getEstado()).pasarA(EstadoArchivo.PROCESANDO);
         long cuenta = catalogos
                 .cuentaPrincipal(archivo.getBancoId())
                 .orElseThrow(() -> new IllegalStateException("El banco receptor no tiene una cuenta registrada"));
@@ -666,6 +687,26 @@ public class IngestaService {
                 descartados++;
             }
         }
+        return new EstadoDeCuentaLeido(archivoId, cuenta, nuevos, descartados);
+    }
+
+    private ArchivoIngestado estadoDeCuenta(long archivoId) {
+        ArchivoIngestado archivo = archivos.findById(archivoId)
+                .orElseThrow(() -> new IllegalArgumentException("No existe el archivo " + archivoId));
+        if (TipoInsumo.valueOf(archivo.getTipo()) != TipoInsumo.ESTADO_CUENTA) {
+            throw new IllegalArgumentException("El archivo " + archivoId + " no es un estado de cuenta");
+        }
+        return archivo;
+    }
+
+    private int registrarEstadoCuenta(EstadoDeCuentaLeido leido) {
+        particiones.turnoParaEscribir();
+        ArchivoIngestado archivo = estadoDeCuenta(leido.archivoId());
+        archivo.cambiarEstado(EstadoArchivo.valueOf(archivo.getEstado())
+                .pasarA(EstadoArchivo.PROCESANDO)
+                .name());
+        List<MovimientoNuevo> nuevos = leido.nuevos();
+        // Ya las creó cargarEstadoCuenta: si falta alguna, se crea aquí, como antes de HV-12
         movimientos.asegurarParticiones(
                 nuevos.stream().map(nuevo -> nuevo.fecha().withDayOfMonth(1)).collect(Collectors.toSet()));
         int entraron = movimientos.insertar(nuevos);
@@ -681,8 +722,8 @@ public class IngestaService {
                 .putObject(CARGA)
                 .put("movimientos", entraron)
                 .put("repetidos", nuevos.size() - entraron)
-                .put("descartados", descartados)
-                .put("cuenta_bancaria_id", cuenta);
+                .put("descartados", leido.descartados())
+                .put("cuenta_bancaria_id", leido.cuenta());
         archivo.anotarMetadatos(metadatos.toString());
         archivo.cambiarEstado(
                 EstadoArchivo.PROCESANDO.pasarA(EstadoArchivo.PROCESADO).name());
