@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.29.0-borrador
-  description: '**0.29.0-borrador (AP-375, 14-dic-2026):** los errores abiertos del corte, en vivo (SCR-006). `getCortesX` (OPA-021) suma `checklistCierre.montoErroresAbiertos`: lo que suman los vales de los errores abiertos del corte, ahora y con el mismo criterio que el resumen de la bandeja (`getCortesXErroresResumen`); con `checklistCierre.erroresAbiertos`, que ya se contaba en vivo, el panel deja de mostrar los errores de la última corrida como si fueran los de ahora. Los `resultados` y `montos` de una corrida no cambian: son los del final de esa corrida. Solo suma: nada de lo anterior cambia.
+  version: 0.30.0-borrador
+  description: '**0.30.0-borrador (AP-358, 15-dic-2026):** subidas del reporte de BC a la vez (HV-09). `postArchivos` (OPA-006) responde `409` `CARGA_EN_CURSO` si se sube un reporte de cuentas por cobrar del ERP mientras otro se está cargando: no registra nada y el usuario puede volver a subirlo cuando termine, sin que sea un repetido. Antes respondía 500 y el archivo quedaba registrado sin cargar. Solo suma: nada de lo anterior cambia.
+
+  **0.29.0-borrador (AP-375, 14-dic-2026):** los errores abiertos del corte, en vivo (SCR-006). `getCortesX` (OPA-021) suma `checklistCierre.montoErroresAbiertos`: lo que suman los vales de los errores abiertos del corte, ahora y con el mismo criterio que el resumen de la bandeja (`getCortesXErroresResumen`); con `checklistCierre.erroresAbiertos`, que ya se contaba en vivo, el panel deja de mostrar los errores de la última corrida como si fueran los de ahora. Los `resultados` y `montos` de una corrida no cambian: son los del final de esa corrida. Solo suma: nada de lo anterior cambia.
 
   **0.28.0-borrador (AP-372, 14-dic-2026):** confirmar en bloque las liquidaciones que cuadran al centavo (DEC-070; RB-49; HU-041; SCR-011). Nueva `postCortesXEstadoCuentaConfirmarExactos` (OPA-087): una persona que opera confirma en un solo acto las liquidaciones del corte con cruce propuesto, un solo crédito y diferencia cero; las de otro monto o varias acreditaciones siguen una a una (OPA-077, OPA-085). Todo o nada: si un cruce deja de estar propuesto, no se confirma ninguno (409). `ResumenEstadoDeCuenta` suma `porConfirmarExactos` y `montoPorConfirmarExactos`, calculados por el backend. Solo suma: nada de lo anterior cambia.
 
@@ -579,7 +581,7 @@ paths:
       x-historias: HU-001, HU-002, HU-003, HU-008, HU-009, HU-010, HU-011, HU-012, HU-013, HU-014, HU-015, HU-016, HU-018
       x-roles-diseno: AN, CO, AD
       x-propuestas: PAP-03
-      x-ajustes-aprobados: AP-192 (2)
+      x-ajustes-aprobados: AP-192 (2), AP-358 (409 CARGA_EN_CURSO)
       x-validaciones: Un archivo por petición; tipo de la lista del modelo (API_CONVENTIONS.md §6); tamaño máximo por tipo y tipo por contenido (DEC-014); `proceso`, si viene, un UUID y solo en una liquidación (AP-369)
       description: 'Repetido y rechazado responden 200 con su resultado: `{estado: DUPLICADO, archivoOriginalId, cargadoAt}` y `{estado: RECHAZADO, quePaso, porQue, queHacer}`. El archivo se valida en la misma petición; el reporte de cuentas por cobrar del ERP, además, se carga (AP-192)'
       requestBody:
@@ -678,6 +680,15 @@ paths:
               $ref: '#/components/headers/XRequestId'
         '403':
           description: 'El rol no tiene permiso: `ROL_SIN_PERMISO`, `CSRF_INVALIDO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '409':
+          description: 'Conflicto de estado: `CARGA_EN_CURSO` (un reporte de cuentas por cobrar del ERP mientras otro se está cargando; no se registra nada y se puede volver a subir cuando termine; AP-358)'
           content:
             application/problem+json:
               schema:

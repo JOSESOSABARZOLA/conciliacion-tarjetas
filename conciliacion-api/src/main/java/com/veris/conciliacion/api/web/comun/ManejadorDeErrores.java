@@ -7,6 +7,7 @@ import com.veris.conciliacion.batch.aplicacion.errores.ErrorNoTratable;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaNoValido;
 import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionNoValida;
 import com.veris.conciliacion.batch.aplicacion.ingesta.ArchivoNoAnulable;
+import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
 import com.veris.conciliacion.batch.aplicacion.parametros.ReglasNoComparables;
 import com.veris.conciliacion.core.comun.TransicionInvalida;
 import java.util.List;
@@ -59,6 +60,12 @@ public class ManejadorDeErrores {
     @ExceptionHandler(CorridaEnCurso.class)
     public ResponseEntity<Problema> corridaEnCurso(CorridaEnCurso error) {
         return responder(409, "CORRIDA_EN_CURSO", error.getMessage(), List.of());
+    }
+
+    /** Otra carga del reporte de BC no ha terminado: la subida no registró nada (HV-09; AP-358; contrato 0.30.0). */
+    @ExceptionHandler(IngestaService.CargaEnCurso.class)
+    public ResponseEntity<Problema> cargaEnCurso(IngestaService.CargaEnCurso error) {
+        return responder(409, "CARGA_EN_CURSO", error.getMessage(), List.of());
     }
 
     @ExceptionHandler(LanzamientoNoValido.class)
