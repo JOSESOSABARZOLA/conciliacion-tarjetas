@@ -32,6 +32,9 @@ spring:
         # (HV-08; AP-343): sin límite, una corrida se quedaría en ejecución bloqueando su corte si la base dejara de
         # responder. CONCILIACION_BASE_ESPERA_MAXIMA, opcional; 0 lo desactiva. Flyway usa su propia conexión
         socketTimeout: ${conciliacion.base.espera-maxima:300}
+        # El controlador junta cada lote de INSERT en sentencias de varias filas (OPT-04 (a); AP-385): el servidor deja
+        # de ejecutar un INSERT por fila. Devuelve SUCCESS_NO_INFO por sentencia, así que lo insertado se cuenta aparte
+        reWriteBatchedInserts: true
   flyway:
     # Las migraciones las ejecuta la aplicación al arrancar con el rol dueño: SPRING_FLYWAY_USER (conciliacion_owner)
     # y SPRING_FLYWAY_PASSWORD (DEC-013 §2.4). El esquema lo crea quien administra la base de datos.

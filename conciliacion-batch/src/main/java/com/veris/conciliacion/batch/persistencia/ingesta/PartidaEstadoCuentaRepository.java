@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
@@ -95,11 +96,25 @@ public class PartidaEstadoCuentaRepository {
                         .addValue("liquidacion5d", movimiento.liquidacion5d())
                         .addValue("raw", movimiento.raw()))
                 .toArray(SqlParameterSource[]::new);
-        int entraron = 0;
-        for (int filas : jdbc.batchUpdate(INSERTAR, lote)) {
-            entraron += Math.max(filas, 0);
+        // Se cuenta antes y después, y no con lo que devuelve el lote: con el lote reescrito (OPT-04 (a)) el
+        // controlador devuelve SUCCESS_NO_INFO (-2) por sentencia, y ON CONFLICT DO NOTHING no dice cuáles entraron
+        Set<Long> archivos =
+                movimientos.stream().map(MovimientoNuevo::archivoId).collect(Collectors.toSet());
+        long antes = contarDe(archivos);
+        jdbc.batchUpdate(INSERTAR, lote);
+        return Math.toIntExact(contarDe(archivos) - antes);
+    }
+
+    /** Cuántas filas tienen unos archivos, contando las que insertó esta transacción. */
+    private long contarDe(Set<Long> archivos) {
+        if (archivos.isEmpty()) {
+            return 0;
         }
-        return entraron;
+        Long filas = jdbc.queryForObject(
+                "SELECT count(*) FROM partidas_estado_cuenta WHERE archivo_id IN (:archivos)",
+                new MapSqlParameterSource("archivos", archivos),
+                Long.class);
+        return filas == null ? 0 : filas;
     }
 
     /** Los créditos de todas las cuentas en un rango de fechas, en orden de fecha. */

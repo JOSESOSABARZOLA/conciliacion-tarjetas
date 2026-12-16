@@ -7,7 +7,9 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
@@ -120,11 +122,24 @@ public class PartidaAbiertaErpRepository {
     public int insertar(List<PartidaNueva> partidas) {
         SqlParameterSource[] lote =
                 partidas.stream().map(PartidaAbiertaErpRepository::parametros).toArray(SqlParameterSource[]::new);
-        int insertadas = 0;
-        for (int filas : plantilla.batchUpdate(INSERTAR, lote)) {
-            insertadas += Math.max(filas, 0);
+        // Se cuenta antes y después, y no con lo que devuelve el lote: con el lote reescrito (OPT-04 (a)) el
+        // controlador devuelve SUCCESS_NO_INFO (-2) por sentencia, y ON CONFLICT DO NOTHING no dice cuáles entraron
+        Set<Long> archivos = partidas.stream().map(PartidaNueva::archivoId).collect(Collectors.toSet());
+        long antes = contarDe(archivos);
+        plantilla.batchUpdate(INSERTAR, lote);
+        return Math.toIntExact(contarDe(archivos) - antes);
+    }
+
+    /** Cuántas filas tienen unos archivos, contando las que insertó esta transacción. */
+    private long contarDe(Set<Long> archivos) {
+        if (archivos.isEmpty()) {
+            return 0;
         }
-        return insertadas;
+        Long filas = plantilla.queryForObject(
+                "SELECT count(*) FROM partidas_abiertas_erp WHERE archivo_id IN (:archivos)",
+                new MapSqlParameterSource("archivos", archivos),
+                Long.class);
+        return filas == null ? 0 : filas;
     }
 
     /**
