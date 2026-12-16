@@ -17,8 +17,8 @@ import org.xml.sax.helpers.DefaultHandler;
 
 /**
  * Lee la hoja de un Excel 2007+ mientras se recorre su XML, sin cargar el libro entero en memoria (AP-261): un reporte
- * de 53.000 filas cargado entero necesita más de 1 GB. Da lo mismo que {@link LibroExcel}: la cabecera y las filas de
- * datos como texto, con las mismas reglas y los mismos rechazos (DEC-014, SEC-052).
+ * de 53.000 filas cargado entero necesita más de 1 GB. Da lo mismo que {@link HojaXlsEnFlujo} con un Excel 97-2003: la
+ * cabecera y las filas de datos como texto, con las reglas y los rechazos de {@link LibroExcel} (DEC-014, SEC-052).
  *
  * <p>Solo mira la fila de la cabecera y las de datos: lo que haya por encima no se lee. La cabecera se entrega en cuanto
  * se lee, por si quien lee quiere rechazar el archivo sin recorrer el resto (AP-341).
@@ -132,7 +132,7 @@ final class HojaEnFlujo extends DefaultHandler {
     private void empezarFila(String numero) {
         fila = numero == null ? fila + 1 : Integer.parseInt(numero);
         if (fila > filasMaximas) {
-            throw new LecturaNoValida("La hoja tiene más de " + filasMaximas + " filas y el máximo es " + filasMaximas);
+            throw LibroExcel.demasiadasFilas(filasMaximas);
         }
         filaQueSeLee = esLaCabecera() || fila >= archivo.filaInicioDatos();
         celdas = new ArrayList<>();

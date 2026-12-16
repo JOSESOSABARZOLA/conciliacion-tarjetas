@@ -6,11 +6,17 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.function.Consumer;
 import org.apache.poi.EncryptedDocumentException;
+import org.apache.poi.hssf.eventusermodel.HSSFEventFactory;
+import org.apache.poi.hssf.eventusermodel.HSSFRequest;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
+import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 
 /**
  * Lee un Excel 97-2003 (HSSF) como texto, con las reglas de {@link LibroExcel}. El formato binario no tiene entidades
  * externas.
+ *
+ * <p>Recorre la hoja en flujo, con la API de eventos de POI, en lugar de cargar el libro entero (AP-389): en memoria
+ * queda el archivo y lo leído, no el modelo de objetos del libro.
  */
 public final class LectorXls {
 
@@ -27,8 +33,7 @@ public final class LectorXls {
     }
 
     /**
-     * Lo mismo, entregando la cabecera en cuanto se lee (AP-341). El libro ya está entero en memoria: lo que se ahorra
-     * es recorrer y convertir sus filas.
+     * Lo mismo, entregando la cabecera en cuanto se lee, antes de recorrer las filas de datos (AP-341).
      *
      * @param alLeerLaCabecera recibe la cabecera antes de leer las filas; si lanza {@link LecturaNoValida}, la lectura
      *     se detiene con ese motivo
@@ -38,8 +43,16 @@ public final class LectorXls {
             ArchivoDelLayout archivo,
             int filasMaximas,
             Consumer<List<String>> alLeerLaCabecera) {
-        try (HSSFWorkbook libro = new HSSFWorkbook(contenido)) {
-            return LibroExcel.leer(libro, archivo, filasMaximas, alLeerLaCabecera);
+        try (POIFSFileSystem sistema = new POIFSFileSystem(contenido)) {
+            HojaXlsEnFlujo hoja = new HojaXlsEnFlujo(archivo, filasMaximas, alLeerLaCabecera);
+            HSSFRequest peticion = new HSSFRequest();
+            peticion.addListenerForAllRecords(hoja);
+            // El mismo libro que abriría POI entero: rechaza los Excel 5.0/95, que no son 97-2003
+            String libro = HSSFWorkbook.getWorkbookDirEntryName(sistema.getRoot());
+            try (InputStream registros = sistema.createDocumentInputStream(libro)) {
+                new HSSFEventFactory().processEvents(peticion, registros);
+            }
+            return hoja.leida();
         } catch (EncryptedDocumentException e) {
             throw new LecturaNoValida("El Excel está cifrado");
         } catch (IOException | RuntimeException e) {
