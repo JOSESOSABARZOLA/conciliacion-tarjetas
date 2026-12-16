@@ -64,6 +64,8 @@ public final class VolumenSintetico {
      *     mismo valor, como en el caso {@link CasoSintetico#COLISION}
      * @param variante la de los tres Excel de la entrega
      * @param camposQueFaltan los destinos de los campos del reporte que no se escriben: llega con otra cabecera
+     * @param comoLaReal si el ZIP trae también lo que trae la entrega real y no se procesa (AP-388): el Excel de DI y una
+     *     copia en texto de cada Excel
      */
     record Forma(
             int vales,
@@ -71,7 +73,18 @@ public final class VolumenSintetico {
             int partidasSinVale,
             int partidasRepetidas,
             ExcelDinersSintetico.Variante variante,
-            Set<String> camposQueFaltan) {
+            Set<String> camposQueFaltan,
+            boolean comoLaReal) {
+
+        Forma(
+                int vales,
+                int valesConPartida,
+                int partidasSinVale,
+                int partidasRepetidas,
+                ExcelDinersSintetico.Variante variante,
+                Set<String> camposQueFaltan) {
+            this(vales, valesConPartida, partidasSinVale, partidasRepetidas, variante, camposQueFaltan, false);
+        }
 
         Forma {
             if (partidasRepetidas > valesConPartida) {
@@ -93,6 +106,26 @@ public final class VolumenSintetico {
                 corte,
                 semilla,
                 new Forma(vales, valesConPartida, partidasSinVale, 0, ExcelDinersSintetico.Variante.NORMAL, Set.of()));
+    }
+
+    /**
+     * Lo mismo, con el ZIP como llega de verdad (AP-389): los cuatro Excel, DI incluido aunque no se procese, y la copia
+     * en texto de cada uno. Los vales y el reporte son los mismos que con el otro método.
+     */
+    public static Entrega generarComoLaReal(
+            Path config, LocalDate corte, long semilla, int vales, int valesConPartida, int partidasSinVale) {
+        return generar(
+                config,
+                corte,
+                semilla,
+                new Forma(
+                        vales,
+                        valesConPartida,
+                        partidasSinVale,
+                        0,
+                        ExcelDinersSintetico.Variante.NORMAL,
+                        Set.of(),
+                        true));
     }
 
     /** Lo mismo con otra forma. Sin repetidas ni variantes, salen los mismos bytes que con el otro método. */
@@ -126,7 +159,7 @@ public final class VolumenSintetico {
                 .filter(campo -> !forma.camposQueFaltan().contains(campo.destino()))
                 .toList();
         return new Entrega(
-                zip(layouts, todos, EscenarioDiners.fechaDePago(corte), forma.variante()),
+                zip(layouts, todos, EscenarioDiners.fechaDePago(corte), forma.variante(), forma.comoLaReal()),
                 ReporteBcSintetico.escribirEnFlujo(campos, partidas),
                 vales,
                 forma.valesConPartida(),
@@ -173,7 +206,8 @@ public final class VolumenSintetico {
             for (int i = 0; i < conPartidaPorCorte; i++) {
                 partidas.add(partida(todos.get(salteado(i, valesPorCorte)), partidas.size()));
             }
-            entregas.add(zip(layouts, todos, EscenarioDiners.fechaDePago(corte), ExcelDinersSintetico.Variante.NORMAL));
+            entregas.add(zip(
+                    layouts, todos, EscenarioDiners.fechaDePago(corte), ExcelDinersSintetico.Variante.NORMAL, false));
         }
         LocalDate primero = cortes.getFirst();
         for (int i = 0; i < partidasSinVale; i++) {
@@ -270,18 +304,39 @@ public final class VolumenSintetico {
             LayoutsDelRepositorio layouts,
             List<ValeSintetico> vales,
             LocalDate fechaDePago,
-            ExcelDinersSintetico.Variante variante) {
+            ExcelDinersSintetico.Variante variante,
+            boolean comoLaReal) {
         ByteArrayOutputStream salida = new ByteArrayOutputStream();
+        List<CampoDelLayout> campos = layouts.liquidacionDiners().campos();
         try (ZipOutputStream zip = new ZipOutputStream(salida)) {
             for (GrupoDiners grupo : GrupoDiners.values()) {
-                zip.putNextEntry(new ZipEntry(grupo.archivo()));
-                zip.write(ExcelDinersSintetico.escribir(
-                        grupo, layouts.liquidacionDiners().campos(), vales, variante, fechaDePago));
-                zip.closeEntry();
+                byte[] excel = ExcelDinersSintetico.escribir(grupo, campos, vales, variante, fechaDePago);
+                miembro(zip, grupo.archivo(), excel);
+                if (comoLaReal) {
+                    byte[] texto = ExcelDinersSintetico.escribirTexto(grupo, campos, vales, variante, fechaDePago);
+                    miembro(zip, copiaEnTexto(grupo.archivo()), texto);
+                    if (grupo == GrupoDiners.DC) {
+                        // DI repite lo de Discover que ya trae DC y la aplicación no lo procesa (AP-253): basta su
+                        // tamaño
+                        String di = grupo.archivo().replace("_DC.", "_DI.");
+                        miembro(zip, di, excel);
+                        miembro(zip, copiaEnTexto(di), texto);
+                    }
+                }
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
         return salida.toByteArray();
+    }
+
+    private static void miembro(ZipOutputStream zip, String nombre, byte[] contenido) throws IOException {
+        zip.putNextEntry(new ZipEntry(nombre));
+        zip.write(contenido);
+        zip.closeEntry();
+    }
+
+    private static String copiaEnTexto(String excel) {
+        return excel.substring(0, excel.lastIndexOf('.')) + ".TXT";
     }
 }

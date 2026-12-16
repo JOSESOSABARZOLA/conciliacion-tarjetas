@@ -164,6 +164,13 @@ class LotesDeVolumenTest {
         if (ESPERA_DE_LA_BASE != null) {
             registro.add("conciliacion.base.espera-maxima", () -> ESPERA_DE_LA_BASE);
         }
+        // Una entrega de 60.000 vales por Excel pasa los límites actuales: se suben solo en la prueba (AP-389)
+        if (System.getProperty("campana.entrada.tamano") != null) {
+            registro.add("conciliacion.entrada.tamano", () -> Long.getLong("campana.entrada.tamano"));
+        }
+        if (System.getProperty("campana.entrada.descomprimido") != null) {
+            registro.add("conciliacion.entrada.zip.descomprimido", () -> Long.getLong("campana.entrada.descomprimido"));
+        }
     }
 
     @Autowired
