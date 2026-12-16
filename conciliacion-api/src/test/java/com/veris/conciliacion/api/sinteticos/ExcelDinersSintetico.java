@@ -5,13 +5,16 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
@@ -71,26 +74,7 @@ final class ExcelDinersSintetico {
         try (HSSFWorkbook libro = LibroSintetico.nuevo();
                 ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
             Sheet hoja = libro.createSheet(grupo.hoja());
-            List<String> columnas = campos.stream().map(CampoDelLayout::origen).toList();
-            escribirFila(
-                    hoja, columnas.stream().map(c -> (Celda) new Celda.Texto(c)).toList());
-            Map<Integer, List<ValeSintetico>> bloques = new TreeMap<>();
-            vales.stream()
-                    .filter(vale -> vale.grupo() == grupo)
-                    .forEach(vale -> bloques.computeIfAbsent(vale.bloque(), b -> new ArrayList<>())
-                            .add(vale));
-            boolean primero = true;
-            for (List<ValeSintetico> bloque : bloques.values()) {
-                if (!primero && variante.cabeceraRepetida()) {
-                    escribirFila(
-                            hoja,
-                            columnas.stream()
-                                    .map(c -> (Celda) new Celda.Texto(c))
-                                    .toList());
-                }
-                escribirBloque(hoja, columnas, bloque, variante.totalDescuadrado() && primero, fechaDePago);
-                primero = false;
-            }
+            filas(grupo, campos, vales, variante, fechaDePago, celdas -> escribirFila(hoja, celdas));
             libro.write(salida);
             return salida.toByteArray();
         } catch (IOException e) {
@@ -98,8 +82,66 @@ final class ExcelDinersSintetico {
         }
     }
 
+    /**
+     * La copia en texto que acompaña a cada Excel en la entrega real (AP-388, AP-389): las mismas filas, con las celdas
+     * separadas por tabuladores. La aplicación no la procesa, pero cuenta para los límites del ZIP. El formato exacto de
+     * la copia real no se usa: solo importa su tamaño.
+     */
+    static byte[] escribirTexto(
+            GrupoDiners grupo,
+            List<CampoDelLayout> campos,
+            List<ValeSintetico> vales,
+            Variante variante,
+            LocalDate fechaDePago) {
+        StringBuilder texto = new StringBuilder();
+        filas(
+                grupo,
+                campos,
+                vales,
+                variante,
+                fechaDePago,
+                celdas -> texto.append(celdas.stream()
+                                .map(ExcelDinersSintetico::comoTexto)
+                                .collect(Collectors.joining("\t")))
+                        .append("\r\n"));
+        return texto.toString().getBytes(StandardCharsets.ISO_8859_1);
+    }
+
+    private static String comoTexto(Celda celda) {
+        return switch (celda) {
+            case Celda.Numero numero -> numero.valor().toPlainString();
+            case Celda.Texto texto -> texto.valor();
+        };
+    }
+
+    /** Las filas del archivo, en orden: la cabecera y, por cada bloque, su cabecera, su detalle y su total. */
+    private static void filas(
+            GrupoDiners grupo,
+            List<CampoDelLayout> campos,
+            List<ValeSintetico> vales,
+            Variante variante,
+            LocalDate fechaDePago,
+            Consumer<List<Celda>> destino) {
+        List<String> columnas = campos.stream().map(CampoDelLayout::origen).toList();
+        destino.accept(columnas.stream().map(c -> (Celda) new Celda.Texto(c)).toList());
+        Map<Integer, List<ValeSintetico>> bloques = new TreeMap<>();
+        vales.stream()
+                .filter(vale -> vale.grupo() == grupo)
+                .forEach(vale -> bloques.computeIfAbsent(vale.bloque(), b -> new ArrayList<>())
+                        .add(vale));
+        boolean primero = true;
+        for (List<ValeSintetico> bloque : bloques.values()) {
+            if (!primero && variante.cabeceraRepetida()) {
+                destino.accept(
+                        columnas.stream().map(c -> (Celda) new Celda.Texto(c)).toList());
+            }
+            escribirBloque(destino, columnas, bloque, variante.totalDescuadrado() && primero, fechaDePago);
+            primero = false;
+        }
+    }
+
     private static void escribirBloque(
-            Sheet hoja,
+            Consumer<List<Celda>> destino,
             List<String> columnas,
             List<ValeSintetico> bloque,
             boolean totalDescuadrado,
@@ -109,10 +151,10 @@ final class ExcelDinersSintetico {
                 "EUEJNR", numero(primero.liquidacion()),
                 "EUNREC", numero(primero.lote()),
                 "EUOENU", numero(fechaDePago.format(AAAAMMDD)));
-        escribirFila(hoja, resumen(columnas, TIPO_CABECERA, comunes, Map.of()));
+        destino.accept(resumen(columnas, TIPO_CABECERA, comunes, Map.of()));
         for (ValeSintetico vale : bloque) {
-            escribirFila(
-                    hoja, columnas.stream().map(columna -> valor(columna, vale)).toList());
+            destino.accept(
+                    columnas.stream().map(columna -> valor(columna, vale)).toList());
         }
         BigDecimal total = suma(bloque, ValeSintetico::total);
         Map<String, Celda> importes = Map.of(
@@ -121,7 +163,7 @@ final class ExcelDinersSintetico {
                 "EUT9VL", new Celda.Numero(suma(bloque, ValeSintetico::valorPago)),
                 "EUUAVL", new Celda.Numero(suma(bloque, ValeSintetico::retencionIva)),
                 "EURETE", new Celda.Numero(suma(bloque, ValeSintetico::retencionRenta)));
-        escribirFila(hoja, resumen(columnas, TIPO_TOTAL, comunes, importes));
+        destino.accept(resumen(columnas, TIPO_TOTAL, comunes, importes));
     }
 
     /** Un registro de cabecera o de total: lo que no consta, en cero o vacío según el tipo de la columna. */

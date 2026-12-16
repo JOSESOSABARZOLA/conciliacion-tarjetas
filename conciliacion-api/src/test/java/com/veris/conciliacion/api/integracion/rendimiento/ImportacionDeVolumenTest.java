@@ -24,6 +24,7 @@ import com.veris.conciliacion.api.sinteticos.GeneradorDeVolumen;
 import com.veris.conciliacion.api.sinteticos.GeneradorDeVolumen.Archivos;
 import com.veris.conciliacion.api.sinteticos.GeneradorDeVolumen.Escenario;
 import com.veris.conciliacion.api.sinteticos.GeneradorDeVolumen.Pedido;
+import com.veris.conciliacion.api.sinteticos.VolumenSintetico;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.EntradaArchivo;
 import com.veris.conciliacion.batch.aplicacion.ingesta.EstadoArchivo;
@@ -49,6 +50,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.ZipEntry;
@@ -115,6 +117,14 @@ class ImportacionDeVolumenTest {
     private static final boolean LIMITES_SUBIDOS = System.getProperty("campana.entrada.filas") != null
             && System.getProperty("campana.entrada.descomprimido") != null;
 
+    /** VOL-02 (b): el tamaño máximo de un archivo, subido solo en esta prueba, nunca en la aplicación (AP-389). */
+    private static final Long TAMANO_SUBIDO = Long.getLong("campana.entrada.tamano");
+
+    /** VOL-02 (b): los vales de cada uno de los tres Excel que se procesan (AP-389). */
+    private static final int VALES_POR_ARCHIVO = Integer.getInteger("campana.vales-por-archivo", 60_000);
+
+    private static final int ARCHIVOS_QUE_SE_PROCESAN = 3;
+
     private static final int REPETICIONES = Integer.getInteger("campana.repeticiones", 3);
     private static final int CALENTAMIENTO = Integer.getInteger("campana.calentamiento", 10_000);
     private static final boolean CON_LIMITE = Boolean.parseBoolean(System.getProperty("campana.con-limite", "true"));
@@ -127,10 +137,15 @@ class ImportacionDeVolumenTest {
     @DynamicPropertySource
     static void baseDeDatos(DynamicPropertyRegistry registro) {
         BaseDeDatosDePrueba.registrar(registro);
-        if (LIMITES_SUBIDOS) {
-            // Las propiedades dinámicas mandan sobre las de @SpringBootTest: solo para VOL-04 (b)
+        // Las propiedades dinámicas mandan sobre las de @SpringBootTest: solo para VOL-04 (b) y VOL-02 (b)
+        if (System.getProperty("campana.entrada.filas") != null) {
             registro.add("conciliacion.entrada.filas", () -> LIMITE_DE_FILAS);
+        }
+        if (System.getProperty("campana.entrada.descomprimido") != null) {
             registro.add("conciliacion.entrada.zip.descomprimido", () -> DESCOMPRIMIDO_MAXIMO);
+        }
+        if (TAMANO_SUBIDO != null) {
+            registro.add("conciliacion.entrada.tamano", () -> TAMANO_SUBIDO);
         }
     }
 
@@ -230,6 +245,53 @@ class ImportacionDeVolumenTest {
                     porSegundo(vales, ejecuciones, e -> e.total(total)),
                     heap(ejecuciones));
         }
+        informe.escribir();
+    }
+
+    @Test
+    @DisplayName(
+            "VOL-02 (b) Entrega como la real (cuatro .xls con su .txt) de 60.000 vales por archivo, con los límites"
+                    + " subidos solo en la prueba: recepción, lectura y validación (AP-389)")
+    void vol02bEntregaComoLaReal() throws IOException {
+        assumeTrue(
+                TAMANO_SUBIDO != null && System.getProperty("campana.entrada.descomprimido") != null,
+                "VOL-02 (b) solo corre con -Dcampana.entrada.tamano y -Dcampana.entrada.descomprimido (AP-389)");
+        Informe informe = new Informe(
+                SALIDA,
+                "VOL-02b",
+                "Repeticiones: " + REPETICIONES + "; una entrega de " + miles(ARCHIVOS_QUE_SE_PROCESAN * 3_000)
+                        + " vales de calentamiento, que no cuenta. La entrega trae los cuatro Excel (DI no se procesa,"
+                        + " AP-253) y la copia en texto de cada uno, como la real (AP-388). Límites subidos solo en la"
+                        + " prueba (AP-389): " + TAMANO_SUBIDO + " bytes por archivo y " + DESCOMPRIMIDO_MAXIMO
+                        + " bytes descomprimidos en el ZIP. Heap máximo de la JVM: "
+                        + (Runtime.getRuntime().maxMemory() >> 20) + " MB.");
+        recibirEntregaComoLaReal(ARCHIVOS_QUE_SE_PROCESAN * 3_000);
+        List<String> total = List.of("Recepción", "Validación");
+        informe.cabecera(
+                "Vales por `.xls`",
+                "Vales",
+                "Tamaño del ZIP",
+                "Recepción",
+                "Lectura de los 3 `.xls`",
+                "Validación",
+                "Total",
+                "Vales/s",
+                "Pico de heap");
+        int vales = VALES_POR_ARCHIVO * ARCHIVOS_QUE_SE_PROCESAN;
+        List<Ejecucion> ejecuciones = new ArrayList<>();
+        for (int n = 0; n < REPETICIONES; n++) {
+            ejecuciones.add(informe.anotar(vales, recibirEntregaComoLaReal(vales)));
+        }
+        informe.fila(
+                miles(VALES_POR_ARCHIVO),
+                miles(vales),
+                mediana(ejecuciones, e -> Long.parseLong(e.datos().get("kb"))) + " KB",
+                segundos(ejecuciones, "Recepción"),
+                segundos(ejecuciones, "Lectura"),
+                segundos(ejecuciones, "Validación"),
+                segundos(ejecuciones, e -> e.total(total)),
+                porSegundo(vales, ejecuciones, e -> e.total(total)),
+                heap(ejecuciones));
         informe.escribir();
     }
 
@@ -436,6 +498,51 @@ class ImportacionDeVolumenTest {
         }
     }
 
+    /** VOL-02 (b): recibe, lee aparte y valida una entrega como la real; los tres Excel que se procesan, validados. */
+    private Ejecucion recibirEntregaComoLaReal(int vales) {
+        comprobarElEquipo(SALIDA);
+        Path entrega =
+                SALIDA.resolve("ejecucion-" + EJECUCIONES.incrementAndGet()).resolve("entrega-como-la-real.zip");
+        try {
+            Files.createDirectories(entrega.getParent());
+            Files.write(
+                    entrega,
+                    VolumenSintetico.generarComoLaReal(
+                                    Path.of(ConfiguracionDePrueba.RUTA_PACKS),
+                                    ArchivosSinteticos.nuevoCorte(),
+                                    ArchivosSinteticos.nuevaSemilla(),
+                                    vales,
+                                    0,
+                                    0)
+                            .zip());
+            LOG.info("MEDICION generada la entrega como la real con {} vales: {} KB", vales, tamano(entrega) >> 10);
+            Map<String, Medida> etapas = new LinkedHashMap<>();
+            Medido<Long> recibido = medir("recepción", () -> recibir(entrega, TipoInsumo.LIQUIDACION));
+            etapas.put("Recepción", recibido.medida());
+            Medido<Integer> leidas = medir("lectura", () -> leerEntrega(entrega));
+            etapas.put("Lectura", leidas.medida());
+            Medido<EstadoArchivo> validado = medir("validación", () -> ingesta.validar(recibido.valor()));
+            etapas.put("Validación", validado.medida());
+            assertThat(validado.valor()).as(motivo(recibido.valor())).isEqualTo(EstadoArchivo.VALIDADO);
+            assertThat(hijos(recibido.valor(), "VALIDADO")).isEqualTo(ARCHIVOS_QUE_SE_PROCESAN);
+            assertThat(leidas.valor()).isGreaterThanOrEqualTo(vales);
+            return new Ejecucion(
+                    etapas,
+                    Map.of(
+                            "kb", Long.toString(tamano(entrega) >> 10),
+                            "vales", Integer.toString(vales),
+                            "filas leídas", Integer.toString(leidas.valor())));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } finally {
+            try {
+                Files.deleteIfExists(entrega);
+            } catch (IOException e) {
+                LOG.warn("MEDICION no se pudo borrar {}", entrega, e);
+            }
+        }
+    }
+
     /**
      * Recibe y valida lo que se espera rechazado: la entrega si es {@code DESCUADRADO}, el reporte si no. Comprueba que
      * queda rechazado con su motivo y que no deja nada cargado.
@@ -617,10 +724,11 @@ class ImportacionDeVolumenTest {
         int filas = 0;
         try (ZipInputStream zip = new ZipInputStream(Files.newInputStream(entrega))) {
             for (ZipEntry miembro = zip.getNextEntry(); miembro != null; miembro = zip.getNextEntry()) {
-                if (miembro.isDirectory()) {
+                String nombre = Path.of(miembro.getName()).getFileName().toString();
+                // Solo los Excel que la aplicación procesa: ni las copias en texto ni DI (AP-253) de VOL-02 (b)
+                if (miembro.isDirectory() || !esExcelQueSeProcesa(nombre)) {
                     continue;
                 }
-                String nombre = Path.of(miembro.getName()).getFileName().toString();
                 byte[] excel = zip.readAllBytes();
                 filas += LectorXls.leer(
                                 new ByteArrayInputStream(excel),
@@ -634,6 +742,11 @@ class ImportacionDeVolumenTest {
             throw new UncheckedIOException(e);
         }
         return filas;
+    }
+
+    private static boolean esExcelQueSeProcesa(String nombre) {
+        String mayusculas = nombre.toUpperCase(Locale.ROOT);
+        return mayusculas.endsWith(".XLS") && !mayusculas.contains("_DI.");
     }
 
     private int hijos(long zip, String estado) {
