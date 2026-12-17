@@ -66,6 +66,11 @@ describe('Etapas del corte (AP-325)', () => {
     expect(pasoActual(datos(true, false, false, 'ABIERTO', 1))?.explicacion).toBe(
       'Falta por decidir 1 liquidación frente al estado de cuenta.',
     );
+    expect(pasoActual(datos(true, false, false, 'ABIERTO', 0))).toMatchObject({
+      numero: 2,
+      accion: 'ESTADO_DE_CUENTA',
+      explicacion: 'Falta cargar el estado de cuenta: ninguno trae créditos en las fechas del corte.',
+    });
     expect(pasoActual(datos(true, true, false))?.accion).toBe('CONCILIAR');
     expect(pasoActual(datos(true, true, true))).toMatchObject({ accion: 'LO_QUE_FALTA', tituloDelPaso: 'Cerrar el corte' });
   });

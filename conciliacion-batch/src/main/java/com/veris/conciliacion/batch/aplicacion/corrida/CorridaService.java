@@ -211,9 +211,9 @@ public class CorridaService {
         if (!etapas.bancoListo()) {
             throw new LanzamientoNoValido(
                     Motivo.BANCO_PENDIENTE,
-                    etapas.liquidacionesPorDecidir() + " liquidaciones del corte " + corteId
-                            + " esperan una decisión frente al estado de cuenta: crúcelas y confirme o rechace cada"
-                            + " una antes de conciliar con las cuentas por cobrar");
+                    etapas.pendienteDelBanco().orElseThrow()
+                            + ". Cruce las liquidaciones del corte " + corteId
+                            + " y confirme o rechace cada una antes de conciliar con las cuentas por cobrar");
         }
         return preparados;
     }

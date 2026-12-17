@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.35.0-borrador
-  description: '**0.35.0-borrador (AP-407, 17-dic-2026):** los archivos rechazados de una entrega, a la vista (SCR-003, SCR-006). `postArchivos` (OPA-006) suma `rechazados`: los archivos de un ZIP que no se aceptaron, con su motivo, aunque la entrega quede validada con los demás; también si el ZIP se rechaza entero. `getCortesX` (OPA-021) suma `archivosRechazados`: los de las entregas del corte que siguen rechazados. Con alguno, el corte está incompleto; es un aviso y no impide preparar ni conciliar. Se va al anular el archivo rechazado. Nuevo esquema `ArchivoRechazado`. Solo suma: nada de lo anterior cambia.
+  version: 0.35.1-borrador
+  description: '**0.35.1-borrador (AP-411, 17-dic-2026):** solo descripción: `bancoListo` de las etapas del corte (OPA-021) y de `ResumenEstadoDeCuenta` exige además un estado de cuenta con créditos en las fechas del corte, o alguna liquidación ya pagada. Sin él, conciliar, la plantilla y el archivo para el ERP responden `BANCO_PENDIENTE`. La interfaz no cambia.
+
+  **0.35.0-borrador (AP-407, 17-dic-2026):** los archivos rechazados de una entrega, a la vista (SCR-003, SCR-006). `postArchivos` (OPA-006) suma `rechazados`: los archivos de un ZIP que no se aceptaron, con su motivo, aunque la entrega quede validada con los demás; también si el ZIP se rechaza entero. `getCortesX` (OPA-021) suma `archivosRechazados`: los de las entregas del corte que siguen rechazados. Con alguno, el corte está incompleto; es un aviso y no impide preparar ni conciliar. Se va al anular el archivo rechazado. Nuevo esquema `ArchivoRechazado`. Solo suma: nada de lo anterior cambia.
 
   **0.34.0-borrador (AP-405, 17-dic-2026):** la causa de un error sin registro, con la misma regla del archivo de rechazados del banco (SCR-008). `Error` (OPA-026) suma `causa`, y su `diagnostico` la explica: por ejemplo, que AX tiene el vale y la autorización intercambiados. `getCortesXErroresResumen` (OPA-025) suma `porMotivo[].causas`: cuántos hay de cada una. `RastroDeError` (OPA-081) suma `comparacion`: el vale junto a las cuentas por cobrar que explican la causa. `motivo` no cambia. Solo suma: nada de lo anterior cambia.
 
@@ -1439,7 +1441,7 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '422':
-          description: 'Regla de negocio incumplida: `CORTE_SIN_PREPARAR` (hay archivos validados del corte sin preparar, o ninguna preparación completada), `BANCO_PENDIENTE` (alguna liquidación espera una decisión frente al estado de cuenta) (AP-293)'
+          description: 'Regla de negocio incumplida: `CORTE_SIN_PREPARAR` (hay archivos validados del corte sin preparar, o ninguna preparación completada), `BANCO_PENDIENTE` (falta el estado de cuenta del corte, AP-411, o alguna liquidación espera una decisión) (AP-293)'
           content:
             application/problem+json:
               schema:
@@ -2404,7 +2406,7 @@ paths:
                         description: Hay una preparación completada y ningún archivo validado del corte espera la suya
                       bancoListo:
                         type: boolean
-                        description: El corte está preparado y ninguna liquidación espera una decisión frente al estado de cuenta
+                        description: El corte está preparado, hay un estado de cuenta con créditos en sus fechas (AP-411) y ninguna liquidación espera una decisión
                       liquidacionesPorDecidir:
                         type: integer
                         description: 'Liquidaciones por cruzar, propuestas o con otro monto. Varias acreditaciones no cuenta: sus vales esperan al banco (AP-295)'
@@ -5379,7 +5381,7 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '409':
-          description: 'Conflicto de estado: `EXPORTACION_VIVA_EXISTENTE`, `BANCO_PENDIENTE` (alguna liquidación del corte espera una decisión frente al estado de cuenta; AP-293), `ERRORES_ABIERTOS` (quedan errores abiertos y no se confirmó la exportación parcial), `CORRIDA_EN_CURSO`, `PERIODO_CERRADO`, `TRANSICION_INVALIDA` (el banco no tiene un pack habilitado o su pack no da el formato del archivo; o el corte no tiene una conciliación completada después de su última preparación)'
+          description: 'Conflicto de estado: `EXPORTACION_VIVA_EXISTENTE`, `BANCO_PENDIENTE` (falta el estado de cuenta del corte, AP-411, o alguna liquidación espera una decisión; AP-293), `ERRORES_ABIERTOS` (quedan errores abiertos y no se confirmó la exportación parcial), `CORRIDA_EN_CURSO`, `PERIODO_CERRADO`, `TRANSICION_INVALIDA` (el banco no tiene un pack habilitado o su pack no da el formato del archivo; o el corte no tiene una conciliación completada después de su última preparación)'
           content:
             application/problem+json:
               schema:
@@ -6325,7 +6327,7 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '409':
-          description: 'Conflicto de estado: `CORRIDA_EN_CURSO` (el corte tiene una corrida en curso), `TRANSICION_INVALIDA` (el corte no está preparado o tiene archivos por preparar), `BANCO_PENDIENTE` (alguna liquidación espera una decisión frente al estado de cuenta, o el banco no pagó ninguna)'
+          description: 'Conflicto de estado: `CORRIDA_EN_CURSO` (el corte tiene una corrida en curso), `TRANSICION_INVALIDA` (el corte no está preparado o tiene archivos por preparar), `BANCO_PENDIENTE` (falta el estado de cuenta del corte, AP-411, alguna liquidación espera una decisión, o el banco no pagó ninguna)'
           content:
             application/problem+json:
               schema:
@@ -10127,7 +10129,7 @@ components:
           - monto
         bancoListo:
           type: boolean
-          description: Ninguna liquidación espera una decisión; con el corte preparado, habilita la etapa 3 (AP-293)
+          description: Hay un estado de cuenta con créditos en las fechas del corte (AP-411) y ninguna liquidación espera una decisión; con el corte preparado, habilita la etapa 3 (AP-293)
         liquidacionesPorDecidir:
           type: integer
           description: 'Liquidaciones por cruzar, propuestas o con otro monto (AP-293). Varias acreditaciones no cuenta: sus vales esperan al banco (AP-295)'

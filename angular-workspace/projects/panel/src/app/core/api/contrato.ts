@@ -355,7 +355,7 @@ export interface CorteDetalle {
 export interface EtapasDelCorte {
   /** Hay una preparación completada y ningún archivo validado del corte espera la suya. */
   preparada: boolean;
-  /** El corte está preparado y ninguna liquidación espera una decisión frente al estado de cuenta. */
+  /** El corte está preparado, hay estado de cuenta con créditos en sus fechas (AP-411) y ninguna liquidación espera una decisión. */
   bancoListo: boolean;
   /** Por cruzar, propuestas o con otro monto; varias acreditaciones no cuenta (AP-295). */
   liquidacionesPorDecidir: number;
@@ -466,7 +466,7 @@ export interface ResumenEstadoDeCuenta {
   totales: TotalesContraEstadoDeCuenta;
   /** Los créditos del periodo que no son de ninguna liquidación del corte: van aparte del control. */
   creditosSinLiquidacion: { conteo: number; monto: Dinero };
-  /** Ninguna liquidación espera una decisión: con el corte preparado, habilita la etapa 3 (0.20.0-borrador, AP-293). */
+  /** Hay estado de cuenta (AP-411) y ninguna liquidación espera una decisión: con el corte preparado, habilita la etapa 3 (0.20.0-borrador, AP-293). */
   bancoListo: boolean;
   /** Por cruzar, propuestas o con otro monto; varias acreditaciones no cuenta (AP-295). */
   liquidacionesPorDecidir: number;

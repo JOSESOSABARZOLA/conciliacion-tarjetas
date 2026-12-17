@@ -159,6 +159,9 @@ export class EstadoCuenta implements OnInit {
     }
     if (!resumen.bancoListo) {
       const faltan = resumen.liquidacionesPorDecidir;
+      if (faltan === 0) {
+        return 'La plantilla se podrá descargar cuando se cargue y se decida el estado de cuenta.';
+      }
       return faltan === 1
         ? 'La plantilla se podrá descargar cuando se decida la liquidación que falta.'
         : `La plantilla se podrá descargar cuando se decidan las ${faltan} liquidaciones que faltan.`;

@@ -534,10 +534,9 @@ public class ExportacionService {
         comprobaciones.add(new Comprobacion(
                 "BANCO_LISTO",
                 Motivo.BANCO_PENDIENTE,
-                etapas.liquidacionesPorDecidir() == 0,
-                etapas.liquidacionesPorDecidir()
-                        + " liquidaciones del corte esperan una decisión frente al estado de cuenta: el archivo solo"
-                        + " lleva lo que el banco pagó (AP-293)"));
+                etapas.pendienteDelBanco().isEmpty(),
+                etapas.pendienteDelBanco().orElse("El banco está decidido")
+                        + ". El archivo solo lleva lo que el banco pagó (AP-293)"));
         comprobaciones.add(new Comprobacion(
                 "CORRIDA_CUADRA",
                 Motivo.CORRIDA_NO_CUADRA,
