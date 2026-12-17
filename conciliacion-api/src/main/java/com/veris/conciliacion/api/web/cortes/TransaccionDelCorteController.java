@@ -11,7 +11,9 @@ import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.Filtr
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.OrdenDeTransacciones;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.PaginaDeTransacciones;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.TransaccionDelCorte;
+import com.veris.conciliacion.batch.excel.EnPalabras;
 import com.veris.conciliacion.batch.excel.LibroDeSalida;
+import com.veris.conciliacion.batch.excel.LibroDeSalida.TipoDeColumna;
 import com.veris.conciliacion.core.canonical.Money;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -49,6 +51,16 @@ public class TransaccionDelCorteController {
             "estado,desc", OrdenDeTransacciones.ESTADO_DESC);
     private static final List<String> COLUMNAS = List.of(
             "Liquidación", "Vale", "Lote", "Autorización", "Marca", "Valor", "Comisión", "Estado", "Documento del ERP");
+    private static final List<TipoDeColumna> TIPOS = List.of(
+            TipoDeColumna.TEXTO,
+            TipoDeColumna.TEXTO,
+            TipoDeColumna.TEXTO,
+            TipoDeColumna.TEXTO,
+            TipoDeColumna.TEXTO,
+            TipoDeColumna.IMPORTE,
+            TipoDeColumna.IMPORTE,
+            TipoDeColumna.TEXTO,
+            TipoDeColumna.TEXTO);
 
     private final CorteQueryService cortes;
     private final VoucherQueryService vouchers;
@@ -112,10 +124,11 @@ public class TransaccionDelCorteController {
                     fila.marca(),
                     fila.valorBruto(),
                     fila.comision(),
-                    fila.estado(),
+                    EnPalabras.estadoDelVale(fila.estado()),
                     fila.numeroDiarioAx()));
         }
-        List<LibroDeSalida.Hoja> libro = List.of(new LibroDeSalida.Hoja("Vales", COLUMNAS, filas));
+        List<LibroDeSalida.Hoja> libro = List.of(
+                new LibroDeSalida.Hoja("Vales", COLUMNAS, filas, TIPOS, LibroDeSalida.Presentacion.LISTA_CON_TOTAL));
         return DescargaDeExcel.de("corte-" + id + "-vales.xlsx", salida -> LibroDeSalida.escribir(libro, salida));
     }
 

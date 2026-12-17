@@ -24,6 +24,7 @@ import java.math.RoundingMode;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.DisplayName;
@@ -490,7 +491,7 @@ class CorteYCorridasTest {
 
     @Test
     @DisplayName("CP-024-01-7 El detalle se exporta a Excel con los mismos filtros: una fila por voucher bajo los"
-            + " encabezados de la tabla")
+            + " encabezados de la tabla, con el estado en palabras y el total del valor (AP-396)")
     void exportarTransacciones() throws Exception {
         EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
         Escenario escenario = escenarios.preparar(salida);
@@ -512,14 +513,26 @@ class CorteYCorridasTest {
         try (XSSFWorkbook leido = new XSSFWorkbook(new ByteArrayInputStream(libro))) {
             Sheet hoja = leido.getSheet("Vales");
             assertThat(hoja.getRow(0).getCell(1).getStringCellValue()).isEqualTo("Vale");
-            assertThat(hoja.getLastRowNum()).isEqualTo(conciliadas);
-            assertThat(hoja.getRow(1).getCell(7).getStringCellValue()).isEqualTo("CONCILIADA");
+            assertThat(hoja.getLastRowNum())
+                    .as("una fila por vale y la del total")
+                    .isEqualTo(conciliadas + 1);
+            assertThat(hoja.getRow(1).getCell(7).getStringCellValue()).isEqualTo("Conciliado");
+            assertThat(hoja.getRow(1).getCell(5).getCellType()).isEqualTo(CellType.NUMERIC);
+            assertThat(hoja.getRow(conciliadas + 1).getCell(0).getStringCellValue())
+                    .isEqualTo("Total");
+            assertThat(BigDecimal.valueOf(
+                            hoja.getRow(conciliadas + 1).getCell(5).getNumericCellValue()))
+                    .isEqualByComparingTo(jdbc.queryForObject(
+                            "SELECT sum(valor_bruto) FROM transacciones_canonicas WHERE corte_id = ?"
+                                    + " AND estado = 'CONCILIADA'",
+                            BigDecimal.class,
+                            escenario.corteId()));
         }
     }
 
     @Test
-    @DisplayName("CP-024-01-8 El resumen de la corrida en Excel trae su sello, la ecuación de control que cuadra y sus"
-            + " insumos")
+    @DisplayName("CP-024-01-8 El resumen de la corrida en Excel trae el liquidador, la ecuación de control que cuadra,"
+            + " sus insumos y, aparte, su sello (AP-396)")
     void resumenEnExcel() throws Exception {
         EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
         long corrida = escenarios.conciliar(escenarios.preparar(salida));
@@ -533,12 +546,20 @@ class CorteYCorridasTest {
 
         try (XSSFWorkbook leido = new XSSFWorkbook(new ByteArrayInputStream(libro))) {
             assertThat(leido.getSheet("Resumen").getRow(1).getCell(1).getStringCellValue())
-                    .isEqualTo(Long.toString(corrida));
+                    .isEqualTo("Diners Club");
+            assertThat(leido.getSheet("Resumen").getRow(3).getCell(1).getStringCellValue())
+                    .isEqualTo("Conciliación");
+            Sheet tecnicos = leido.getSheet("Datos técnicos");
+            assertThat(tecnicos.getRow(1).getCell(1).getStringCellValue()).isEqualTo(Long.toString(corrida));
+            assertThat(tecnicos.getRow(tecnicos.getLastRowNum()).getCell(1).getStringCellValue())
+                    .as("la huella de un insumo")
+                    .hasSize(64);
             Sheet ecuacion = leido.getSheet("Ecuación de control");
             assertThat(ecuacion.getRow(1).getCell(0).getStringCellValue()).isEqualTo("Total del archivo");
-            assertThat(ecuacion.getRow(1).getCell(2).getStringCellValue()).isEqualTo(total);
-            assertThat(ecuacion.getRow(ecuacion.getLastRowNum()).getCell(1).getStringCellValue())
-                    .isEqualTo("0");
+            assertThat(BigDecimal.valueOf(ecuacion.getRow(1).getCell(2).getNumericCellValue()))
+                    .isEqualByComparingTo(total);
+            assertThat(ecuacion.getRow(ecuacion.getLastRowNum()).getCell(1).getNumericCellValue())
+                    .isZero();
             assertThat(leido.getSheet("Insumos").getLastRowNum()).isPositive();
         }
         mvc.perform(get("/api/v1/corridas/999999999/resumen.xlsx").with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))

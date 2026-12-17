@@ -221,7 +221,14 @@ class ReporteBancoTest {
                         "Filas con observaciones",
                         "Archivos rechazados",
                         "Acreditaciones");
-        assertThat(hojas.get("Vales rechazados")).hasSize(2);
+        assertThat(hojas.get("Corte").get(1)).containsExactly("Liquidador", "Diners Club");
+        assertThat(hojas.get("Vales rechazados"))
+                .as("el encabezado, el vale y el total (AP-396)")
+                .hasSize(3);
+        assertThat(hojas.get("Vales rechazados").getLast().getFirst()).isEqualTo("Total");
+        assertThat(hojas.get("Vales rechazados").getLast().get(5))
+                .as("con un solo vale, su valor")
+                .isEqualTo(hojas.get("Vales rechazados").get(1).get(5));
         assertThat(hojas.get("Vales rechazados").get(0).subList(6, 8))
                 .containsExactly("Causal", "Descripción de la causal");
         assertThat(hojas.get("Vales rechazados").get(1).subList(6, 8))
