@@ -12,6 +12,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -68,6 +69,23 @@ class LibroDeSalidaTest {
                 .isEqualTo("2.5");
         assertThat(texto(hoja, 5, 1)).isEqualTo("1,234.56");
         assertThat(texto(hoja, 5, 2)).isEqualTo("tres");
+    }
+
+    @Test
+    @DisplayName("AP-401 Una fecha se escribe como fecha de Excel; lo que no lo es queda como texto, tal como llegó")
+    void fechas() throws IOException {
+        Sheet hoja = releer(new Hoja(
+                "Fechas",
+                List.of("Fecha"),
+                List.of(List.of("2026-11-10"), List.of("10/11/2026"), Arrays.asList((String) null)),
+                List.of(TipoDeColumna.FECHA)));
+
+        assertThat(hoja.getRow(1).getCell(0).getLocalDateTimeCellValue().toLocalDate())
+                .isEqualTo(LocalDate.of(2026, 11, 10));
+        assertThat(hoja.getRow(1).getCell(0).getCellStyle().getDataFormatString())
+                .isEqualTo("yyyy-mm-dd");
+        assertThat(texto(hoja, 2, 0)).isEqualTo("10/11/2026");
+        assertThat(hoja.getRow(3).getCell(0)).isNull();
     }
 
     @Test

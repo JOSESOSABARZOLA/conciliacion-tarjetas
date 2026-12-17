@@ -17,6 +17,7 @@ import com.veris.conciliacion.core.puertos.AlmacenArchivos;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -140,6 +141,34 @@ public class LecturaDeExcel {
                             ? hoja.cabecera().get(posicion)
                             : "Columna " + (posicion + 1);
                     if (!personales.contains(columna)) {
+                        celdas.put(columna, fila.celda(posicion));
+                    }
+                }
+                filas.put(fila.linea(), celdas);
+            }
+        }
+        return filas;
+    }
+
+    /**
+     * Unas columnas del reporte de cuentas por cobrar tal como llegaron, también las que el layout marca con datos
+     * personales y por eso no se guardan. Solo para el archivo de pendientes de AX, donde la analista las necesita
+     * (AP-401): no se guardan ni se escriben en el registro.
+     *
+     * @return por línea de la hoja, los valores de esas columnas; una columna que el archivo no trae no está
+     * @throws LecturaNoValida si el pack común no tiene un único layout del reporte en Excel, o el archivo no se puede
+     *     leer con él
+     */
+    public Map<Integer, Map<String, String>> columnasDelReporteErp(
+            String ruta, PackDesplegado comun, Set<Integer> lineas, Set<String> columnas) {
+        HojaLeida hoja = hoja(ruta, unicoEnExcel(comun, RolLayout.PARTIDAS_ABIERTAS), cabecera -> {});
+        Map<Integer, Map<String, String>> filas = new HashMap<>();
+        for (HojaLeida.Fila fila : hoja.filas()) {
+            if (lineas.contains(fila.linea())) {
+                Map<String, String> celdas = new HashMap<>();
+                for (int posicion = 0; posicion < hoja.cabecera().size(); posicion++) {
+                    String columna = hoja.cabecera().get(posicion);
+                    if (columnas.contains(columna)) {
                         celdas.put(columna, fila.celda(posicion));
                     }
                 }

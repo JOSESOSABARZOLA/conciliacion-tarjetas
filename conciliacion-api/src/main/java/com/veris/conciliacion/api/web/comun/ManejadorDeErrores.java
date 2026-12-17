@@ -130,7 +130,8 @@ public class ManejadorDeErrores {
             case PLANTILLA_NO_SOPORTADA -> responder(400, PETICION_INVALIDA, error.getMessage(), List.of());
             case CORTE_NO_ABIERTO -> responder(409, "PERIODO_CERRADO", error.getMessage(), List.of());
             case CORRIDA_EN_CURSO -> responder(409, "CORRIDA_EN_CURSO", error.getMessage(), List.of());
-            case SIN_PACK, SIN_CORRIDA_COMPLETADA -> responder(409, TRANSICION_INVALIDA, error.getMessage(), List.of());
+            case SIN_PACK, SIN_CORRIDA_COMPLETADA, CRUCES_POR_CONFIRMAR ->
+                responder(409, TRANSICION_INVALIDA, error.getMessage(), List.of());
             case ERRORES_ABIERTOS -> responder(409, "ERRORES_ABIERTOS", error.getMessage(), List.of());
             case NADA_POR_EXPORTAR -> responder(409, "EXPORTACION_VIVA_EXISTENTE", error.getMessage(), List.of());
             case CORRIDA_NO_CUADRA, ARCHIVO_NO_VALIDO ->

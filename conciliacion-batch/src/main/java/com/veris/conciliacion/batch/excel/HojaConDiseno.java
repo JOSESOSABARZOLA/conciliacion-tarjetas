@@ -205,6 +205,7 @@ final class HojaConDiseno {
         switch (clave.tipo()) {
             case IMPORTE -> estilo.setDataFormat(libro.createDataFormat().getFormat(FORMATO_IMPORTE));
             case ENTERO -> estilo.setDataFormat(libro.createDataFormat().getFormat(FORMATO_ENTERO));
+            case FECHA -> estilo.setDataFormat(libro.createDataFormat().getFormat(LibroDeSalida.FORMATO_FECHA));
             case TEXTO -> {
                 // Sin formato: el texto tal cual
             }
