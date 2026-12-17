@@ -1,20 +1,28 @@
 package com.veris.conciliacion.batch.aplicacion.estadocuenta;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.LineaDeLiquidacion;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.MovimientosDelLibro;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resultado;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resumen;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Semaforo;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Totales;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Vista;
+import com.veris.conciliacion.batch.aplicacion.estadocuenta.LibroDeCuadreService.Vale;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.MovimientoBancario;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.SumasDeLiquidacion;
+import com.veris.conciliacion.batch.excel.Diseno;
+import com.veris.conciliacion.batch.excel.Diseno.Celda;
+import com.veris.conciliacion.batch.excel.Diseno.Tono;
 import com.veris.conciliacion.batch.excel.LibroDeSalida.ColorDeColumna;
 import com.veris.conciliacion.batch.excel.LibroDeSalida.Hoja;
+import com.veris.conciliacion.batch.persistencia.estadocuenta.LibroDeCuadreRepository.ValeDelLibro;
 import com.veris.conciliacion.core.canonical.Money;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -260,6 +268,145 @@ class LibroDeCuadreServiceTest {
                 .as("la liquidación cuenta una vez")
                 .containsExactly("237.00", "10.00", "1.00", "250.00", "0.00");
         assertThat(total.get(OBSERVACIONES)).isEqualTo("Cuadra: 2 movimientos cruzan");
+    }
+
+    @Test
+    @DisplayName(
+            "AP-400 En el resumen, la diferencia y el control van en verde si cuadran al centavo y en rojo si no, y"
+                    + " cada fila de liquidaciones lleva el color de su semáforo")
+    void tonosDelResumen() {
+        Diseno cuadra = control(linea(1, "000011111", credito(10, "11111", "237.00"), Resultado.CONFIRMADA));
+        Diseno noCuadra = control(linea(1, "000011111", credito(10, "11111", "237.01"), Resultado.CON_DIFERENCIA));
+
+        // Créditos, BANCO, acreditado, diferencia, control, créditos sin liquidación y los cuatro semáforos
+        assertThat(cuadra.tintesDeFila())
+                .containsOnly(
+                        entry(1, Tono.DESTACADO.normal()),
+                        entry(2, Tono.DESTACADO.normal()),
+                        entry(3, Tono.DESTACADO.normal()),
+                        entry(4, Tono.EXITO.enNegrita()));
+        assertThat(cuadra.tintesDeCelda()).containsEntry(new Celda(3, 2), Tono.EXITO.enNegrita());
+        assertThat(noCuadra.tintesDeCelda())
+                .as("un centavo no cuadra")
+                .containsEntry(new Celda(3, 2), Tono.ERROR.enNegrita());
+        assertThat(noCuadra.tintesDeFila()).containsEntry(4, Tono.ERROR.enNegrita());
+        Map<Semaforo, Tono> tonos = Map.of(
+                Semaforo.VERDE, Tono.EXITO,
+                Semaforo.AMARILLO, Tono.AVISO,
+                Semaforo.ROJO, Tono.ERROR,
+                Semaforo.GRIS, Tono.APAGADO);
+        for (Semaforo semaforo : Semaforo.values()) {
+            int fila = 6 + semaforo.ordinal();
+            assertThat(cuadra.tintesDeCelda())
+                    .containsEntry(new Celda(fila, 0), tonos.get(semaforo).normal());
+            assertThat(cuadra.marcas()).containsEntry(fila, tonos.get(semaforo));
+        }
+    }
+
+    @Test
+    @DisplayName("AP-400 En la tabla dinámica, solo la liquidación conciliada con el banco va en verde; el total, según"
+            + " cuadre; sin estado de cuenta no se pinta nada")
+    void tonosDeLaTablaDinamica() {
+        Vista vista = vista(
+                List.of(
+                        linea(1, "000011111", credito(10, "11111", "237.00"), Resultado.CONFIRMADA),
+                        linea(2, "000022222", credito(11, "22222", "237.00"), Resultado.PROPUESTA)),
+                List.of());
+
+        Diseno diseno = LibroDeCuadreService.tablaDinamica(columnas(), vista, true)
+                .diseno()
+                .orElseThrow();
+
+        assertThat(diseno.tintesDeCelda())
+                .containsOnly(
+                        entry(new Celda(0, 8), Tono.EXITO.normal()),
+                        entry(new Celda(1, 8), Tono.AVISO.enNegrita()),
+                        entry(new Celda(2, 8), Tono.EXITO.enNegrita()));
+        assertThat(diseno.filasDeTotal()).containsExactly(2);
+        assertThat(LibroDeCuadreService.tablaDinamica(
+                                columnas(), vista(List.of(sinCredito(1, "000011111")), List.of()), true)
+                        .diseno()
+                        .orElseThrow()
+                        .tintesDeCelda())
+                .containsEntry(new Celda(1, 8), Tono.ERROR.enNegrita());
+        assertThat(LibroDeCuadreService.tablaDinamica(columnas(), vista, false)
+                        .diseno()
+                        .orElseThrow()
+                        .tintesDeCelda())
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("AP-400 En el estado de cuenta, el que cruza va en verde y el que no en ámbar; la diferencia, en rojo;"
+            + " el confirmado, con su observación en verde, y el débito, apagado")
+    void tonosDelEstadoDeCuenta() {
+        MovimientoBancario exacto = credito(10, "11111", "237.00");
+        MovimientoBancario conUnCentavo = credito(11, "22222", "237.01");
+        MovimientoBancario sinLiquidacion = credito(12, "99999", "5.00");
+        MovimientoBancario debito = new MovimientoBancario(
+                16, FECHA, "DEBITO", Money.de("3.00"), "DEBITO SINTETICO", "D16", null, "PENDIENTE");
+        List<MovimientoBancario> todos = List.of(exacto, conUnCentavo, sinLiquidacion, debito);
+        Vista vista = vista(
+                List.of(
+                        linea(1, "000011111", exacto, Resultado.CONFIRMADA),
+                        linea(2, "000022222", conUnCentavo, Resultado.CON_DIFERENCIA)),
+                List.of());
+
+        Diseno diseno = LibroDeCuadreService.estadoDeCuenta(
+                        columnas(), vista, new MovimientosDelLibro(todos, Set.of(), Map.of()))
+                .diseno()
+                .orElseThrow();
+
+        assertThat(diseno.tintesDeCelda())
+                .containsOnly(
+                        entry(new Celda(0, CRUZA), Tono.EXITO.enNegrita()),
+                        entry(new Celda(0, OBSERVACIONES), Tono.EXITO.soloTexto()),
+                        entry(new Celda(1, CRUZA), Tono.EXITO.enNegrita()),
+                        entry(new Celda(1, OBSERVACIONES - 1), Tono.ERROR.enNegrita()),
+                        entry(new Celda(2, CRUZA), Tono.AVISO.enNegrita()),
+                        entry(new Celda(3, CRUZA), Tono.AVISO.enNegrita()),
+                        entry(new Celda(4, OBSERVACIONES), Tono.ERROR.enNegrita()));
+        assertThat(diseno.tintesDeFila()).containsOnly(entry(3, Tono.APAGADO.normal()));
+        assertThat(diseno.filasDeTotal()).containsExactly(4);
+    }
+
+    @Test
+    @DisplayName("AP-400 En la base, solo el vale que incumple una fórmula del pack va en rojo, no el que no se pudo"
+            + " comprobar; los rechazados van sin cebra ni columnas fijas, también sin filas")
+    void tonosDeLaBase() {
+        List<Vale> vales = List.of(vale(Optional.of("Sí")), vale(Optional.of("No: F-01")), vale(Optional.empty()));
+
+        Hoja base = LibroDeCuadreService.base("Base normalizada", columnas(), vales, Map.of(), false, Optional.empty());
+        Diseno diseno = base.diseno().orElseThrow();
+
+        int cumple = base.encabezados().indexOf("¿Cumple las fórmulas del pack?");
+        assertThat(diseno.tintesDeCelda()).containsOnly(entry(new Celda(1, cumple), Tono.ERROR.enNegrita()));
+        assertThat(diseno.cebra()).isTrue();
+        assertThat(diseno.columnasFijas()).isEqualTo(2);
+        assertThat(diseno.anchos())
+                .as("el valor más largo de la columna")
+                .containsEntry("Archivo", "archivo-sintetico.xls".length() + 3)
+                .containsEntry("Fila", 10)
+                .containsEntry("¿Cumple las fórmulas del pack?", 28);
+        Hoja rechazados =
+                LibroDeCuadreService.base("Rechazados", columnas(), List.of(), Map.of(), true, Optional.empty());
+        assertThat(rechazados.filas()).isEmpty();
+        assertThat(rechazados.diseno().orElseThrow().cebra()).isFalse();
+        assertThat(rechazados.diseno().orElseThrow().columnasFijas()).isZero();
+    }
+
+    private static Diseno control(LineaDeLiquidacion linea) {
+        Diseno.Constructor diseno = Diseno.con("276CF0");
+        LibroDeCuadreService.control(vista(List.of(linea), List.of()), new ArrayList<>(), diseno);
+        return diseno.listo();
+    }
+
+    private static Vale vale(Optional<String> formulas) {
+        return new Vale(
+                new ValeDelLibro(1, 1, null, 2, "{}", "NORMALIZADA", false, null, "VISA", null, null, null, null, null),
+                "archivo-sintetico.xls",
+                Map.of(),
+                formulas);
     }
 
     /** La misma línea con varios créditos (AP-296) y, si lo hay, el cruce que los decidió. */
