@@ -214,6 +214,13 @@ public final class GeneradorDeSinteticos {
                 EscenarioDiners.crear(corte, semilla).partidasConOtraDeOtroImporte());
     }
 
+    /** El reporte de la entrega con un vale exacto registrado unos días después (AP-402). */
+    public static byte[] reporteBcConOtraFecha(Path config, LocalDate corte, long semilla, int dias) {
+        return ReporteBcSintetico.escribir(
+                LayoutsDelRepositorio.leer(config).reporteBc().campos(),
+                EscenarioDiners.crear(corte, semilla).partidasConOtraFecha(dias));
+    }
+
     /** El reporte de la entrega con un vale exacto registrado en dos líneas que suman su importe (AP-364). */
     public static byte[] reporteBcConUnaEnVariasLineas(Path config, LocalDate corte, long semilla) {
         return ReporteBcSintetico.escribir(

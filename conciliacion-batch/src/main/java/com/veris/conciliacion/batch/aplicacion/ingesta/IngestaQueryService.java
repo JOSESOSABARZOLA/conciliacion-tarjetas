@@ -294,9 +294,10 @@ public class IngestaQueryService {
     }
 
     /**
-     * Lo que el archivo al ERP necesita de una cuenta por cobrar: sus llaves como están en BC, su asiento y su cuenta.
+     * Lo que el archivo al ERP necesita de una cuenta por cobrar: sus llaves como están en BC, su asiento y su cuenta. Su
+     * fecha es solo para el Excel de lo conciliado (AP-402).
      */
-    public record PartidaParaExportar(String lote, String voucher, String asiento, String cuenta) {}
+    public record PartidaParaExportar(String lote, String voucher, String asiento, String cuenta, LocalDate fecha) {}
 
     /** Lo que el archivo al ERP necesita de unas cuentas por cobrar, por su id. */
     @Transactional(readOnly = true)
@@ -306,7 +307,11 @@ public class IngestaQueryService {
                 .forEach(partida -> porId.put(
                         partida.id(),
                         new PartidaParaExportar(
-                                partida.lote(), partida.voucher(), partida.asiento(), partida.cuenta())));
+                                partida.lote(),
+                                partida.voucher(),
+                                partida.asiento(),
+                                partida.cuenta(),
+                                partida.fecha())));
         return porId;
     }
 

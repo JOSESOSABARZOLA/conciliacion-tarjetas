@@ -57,6 +57,7 @@ El núcleo lee el archivo con su layout (`core/parsing`; HU-015 a HU-017), sin c
 | `campos[].dato_personal` | La columna no entra en el registro original (`raw`) ni en su huella (AP-188, decisión 3) |
 | `campos[].origen_provisional`, `archivo.formato_provisional` | Con un `origen` o un `formato` `POR_CONFIRMAR`, la columna o el formato con que se lee el archivo sintético. Sin ellos, la columna no se lee y un layout sin formato no se puede leer |
 | `campos[].tipo: enum` | El valor tiene que ser uno de los del campo canónico: si no, la fila queda observada |
+| `tolerancias.fecha_dias` de un nivel de `matching.yaml` | Los días que pueden separar la fecha del vale y la de registro del reporte, antes o después, para conciliar sin una persona. Fuera de ese margen el cruce se propone (AP-402). Sin él, el nivel no mira la fecha. `tolerancias.valor_abs` está en el esquema, pero el motor todavía no lo aplica: el importe se compara al centavo |
 | Llaves del cruce | Las de los niveles exactos de `matching.yaml`. Si son de solo dígitos, pierden los ceros a la izquierda, y el valor original queda en `valores_originales` (AP-188). En el reporte de BC, las de todos los liquidadores habilitados |
 | `filtros_exclusion` | La fila que cumple una condición no es un voucher: se cuenta por el `id` del filtro. Si la condición no se puede evaluar, por ejemplo porque falta un parámetro, la fila queda observada |
 | `derivados` | Se calculan con el evaluador. Uno `POR_CONFIRMAR` no se calcula y el campo queda vacío |

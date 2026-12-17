@@ -135,6 +135,14 @@ public final class EscenarioDeConciliacion {
                         Path.of(ConfiguracionDePrueba.RUTA_PACKS), escenario.fechaCorte(), escenario.semilla()));
     }
 
+    /** El reporte con un vale exacto registrado unos días después pasa a ser el vigente (AP-402). */
+    public long cargarReporteConOtraFecha(Escenario escenario, int dias) {
+        return cargarReporte(
+                "reporte-bc-con-otra-fecha.xlsx",
+                GeneradorDeSinteticos.reporteBcConOtraFecha(
+                        Path.of(ConfiguracionDePrueba.RUTA_PACKS), escenario.fechaCorte(), escenario.semilla(), dias));
+    }
+
     /** El reporte con un vale exacto registrado en dos líneas pasa a ser el vigente (AP-364). */
     public long cargarReporteConUnaEnVariasLineas(Escenario escenario) {
         return cargarReporte(

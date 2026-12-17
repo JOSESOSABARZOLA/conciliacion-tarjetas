@@ -19,6 +19,9 @@ matching:
       # llaves, ninguna tiene el importe del vale y todas juntas lo suman al centavo, el error queda como
       # PARTIDA_EN_VARIAS_LINEAS para que la analista decida. El motor no las concilia
       varias_lineas: true
+      # La fecha del vale frente a la de registro del reporte, que es la de vencimiento (AP-402): con 0 días,
+      # el vale concilia sin una persona únicamente si las dos son la misma. Con otra, el motor lo propone
+      tolerancias: { fecha_dias: 0 }
       nota: "Llave provisional hasta los golden files (P-10)"
     - id: vale-cxc-por-fecha
       tipo: debil

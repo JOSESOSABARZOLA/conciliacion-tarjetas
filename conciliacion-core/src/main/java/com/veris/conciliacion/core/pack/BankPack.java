@@ -22,6 +22,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeMap;
 import tools.jackson.databind.JsonNode;
@@ -94,15 +95,30 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
                     debil,
                     llaves,
                     debil || nivel.path("requiere_validacion_manual").asBoolean(false),
-                    nivel.path("varias_lineas").asBoolean(false)));
+                    nivel.path("varias_lineas").asBoolean(false),
+                    margenDeFecha(nivel)));
         }
         return List.copyOf(niveles);
     }
 
-    /** Los campos de las llaves de todos los niveles del cruce, en su orden y sin repetir. */
+    /** Los días de {@code tolerancias.fecha_dias}; vacío si el nivel no mira la fecha (AP-402). */
+    private static OptionalInt margenDeFecha(JsonNode nivel) {
+        JsonNode dias = nivel.path("tolerancias").path("fecha_dias");
+        return dias.isMissingNode() ? OptionalInt.empty() : OptionalInt.of(dias.intValue());
+    }
+
+    /**
+     * Los campos que el cruce compara en todos sus niveles, en su orden y sin repetir: las llaves y, en un nivel con
+     * margen de fecha, la fecha del vale.
+     */
     public List<String> llavesDeCruce() {
         Set<String> llaves = new LinkedHashSet<>();
-        nivelesDeCruce().forEach(nivel -> llaves.addAll(nivel.llaves()));
+        nivelesDeCruce().forEach(nivel -> {
+            llaves.addAll(nivel.llaves());
+            if (nivel.margenDeFecha().isPresent()) {
+                llaves.add(NivelDeCruce.FECHA_DEL_VALE);
+            }
+        });
         return List.copyOf(llaves);
     }
 

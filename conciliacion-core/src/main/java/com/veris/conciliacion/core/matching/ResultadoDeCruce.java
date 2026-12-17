@@ -23,13 +23,20 @@ public sealed interface ResultadoDeCruce
 
     /**
      * Una cuenta por cobrar que una persona tiene que confirmar: el vale no queda conciliado hasta entonces (RB-26). Se
-     * propone en dos casos: un nivel que pide confirmación encontró una sola, con sus llaves y su valor (CA-019-02); o un
-     * nivel encontró varias y solo una tiene el importe del vale (AP-266).
+     * propone en tres casos: un nivel que pide confirmación encontró una sola, con sus llaves y su valor (CA-019-02); un
+     * nivel encontró varias y solo una tiene el importe del vale (AP-266); o un nivel que concilia solo encontró una sola,
+     * pero con la fecha fuera de su margen (AP-402).
      *
      * @param nivel el nivel con que se obtuvo
-     * @param conOtroImporte en el segundo caso, las otras candidatas, en orden de id; vacía en el primero
+     * @param conOtroImporte en el segundo caso, las otras candidatas, en orden de id; vacía en los demás
+     * @param fueraDelMargen si es el tercer caso
      */
-    record Propuesto(long voucherId, PartidaCandidata partida, String nivel, List<PartidaCandidata> conOtroImporte)
+    record Propuesto(
+            long voucherId,
+            PartidaCandidata partida,
+            String nivel,
+            List<PartidaCandidata> conOtroImporte,
+            boolean fueraDelMargen)
             implements ResultadoDeCruce {
 
         public Propuesto {
@@ -38,12 +45,28 @@ public sealed interface ResultadoDeCruce
 
         /** La propuesta de un nivel que pide confirmación. */
         public Propuesto(long voucherId, PartidaCandidata partida, String nivel) {
-            this(voucherId, partida, nivel, List.of());
+            this(voucherId, partida, nivel, List.of(), false);
+        }
+
+        /** La propuesta de la única candidata con el importe del vale (AP-266). */
+        public Propuesto(
+                long voucherId, PartidaCandidata partida, String nivel, List<PartidaCandidata> conOtroImporte) {
+            this(voucherId, partida, nivel, conOtroImporte, false);
+        }
+
+        /** La propuesta de una cuenta por cobrar con la fecha fuera del margen del nivel (AP-402). */
+        public static Propuesto porFecha(long voucherId, PartidaCandidata partida, String nivel) {
+            return new Propuesto(voucherId, partida, nivel, List.of(), true);
         }
 
         /** Si se propone para resolver una colisión: solo esta candidata tiene el importe del vale (AP-266). */
         public boolean porImporte() {
             return !conOtroImporte.isEmpty();
+        }
+
+        /** Si se propone aunque su nivel concilie solo: por el importe (AP-266) o por la fecha (AP-402). */
+        public boolean porExcepcion() {
+            return porImporte() || fueraDelMargen;
         }
     }
 

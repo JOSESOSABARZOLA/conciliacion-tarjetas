@@ -340,6 +340,35 @@ class ArchivosDeRechazadosTest {
         }
     }
 
+    @Test
+    @DisplayName("CP-052-01-18 El vale con otra fecha en AX cuya propuesta rechaza una persona sale como SOLO_FECHA en"
+            + " los dos archivos (AP-402)")
+    void rechazadoPorLaFecha() throws Exception {
+        EscenarioDeConciliacion escenarios = escenarios();
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.cargarReporteConOtraFecha(escenario, 7);
+        escenarios.conciliar(escenario);
+        long match = jdbc.queryForObject(
+                "SELECT m.id FROM matches m JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
+                        + " WHERE t.corte_id = ? AND m.estado = 'PROPUESTO'",
+                Long.class,
+                escenario.corteId());
+        mvc.perform(post("/api/v1/matches/" + match + "/rechazar")
+                        .with(UsuariosDePrueba.sesion(usuarios, ANALISTA))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\":\"No es la misma venta\"}"))
+                .andExpect(status().isOk());
+
+        List<Map<String, String>> delBanco = porCausa(filas(descargar(escenario, BANCO, "Rechazados_Banco_")))
+                .get("SOLO_FECHA");
+        assertThat(delBanco)
+                .singleElement()
+                .satisfies(fila -> assertThat(fila.get("diferenciaDias")).startsWith("7"));
+        assertThat(porCausa(filas(descargar(escenario, AX, "Pendientes_AX_"))).get("SOLO_FECHA"))
+                .hasSize(1);
+    }
+
     private Escenario conciliado() throws Exception {
         EscenarioDeConciliacion escenarios = escenarios();
         Escenario escenario = escenarios.preparar(salida);

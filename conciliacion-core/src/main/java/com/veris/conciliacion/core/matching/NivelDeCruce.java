@@ -1,6 +1,7 @@
 package com.veris.conciliacion.core.matching;
 
 import java.util.List;
+import java.util.OptionalInt;
 
 /**
  * Un nivel del cruce de un liquidador, como lo declara su pack ({@code matching.niveles}; DOC-013 §3.2.3). Los niveles
@@ -13,9 +14,25 @@ import java.util.List;
  *     conciliar solos
  * @param variasLineas si señala el vale registrado en AX en varias líneas: varias candidatas con sus llaves, ninguna
  *     con su importe, que juntas lo suman al centavo; no las concilia, lo decide la analista (AP-364; EXC-03)
+ * @param margenDeFecha cuántos días pueden separar, antes o después, la fecha del vale y la de la cuenta por cobrar para
+ *     conciliar sin una persona (AP-402); vacío si el nivel no mira la fecha
  */
 public record NivelDeCruce(
-        String id, boolean debil, List<String> llaves, boolean requiereConfirmacion, boolean variasLineas) {
+        String id,
+        boolean debil,
+        List<String> llaves,
+        boolean requiereConfirmacion,
+        boolean variasLineas,
+        OptionalInt margenDeFecha) {
+
+    /** El campo canónico de la fecha que compara el margen; en la cuenta por cobrar, su fecha de registro. */
+    public static final String FECHA_DEL_VALE = "fecha_vale";
+
+    /** Un nivel que no mira la fecha. */
+    public NivelDeCruce(
+            String id, boolean debil, List<String> llaves, boolean requiereConfirmacion, boolean variasLineas) {
+        this(id, debil, llaves, requiereConfirmacion, variasLineas, OptionalInt.empty());
+    }
 
     /** Un nivel que no señala las varias líneas. */
     public NivelDeCruce(String id, boolean debil, List<String> llaves, boolean requiereConfirmacion) {
@@ -29,6 +46,9 @@ public record NivelDeCruce(
         }
         if (debil && !requiereConfirmacion) {
             throw new IllegalArgumentException("El nivel débil " + id + " exige la confirmación de una persona (D-3)");
+        }
+        if (margenDeFecha.isPresent() && margenDeFecha.getAsInt() < 0) {
+            throw new IllegalArgumentException("El margen de fecha del nivel " + id + " no puede ser negativo");
         }
     }
 }

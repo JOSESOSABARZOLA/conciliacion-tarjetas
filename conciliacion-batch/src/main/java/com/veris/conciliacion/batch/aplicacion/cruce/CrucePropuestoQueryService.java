@@ -7,7 +7,9 @@ import com.veris.conciliacion.batch.persistencia.cruce.CrucePropuestoRepository.
 import com.veris.conciliacion.batch.persistencia.cruce.CrucePropuestoRepository.PartidaFila;
 import com.veris.conciliacion.batch.persistencia.cruce.CrucePropuestoRepository.ValeFila;
 import com.veris.conciliacion.core.canonical.Money;
+import com.veris.conciliacion.core.matching.NivelDeCruce;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -149,18 +151,39 @@ public class CrucePropuestoQueryService {
 
     /**
      * Si el cruce se propuso por ser la única candidata con el importe del vale: se guardó como débil con una regla que
-     * no lo es (CruceService). Si el pack con que se cruzó ya no está desplegado, no se sabe y se dice que no.
+     * no lo es (CruceService). Si la regla mira la fecha y no es la misma, pudo proponerse por eso (AP-402): entonces es
+     * por el importe solo si hay otra cuenta por cobrar libre con las llaves de la regla. Si el pack con que se cruzó ya
+     * no está desplegado, no se sabe y se dice que no.
      */
-    private boolean porImporte(CruceFila fila) {
+    private boolean porImporte(CruceFila fila, List<OtraCuentaPorCobrar> otras) {
         return DEBIL.equals(fila.tipo())
                 && packs.porId(fila.bankPackId()).stream()
                         .flatMap(desplegado -> desplegado.pack().nivelesDeCruce().stream())
                         .filter(nivel -> nivel.id().equals(fila.regla()))
-                        .anyMatch(nivel -> !nivel.debil());
+                        .anyMatch(nivel -> !nivel.debil()
+                                && (!fueraDelMargen(fila, nivel)
+                                        || otras.stream().anyMatch(otra -> esOtraCandidata(otra, nivel))));
+    }
+
+    private static boolean fueraDelMargen(CruceFila fila, NivelDeCruce nivel) {
+        if (nivel.margenDeFecha().isEmpty()) {
+            return false;
+        }
+        LocalDate deLaPartida = fila.partida().fecha();
+        return deLaPartida == null
+                || Math.abs(ChronoUnit.DAYS.between(fila.vale().fecha(), deLaPartida))
+                        > nivel.margenDeFecha().getAsInt();
+    }
+
+    private static boolean esOtraCandidata(OtraCuentaPorCobrar otra, NivelDeCruce nivel) {
+        return !otra.cruzadaConOtroVale()
+                && DatosDelCruce.datosDeLasLlaves(nivel.llaves()).stream().noneMatch(otra.noCoinciden()::contains);
     }
 
     private CrucePropuesto cruce(CruceFila fila, List<OtraFila> otras) {
         ValeFila vale = fila.vale();
+        List<OtraCuentaPorCobrar> lasOtras =
+                otras.stream().map(otra -> otra(vale, otra)).toList();
         return new CrucePropuesto(
                 fila.id(),
                 fila.estado(),
@@ -178,8 +201,8 @@ public class CrucePropuestoQueryService {
                 cuentaPorCobrar(fila.partida()),
                 noCoinciden(vale, fila.partida()),
                 fila.candidatasAlternas(),
-                porImporte(fila),
-                otras.stream().map(otra -> otra(vale, otra)).toList());
+                porImporte(fila, lasOtras),
+                lasOtras);
     }
 
     private static OtraCuentaPorCobrar otra(ValeFila vale, OtraFila otra) {

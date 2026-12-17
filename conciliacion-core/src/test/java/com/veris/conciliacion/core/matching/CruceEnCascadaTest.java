@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.Random;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
@@ -538,5 +539,60 @@ class CruceEnCascadaTest {
     @DisplayName("HU-019 Sin niveles no hay cruce: es un error de configuración, no un resultado")
     void sinNiveles() {
         assertThatThrownBy(() -> cruzar(List.of(), List.of(), List.of())).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("CP-019-01-22 Con margen de fecha, concilia solo si las fechas no se separan más que él, antes o"
+            + " después; fuera del margen o sin fecha lo propone, sin otras candidatas (AP-402)")
+    void margenDeFecha() {
+        VoucherACruzar vale = vale(1, "136.60", "1003", "93", "998811");
+
+        assertThat(conMargen(0, vale, FECHA)).isInstanceOf(Conciliado.class);
+        assertThat(conMargen(0, vale, "2026-11-18")).isEqualTo(propuestoPorFecha("2026-11-18"));
+        assertThat(conMargen(0, vale, "2026-11-16")).isEqualTo(propuestoPorFecha("2026-11-16"));
+        assertThat(conMargen(1, vale, "2026-11-18")).isInstanceOf(Conciliado.class);
+        assertThat(conMargen(1, vale, "2026-11-16")).isInstanceOf(Conciliado.class);
+        assertThat(conMargen(1, vale, "2026-11-19")).isEqualTo(propuestoPorFecha("2026-11-19"));
+        assertThat(conMargen(0, vale, null)).isEqualTo(propuestoPorFecha(null));
+
+        Propuesto propuesto = propuestoPorFecha("2026-11-18");
+        assertThat(propuesto.porImporte()).isFalse();
+        assertThat(propuesto.porExcepcion()).isTrue();
+        assertThat(new Propuesto(1, propuesto.partida(), "vale-cxc-por-fecha").porExcepcion())
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("CP-019-01-23 El margen de fecha no cambia lo demás: con otro valor sigue la diferencia, con dos"
+            + " candidatas sigue la propuesta por el importe y el vale propuesto no baja al nivel siguiente (AP-402)")
+    void margenDeFechaConLoDemas() {
+        VoucherACruzar vale = vale(1, "50.00", "1003", "93", "998811");
+        PartidaCandidata otroValor = partidaDel(10, "49.97", "2026-11-18", "1003", "93", "998811");
+        assertThat(cruzar(List.of(vale), List.of(otroValor), List.of(exactoConMargen(0), SIN_AUTORIZACION)))
+                .containsExactly(new DiferenciaDeValor(1, otroValor, Money.de("0.03"), "vale-cxc"));
+
+        PartidaCandidata suya = partidaDel(11, "50.00", "2026-11-18", "1003", "93", "998811");
+        assertThat(cruzar(List.of(vale), List.of(otroValor, suya), List.of(exactoConMargen(0), SIN_AUTORIZACION)))
+                .containsExactly(new Propuesto(1, suya, "vale-cxc", List.of(otroValor)));
+
+        PartidaCandidata sinSuAutorizacion = partida(12, "50.00", "1003", "93", "111111");
+        assertThat(cruzar(
+                        List.of(vale), List.of(suya, sinSuAutorizacion), List.of(exactoConMargen(0), SIN_AUTORIZACION)))
+                .containsExactly(Propuesto.porFecha(1, suya, "vale-cxc"));
+    }
+
+    private static NivelDeCruce exactoConMargen(int dias) {
+        return new NivelDeCruce(
+                "vale-cxc", false, List.of("lote", "voucher", "autorizacion"), false, true, OptionalInt.of(dias));
+    }
+
+    private static ResultadoDeCruce conMargen(int dias, VoucherACruzar vale, String fechaEnAx) {
+        PartidaCandidata partida = partidaDel(10, "136.60", fechaEnAx, "1003", "93", "998811");
+        return cruzar(List.of(vale), List.of(partida), List.of(exactoConMargen(dias), SIN_AUTORIZACION))
+                .getFirst();
+    }
+
+    private static Propuesto propuestoPorFecha(String fechaEnAx) {
+        return Propuesto.porFecha(1, partidaDel(10, "136.60", fechaEnAx, "1003", "93", "998811"), "vale-cxc");
     }
 }
