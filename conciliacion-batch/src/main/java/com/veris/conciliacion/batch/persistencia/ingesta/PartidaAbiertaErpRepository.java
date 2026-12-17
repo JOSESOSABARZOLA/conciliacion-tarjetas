@@ -2,6 +2,7 @@ package com.veris.conciliacion.batch.persistencia.ingesta;
 
 import com.veris.conciliacion.batch.persistencia.compartido.ListaDeIds;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -199,9 +200,10 @@ public class PartidaAbiertaErpRepository {
 
     /**
      * Lo que el archivo al ERP necesita de una cuenta por cobrar: sus llaves como están en BC, con los ceros a la
-     * izquierda que traía (AP-188), su asiento y su cuenta.
+     * izquierda que traía (AP-188), su asiento y su cuenta; y su fecha, para el Excel de lo conciliado (AP-402).
      */
-    public record PartidaExportable(long id, String lote, String voucher, String asiento, String cuenta) {}
+    public record PartidaExportable(
+            long id, String lote, String voucher, String asiento, String cuenta, LocalDate fecha) {}
 
     public List<PartidaExportable> paraExportar(List<Long> ids) {
         if (ids.isEmpty()) {
@@ -210,7 +212,7 @@ public class PartidaAbiertaErpRepository {
         return jdbc.sql("""
                         SELECT id, coalesce(valores_originales->>'lote', lote) AS lote,
                                coalesce(valores_originales->>'voucher', voucher) AS voucher,
-                               asiento_erp, cuenta_ruc_liquidador
+                               asiento_erp, cuenta_ruc_liquidador, fecha
                         FROM partidas_abiertas_erp WHERE id = ANY(CAST(:ids AS bigint[])) ORDER BY id
                         """)
                 .param("ids", ListaDeIds.comoArreglo(ids))
@@ -219,7 +221,8 @@ public class PartidaAbiertaErpRepository {
                         fila.getString("lote"),
                         fila.getString("voucher"),
                         fila.getString("asiento_erp"),
-                        fila.getString("cuenta_ruc_liquidador")))
+                        fila.getString("cuenta_ruc_liquidador"),
+                        fila.getObject("fecha", LocalDate.class)))
                 .list();
     }
 

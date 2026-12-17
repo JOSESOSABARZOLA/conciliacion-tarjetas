@@ -230,6 +230,23 @@ describe('CrucesPropuestos', () => {
     expect(http.expectOne('/api/v1/matches/43/confirmar').request.body).toEqual({});
   });
 
+  it('CP-020-02-14 la propuesta por la fecha dice cuántos días se separa la del ERP y si es posterior o anterior (AP-402)', async () => {
+    const conFecha = (matchId: number, fecha: string | null): CrucePropuesto => ({
+      ...SIN_OTRA,
+      matchId,
+      regla: 'vale-cxc',
+      cuentaPorCobrar: { ...SIN_OTRA.cuentaPorCobrar, autorizacion: '998811', fecha },
+      noCoinciden: ['fecha'],
+    });
+    const content = [conFecha(44, '2026-11-24'), conFecha(45, '2026-11-16'), conFecha(46, null)];
+    const { elemento } = await abrir(true, { ...PAGINA, content, totalElements: 3 });
+
+    const porQue = [...elemento.querySelectorAll('.por-que')].map((parrafo) => parrafo.textContent);
+    expect(porQue[0]).toContain('Coinciden el lote, el número de vale, la autorización y el valor, pero la fecha en el ERP es 7 días posterior a la del vale');
+    expect(porQue[1]).toContain('la fecha en el ERP es 1 día anterior a la del vale');
+    expect(porQue[2]).toContain('en el ERP no tiene fecha');
+  });
+
   it('CP-021-01-16 la propuesta por el importe muestra las otras cuentas por cobrar de su lote y su voucher, con lo que no coincide', async () => {
     const porImporte: CrucePropuesto = {
       ...SIN_OTRA,

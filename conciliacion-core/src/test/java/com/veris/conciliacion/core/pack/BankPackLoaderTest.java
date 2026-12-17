@@ -15,6 +15,7 @@ import com.veris.conciliacion.core.expresiones.Valor;
 import com.veris.conciliacion.core.matching.NivelDeCruce;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -188,6 +189,28 @@ class BankPackLoaderTest {
             assertThat(e.reglaId()).isEqualTo("V3");
             assertThat(e.jsonPointer()).isEqualTo("/matching/niveles/0/llaves/2");
         });
+    }
+
+    @Test
+    @DisplayName("V3 Un margen de fecha sin la fecha del vale entre los campos canónicos (AP-402)")
+    void margenSinFechaDelVale() {
+        ContenidoPack pack = cambiar(
+                liquidadorBase(),
+                MATCHING,
+                "llaves: [lote, voucher, autorizacion]",
+                "llaves: [lote, voucher, autorizacion], tolerancias: { fecha_dias: 0 }");
+        assertThat(errores(cargar(pack), BANCO)).anySatisfy(e -> {
+            assertThat(e.reglaId()).isEqualTo("V3");
+            assertThat(e.jsonPointer()).isEqualTo("/matching/niveles/0/tolerancias/fecha_dias");
+        });
+    }
+
+    private static ContenidoPack comunConFechaDelVale() {
+        return cambiar(
+                comunBase(),
+                "campos-canonicos.yaml",
+                "valor_pago:     { tipo: decimal }",
+                "valor_pago:     { tipo: decimal }\n  fecha_vale:     { tipo: fecha }");
     }
 
     @Test
@@ -601,8 +624,9 @@ class BankPackLoaderTest {
     }
 
     @Test
-    @DisplayName("CP-019-02-9 Los niveles del cruce salen del pack en su orden, cada uno con sus llaves, con si pide"
-            + " confirmación y con si señala las varias líneas (AP-364); las llaves de todos se normalizan")
+    @DisplayName(
+            "CP-019-02-9 Los niveles del cruce salen del pack en su orden, cada uno con sus llaves, con si pide"
+                    + " confirmación, con si señala las varias líneas (AP-364) y con su margen de fecha (AP-402); las llaves de todos se normalizan")
     void nivelesDeCruce() {
         ContenidoPack pack = cambiar(
                 liquidadorBase(),
@@ -612,17 +636,23 @@ class BankPackLoaderTest {
                         + " requiere_validacion_manual: true }\n"
                         + "    - { id: revisado, tipo: exacto, llaves: [valor_pago], requiere_validacion_manual: true,"
                         + " varias_lineas: true }\n"
+                        + "    - { id: con-fecha, tipo: exacto, llaves: [lote], requiere_validacion_manual: false,"
+                        + " tolerancias: { fecha_dias: 2 } }\n"
                         + "  catalogo_motivos_error:");
 
-        BankPack banco = cargar(pack).habilitados().get(BANCO);
+        BankPack banco = cargador.cargar(comunConFechaDelVale(), List.of(pack), COMMIT)
+                .habilitados()
+                .get(BANCO);
 
         assertThat(banco.nivelesDeCruce())
                 .containsExactly(
                         new NivelDeCruce("exacto", false, List.of("lote", "voucher", "autorizacion"), false),
                         new NivelDeCruce("por-valor", true, List.of("lote", "voucher", "valor_total"), true),
-                        new NivelDeCruce("revisado", false, List.of("valor_pago"), true, true));
+                        new NivelDeCruce("revisado", false, List.of("valor_pago"), true, true),
+                        new NivelDeCruce("con-fecha", false, List.of("lote"), false, false, OptionalInt.of(2)));
         assertThat(banco.llavesDeCruce())
-                .containsExactly("lote", "voucher", "autorizacion", "valor_total", "valor_pago");
+                .as("el nivel con margen compara la fecha del vale, aunque no sea su llave (AP-402)")
+                .containsExactly("lote", "voucher", "autorizacion", "valor_total", "valor_pago", "fecha_vale");
     }
 
     @Test

@@ -484,6 +484,40 @@ class CrucesPropuestosTest {
         return escenario;
     }
 
+    @Test
+    @DisplayName("CP-020-02-13 Con otra fecha en AX, el vale no se concilia solo: se propone por la regla exacta, dice"
+            + " que no coincide la fecha y no que sea por el importe; al confirmarlo queda conciliado (AP-402)")
+    void propuestaPorLaFecha() throws Exception {
+        EscenarioDeConciliacion escenarios = escenarios();
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.cargarReporteConOtraFecha(escenario, 1);
+        escenarios.conciliar(escenario);
+        long match = propuesto(escenario);
+        long vale = jdbc.queryForObject("SELECT transaccion_id FROM matches WHERE id = ?", Long.class, match);
+
+        assertThat(estadoDelVale(vale)).isEqualTo("PROPUESTA_DEBIL");
+        mvc.perform(get(propuestos(escenario)).with(UsuariosDePrueba.sesion(usuarios, AUDITOR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].regla").value("vale-cxc"))
+                .andExpect(jsonPath("$.content[0].noCoinciden.length()").value(1))
+                .andExpect(jsonPath("$.content[0].noCoinciden[0]").value("fecha"))
+                .andExpect(jsonPath("$.content[0].candidatasAlternas").value(0))
+                .andExpect(jsonPath("$.content[0].porImporte").value(false));
+        mvc.perform(confirmar(match, "{}").with(UsuariosDePrueba.sesion(usuarios, ANALISTA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("CONFIRMADO"));
+
+        assertThat(estadoDelVale(vale)).isEqualTo("CONCILIADA");
+        assertThat(jdbc.queryForMap(
+                        "SELECT tipo, regla_aplicada, confirmado_por IS NOT NULL AS con_persona FROM matches"
+                                + " WHERE id = ?",
+                        match))
+                .containsEntry("tipo", "DEBIL")
+                .containsEntry("regla_aplicada", "vale-cxc")
+                .containsEntry("con_persona", true);
+    }
+
     /** Una entrega conciliada con el reporte que trae otra cuenta por cobrar de otro importe para un vale (AP-266). */
     private Escenario conOtraDeOtroImporte() throws Exception {
         EscenarioDeConciliacion escenarios = escenarios();

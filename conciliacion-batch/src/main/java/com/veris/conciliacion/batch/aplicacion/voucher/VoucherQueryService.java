@@ -81,7 +81,8 @@ public class VoucherQueryService {
             String autorizacion,
             String marca,
             Money valorBruto,
-            String estado) {}
+            String estado,
+            LocalDate fecha) {}
 
     public record PaginaDeTransacciones(
             List<TransaccionDelCorte> contenido, int pagina, int tamano, long totalElementos, int totalPaginas) {}
@@ -125,7 +126,8 @@ public class VoucherQueryService {
                 fila.autorizacion(),
                 fila.marca(),
                 Money.exacto(fila.valorBruto()),
-                fila.estado());
+                fila.estado(),
+                fila.fecha());
     }
 
     /**

@@ -37,6 +37,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -45,6 +46,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,7 +75,10 @@ public class ExportableService {
             "Comisión",
             "Estado",
             "Asiento de la cuenta por cobrar",
-            "Documento del ERP");
+            "Documento del ERP",
+            "Fecha del vale",
+            "Fecha en AX",
+            "Días de diferencia (AX − vale)");
     /** Las del error de la bandeja, más su rastro (AP-276): de dónde vino, sus candidatas y lo último que se hizo. */
     private static final List<String> COLUMNAS_ERRORES = List.of(
             "Vale",
@@ -175,12 +180,12 @@ public class ExportableService {
                 partidasDelVale.values().stream().flatMap(List::stream).toList());
         List<List<String>> filas = new ArrayList<>();
         for (TransaccionDelCorte vale : vales) {
-            // Una partida en varias líneas lleva todos sus asientos (AP-364)
-            String asientos = partidasDelVale.getOrDefault(vale.id(), List.of()).stream()
+            // Una partida en varias líneas lleva todos sus asientos (AP-364), y sus fechas en el mismo orden (AP-402)
+            List<PartidaParaExportar> suyas = partidasDelVale.getOrDefault(vale.id(), List.of()).stream()
                     .map(partidas::get)
                     .filter(Objects::nonNull)
-                    .map(PartidaParaExportar::asiento)
-                    .collect(Collectors.joining("; "));
+                    .toList();
+            String asientos = enUnaCelda(suyas, PartidaParaExportar::asiento);
             filas.add(Arrays.asList(
                     vale.liquidacion(),
                     vale.voucher(),
@@ -193,9 +198,21 @@ public class ExportableService {
                             .orElse(null),
                     vale.estado(),
                     asientos.isEmpty() ? null : asientos,
-                    documentos.get(vale.id())));
+                    documentos.get(vale.id()),
+                    vale.fecha().toString(),
+                    enUnaCelda(suyas, partida -> Objects.toString(partida.fecha(), "—")),
+                    enUnaCelda(suyas, partida -> diasDeDiferencia(vale, partida))));
         }
         return registrar(corte, CONCILIADO, "conciliado", "Conciliado", COLUMNAS_CONCILIADO, filas, usuarioId);
+    }
+
+    private static String enUnaCelda(List<PartidaParaExportar> partidas, Function<PartidaParaExportar, String> dato) {
+        return partidas.stream().map(dato).collect(Collectors.joining("; "));
+    }
+
+    /** Los días de la fecha del vale a la de su cuenta por cobrar: negativo si AX tiene una anterior (AP-402). */
+    private static String diasDeDiferencia(TransaccionDelCorte vale, PartidaParaExportar partida) {
+        return partida.fecha() == null ? "—" : Long.toString(ChronoUnit.DAYS.between(vale.fecha(), partida.fecha()));
     }
 
     /** El Excel de los errores del corte, abiertos y tratados, con su motivo y su diagnóstico (OPA-048). */

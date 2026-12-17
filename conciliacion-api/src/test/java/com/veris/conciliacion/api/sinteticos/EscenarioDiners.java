@@ -235,6 +235,28 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
         return List.copyOf(conOtra);
     }
 
+    /** Las partidas del reporte con la del primer vale exacto registrada unos días después del vale (AP-402). */
+    List<PartidaBcSintetica> partidasConOtraFecha(int dias) {
+        ValeSintetico primero = vales.stream()
+                .filter(vale -> vale.caso() == CasoSintetico.EXACTO)
+                .findFirst()
+                .orElseThrow();
+        return partidas.stream()
+                .map(partida -> esLaDe(partida, primero)
+                        ? new PartidaBcSintetica(
+                                partida.lote(),
+                                partida.voucher(),
+                                partida.autorizacion(),
+                                partida.asiento(),
+                                partida.perfil(),
+                                partida.importe(),
+                                primero.fechaVale().plusDays(dias),
+                                partida.cuenta(),
+                                partida.caso())
+                        : partida)
+                .toList();
+    }
+
     /**
      * Las partidas del reporte con el primer vale exacto registrado en dos líneas (AP-364; EXC-03): las dos con su lote,
      * su voucher y su autorización, ninguna con su importe, y juntas lo suman al centavo.

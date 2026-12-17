@@ -22,6 +22,7 @@ import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
@@ -258,6 +259,13 @@ class ExportacionCompletaTest {
                 .map(fila -> new BigDecimal(fila.get(5)))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         assertThat(suma).isEqualByComparingTo(new BigDecimal(total));
+        assertThat(filas.getFirst())
+                .as("las fechas, al final (AP-402)")
+                .endsWith("Fecha del vale", "Fecha en AX", "Días de diferencia (AX − vale)");
+        assertThat(filas.stream().skip(1)).allSatisfy(fila -> {
+            assertThat(fila.get(10)).isEqualTo(fila.get(11));
+            assertThat(fila.get(12)).isEqualTo("0");
+        });
 
         byte[] errores = descargar("/api/v1/cortes/" + corte + "/exportables/errores.xlsx");
         List<List<String>> deErrores = filas(errores);
@@ -317,6 +325,38 @@ class ExportacionCompletaTest {
                 .andExpect(jsonPath("$.content[0].generadoPor").value("Prueba AUDITOR"));
         mvc.perform(get("/api/v1/exportables").param("tipo", "OTRO").with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("CP-052-01-19 En el Excel de lo conciliado, el vale que una persona confirmó con otra fecha en AX"
+            + " lleva las dos fechas y los días que las separan (AP-402)")
+    void conciliadoConOtraFecha() throws Exception {
+        EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.cargarReporteConOtraFecha(escenario, 7);
+        escenarios.conciliar(escenario);
+        long match = jdbc.queryForObject(
+                "SELECT m.id FROM matches m JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
+                        + " WHERE t.corte_id = ? AND m.estado = 'PROPUESTO'",
+                Long.class,
+                escenario.corteId());
+        mvc.perform(post("/api/v1/matches/" + match + "/confirmar")
+                        .with(UsuariosDePrueba.sesion(usuarios, "ANALISTA"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk());
+
+        List<List<String>> distintas =
+                filas(descargar("/api/v1/cortes/" + escenario.corteId() + "/exportables/conciliado.xlsx")).stream()
+                        .skip(1)
+                        .filter(fila -> !"0".equals(fila.get(12)))
+                        .toList();
+        assertThat(distintas).singleElement().satisfies(fila -> {
+            assertThat(fila.get(12)).isEqualTo("7");
+            assertThat(LocalDate.parse(fila.get(11)))
+                    .isEqualTo(LocalDate.parse(fila.get(10)).plusDays(7));
+        });
     }
 
     private Escenario conciliado() throws Exception {

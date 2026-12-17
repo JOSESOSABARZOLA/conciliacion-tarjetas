@@ -45,6 +45,19 @@ function seConfirmaEnLote(cruce: CrucePropuesto): boolean {
   return cruce.estado === 'PROPUESTO' && cruce.candidatasAlternas === 0 && !cruce.porImporte;
 }
 
+const UN_DIA = 24 * 60 * 60 * 1000;
+
+/** Cuánto se separa la fecha del ERP de la del vale (AP-402). Las dos son fechas sin hora. */
+function queFecha(cruce: CrucePropuesto): string {
+  const delErp = cruce.cuentaPorCobrar.fecha;
+  if (!delErp) {
+    return 'en el ERP no tiene fecha';
+  }
+  const dias = Math.round((Date.parse(delErp) - Date.parse(cruce.vale.fecha)) / UN_DIA);
+  const cuantos = Math.abs(dias);
+  return `la fecha en el ERP es ${cuantos} ${cuantos === 1 ? 'día' : 'días'} ${dias > 0 ? 'posterior' : 'anterior'} a la del vale`;
+}
+
 /** El voucher con que se nombra el cruce en los avisos. */
 function nombreDelVoucher(cruce: CrucePropuesto): string | number {
   return cruce.vale.voucher ?? cruce.vale.transaccionId;
@@ -314,10 +327,13 @@ export class CrucesPropuestos implements OnInit {
     await this.verPagina(0);
   }
 
-  /** Por qué el cruce espera a una persona: la otra cuenta por cobrar de otro importe, o lo que no coincide. */
+  /** Por qué el cruce espera a una persona: la otra cuenta por cobrar de otro importe, la fecha o lo que no coincide. */
   protected porQue(cruce: CrucePropuesto): string {
     if (cruce.porImporte) {
       return 'En el ERP hay otra cuenta por cobrar con el mismo lote, número de vale y autorización, pero con otro importe; se propone la única con el importe del vale';
+    }
+    if (cruce.noCoinciden.length === 1 && cruce.noCoinciden[0] === 'fecha') {
+      return 'Coinciden el lote, el número de vale, la autorización y el valor, pero ' + queFecha(cruce);
     }
     if (cruce.noCoinciden.length > 0) {
       return 'En el ERP tiene ' + cruce.noCoinciden.map((dato) => DATOS[dato] ?? dato).join(' y ');

@@ -162,7 +162,7 @@ public class ResultadosCorridaPorDuenos implements ResultadosCorrida {
     }
 
     private static CruceDeCorrida deCorrida(Propuesto cruce) {
-        return new CruceDeCorrida(cruce.voucherId(), cruce.partida(), cruce.nivel(), true, cruce.porImporte());
+        return new CruceDeCorrida(cruce.voucherId(), cruce.partida(), cruce.nivel(), true, cruce.porExcepcion());
     }
 
     private Map<Long, VoucherDeCorrida> porId(List<Long> ids) {

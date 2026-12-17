@@ -1,6 +1,7 @@
 package com.veris.conciliacion.core.pack;
 
 import com.veris.conciliacion.core.canonical.CamposCanonicos;
+import com.veris.conciliacion.core.matching.NivelDeCruce;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -54,7 +55,7 @@ final class ReglasDelPack {
         return CONSTANTE.matcher(fuente).matches() ? ClaseFuente.CONSTANTE : ClaseFuente.EXPRESION;
     }
 
-    /** Las llaves de todos los niveles de cruce del pack. */
+    /** Los campos que comparan los niveles de cruce del pack: sus llaves y, si tienen margen de fecha, la del vale. */
     static Set<String> llavesDeCruce(PackLeido pack) {
         Set<String> llaves = new TreeSet<>();
         JsonNode niveles = pack.arbol(TipoArchivo.MATCHING).path("matching").path("niveles");
@@ -62,6 +63,9 @@ final class ReglasDelPack {
             JsonNode lista = niveles.get(i).path("llaves");
             for (int j = 0; j < lista.size(); j++) {
                 llaves.add(Recorrido.texto(lista.get(j)));
+            }
+            if (niveles.get(i).path("tolerancias").has("fecha_dias")) {
+                llaves.add(NivelDeCruce.FECHA_DEL_VALE);
             }
         }
         return llaves;
@@ -259,6 +263,14 @@ final class ReglasDelPack {
                             Recorrido.texto(llaves.get(j)),
                             matching.getKey(),
                             NIVELES + i + "/llaves/" + j,
+                            campos,
+                            hallazgos);
+                }
+                if (niveles.get(i).path("tolerancias").has("fecha_dias")) {
+                    canonico(
+                            NivelDeCruce.FECHA_DEL_VALE,
+                            matching.getKey(),
+                            NIVELES + i + "/tolerancias/fecha_dias",
                             campos,
                             hallazgos);
                 }

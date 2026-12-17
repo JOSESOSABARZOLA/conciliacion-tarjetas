@@ -6,6 +6,8 @@ import com.veris.conciliacion.core.matching.ResultadoDeCruce.Conciliado;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.DiferenciaDeValor;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.Propuesto;
 import com.veris.conciliacion.core.matching.ResultadoDeCruce.SinRegistro;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -27,6 +29,10 @@ import java.util.Set;
  *
  * <p>El motor nunca elige solo entre candidatas (RB-27). Si un vale tiene varias y solo una tiene su importe, se la
  * propone a una persona, con las otras a la vista (AP-266).
+ *
+ * <p>Un nivel con margen de fecha solo concilia si la fecha del vale y la de la cuenta por cobrar no se separan más que
+ * ese margen. Fuera de él, o sin una de las dos fechas, la propone: coinciden sus llaves y su valor, así que tampoco es
+ * un error (AP-402).
  */
 public final class CruceEnCascada {
 
@@ -144,12 +150,28 @@ public final class CruceEnCascada {
         if (partida.valor().compareTo(vale.valor()) != 0) {
             return new DiferenciaDeValor(vale.id(), partida, vale.valor().menos(partida.valor()), nivel.id());
         }
-        return nivel.requiereConfirmacion()
-                ? new Propuesto(vale.id(), partida, nivel.id())
-                : new Conciliado(vale.id(), partida, nivel.id());
+        if (nivel.requiereConfirmacion()) {
+            return new Propuesto(vale.id(), partida, nivel.id());
+        }
+        return dentroDelMargen(vale, partida, nivel)
+                ? new Conciliado(vale.id(), partida, nivel.id())
+                : Propuesto.porFecha(vale.id(), partida, nivel.id());
     }
 
-    /** Por qué no se concilia (AP-271): la disputa con otro vale primero, luego la línea repetida en el reporte. */
+    /** Si el nivel no mira la fecha, o las dos fechas se separan como mucho su margen, antes o después (AP-402). */
+    private static boolean dentroDelMargen(VoucherACruzar vale, PartidaCandidata partida, NivelDeCruce nivel) {
+        if (nivel.margenDeFecha().isEmpty()) {
+            return true;
+        }
+        String delVale = vale.llaves().get(NivelDeCruce.FECHA_DEL_VALE);
+        String deLaPartida = partida.llaves().get(NivelDeCruce.FECHA_DEL_VALE);
+        if (delVale == null || deLaPartida == null) {
+            return false;
+        }
+        long dias = ChronoUnit.DAYS.between(LocalDate.parse(delVale), LocalDate.parse(deLaPartida));
+        return Math.abs(dias) <= nivel.margenDeFecha().getAsInt();
+    }
+
     /**
      * Si todas las candidatas juntas suman el importe del vale al centavo (AP-364, P3). Todas, nunca una parte: elegir
      * qué líneas sumar sería elegir entre ellas (RB-27).
@@ -159,6 +181,7 @@ public final class CruceEnCascada {
         return suma.compareTo(vale.valor()) == 0;
     }
 
+    /** Por qué no se concilia (AP-271): la disputa con otro vale primero, luego la línea repetida en el reporte. */
     private static CausaDeColision causa(List<PartidaCandidata> candidatas, boolean disputada) {
         if (disputada) {
             return CausaDeColision.COMPARTIDA_CON_OTRO_VALE;

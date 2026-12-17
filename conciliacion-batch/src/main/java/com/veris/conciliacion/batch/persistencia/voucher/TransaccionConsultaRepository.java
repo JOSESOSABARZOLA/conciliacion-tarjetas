@@ -3,6 +3,7 @@ package com.veris.conciliacion.batch.persistencia.voucher;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -57,10 +58,11 @@ public class TransaccionConsultaRepository {
             String autorizacion,
             String marca,
             BigDecimal valorBruto,
-            String estado) {}
+            String estado,
+            LocalDate fecha) {}
 
-    private static final String COLUMNAS =
-            "id, numero_liquidacion, voucher, lote, autorizacion, " + MARCA + " AS marca_vista, valor_bruto, estado";
+    private static final String COLUMNAS = "id, numero_liquidacion, voucher, lote, autorizacion, " + MARCA
+            + " AS marca_vista, valor_bruto, estado," + " fecha_transaccion";
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -127,6 +129,7 @@ public class TransaccionConsultaRepository {
                 fila.getString("autorizacion"),
                 fila.getString("marca_vista"),
                 fila.getBigDecimal("valor_bruto"),
-                fila.getString("estado"));
+                fila.getString("estado"),
+                fila.getObject("fecha_transaccion", LocalDate.class));
     }
 }
