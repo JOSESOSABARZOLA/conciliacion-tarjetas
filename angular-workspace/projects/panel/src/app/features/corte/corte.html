@@ -140,6 +140,45 @@
     }
   </section>
 
+  @if (hayArchivosDeRechazados()) {
+    <!-- Lo que no se concilió, para revisarlo en Excel (OPA-088, OPA-089; AP-401). -->
+    <section class="seccion no-conciliado" aria-labelledby="titulo-no-conciliado">
+      <div class="que-hace">
+        <h2 id="titulo-no-conciliado" class="titulo-seccion">Lo que no se concilió</h2>
+        @if (crucesPorDecidir() > 0) {
+          <p class="explicacion">
+            Los archivos de rechazados se generan cuando se
+            {{
+              crucesPorDecidir() === 1
+                ? 'confirme o rechace el cruce propuesto que falta'
+                : 'confirmen o rechacen los ' + crucesPorDecidir() + ' cruces propuestos que faltan'
+            }}.
+          </p>
+        } @else {
+          <p class="explicacion">
+            Los vales rechazados del banco y las cuentas por cobrar que siguen pendientes en AX, cada uno con su causa.
+          </p>
+        }
+      </div>
+      <div class="descargas">
+        @if (crucesPorDecidir() > 0) {
+          <a mat-stroked-button [routerLink]="['/cortes', datos.corteId, 'cruces-propuestos']">
+            Revisar los cruces propuestos
+          </a>
+        } @else {
+          <a mat-stroked-button [href]="rutaDeLosRechazadosDelBanco(datos.corteId)" download>
+            <conc-icono nombre="descargar" />
+            Rechazados del banco
+          </a>
+          <a mat-stroked-button [href]="rutaDeLosPendientesDeAx(datos.corteId)" download>
+            <conc-icono nombre="descargar" />
+            Pendientes de AX
+          </a>
+        }
+      </div>
+    </section>
+  }
+
   @if (avanceFallido(); as avance) {
     <section class="seccion aviso-de-fallo" role="alert">
       <h2 class="titulo-seccion no-cuadra">
