@@ -72,6 +72,24 @@ test.describe('Corte (rediseño, plan §7)', () => {
     });
   }
 
+  test('CP-003-03-12 un corte con archivos rechazados avisa arriba de que está incompleto y deja el botón de la etapa, también a 400 px (AP-407)', async ({
+    page,
+  }) => {
+    const api = apiDelCorte7EnLaEtapa(3);
+    const archivosRechazados = [
+      { id: 42, nombre: 'sintetico-visa.xls', motivo: 'El total de un bloque no cuadra con su detalle' },
+    ];
+    await conApiSintetica(page, { ...api, 'GET /cortes/7': { ...api['GET /cortes/7'], archivosRechazados } });
+    await page.goto('/cortes/7');
+
+    const aviso = page.getByRole('alert');
+    await expect(aviso).toContainText('Corte incompleto: falta 1 archivo que se rechazó');
+    await expect(aviso).toContainText('sintetico-visa.xls');
+    await expect(page.locator('.paso-actual [mat-flat-button]')).toHaveText('Conciliar con las cuentas por cobrar');
+    await page.setViewportSize({ width: 400, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
+  });
+
   test('CP-026-01-10 la conciliación que espera su turno dice la posición y cuántas corren, tal como llegan del backend (AP-391)', async ({ page }) => {
     const { sinRespuesta } = await conApiSintetica(page, apiDelCorte7EnCola());
     await page.goto('/cortes/7');

@@ -52,6 +52,34 @@ public interface ArchivoIngestadoRepository extends Repository<ArchivoIngestado,
                     """, nativeQuery = true)
     Optional<Long> corteDelProceso(@Param("banco") long bancoId, @Param("proceso") String proceso);
 
+    /**
+     * Las liquidaciones rechazadas de las entregas de un corte (AP-407). Un archivo rechazado no tiene corte: es del corte
+     * si llegó en un ZIP, o en un proceso de carga, del que el corte tiene alguna liquidación. También cuenta el que se
+     * había rechazado antes y volvió a llegar en otro ZIP. De un ZIP rechazado con sus archivos salen solo los archivos.
+     */
+    @Query(value = """
+                    WITH del_corte AS (
+                        SELECT id, archivo_padre_id, metadatos ->> 'proceso' AS proceso FROM archivos_ingestados
+                        WHERE banco_id = :banco AND tipo = 'LIQUIDACION' AND estado NOT IN ('RECHAZADO','ANULADO')
+                          AND metadatos ->> 'corte_id' = CAST(:corte AS text)),
+                    entregas AS (
+                        SELECT e.id, e.metadatos FROM archivos_ingestados e
+                        WHERE e.banco_id = :banco AND e.tipo = 'LIQUIDACION' AND e.estado <> 'ANULADO'
+                          AND (e.id IN (SELECT archivo_padre_id FROM del_corte)
+                               OR e.metadatos ->> 'proceso' IN (SELECT proceso FROM del_corte)))
+                    SELECT r.* FROM archivos_ingestados r
+                    WHERE r.banco_id = :banco AND r.tipo = 'LIQUIDACION' AND r.estado = 'RECHAZADO'
+                      AND EXISTS (
+                          SELECT 1 FROM entregas e
+                          WHERE e.id = r.id OR e.id = r.archivo_padre_id
+                             OR e.metadatos -> 'miembros'
+                                @> jsonb_build_array(jsonb_build_object('archivo_id', r.id)))
+                      AND NOT EXISTS (
+                          SELECT 1 FROM archivos_ingestados h WHERE h.archivo_padre_id = r.id AND h.estado = 'RECHAZADO')
+                    ORDER BY r.id
+                    """, nativeQuery = true)
+    List<ArchivoIngestado> rechazadosDelCorte(@Param("banco") long bancoId, @Param("corte") long corteId);
+
     /** Las liquidaciones de unos cortes absorbidos pasan al corte que los absorbió (AP-369). */
     @Modifying(flushAutomatically = true)
     @Query(value = """

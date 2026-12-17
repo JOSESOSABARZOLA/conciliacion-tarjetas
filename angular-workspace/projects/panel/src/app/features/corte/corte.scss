@@ -98,6 +98,11 @@
   scroll-margin-top: calc(var(--conc-alto-barra) + 32px);
 }
 
+.aviso-de-rechazados {
+  display: block;
+  margin-bottom: 16px;
+}
+
 .nota {
   display: flex;
   align-items: flex-start;

@@ -1,5 +1,6 @@
 package com.veris.conciliacion.api.web.cortes;
 
+import com.veris.conciliacion.api.web.archivos.ArchivoRechazadoResponse;
 import com.veris.conciliacion.api.web.corridas.CorridaResumenResponse;
 import java.time.LocalDate;
 import java.util.List;
@@ -8,6 +9,8 @@ import java.util.List;
  * Un corte con sus liquidaciones, lo que falta para cerrarlo y sus corridas ({@code getCortesX}, contrato
  * 0.20.0-borrador). {@code transitoria} y {@code transitoriaCero} van nulos mientras la cuenta transitoria no se calcule
  * (D-01); {@code numeroDiarioAx} va vacía hasta que se registre el documento del ERP (SCR-013).
+ * {@code archivosRechazados} son los de sus entregas que no entraron: con alguno, el corte está incompleto (contrato
+ * 0.35.0-borrador; AP-407).
  */
 public record CorteDetalleResponse(
         long corteId,
@@ -21,7 +24,8 @@ public record CorteDetalleResponse(
         List<Liquidacion> liquidaciones,
         Checklist checklistCierre,
         Etapas etapas,
-        List<CorridaResumenResponse> corridas) {
+        List<CorridaResumenResponse> corridas,
+        List<ArchivoRechazadoResponse> archivosRechazados) {
 
     public record Liquidacion(String numeroLiquidacion, LocalDate fechaCorte) {}
 
