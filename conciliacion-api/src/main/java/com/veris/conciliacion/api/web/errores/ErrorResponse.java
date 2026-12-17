@@ -4,7 +4,8 @@ import java.util.List;
 
 /**
  * Un error de la bandeja ({@code Error} del contrato 0.9.0-borrador). {@code valorAx} y {@code diferencia} solo llevan
- * valor cuando el error tiene una única cuenta por cobrar candidata (D-01).
+ * valor cuando el error tiene una única cuenta por cobrar candidata (D-01). {@code causa} solo la lleva un error «Sin
+ * registro» que sigue en la bandeja (AP-405).
  */
 public record ErrorResponse(
         long id,
@@ -16,6 +17,7 @@ public record ErrorResponse(
         String valorAx,
         String diferencia,
         String motivo,
+        String causa,
         Diagnostico diagnostico,
         List<String> accionesDisponibles,
         String estado,

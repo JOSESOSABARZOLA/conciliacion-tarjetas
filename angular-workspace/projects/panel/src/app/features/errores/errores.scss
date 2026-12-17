@@ -61,6 +61,15 @@
   color: var(--conc-texto);
 }
 
+.causas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
 .que-hacer {
   font-size: 13px;
   line-height: 18px;

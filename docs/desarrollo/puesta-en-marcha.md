@@ -183,6 +183,13 @@ Cada fila de la bandeja tiene **Ver rastro** (`GET /api/v1/errores/{id}/rastro`,
 - **qué encontró:** las candidatas guardadas con el error y, en un `SIN_REGISTRO`, hasta 10 cuentas por cobrar **parecidas** de la misma carga, con su lote y su voucher (D-T1); de cada una, lo que no coincide y si ya está cruzada con otro vale;
 - **su historia:** la apertura, la auditoría del error (investigación, reprocesos, descarte), los cruces propuestos que una persona rechazó y el cruce que lo resolvió.
 
+**La causa de un «Sin registro» (AP-405).** En un error `SIN_REGISTRO` abierto o en investigación, la bandeja y el rastro dicen por qué no cruzó: `VALE_DISTINTO`, `VALOR_DISTINTO`, `SOLO_FECHA`, `COBRO_DIVIDIDO`, `AMBIGUO` o `SIN_REGISTRO_AX`.
+
+- La decide `ClasificadorDeRechazos`, la misma regla del archivo de rechazados del banco (AP-401). Compara el vale con las cuentas por cobrar de la última conciliación completada que no tienen un cruce, ni propuesto ni confirmado. Los reportes cargados después cuentan cuando se reprocesa.
+- Se calcula al consultar (`CausaDeErrorQueryService`) y solo informa: `motivo` sigue siendo `SIN_REGISTRO`, y el Excel de errores no cambia.
+- Si AX tiene el número de vale donde va la autorización, y al revés, el diagnóstico lo dice con el asiento y los datos que hay que poner. Solo lo busca entre los registros con el mismo lote, valor y fecha.
+- El rastro empieza con una tabla del vale y hasta 10 registros de AX, con lo que no coincide resaltado (`comparacion`). La tarjeta del motivo cuenta los errores de cada causa.
+
 El modelo de lectura es `RastroDeErrorRepository`, en el área de errores, que lee sin escribir las tablas de otras áreas, como el de los cruces propuestos.
 
 El **Excel de errores** del corte (`/cortes/{id}/exportables/errores.xlsx`) añade fecha del vale, liquidación, archivo, fila, candidatas (asiento e importe), corrida, abierto el, reprocesos y última acción.

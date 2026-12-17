@@ -3,6 +3,8 @@ package com.veris.conciliacion.batch.aplicacion.errores;
 import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
 import com.veris.conciliacion.batch.aplicacion.cruce.DatosDelCruce;
+import com.veris.conciliacion.batch.aplicacion.errores.CausaDeErrorQueryService.CausaDelError;
+import com.veris.conciliacion.batch.aplicacion.errores.CausaDeErrorQueryService.Explicacion;
 import com.veris.conciliacion.batch.aplicacion.ingesta.ColumnasNormalizadas;
 import com.veris.conciliacion.batch.aplicacion.ingesta.LecturaDeExcel;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
@@ -43,7 +45,6 @@ public class RastroDeErrorQueryService {
     /** D-T1: cuántas cuentas por cobrar parecidas se dan para un error sin registro. */
     static final int MAXIMO_DE_PARECIDAS = 10;
 
-    private static final String SIN_REGISTRO = "SIN_REGISTRO";
     private static final String REPROCESADO = "ERROR_REPROCESADO";
     private static final String DESCARTADO = "ERROR_DESCARTADO";
     private static final String EN_INVESTIGACION = "ERROR_EN_INVESTIGACION";
@@ -54,25 +55,42 @@ public class RastroDeErrorQueryService {
     private final CorridaQueryService corridas;
     private final CatalogoQueryService catalogos;
     private final BankPackQueryService packs;
+    private final CausaDeErrorQueryService causas;
 
     public RastroDeErrorQueryService(
             RastroDeErrorRepository rastros,
             CorridaQueryService corridas,
             CatalogoQueryService catalogos,
-            BankPackQueryService packs) {
+            BankPackQueryService packs,
+            CausaDeErrorQueryService causas) {
         this.rastros = rastros;
         this.corridas = corridas;
         this.catalogos = catalogos;
         this.packs = packs;
+        this.causas = causas;
     }
 
     public record Rastro(
             ErrorDelRastro error,
             OrigenDelVale origen,
             BusquedaDelMotor busqueda,
+            Optional<ComparacionConAx> comparacion,
             List<CuentaPorCobrar> candidatas,
             List<CuentaPorCobrar> parecidas,
             List<Hecho> historia) {}
+
+    /**
+     * El vale de un error sin registro junto a las cuentas por cobrar que explican su causa (AP-405). Las llaves del vale
+     * van normalizadas, como se compararon.
+     */
+    public record ComparacionConAx(
+            String causa,
+            String lote,
+            String voucher,
+            String autorizacion,
+            LocalDate fecha,
+            Money valor,
+            List<CuentaPorCobrar> cuentas) {}
 
     public record ErrorDelRastro(
             long errorId,
@@ -208,7 +226,7 @@ public class RastroDeErrorQueryService {
         List<CuentaPorCobrar> candidatas = rastros.partidas(idsCandidatas, error.transaccionId()).stream()
                 .map(partida -> cuentaPorCobrar(partida, error))
                 .toList();
-        List<CuentaPorCobrar> parecidas = SIN_REGISTRO.equals(error.motivo())
+        List<CuentaPorCobrar> parecidas = CausaDeErrorQueryService.SIN_REGISTRO.equals(error.motivo())
                 ? corrida.flatMap(RastroDeErrorRepository.CorridaFila::reporteAx)
                         .map(carga -> rastros
                                 .parecidas(
@@ -223,14 +241,24 @@ public class RastroDeErrorQueryService {
                                 .toList())
                         .orElse(List.of())
                 : List.of();
+        Optional<CausaDelError> causa = CausaDeErrorQueryService.aplica(error.motivo(), error.estado())
+                ? Optional.ofNullable(causas.causas(error.corteId(), List.of(error.transaccionId()))
+                        .get(error.transaccionId()))
+                : Optional.empty();
+        Optional<Explicacion> explicacion = causa.flatMap(CausaDelError::explicacion);
         return new Rastro(
                 new ErrorDelRastro(
                         error.id(),
                         error.estado(),
                         error.motivo(),
-                        catalogos.etiquetasDeMotivos().getOrDefault(error.motivo(), error.motivo()),
-                        error.detalle(),
-                        ErrorConciliacionQueryService.accionSugerida(error.motivo()),
+                        explicacion
+                                .map(Explicacion::etiqueta)
+                                .orElseGet(() ->
+                                        catalogos.etiquetasDeMotivos().getOrDefault(error.motivo(), error.motivo())),
+                        explicacion.map(Explicacion::quePaso).orElse(error.detalle()),
+                        explicacion
+                                .map(Explicacion::queHacer)
+                                .orElseGet(() -> ErrorConciliacionQueryService.accionSugerida(error.motivo())),
                         error.abiertoAt(),
                         Optional.ofNullable(error.corridaId()),
                         error.intentosReproceso()),
@@ -251,9 +279,29 @@ public class RastroDeErrorQueryService {
                                                 new Nivel(nivel.id(), nivel.llaves(), nivel.requiereConfirmacion()))
                                         .toList())
                                 .orElse(List.of())),
+                causa.flatMap(suya -> comparacion(suya, error)),
                 candidatas,
                 parecidas,
                 historia(error, eventos));
+    }
+
+    /** El vale junto a las cuentas por cobrar de su causa, en el orden de ella; nada si no hay ninguna parecida. */
+    private Optional<ComparacionConAx> comparacion(CausaDelError causa, ErrorYVale error) {
+        if (causa.cuentas().isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new ComparacionConAx(
+                causa.causa().name(),
+                error.lote(),
+                error.voucher(),
+                error.autorizacion(),
+                error.fecha(),
+                Money.exacto(error.valor()),
+                rastros.partidas(causa.cuentas(), error.transaccionId()).stream()
+                        .map(partida -> cuentaPorCobrar(partida, error))
+                        .sorted(Comparator.comparingInt(
+                                cuenta -> causa.cuentas().indexOf(cuenta.partidaId())))
+                        .toList()));
     }
 
     /** La última corrida que clasificó el error: la de su último reproceso o, si no tuvo, la que lo abrió. */

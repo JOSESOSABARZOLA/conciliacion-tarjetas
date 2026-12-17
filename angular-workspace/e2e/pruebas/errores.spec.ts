@@ -22,7 +22,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
 
     const verRastro = page.getByRole('button', { name: 'Ver el rastro del error del vale 916583' });
     await verRastro.click();
-    const panel = page.getByRole('region', { name: 'Rastro del error: Sin registro contable' });
+    const panel = page.getByRole('region', { name: 'Rastro del error: Valor distinto en AX' });
     await expect(panel).toBeVisible();
     await expect(panel).toBeFocused();
     await expect(panel).toContainText('LIQ-SINT-A-1117.XLS');
@@ -39,7 +39,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await page.goto('/errores/7');
 
     await page.getByRole('button', { name: 'Ver el rastro del error del vale 916583' }).click();
-    const dialogo = page.getByRole('dialog', { name: 'Rastro del error: Sin registro contable' });
+    const dialogo = page.getByRole('dialog', { name: 'Rastro del error: Valor distinto en AX' });
     await expect(dialogo).toBeVisible();
     await expect(dialogo).toHaveAttribute('aria-modal', 'true');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);

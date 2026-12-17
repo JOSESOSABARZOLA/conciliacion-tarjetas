@@ -107,6 +107,13 @@
               {{ grupo.cantidad === 1 ? 'error' : 'errores' }} ·
               <span class="importe">{{ grupo.monto | importe }}</span>
             </p>
+            @if (grupo.causas.length > 0) {
+              <ul class="causas" [attr.aria-label]="'Causas de ' + grupo.etiqueta">
+                @for (causa of grupo.causas; track causa.causa) {
+                  <li><strong>{{ causa.cantidad }}</strong> {{ causa.etiqueta }}</li>
+                }
+              </ul>
+            }
             <p class="que-hacer"><strong>Qué hacer:</strong> {{ grupo.accionSugerida ?? 'sin acción sugerida' }}</p>
             <button
               mat-stroked-button

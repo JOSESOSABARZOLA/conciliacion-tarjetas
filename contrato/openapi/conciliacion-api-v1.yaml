@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.33.0-borrador
-  description: '**0.33.0-borrador (AP-403, 17-dic-2026):** la plantilla que hoy la analista prepara a mano, ya llena, como salida de apoyo (SCR-011). Nueva `getCortesXPlantillaXlsx` (OPA-090): una hoja con un vale por fila de las liquidaciones pagadas. Responde `409` si hay una corrida en curso (`CORRIDA_EN_CURSO`), si el corte no está preparado (`TRANSICION_INVALIDA`) o si el banco está pendiente (`BANCO_PENDIENTE`). Solo suma: nada de lo anterior cambia.
+  version: 0.34.0-borrador
+  description: '**0.34.0-borrador (AP-405, 17-dic-2026):** la causa de un error sin registro, con la misma regla del archivo de rechazados del banco (SCR-008). `Error` (OPA-026) suma `causa`, y su `diagnostico` la explica: por ejemplo, que AX tiene el vale y la autorización intercambiados. `getCortesXErroresResumen` (OPA-025) suma `porMotivo[].causas`: cuántos hay de cada una. `RastroDeError` (OPA-081) suma `comparacion`: el vale junto a las cuentas por cobrar que explican la causa. `motivo` no cambia. Solo suma: nada de lo anterior cambia.
+
+  **0.33.0-borrador (AP-403, 17-dic-2026):** la plantilla que hoy la analista prepara a mano, ya llena, como salida de apoyo (SCR-011). Nueva `getCortesXPlantillaXlsx` (OPA-090): una hoja con un vale por fila de las liquidaciones pagadas. Responde `409` si hay una corrida en curso (`CORRIDA_EN_CURSO`), si el corte no está preparado (`TRANSICION_INVALIDA`) o si el banco está pendiente (`BANCO_PENDIENTE`). Solo suma: nada de lo anterior cambia.
 
   **0.32.0-borrador (AP-401, 17-dic-2026):** los archivos con lo que no se concilió con las cuentas por cobrar (SCR-006). Nuevas `getCortesXRechazadosBancoXlsx` (OPA-088), los vales rechazados del banco con su causa, y `getCortesXPendientesAxXlsx` (OPA-089), las cuentas por cobrar pendientes de AX. Las dos responden `409` si la última corrida no es una conciliación terminada bien (`CORRIDA_EN_CURSO`, `TRANSICION_INVALIDA`) o si quedan cruces propuestos por decidir (`TRANSICION_INVALIDA`). Solo suma: nada de lo anterior cambia.
 
@@ -2867,12 +2869,29 @@ paths:
                           $ref: '#/components/schemas/Dinero'
                         accionSugerida:
                           type: string
+                        causas:
+                          type: array
+                          description: Cuántos errores hay de cada causa en el motivo `SIN_REGISTRO`; vacía en los demás (AP-405)
+                          items:
+                            type: object
+                            properties:
+                              causa:
+                                $ref: '#/components/schemas/CausaDeError'
+                              etiqueta:
+                                type: string
+                              cantidad:
+                                type: integer
+                            required:
+                            - causa
+                            - etiqueta
+                            - cantidad
                       required:
                       - motivo
                       - etiqueta
                       - cantidad
                       - monto
                       - accionSugerida
+                      - causas
                 required:
                 - pendientes
                 - resueltos
@@ -9029,6 +9048,11 @@ components:
           $ref: '#/components/schemas/OrigenDelVale'
         busqueda:
           $ref: '#/components/schemas/BusquedaDelMotor'
+        comparacion:
+          anyOf:
+          - $ref: '#/components/schemas/ComparacionConAx'
+          - type: 'null'
+          description: El vale junto a las cuentas por cobrar que explican por qué no tiene registro; nula si no hay ninguna parecida o no es un error `SIN_REGISTRO` que siga en la bandeja (AP-405)
         candidatas:
           type: array
           description: Las cuentas por cobrar que el motor encontró para el vale y entre las que no eligió
@@ -9048,9 +9072,54 @@ components:
       - error
       - origen
       - busqueda
+      - comparacion
       - candidatas
       - parecidas
       - historia
+    ComparacionConAx:
+      type: object
+      description: El vale de un error sin registro junto a las cuentas por cobrar de su causa (AP-405)
+      properties:
+        causa:
+          $ref: '#/components/schemas/CausaDeError'
+        vale:
+          type: object
+          description: Los datos del vale, normalizados como se compararon
+          properties:
+            lote:
+              type:
+              - string
+              - 'null'
+            voucher:
+              type:
+              - string
+              - 'null'
+            autorizacion:
+              type:
+              - string
+              - 'null'
+            fecha:
+              type:
+              - string
+              - 'null'
+              format: date
+            valor:
+              $ref: '#/components/schemas/Dinero'
+          required:
+          - lote
+          - voucher
+          - autorizacion
+          - fecha
+          - valor
+        cuentas:
+          type: array
+          description: Hasta 10; primero la que tiene el vale y la autorización intercambiados, si la hay
+          items:
+            $ref: '#/components/schemas/CuentaPorCobrarDelRastro'
+      required:
+      - causa
+      - vale
+      - cuentas
     ErrorDelRastro:
       type: object
       properties:
@@ -9817,6 +9886,16 @@ components:
       - procesadoAt
       - cargadoPor
       - corridaIds
+    CausaDeError:
+      type: string
+      description: Por qué un vale no tiene registro en AX, como en el archivo de rechazados del banco (OPA-088; AP-405)
+      enum:
+      - AMBIGUO
+      - SOLO_FECHA
+      - COBRO_DIVIDIDO
+      - VALOR_DISTINTO
+      - VALE_DISTINTO
+      - SIN_REGISTRO_AX
     Error:
       type: object
       properties:
@@ -9855,8 +9934,14 @@ components:
           description: Valor del liquidador menos valor en el ERP; nula si no hubo candidata (D-01)
         motivo:
           type: string
+        causa:
+          anyOf:
+          - $ref: '#/components/schemas/CausaDeError'
+          - type: 'null'
+          description: Por qué no tiene registro. Solo en un error `SIN_REGISTRO` abierto o en investigación de un corte conciliado; si no, nula (AP-405)
         diagnostico:
           type: object
+          description: El de su causa, si la explica; si no, el de su motivo (AP-405)
           properties:
             quePaso:
               type: string
@@ -9904,6 +9989,7 @@ components:
       - valorAx
       - diferencia
       - motivo
+      - causa
       - diagnostico
       - accionesDisponibles
       - estado

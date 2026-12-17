@@ -5,6 +5,7 @@ import com.veris.conciliacion.api.web.comun.UsuarioAutenticado;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService.Reproceso;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
+import com.veris.conciliacion.batch.aplicacion.errores.CausaDeErrorQueryService.CausaDelError;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionQueryService;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionQueryService.ErrorDeLaBandeja;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionQueryService.PaginaDeErrores;
@@ -75,7 +76,11 @@ public class ErrorController {
                                 motivo.etiqueta(),
                                 motivo.cantidad(),
                                 motivo.monto().toString(),
-                                motivo.accionSugerida()))
+                                motivo.accionSugerida(),
+                                motivo.causas().stream()
+                                        .map(causa -> new ErrorResumenResponse.PorCausa(
+                                                causa.causa(), causa.etiqueta(), causa.cantidad()))
+                                        .toList()))
                         .toList());
     }
 
@@ -192,13 +197,23 @@ public class ErrorController {
                 texto(error.valorErp()),
                 texto(error.diferencia()),
                 error.motivo(),
-                new ErrorResponse.Diagnostico(error.detalle(), error.etiqueta(), error.queHacer()),
+                error.causa().map(causa -> causa.causa().name()).orElse(null),
+                diagnostico(error),
                 error.accionesDisponibles(),
                 error.estado(),
                 error.corridaResolucionId().orElse(null),
                 error.asignadoA()
                         .map(asignado -> new ErrorResponse.Asignado(asignado.id(), asignado.nombre()))
                         .orElse(null));
+    }
+
+    /** El de su causa, si la explica; si no, el de su motivo (AP-405). */
+    private static ErrorResponse.Diagnostico diagnostico(ErrorDeLaBandeja error) {
+        return error.causa()
+                .flatMap(CausaDelError::explicacion)
+                .map(explicacion -> new ErrorResponse.Diagnostico(
+                        explicacion.quePaso(), explicacion.etiqueta(), explicacion.queHacer()))
+                .orElseGet(() -> new ErrorResponse.Diagnostico(error.detalle(), error.etiqueta(), error.queHacer()));
     }
 
     private static String texto(Money importe) {
