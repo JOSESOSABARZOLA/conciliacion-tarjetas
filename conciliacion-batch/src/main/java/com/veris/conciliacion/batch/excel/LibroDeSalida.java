@@ -5,7 +5,9 @@ import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
@@ -81,24 +83,52 @@ public final class LibroDeSalida {
         LISTA_CON_TOTAL
     }
 
+    /** El fondo de una columna entera, también en sus celdas vacías, para encontrarla de un vistazo (AP-398). */
+    public enum ColorDeColumna {
+        VERDE_CLARO(IndexedColors.LIGHT_GREEN),
+        AMARILLO(IndexedColors.YELLOW);
+
+        private final IndexedColors fondo;
+
+        ColorDeColumna(IndexedColors fondo) {
+            this.fondo = fondo;
+        }
+    }
+
     /**
      * Una hoja del libro.
      *
      * @param filas cada fila con tantos valores como encabezados; un nulo es una celda vacía
      * @param tipos uno por encabezado
+     * @param colores el color de las columnas que lo llevan, por su encabezado
      */
     public record Hoja(
             String nombre,
             List<String> encabezados,
             List<List<String>> filas,
             List<TipoDeColumna> tipos,
-            Presentacion presentacion) {
+            Presentacion presentacion,
+            Map<String, ColorDeColumna> colores) {
 
         public Hoja {
             tipos = List.copyOf(tipos);
+            colores = Map.copyOf(colores);
             if (tipos.size() != encabezados.size()) {
                 throw new IllegalArgumentException("La hoja " + nombre + " necesita un tipo por encabezado");
             }
+            if (!encabezados.containsAll(colores.keySet())) {
+                throw new IllegalArgumentException("La hoja " + nombre + " da color a una columna que no tiene");
+            }
+        }
+
+        /** Una hoja sin colores. */
+        public Hoja(
+                String nombre,
+                List<String> encabezados,
+                List<List<String>> filas,
+                List<TipoDeColumna> tipos,
+                Presentacion presentacion) {
+            this(nombre, encabezados, filas, tipos, presentacion, Map.of());
         }
 
         /** Una hoja con la presentación de siempre. */
@@ -119,7 +149,11 @@ public final class LibroDeSalida {
             CellStyle entero,
             CellStyle encabezadoConFondo,
             CellStyle total,
-            CellStyle importeTotal) {}
+            CellStyle importeTotal,
+            Map<ColorDeColumna, EstilosDeColor> colores) {}
+
+    /** Los estilos de una columna con color. */
+    private record EstilosDeColor(CellStyle encabezado, CellStyle texto, CellStyle importe, CellStyle entero) {}
 
     private LibroDeSalida() {}
 
@@ -137,9 +171,9 @@ public final class LibroDeSalida {
                 if (!simple) {
                     pagina.createFreezePane(0, 1);
                 }
-                encabezados(pagina, hoja.encabezados(), simple ? estilos.encabezado() : estilos.encabezadoConFondo());
+                encabezados(pagina, hoja, simple ? estilos.encabezado() : estilos.encabezadoConFondo(), estilos);
                 for (int n = 0; n < hoja.filas().size(); n++) {
-                    fila(pagina, n + 1, hoja.filas().get(n), hoja.tipos(), estilos);
+                    fila(pagina, n + 1, hoja.filas().get(n), hoja, estilos);
                 }
                 if (hoja.presentacion() == Presentacion.LISTA || hoja.presentacion() == Presentacion.LISTA_CON_TOTAL) {
                     pagina.setAutoFilter(new CellRangeAddress(
@@ -173,7 +207,25 @@ public final class LibroDeSalida {
         CellStyle importeTotal = libro.createCellStyle();
         importeTotal.cloneStyleFrom(total);
         importeTotal.setDataFormat(formatos.getFormat(FORMATO_IMPORTE));
-        return new Estilos(encabezado, importe, entero, conFondo, total, importeTotal);
+        Map<ColorDeColumna, EstilosDeColor> colores = new EnumMap<>(ColorDeColumna.class);
+        for (ColorDeColumna color : ColorDeColumna.values()) {
+            colores.put(
+                    color,
+                    new EstilosDeColor(
+                            pintado(libro, encabezado, color),
+                            pintado(libro, libro.createCellStyle(), color),
+                            pintado(libro, importe, color),
+                            pintado(libro, entero, color)));
+        }
+        return new Estilos(encabezado, importe, entero, conFondo, total, importeTotal, colores);
+    }
+
+    private static CellStyle pintado(SXSSFWorkbook libro, CellStyle base, ColorDeColumna color) {
+        CellStyle pintado = libro.createCellStyle();
+        pintado.cloneStyleFrom(base);
+        pintado.setFillForegroundColor(color.fondo.getIndex());
+        pintado.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+        return pintado;
     }
 
     /**
@@ -250,28 +302,40 @@ public final class LibroDeSalida {
         return importe ? valor.length() + valor.length() / 3 : valor.length();
     }
 
-    private static void encabezados(Sheet pagina, List<String> encabezados, CellStyle estilo) {
+    private static void encabezados(Sheet pagina, Hoja hoja, CellStyle estilo, Estilos estilos) {
         Row fila = pagina.createRow(0);
-        for (int columna = 0; columna < encabezados.size(); columna++) {
+        for (int columna = 0; columna < hoja.encabezados().size(); columna++) {
+            String encabezado = hoja.encabezados().get(columna);
+            ColorDeColumna color = hoja.colores().get(encabezado);
             Cell celda = fila.createCell(columna);
-            celda.setCellValue(encabezados.get(columna));
-            celda.setCellStyle(estilo);
+            celda.setCellValue(encabezado);
+            celda.setCellStyle(
+                    color == null ? estilo : estilos.colores().get(color).encabezado());
         }
     }
 
-    private static void fila(
-            Sheet pagina, int numero, List<String> valores, List<TipoDeColumna> tipos, Estilos estilos) {
+    private static void fila(Sheet pagina, int numero, List<String> valores, Hoja hoja, Estilos estilos) {
         Row fila = pagina.createRow(numero);
         for (int columna = 0; columna < valores.size(); columna++) {
             String valor = valores.get(columna);
-            if (valor == null) {
+            EstilosDeColor color = columna < hoja.encabezados().size()
+                    ? estilos.colores()
+                            .get(hoja.colores().get(hoja.encabezados().get(columna)))
+                    : null;
+            if (valor == null && color == null) {
                 continue;
             }
             Cell celda = fila.createCell(columna);
-            TipoDeColumna tipo = columna < tipos.size() ? tipos.get(columna) : TipoDeColumna.TEXTO;
+            if (color != null) {
+                celda.setCellStyle(color.texto());
+            }
+            if (valor == null) {
+                continue;
+            }
+            TipoDeColumna tipo = columna < hoja.tipos().size() ? hoja.tipos().get(columna) : TipoDeColumna.TEXTO;
             switch (tipo) {
-                case IMPORTE -> importe(celda, valor, estilos.importe());
-                case ENTERO -> entero(celda, valor, estilos.entero());
+                case IMPORTE -> importe(celda, valor, color == null ? estilos.importe() : color.importe());
+                case ENTERO -> entero(celda, valor, color == null ? estilos.entero() : color.entero());
                 case TEXTO -> celda.setCellValue(valor);
             }
         }

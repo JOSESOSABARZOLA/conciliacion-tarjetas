@@ -3,6 +3,7 @@ package com.veris.conciliacion.batch.excel;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.veris.conciliacion.batch.excel.LibroDeSalida.ColorDeColumna;
 import com.veris.conciliacion.batch.excel.LibroDeSalida.Hoja;
 import com.veris.conciliacion.batch.excel.LibroDeSalida.Presentacion;
 import com.veris.conciliacion.batch.excel.LibroDeSalida.TipoDeColumna;
@@ -14,9 +15,12 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.FillPatternType;
+import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
@@ -142,6 +146,32 @@ class LibroDeSalidaTest {
         Sheet ficha = releer(new Hoja("Ficha", encabezados, filas, TIPOS, Presentacion.FICHA));
         assertThat(ficha.getPaneInformation().isFreezePane()).isTrue();
         assertThat(((XSSFSheet) ficha).getCTWorksheet().isSetAutoFilter()).isFalse();
+    }
+
+    @Test
+    @DisplayName("AP-398 Una columna con color lo lleva en el encabezado y en todas sus celdas, también las vacías, sin"
+            + " cambiar su valor ni su formato; las demás no cambian")
+    void columnasConColor() throws IOException {
+        List<List<String>> filas = List.of(Arrays.asList("A", "1234.56", "1"), Arrays.asList("B", null, "2"));
+
+        Sheet hoja = releer(new Hoja(
+                "Color",
+                List.of("Texto", "Importe", "Cantidad"),
+                filas,
+                TIPOS,
+                Presentacion.SIMPLE,
+                Map.of("Importe", ColorDeColumna.VERDE_CLARO)));
+
+        for (int fila = 0; fila <= 2; fila++) {
+            assertThat(hoja.getRow(fila).getCell(1).getCellStyle().getFillForegroundColor())
+                    .isEqualTo(IndexedColors.LIGHT_GREEN.getIndex());
+            assertThat(hoja.getRow(fila).getCell(0).getCellStyle().getFillPattern())
+                    .isEqualTo(FillPatternType.NO_FILL);
+        }
+        assertThat(importe(hoja, 1)).isEqualByComparingTo("1234.56");
+        assertThat(hoja.getRow(1).getCell(1).getCellStyle().getDataFormatString())
+                .isEqualTo("#,##0.00");
+        assertThat(hoja.getRow(2).getCell(1).getCellType()).isEqualTo(CellType.BLANK);
     }
 
     @Test

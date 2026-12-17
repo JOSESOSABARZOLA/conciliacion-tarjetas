@@ -30,9 +30,12 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -420,20 +423,49 @@ class EstadoDeCuentaTest {
                             "EUEJNR",
                             "EUT7VL",
                             "EUT8VL",
-                            "EUT9VL",
-                            "Total del vale (EUT8VL + EUT9VL)",
+                            "Total Neto Vale (EUT9VL)",
+                            "Ret Iva (EUUAVL)",
+                            "Ret IRF (EURETE)",
+                            "Marca",
+                            "T. VALE",
                             "¿Cumple las fórmulas del pack?",
-                            "Liquidación, 5 dígitos (EUEJNR)",
-                            "Depósito esperado (EUT9VL − EUUAVL − EURETE)")
+                            "Liquidación (EUEJNR-2)",
+                            "BANCO",
+                            "Fecha de Pago")
                     .as("la columna del posible nombre del titular nunca se guarda (AP-188)")
                     .doesNotContain("EUFKXT");
             assertThat(base.getLastRowNum()).isEqualTo(vales(corte, false));
             int comision = encabezados.indexOf("EUT8VL");
-            int totalVale = encabezados.indexOf("Total del vale (EUT8VL + EUT9VL)");
+            int totalVale = encabezados.indexOf("T. VALE");
             BigDecimal sumaDeLaBase = BigDecimal.ZERO;
             for (int fila = 1; fila <= base.getLastRowNum(); fila++) {
                 assertThat(base.getRow(fila).getCell(comision).getCellType()).isEqualTo(CellType.NUMERIC);
                 sumaDeLaBase = sumaDeLaBase.add(numero(base.getRow(fila).getCell(totalVale)));
+                assertThat(base.getRow(fila)
+                                .getCell(encabezados.indexOf("Marca"))
+                                .getStringCellValue())
+                        .isNotBlank();
+                assertThat(base.getRow(fila)
+                                .getCell(encabezados.indexOf("Fecha de Pago"))
+                                .getCellType())
+                        .as("sin confirmar el cruce, todavía no hay fecha de pago del banco (AP-398)")
+                        .isEqualTo(CellType.BLANK);
+            }
+            for (int fila : new int[] {0, 1}) {
+                for (String verde : List.of(
+                        "Total Neto Vale (EUT9VL)",
+                        "Ret Iva (EUUAVL)",
+                        "Ret IRF (EURETE)",
+                        "T. VALE",
+                        "BANCO",
+                        "Fecha de Pago")) {
+                    assertThat(fondo(base, fila, encabezados.indexOf(verde)))
+                            .as(verde)
+                            .isEqualTo(IndexedColors.LIGHT_GREEN.getIndex());
+                }
+                assertThat(fondo(base, fila, encabezados.indexOf("Marca"))).isEqualTo(IndexedColors.YELLOW.getIndex());
+                assertThat(fondo(base, fila, encabezados.indexOf("EUT8VL")))
+                        .isEqualTo(IndexedColors.AUTOMATIC.getIndex());
             }
 
             Sheet rechazados = excel.getSheet("Rechazados");
@@ -498,6 +530,13 @@ class EstadoDeCuentaTest {
         String vista = vista(corte);
 
         try (Workbook excel = new XSSFWorkbook(new ByteArrayInputStream(libroDescargado(corte)))) {
+            assertThat(fechasDePagoDeLaBase(excel.getSheet("Base normalizada")))
+                    .as("solo los vales de la liquidación confirmada, con la fecha de su crédito (DIN-13; AP-398)")
+                    .containsExactlyElementsOf(jdbc.queryForList(
+                            "SELECT DISTINCT l.fecha_pago_real::text FROM liquidaciones l WHERE l.corte_id = ?"
+                                    + " AND l.fecha_pago_real IS NOT NULL",
+                            String.class,
+                            corte));
             Sheet banco = excel.getSheet("Estado de cuenta");
             assertThat(textos(banco.getRow(0)))
                     .containsExactly(
@@ -545,6 +584,23 @@ class EstadoDeCuentaTest {
     }
 
     /** La descarga es asíncrona: se espera a que termine antes de leer el libro. */
+    private static short fondo(Sheet hoja, int fila, int columna) {
+        return hoja.getRow(fila).getCell(columna).getCellStyle().getFillForegroundColor();
+    }
+
+    /** Las fechas de pago distintas de los vales que ya la tienen. */
+    private static Set<String> fechasDePagoDeLaBase(Sheet base) {
+        int columna = textos(base.getRow(0)).indexOf("Fecha de Pago");
+        Set<String> fechas = new TreeSet<>();
+        for (int fila = 1; fila <= base.getLastRowNum(); fila++) {
+            Cell celda = base.getRow(fila).getCell(columna);
+            if (celda.getCellType() != CellType.BLANK) {
+                fechas.add(celda.getStringCellValue());
+            }
+        }
+        return fechas;
+    }
+
     private byte[] libroDescargado(long corte) throws Exception {
         MvcResult iniciada = mvc.perform(get(libro(corte)).with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
                 .andExpect(request().asyncStarted())
