@@ -556,6 +556,23 @@ describe('Corte', () => {
     );
   });
 
+  it('AP-411 preparado y sin estado de cuenta, el paso 2 sigue siendo el actual, dice que falta cargarlo y no deja conciliar', async () => {
+    const { elemento } = await abrir({
+      ...CORTE,
+      etapas: { preparada: true, bancoListo: false, liquidacionesPorDecidir: 0, liquidacionesPorRevisar: 0, conciliada: false, valesEsperandoBanco: 18 },
+    });
+
+    const etapas = Array.from(elemento.querySelectorAll('[aria-labelledby="titulo-etapas"] .pasos li'));
+    expect(etapas[1].textContent).toContain('Paso actual:');
+    expect(etapas[1].textContent).not.toContain('Decidido');
+    expect(elemento.querySelector('.paso-actual .explicacion')?.textContent).toBe(
+      'Falta cargar el estado de cuenta: ninguno trae créditos en las fechas del corte.',
+    );
+    expect(Array.from(elemento.querySelectorAll('.paso-actual [mat-flat-button]')).map((b) => b.textContent?.trim())).toEqual([
+      'Ir al estado de cuenta',
+    ]);
+  });
+
   it('CP-019-01-18 conciliado, el paso actual es cerrar: «Ver lo que falta» lleva a «Para cerrar el corte» y le pasa el foco', async () => {
     const { fixture, http, elemento } = await abrir();
     http.expectOne('/api/v1/corridas/12').flush(CORRIDA_12);

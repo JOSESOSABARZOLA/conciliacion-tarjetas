@@ -82,12 +82,25 @@ function explicacion(indice: number, { liquidacionesPorDecidir }: CorteDetalle['
     case 0:
       return 'Lee los vales de las liquidaciones recibidas, separa los rechazados por el liquidador y calcula comisiones y retenciones. No contabiliza nada.';
     case 1:
-      return liquidacionesPorDecidir === 1
-        ? 'Falta por decidir 1 liquidación frente al estado de cuenta.'
-        : `Faltan por decidir ${liquidacionesPorDecidir} liquidaciones frente al estado de cuenta.`;
+      return pendienteDelBanco(liquidacionesPorDecidir);
     case 2:
       return 'Cruza con el reporte de cuentas por cobrar del ERP los vales que el banco ya pagó. Los cruces exactos se concilian solos; los débiles esperan a que una persona los confirme.';
     default:
       return 'Resuelva lo pendiente de «Para cerrar el corte».';
+  }
+}
+
+/**
+ * Lo que le falta a la etapa 2 cuando el backend dice que el banco no está listo. Sin ninguna liquidación por decidir,
+ * lo que falta es el estado de cuenta: no hay con qué decidir (AP-411).
+ */
+export function pendienteDelBanco(liquidacionesPorDecidir: number): string {
+  switch (liquidacionesPorDecidir) {
+    case 0:
+      return 'Falta cargar el estado de cuenta: ninguno trae créditos en las fechas del corte.';
+    case 1:
+      return 'Falta por decidir 1 liquidación frente al estado de cuenta.';
+    default:
+      return `Faltan por decidir ${liquidacionesPorDecidir} liquidaciones frente al estado de cuenta.`;
   }
 }

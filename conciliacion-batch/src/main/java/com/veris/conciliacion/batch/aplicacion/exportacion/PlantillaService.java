@@ -112,9 +112,7 @@ public class PlantillaService {
         if (!etapas.bancoListo()) {
             throw new ExportacionNoValida(
                     Motivo.BANCO_PENDIENTE,
-                    etapas.liquidacionesPorDecidir()
-                            + " liquidaciones del corte esperan una decisión frente al estado de cuenta: la plantilla se"
-                            + " descarga después");
+                    etapas.pendienteDelBanco().orElseThrow() + ". La plantilla se descarga después");
         }
     }
 

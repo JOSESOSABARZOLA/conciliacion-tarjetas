@@ -271,6 +271,8 @@ public class EstadoDeCuentaQueryService {
     /**
      * Cuántas liquidaciones hay en cada resultado y de cada color, y los totales del corte.
      *
+     * @param faltaEstadoDeCuenta ningún estado de cuenta cargado trae créditos en las fechas del corte, y el banco no pagó
+     *     ninguna de sus liquidaciones: no hay con qué decidir (AP-411)
      * @param porDecidir las liquidaciones sin pagar que esperan una decisión ({@link #POR_DECIDIR})
      * @param porConfirmarExactos las que se pueden confirmar en bloque ({@link #exacta}; RB-49)
      * @param montoPorConfirmarExactos la suma de lo que se debía pagar de esas, igual a lo acreditado
@@ -279,22 +281,23 @@ public class EstadoDeCuentaQueryService {
             Map<Resultado, Integer> porResultado,
             Map<Semaforo, Integer> porSemaforo,
             Totales totales,
+            boolean faltaEstadoDeCuenta,
             int porDecidir,
             int porConfirmarExactos,
             Money montoPorConfirmarExactos) {
 
-        /** Un resumen sin ninguna que se pueda confirmar en bloque. */
+        /** Un resumen con su estado de cuenta y sin ninguna que se pueda confirmar en bloque. */
         public Resumen(
                 Map<Resultado, Integer> porResultado,
                 Map<Semaforo, Integer> porSemaforo,
                 Totales totales,
                 int porDecidir) {
-            this(porResultado, porSemaforo, totales, porDecidir, 0, Money.CERO);
+            this(porResultado, porSemaforo, totales, false, porDecidir, 0, Money.CERO);
         }
 
-        /** El banco está listo: ninguna liquidación espera una decisión (AP-293, D-O1). */
+        /** El banco está listo: hay estado de cuenta (AP-411) y ninguna liquidación espera una decisión (AP-293, D-O1). */
         public boolean bancoListo() {
-            return porDecidir == 0;
+            return !faltaEstadoDeCuenta && porDecidir == 0;
         }
 
         public int de(Resultado resultado) {
@@ -370,11 +373,12 @@ public class EstadoDeCuentaQueryService {
     /**
      * Lo que el banco tiene pendiente en un corte.
      *
+     * @param faltaEstadoDeCuenta no hay créditos en las fechas del corte ni liquidaciones pagadas (AP-411)
      * @param porDecidir las liquidaciones que esperan una decisión frente al estado de cuenta (AP-293, D-O1)
      * @param porRevisar las que tienen varias acreditaciones posibles: no frenan la etapa 3, pero sus vales esperan al
      *     banco hasta que una persona decida cuál es el pago (AP-296)
      */
-    public record PendientesDelBanco(int porDecidir, int porRevisar) {}
+    public record PendientesDelBanco(boolean faltaEstadoDeCuenta, int porDecidir, int porRevisar) {}
 
     /** Cuántas liquidaciones del corte esperan una decisión frente al estado de cuenta (AP-293, D-O1). */
     @Transactional(readOnly = true)
@@ -387,8 +391,10 @@ public class EstadoDeCuentaQueryService {
     public PendientesDelBanco pendientesDelBanco(long corteId) {
         return vista(corteId)
                 .map(vista -> new PendientesDelBanco(
-                        vista.resumen().porDecidir(), vista.resumen().de(Resultado.COLISION)))
-                .orElse(new PendientesDelBanco(0, 0));
+                        vista.resumen().faltaEstadoDeCuenta(),
+                        vista.resumen().porDecidir(),
+                        vista.resumen().de(Resultado.COLISION)))
+                .orElse(new PendientesDelBanco(true, 0, 0));
     }
 
     private Vista vista(CorteDeBanco corte) {
@@ -458,6 +464,7 @@ public class EstadoDeCuentaQueryService {
                         porResultado,
                         porSemaforo,
                         Totales.de(lineas, sinLiquidacion),
+                        creditos.isEmpty() && pagadas.isEmpty(),
                         porDecidir,
                         exactas.size(),
                         montoExactas),

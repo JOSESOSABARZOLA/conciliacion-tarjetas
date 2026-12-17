@@ -10,6 +10,8 @@
     @if (resumen().bancoListo) {
       <conc-icono nombre="verificacion" />
       Etapa 2 lista
+    } @else if (porDecidir === 0) {
+      Falta cargar el estado de cuenta
     } @else if (resumen().propuestas === 1) {
       1 liquidación espera su confirmación
     } @else if (resumen().propuestas > 1) {
@@ -23,6 +25,11 @@
   @if (resumen().bancoListo) {
     <p>Ninguna liquidación espera una decisión: ya se puede conciliar con las cuentas por cobrar lo que pagó el banco.</p>
     <a mat-flat-button [routerLink]="['/cortes', corteId()]">Ir a conciliar con las cuentas por cobrar</a>
+  } @else if (porDecidir === 0) {
+    <p>
+      Ningún estado de cuenta cargado trae créditos en las fechas del corte: no hay con qué decidir las liquidaciones.
+      Hasta entonces no se concilia con las cuentas por cobrar ni se genera el archivo para el ERP.
+    </p>
   } @else {
     <p>Mientras falten, no se concilia con las cuentas por cobrar ni se genera el archivo para el ERP.</p>
     <ul class="chips-de-etapa" aria-label="Qué espera cada liquidación">

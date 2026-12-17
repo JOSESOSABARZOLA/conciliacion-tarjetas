@@ -2,12 +2,14 @@ package com.veris.conciliacion.api.integracion.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -696,19 +698,13 @@ class EstadoDeCuentaTest {
     @Test
     @DisplayName(
             "CP-041-01-21 Con liquidaciones por decidir frente al estado de cuenta, la conciliación con las cuentas"
-                    + " por cobrar y la exportación esperan al banco (BANCO_PENDIENTE), y el resumen dice cuántas faltan"
+                    + " por cobrar espera al banco (BANCO_PENDIENTE), y el resumen dice cuántas faltan"
                     + " (AP-293)")
     void bancoPendiente() throws Exception {
         EscenarioDeConciliacion escenarios = escenarios();
         Escenario escenario = escenarios.preparar(salida);
         long corteId = escenario.corteId();
         escenarios.prepararElCorte(escenario);
-        // Sin estado de cuenta no hay nada por decidir: la conciliación se lanza, y no cruza lo que el banco no pagó
-        long sinBanco = escenarios.conciliarConLasCuentasPorCobrar(corteId);
-        assertThat(jdbc.queryForObject("SELECT estado FROM corridas WHERE id = ?", String.class, sinBanco))
-                .isEqualTo("COMPLETADA");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM matches WHERE corrida_id = ?", Integer.class, sinBanco))
-                .isZero();
         escenarios.cargarEstadoDeCuenta(escenario);
 
         // Las dos propuestas esperan una decisión; la liquidación con varias acreditaciones no (AP-295)
@@ -732,13 +728,13 @@ class EstadoDeCuentaTest {
                         .content("{\"corteId\": " + corteId + ", \"fechaContable\": \"2026-12-03\","
                                 + " \"plantillas\": [\"CXC\"], \"confirmarParcial\": true}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.codigo").value("BANCO_PENDIENTE"));
+                .andExpect(jsonPath("$.codigo").value("TRANSICION_INVALIDA"));
         mvc.perform(get("/api/v1/cortes/" + corteId).with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.etapas.preparada").value(true))
                 .andExpect(jsonPath("$.etapas.bancoListo").value(false))
                 .andExpect(jsonPath("$.etapas.liquidacionesPorDecidir").value(2))
-                .andExpect(jsonPath("$.etapas.conciliada").value(true))
+                .andExpect(jsonPath("$.etapas.conciliada").value(false))
                 .andExpect(jsonPath("$.etapas.valesEsperandoBanco").value(18));
 
         mvc.perform(tratar(propuesto(escenario, "0.00"), "confirmar", "{}", "ANALISTA"))
@@ -749,6 +745,60 @@ class EstadoDeCuentaTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.resumen.liquidacionesPorDecidir").value(1))
                 .andExpect(jsonPath("$.resumen.bancoListo").value(false));
+    }
+
+    @Test
+    @DisplayName("AP-411 Sin ningún estado de cuenta, el banco no está listo aunque no haya nada por decidir: no se"
+            + " concilia, no hay plantilla ni archivo para el ERP, y se dice que falta cargarlo")
+    void sinEstadoDeCuenta() throws Exception {
+        EscenarioDeConciliacion escenarios = escenarios();
+        Escenario escenario = escenarios.preparar(salida);
+        long corteId = escenario.corteId();
+        escenarios.prepararElCorte(escenario);
+        // La base es de todas las pruebas: en otro año, ningún estado de cuenta suyo trae créditos en sus fechas
+        jdbc.update(
+                "UPDATE cortes SET fecha_desde = fecha_desde - INTERVAL '40 years',"
+                        + " fecha_hasta = fecha_hasta - INTERVAL '40 years' WHERE id = ?",
+                corteId);
+
+        bancoSinEstadoDeCuenta(corteId);
+        mvc.perform(post("/api/v1/corridas")
+                        .with(UsuariosDePrueba.sesion(usuarios, "ANALISTA"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bancoId\": " + diners() + ", \"corteId\": " + corteId
+                                + ", \"etapa\": \"CONCILIAR\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.codigo").value("BANCO_PENDIENTE"))
+                .andExpect(content().string(containsString("Falta cargar el estado de cuenta")));
+        mvc.perform(get("/api/v1/cortes/" + corteId + "/plantilla.xlsx")
+                        .with(UsuariosDePrueba.sesion(usuarios, "ANALISTA")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("BANCO_PENDIENTE"))
+                .andExpect(content().string(containsString("Falta cargar el estado de cuenta")));
+
+        // Con alguna liquidación pagada hubo un estado de cuenta: se concilia. Si ya no queda ninguna, vuelve a faltar
+        escenarios.darPorPagadas(corteId);
+        escenarios.conciliarConLasCuentasPorCobrar(corteId);
+        jdbc.update("UPDATE liquidaciones SET estado = 'ABIERTA' WHERE corte_id = ?", corteId);
+        bancoSinEstadoDeCuenta(corteId);
+        mvc.perform(post("/api/v1/exportaciones")
+                        .with(UsuariosDePrueba.sesion(usuarios, "ANALISTA"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"corteId\": " + corteId + ", \"fechaContable\": \"2026-12-03\","
+                                + " \"plantillas\": [\"CXC\"], \"confirmarParcial\": true}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("BANCO_PENDIENTE"));
+    }
+
+    private void bancoSinEstadoDeCuenta(long corteId) throws Exception {
+        mvc.perform(get("/api/v1/cortes/" + corteId).with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.etapas.bancoListo").value(false))
+                .andExpect(jsonPath("$.etapas.liquidacionesPorDecidir").value(0));
+        assertThat(JsonPath.<Boolean>read(vista(corteId), "$.resumen.bancoListo"))
+                .isFalse();
     }
 
     @Test

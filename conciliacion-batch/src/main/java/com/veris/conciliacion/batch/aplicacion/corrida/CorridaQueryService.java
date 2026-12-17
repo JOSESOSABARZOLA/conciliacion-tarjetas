@@ -97,7 +97,9 @@ public class CorridaQueryService {
      *
      * @param preparada hay una preparación completada y ningún archivo validado del corte espera la suya
      * @param archivosSinPreparar los archivos validados del corte, o de una corrida que falló, que esperan su preparación
-     * @param bancoListo el corte está preparado y ninguna liquidación espera una decisión frente al estado de cuenta
+     * @param bancoListo el corte está preparado, hay estado de cuenta y ninguna liquidación espera una decisión
+     * @param faltaEstadoDeCuenta el banco no está listo porque ningún estado de cuenta cargado trae créditos en las fechas
+     *     del corte (AP-411)
      * @param liquidacionesPorDecidir las liquidaciones sin pagar por cruzar, propuestas o con otro monto (AP-295: varias
      *     acreditaciones no cuenta)
      * @param liquidacionesPorRevisar las que tienen varias acreditaciones posibles: no frenan la etapa 3 (AP-296)
@@ -108,10 +110,23 @@ public class CorridaQueryService {
             boolean preparada,
             int archivosSinPreparar,
             boolean bancoListo,
+            boolean faltaEstadoDeCuenta,
             int liquidacionesPorDecidir,
             int liquidacionesPorRevisar,
             boolean conciliada,
-            long valesEsperandoBanco) {}
+            long valesEsperandoBanco) {
+
+        /** Por qué el banco no está listo, o vacío si no le falta nada. */
+        public Optional<String> pendienteDelBanco() {
+            if (faltaEstadoDeCuenta) {
+                return Optional.of("Falta cargar el estado de cuenta: ninguno trae créditos en las fechas del corte");
+            }
+            return liquidacionesPorDecidir == 0
+                    ? Optional.empty()
+                    : Optional.of(liquidacionesPorDecidir
+                            + " liquidaciones del corte esperan una decisión frente al estado de cuenta");
+        }
+    }
 
     @Transactional(readOnly = true)
     public EtapasDelCorte etapas(long corteId) {
@@ -129,7 +144,8 @@ public class CorridaQueryService {
         return new EtapasDelCorte(
                 preparada,
                 sinPreparar,
-                preparada && porDecidir == 0,
+                preparada && !delBanco.faltaEstadoDeCuenta() && porDecidir == 0,
+                delBanco.faltaEstadoDeCuenta(),
                 porDecidir,
                 delBanco.porRevisar(),
                 conciliada,

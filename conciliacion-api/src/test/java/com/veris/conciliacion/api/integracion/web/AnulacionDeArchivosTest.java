@@ -115,6 +115,8 @@ class AnulacionDeArchivosTest {
                         Integer.class,
                         escenario.reporte()))
                 .isPositive();
+        // Con el banco decidido, lo único que falta es el reporte (AP-411)
+        escenarios().darPorPagadas(escenario.corteId());
         assertThatThrownBy(() -> corridas.lanzar(
                         EscenarioDeConciliacion.DINERS,
                         escenario.corteId(),

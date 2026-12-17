@@ -25,7 +25,7 @@ import { enColaEnPalabras } from '../../shared/formato/cola';
 import { mostrarLaSeccion, Paso, Pasos } from '../../shared/pasos/pasos';
 import { EnlaceDeTarjeta, PideAccion, TarjetaDeCifra } from '../../shared/tarjeta-de-cifra/tarjeta-de-cifra';
 import { BalanceDeLaCorrida } from './balance-de-la-corrida';
-import { ETAPAS_DEL_CORTE, estadosDeLasEtapas, pasoActual } from './etapas-del-corte';
+import { ETAPAS_DEL_CORTE, estadosDeLasEtapas, pasoActual, pendienteDelBanco } from './etapas-del-corte';
 import { TransaccionesDelCorte } from './transacciones-del-corte';
 
 /** Cada cuánto se pregunta el avance: 2 s, y 10 s con la pestaña oculta (DOC-015 §5.6.2). */
@@ -356,9 +356,7 @@ export class Corte implements OnInit {
       return 'Primero prepare el corte.';
     }
     if (!bancoListo) {
-      return liquidacionesPorDecidir === 1
-        ? 'Falta por decidir 1 liquidación frente al estado de cuenta.'
-        : `Faltan por decidir ${liquidacionesPorDecidir} liquidaciones frente al estado de cuenta.`;
+      return pendienteDelBanco(liquidacionesPorDecidir);
     }
     return null;
   }

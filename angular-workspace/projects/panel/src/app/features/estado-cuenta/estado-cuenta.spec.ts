@@ -384,6 +384,19 @@ describe('EstadoCuenta', () => {
     expect(etapa.querySelector('a')).toBeNull();
   });
 
+  it('AP-411 sin ningún estado de cuenta, la etapa 2 no está lista: dice que falta cargarlo', async () => {
+    const { elemento } = await abrir(false, {
+      ...VISTA,
+      resumen: { ...VISTA.resumen, propuestas: 0, colisiones: 0, bancoListo: false, liquidacionesPorDecidir: 0 },
+    });
+
+    const etapa = elemento.querySelector('.etapa-banco') as HTMLElement;
+    expect(etapa.classList).toContain('pendiente');
+    expect(etapa.querySelector('h2')?.textContent?.trim()).toBe('Falta cargar el estado de cuenta');
+    expect(etapa.textContent).toContain('no se concilia con las cuentas por cobrar');
+    expect(etapa.querySelector('a')).toBeNull();
+  });
+
   it('CP-019-01-12 con la etapa 2 lista, lleva al corte para conciliar con las cuentas por cobrar', async () => {
     const lista: EstadoDeCuenta = {
       ...VISTA,
@@ -510,6 +523,13 @@ describe('EstadoCuenta', () => {
 
       expect(enlace(elemento)).toBeUndefined();
       expect(nota(elemento)).toContain('cuando se decidan las 2 liquidaciones que faltan');
+    });
+
+    it('AP-411 sin estado de cuenta dice que falta cargarlo', async () => {
+      const { elemento } = await abrir(true, conResumen({ bancoListo: false, liquidacionesPorDecidir: 0 }));
+
+      expect(enlace(elemento)).toBeUndefined();
+      expect(nota(elemento)).toContain('cuando se cargue y se decida el estado de cuenta');
     });
 
     it('sin nada pagado dice que espera al banco', async () => {
