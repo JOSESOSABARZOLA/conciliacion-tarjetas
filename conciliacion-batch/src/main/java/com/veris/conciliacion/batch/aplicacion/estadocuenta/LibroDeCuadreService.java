@@ -17,6 +17,8 @@ import com.veris.conciliacion.batch.aplicacion.ingesta.LecturaDeExcel;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.SumasDeLiquidacion;
+import com.veris.conciliacion.batch.excel.Diseno;
+import com.veris.conciliacion.batch.excel.Diseno.Tono;
 import com.veris.conciliacion.batch.excel.LibroDeSalida;
 import com.veris.conciliacion.batch.excel.LibroDeSalida.ColorDeColumna;
 import com.veris.conciliacion.batch.excel.LibroDeSalida.Hoja;
@@ -48,7 +50,9 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -67,6 +71,9 @@ import tools.jackson.databind.json.JsonMapper;
  * se calcula cada columna. Las cifras de la tabla dinámica y del control son las de la vista del estado de cuenta
  * (SCR-011): el libro y el panel nunca se contradicen. Los importes van como números (D-L1), sin fórmulas (D-L2). No se
  * guarda; la descarga queda en la auditoría (D-L4).
+ *
+ * <p>Cada hoja lleva su {@link Diseno}, con los colores del panel. El tono de una fila o de una celda sale del resultado,
+ * del semáforo o del importe, nunca del texto que se escribe (AP-400).
  */
 @Service
 public class LibroDeCuadreService {
@@ -120,7 +127,34 @@ public class LibroDeCuadreService {
     private static final Map<Semaforo, String> COLORES = new EnumMap<>(Map.of(
             Semaforo.VERDE, "Verde", Semaforo.AMARILLO, "Amarillo", Semaforo.ROJO, "Rojo", Semaforo.GRIS, "Gris"));
 
-    private static final List<String> ENCABEZADOS_DEL_RESUMEN = List.of("Dato", "Cantidad", "Importe", "Detalle");
+    private static final Map<Semaforo, Tono> TONOS = new EnumMap<>(Map.of(
+            Semaforo.VERDE, Tono.EXITO,
+            Semaforo.AMARILLO, Tono.AVISO,
+            Semaforo.ROJO, Tono.ERROR,
+            Semaforo.GRIS, Tono.APAGADO));
+
+    private static final String PESTANA_DEL_CUADRE = "276CF0";
+    private static final String PESTANA_DE_CONSULTA = "5B6573";
+    private static final String PESTANA_DE_RECHAZADOS = "B42318";
+
+    /** Las filas con que se calcula el ancho de las columnas de la base, que dependen del pack. */
+    private static final int FILAS_PARA_EL_ANCHO = 200;
+
+    private static final int ALTO_DEL_ENCABEZADO_DE_LA_BASE = 42;
+    private static final int ALTO_DEL_ENCABEZADO_DEL_BANCO = 44;
+
+    private static final String CUMPLE = "¿Cumple las fórmulas del pack?";
+    private static final String ESTADO = "Estado en el motor";
+    private static final String DETALLE = "Detalle";
+
+    /** Las columnas con tono propio: el importe del resumen y las de la hoja del estado de cuenta. */
+    private static final int COLUMNA_IMPORTE = 2;
+
+    private static final int COLUMNA_CRUZA = 6;
+    private static final int COLUMNA_DIFERENCIA = 12;
+    private static final int COLUMNA_OBSERVACIONES = 13;
+
+    private static final List<String> ENCABEZADOS_DEL_RESUMEN = List.of("Dato", "Cantidad", "Importe", DETALLE);
     private static final List<TipoDeColumna> TIPOS_DEL_RESUMEN =
             List.of(TipoDeColumna.TEXTO, TipoDeColumna.ENTERO, TipoDeColumna.IMPORTE, TipoDeColumna.TEXTO);
 
@@ -167,6 +201,11 @@ public class LibroDeCuadreService {
 
         Optional<Money> totalVale() {
             return calculado().map(SumasDeLiquidacion::totalVale);
+        }
+
+        /** Se comprobó y no cumple alguna fórmula; un vale sin comprobar no la incumple. */
+        boolean incumpleFormulas() {
+            return formulas.isPresent() && formulas.filter(SI::equals).isEmpty();
         }
 
         Optional<Money> depositoEsperado() {
@@ -348,12 +387,24 @@ public class LibroDeCuadreService {
                 vales.stream().filter(vale -> !vale.fila().esRechazo()).toList();
         List<Vale> rechazados =
                 vales.stream().filter(vale -> vale.fila().esRechazo()).toList();
+        String periodo = corte.fechaDesde() + " a " + corte.fechaHasta();
+        String generado = enEcuador();
+        Diseno.Constructor diseno = Diseno.con(PESTANA_DEL_CUADRE)
+                .titulo("Libro de cuadre · " + conMayuscula(banco), "Corte " + periodo + "  ·  Generado el " + generado)
+                .anchos(ENCABEZADOS_DEL_RESUMEN, 44, 13, 17, 90)
+                .enNegrita("Dato")
+                .conAjuste(DETALLE)
+                .conLineasEnLugarDeCuadricula()
+                .enVertical();
         List<List<String>> filas = new ArrayList<>();
         filas.add(dato("Liquidador", null, null, banco));
-        filas.add(dato("Corte", null, null, corte.fechaDesde() + " a " + corte.fechaHasta()));
-        filas.add(dato("Generado el", null, null, enEcuador()));
+        filas.add(dato("Corte", null, null, periodo));
+        filas.add(dato("Generado el", null, null, generado));
         filas.add(dato(
                 "Versión del pack del liquidador", null, null, pack.pack().ref().packVersion()));
+        for (int fila = 0; fila < filas.size(); fila++) {
+            diseno.tinte(fila, Tono.IDENTIFICACION.normal());
+        }
         filas.add(dato(
                 "Archivos del liquidador", nombres.size(), null, String.join("; ", new TreeSet<>(nombres.values()))));
         filas.add(dato(
@@ -364,12 +415,9 @@ public class LibroDeCuadreService {
         filas.add(dato("Vales rechazados", rechazados.size(), suma(rechazados), "La hoja «Rechazados»"));
         filas.add(dato(
                 "Vales que no cumplen las fórmulas del pack",
-                (int) vales.stream()
-                        .filter(vale -> vale.formulas().filter(SI::equals).isEmpty()
-                                && vale.formulas().isPresent())
-                        .count(),
+                (int) vales.stream().filter(Vale::incumpleFormulas).count(),
                 null,
-                "Columna «¿Cumple las fórmulas del pack?»"));
+                "Columna «" + CUMPLE + "»"));
         filas.add(dato(
                 "Registros excluidos por el pack",
                 (int) ingesta.declarados(List.copyOf(nombres.keySet()))
@@ -379,7 +427,7 @@ public class LibroDeCuadreService {
                 "Cabeceras, totales de bloque y otros registros que no son vales (DIN-10): no suman"));
         filas.add(dato("Liquidaciones", vista.liquidaciones().size(), null, "La hoja «Tabla dinámica»"));
         if (conEstadoDeCuenta) {
-            filas.addAll(control(vista));
+            control(vista, filas, diseno);
         } else {
             filas.add(dato(
                     "Estado de cuenta",
@@ -387,16 +435,19 @@ public class LibroDeCuadreService {
                     null,
                     "Sin estado de cuenta cargado: el libro va sin la parte del banco (D-L6)"));
         }
-        return new Hoja("Resumen", ENCABEZADOS_DEL_RESUMEN, filas, TIPOS_DEL_RESUMEN);
+        return new Hoja("Resumen", ENCABEZADOS_DEL_RESUMEN, filas, TIPOS_DEL_RESUMEN).con(diseno.listo());
+    }
+
+    private static String conMayuscula(String banco) {
+        return banco.substring(0, 1).toUpperCase(Locale.ROOT) + banco.substring(1);
     }
 
     /** El control de la analista, «suma de los créditos = suma del depósito esperado» (CA-041-01). */
-    private static List<List<String>> control(Vista vista) {
+    static void control(Vista vista, List<List<String>> filas, Diseno.Constructor diseno) {
         Totales totales = vista.resumen().totales();
         Money creditos = vista.creditosDelPeriodo().stream()
                 .map(MovimientoBancario::valor)
                 .reduce(Money.CERO, Money::mas);
-        List<List<String>> filas = new ArrayList<>();
         filas.add(dato(
                 "Créditos del liquidador en el periodo",
                 vista.creditosDelPeriodo().size(),
@@ -404,14 +455,22 @@ public class LibroDeCuadreService {
                 "Desde el inicio del corte hasta " + EstadoDeCuentaQueryService.DIAS_DE_PAGO
                         + " días después de su fin. La hoja «Estado de cuenta» lleva todos los movimientos del"
                         + " liquidador, crucen o no"));
+        diseno.tinte(filas.size(), Tono.DESTACADO.normal());
         filas.add(dato(BANCO, null, totales.valorEsperado(), "Total de la tabla dinámica"));
+        diseno.tinte(filas.size(), Tono.DESTACADO.normal());
         filas.add(dato(
                 "Acreditado a las liquidaciones",
                 null,
                 totales.acreditado(),
                 "Sin el crédito de una liquidación rechazada ni los descartados: una persona dijo que no eran su pago."
                         + " Tampoco los posibles de una liquidación con varias acreditaciones, hasta que se decida"));
+        diseno.tinte(filas.size(), Tono.DESTACADO.normal())
+                .tinte(
+                        filas.size(),
+                        COLUMNA_IMPORTE,
+                        exitoOError(totales.diferencia().esCero()));
         filas.add(dato("Diferencia", null, totales.diferencia(), "Acreditado menos BANCO"));
+        diseno.tinte(filas.size(), exitoOError(totales.cuadra()));
         filas.add(dato(
                 "Control",
                 null,
@@ -425,13 +484,18 @@ public class LibroDeCuadreService {
                 totales.montoSinLiquidacion(),
                 "No corresponden a ninguna liquidación de este corte"));
         for (Semaforo color : Semaforo.values()) {
+            Tono tono = TONOS.get(color);
+            diseno.tinte(filas.size(), 0, tono.normal()).marca(filas.size(), tono);
             filas.add(dato(
                     "Liquidaciones en " + COLORES.get(color).toLowerCase(),
                     vista.resumen().de(color),
                     null,
                     null));
         }
-        return filas;
+    }
+
+    private static Diseno.Tinte exitoOError(boolean exito) {
+        return (exito ? Tono.EXITO : Tono.ERROR).enNegrita();
     }
 
     private static List<String> dato(String dato, Integer cantidad, Money importe, String detalle) {
@@ -464,7 +528,7 @@ public class LibroDeCuadreService {
      * @param pagos la fecha de pago de cada liquidación, por su identificador
      * @param conCausal si lleva la causal de rechazo y su descripción del catálogo del pack (AP-280)
      */
-    private static Hoja base(
+    static Hoja base(
             String nombre,
             Columnas columnas,
             List<Vale> vales,
@@ -475,14 +539,7 @@ public class LibroDeCuadreService {
         List<TipoDeColumna> tipos = new ArrayList<>(List.of(TipoDeColumna.TEXTO, TipoDeColumna.ENTERO));
         columnas.originales().forEach(columna -> encabezados.add(columnas.encabezado(columna)));
         columnas.originales().forEach(columna -> tipos.add(columnas.tipos().get(columna)));
-        encabezados.addAll(List.of(
-                MARCA,
-                T_VALE,
-                "¿Cumple las fórmulas del pack?",
-                columnas.cincoDigitos(),
-                BANCO,
-                FECHA_DE_PAGO,
-                "Estado en el motor"));
+        encabezados.addAll(List.of(MARCA, T_VALE, CUMPLE, columnas.cincoDigitos(), BANCO, FECHA_DE_PAGO, ESTADO));
         tipos.addAll(List.of(
                 TipoDeColumna.TEXTO,
                 TipoDeColumna.IMPORTE,
@@ -495,8 +552,19 @@ public class LibroDeCuadreService {
             encabezados.addAll(List.of("Causal", "Descripción de la causal"));
             tipos.addAll(Collections.nCopies(2, TipoDeColumna.TEXTO));
         }
+        Diseno.Constructor diseno = Diseno.con(conCausal ? PESTANA_DE_RECHAZADOS : PESTANA_DE_CONSULTA)
+                .centradas("Fila", CUMPLE, ESTADO)
+                .altoDelEncabezado(ALTO_DEL_ENCABEZADO_DE_LA_BASE)
+                .conFiltro();
+        if (!conCausal) {
+            diseno.conCebra().columnasFijas(2);
+        }
+        int cumple = encabezados.indexOf(CUMPLE);
         List<List<String>> filas = new ArrayList<>();
         for (Vale vale : vales) {
+            if (vale.incumpleFormulas()) {
+                diseno.tinte(filas.size(), cumple, Tono.ERROR.enNegrita());
+            }
             List<String> fila = new ArrayList<>(
                     Arrays.asList(vale.archivo(), String.valueOf(vale.fila().fila())));
             columnas.originales().forEach(columna -> fila.add(vale.raw().get(columna)));
@@ -517,7 +585,26 @@ public class LibroDeCuadreService {
             }
             filas.add(fila);
         }
-        return new Hoja(nombre, encabezados, filas, tipos, Presentacion.SIMPLE, colores(columnas, encabezados));
+        anchosPorContenido(encabezados, filas, diseno);
+        return new Hoja(nombre, encabezados, filas, tipos, Presentacion.SIMPLE, colores(columnas, encabezados))
+                .con(diseno.listo());
+    }
+
+    /** El ancho del encabezado o del valor más largo de las primeras filas. */
+    private static void anchosPorContenido(
+            List<String> encabezados, List<List<String>> filas, Diseno.Constructor diseno) {
+        for (int n = 0; n < encabezados.size(); n++) {
+            int columna = n;
+            int largo = filas.stream()
+                    .limit(FILAS_PARA_EL_ANCHO)
+                    .map(fila -> fila.get(columna))
+                    .filter(Objects::nonNull)
+                    .mapToInt(String::length)
+                    .max()
+                    .orElse(0);
+            String encabezado = encabezados.get(n);
+            diseno.ancho(encabezado, Diseno.anchoPara(Math.max(largo, encabezado.length())));
+        }
     }
 
     /** En verde claro, lo que la analista usa para cuadrar; en amarillo, la marca. */
@@ -553,8 +640,21 @@ public class LibroDeCuadreService {
         List<TipoDeColumna> tipos = new ArrayList<>(Collections.nCopies(2, TipoDeColumna.TEXTO));
         tipos.addAll(Collections.nCopies(6, TipoDeColumna.IMPORTE));
         tipos.add(TipoDeColumna.TEXTO);
+        Diseno.Constructor diseno = Diseno.con(PESTANA_DEL_CUADRE)
+                .anchos(encabezados, 15, 15, 17, 14, 17, 12, 12, 17, 26)
+                .centradas(encabezados.get(0), encabezados.get(1))
+                .conFiltro()
+                .conCebra()
+                .total(vista.liquidaciones().size());
+        int resultado = encabezados.size() - 1;
         List<List<String>> filas = new ArrayList<>();
         for (LineaDeLiquidacion linea : vista.liquidaciones()) {
+            if (conEstadoDeCuenta) {
+                diseno.tinte(
+                        filas.size(),
+                        resultado,
+                        linea.resultado() == Resultado.CONFIRMADA ? Tono.EXITO.normal() : Tono.AVISO.enNegrita());
+            }
             filas.add(sumas(
                     linea.numeroLiquidacion().orElse(null),
                     linea.numeroLiquidacion5d().orElse(null),
@@ -564,6 +664,9 @@ public class LibroDeCuadreService {
         }
         // Los mismos totales que la fila de totales de SCR-011 (AP-287)
         Totales totales = vista.resumen().totales();
+        if (conEstadoDeCuenta) {
+            diseno.tinte(filas.size(), resultado, exitoOError(totales.cuadra()));
+        }
         filas.add(sumas(
                 "Total",
                 null,
@@ -571,13 +674,14 @@ public class LibroDeCuadreService {
                 totales.valorEsperado(),
                 conEstadoDeCuenta ? (totales.cuadra() ? "Cuadra" : "No cuadra") : null));
         return new Hoja(
-                "Tabla dinámica",
-                encabezados,
-                filas,
-                tipos,
-                Presentacion.SIMPLE,
-                encabezados.stream()
-                        .collect(Collectors.toMap(Function.identity(), encabezado -> ColorDeColumna.CELESTE)));
+                        "Tabla dinámica",
+                        encabezados,
+                        filas,
+                        tipos,
+                        Presentacion.SIMPLE,
+                        encabezados.stream()
+                                .collect(Collectors.toMap(Function.identity(), encabezado -> ColorDeColumna.CELESTE)))
+                .con(diseno.listo());
     }
 
     private static List<String> sumas(
@@ -621,6 +725,35 @@ public class LibroDeCuadreService {
         }
         Set<Long> delPeriodo =
                 vista.creditosDelPeriodo().stream().map(MovimientoBancario::id).collect(Collectors.toSet());
+        List<String> encabezados = List.of(
+                "Fecha",
+                "Tipo",
+                "Concepto",
+                "Documento",
+                "Monto",
+                "Liquidación (5 dígitos)",
+                "¿Cruza?",
+                columnas.codigo("numero_liquidacion"),
+                "Suma de BANCO",
+                "Suma de " + columnas.codigo("comision"),
+                "Suma de " + columnas.codigo("iva"),
+                "Suma de T. VALE",
+                "Diferencia (Monto − Suma de BANCO)",
+                "Observaciones");
+        Diseno.Constructor diseno = Diseno.con(PESTANA_DEL_CUADRE)
+                .anchos(encabezados, 12, 10, 44, 13, 15, 13, 9, 13, 15, 14, 13, 15, 13, 30)
+                .centradas(
+                        "Fecha",
+                        "Tipo",
+                        "Documento",
+                        "Liquidación (5 dígitos)",
+                        "¿Cruza?",
+                        columnas.codigo("numero_liquidacion"))
+                .altoDelEncabezado(ALTO_DEL_ENCABEZADO_DEL_BANCO)
+                .conFiltro()
+                .conCebra()
+                .total(movimientos.movimientos().size())
+                .totalALaIzquierda();
         List<List<String>> filas = new ArrayList<>();
         Money acreditado = Money.CERO;
         SumasDeLiquidacion sumas = SumasDeLiquidacion.SIN_VALES;
@@ -629,17 +762,28 @@ public class LibroDeCuadreService {
         for (MovimientoBancario movimiento : movimientos.movimientos()) {
             Optional<LineaDeLiquidacion> linea =
                     Optional.ofNullable(porCredito.get(movimiento.id())).filter(suya -> esCredito(movimiento));
+            diseno.tinte(filas.size(), COLUMNA_CRUZA, (linea.isPresent() ? Tono.EXITO : Tono.AVISO).enNegrita());
+            if (!esCredito(movimiento)) {
+                diseno.tinte(filas.size(), Tono.APAGADO.normal());
+            }
             if (linea.isPresent()) {
                 LineaDeLiquidacion suya = linea.get();
+                if (suya.resultado() == Resultado.CONFIRMADA) {
+                    diseno.tinte(filas.size(), COLUMNA_OBSERVACIONES, Tono.EXITO.soloTexto());
+                }
                 MovimientoBancario primero = primeroDelPago.putIfAbsent(suya.liquidacionId(), movimiento);
                 if (primero == null) {
                     // La liquidación se suma una vez: con su único crédito o con el primero de su pago
+                    Money suDiferencia = suya.acreditado().menos(suya.sumas().depositoEsperado());
+                    if (!suDiferencia.esCero()) {
+                        diseno.tinte(filas.size(), COLUMNA_DIFERENCIA, Tono.ERROR.enNegrita());
+                    }
                     filas.add(filaDelBanco(
                             movimiento,
                             SI,
                             suya.numeroLiquidacion().orElse(null),
                             Optional.of(suya.sumas()),
-                            Optional.of(suya.acreditado().menos(suya.sumas().depositoEsperado())),
+                            Optional.of(suDiferencia),
                             observacionDelCruce(suya, movimientos.textos())));
                     sumas = sumas.mas(suya.sumas());
                 } else {
@@ -671,6 +815,7 @@ public class LibroDeCuadreService {
             }
         }
         Money diferencia = acreditado.menos(sumas.depositoEsperado());
+        diseno.tinte(filas.size(), COLUMNA_OBSERVACIONES, exitoOError(diferencia.esCero()));
         filas.add(Arrays.asList(
                 "Total de los que cruzan",
                 null,
@@ -691,25 +836,7 @@ public class LibroDeCuadreService {
         tipos.addAll(Collections.nCopies(3, TipoDeColumna.TEXTO));
         tipos.addAll(Collections.nCopies(5, TipoDeColumna.IMPORTE));
         tipos.add(TipoDeColumna.TEXTO);
-        return new Hoja(
-                "Estado de cuenta",
-                List.of(
-                        "Fecha",
-                        "Tipo",
-                        "Concepto",
-                        "Documento",
-                        "Monto",
-                        "Liquidación (5 dígitos)",
-                        "¿Cruza?",
-                        columnas.codigo("numero_liquidacion"),
-                        "Suma de BANCO",
-                        "Suma de " + columnas.codigo("comision"),
-                        "Suma de " + columnas.codigo("iva"),
-                        "Suma de T. VALE",
-                        "Diferencia (Monto − Suma de BANCO)",
-                        "Observaciones"),
-                filas,
-                tipos);
+        return new Hoja("Estado de cuenta", encabezados, filas, tipos).con(diseno.listo());
     }
 
     private static boolean esCredito(MovimientoBancario movimiento) {
@@ -891,7 +1018,15 @@ public class LibroDeCuadreService {
                         "Números con dos decimales, sin fórmulas",
                         "AP-286 (D-L1, D-L2)",
                         "Los calcula el motor con decimales exactos; Excel solo los muestra"));
-        return new Hoja("Cómo se calcula", List.of("Columna", "Cómo se calcula", "Regla", "Nota"), filas);
+        List<String> encabezados = List.of("Columna", "Cómo se calcula", "Regla", "Nota");
+        return new Hoja("Cómo se calcula", encabezados, filas)
+                .con(Diseno.con(PESTANA_DE_CONSULTA)
+                        .anchos(encabezados, 32, 52, 20, 70)
+                        .enNegrita("Columna")
+                        .conAjuste(encabezados.toArray(String[]::new))
+                        .conLineasEnLugarDeCuadricula()
+                        .enVertical()
+                        .listo());
     }
 
     private String enEcuador() {

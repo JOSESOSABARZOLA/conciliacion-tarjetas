@@ -39,6 +39,7 @@ import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFCellStyle;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -451,7 +452,15 @@ class EstadoDeCuentaTest {
                         .as("sin confirmar el cruce, todavía no hay fecha de pago del banco (AP-398)")
                         .isEqualTo(CellType.BLANK);
             }
-            for (int fila : new int[] {0, 1}) {
+            assertThat(base.getLastRowNum()).isGreaterThan(1);
+            for (int columna = 0; columna < encabezados.size(); columna++) {
+                assertThat(rgb(base, 0, columna))
+                        .as("el encabezado, en azul oscuro (AP-400)")
+                        .isEqualTo("FF05243F");
+                assertThat(rgb(base, 1, columna)).as("la cebra").isEqualTo("FFF5F6F8");
+            }
+            // Los colores de la analista (AP-398), en las filas sin cebra
+            for (int fila = 2; fila <= base.getLastRowNum(); fila += 2) {
                 for (String verde : List.of(
                         "Total Neto Vale (EUT9VL)",
                         "Ret Iva (EUUAVL)",
@@ -486,11 +495,16 @@ class EstadoDeCuentaTest {
                     .isEqualByComparingTo(importe(JsonPath.read(vista, "$.resumen.totales.valorEsperado")));
             assertThat(total.getLastCellNum()).as("nueve columnas (AP-399)").isEqualTo((short) 9);
             assertThat(total.getCell(8).getStringCellValue()).isEqualTo("No cuadra");
-            for (Row fila : tabla) {
-                for (int columna = 0; columna < 9; columna++) {
-                    assertThat(fondo(tabla, fila.getRowNum(), columna)).isEqualTo(IndexedColors.PALE_BLUE.getIndex());
-                }
+            for (int columna = 0; columna < 8; columna++) {
+                assertThat(rgb(tabla, 0, columna)).isEqualTo("FF05243F");
+                assertThat(rgb(tabla, tabla.getLastRowNum(), columna)).isEqualTo("FFE6EEFD");
             }
+            assertThat(rgb(tabla, tabla.getLastRowNum(), 8))
+                    .as("no cuadra: en rojo")
+                    .isEqualTo("FFFDE8E7");
+            Sheet resumen = excel.getSheet("Resumen");
+            assertThat(resumen.getRow(0).getCell(0).getStringCellValue()).startsWith("Libro de cuadre · ");
+            assertThat(textos(resumen.getRow(3))).containsExactly("Dato", "Cantidad", "Importe", "Detalle");
             Map<String, Row> control = new HashMap<>();
             excel.getSheet("Resumen").forEach(fila -> control.put(textos(fila).getFirst(), fila));
             assertThat(numero(control.get("Acreditado a las liquidaciones").getCell(2)))
@@ -593,7 +607,12 @@ class EstadoDeCuentaTest {
         }
     }
 
-    /** La descarga es asíncrona: se espera a que termine antes de leer el libro. */
+    private static String rgb(Sheet hoja, int fila, int columna) {
+        return ((XSSFCellStyle) hoja.getRow(fila).getCell(columna).getCellStyle())
+                .getFillForegroundColorColor()
+                .getARGBHex();
+    }
+
     private static short fondo(Sheet hoja, int fila, int columna) {
         return hoja.getRow(fila).getCell(columna).getCellStyle().getFillForegroundColor();
     }
@@ -611,6 +630,7 @@ class EstadoDeCuentaTest {
         return fechas;
     }
 
+    /** La descarga es asíncrona: se espera a que termine antes de leer el libro. */
     private byte[] libroDescargado(long corte) throws Exception {
         MvcResult iniciada = mvc.perform(get(libro(corte)).with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
                 .andExpect(request().asyncStarted())
