@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.veris.conciliacion.core.calculation.ReglaDeRechazo;
 import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.expresiones.EvaluadorPropio;
 import com.veris.conciliacion.core.expresiones.Valor;
@@ -44,6 +45,10 @@ class NormalizerTest {
     private final LayoutDelPack layout = ExcelDePrueba.layoutDeLiquidacion();
     private final CuadrePorBloque cuadre = layout.cuadre().orElseThrow();
     private final Normalizer normalizer = new Normalizer(new EvaluadorPropio());
+    private final ReglaDeRechazo rechazo = ReglaDeRechazo.de(
+            new EvaluadorPropio(),
+            ExcelDePrueba.packDelLiquidador().condicionDeRechazo().orElseThrow(),
+            ExcelDePrueba.campos().tiposDeExpresion());
 
     @Test
     @DisplayName("CP-015-01-1 Un Excel del liquidador queda en campos canónicos, sin edición manual")
@@ -185,6 +190,72 @@ class NormalizerTest {
                         assertThat(apartado.motivo()).contains("'4'").contains("CA-016-04"));
         assertThat(resultado.vouchers()).hasSize(1);
         assertThat(resultado.cuadra()).isTrue();
+    }
+
+    @Test
+    @DisplayName("AP-409 Un vale rechazado por el liquidador no entra en el total de su bloque, y el bloque cuadra")
+    void rechazadoFueraDelTotal() {
+        List<List<Object>> filas = new ArrayList<>(bloque(LIQUIDACION, vale("4521", "10.10"), vale("4522", "20.20")));
+        filas.add(2, ExcelDePrueba.fila(layout, rechazado("4999", "12.00")));
+
+        ResultadoNormalizacion resultado = normalizar(filas);
+
+        assertThat(resultado.descuadres()).isEmpty();
+        assertThat(resultado.vouchers()).as("el rechazado sigue siendo un vale").hasSize(3);
+        assertThat(resultado.declarado()).hasValueSatisfying(declarado -> {
+            assertThat(declarado.registrosDeDetalle()).isEqualTo(3);
+            assertThat(declarado.importes()).containsEntry("valor_total", Money.de("30.30"));
+            assertThat(declarado.rechazados()).containsEntry("valor_total", Money.de("12.00"));
+        });
+    }
+
+    @Test
+    @DisplayName("AP-409 Un total que sí suma el vale rechazado no cuadra: el archivo se rechaza")
+    void rechazadoDentroDelTotal() {
+        ResultadoNormalizacion resultado =
+                normalizar(bloque(LIQUIDACION, vale("4521", "10.10"), rechazado("4999", "12.00")));
+
+        assertThat(resultado.descuadres())
+                .anySatisfy(descuadre -> assertThat(descuadre)
+                        .contains("valor_total del total es 22.10")
+                        .contains("sin los vales rechazados por el liquidador (1), suma 10.10"));
+    }
+
+    @Test
+    @DisplayName("AP-409 Con un rechazado en el bloque, cualquier otra diferencia sigue sin cuadrar")
+    void rechazadoYOtraDiferencia() {
+        List<List<Object>> filas = new ArrayList<>(bloque(LIQUIDACION, vale("4521", "10.10"), vale("4522", "20.20")));
+        filas.set(2, ExcelDePrueba.fila(layout, rechazado("4999", "12.00")));
+
+        assertThat(normalizar(filas).cuadra()).isFalse();
+    }
+
+    @Test
+    @DisplayName("AP-409 Los registros de tipo 5 son vales, igual que los de tipo 2, y suman en su bloque")
+    void tipoCinco() {
+        Map<String, Object> cinco = new HashMap<>(vale("4522", "20.20"));
+        cinco.put("tipo_registro", 5);
+
+        ResultadoNormalizacion resultado = normalizar(bloque(LIQUIDACION, vale("4521", "10.10"), cinco));
+
+        assertThat(cuadre.tiposDetalle()).containsExactly("2", "5");
+        assertThat(resultado.vouchers()).hasSize(2);
+        assertThat(resultado.apartados()).isEmpty();
+        assertThat(resultado.descuadres()).isEmpty();
+        assertThat(resultado.declarado()).hasValueSatisfying(declarado -> {
+            assertThat(declarado.registrosDeDetalle()).isEqualTo(2);
+            assertThat(declarado.importes()).containsEntry("valor_total", Money.de("30.30"));
+            assertThat(declarado.rechazados()).isEmpty();
+        });
+    }
+
+    /** Un vale que rechazó el liquidador: con su causal y sin nada que pagar. */
+    private Map<String, Object> rechazado(String voucher, String total) {
+        Map<String, Object> rechazado = new HashMap<>(vale(voucher, total));
+        rechazado.put("numero_liquidacion", Integer.valueOf(LIQUIDACION));
+        rechazado.put("causal_rechazo", 98);
+        rechazado.put("valor_pago", BigDecimal.ZERO);
+        return rechazado;
     }
 
     @Test
@@ -482,7 +553,8 @@ class NormalizerTest {
                 ExcelDePrueba.packDelLiquidador().llavesDeCruce(),
                 Map.of(),
                 nombre,
-                hoja));
+                hoja,
+                rechazo));
     }
 
     /** Un bloque completo: inicio, los vales y su total con la suma exacta. */
@@ -530,7 +602,7 @@ class NormalizerTest {
         BigDecimal comision = valor.multiply(new BigDecimal("0.03")).setScale(2, RoundingMode.HALF_UP);
         return Map.of(
                 "tipo_registro",
-                Integer.valueOf(cuadre.tipoDetalle()),
+                Integer.valueOf(cuadre.tiposDetalle().getFirst()),
                 "voucher",
                 Integer.valueOf(voucher),
                 "lote",
@@ -703,7 +775,8 @@ class NormalizerTest {
                     List.of("lote", "voucher", "autorizacion"),
                     parametros,
                     "reporte-sintetico.xls",
-                    hoja));
+                    hoja,
+                    ReglaDeRechazo.NINGUNO));
         }
 
         private static Map<String, Valor> parametrosDelPack() {
@@ -819,7 +892,13 @@ class NormalizerTest {
             HojaLeida hoja = LectorXls.leer(
                     new ByteArrayInputStream(ExcelDePrueba.libro(filas)), estado.archivo(), FILAS_MAXIMAS);
             return normalizer.normalizar(new Normalizer.Entrada(
-                    estado, ExcelDePrueba.campos(), List.of(), Map.of(), "estado-sintetico.xlsx", hoja));
+                    estado,
+                    ExcelDePrueba.campos(),
+                    List.of(),
+                    Map.of(),
+                    "estado-sintetico.xlsx",
+                    hoja,
+                    ReglaDeRechazo.NINGUNO));
         }
 
         /** Un movimiento con todas sus celdas de texto, como en el estado de cuenta real (AP-260). */

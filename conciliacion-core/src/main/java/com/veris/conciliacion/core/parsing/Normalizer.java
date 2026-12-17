@@ -1,5 +1,6 @@
 package com.veris.conciliacion.core.parsing;
 
+import com.veris.conciliacion.core.calculation.ReglaDeRechazo;
 import com.veris.conciliacion.core.canonical.CamposCanonicos;
 import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.expresiones.Contexto;
@@ -50,14 +51,20 @@ import java.util.regex.Pattern;
  */
 public final class Normalizer {
 
-    /** Lo que se normaliza. */
+    /**
+     * Lo que se normaliza.
+     *
+     * @param rechazo la condición de rechazo del pack: los vales que la cumplen no están en el total de su bloque si el
+     *     cuadre lo dice (AP-409)
+     */
     public record Entrada(
             LayoutDelPack layout,
             CamposCanonicos campos,
             List<String> llavesDeCruce,
             Map<String, Valor> parametros,
             String nombreArchivo,
-            HojaLeida hoja) {}
+            HojaLeida hoja,
+            ReglaDeRechazo rechazo) {}
 
     static final String CAMPO_MARCA = "marca";
     static final String CAMPO_LIQUIDACION = "numero_liquidacion";
@@ -192,7 +199,7 @@ public final class Normalizer {
         columnaSinTitulo(entrada, fila)
                 .ifPresent(columna ->
                         motivos.add("Hay datos en la columna " + columna + ", que no tiene título en la cabecera"));
-        acumulado.sumarAlBloque(campos);
+        acumulado.sumarAlBloque(campos, entrada.rechazo());
         if (!motivos.isEmpty()) {
             acumulado.observar(new Anotacion(fila.linea(), String.join("; ", motivos)));
             return;
@@ -485,7 +492,9 @@ public final class Normalizer {
         private final List<String> descuadres = new ArrayList<>();
         private final List<Anotacion> avisos = new ArrayList<>();
         private final Map<String, Money> declarados = new LinkedHashMap<>();
+        private final Map<String, Money> rechazados = new LinkedHashMap<>();
         private Map<String, Money> sumasDelBloque;
+        private int rechazadosDelBloque;
         private int lineaDelBloque;
         private Optional<LocalDate> fechaPagoDelBloque = Optional.empty();
         private int registrosDeDetalle;
@@ -502,7 +511,7 @@ public final class Normalizer {
         }
 
         boolean esDetalle(Map<String, String> textos) {
-            return cuadre.map(c -> c.tipoDetalle().equals(tipoDe(textos))).orElse(true);
+            return cuadre.map(c -> c.tiposDetalle().contains(tipoDe(textos))).orElse(true);
         }
 
         /** Abre un bloque en su registro de inicio y lo comprueba en su registro de total. */
@@ -511,7 +520,7 @@ public final class Normalizer {
                 return;
             }
             String tipo = tipoDe(textos);
-            if (tipo.equals(cuadre.get().tipoDetalle())) {
+            if (cuadre.get().tiposDetalle().contains(tipo)) {
                 registrosDeDetalle++;
             }
             if (tipo.equals(cuadre.get().tipoInicio())) {
@@ -520,6 +529,7 @@ public final class Normalizer {
                 }
                 sumasDelBloque = new LinkedHashMap<>();
                 cuadre.get().importes().forEach(importe -> sumasDelBloque.put(importe, Money.CERO));
+                rechazadosDelBloque = 0;
                 lineaDelBloque = linea;
                 fechaPagoDelBloque = fechaDePago(linea, textos);
             } else if (tipo.equals(cuadre.get().tipoTotal())) {
@@ -566,7 +576,7 @@ public final class Normalizer {
                     declarados.merge(suma.getKey(), total, Money::mas);
                     if (total.compareTo(suma.getValue()) != 0) {
                         descuadres.add("Bloque de la línea " + lineaDelBloque + ": " + suma.getKey() + " del total es "
-                                + total + " y el detalle suma " + suma.getValue());
+                                + total + " y el detalle" + aparteDeLosRechazados() + " suma " + suma.getValue());
                     }
                 } catch (IllegalArgumentException e) {
                     descuadres.add("Bloque de la línea " + lineaDelBloque + ": el total de " + suma.getKey()
@@ -576,16 +586,30 @@ public final class Normalizer {
             sumasDelBloque = null;
         }
 
-        void sumarAlBloque(Map<String, Valor> campos) {
+        private String aparteDeLosRechazados() {
+            return rechazadosDelBloque == 0
+                    ? ""
+                    : ", sin los vales rechazados por el liquidador (" + rechazadosDelBloque + "),";
+        }
+
+        /**
+         * Suma un vale a su bloque. Uno que rechazó el liquidador va aparte si el total del bloque no lo suma (AP-409).
+         */
+        void sumarAlBloque(Map<String, Valor> campos, ReglaDeRechazo rechazo) {
             if (sumasDelBloque == null) {
                 if (cuadre.isPresent()) {
                     descuadres.add("Hay registros de detalle fuera de un bloque");
                 }
                 return;
             }
-            for (Map.Entry<String, Money> suma : sumasDelBloque.entrySet()) {
-                if (campos.get(suma.getKey()) instanceof Valor.Numero numero) {
-                    suma.setValue(suma.getValue().mas(Money.exacto(numero.valor())));
+            boolean aparte = cuadre.get().sinRechazados() && rechazo.esRechazo(campos);
+            if (aparte) {
+                rechazadosDelBloque++;
+            }
+            Map<String, Money> sumas = aparte ? rechazados : sumasDelBloque;
+            for (String importe : cuadre.get().importes()) {
+                if (campos.get(importe) instanceof Valor.Numero numero) {
+                    sumas.merge(importe, Money.exacto(numero.valor()), Money::mas);
                 }
             }
         }
@@ -638,7 +662,8 @@ public final class Normalizer {
                     apartados,
                     observadas,
                     List.copyOf(new LinkedHashSet<>(descuadres)),
-                    cuadre.map(c -> new ResultadoNormalizacion.TotalDeclarado(registrosDeDetalle, declarados)),
+                    cuadre.map(
+                            c -> new ResultadoNormalizacion.TotalDeclarado(registrosDeDetalle, declarados, rechazados)),
                     avisos);
         }
 

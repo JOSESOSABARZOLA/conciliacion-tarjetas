@@ -44,6 +44,8 @@ public class IngestaQueryService {
 
     static final String REGISTROS = "registros";
     static final String DECLARADO = "declarado";
+    /** Los importes de los vales que rechazó el liquidador y que no suma en sus totales, aunque los liste (AP-409). */
+    static final String RECHAZADOS = "rechazados";
     /** El importe del total que declara el banco: el de la ecuación de control (AP-191, decisión 6). */
     static final String IMPORTE_DECLARADO = "valor_total";
 
@@ -179,7 +181,8 @@ public class IngestaQueryService {
     /**
      * Lo que declaran los archivos del banco, para la ecuación de control.
      *
-     * @param total las filas de detalle y la suma de sus totales declarados
+     * @param total las filas de detalle y la suma de sus totales declarados, más los vales que el liquidador rechazó y
+     *     que lista sin sumarlos en sus totales (AP-409): así se compara con todos los vales
      * @param excluidas las filas excluidas por los filtros, que no suman (DIN-10)
      * @param sinDeclarar los archivos validados sin el total declarado: su total no se conoce
      */
@@ -455,6 +458,10 @@ public class IngestaQueryService {
                                 .path("importes")
                                 .path(IMPORTE_DECLARADO)
                                 .stringValue())));
+                JsonNode rechazados = declarado.path(RECHAZADOS).path(IMPORTE_DECLARADO);
+                if (rechazados.isString()) {
+                    total = total.mas(new Recuento(0, Money.de(rechazados.stringValue())));
+                }
             } else {
                 sinDeclarar.add(archivo.getId());
             }

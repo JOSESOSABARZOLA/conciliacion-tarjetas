@@ -292,6 +292,11 @@ class GeneradorDeSinteticosTest {
                     suma = new LinkedHashMap<>(
                             Map.of("EUT7VL", BigDecimal.ZERO, "EUT8VL", BigDecimal.ZERO, "EUT9VL", BigDecimal.ZERO));
                 case "2" -> {
+                    if (!"0".equals(numero(fila, "EUUCVL"))) {
+                        // Un rechazado está en el detalle, sin nada que pagar, y el total no lo suma (AP-409)
+                        assertThat(importe(fila, "EUT9VL")).isZero();
+                        continue;
+                    }
                     assertThat(importe(fila, "EUT7VL"))
                             .isEqualByComparingTo(importe(fila, "EUT8VL").add(importe(fila, "EUT9VL")));
                     for (String columna : suma.keySet()) {

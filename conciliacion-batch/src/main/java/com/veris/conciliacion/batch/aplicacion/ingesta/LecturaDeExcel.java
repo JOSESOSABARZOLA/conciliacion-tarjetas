@@ -3,6 +3,7 @@ package com.veris.conciliacion.batch.aplicacion.ingesta;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.parametros.PackDesplegado;
 import com.veris.conciliacion.batch.configuracion.PropiedadesEntrada;
+import com.veris.conciliacion.core.calculation.ReglaDeRechazo;
 import com.veris.conciliacion.core.canonical.CamposCanonicos;
 import com.veris.conciliacion.core.expresiones.Valor;
 import com.veris.conciliacion.core.pack.LayoutDelPack;
@@ -14,6 +15,7 @@ import com.veris.conciliacion.core.parsing.LecturaNoValida;
 import com.veris.conciliacion.core.parsing.Normalizer;
 import com.veris.conciliacion.core.parsing.ResultadoNormalizacion;
 import com.veris.conciliacion.core.puertos.AlmacenArchivos;
+import com.veris.conciliacion.core.puertos.EvaluadorExpresiones;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -41,13 +43,19 @@ public class LecturaDeExcel {
     private final AlmacenArchivos almacen;
     private final BankPackQueryService packs;
     private final Normalizer normalizer;
+    private final EvaluadorExpresiones evaluador;
     private final PropiedadesEntrada limites;
 
     public LecturaDeExcel(
-            AlmacenArchivos almacen, BankPackQueryService packs, Normalizer normalizer, PropiedadesEntrada limites) {
+            AlmacenArchivos almacen,
+            BankPackQueryService packs,
+            Normalizer normalizer,
+            EvaluadorExpresiones evaluador,
+            PropiedadesEntrada limites) {
         this.almacen = almacen;
         this.packs = packs;
         this.normalizer = normalizer;
+        this.evaluador = evaluador;
         this.limites = limites;
     }
 
@@ -59,7 +67,7 @@ public class LecturaDeExcel {
      * @throws LecturaNoValida si el pack no tiene layout para el archivo o el archivo no se puede leer con él
      */
     public ResultadoNormalizacion liquidacion(String ruta, String nombre, PackDesplegado pack) {
-        return leer(ruta, nombre, layoutDeLiquidacion(pack, nombre), pack.pack().llavesDeCruce(), Map.of());
+        return leer(ruta, nombre, layoutDeLiquidacion(pack, nombre), pack.pack().llavesDeCruce(), Map.of(), pack);
     }
 
     /**
@@ -82,7 +90,8 @@ public class LecturaDeExcel {
                 nombre,
                 layouts.getFirst(),
                 packs.llavesDeLosLiquidadores(),
-                comun.pack().parametros());
+                comun.pack().parametros(),
+                comun);
     }
 
     /**
@@ -99,18 +108,32 @@ public class LecturaDeExcel {
         if (layouts.size() != 1) {
             throw new LecturaNoValida("El pack común no tiene un único layout del estado de cuenta en Excel");
         }
-        return leer(ruta, nombre, layouts.getFirst(), List.of(), comun.pack().parametros());
+        return leer(ruta, nombre, layouts.getFirst(), List.of(), comun.pack().parametros(), comun);
     }
 
     private ResultadoNormalizacion leer(
-            String ruta, String nombre, LayoutDelPack layout, List<String> llaves, Map<String, Valor> parametros) {
+            String ruta,
+            String nombre,
+            LayoutDelPack layout,
+            List<String> llaves,
+            Map<String, Valor> parametros,
+            PackDesplegado pack) {
         CamposCanonicos campos = packs.comun()
                 .flatMap(comun -> comun.pack().camposCanonicos())
                 .orElseThrow(() -> new LecturaNoValida("El pack común no está habilitado"));
         // La cabecera se comprueba en cuanto se lee: un archivo con otra cabecera se rechaza sin leer sus filas
         // (AP-341)
         HojaLeida hoja = hoja(ruta, layout, cabecera -> Normalizer.comprobarCabecera(layout, cabecera));
-        return normalizer.normalizar(new Normalizer.Entrada(layout, campos, llaves, parametros, nombre, hoja));
+        return normalizer.normalizar(
+                new Normalizer.Entrada(layout, campos, llaves, parametros, nombre, hoja, reglaDeRechazo(pack, campos)));
+    }
+
+    /** La condición con que el pack dice que el liquidador rechazó un vale: la misma que al registrarlo. */
+    private ReglaDeRechazo reglaDeRechazo(PackDesplegado pack, CamposCanonicos campos) {
+        return pack.pack()
+                .condicionDeRechazo()
+                .map(condicion -> ReglaDeRechazo.de(evaluador, condicion, campos.tiposDeExpresion()))
+                .orElse(ReglaDeRechazo.NINGUNO);
     }
 
     /**

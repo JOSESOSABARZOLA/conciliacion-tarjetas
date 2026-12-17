@@ -99,11 +99,14 @@ public record ResultadoNormalizacion(
      *
      * @param registrosDeDetalle las filas del tipo de detalle, se hayan podido normalizar o no
      * @param importes la suma de cada importe del cuadre en los registros de total
+     * @param rechazados la suma de cada importe en los vales que rechazó el liquidador y que sus totales no incluyen,
+     *     aunque estén en el detalle (AP-409); vacío si no hay ninguno
      */
-    public record TotalDeclarado(int registrosDeDetalle, Map<String, Money> importes) {
+    public record TotalDeclarado(int registrosDeDetalle, Map<String, Money> importes, Map<String, Money> rechazados) {
 
         public TotalDeclarado {
             importes = Map.copyOf(importes);
+            rechazados = Map.copyOf(rechazados);
         }
     }
 

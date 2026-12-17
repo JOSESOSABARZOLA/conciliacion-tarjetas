@@ -586,6 +586,10 @@ public class IngestaService {
             nodo.put("registros", declarado.registrosDeDetalle());
             ObjectNode importes = nodo.putObject("importes");
             declarado.importes().forEach((campo, importe) -> importes.put(campo, importe.toString()));
+            if (!declarado.rechazados().isEmpty()) {
+                ObjectNode rechazados = nodo.putObject(IngestaQueryService.RECHAZADOS);
+                declarado.rechazados().forEach((campo, importe) -> rechazados.put(campo, importe.toString()));
+            }
         });
     }
 
