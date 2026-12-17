@@ -37,6 +37,7 @@ export const CORTE_7: CorteDetalle = {
     conciliada: true,
     valesEsperandoBanco: 7,
   },
+  archivosRechazados: [],
   corridas: [
     {
       id: 15,

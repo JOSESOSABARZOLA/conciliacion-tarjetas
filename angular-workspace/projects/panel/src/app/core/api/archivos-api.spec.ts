@@ -5,7 +5,7 @@ import { ArchivosApi, AvanceDeCarga } from './archivos-api';
 import { ArchivoCargado } from './contrato';
 
 /** Datos sintéticos. */
-const VALIDADO: ArchivoCargado = { id: 9, estado: 'VALIDADO', totalRegistros: 120, totalMonto: '1520.30' };
+const VALIDADO: ArchivoCargado = { id: 9, estado: 'VALIDADO', totalRegistros: 120, totalMonto: '1520.30', rechazados: [] };
 
 function subirConAvance(bancoId: number | null) {
   TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });

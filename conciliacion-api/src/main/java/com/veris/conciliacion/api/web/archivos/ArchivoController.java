@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -113,15 +114,20 @@ public class ArchivoController {
             ingesta.cargarEstadoCuenta(archivoId);
         }
         ResumenDelArchivo resumen = consultas.resumen(archivoId).orElseThrow();
+        // Un ZIP se acepta con uno solo de sus archivos válido: los rechazados se dicen aquí, no solo en su detalle
+        // (AP-407)
+        List<ArchivoRechazadoResponse> rechazados =
+                ArchivoRechazadoResponse.de(consultas.rechazadosDeLaEntrega(archivoId));
         if (EstadoArchivo.RECHAZADO.name().equals(resumen.estado())) {
-            return ResponseEntity.ok(ArchivoResultadoResponse.rechazado(nombre, resumen.errorDetalle()));
+            return ResponseEntity.ok(ArchivoResultadoResponse.rechazado(nombre, resumen.errorDetalle(), rechazados));
         }
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new ArchivoResponse(
                         resumen.id(),
                         resumen.estado(),
                         resumen.totalRegistros(),
-                        resumen.totalMonto().toString()));
+                        resumen.totalMonto().toString(),
+                        rechazados));
     }
 
     /**

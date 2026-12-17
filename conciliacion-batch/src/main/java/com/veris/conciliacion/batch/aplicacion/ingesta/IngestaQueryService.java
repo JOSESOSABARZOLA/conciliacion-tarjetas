@@ -37,6 +37,11 @@ public class IngestaQueryService {
     /** En los metadatos de una liquidación, que se volvió a validar con otro pack al lanzar una corrida (AP-282). */
     static final String REVALIDACION = "revalidacion";
 
+    /** En los metadatos de un ZIP, lo que traía; y en cada uno, el archivo con que quedó registrado. */
+    static final String MIEMBROS = "miembros";
+
+    static final String ARCHIVO_DEL_MIEMBRO = "archivo_id";
+
     static final String REGISTROS = "registros";
     static final String DECLARADO = "declarado";
     /** El importe del total que declara el banco: el de la ecuación de control (AP-191, decisión 6). */
@@ -189,6 +194,45 @@ public class IngestaQueryService {
         return archivos.insumosDelCorte(bancoId, corteId).stream()
                 .map(ArchivoIngestado::getId)
                 .toList();
+    }
+
+    /** Un archivo rechazado que debía ser parte de una entrega o de un corte, con su motivo (AP-407). */
+    public record ArchivoRechazado(long id, String nombre, String motivo) {}
+
+    /**
+     * Los archivos rechazados de una entrega en ZIP, aunque la entrega sea válida (AP-407). Cuenta también el repetido de
+     * uno que ya estaba rechazado: tampoco entra.
+     */
+    @Transactional(readOnly = true)
+    public List<ArchivoRechazado> rechazadosDeLaEntrega(long archivoId) {
+        JsonNode miembros = archivos.findById(archivoId)
+                .map(ArchivoIngestado::getMetadatos)
+                .map(metadatos -> JSON.readTree(metadatos).path(MIEMBROS))
+                .orElseGet(JSON::missingNode);
+        List<Long> ids = new ArrayList<>();
+        for (JsonNode miembro : miembros) {
+            if (miembro.path(ARCHIVO_DEL_MIEMBRO).isNumber()) {
+                ids.add(miembro.path(ARCHIVO_DEL_MIEMBRO).longValue());
+            }
+        }
+        return ids.isEmpty()
+                ? List.of()
+                : archivos.findByIdInOrderById(ids).stream()
+                        .filter(archivo -> EstadoArchivo.RECHAZADO.name().equals(archivo.getEstado()))
+                        .map(IngestaQueryService::rechazado)
+                        .toList();
+    }
+
+    /** Los archivos rechazados de las entregas de un corte: el corte está incompleto mientras haya alguno (AP-407). */
+    @Transactional(readOnly = true)
+    public List<ArchivoRechazado> rechazadosDelCorte(long bancoId, long corteId) {
+        return archivos.rechazadosDelCorte(bancoId, corteId).stream()
+                .map(IngestaQueryService::rechazado)
+                .toList();
+    }
+
+    private static ArchivoRechazado rechazado(ArchivoIngestado archivo) {
+        return new ArchivoRechazado(archivo.getId(), archivo.getNombreOriginal(), archivo.getErrorDetalle());
     }
 
     /**

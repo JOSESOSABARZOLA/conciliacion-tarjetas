@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.34.0-borrador
-  description: '**0.34.0-borrador (AP-405, 17-dic-2026):** la causa de un error sin registro, con la misma regla del archivo de rechazados del banco (SCR-008). `Error` (OPA-026) suma `causa`, y su `diagnostico` la explica: por ejemplo, que AX tiene el vale y la autorización intercambiados. `getCortesXErroresResumen` (OPA-025) suma `porMotivo[].causas`: cuántos hay de cada una. `RastroDeError` (OPA-081) suma `comparacion`: el vale junto a las cuentas por cobrar que explican la causa. `motivo` no cambia. Solo suma: nada de lo anterior cambia.
+  version: 0.35.0-borrador
+  description: '**0.35.0-borrador (AP-407, 17-dic-2026):** los archivos rechazados de una entrega, a la vista (SCR-003, SCR-006). `postArchivos` (OPA-006) suma `rechazados`: los archivos de un ZIP que no se aceptaron, con su motivo, aunque la entrega quede validada con los demás; también si el ZIP se rechaza entero. `getCortesX` (OPA-021) suma `archivosRechazados`: los de las entregas del corte que siguen rechazados. Con alguno, el corte está incompleto; es un aviso y no impide preparar ni conciliar. Se va al anular el archivo rechazado. Nuevo esquema `ArchivoRechazado`. Solo suma: nada de lo anterior cambia.
+
+  **0.34.0-borrador (AP-405, 17-dic-2026):** la causa de un error sin registro, con la misma regla del archivo de rechazados del banco (SCR-008). `Error` (OPA-026) suma `causa`, y su `diagnostico` la explica: por ejemplo, que AX tiene el vale y la autorización intercambiados. `getCortesXErroresResumen` (OPA-025) suma `porMotivo[].causas`: cuántos hay de cada una. `RastroDeError` (OPA-081) suma `comparacion`: el vale junto a las cuentas por cobrar que explican la causa. `motivo` no cambia. Solo suma: nada de lo anterior cambia.
 
   **0.33.0-borrador (AP-403, 17-dic-2026):** la plantilla que hoy la analista prepara a mano, ya llena, como salida de apoyo (SCR-011). Nueva `getCortesXPlantillaXlsx` (OPA-090): una hoja con un vale por fila de las liquidaciones pagadas. Responde `409` si hay una corrida en curso (`CORRIDA_EN_CURSO`), si el corte no está preparado (`TRANSICION_INVALIDA`) o si el banco está pendiente (`BANCO_PENDIENTE`). Solo suma: nada de lo anterior cambia.
 
@@ -632,11 +634,17 @@ paths:
                     type: integer
                   totalMonto:
                     $ref: '#/components/schemas/Dinero'
+                  rechazados:
+                    type: array
+                    description: Los archivos de un ZIP que no se aceptaron, aunque la entrega sea válida; vacío si no hay ninguno (AP-407)
+                    items:
+                      $ref: '#/components/schemas/ArchivoRechazado'
                 required:
                 - id
                 - estado
                 - totalRegistros
                 - totalMonto
+                - rechazados
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -665,6 +673,11 @@ paths:
                     type: string
                   queHacer:
                     type: string
+                  rechazados:
+                    type: array
+                    description: En un ZIP rechazado, sus archivos rechazados con el motivo de cada uno (AP-407)
+                    items:
+                      $ref: '#/components/schemas/ArchivoRechazado'
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -2415,6 +2428,11 @@ paths:
                     description: Las corridas del corte, de la más reciente a la más antigua (AP-220)
                     items:
                       $ref: '#/components/schemas/CorridaResumen'
+                  archivosRechazados:
+                    type: array
+                    description: 'Los archivos de las entregas del corte que siguen rechazados, con su motivo: con alguno, el corte está incompleto (AP-407)'
+                    items:
+                      $ref: '#/components/schemas/ArchivoRechazado'
                 required:
                 - corteId
                 - bancoId
@@ -2428,6 +2446,7 @@ paths:
                 - checklistCierre
                 - etapas
                 - corridas
+                - archivosRechazados
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -9794,6 +9813,21 @@ components:
       - finalizadaAt
       - cuadra
       - pctCruce
+    ArchivoRechazado:
+      type: object
+      description: Un archivo rechazado de una entrega o de un corte (AP-407)
+      properties:
+        id:
+          type: integer
+          format: int64
+        nombre:
+          type: string
+        motivo:
+          type: string
+      required:
+      - id
+      - nombre
+      - motivo
     Archivo:
       type: object
       properties:

@@ -299,7 +299,7 @@ public class IngestaService {
         ObjectNode metadatos = JSON.createObjectNode();
         proceso(zip).ifPresent(proceso -> metadatos.put(PROCESO, proceso));
         expandido.carpeta().ifPresent(carpeta -> metadatos.put("carpeta", nombreComoDato(carpeta)));
-        ArrayNode detalle = metadatos.putArray("miembros");
+        ArrayNode detalle = metadatos.putArray(IngestaQueryService.MIEMBROS);
         int utiles = 0;
         for (ExpansionZip.Miembro miembro : expandido.miembros()) {
             ObjectNode fila =
@@ -330,7 +330,8 @@ public class IngestaService {
                     TABLA,
                     repetido.get().getId(),
                     Map.of("nombre", miembro.nombre(), "zip_id", Long.toString(zip.getId())));
-            fila.put("estado", "REPETIDO").put("archivo_id", repetido.get().getId());
+            fila.put("estado", "REPETIDO")
+                    .put(IngestaQueryService.ARCHIVO_DEL_MIEMBRO, repetido.get().getId());
             return false;
         }
         ArchivoIngestado hijo = registrar(
@@ -340,7 +341,7 @@ public class IngestaService {
         EstadoArchivo estado = formatoDe(hijo.getRutaAlmacen()) == FormatoArchivo.EXCEL_97
                 ? validarExcel(hijo, pack)
                 : rechazar(hijo, "El contenido no es un Excel 97-2003, diga lo que diga su nombre (SEC-053)");
-        fila.put("estado", estado.name()).put("archivo_id", hijo.getId());
+        fila.put("estado", estado.name()).put(IngestaQueryService.ARCHIVO_DEL_MIEMBRO, hijo.getId());
         return estado == EstadoArchivo.VALIDADO;
     }
 

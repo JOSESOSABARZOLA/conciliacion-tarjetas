@@ -171,13 +171,13 @@ describe('Carga', () => {
     expect(proceso).toMatch(/^[0-9a-f-]{36}$/);
     expect(elemento.textContent).toContain('semana-1.zip (1 de 2)');
     http.expectNone((p) => p.url === '/api/v1/archivos' && p.method === 'POST');
-    primera.flush({ id: 10, estado: 'VALIDADO', totalRegistros: 3, totalMonto: '30.00' }, { status: 201, statusText: 'Created' });
+    primera.flush({ id: 10, estado: 'VALIDADO', totalRegistros: 3, totalMonto: '30.00', rechazados: [] }, { status: 201, statusText: 'Created' });
     fixture.detectChanges();
 
     const segunda = http.expectOne((p) => p.url === '/api/v1/archivos' && p.method === 'POST');
     expect((segunda.request.body as FormData).get('proceso')).toBe(proceso);
     expect((segunda.request.body as FormData).get('archivo')).toEqual(expect.objectContaining({ name: 'semana-2.zip' }));
-    segunda.flush({ estado: 'RECHAZADO', quePaso: 'Archivo rechazado', porQue: 'El corte ya tiene corridas', queHacer: 'Cárguelo solo' });
+    segunda.flush({ estado: 'RECHAZADO', quePaso: 'Archivo rechazado', porQue: 'El corte ya tiene corridas', queHacer: 'Cárguelo solo', rechazados: [{ id: 21, nombre: 'semana-2-visa.xls', motivo: 'Ya tiene corridas' }] });
     fixture.detectChanges();
     http.expectOne(recientes).flush(SIN_RECIENTES);
     await fixture.whenStable();
@@ -185,6 +185,7 @@ describe('Carga', () => {
     expect(elemento.textContent).toContain('Proceso de carga: 2 archivos');
     expect(elemento.textContent).toContain('Recibido y validado');
     expect(elemento.textContent).toContain('Rechazado: El corte ya tiene corridas');
+    expect(elemento.querySelector('.resultado--peligro conc-archivos-rechazados')?.textContent).toContain('semana-2-visa.xls');
   });
 
   it('CP-RNF070-60 mientras sube, el formulario queda quieto con «Cargando…»; cancelar aborta la subida y lo dice', async () => {
@@ -220,7 +221,7 @@ describe('Carga', () => {
     expect(elemento.querySelector('conc-progreso-de-carga')?.textContent).toContain('Validando el archivo en el servidor…');
     expect(elemento.querySelector('conc-progreso-de-carga')?.textContent).toContain('No cierre esta pantalla.');
 
-    peticion.flush({ id: 9, estado: 'VALIDADO', totalRegistros: 120, totalMonto: '1520.30' }, { status: 201, statusText: 'Created' });
+    peticion.flush({ id: 9, estado: 'VALIDADO', totalRegistros: 120, totalMonto: '1520.30', rechazados: [] }, { status: 201, statusText: 'Created' });
     http.expectOne(recientes).flush(SIN_RECIENTES);
     await fixture.whenStable();
     fixture.detectChanges();
@@ -228,6 +229,33 @@ describe('Carga', () => {
     expect(elemento.querySelector('conc-progreso-de-carga')).toBeNull();
     expect(elemento.querySelector('.resultado--exito')?.textContent).toContain('Archivo recibido y validado');
     expect(boton(elemento, 'Cargar y validar')?.disabled).toBe(false);
+  });
+
+  it('CP-003-03-7 una entrega aceptada con un archivo rechazado lo dice en rojo, con su motivo, y no como un éxito (AP-407)', async () => {
+    const { fixture, elemento, http, recientes, peticion } = await cargaEnviada();
+
+    peticion.flush(
+      {
+        id: 11,
+        estado: 'VALIDADO',
+        totalRegistros: 120,
+        totalMonto: '1520.30',
+        rechazados: [{ id: 13, nombre: 'sintetico-visa.xls', motivo: 'El total de un bloque no cuadra con su detalle' }],
+      },
+      { status: 201, statusText: 'Created' },
+    );
+    http.expectOne(recientes).flush(SIN_RECIENTES);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('.resultado--exito')).toBeNull();
+    const resultado = elemento.querySelector('.resultado--peligro');
+    expect(resultado?.querySelector('h2')?.textContent).toBe('Entrega recibida, pero 1 de sus archivos se rechazó');
+    const aviso = resultado?.querySelector('conc-archivos-rechazados [role="alert"]');
+    expect(aviso?.textContent).toContain('El corte queda incompleto');
+    expect(aviso?.textContent).toContain('sintetico-visa.xls');
+    expect(aviso?.textContent).toContain('El total de un bloque no cuadra con su detalle');
+    expect(aviso?.querySelector('a')?.getAttribute('href')).toBe('/ingesta');
   });
 
   it('CP-RNF070-62 salir a media carga pide confirmarlo, con lo que pasará en cada fase; sin carga, sale sin preguntar', async () => {

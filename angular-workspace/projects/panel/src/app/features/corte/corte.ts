@@ -1,5 +1,6 @@
 import { Cargando } from '../../shared/cargando/cargando';
 import { Icono } from '../../shared/icono/icono';
+import { ArchivosRechazados } from '../../shared/archivos-rechazados/archivos-rechazados';
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
@@ -70,6 +71,7 @@ interface CifraDelCorte {
 @Component({
   selector: 'conc-corte',
   imports: [
+    ArchivosRechazados,
     BalanceDeLaCorrida,
     Encabezado,
     Icono,
@@ -333,6 +335,15 @@ export class Corte implements OnInit {
     return corte.etapas.preparada
       ? 'El corte ya está preparado. Se vuelve a preparar cuando llegue otro archivo validado.'
       : null;
+  }
+
+  /** Lo que dice el aviso de los archivos rechazados: no impide preparar ni conciliar (AP-407). */
+  protected tituloDeLosRechazados(corte: CorteDetalle): string {
+    const cuantos = corte.archivosRechazados.length;
+    const faltan = cuantos === 1 ? 'falta 1 archivo que se rechazó' : `faltan ${cuantos} archivos que se rechazaron`;
+    return corte.etapas.preparada
+      ? `Corte incompleto: ${faltan} y sus vales no están en esta conciliación`
+      : `Corte incompleto: ${faltan}. Resuélvalo antes de preparar`;
   }
 
   /** Por qué no se puede conciliar con las cuentas por cobrar, o nulo si se puede (AP-293). */

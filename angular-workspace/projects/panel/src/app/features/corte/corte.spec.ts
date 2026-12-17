@@ -41,6 +41,7 @@ const CORTE: CorteDetalle = {
       pctCruce: '73.68',
     },
   ],
+  archivosRechazados: [],
 };
 
 const CORRIDA_12: Corrida = {
@@ -456,6 +457,36 @@ describe('Corte', () => {
     const notas = Array.from(elemento.querySelectorAll('.etapas .paso-actual [role="note"]')).map((nota) => nota.textContent);
     expect(notas[0]).toContain('1 liquidación tiene varias acreditaciones posibles: no frenan la conciliación');
     expect(notas[1]).toContain('4 vales esperan al banco');
+  });
+
+  it('CP-003-03-8 un corte con archivos rechazados avisa en rojo de que está incompleto antes de preparar, sin quitar el botón (AP-407)', async () => {
+    const archivosRechazados = [{ id: 13, nombre: 'sintetico-visa.xls', motivo: 'El total de un bloque no cuadra' }];
+    const { elemento } = await abrir({ ...SIN_PREPARAR, archivosRechazados });
+
+    const aviso = elemento.querySelector('conc-archivos-rechazados [role="alert"]');
+    expect(aviso?.textContent).toContain('Corte incompleto: falta 1 archivo que se rechazó. Resuélvalo antes de preparar');
+    expect(aviso?.textContent).toContain('sintetico-visa.xls');
+    expect(aviso?.textContent).toContain('El total de un bloque no cuadra');
+    expect(elemento.querySelector('.paso-actual button')?.textContent).toContain('Preparar el corte');
+  });
+
+  it('CP-003-03-9 por conciliar, el aviso dice que los vales de los archivos rechazados no están (AP-407)', async () => {
+    const archivosRechazados = [
+      { id: 13, nombre: 'sintetico-visa.xls', motivo: 'No cuadra' },
+      { id: 22, nombre: 'sintetico-mastercard.xls', motivo: 'No cuadra' },
+    ];
+    const { elemento } = await abrir({ ...POR_CONCILIAR, archivosRechazados });
+
+    expect(elemento.querySelector('conc-archivos-rechazados')?.textContent).toContain(
+      'Corte incompleto: faltan 2 archivos que se rechazaron y sus vales no están en esta conciliación',
+    );
+    expect(elemento.querySelector('.paso-actual button')?.textContent).toContain('Conciliar con las cuentas por cobrar');
+  });
+
+  it('CP-003-03-10 sin archivos rechazados, el corte no avisa de nada (AP-407)', async () => {
+    const { elemento } = await abrir(POR_CONCILIAR);
+
+    expect(elemento.querySelector('conc-archivos-rechazados')).toBeNull();
   });
 
   it('CP-019-01-10 sin preparar, el paso actual es preparar y los demás están bloqueados con la condición que los habilita', async () => {

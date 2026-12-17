@@ -64,7 +64,7 @@ test.describe('Carga y archivos recibidos (rediseño, plan §7)', () => {
         await ruta.fulfill({
           status: 201,
           contentType: 'application/json',
-          body: JSON.stringify({ id: 40, estado: 'VALIDADO', totalRegistros: 120, totalMonto: '1520.30' }),
+          body: JSON.stringify({ id: 40, estado: 'VALIDADO', totalRegistros: 120, totalMonto: '1520.30', rechazados: [] }),
         });
       },
     );
@@ -86,5 +86,51 @@ test.describe('Carga y archivos recibidos (rediseño, plan §7)', () => {
     await expect(progreso).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Cargar y validar' })).toBeEnabled();
     expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-003-03-11 una entrega aceptada con archivos rechazados los muestra en rojo con su motivo, también a 400 px (AP-407)', async ({
+    page,
+  }) => {
+    await conApiSintetica(page, apiDeLosArchivos());
+    await page.route(
+      (url) => url.pathname === '/api/v1/archivos',
+      async (ruta) => {
+        if (ruta.request().method() !== 'POST') {
+          await ruta.fallback();
+          return;
+        }
+        await ruta.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 40,
+            estado: 'VALIDADO',
+            totalRegistros: 120,
+            totalMonto: '1520.30',
+            rechazados: [
+              {
+                id: 42,
+                nombre: 'sintetico-visa.xls',
+                motivo: 'El total de un bloque no cuadra con su detalle: valor_total del total es 100.00 y el detalle suma 112.00',
+              },
+            ],
+          }),
+        });
+      },
+    );
+    await page.goto('/carga');
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles({ name: 'liquidacion-sintetica.zip', mimeType: 'application/zip', buffer: Buffer.alloc(2048, 1) });
+    await page.getByRole('button', { name: 'Cargar y validar' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Entrega recibida, pero 1 de sus archivos se rechazó' })).toBeVisible();
+    const aviso = page.getByRole('alert');
+    await expect(aviso).toContainText('sintetico-visa.xls');
+    await expect(aviso).toContainText('el detalle suma 112.00');
+    // El resultado sale debajo del formulario: la pantalla baja hasta él
+    await expect(aviso).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 400, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   });
 });

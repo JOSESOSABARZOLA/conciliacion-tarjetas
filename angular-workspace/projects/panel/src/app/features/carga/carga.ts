@@ -1,7 +1,18 @@
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
-import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  Injector,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -12,13 +23,14 @@ import { RouterLink } from '@angular/router';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { Icono } from '../../shared/icono/icono';
 import { firstValueFrom, Subscription } from 'rxjs';
+import { ArchivosRechazados } from '../../shared/archivos-rechazados/archivos-rechazados';
 import { ArchivosApi, AvanceDeCarga, ResultadoDeCarga } from '../../core/api/archivos-api';
 import { Avisos } from '../../core/avisos/avisos';
 import { SalidaConfirmable } from '../../core/marco/salida-confirmable';
 import { confirmar } from '../../shared/confirmacion/confirmacion';
 import { ProgresoDeCarga } from '../../shared/progreso-de-carga/progreso-de-carga';
 import { BancosApi } from '../../core/api/bancos-api';
-import { ArchivoCargado, ArchivoNoProcesado, ArchivoRecibido, Banco, TipoDeArchivo } from '../../core/api/contrato';
+import { ArchivoCargado, ArchivoNoProcesado, ArchivoRechazado, ArchivoRecibido, Banco, TipoDeArchivo } from '../../core/api/contrato';
 import { EstadoLegible, estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
@@ -55,6 +67,7 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
 @Component({
   selector: 'conc-carga',
   imports: [
+    ArchivosRechazados,
     TarjetaDeDiagnostico,
     EtiquetaDeEstado,
     FechaHoraPipe,
@@ -320,6 +333,8 @@ export class Carga implements OnInit, SalidaConfirmable {
   private readonly avisos = inject(Avisos);
   private readonly dialogo = inject(MatDialog);
   private readonly destruccion = inject(DestroyRef);
+  private readonly inyector = inject(Injector);
+  private readonly zonaDelResultado = viewChild.required<ElementRef<HTMLElement>>('zonaDelResultado');
   /** La petición de la carga en curso: anularla aborta la subida. */
   private envio: Subscription | null = null;
 
@@ -521,9 +536,25 @@ export class Carga implements OnInit, SalidaConfirmable {
         return `Repetido: ya se había recibido como archivo ${(resultado as ArchivoNoProcesado).archivoOriginalId}`;
       case 'RECHAZADO':
         return `Rechazado: ${(resultado as ArchivoNoProcesado).porQue}`;
-      default:
-        return 'Recibido y validado';
+      default: {
+        const cuantos = this.rechazadosDe(resultado).length;
+        return cuantos === 0 ? 'Recibido y validado' : `Recibido, pero ${this.cuantosRechazados(cuantos)}`;
+      }
     }
+  }
+
+  /** Los archivos de un ZIP que no se aceptaron, aunque la entrega sea válida (AP-407). */
+  protected rechazadosDe(resultado: ResultadoDeCarga): ArchivoRechazado[] {
+    return resultado.rechazados ?? [];
+  }
+
+  /** Los de todas las entregas de una carga de varios. */
+  protected readonly rechazadosDeVarios = computed(() =>
+    (this.resultados() ?? []).flatMap((uno) => this.rechazadosDe(uno.resultado)),
+  );
+
+  protected cuantosRechazados(cuantos: number): string {
+    return cuantos === 1 ? '1 de sus archivos se rechazó' : `${cuantos} de sus archivos se rechazaron`;
   }
 
   /** Si algún archivo de la carga de varios quedó en el proceso. */
@@ -590,6 +621,24 @@ export class Carga implements OnInit, SalidaConfirmable {
     this.envio = null;
     this.avance.set(null);
     this.formulario.enable({ emitEvent: false });
+    if (this.hayRechazos()) {
+      this.mostrarElResultado();
+    }
+  }
+
+  /** Si la carga dejó algo fuera: el archivo entero, o alguno de los de una entrega. */
+  private hayRechazos(): boolean {
+    const unicos = [this.cargado(), this.noProcesado()].filter((uno) => uno !== null);
+    return [...unicos, ...(this.resultados() ?? []).map((uno) => uno.resultado)].some(
+      (resultado) => resultado.estado === 'RECHAZADO' || this.rechazadosDe(resultado).length > 0,
+    );
+  }
+
+  /** El resultado sale debajo del formulario, fuera de la vista en una pantalla normal: un rechazo se lleva a la vista. */
+  private mostrarElResultado(): void {
+    afterNextRender(() => this.zonaDelResultado().nativeElement.scrollIntoView?.({ block: 'start' }), {
+      injector: this.inyector,
+    });
   }
 
   /** Las últimas cargas; si no se pueden leer, se dice en su tarjeta y la carga sigue disponible. */

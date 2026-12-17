@@ -38,6 +38,14 @@
     </ng-container>
   </conc-encabezado>
 
+  @if (datos.archivosRechazados.length > 0 && datos.estado !== 'CERRADO') {
+    <conc-archivos-rechazados
+      class="aviso-de-rechazados"
+      [titulo]="tituloDeLosRechazados(datos)"
+      [archivos]="datos.archivosRechazados"
+    />
+  }
+
   @let etapas = datos.etapas;
   <!-- La franja y el paso actual en la misma tarjeta, con una sola acción principal (AP-325; Corte-etapa1-v2). -->
   <section class="seccion etapas" aria-labelledby="titulo-etapas">

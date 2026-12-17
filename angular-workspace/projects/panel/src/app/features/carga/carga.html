@@ -130,13 +130,13 @@
   </aside>
 </div>
 
-<div class="resultado-de-carga" aria-live="polite">
+<div #zonaDelResultado class="resultado-de-carga" aria-live="polite">
   @if (error(); as diagnostico) {
     <conc-diagnostico [diagnostico]="diagnostico" />
   }
   @if (resultados(); as lista) {
     @if (lista.length > 0 && !cargando()) {
-      <section class="seccion resultado" [class.resultado--exito]="algunoValidado()" [class.resultado--advertencia]="!algunoValidado()">
+      <section class="seccion resultado" [class.resultado--exito]="algunoValidado() && rechazadosDeVarios().length === 0" [class.resultado--peligro]="rechazadosDeVarios().length > 0" [class.resultado--advertencia]="!algunoValidado() && rechazadosDeVarios().length === 0">
         <h2 class="titulo-seccion">Proceso de carga: {{ lista.length }} archivos</h2>
         <p>Los archivos validados van a un solo corte y se procesan en una sola corrida.</p>
         <ul class="lista-de-resultados">
@@ -148,6 +148,14 @@
             </li>
           }
         </ul>
+        @if (rechazadosDeVarios(); as rechazados) {
+          @if (rechazados.length > 0) {
+            <conc-archivos-rechazados
+              titulo="El corte queda incompleto: estos archivos no entraron"
+              [archivos]="rechazados"
+            />
+          }
+        }
         @if (algunoValidado()) {
           <a mat-stroked-button routerLink="/corridas">Ir a cortes y corridas</a>
         }
@@ -155,9 +163,22 @@
     }
   }
   @if (cargado(); as archivo) {
-    <section class="seccion resultado resultado--exito">
-      <conc-estado dominio="archivo" [codigo]="archivo.estado" />
-      <h2 class="titulo-seccion">Archivo {{ archivo.estado === 'PROCESADO' ? 'cargado' : 'recibido y validado' }}</h2>
+    @let rechazados = rechazadosDe(archivo);
+    <section
+      class="seccion resultado"
+      [class.resultado--exito]="rechazados.length === 0"
+      [class.resultado--peligro]="rechazados.length > 0"
+    >
+      @if (rechazados.length > 0) {
+        <h2 class="titulo-seccion">Entrega recibida, pero {{ cuantosRechazados(rechazados.length) }}</h2>
+        <conc-archivos-rechazados
+          titulo="El corte queda incompleto: estos archivos no entraron"
+          [archivos]="rechazados"
+        />
+      } @else {
+        <conc-estado dominio="archivo" [codigo]="archivo.estado" />
+        <h2 class="titulo-seccion">Archivo {{ archivo.estado === 'PROCESADO' ? 'cargado' : 'recibido y validado' }}</h2>
+      }
       <dl class="datos">
         <dt>Registros</dt>
         <dd>{{ archivo.totalRegistros ?? '—' }}</dd>
@@ -187,6 +208,11 @@
           <dt>Qué hacer</dt>
           <dd>{{ archivo.queHacer }}</dd>
         </dl>
+        @if (rechazadosDe(archivo); as rechazados) {
+          @if (rechazados.length > 0) {
+            <conc-archivos-rechazados titulo="Lo que traía la entrega" [archivos]="rechazados" />
+          }
+        }
       </section>
     }
   }

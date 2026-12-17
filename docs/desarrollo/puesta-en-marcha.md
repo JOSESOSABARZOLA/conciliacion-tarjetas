@@ -97,6 +97,7 @@ La ingesta guarda la copia del archivo en el almacén antes de nada, lo registra
   - cada Excel que cumple el patrón de nombre del layout del pack queda como archivo hijo, con su propia huella;
   - las copias en `.txt` se anotan en `metadatos` sin leerlas.
 - **Se rechaza el ZIP entero** si supera los límites de `CONCILIACION_ENTRADA_ZIP_*`, si trae otro ZIP, carpetas o nombres con `..`, o si está cifrado o dañado.
+- **Si un ZIP trae algún archivo rechazado y otro válido**, la entrega se acepta y se avisa (AP-407). La respuesta de la carga dice en `rechazados` qué archivos no entraron y por qué, y la pantalla los muestra en rojo. El corte también los muestra, en `archivosRechazados`, antes de preparar y de conciliar. Es un aviso: no bloquea ninguna etapa. Se va al anular el archivo rechazado, que además permite volver a cargar el mismo.
 - **Para probarla a mano, con la recepción automática:**
   1. Pon `CONCILIACION_RECEPCION_CARPETA=./recepcion-local` en el `.env`.
   2. Crea `recepcion-local/diners/`.

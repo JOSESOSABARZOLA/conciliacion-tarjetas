@@ -1,5 +1,6 @@
 package com.veris.conciliacion.api.web.cortes;
 
+import com.veris.conciliacion.api.web.archivos.ArchivoRechazadoResponse;
 import com.veris.conciliacion.api.web.comun.ErrorDeLaApi;
 import com.veris.conciliacion.api.web.corridas.CorridaController;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
@@ -85,7 +86,8 @@ public class CorteController {
                         etapas.liquidacionesPorRevisar(),
                         etapas.conciliada(),
                         etapas.valesEsperandoBanco()),
-                corridas.delCorte(id).stream().map(CorridaController::resumen).toList());
+                corridas.delCorte(id).stream().map(CorridaController::resumen).toList(),
+                ArchivoRechazadoResponse.de(ingesta.rechazadosDelCorte(corte.bancoId(), id)));
     }
 
     @GetMapping("/api/v1/cortes")

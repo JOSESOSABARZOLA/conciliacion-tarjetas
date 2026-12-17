@@ -25,12 +25,21 @@ export interface Banco {
 
 export type TipoDeArchivo = 'LIQUIDACION' | 'PARTIDAS_ABIERTAS_ERP' | 'ESTADO_CUENTA';
 
+/** Un archivo rechazado de una entrega o de un corte, con su motivo (contrato 0.35.0-borrador, AP-407). */
+export interface ArchivoRechazado {
+  id: number;
+  nombre: string;
+  motivo: string;
+}
+
 /** 201 de POST /archivos: recibido y validado; el reporte del ERP, además, cargado. */
 export interface ArchivoCargado {
   id: number;
   estado: string;
   totalRegistros: number;
   totalMonto: Dinero;
+  /** Los archivos del ZIP que no se aceptaron, aunque la entrega sea válida. */
+  rechazados: ArchivoRechazado[];
 }
 
 /** 200 de POST /archivos: repetido o rechazado. */
@@ -41,6 +50,8 @@ export interface ArchivoNoProcesado {
   quePaso?: string;
   porQue?: string;
   queHacer?: string;
+  /** En un ZIP rechazado, sus archivos rechazados. */
+  rechazados?: ArchivoRechazado[];
 }
 
 export interface CorteDeBanco {
@@ -336,6 +347,8 @@ export interface CorteDetalle {
   };
   etapas: EtapasDelCorte;
   corridas: CorridaResumen[];
+  /** Los de las entregas del corte que siguen rechazados: con alguno, el corte está incompleto (AP-407). */
+  archivosRechazados: ArchivoRechazado[];
 }
 
 /** Las tres etapas del corte (`etapas`, contrato 0.20.0-borrador, AP-293; 0.21.0-borrador, AP-296). */
