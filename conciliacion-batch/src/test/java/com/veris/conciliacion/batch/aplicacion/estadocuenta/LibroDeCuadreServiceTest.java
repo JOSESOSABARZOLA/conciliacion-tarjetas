@@ -11,9 +11,11 @@ import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryS
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Vista;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.MovimientoBancario;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.SumasDeLiquidacion;
+import com.veris.conciliacion.batch.excel.LibroDeSalida.ColorDeColumna;
 import com.veris.conciliacion.batch.excel.LibroDeSalida.Hoja;
 import com.veris.conciliacion.core.canonical.Money;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -29,12 +31,6 @@ class LibroDeCuadreServiceTest {
     private static final SumasDeLiquidacion SUMAS =
             new SumasDeLiquidacion(2, Money.de("10.00"), Money.de("240.00"), Money.de("1.00"), Money.de("2.00"));
 
-    private static final int VALES = 3;
-    private static final int DEPOSITO = 9;
-    private static final int MONTO_ACREDITADO = 13;
-    private static final int DIFERENCIA = 14;
-    private static final int RESULTADO = 15;
-
     /** Columnas de la hoja del estado de cuenta (AP-291). */
     private static final int MONTO = 4;
 
@@ -44,57 +40,51 @@ class LibroDeCuadreServiceTest {
     private static final int OBSERVACIONES = 13;
 
     @Test
-    @DisplayName(
-            "CP-041-01-11 La tabla dinámica lleva por liquidación sus sumas y su crédito, y una fila de totales con el"
-                    + " control; el crédito que una persona rechazó no se muestra ni se suma")
-    void conEstadoDeCuenta() {
+    @DisplayName("CP-041-01-11 La tabla dinámica lleva por liquidación sus sumas, con los nombres de la analista y en"
+            + " celeste, y una fila de totales; son las mismas con el crédito aceptado, rechazado o sin estado de cuenta"
+            + " (AP-399)")
+    void tablaDinamica() {
         Vista vista = vista(
                 List.of(
                         linea(1, "000011111", credito(10, "11111", "237.00"), Resultado.POR_CRUZAR),
-                        linea(2, "000022222", credito(11, "22222", "237.00"), Resultado.RECHAZADA)),
+                        linea(2, "000022222", credito(11, "22222", "237.00"), Resultado.RECHAZADA),
+                        sinCredito(3, "000033333")),
                 List.of());
 
         Hoja hoja = LibroDeCuadreService.tablaDinamica(columnas(), vista, true);
 
-        assertThat(hoja.encabezados()).hasSameSizeAs(hoja.tipos());
-        assertThat(hoja.filas()).hasSize(3);
-        List<String> primera = hoja.filas().getFirst();
-        assertThat(primera.subList(0, 2)).containsExactly("000011111", "11111");
-        assertThat(primera.get(VALES)).isEqualTo("2");
-        assertThat(primera.subList(4, DEPOSITO + 1))
-                .containsExactly("250.00", "10.00", "240.00", "1.00", "2.00", "237.00");
-        assertThat(primera.get(MONTO_ACREDITADO)).isEqualTo("237.00");
-        assertThat(primera.get(DIFERENCIA)).isEqualTo("0.00");
-        assertThat(primera.get(RESULTADO)).isEqualTo("Por cruzar");
-        List<String> rechazada = hoja.filas().get(1);
-        assertThat(rechazada.subList(10, DIFERENCIA + 1)).containsOnlyNulls();
-        assertThat(rechazada.get(RESULTADO)).startsWith("Rechazada");
-        List<String> total = hoja.filas().getLast();
-        assertThat(total.getFirst()).isEqualTo("Total");
-        assertThat(total.get(VALES)).isEqualTo("4");
-        assertThat(total.subList(4, DEPOSITO + 1))
+        assertThat(hoja.encabezados())
+                .containsExactly(
+                        "Liquidación",
+                        "Liquidación (5 dígitos)",
+                        "Suma de Total Vale (comision + valor_pago)",
+                        "Comisión (comision)",
+                        "Total Neto Vale (valor_pago)",
+                        "Ret Iva (iva)",
+                        "Ret IRF (retencion_renta)",
+                        "BANCO",
+                        "Resultado")
+                .hasSameSizeAs(hoja.tipos());
+        assertThat(hoja.colores().keySet()).containsExactlyInAnyOrderElementsOf(hoja.encabezados());
+        assertThat(hoja.colores().values()).containsOnly(ColorDeColumna.CELESTE);
+        assertThat(hoja.filas())
+                .extracting(fila -> fila.subList(0, 8))
+                .containsExactly(
+                        List.of("000011111", "11111", "250.00", "10.00", "240.00", "1.00", "2.00", "237.00"),
+                        List.of("000022222", "22222", "250.00", "10.00", "240.00", "1.00", "2.00", "237.00"),
+                        List.of("000033333", "33333", "250.00", "10.00", "240.00", "1.00", "2.00", "237.00"),
+                        Arrays.asList("Total", null, "750.00", "30.00", "720.00", "3.00", "6.00", "711.00"));
+        assertThat(hoja.filas())
+                .extracting(List::getLast)
+                .as("el resultado de cada liquidación frente al banco, al final, y si el corte cuadra")
+                .containsExactly("Por cruzar", "Rechazada: el crédito no es su pago", "Sin acreditación", "No cuadra");
+        assertThat(LibroDeCuadreService.tablaDinamica(columnas(), vista, false).filas())
+                .extracting(List::getLast)
+                .as("sin estado de cuenta cargado no hay resultado (D-L6)")
+                .containsOnlyNulls();
+        assertThat(vista.resumen().totales().sumas())
                 .as("las sumas de todas las liquidaciones, las mismas del pie de SCR-011 (AP-287)")
-                .containsExactly("500.00", "20.00", "480.00", "2.00", "4.00", "474.00");
-        assertThat(vista.resumen().totales().sumas()).isEqualTo(SUMAS.mas(SUMAS));
-        assertThat(total.get(MONTO_ACREDITADO)).isEqualTo("237.00");
-        assertThat(total.get(DIFERENCIA)).isEqualTo("-237.00");
-        assertThat(total.get(RESULTADO)).isEqualTo("No cuadra");
-    }
-
-    @Test
-    @DisplayName("CP-041-01-12 Sin estado de cuenta cargado, la tabla dinámica lleva las sumas y los totales de cada"
-            + " liquidación, sin la parte del banco (D-L6)")
-    void sinEstadoDeCuenta() {
-        Vista vista = vista(List.of(sinCredito(1, "000011111")), List.of());
-
-        Hoja hoja = LibroDeCuadreService.tablaDinamica(columnas(), vista, false);
-
-        List<String> fila = hoja.filas().getFirst();
-        assertThat(fila.get(DEPOSITO)).isEqualTo("237.00");
-        assertThat(fila.subList(10, 17)).containsOnlyNulls();
-        List<String> total = hoja.filas().getLast();
-        assertThat(total.get(DEPOSITO)).isEqualTo("237.00");
-        assertThat(total.subList(10, 17)).containsOnlyNulls();
+                .isEqualTo(SUMAS.mas(SUMAS).mas(SUMAS));
     }
 
     @Test
@@ -238,17 +228,6 @@ class LibroDeCuadreServiceTest {
         assertThat(Totales.de(lineas, List.of()).acreditado())
                 .as("solo el pago elegido")
                 .isEqualTo(Money.de("237.00"));
-
-        List<String> deLaTabla = LibroDeCuadreService.tablaDinamica(columnas(), vista(lineas, List.of()), true)
-                .filas()
-                .getFirst();
-        assertThat(deLaTabla.subList(10, DIFERENCIA + 1))
-                .containsExactly(
-                        FECHA.plusDays(4).toString(),
-                        "PAGO SINTETICO-11111 + PAGO SINTETICO-11111",
-                        "D20 + D21",
-                        "237.00",
-                        "0.00");
 
         Hoja hoja = LibroDeCuadreService.estadoDeCuenta(
                 columnas(),
