@@ -26,6 +26,19 @@ export class ExportablesApi {
     return `${API}/cortes/${corteId}/reporte-banco.xlsx`;
   }
 
+  /**
+   * Los vales del banco que no se conciliaron con las cuentas por cobrar, con su causa (OPA-088; AP-401). Solo lo
+   * descarga quien opera, con el corte conciliado y sin cruces propuestos por decidir.
+   */
+  rutaDeLosRechazadosDelBanco(corteId: number): string {
+    return `${API}/cortes/${corteId}/rechazados-banco.xlsx`;
+  }
+
+  /** Las cuentas por cobrar de AX que no se conciliaron (OPA-089; AP-401). Igual que el anterior. */
+  rutaDeLosPendientesDeAx(corteId: number): string {
+    return `${API}/cortes/${corteId}/pendientes-ax.xlsx`;
+  }
+
   /** El Excel archivado, tal cual, sin volver a generarlo (OPA-079). */
   rutaDelArchivado(id: number): string {
     return `${API}/exportables/${id}/archivo`;

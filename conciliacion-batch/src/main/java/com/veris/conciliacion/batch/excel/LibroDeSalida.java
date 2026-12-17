@@ -3,6 +3,8 @@ package com.veris.conciliacion.batch.excel;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -58,6 +60,8 @@ public final class LibroDeSalida {
     private static final String FORMATO_IMPORTE = "#,##0.00";
     private static final String FORMATO_ENTERO = "0";
 
+    static final String FORMATO_FECHA = "yyyy-mm-dd";
+
     /** Cómo se escribe una columna. */
     public enum TipoDeColumna {
         /** El texto tal cual. */
@@ -65,7 +69,9 @@ public final class LibroDeSalida {
         /** Un importe, como número con dos decimales a la vista (AP-286, D-L1); si no es un número exacto, como texto. */
         IMPORTE,
         /** Un conteo, como número entero; si no es un entero, como texto. */
-        ENTERO
+        ENTERO,
+        /** Una fecha {@code AAAA-MM-DD}, como fecha de Excel (AP-401); si no lo es, como texto. */
+        FECHA
     }
 
     /** Cómo se presenta una hoja (AP-396). Solo cambia la forma: los valores son los mismos. */
@@ -170,13 +176,15 @@ public final class LibroDeSalida {
             CellStyle encabezado,
             CellStyle importe,
             CellStyle entero,
+            CellStyle fecha,
             CellStyle encabezadoConFondo,
             CellStyle total,
             CellStyle importeTotal,
             Map<ColorDeColumna, EstilosDeColor> colores) {}
 
     /** Los estilos de una columna con color. */
-    private record EstilosDeColor(CellStyle encabezado, CellStyle texto, CellStyle importe, CellStyle entero) {}
+    private record EstilosDeColor(
+            CellStyle encabezado, CellStyle texto, CellStyle importe, CellStyle entero, CellStyle fecha) {}
 
     private LibroDeSalida() {}
 
@@ -225,6 +233,8 @@ public final class LibroDeSalida {
         importe.setDataFormat(formatos.getFormat(FORMATO_IMPORTE));
         CellStyle entero = libro.createCellStyle();
         entero.setDataFormat(formatos.getFormat(FORMATO_ENTERO));
+        CellStyle fecha = libro.createCellStyle();
+        fecha.setDataFormat(formatos.getFormat(FORMATO_FECHA));
         CellStyle conFondo = libro.createCellStyle();
         conFondo.setFont(negrita);
         conFondo.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
@@ -243,9 +253,10 @@ public final class LibroDeSalida {
                             pintado(libro, encabezado, color),
                             pintado(libro, libro.createCellStyle(), color),
                             pintado(libro, importe, color),
-                            pintado(libro, entero, color)));
+                            pintado(libro, entero, color),
+                            pintado(libro, fecha, color)));
         }
-        return new Estilos(encabezado, importe, entero, conFondo, total, importeTotal, colores);
+        return new Estilos(encabezado, importe, entero, fecha, conFondo, total, importeTotal, colores);
     }
 
     private static CellStyle pintado(SXSSFWorkbook libro, CellStyle base, ColorDeColumna color) {
@@ -364,6 +375,7 @@ public final class LibroDeSalida {
             switch (tipo) {
                 case IMPORTE -> importe(celda, valor, color == null ? estilos.importe() : color.importe());
                 case ENTERO -> entero(celda, valor, color == null ? estilos.entero() : color.entero());
+                case FECHA -> fecha(celda, valor, color == null ? estilos.fecha() : color.fecha());
                 case TEXTO -> celda.setCellValue(valor);
             }
         }
@@ -377,6 +389,7 @@ public final class LibroDeSalida {
         switch (tipo) {
             case IMPORTE -> importe(celda, valor, estilo);
             case ENTERO -> entero(celda, valor, estilo);
+            case FECHA -> fecha(celda, valor, estilo);
             case TEXTO -> celda.setCellValue(valor);
         }
     }
@@ -405,6 +418,15 @@ public final class LibroDeSalida {
                             celda.setCellStyle(estilo);
                         },
                         () -> celda.setCellValue(valor));
+    }
+
+    private static void fecha(Cell celda, String valor, CellStyle estilo) {
+        try {
+            celda.setCellValue(LocalDate.parse(valor.strip()));
+            celda.setCellStyle(estilo);
+        } catch (DateTimeParseException e) {
+            celda.setCellValue(valor);
+        }
     }
 
     /** El valor como número, si lo es y un {@code double} lo conserva exacto. */

@@ -388,6 +388,33 @@ describe('Corte', () => {
     expect(enlace?.getAttribute('href')).toBe('/api/v1/cortes/7/reporte-banco.xlsx');
   });
 
+  it('CP-052-01-9 con el corte conciliado y sin cruces por decidir, quien opera descarga los rechazados del banco y los pendientes de AX', async () => {
+    const { elemento } = await abrir({ ...CORTE, checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 0 } });
+
+    const enlaces = Array.from(elemento.querySelectorAll<HTMLAnchorElement>('.no-conciliado a'));
+    expect(enlaces.map((enlace) => enlace.getAttribute('href'))).toEqual([
+      '/api/v1/cortes/7/rechazados-banco.xlsx',
+      '/api/v1/cortes/7/pendientes-ax.xlsx',
+    ]);
+    expect(enlaces.every((enlace) => enlace.hasAttribute('download'))).toBe(true);
+  });
+
+  it('CP-052-01-10 con cruces propuestos por decidir, dice cuántos faltan y lleva a ellos en lugar de ofrecer los archivos', async () => {
+    const { elemento } = await abrir({ ...CORTE, checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 7 } });
+
+    const seccion = elemento.querySelector('.no-conciliado') as HTMLElement;
+    expect(seccion.textContent?.replace(/\s+/g, ' ')).toContain('confirmen o rechacen los 7 cruces propuestos');
+    expect(Array.from(seccion.querySelectorAll('a')).map((enlace) => enlace.getAttribute('href'))).toEqual([
+      '/cortes/7/cruces-propuestos',
+    ]);
+  });
+
+  it('CP-052-01-11 sin la conciliación terminada no hay archivos de rechazados', async () => {
+    const { elemento } = await abrir(POR_CONCILIAR);
+
+    expect(elemento.querySelector('.no-conciliado')).toBeNull();
+  });
+
   it('CP-019-01-3 con el banco decidido, el único botón principal concilia; el encabezado solo navega y no hay «Volver a preparar»', async () => {
     const { fixture, http, elemento } = await abrir(POR_CONCILIAR);
 

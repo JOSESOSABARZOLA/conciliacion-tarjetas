@@ -133,6 +133,23 @@ export class Corte implements OnInit {
   /** El reporte para el liquidador del corte (OPA-083; AP-276): solo para quien opera (D-T2). */
   protected readonly rutaDelReporteParaElBanco = (corteId: number): string =>
     this.exportables.rutaDelReporteParaElBanco(corteId);
+  /**
+   * Los archivos con lo que no se concilió (OPA-088, OPA-089; AP-401): solo para quien opera, cuando la última corrida
+   * del corte es una conciliación terminada bien.
+   */
+  protected readonly hayArchivosDeRechazados = computed(
+    () =>
+      this.puedeOperar() &&
+      this.corte()?.etapas.conciliada === true &&
+      this.corte()?.corridas[0]?.estado === 'COMPLETADA' &&
+      !this.enEjecucion(),
+  );
+  /** Antes hay que decidir los cruces propuestos: lo que se rechace va en esos archivos. */
+  protected readonly crucesPorDecidir = computed(() => this.corte()?.checklistCierre.debilesPendientes ?? 0);
+  protected readonly rutaDeLosRechazadosDelBanco = (corteId: number): string =>
+    this.exportables.rutaDeLosRechazadosDelBanco(corteId);
+  protected readonly rutaDeLosPendientesDeAx = (corteId: number): string =>
+    this.exportables.rutaDeLosPendientesDeAx(corteId);
   /** La última corrida completada con sus términos en importe, para el balance (AP-240). */
   protected readonly balance = signal<Corrida | null>(null);
   protected readonly pasosDelCierre = computed<PasoDelCierre[]>(() => {
