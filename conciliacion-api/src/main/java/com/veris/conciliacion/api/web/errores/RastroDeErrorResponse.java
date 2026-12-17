@@ -14,6 +14,7 @@ public record RastroDeErrorResponse(
         ErrorDelRastro error,
         OrigenDelVale origen,
         BusquedaDelMotor busqueda,
+        ComparacionConAx comparacion,
         List<CuentaPorCobrarDelRastro> candidatas,
         List<CuentaPorCobrarDelRastro> parecidas,
         List<HechoDelRastro> historia) {
@@ -58,6 +59,11 @@ public record RastroDeErrorResponse(
             List<String> noCoinciden,
             boolean cruzadaConOtroVale) {}
 
+    /** El vale junto a las cuentas por cobrar que explican su causa (AP-405). */
+    public record ComparacionConAx(String causa, DatosDelVale vale, List<CuentaPorCobrarDelRastro> cuentas) {}
+
+    public record DatosDelVale(String lote, String voucher, String autorizacion, LocalDate fecha, String valor) {}
+
     public record HechoDelRastro(OffsetDateTime fecha, String quien, String accion, String detalle) {}
 
     static RastroDeErrorResponse de(Rastro rastro) {
@@ -83,9 +89,24 @@ public record RastroDeErrorResponse(
                         busqueda.niveles().stream()
                                 .map(nivel -> new Nivel(nivel.nivel(), nivel.llaves(), nivel.conConfirmacion()))
                                 .toList()),
+                rastro.comparacion().map(RastroDeErrorResponse::comparacion).orElse(null),
                 rastro.candidatas().stream().map(RastroDeErrorResponse::cuenta).toList(),
                 rastro.parecidas().stream().map(RastroDeErrorResponse::cuenta).toList(),
                 rastro.historia().stream().map(RastroDeErrorResponse::hecho).toList());
+    }
+
+    private static ComparacionConAx comparacion(RastroDeErrorQueryService.ComparacionConAx comparacion) {
+        return new ComparacionConAx(
+                comparacion.causa(),
+                new DatosDelVale(
+                        comparacion.lote(),
+                        comparacion.voucher(),
+                        comparacion.autorizacion(),
+                        comparacion.fecha(),
+                        comparacion.valor().toString()),
+                comparacion.cuentas().stream()
+                        .map(RastroDeErrorResponse::cuenta)
+                        .toList());
     }
 
     /** De dónde viene un vale; también en su detalle (OPA-086). */

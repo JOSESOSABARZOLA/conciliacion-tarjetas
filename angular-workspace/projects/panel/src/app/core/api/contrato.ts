@@ -125,8 +125,25 @@ export interface Corrida {
 export interface ResumenDeErrores {
   pendientes: number;
   resueltos: number;
-  porMotivo: { motivo: string; etiqueta: string; cantidad: number; monto: Dinero; accionSugerida: string | null }[];
+  porMotivo: {
+    motivo: string;
+    etiqueta: string;
+    cantidad: number;
+    monto: Dinero;
+    accionSugerida: string | null;
+    /** Cuántos hay de cada causa en «Sin registro»; vacía en los demás (contrato 0.34.0-borrador, AP-405). */
+    causas: { causa: CausaDeError; etiqueta: string; cantidad: number }[];
+  }[];
 }
+
+/** Por qué un vale no tiene registro en AX, como en el archivo de rechazados del banco (AP-405). */
+export type CausaDeError =
+  | 'AMBIGUO'
+  | 'SOLO_FECHA'
+  | 'COBRO_DIVIDIDO'
+  | 'VALOR_DISTINTO'
+  | 'VALE_DISTINTO'
+  | 'SIN_REGISTRO_AX';
 
 /** Un error de la bandeja (`Error`, contrato 0.9.0-borrador, AP-223). */
 export interface ErrorDeConciliacion {
@@ -139,6 +156,8 @@ export interface ErrorDeConciliacion {
   valorAx: Dinero | null;
   diferencia: Dinero | null;
   motivo: string;
+  /** Solo en un error sin registro que sigue en la bandeja (AP-405). */
+  causa: CausaDeError | null;
   diagnostico: { quePaso: string | null; porQue: string | null; queHacer: string | null };
   accionesDisponibles: AccionDeError[];
   estado: string;
@@ -747,6 +766,19 @@ export interface CuentaPorCobrarDelRastro {
   cruzadaConOtroVale: boolean;
 }
 
+/** `ComparacionConAx`: el vale de un error sin registro y las cuentas por cobrar de su causa (AP-405). */
+export interface ComparacionConAx {
+  causa: CausaDeError;
+  vale: {
+    lote: string | null;
+    voucher: string | null;
+    autorizacion: string | null;
+    fecha: string | null;
+    valor: Dinero;
+  };
+  cuentas: CuentaPorCobrarDelRastro[];
+}
+
 /** `RastroDeError`: de dónde viene el vale de un error, qué buscó el motor, qué encontró y su historia (OPA-081). */
 export interface RastroDeError {
   error: {
@@ -774,6 +806,8 @@ export interface RastroDeError {
     reporteAx: ArchivoDelRastro | null;
     niveles: { nivel: string; llaves: string[]; conConfirmacion: boolean }[];
   };
+  /** El vale junto a las cuentas por cobrar que explican su causa; nula si no hay ninguna (AP-405). */
+  comparacion: ComparacionConAx | null;
   candidatas: CuentaPorCobrarDelRastro[];
   parecidas: CuentaPorCobrarDelRastro[];
   historia: { fecha: string; quien: string | null; accion: string; detalle: string | null }[];

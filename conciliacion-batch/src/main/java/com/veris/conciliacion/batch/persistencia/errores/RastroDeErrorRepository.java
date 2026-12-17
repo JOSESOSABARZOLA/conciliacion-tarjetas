@@ -58,6 +58,7 @@ public class RastroDeErrorRepository {
             OffsetDateTime resueltoAt,
             Long resueltoPor,
             long transaccionId,
+            long corteId,
             Integer fila,
             String liquidacion,
             String lote,
@@ -122,7 +123,8 @@ public class RastroDeErrorRepository {
 
     public Optional<ErrorYVale> errorYVale(long errorId) {
         return jdbc.sql("""
-                        SELECT e.id, e.estado, e.motivo, e.detalle, e.created_at, e.corrida_id, e.intentos_reproceso,
+                        SELECT e.id, e.estado, e.motivo, e.detalle, e.created_at, e.corrida_id, e.corte_id,
+                               e.intentos_reproceso,
                                e.candidatos::text AS candidatos, e.resuelto_match_id, e.resuelto_at, e.resuelto_por,
                                t.id AS transaccion_id, t.nro_linea, t.numero_liquidacion, t.lote, t.voucher,
                                t.autorizacion, t.fecha_transaccion, t.valor_bruto, t.raw::text AS raw,
@@ -149,6 +151,7 @@ public class RastroDeErrorRepository {
                         fila.getObject("resuelto_at", OffsetDateTime.class),
                         fila.getObject("resuelto_por", Long.class),
                         fila.getLong("transaccion_id"),
+                        fila.getLong("corte_id"),
                         fila.getObject("nro_linea", Integer.class),
                         fila.getString("numero_liquidacion"),
                         fila.getString("lote"),

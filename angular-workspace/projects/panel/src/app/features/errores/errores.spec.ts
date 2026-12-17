@@ -19,6 +19,7 @@ const RESUMEN: ResumenDeErrores = {
       cantidad: 2,
       monto: '250.80',
       accionSugerida: 'Pida a caja el registro que falta, cargue el reporte nuevo y reprocese los pendientes',
+      causas: [],
     },
   ],
 };
@@ -33,6 +34,7 @@ const ABIERTO: ErrorDeConciliacion = {
   valorAx: null,
   diferencia: null,
   motivo: 'SIN_REGISTRO',
+  causa: 'SIN_REGISTRO_AX',
   diagnostico: {
     quePaso: 'No hay cuenta por cobrar con esas llaves',
     porQue: 'Sin registro contable',
@@ -76,6 +78,7 @@ const RASTRO: RastroDeError = {
       { nivel: 'vale-cxc-por-fecha', llaves: ['lote', 'voucher', 'valor_total', 'fecha_vale'], conConfirmacion: true },
     ],
   },
+  comparacion: null,
   candidatas: [],
   parecidas: [
     {
@@ -223,6 +226,82 @@ describe('Errores', () => {
     await estable();
     expect(elemento.querySelector('conc-panel-lateral aside')).toBeNull();
     expect(elemento.querySelector('.elegida')).toBeNull();
+  });
+
+  it('CP-036-02-6 la tarjeta desglosa las causas, y el rastro de un vale distinto pone el banco y AX en una tabla con lo que no coincide resaltado (AP-405)', async () => {
+    const quePaso = 'AX tiene el vale y la autorización intercambiados en el asiento AS-SINT-00091: vale 700123, autorización 4512.';
+    const queHacer = 'En AX, en el asiento AS-SINT-00091, ponga vale 4512 y autorización 700123';
+    const { http, estable, elemento } = await abrir(
+      false,
+      undefined,
+      {
+        ...RESUMEN,
+        porMotivo: [
+          {
+            ...RESUMEN.porMotivo[0],
+            causas: [
+              { causa: 'VALE_DISTINTO', etiqueta: 'Vale distinto en AX', cantidad: 2 },
+              { causa: 'SIN_REGISTRO_AX', etiqueta: 'Sin registro en AX', cantidad: 6 },
+            ],
+          },
+        ],
+      },
+      {
+        ...PAGINA,
+        content: [
+          { ...ABIERTO, causa: 'VALE_DISTINTO', diagnostico: { quePaso, porQue: 'Vale distinto en AX', queHacer } },
+        ],
+      },
+    );
+
+    const causas = Array.from(elemento.querySelectorAll('.causas li')).map((causa) => causa.textContent?.trim());
+    expect(causas).toEqual(['2 Vale distinto en AX', '6 Sin registro en AX']);
+    const fila = elemento.querySelector('tbody tr') as HTMLElement;
+    expect(fila.textContent).toContain('Vale distinto en AX');
+    expect(fila.textContent).toContain(quePaso);
+
+    boton(fila, 'Ver rastro').click();
+    await estable();
+    http.expectOne('/api/v1/errores/5/rastro').flush({
+      ...RASTRO,
+      error: { ...RASTRO.error, etiqueta: 'Vale distinto en AX', quePaso, queHacer },
+      comparacion: {
+        causa: 'VALE_DISTINTO',
+        vale: { lote: '7', voucher: '4512', autorizacion: '700123', fecha: '2026-11-20', valor: '125.40' },
+        cuentas: [
+          {
+            ...RASTRO.parecidas[0],
+            partidaId: 91,
+            asiento: 'AS-SINT-00091',
+            lote: '7',
+            voucher: '700123',
+            autorizacion: '4512',
+            valor: '125.40',
+            noCoinciden: ['voucher', 'autorizacion'],
+          },
+        ],
+      },
+      parecidas: [],
+    } satisfies RastroDeError);
+    await estable();
+
+    const panel = elemento.querySelector('conc-panel-lateral aside') as HTMLElement;
+    expect(panel.querySelector('section h3')?.textContent).toBe('Lo que dice el banco y lo que dice AX');
+    const encabezados = Array.from(panel.querySelectorAll('.comparacion thead th')).map((th) => th.textContent?.trim());
+    expect(encabezados).toEqual(['Dato', 'Banco', 'AX AS-SINT-00091']);
+    const filas = Array.from(panel.querySelectorAll('.comparacion tbody tr'));
+    expect(filas.map((dato) => dato.querySelector('th')?.textContent)).toEqual([
+      'Lote',
+      'Vale',
+      'Autorización',
+      'Valor',
+      'Fecha',
+    ]);
+    expect(filas[1].querySelectorAll('td')[0].textContent).toBe('4512');
+    expect(filas[1].querySelectorAll('td')[1].textContent).toContain('700123');
+    expect(filas.map((dato) => dato.querySelector('.no-coincide') !== null)).toEqual([false, true, true, false, false]);
+    expect(panel.textContent).toContain(queHacer);
+    expect(panel.textContent).toContain('La más parecida está arriba');
   });
 
   it('CP-051-01-8 cada error lleva al detalle de su voucher, y desde «Ir al error» del voucher se abre su rastro', async () => {

@@ -1,12 +1,53 @@
+@if (rastro().comparacion; as comparacion) {
+  <section aria-labelledby="rastro-comparacion">
+    <h3 id="rastro-comparacion">Lo que dice el banco y lo que dice AX</h3>
+    <p>{{ rastro().error.quePaso }}</p>
+    <div class="caja-tabla">
+      <table class="tabla comparacion">
+        <caption class="solo-lector">El vale del banco y los registros de AX; lo que no coincide va resaltado</caption>
+        <thead>
+          <tr>
+            <th scope="col">Dato</th>
+            <th scope="col">Banco</th>
+            @for (cuenta of comparacion.cuentas; track cuenta.partidaId) {
+              <th scope="col">AX <span class="mono asiento">{{ cuenta.asiento ?? 'sin asiento' }}</span></th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (fila of filasDeLaComparacion(); track fila.dato) {
+            <tr>
+              <th scope="row">{{ fila.dato }}</th>
+              <td class="mono">{{ fila.banco }}</td>
+              @for (celda of fila.ax; track $index) {
+                <td class="mono" [class.no-coincide]="!celda.coincide">
+                  {{ celda.valor }}
+                  @if (!celda.coincide) {
+                    <span class="solo-lector">(no coincide)</span>
+                  }
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p><strong>Qué hacer:</strong> {{ rastro().error.queHacer }}</p>
+  </section>
+}
+
 <section aria-labelledby="rastro-error">
   <h3 id="rastro-error">El error</h3>
   <dl>
     <dt>Estado</dt>
     <dd><conc-estado dominio="error" [codigo]="rastro().error.estado" /></dd>
-    <dt>Qué pasó</dt>
-    <dd>{{ rastro().error.quePaso ?? '—' }}</dd>
-    <dt>Qué hacer</dt>
-    <dd>{{ rastro().error.queHacer ?? '—' }}</dd>
+    <!-- Con la comparación, ya lo dice ella -->
+    @if (rastro().comparacion === null) {
+      <dt>Qué pasó</dt>
+      <dd>{{ rastro().error.quePaso ?? '—' }}</dd>
+      <dt>Qué hacer</dt>
+      <dd>{{ rastro().error.queHacer ?? '—' }}</dd>
+    }
     <dt>Abierto el</dt>
     <dd>{{ rastro().error.abiertoAt | fechaHora }}</dd>
     <dt>Reprocesos</dt>
@@ -74,7 +115,13 @@
 <section aria-labelledby="rastro-encontro">
   <h3 id="rastro-encontro">Qué encontró</h3>
   @if (rastro().candidatas.length === 0 && rastro().parecidas.length === 0) {
-    <p>Ninguna cuenta por cobrar del reporte de AX con esos datos.</p>
+    <p>
+      {{
+        rastro().comparacion === null
+          ? 'Ninguna cuenta por cobrar del reporte de AX con esos datos.'
+          : 'Ninguna cuenta por cobrar con esos datos. La más parecida está arriba, junto al vale.'
+      }}
+    </p>
   }
   @for (grupo of grupos(); track grupo.titulo) {
     @if (grupo.cuentas.length > 0) {

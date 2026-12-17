@@ -2,6 +2,7 @@ package com.veris.conciliacion.batch.aplicacion.errores;
 
 import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
 import com.veris.conciliacion.batch.aplicacion.cruce.CruceQueryService;
+import com.veris.conciliacion.batch.aplicacion.errores.CausaDeErrorQueryService.CausaDelError;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
@@ -10,7 +11,9 @@ import com.veris.conciliacion.batch.persistencia.errores.ErrorConciliacionReposi
 import com.veris.conciliacion.batch.persistencia.errores.ErrorConciliacionRepository.ErrorFila;
 import com.veris.conciliacion.batch.persistencia.errores.ErrorConciliacionRepository.Pendiente;
 import com.veris.conciliacion.core.canonical.Money;
+import com.veris.conciliacion.core.matching.CausaDeRechazo;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -72,6 +75,7 @@ public class ErrorConciliacionQueryService {
     private final UsuarioQueryService usuarios;
     private final CruceQueryService cruces;
     private final VerificacionDeSobrante verificacion;
+    private final CausaDeErrorQueryService causas;
 
     public ErrorConciliacionQueryService(
             ErrorConciliacionRepository errores,
@@ -80,7 +84,8 @@ public class ErrorConciliacionQueryService {
             CatalogoQueryService catalogos,
             UsuarioQueryService usuarios,
             CruceQueryService cruces,
-            VerificacionDeSobrante verificacion) {
+            VerificacionDeSobrante verificacion,
+            CausaDeErrorQueryService causas) {
         this.errores = errores;
         this.vouchers = vouchers;
         this.ingesta = ingesta;
@@ -88,6 +93,7 @@ public class ErrorConciliacionQueryService {
         this.usuarios = usuarios;
         this.cruces = cruces;
         this.verificacion = verificacion;
+        this.causas = causas;
     }
 
     /** Qué hacer con un error de un motivo, provisional (AP-223). */
@@ -114,8 +120,15 @@ public class ErrorConciliacionQueryService {
                 .reduce(Money.CERO, Money::mas);
     }
 
-    /** Los errores pendientes de un motivo: cuántos y por cuánto, según el valor de sus vales, y qué hacer. */
-    public record PorMotivo(String motivo, String etiqueta, long cantidad, Money monto, String accionSugerida) {}
+    /**
+     * Los errores pendientes de un motivo: cuántos y por cuánto, según el valor de sus vales, y qué hacer.
+     *
+     * @param causas cuántos hay de cada causa, en un motivo que las distingue («Sin registro»); si no, vacía (AP-405)
+     */
+    public record PorMotivo(
+            String motivo, String etiqueta, long cantidad, Money monto, String accionSugerida, List<PorCausa> causas) {}
+
+    public record PorCausa(String causa, String etiqueta, long cantidad) {}
 
     /** Los errores de un corte, pendientes por motivo (CA-036-02). */
     public record ResumenDeErrores(long pendientes, long resueltos, List<PorMotivo> porMotivo) {}
@@ -135,14 +148,38 @@ public class ErrorConciliacionQueryService {
         Map<String, String> etiquetas = catalogos.etiquetasDeMotivos();
         List<PorMotivo> porMotivo = new ArrayList<>();
         cantidades.forEach((motivo, cantidad) -> porMotivo.add(new PorMotivo(
-                motivo, etiquetas.getOrDefault(motivo, motivo), cantidad, montos.get(motivo), accionSugerida(motivo))));
+                motivo,
+                etiquetas.getOrDefault(motivo, motivo),
+                cantidad,
+                montos.get(motivo),
+                accionSugerida(motivo),
+                CausaDeErrorQueryService.SIN_REGISTRO.equals(motivo) ? porCausa(corteId, pendientes) : List.of())));
         return new ResumenDeErrores(recuentos.pendientes(), recuentos.resueltos(), porMotivo);
+    }
+
+    /** Cuántos errores sin registro hay de cada causa, en el orden de las reglas (AP-405). */
+    private List<PorCausa> porCausa(long corteId, List<Pendiente> pendientes) {
+        Map<CausaDeRechazo, Long> cantidades = new EnumMap<>(CausaDeRechazo.class);
+        causas.causas(
+                        corteId,
+                        pendientes.stream()
+                                .filter(pendiente -> CausaDeErrorQueryService.SIN_REGISTRO.equals(pendiente.motivo()))
+                                .map(Pendiente::transaccionId)
+                                .toList())
+                .values()
+                .forEach(causa -> cantidades.merge(causa.causa(), 1L, Long::sum));
+        return cantidades.entrySet().stream()
+                .map(causa -> new PorCausa(
+                        causa.getKey().name(), CausaDeErrorQueryService.etiqueta(causa.getKey()), causa.getValue()))
+                .toList();
     }
 
     /**
      * Un error de la bandeja. El valor en el ERP y la diferencia solo se conocen cuando el error tiene una única cuenta
      * por cobrar candidata, como la diferencia de valor; en una partida en varias líneas, el valor es la suma de sus
      * líneas (AP-364).
+     *
+     * @param causa por qué no tiene registro, si es un error «Sin registro» que sigue en la bandeja (AP-405)
      */
     public record ErrorDeLaBandeja(
             long id,
@@ -160,7 +197,8 @@ public class ErrorConciliacionQueryService {
             String queHacer,
             List<String> accionesDisponibles,
             Optional<Asignado> asignadoA,
-            Optional<Long> corridaResolucionId) {}
+            Optional<Long> corridaResolucionId,
+            Optional<CausaDelError> causa) {}
 
     /** A quién se asignó la investigación de un error. */
     public record Asignado(long id, String nombre) {}
@@ -168,7 +206,10 @@ public class ErrorConciliacionQueryService {
     /** Un error, como en la bandeja (para responder a quien lo trató). */
     @Transactional(readOnly = true)
     public Optional<ErrorDeLaBandeja> porId(long errorId) {
-        return errores.porId(errorId).map(fila -> deLaBandeja(List.of(fila)).getFirst());
+        return errores.porId(errorId)
+                .map(fila -> deLaBandeja(
+                                List.of(fila), causasDe(errores.corteDe(errorId).orElseThrow(), List.of(fila)))
+                        .getFirst());
     }
 
     /** Una página de la bandeja, al estilo de Spring Data. */
@@ -178,28 +219,44 @@ public class ErrorConciliacionQueryService {
     /** Los errores de un corte, opcionalmente de un motivo y un estado, por páginas y en orden de id. */
     @Transactional(readOnly = true)
     public PaginaDeErrores bandeja(long corteId, String motivo, String estado, int pagina, int tamano) {
-        long total = errores.contar(corteId, motivo, estado);
-        List<ErrorDeLaBandeja> contenido =
-                deLaBandeja(errores.pagina(corteId, motivo, estado, (long) pagina * tamano, tamano));
+        List<ErrorFila> filas = errores.pagina(corteId, motivo, estado, (long) pagina * tamano, tamano);
+        return pagina(
+                deLaBandeja(filas, causasDe(corteId, filas)), errores.contar(corteId, motivo, estado), pagina, tamano);
+    }
+
+    private static PaginaDeErrores pagina(List<ErrorDeLaBandeja> contenido, long total, int pagina, int tamano) {
         int totalPaginas = tamano == 0 ? 0 : (int) ((total + tamano - 1) / tamano);
         return new PaginaDeErrores(contenido, pagina, tamano, total, totalPaginas);
     }
 
-    /** Todos los errores de un corte, en orden de id, por páginas de la bandeja (para el exportable de errores). */
+    private Map<Long, CausaDelError> causasDe(long corteId, List<ErrorFila> filas) {
+        return causas.causas(
+                corteId,
+                filas.stream()
+                        .filter(fila -> CausaDeErrorQueryService.aplica(fila.motivo(), fila.estado()))
+                        .map(ErrorFila::transaccionId)
+                        .toList());
+    }
+
+    /**
+     * Todos los errores de un corte, en orden de id, por páginas (para el exportable de errores). Van sin su causa, que el
+     * exportable no lleva (AP-405).
+     */
     @Transactional(readOnly = true)
     public List<ErrorDeLaBandeja> todosDelCorte(long corteId) {
         List<ErrorDeLaBandeja> todos = new ArrayList<>();
-        int pagina = 0;
-        PaginaDeErrores actual;
+        List<ErrorFila> filas;
+        long desde = 0;
         do {
-            actual = bandeja(corteId, null, null, pagina++, IDS_POR_CONSULTA);
-            todos.addAll(actual.contenido());
-        } while (pagina < actual.totalPaginas());
+            filas = errores.pagina(corteId, null, null, desde, IDS_POR_CONSULTA);
+            todos.addAll(deLaBandeja(filas, Map.of()));
+            desde += filas.size();
+        } while (filas.size() == IDS_POR_CONSULTA);
         return todos;
     }
 
     /** Lo de otros dueños se pide una vez por página: vales, cuentas por cobrar, usuarios y cruces. */
-    private List<ErrorDeLaBandeja> deLaBandeja(List<ErrorFila> filas) {
+    private List<ErrorDeLaBandeja> deLaBandeja(List<ErrorFila> filas, Map<Long, CausaDelError> causaDelVale) {
         Map<Long, VoucherDeCorrida> delVoucher = new HashMap<>();
         vouchers.porIds(filas.stream().map(ErrorFila::transaccionId).toList())
                 .forEach(voucher -> delVoucher.put(voucher.id(), voucher));
@@ -265,12 +322,15 @@ public class ErrorConciliacionQueryService {
                             : List.of(),
                     Optional.ofNullable(fila.asignadoA())
                             .map(id -> new Asignado(id, nombres.getOrDefault(id, "Usuario " + id))),
-                    Optional.ofNullable(fila.resueltoMatchId()).map(corridaDelCruce::get)));
+                    Optional.ofNullable(fila.resueltoMatchId()).map(corridaDelCruce::get),
+                    CausaDeErrorQueryService.aplica(fila.motivo(), fila.estado())
+                            ? Optional.ofNullable(causaDelVale.get(fila.transaccionId()))
+                            : Optional.empty()));
         }
         return contenido;
     }
 
-    private static boolean tratable(String estado) {
+    static boolean tratable(String estado) {
         return "ABIERTO".equals(estado) || "EN_INVESTIGACION".equals(estado);
     }
 

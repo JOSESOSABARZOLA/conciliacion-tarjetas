@@ -1,10 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { CuentaPorCobrarDelRastro, RastroDeError } from '../../core/api/contrato';
+import { ComparacionConAx, CuentaPorCobrarDelRastro, RastroDeError } from '../../core/api/contrato';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { datoEnPalabras, datosEnPalabras } from '../../shared/formato/datos-del-cruce';
+import { formatearFecha, formatearImporte } from '../../shared/formato/formatos';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
+
+type DatosComparados = ComparacionConAx['vale'];
 
 /**
  * El rastro de un error (OPA-081; HU-040, HU-051; AP-276): de dónde viene el vale, con qué lo buscó el motor, qué
@@ -64,6 +67,22 @@ import { ImportePipe } from '../../shared/formato/importe-pipe';
       border: 1px solid var(--conc-borde);
       border-radius: var(--conc-radio-control);
     }
+    section > p {
+      margin: 0 0 8px;
+    }
+    .comparacion th[scope='row'] {
+      text-align: left;
+      font-weight: 600;
+    }
+    .comparacion th,
+    .comparacion td {
+      padding: 8px;
+    }
+    .asiento {
+      display: block;
+      font-weight: 400;
+      color: var(--conc-texto-secundario);
+    }
     .no-coincide {
       font-weight: 600;
       color: var(--conc-peligro);
@@ -94,6 +113,29 @@ export class RastroDelError {
       cuentas: this.rastro().parecidas,
     },
   ]);
+
+  /** El vale y cada cuenta por cobrar de su causa, dato a dato, para leerlos lado a lado en el panel (AP-405). */
+  protected readonly filasDeLaComparacion = computed(() => {
+    const comparacion = this.rastro().comparacion;
+    if (comparacion === null) {
+      return [];
+    }
+    const fila = (dato: string, campo: string, de: (registro: DatosComparados) => string) => ({
+      dato,
+      banco: de(comparacion.vale),
+      ax: comparacion.cuentas.map((cuenta) => ({
+        valor: de(cuenta),
+        coincide: !cuenta.noCoinciden.includes(campo),
+      })),
+    });
+    return [
+      fila('Lote', 'lote', (registro) => registro.lote ?? '—'),
+      fila('Vale', 'voucher', (registro) => registro.voucher ?? '—'),
+      fila('Autorización', 'autorizacion', (registro) => registro.autorizacion ?? '—'),
+      fila('Valor', 'valor', (registro) => formatearImporte(registro.valor)),
+      fila('Fecha', 'fecha', (registro) => formatearFecha(registro.fecha)),
+    ];
+  });
 
   protected describirNivel(nivel: RastroDeError['busqueda']['niveles'][number]): string {
     return `${datosEnPalabras(nivel.llaves)}${nivel.conConfirmacion ? ' (lo confirma una persona)' : ' (concilia solo)'}`;
