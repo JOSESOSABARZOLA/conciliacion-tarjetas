@@ -11,8 +11,8 @@ import {
 import { API } from './ruta';
 
 /**
- * La conciliación de un corte contra el estado de cuenta (OPA-075 a OPA-078, OPA-084, OPA-085 y OPA-087; AP-226, AP-277,
- * AP-286, AP-296, AP-372).
+ * La conciliación de un corte contra el estado de cuenta (OPA-075 a OPA-078, OPA-084, OPA-085, OPA-087 y OPA-090;
+ * AP-226, AP-277, AP-286, AP-296, AP-372, AP-403).
  */
 @Injectable({ providedIn: 'root' })
 export class EstadoDeCuentaApi {
@@ -21,6 +21,11 @@ export class EstadoDeCuentaApi {
   /** OPA-084 (AP-286): el libro de cuadre del corte en Excel; lo genera el backend al momento y queda en la auditoría. */
   rutaDelLibroDeCuadre(corteId: number): string {
     return `${API}/cortes/${corteId}/libro-de-cuadre.xlsx`;
+  }
+
+  /** OPA-090 (AP-403): la plantilla de apoyo del corte, con los vales que el banco ya pagó; solo para quien opera. */
+  rutaDeLaPlantilla(corteId: number): string {
+    return `${API}/cortes/${corteId}/plantilla.xlsx`;
   }
 
   vista(corteId: number): Observable<EstadoDeCuenta> {

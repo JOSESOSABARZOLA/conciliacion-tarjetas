@@ -485,6 +485,51 @@ describe('EstadoCuenta', () => {
     expect(enlace.hasAttribute('download')).toBe(true);
   });
 
+  describe('CP-041-01-36 la plantilla de apoyo (AP-403)', () => {
+    const conResumen = (cambios: Partial<EstadoDeCuenta['resumen']>): EstadoDeCuenta => ({
+      ...VISTA,
+      resumen: { ...VISTA.resumen, ...cambios },
+    });
+    const enlace = (elemento: HTMLElement) =>
+      Array.from(elemento.querySelectorAll('a')).find((a) => a.textContent?.includes('Plantilla (Excel)'));
+    const nota = (elemento: HTMLElement) => elemento.querySelector('.falta-para-la-plantilla')?.textContent;
+
+    it('con el banco decidido y algo pagado, quien opera la descarga', async () => {
+      const { elemento } = await abrir(
+        true,
+        conResumen({ bancoListo: true, liquidacionesPorDecidir: 0, confirmadasConDiferencia: 1 }),
+      );
+
+      expect(enlace(elemento)?.getAttribute('href')).toBe('/api/v1/cortes/7/plantilla.xlsx');
+      expect(enlace(elemento)?.hasAttribute('download')).toBe(true);
+      expect(nota(elemento)).toBeUndefined();
+    });
+
+    it('con liquidaciones por decidir dice cuántas faltan en lugar del enlace', async () => {
+      const { elemento } = await abrir(true);
+
+      expect(enlace(elemento)).toBeUndefined();
+      expect(nota(elemento)).toContain('cuando se decidan las 2 liquidaciones que faltan');
+    });
+
+    it('sin nada pagado dice que espera al banco', async () => {
+      const { elemento } = await abrir(true, conResumen({ bancoListo: true, liquidacionesPorDecidir: 0 }));
+
+      expect(enlace(elemento)).toBeUndefined();
+      expect(nota(elemento)).toContain('cuando el banco pague alguna liquidación');
+    });
+
+    it('quien solo consulta no ve ni el enlace ni la nota', async () => {
+      const { elemento } = await abrir(
+        false,
+        conResumen({ bancoListo: true, liquidacionesPorDecidir: 0, confirmadas: 1 }),
+      );
+
+      expect(enlace(elemento)).toBeUndefined();
+      expect(nota(elemento)).toBeUndefined();
+    });
+  });
+
   it('CP-041-01-29 una liquidación con varias acreditaciones posibles muestra sus créditos, su suma y su diferencia del backend, con las acciones para decidir (AP-296)', async () => {
     const { elemento, estable } = await abrir(true, POR_REVISAR);
     await verTodas(elemento, estable);

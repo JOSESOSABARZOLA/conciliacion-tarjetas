@@ -84,6 +84,9 @@ public class SeguridadConfig {
                                 BASE + "/cortes/*/rechazados-banco.xlsx",
                                 BASE + "/cortes/*/pendientes-ax.xlsx")
                         .hasAnyRole(OPERAN)
+                        // La plantilla de apoyo (AP-403)
+                        .requestMatchers(HttpMethod.GET, BASE + "/cortes/*/plantilla.xlsx")
+                        .hasAnyRole(OPERAN)
                         // La exportación (AP-228): vista previa y transiciones del archivo
                         .requestMatchers(HttpMethod.POST, BASE + "/exportaciones/**")
                         .hasAnyRole(OPERAN)
