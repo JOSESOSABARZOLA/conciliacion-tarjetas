@@ -29,7 +29,7 @@ import org.apache.poi.xssf.streaming.SXSSFWorkbook;
  * {@code double}. Nunca se escribe una fórmula. Escribe por bloques, sin guardar todo el libro en memoria.
  *
  * <p>Los tres reportes de la pantalla del corte piden además una {@link Presentacion} para leerlos en Excel (AP-396). Los
- * demás libros no la piden y salen igual que siempre.
+ * demás libros no la piden y salen igual que siempre. El libro de cuadre lleva en cada hoja un {@link Diseno}.
  */
 public final class LibroDeSalida {
 
@@ -94,6 +94,10 @@ public final class LibroDeSalida {
         ColorDeColumna(IndexedColors fondo) {
             this.fondo = fondo;
         }
+
+        IndexedColors fondo() {
+            return fondo;
+        }
     }
 
     /**
@@ -102,6 +106,7 @@ public final class LibroDeSalida {
      * @param filas cada fila con tantos valores como encabezados; un nulo es una celda vacía
      * @param tipos uno por encabezado
      * @param colores el color de las columnas que lo llevan, por su encabezado
+     * @param diseno si lo lleva, decide toda la forma de la hoja y {@code presentacion} no se usa
      */
     public record Hoja(
             String nombre,
@@ -109,7 +114,8 @@ public final class LibroDeSalida {
             List<List<String>> filas,
             List<TipoDeColumna> tipos,
             Presentacion presentacion,
-            Map<String, ColorDeColumna> colores) {
+            Map<String, ColorDeColumna> colores,
+            Optional<Diseno> diseno) {
 
         public Hoja {
             tipos = List.copyOf(tipos);
@@ -120,6 +126,22 @@ public final class LibroDeSalida {
             if (!encabezados.containsAll(colores.keySet())) {
                 throw new IllegalArgumentException("La hoja " + nombre + " da color a una columna que no tiene");
             }
+        }
+
+        /** Una hoja sin diseño. */
+        public Hoja(
+                String nombre,
+                List<String> encabezados,
+                List<List<String>> filas,
+                List<TipoDeColumna> tipos,
+                Presentacion presentacion,
+                Map<String, ColorDeColumna> colores) {
+            this(nombre, encabezados, filas, tipos, presentacion, colores, Optional.empty());
+        }
+
+        /** La misma hoja, con ese diseño. */
+        public Hoja con(Diseno nuevo) {
+            return new Hoja(nombre, encabezados, filas, tipos, presentacion, colores, Optional.of(nuevo));
         }
 
         /** Una hoja sin colores. */
@@ -161,7 +183,12 @@ public final class LibroDeSalida {
     public static void escribir(List<Hoja> hojas, OutputStream salida) throws IOException {
         try (SXSSFWorkbook libro = new SXSSFWorkbook(FILAS_EN_MEMORIA)) {
             Estilos estilos = estilos(libro);
+            HojaConDiseno conDiseno = new HojaConDiseno(libro);
             for (Hoja hoja : hojas) {
+                if (hoja.diseno().isPresent()) {
+                    conDiseno.escribir(hoja, hoja.diseno().get());
+                    continue;
+                }
                 Sheet pagina = libro.createSheet(hoja.nombre());
                 boolean simple = hoja.presentacion() == Presentacion.SIMPLE;
                 List<String> totales = hoja.presentacion() == Presentacion.LISTA_CON_TOTAL ? totales(hoja) : List.of();
@@ -339,6 +366,18 @@ public final class LibroDeSalida {
                 case ENTERO -> entero(celda, valor, color == null ? estilos.entero() : color.entero());
                 case TEXTO -> celda.setCellValue(valor);
             }
+        }
+    }
+
+    /** El valor de una celda con su tipo; un nulo la deja vacía. Si es un número, la celda queda con ese estilo. */
+    static void valor(Cell celda, String valor, TipoDeColumna tipo, CellStyle estilo) {
+        if (valor == null) {
+            return;
+        }
+        switch (tipo) {
+            case IMPORTE -> importe(celda, valor, estilo);
+            case ENTERO -> entero(celda, valor, estilo);
+            case TEXTO -> celda.setCellValue(valor);
         }
     }
 

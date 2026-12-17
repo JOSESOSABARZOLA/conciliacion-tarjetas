@@ -26,8 +26,11 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFCellStyle;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -249,6 +252,7 @@ class ExportacionCompletaTest {
         byte[] conciliado = descargar("/api/v1/cortes/" + corte + "/exportables/conciliado.xlsx");
         List<List<String>> filas = filas(conciliado);
         assertThat(filas.getFirst()).startsWith("Liquidación", "Vale", "Lote");
+        sinDiseno(conciliado);
         BigDecimal suma = filas.stream()
                 .skip(1)
                 .map(fila -> new BigDecimal(fila.get(5)))
@@ -389,6 +393,21 @@ class ExportacionCompletaTest {
             }
         }
         return filas;
+    }
+
+    /** Los exportables no llevan el diseño del libro de cuadre (AP-400): Calibri, negrita y columnas de 22. */
+    private static void sinDiseno(byte[] libro) throws Exception {
+        try (XSSFWorkbook excel = new XSSFWorkbook(new ByteArrayInputStream(libro))) {
+            XSSFSheet hoja = excel.getSheetAt(0);
+            XSSFCellStyle encabezado = hoja.getRow(0).getCell(0).getCellStyle();
+            assertThat(encabezado.getFont().getFontName()).isEqualTo("Calibri");
+            assertThat(encabezado.getFont().getBold()).isTrue();
+            assertThat(encabezado.getFillPattern()).isEqualTo(FillPatternType.NO_FILL);
+            assertThat(hoja.getRow(1).getCell(0).getCellStyle().getIndex()).isZero();
+            assertThat(hoja.getColumnWidth(0)).isEqualTo(22 * 256);
+            assertThat(hoja.getPaneInformation()).isNull();
+            assertThat(hoja.getTabColor()).isNull();
+        }
     }
 
     private int auditadas(String accion, long registro) {
