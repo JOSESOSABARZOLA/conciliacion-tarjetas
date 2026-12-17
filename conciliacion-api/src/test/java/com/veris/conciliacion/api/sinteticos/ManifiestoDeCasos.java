@@ -100,6 +100,8 @@ final class ManifiestoDeCasos {
                 .append(" `EUT9VL`: ")
                 .append(totales(escenario))
                 .append(".\n")
+                .append("- El total de cada bloque no suma el vale rechazado por el liquidador, que no paga nada")
+                .append(" (AP-409).\n")
                 .append("- El de Visa repite la fila de cabecera entre sus dos bloques (DIN-10).\n")
                 .append("- La variante descuadrada es otra semana, con el total del primer bloque de cada archivo")
                 .append(" salvo el de Visa un centavo por encima: se rechaza con el cuadre por bloque.\n")

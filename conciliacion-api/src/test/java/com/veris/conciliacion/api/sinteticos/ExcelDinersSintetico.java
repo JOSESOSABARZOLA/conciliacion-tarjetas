@@ -156,13 +156,16 @@ final class ExcelDinersSintetico {
             destino.accept(
                     columnas.stream().map(columna -> valor(columna, vale)).toList());
         }
-        BigDecimal total = suma(bloque, ValeSintetico::total);
+        // Los rechazados están en el detalle, pero el total no los suma, como en las entregas reales (AP-406, AP-409)
+        List<ValeSintetico> sumados =
+                bloque.stream().filter(vale -> !vale.rechazado()).toList();
+        BigDecimal total = suma(sumados, ValeSintetico::total);
         Map<String, Celda> importes = Map.of(
                 "EUT7VL", new Celda.Numero(totalDescuadrado ? total.add(UN_CENTAVO) : total),
-                "EUT8VL", new Celda.Numero(suma(bloque, ValeSintetico::comision)),
-                "EUT9VL", new Celda.Numero(suma(bloque, ValeSintetico::valorPago)),
-                "EUUAVL", new Celda.Numero(suma(bloque, ValeSintetico::retencionIva)),
-                "EURETE", new Celda.Numero(suma(bloque, ValeSintetico::retencionRenta)));
+                "EUT8VL", new Celda.Numero(suma(sumados, ValeSintetico::comision)),
+                "EUT9VL", new Celda.Numero(suma(sumados, ValeSintetico::valorPago)),
+                "EUUAVL", new Celda.Numero(suma(sumados, ValeSintetico::retencionIva)),
+                "EURETE", new Celda.Numero(suma(sumados, ValeSintetico::retencionRenta)));
         destino.accept(resumen(columnas, TIPO_TOTAL, comunes, importes));
     }
 

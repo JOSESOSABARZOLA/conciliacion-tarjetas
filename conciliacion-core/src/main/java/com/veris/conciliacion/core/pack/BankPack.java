@@ -350,12 +350,20 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
         }
         List<String> importes = new ArrayList<>();
         cuadre.path("importes").forEach(importe -> importes.add(Recorrido.texto(importe)));
+        JsonNode detalle = cuadre.path("tipo_detalle");
+        List<String> tiposDetalle = new ArrayList<>();
+        if (detalle.isArray()) {
+            detalle.forEach(tipo -> tiposDetalle.add(Recorrido.texto(tipo)));
+        } else {
+            tiposDetalle.add(Recorrido.texto(detalle));
+        }
         return Optional.of(new CuadrePorBloque(
                 Recorrido.texto(cuadre.path("campo_tipo")),
                 Recorrido.texto(cuadre.path("tipo_inicio")),
-                Recorrido.texto(cuadre.path("tipo_detalle")),
+                tiposDetalle,
                 Recorrido.texto(cuadre.path("tipo_total")),
                 importes,
+                cuadre.path("sin_rechazados").asBoolean(false),
                 Optional.of(cuadre.path("campo_fecha_pago"))
                         .filter(campo -> !campo.isMissingNode())
                         .map(Recorrido::texto)));

@@ -131,7 +131,8 @@ record EscenarioDiners(LocalDate corte, List<ValeSintetico> vales, List<PartidaB
                 fecha,
                 total,
                 comision,
-                total.subtract(comision),
+                // El liquidador no paga nada de un vale que rechazó (AP-406)
+                caso == CasoSintetico.RECHAZO_BANCO ? BigDecimal.ZERO : total.subtract(comision),
                 conRetenciones ? RETENCION_IVA_SINTETICA : BigDecimal.ZERO,
                 conRetenciones ? RETENCION_RENTA_SINTETICA : BigDecimal.ZERO,
                 caso == CasoSintetico.EXACTO_DIFERIDO ? CUOTAS_DIFERIDO : 0,

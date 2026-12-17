@@ -679,8 +679,12 @@ class CorridaServiceTest {
                 escenario.zip());
         assertThat(comisiones).isEqualByComparingTo(deLasLiquidaciones);
         assertThat(jdbc.queryForObject("SELECT resultados->'avisos' FROM corridas WHERE id = ?", String.class, corrida))
-                .as("todos cumplen DIN-14")
-                .doesNotContain("DIN-14");
+                .as("solo el rechazado, que Diners no paga, incumple DIN-14: se cuenta y no abre otro error (AP-409)")
+                .contains("1 vales no cumplen las fórmulas del pack (DIN-14)");
+        assertThat(contar(
+                        "SELECT count(*) FROM errores_conciliacion WHERE corrida_id = ? AND motivo = 'FORMULA_INCUMPLIDA'",
+                        corrida))
+                .isZero();
     }
 
     @Test
@@ -954,7 +958,8 @@ class CorridaServiceTest {
                 .hasEntrySatisfying(
                         "avisos",
                         avisos -> assertThat((String) avisos)
-                                .contains("1 vales no cumplen las fórmulas del pack (DIN-14)"));
+                                .as("este y el rechazado, que Diners no paga (AP-409)")
+                                .contains("2 vales no cumplen las fórmulas del pack (DIN-14)"));
         long liquidacion = ((Number) error.get("liquidacion")).longValue();
         String numero = jdbc.queryForObject(
                 "SELECT numero_liquidacion FROM liquidaciones WHERE id = ?", String.class, liquidacion);

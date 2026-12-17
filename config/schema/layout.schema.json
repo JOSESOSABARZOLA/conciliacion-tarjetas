@@ -162,9 +162,19 @@
       "properties": {
         "campo_tipo": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
         "tipo_inicio": { "$ref": "#/$defs/texto" },
-        "tipo_detalle": { "$ref": "#/$defs/texto" },
+        "tipo_detalle": {
+          "description": "El tipo de los registros que son un vale, o la lista si son varios (AP-409)",
+          "oneOf": [
+            { "$ref": "#/$defs/texto" },
+            { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/texto" } }
+          ]
+        },
         "tipo_total": { "$ref": "#/$defs/texto" },
         "importes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" } },
+        "sin_rechazados": {
+          "description": "Si el total del bloque no suma los vales rechazados por el liquidador (calculos.rechazos.condicion; AP-409)",
+          "type": "boolean"
+        },
         "campo_fecha_pago": {
           "description": "Campo de tipo fecha del layout cuya columna, en el registro de inicio, trae la fecha de pago del bloque (AP-285)",
           "type": "string",

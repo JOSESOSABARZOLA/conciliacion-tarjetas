@@ -38,7 +38,7 @@ archivo:
     - { patron_nombre: "LIQUIDADOS_IDMC.XLS", marca: MASTERCARD }
     - { patron_nombre: "LIQUIDADOS_DC.XLS",   marca: DINERS }       # también lo de Discover que trae (AP-361)
 campos:
-  - { origen: EUN5NU, destino: tipo_registro,      tipo: string,  obligatorio: true }   # 1 cabecera, 2 detalle, 3 total
+  - { origen: EUN5NU, destino: tipo_registro,      tipo: string,  obligatorio: true }   # 1 cabecera, 2 y 5 detalle, 3 total
   - { origen: EUNUVA, destino: voucher,            tipo: string }                       # confirmado
   - { origen: EUPHXT, destino: ignorar,            tipo: string }                       # tarjeta enmascarada: solo en raw
   - { origen: EUOENU, destino: fecha_vale,         tipo: fecha,   formato_origen: "AAAAMMDD",
@@ -82,14 +82,18 @@ filtros_exclusion:
 derivados:
   - { destino: numero_liquidacion_corto, expresion: "ultimos_digitos(numero_liquidacion, 5)" }   # DIN-11
 # El registro de total de cada bloque trae la suma del detalle en las tres columnas de importe (AP-009 §4.1, en los 21
-# bloques de la muestra). Si no cuadra, se rechaza el archivo (AP-188 b). Un tipo que no es 1, 2 ni 3, como el 4 de
+# bloques de la muestra), menos los vales que rechazó el liquidador: están en el detalle y el total no los suma (visto en
+# dos entregas reales de noviembre; AP-406, AP-409). Si no cuadra, se rechaza el archivo (AP-188 b).
+# Los registros de tipo 5 son vales, igual que los de tipo 2 (VERIS: la analista, 17-dic-2026; AP-409). Ningún archivo
+# visto los trae todavía: si el total no los suma, el cuadre lo dirá. Un tipo que no es 1, 2, 3 ni 5, como el 4 de
 # ajustes, se aparta con un aviso (CA-016-04; Q-46)
 cuadre_por_bloque:
   campo_tipo: tipo_registro
   tipo_inicio: "1"
-  tipo_detalle: "2"
+  tipo_detalle: ["2", "5"]
   tipo_total: "3"
   importes: [valor_total, comision, valor_pago]
+  sin_rechazados: true                     # la condición, en calculos.yaml (rechazos)
   # En el registro 1, EUOENU no es la fecha del vale sino la fecha de pago de la liquidación del bloque: catálogo de
   # formato del SFTP, entregado el 03-dic-2026 (VERIS; IR-09). Solo informativa (AP-285)
   campo_fecha_pago: fecha_vale

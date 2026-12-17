@@ -105,6 +105,7 @@ La ingesta guarda la copia del archivo en el almacén antes de nada, lo registra
   4. En cada revisión, cada `CONCILIACION_RECEPCION_INTERVALO`, se entrega lo nuevo a la ingesta como el usuario `SISTEMA`. La primera revisión es al cumplirse el primer intervalo.
 - **Nada se borra ni se mueve en la carpeta.** Lo ya entregado se recuerda en memoria. Tras un reinicio se vuelve a entregar, y la ingesta lo reconoce como repetido.
 - **Validar una liquidación es leerla** con el layout de su pack. Se rechaza si no se puede leer, si su cabecera no es la del layout o si un bloque no cuadra. Si se valida, se le asegura el corte: la semana de miércoles a martes de su vale más reciente (AP-188). Sus metadatos guardan lo que declara el banco en sus registros de total, para la ecuación de control (AP-191).
+- **El total de un bloque no suma los vales rechazados por el liquidador** (AP-409): Diners los lista en el detalle, con su causal, y los deja fuera del total. El cuadre los aparta con la condición de rechazo del pack y guarda su importe en `declarado.rechazados`; la ecuación de control lo añade al total declarado para compararlo con todos los vales. Los registros de tipo 2 y de tipo 5 son vales; otro tipo desconocido se aparta (CA-016-04).
 - **El archivo validado espera su corrida**, que lo normaliza (AP-191, decisión 1).
 - **Solo datos sintéticos:** ningún archivo real de los bancos entra en esa carpeta ni en el repositorio.
 

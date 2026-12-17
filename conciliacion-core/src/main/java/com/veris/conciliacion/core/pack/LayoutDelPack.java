@@ -141,18 +141,23 @@ public record LayoutDelPack(
      * Los bloques del archivo (AP-188 b): cada uno empieza con un registro de inicio, sigue con el detalle y termina con
      * un total, que trae la suma del detalle en los campos de {@code importes}.
      *
+     * @param tiposDetalle los tipos de registro que son un vale (AP-409: en Diners, 2 y 5)
+     * @param sinRechazados si el total del bloque no suma los vales que rechazó el liquidador, según la condición de
+     *     rechazo del pack (AP-409)
      * @param campoFechaPago el campo cuya columna, en el registro de inicio, trae la fecha de pago del bloque; vacío si
      *     el archivo no la trae (AP-285)
      */
     public record CuadrePorBloque(
             String campoTipo,
             String tipoInicio,
-            String tipoDetalle,
+            List<String> tiposDetalle,
             String tipoTotal,
             List<String> importes,
+            boolean sinRechazados,
             Optional<String> campoFechaPago) {
 
         public CuadrePorBloque {
+            tiposDetalle = List.copyOf(tiposDetalle);
             importes = List.copyOf(importes);
             Objects.requireNonNull(campoFechaPago, "campoFechaPago");
         }
