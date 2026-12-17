@@ -478,15 +478,25 @@ class EstadoDeCuentaTest {
             assertThat(tabla.getLastRowNum()).isEqualTo(liquidaciones + 1);
             Row total = tabla.getRow(tabla.getLastRowNum());
             assertThat(total.getCell(0).getStringCellValue()).isEqualTo("Total");
-            assertThat(numero(total.getCell(4)))
+            assertThat(numero(total.getCell(2)))
                     .as("el total del vale de la tabla dinámica es la suma de la base")
                     .isEqualByComparingTo(sumaDeLaBase);
-            assertThat(numero(total.getCell(9)))
+            assertThat(numero(total.getCell(7)))
                     .as("las mismas cifras que el panel")
                     .isEqualByComparingTo(importe(JsonPath.read(vista, "$.resumen.totales.valorEsperado")));
-            assertThat(numero(total.getCell(13)))
+            assertThat(total.getLastCellNum()).as("nueve columnas (AP-399)").isEqualTo((short) 9);
+            assertThat(total.getCell(8).getStringCellValue()).isEqualTo("No cuadra");
+            for (Row fila : tabla) {
+                for (int columna = 0; columna < 9; columna++) {
+                    assertThat(fondo(tabla, fila.getRowNum(), columna)).isEqualTo(IndexedColors.PALE_BLUE.getIndex());
+                }
+            }
+            Map<String, Row> control = new HashMap<>();
+            excel.getSheet("Resumen").forEach(fila -> control.put(textos(fila).getFirst(), fila));
+            assertThat(numero(control.get("Acreditado a las liquidaciones").getCell(2)))
+                    .as("el control con el banco sigue en el resumen")
                     .isEqualByComparingTo(importe(JsonPath.read(vista, "$.resumen.totales.acreditado")));
-            assertThat(total.getCell(15).getStringCellValue()).isEqualTo("No cuadra");
+            assertThat(control.get("Control").getCell(3).getStringCellValue()).startsWith("No cuadra");
 
             Sheet banco = excel.getSheet("Estado de cuenta");
             List<String> liquidacionesDelBanco = new ArrayList<>();
@@ -951,19 +961,6 @@ class EstadoDeCuentaTest {
                     .as("lo acreditado del panel, con el pago entero")
                     .isEqualByComparingTo(importe(JsonPath.read(despues, "$.resumen.totales.acreditado")));
             assertThat(numero(total.getCell(8))).isEqualByComparingTo(bancoDeLosQueCruzan);
-            Sheet dinamica = excel.getSheet("Tabla dinámica");
-            Row suya = null;
-            for (int fila = 1; fila <= dinamica.getLastRowNum(); fila++) {
-                if (conVarias.equals(textos(dinamica.getRow(fila)).get(0))) {
-                    suya = dinamica.getRow(fila);
-                }
-            }
-            assertThat(suya).isNotNull();
-            assertThat(textos(suya).get(10))
-                    .as("la fecha del último crédito")
-                    .isEqualTo(escenario.fechaCorte().plusDays(5).toString());
-            assertThat(textos(suya).get(12)).isEqualTo("DOC-SINT-202 + DOC-SINT-302");
-            assertThat(numero(suya.getCell(13))).isEqualByComparingTo(esperado);
         }
     }
 

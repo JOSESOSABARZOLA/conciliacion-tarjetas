@@ -86,7 +86,8 @@ public final class LibroDeSalida {
     /** El fondo de una columna entera, también en sus celdas vacías, para encontrarla de un vistazo (AP-398). */
     public enum ColorDeColumna {
         VERDE_CLARO(IndexedColors.LIGHT_GREEN),
-        AMARILLO(IndexedColors.YELLOW);
+        AMARILLO(IndexedColors.YELLOW),
+        CELESTE(IndexedColors.PALE_BLUE);
 
         private final IndexedColors fondo;
 

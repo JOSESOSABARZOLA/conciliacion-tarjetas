@@ -4,7 +4,6 @@ import com.veris.conciliacion.batch.aplicacion.auditoria.AuditoriaService;
 import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService.CorteDeBanco;
-import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.FechaDePago;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.LineaDeLiquidacion;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.MovimientosDelLibro;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resultado;
@@ -45,7 +44,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -387,7 +385,7 @@ public class LibroDeCuadreService {
                     "Estado de cuenta",
                     null,
                     null,
-                    "Sin estado de cuenta cargado: la tabla dinámica va sin la parte del banco (D-L6)"));
+                    "Sin estado de cuenta cargado: el libro va sin la parte del banco (D-L6)"));
         }
         return new Hoja("Resumen", ENCABEZADOS_DEL_RESUMEN, filas, TIPOS_DEL_RESUMEN);
     }
@@ -534,116 +532,66 @@ public class LibroDeCuadreService {
         return colores;
     }
 
-    /** La tabla dinámica por liquidación y su cruce con el banco (paso 5), con una fila de totales. */
+    /**
+     * La tabla dinámica de la analista (paso 5): una fila por liquidación con sus sumas y su resultado frente al
+     * banco, y una de totales, en celeste. El crédito y la diferencia van en la hoja del estado de cuenta (AP-399).
+     *
+     * @param conEstadoDeCuenta si hay un estado de cuenta cargado; sin él, el resultado va vacío (D-L6)
+     */
     static Hoja tablaDinamica(Columnas columnas, Vista vista, boolean conEstadoDeCuenta) {
+        String comision = columnas.codigo("comision");
         List<String> encabezados = List.of(
                 "Liquidación",
-                columnas.cincoDigitos(),
-                "Fecha de corte",
-                "Vales",
-                T_VALE,
-                "Comisión (" + columnas.codigo("comision") + ")",
+                "Liquidación (5 dígitos)",
+                "Suma de Total Vale (" + comision + " + " + columnas.codigo(VALOR_PAGO) + ")",
+                "Comisión (" + comision + ")",
                 columnas.conCodigo(VALOR_PAGO),
                 columnas.conCodigo(IVA),
                 columnas.conCodigo(RENTA),
                 BANCO,
-                "Fecha del crédito",
-                "Concepto del crédito",
-                "Documento del crédito",
-                "Monto acreditado",
-                "Diferencia (acreditado − BANCO)",
-                "Resultado",
-                "Semáforo",
-                FECHA_DE_PAGO,
-                "De dónde sale la fecha de pago");
-        List<TipoDeColumna> tipos =
-                new ArrayList<>(List.of(TipoDeColumna.TEXTO, TipoDeColumna.TEXTO, TipoDeColumna.TEXTO));
-        tipos.add(TipoDeColumna.ENTERO);
+                "Resultado");
+        List<TipoDeColumna> tipos = new ArrayList<>(Collections.nCopies(2, TipoDeColumna.TEXTO));
         tipos.addAll(Collections.nCopies(6, TipoDeColumna.IMPORTE));
-        tipos.addAll(Collections.nCopies(3, TipoDeColumna.TEXTO));
-        tipos.addAll(Collections.nCopies(2, TipoDeColumna.IMPORTE));
-        tipos.addAll(Collections.nCopies(4, TipoDeColumna.TEXTO));
+        tipos.add(TipoDeColumna.TEXTO);
         List<List<String>> filas = new ArrayList<>();
         for (LineaDeLiquidacion linea : vista.liquidaciones()) {
-            filas.add(liquidacion(linea, conEstadoDeCuenta));
+            filas.add(sumas(
+                    linea.numeroLiquidacion().orElse(null),
+                    linea.numeroLiquidacion5d().orElse(null),
+                    linea.sumas(),
+                    linea.valorEsperado(),
+                    conEstadoDeCuenta ? RESULTADOS.get(linea.resultado()) : null));
         }
         // Los mismos totales que la fila de totales de SCR-011 (AP-287)
         Totales totales = vista.resumen().totales();
-        filas.add(totales(totales.sumas(), totales, conEstadoDeCuenta));
-        return new Hoja("Tabla dinámica", encabezados, filas, tipos);
+        filas.add(sumas(
+                "Total",
+                null,
+                totales.sumas(),
+                totales.valorEsperado(),
+                conEstadoDeCuenta ? (totales.cuadra() ? "Cuadra" : "No cuadra") : null));
+        return new Hoja(
+                "Tabla dinámica",
+                encabezados,
+                filas,
+                tipos,
+                Presentacion.SIMPLE,
+                encabezados.stream()
+                        .collect(Collectors.toMap(Function.identity(), encabezado -> ColorDeColumna.CELESTE)));
     }
 
-    private static List<String> liquidacion(LineaDeLiquidacion linea, boolean conEstadoDeCuenta) {
-        SumasDeLiquidacion sumas = linea.sumas();
-        // El crédito que una persona rechazó no es su pago: no se muestra ni se suma (como en el reporte al
-        // liquidador).
-        // El pago en varios créditos va en una fila: la fecha del último, los conceptos y documentos de todos y la suma
-        // (AP-296)
-        List<MovimientoBancario> pago = conEstadoDeCuenta ? linea.pagadaCon() : List.of();
-        Optional<FechaDePago> fechaDePago = linea.fechaDePago();
+    private static List<String> sumas(
+            String liquidacion, String cincoDigitos, SumasDeLiquidacion sumas, Money valorEsperado, String resultado) {
         return Arrays.asList(
-                linea.numeroLiquidacion().orElse(null),
-                linea.numeroLiquidacion5d().orElse(null),
-                linea.fechaCorte().map(Object::toString).orElse(null),
-                String.valueOf(sumas.vales()),
+                liquidacion,
+                cincoDigitos,
                 sumas.totalVale().toString(),
                 sumas.comision().toString(),
                 sumas.valorPago().toString(),
                 sumas.retencionIva().toString(),
                 sumas.retencionRenta().toString(),
-                linea.valorEsperado().toString(),
-                pago.stream()
-                        .map(MovimientoBancario::fecha)
-                        .max(Comparator.naturalOrder())
-                        .map(Object::toString)
-                        .orElse(null),
-                unidos(pago, MovimientoBancario::concepto),
-                unidos(pago, MovimientoBancario::documento),
-                pago.isEmpty() ? null : linea.acreditado().toString(),
-                pago.isEmpty() ? null : linea.diferencia().map(Money::toString).orElse(null),
-                conEstadoDeCuenta ? RESULTADOS.get(linea.resultado()) : null,
-                conEstadoDeCuenta ? COLORES.get(linea.semaforo()) : null,
-                fechaDePago.map(fecha -> fecha.fecha().toString()).orElse(null),
-                fechaDePago
-                        .map(fecha -> switch (fecha.origen()) {
-                            case ESTADO_DE_CUENTA -> "Estado de cuenta";
-                            case LIQUIDADOR -> "Archivo del liquidador";
-                        })
-                        .orElse(null));
-    }
-
-    /** Los textos de los créditos de un pago, separados por « + »; nulo si no hay ninguno. */
-    private static String unidos(List<MovimientoBancario> pago, Function<MovimientoBancario, String> texto) {
-        return pago.isEmpty()
-                ? null
-                : pago.stream().map(texto).map(String::valueOf).collect(Collectors.joining(" + "));
-    }
-
-    /**
-     * La fila de totales. La diferencia es la del control, acreditado total menos esperado total: también cuenta las
-     * liquidaciones sin acreditación, que no tienen diferencia en su fila.
-     */
-    private static List<String> totales(SumasDeLiquidacion total, Totales totales, boolean conEstadoDeCuenta) {
-        return Arrays.asList(
-                "Total",
-                null,
-                null,
-                String.valueOf(total.vales()),
-                total.totalVale().toString(),
-                total.comision().toString(),
-                total.valorPago().toString(),
-                total.retencionIva().toString(),
-                total.retencionRenta().toString(),
-                totales.valorEsperado().toString(),
-                null,
-                null,
-                null,
-                conEstadoDeCuenta ? totales.acreditado().toString() : null,
-                conEstadoDeCuenta ? totales.diferencia().toString() : null,
-                conEstadoDeCuenta ? (totales.cuadra() ? "Cuadra" : "No cuadra") : null,
-                null,
-                null,
-                null);
+                valorEsperado.toString(),
+                resultado);
     }
 
     /**
@@ -875,7 +823,8 @@ public class LibroDeCuadreService {
                         columnas.codigo("comision") + " + " + columnas.codigo(VALOR_PAGO)
                                 + ": la comisión más el total neto del vale",
                         "DIN-14",
-                        "Los importes del vale que trae el archivo del liquidador"),
+                        "Los importes del vale que trae el archivo del liquidador. Su suma por liquidación es la"
+                                + " «Suma de Total Vale» de la tabla dinámica"),
                 List.of(
                         "¿Cumple las fórmulas del pack?",
                         delPack,
@@ -896,8 +845,7 @@ public class LibroDeCuadreService {
                         FECHA_DE_PAGO,
                         "La fecha del crédito del estado de cuenta que pagó la liquidación del vale",
                         "DIN-13; AP-398",
-                        "En las hojas de vales, vacía hasta que se confirma el cruce con el banco. La tabla dinámica"
-                                + " muestra mientras tanto la del archivo del liquidador y dice de dónde sale"),
+                        "Vacía hasta que se confirma el cruce de la liquidación con el banco"),
                 List.of(
                         MARCA,
                         "La del archivo del liquidador en que vino el vale",
@@ -937,7 +885,7 @@ public class LibroDeCuadreService {
                         "Acreditado total menos BANCO total; cuadra si es cero",
                         "CA-041-01",
                         "Cuenta también las liquidaciones sin acreditación. Un total que cuadra puede esconder"
-                                + " diferencias que se compensan: vea el semáforo de cada liquidación"),
+                                + " diferencias que se compensan: vea el semáforo de cada liquidación en el panel"),
                 List.of(
                         "Importes",
                         "Números con dos decimales, sin fórmulas",
