@@ -150,6 +150,23 @@ export class EstadoCuenta implements OnInit {
   /** Con las sumas de los vales de cada liquidación, como la tabla dinámica de la analista (AP-286). */
   protected readonly completa = signal(false);
   protected readonly rutaDelLibro = computed(() => this.api.rutaDelLibroDeCuadre(this.corte()));
+  protected readonly rutaDeLaPlantilla = computed(() => this.api.rutaDeLaPlantilla(this.corte()));
+  /** Por qué todavía no se puede descargar la plantilla (AP-403); nulo si ya se puede o si aún no hay datos. */
+  protected readonly faltaParaLaPlantilla = computed<string | null>(() => {
+    const resumen = this.vista()?.resumen;
+    if (!resumen) {
+      return null;
+    }
+    if (!resumen.bancoListo) {
+      const faltan = resumen.liquidacionesPorDecidir;
+      return faltan === 1
+        ? 'La plantilla se podrá descargar cuando se decida la liquidación que falta.'
+        : `La plantilla se podrá descargar cuando se decidan las ${faltan} liquidaciones que faltan.`;
+    }
+    return resumen.confirmadas + resumen.confirmadasConDiferencia === 0
+      ? 'La plantilla se podrá descargar cuando el banco pague alguna liquidación.'
+      : null;
+  });
 
   protected readonly colores: ColorDelSemaforo[] = [
     { codigo: 'AMARILLO', clave: 'amarillo' },

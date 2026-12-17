@@ -9,6 +9,12 @@
       Libro de cuadre (Excel)
     </a>
     @if (puedeOperar()) {
+      @if (vista() !== null && faltaParaLaPlantilla() === null) {
+        <a mat-button [href]="rutaDeLaPlantilla()" download>
+          <conc-icono nombre="descargar" />
+          Plantilla (Excel)
+        </a>
+      }
       @if (yaSeCruzo()) {
         <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="cruzar()">Volver a cruzar</button>
       } @else {
@@ -24,6 +30,13 @@
   <conc-icono nombre="alerta" />
   Tolerancia cero: toda diferencia, aunque sea de un centavo, la decide una persona con su justificación.
 </p>
+@if (puedeOperar() && faltaParaLaPlantilla(); as falta) {
+  <!-- La plantilla de apoyo lleva la fecha de pago del banco: no sale hasta que se decida (AP-403). -->
+  <p class="regla falta-para-la-plantilla" role="note">
+    <conc-icono nombre="reloj" />
+    {{ falta }}
+  </p>
+}
 
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />

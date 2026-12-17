@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.32.0-borrador
-  description: '**0.32.0-borrador (AP-401, 17-dic-2026):** los archivos con lo que no se concilió con las cuentas por cobrar (SCR-006). Nuevas `getCortesXRechazadosBancoXlsx` (OPA-088), los vales rechazados del banco con su causa, y `getCortesXPendientesAxXlsx` (OPA-089), las cuentas por cobrar pendientes de AX. Las dos responden `409` si la última corrida no es una conciliación terminada bien (`CORRIDA_EN_CURSO`, `TRANSICION_INVALIDA`) o si quedan cruces propuestos por decidir (`TRANSICION_INVALIDA`). Solo suma: nada de lo anterior cambia.
+  version: 0.33.0-borrador
+  description: '**0.33.0-borrador (AP-403, 17-dic-2026):** la plantilla que hoy la analista prepara a mano, ya llena, como salida de apoyo (SCR-011). Nueva `getCortesXPlantillaXlsx` (OPA-090): una hoja con un vale por fila de las liquidaciones pagadas. Responde `409` si hay una corrida en curso (`CORRIDA_EN_CURSO`), si el corte no está preparado (`TRANSICION_INVALIDA`) o si el banco está pendiente (`BANCO_PENDIENTE`). Solo suma: nada de lo anterior cambia.
+
+  **0.32.0-borrador (AP-401, 17-dic-2026):** los archivos con lo que no se concilió con las cuentas por cobrar (SCR-006). Nuevas `getCortesXRechazadosBancoXlsx` (OPA-088), los vales rechazados del banco con su causa, y `getCortesXPendientesAxXlsx` (OPA-089), las cuentas por cobrar pendientes de AX. Las dos responden `409` si la última corrida no es una conciliación terminada bien (`CORRIDA_EN_CURSO`, `TRANSICION_INVALIDA`) o si quedan cruces propuestos por decidir (`TRANSICION_INVALIDA`). Solo suma: nada de lo anterior cambia.
 
   **0.31.0-borrador (AP-391, 16-dic-2026):** saber que una corrida está en cola. Si ya corren todas las corridas que se permiten a la vez (`CONCILIACION_CORRIDA_SIMULTANEAS`), la nueva espera su turno, ya `EN_EJECUCION`. El avance (`Progreso`, `getCorridasXProgreso`, y sus eventos) y la respuesta de `postCorridas` (OPA-013) suman `enCola`, `posicionEnCola` (desde 1) y `corriendo`; las dos últimas son nulas si no está en cola. No hay estado nuevo. Solo suma: nada de lo anterior cambia.
 
@@ -6201,6 +6203,91 @@ paths:
               $ref: '#/components/headers/XRequestId'
         '409':
           description: 'Conflicto de estado: `CORRIDA_EN_CURSO` (el corte tiene una corrida en curso), `TRANSICION_INVALIDA` (la última corrida del corte no es una conciliación terminada bien, o hay cruces propuestos por confirmar o rechazar; `detail` dice cuál)'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+  /cortes/{id}/plantilla.xlsx:
+    get:
+      operationId: getCortesXPlantillaXlsx
+      tags:
+      - Exportables
+      summary: Plantilla de apoyo del corte
+      x-id: OPA-090
+      x-estado: propuesto
+      x-fuente: AP-403 (líder técnico, 17-dic-2026)
+      x-roles: AN, CO, AD
+      x-pantallas: SCR-011
+      x-historias: HU-041
+      description: 'La plantilla que hoy la analista prepara a mano para el robot, en un Excel generado al momento. Salida de apoyo: el cruce con las cuentas por cobrar no la usa (DEC-063). Una hoja, `Plantilla`, con dos filas de títulos, la fuente de cada dato y su nombre, y el filtro en la segunda; desde la tercera, un vale por fila. Trece columnas, con los títulos del archivo original: `RECAP`, `VALE`, `TARJETA`, `CONSUMO` (comisión más neto), `LIQUIDACION` (5 dígitos, texto), `FECHA DE VALE` y `FECHA DE PAGO` (`AAAAMMDD`; la de pago es la del estado de cuenta), `COMISION` (lleva la autorización, como en el original), `NETO A PAGAR` (neto menos retenciones), `COMISION` (la del liquidador), `RTE IVA`, `RTE FTE` y `VALOR TOTAL` (igual a `CONSUMO`). Lleva los vales de las liquidaciones pagadas del corte, también los que no cumplen las fórmulas; sin los anulados, los rechazados por el liquidador ni los que esperan al banco. No se guarda; la descarga queda en la auditoría como `EXPORTABLE_DESCARGADO`.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '400':
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '403':
+          description: 'El rol no tiene permiso: `ROL_SIN_PERMISO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '404':
+          description: 'Recurso inexistente: `RECURSO_NO_ENCONTRADO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '409':
+          description: 'Conflicto de estado: `CORRIDA_EN_CURSO` (el corte tiene una corrida en curso), `TRANSICION_INVALIDA` (el corte no está preparado o tiene archivos por preparar), `BANCO_PENDIENTE` (alguna liquidación espera una decisión frente al estado de cuenta, o el banco no pagó ninguna)'
           content:
             application/problem+json:
               schema:
