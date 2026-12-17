@@ -1,5 +1,9 @@
 package com.veris.conciliacion.batch.aplicacion.exportacion;
 
+import static com.veris.conciliacion.batch.excel.LibroDeSalida.TipoDeColumna.ENTERO;
+import static com.veris.conciliacion.batch.excel.LibroDeSalida.TipoDeColumna.IMPORTE;
+import static com.veris.conciliacion.batch.excel.LibroDeSalida.TipoDeColumna.TEXTO;
+
 import com.veris.conciliacion.batch.aplicacion.auditoria.AuditoriaService;
 import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
@@ -12,6 +16,7 @@ import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.Movim
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.excel.LibroDeSalida;
+import com.veris.conciliacion.batch.excel.LibroDeSalida.Presentacion;
 import com.veris.conciliacion.batch.persistencia.exportacion.ReporteBancoRepository;
 import com.veris.conciliacion.core.calculation.CatalogoDeCausales;
 import com.veris.conciliacion.core.calculation.CausalExplicada;
@@ -29,6 +34,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -116,9 +122,13 @@ public class ReporteBancoService {
                 "Corte",
                 List.of("Dato", "Valor"),
                 List.of(
-                        List.of("Liquidador", banco),
+                        List.of(
+                                "Liquidador",
+                                catalogos.nombreDeBanco(corte.bancoId()).orElse(banco)),
                         List.of("Corte", corte.fechaDesde() + " a " + corte.fechaHasta()),
-                        List.of("Generado el", enEcuador(reloj.ahora().atOffset(ZoneOffset.UTC)))));
+                        List.of("Generado el", enEcuador(reloj.ahora().atOffset(ZoneOffset.UTC)))),
+                Collections.nCopies(2, TEXTO),
+                Presentacion.FICHA);
     }
 
     /**
@@ -153,7 +163,9 @@ public class ReporteBancoService {
                         "Descripción de la causal",
                         "Archivo",
                         "Fila"),
-                filas);
+                filas,
+                List.of(TEXTO, TEXTO, TEXTO, TEXTO, TEXTO, IMPORTE, TEXTO, TEXTO, TEXTO, ENTERO),
+                Presentacion.LISTA_CON_TOTAL);
     }
 
     /** La descripción del catálogo, o por qué no la hay (D1 y D3 de AP-280). También la usa el libro de cuadre. */
@@ -187,7 +199,9 @@ public class ReporteBancoService {
         return new LibroDeSalida.Hoja(
                 "Filas con observaciones",
                 List.of("Archivo", "Fila", "Tipo", "Qué tiene la fila", "Contenido de la fila"),
-                filas);
+                filas,
+                List.of(TEXTO, ENTERO, TEXTO, TEXTO, TEXTO),
+                Presentacion.LISTA);
     }
 
     private LibroDeSalida.Hoja archivosRechazados(CorteDeBanco corte) {
@@ -201,7 +215,11 @@ public class ReporteBancoService {
                 .map(archivo -> Arrays.asList(archivo.nombre(), enEcuador(archivo.recibidoAt()), archivo.motivo()))
                 .toList();
         return new LibroDeSalida.Hoja(
-                "Archivos rechazados", List.of("Archivo", "Recibido el", "Por qué no se aceptó"), filas);
+                "Archivos rechazados",
+                List.of("Archivo", "Recibido el", "Por qué no se aceptó"),
+                filas,
+                Collections.nCopies(3, TEXTO),
+                Presentacion.LISTA);
     }
 
     private LibroDeSalida.Hoja acreditaciones(CorteDeBanco corte) {
@@ -220,7 +238,9 @@ public class ReporteBancoService {
                         "Diferencia",
                         "Fecha del crédito",
                         "Situación"),
-                filas);
+                filas,
+                List.of(TEXTO, IMPORTE, IMPORTE, IMPORTE, TEXTO, TEXTO),
+                Presentacion.LISTA_CON_TOTAL);
     }
 
     /**

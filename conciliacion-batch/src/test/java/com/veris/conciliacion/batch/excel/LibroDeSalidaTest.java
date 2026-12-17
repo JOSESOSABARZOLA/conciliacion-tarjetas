@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.veris.conciliacion.batch.excel.LibroDeSalida.Hoja;
+import com.veris.conciliacion.batch.excel.LibroDeSalida.Presentacion;
 import com.veris.conciliacion.batch.excel.LibroDeSalida.TipoDeColumna;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -18,6 +19,7 @@ import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -93,6 +95,53 @@ class LibroDeSalidaTest {
         assertThat(hoja.getRow(1).getCell(0).getCellType()).isEqualTo(CellType.STRING);
         assertThat(texto(hoja, 1, 0)).isEqualTo("1234.56");
         assertThat(texto(hoja, 0, 0)).isEqualTo("Valor");
+        assertThat(hoja.getPaneInformation())
+                .as("los libros que no lo piden no cambian (AP-396)")
+                .isNull();
+        assertThat(hoja.getColumnWidth(0)).isEqualTo(22 * 256);
+    }
+
+    @Test
+    @DisplayName(
+            "AP-396 Una lista con total deja fijo el encabezado, filtra solo sus filas, ajusta los anchos y suma al"
+                    + " centavo cada columna de importes, sin contar las celdas vacías y sin fórmulas")
+    void listaConTotal() throws IOException {
+        List<List<String>> filas = List.of(
+                Arrays.asList("0012", "1234.56", "7"), Arrays.asList("B", null, "8"), Arrays.asList("C", "-0.01", "9"));
+
+        Sheet hoja = releer(
+                new Hoja("Lista", List.of("Texto", "Importe", "Fila"), filas, TIPOS, Presentacion.LISTA_CON_TOTAL));
+
+        assertThat(hoja.getPaneInformation().isFreezePane()).isTrue();
+        assertThat(hoja.getPaneInformation().getHorizontalSplitPosition()).isEqualTo((short) 1);
+        assertThat(((XSSFSheet) hoja).getCTWorksheet().getAutoFilter().getRef())
+                .as("el total queda fuera del filtro: al ordenar sigue al final")
+                .isEqualTo("A1:C4");
+        assertThat(hoja.getLastRowNum()).isEqualTo(4);
+        assertThat(texto(hoja, 4, 0)).isEqualTo("Total");
+        assertThat(importe(hoja, 4)).isEqualByComparingTo("1234.55");
+        assertThat(hoja.getRow(4).getCell(2).getCellType())
+                .as("un número de fila no se suma")
+                .isEqualTo(CellType.BLANK);
+        assertThat(texto(hoja, 1, 0)).isEqualTo("0012");
+        assertThat(hoja.getColumnWidth(0)).isLessThan(22 * 256);
+    }
+
+    @Test
+    @DisplayName("AP-396 Una lista vacía no lleva total, una lista sin total no lo lleva y una ficha no lleva filtro")
+    void otrasPresentaciones() throws IOException {
+        List<String> encabezados = List.of("Texto", "Importe", "Fila");
+        List<List<String>> filas = List.of(List.of("A", "1.00", "1"));
+
+        assertThat(releer(new Hoja("Vacía", encabezados, List.of(), TIPOS, Presentacion.LISTA_CON_TOTAL))
+                        .getLastRowNum())
+                .isZero();
+        assertThat(releer(new Hoja("Lista", encabezados, filas, TIPOS, Presentacion.LISTA))
+                        .getLastRowNum())
+                .isEqualTo(1);
+        Sheet ficha = releer(new Hoja("Ficha", encabezados, filas, TIPOS, Presentacion.FICHA));
+        assertThat(ficha.getPaneInformation().isFreezePane()).isTrue();
+        assertThat(((XSSFSheet) ficha).getCTWorksheet().isSetAutoFilter()).isFalse();
     }
 
     @Test

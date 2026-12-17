@@ -16,6 +16,8 @@ public class Banco {
 
     private String codigo;
 
+    private String nombre;
+
     protected Banco() {}
 
     public Long getId() {
@@ -24,5 +26,9 @@ public class Banco {
 
     public String getCodigo() {
         return codigo;
+    }
+
+    public String getNombre() {
+        return nombre;
     }
 }

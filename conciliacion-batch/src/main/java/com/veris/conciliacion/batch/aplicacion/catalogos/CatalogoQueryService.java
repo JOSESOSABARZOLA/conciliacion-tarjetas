@@ -54,6 +54,12 @@ public class CatalogoQueryService {
         return bancos.findByCodigo(codigo).map(Banco::getId);
     }
 
+    /** El nombre del banco con ese identificador, el que muestra el panel. */
+    @Transactional(readOnly = true)
+    public Optional<String> nombreDeBanco(long id) {
+        return bancos.findById(id).map(Banco::getNombre);
+    }
+
     /** El código del banco con ese identificador: el nombre de la carpeta de su pack. */
     @Transactional(readOnly = true)
     public Optional<String> codigoDeBanco(long id) {

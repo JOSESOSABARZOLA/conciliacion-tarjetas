@@ -3,15 +3,20 @@ package com.veris.conciliacion.batch.excel;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.DataFormat;
+import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.Font;
+import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 
 /**
@@ -20,6 +25,9 @@ import org.apache.poi.xssf.streaming.SXSSFWorkbook;
  * nada pasa por {@code double}. Una hoja puede pedir que una columna se escriba como número (AP-286, D-L1): es la única
  * excepción a la regla de importes, porque Apache POI y el formato {@code .xlsx} solo guardan números como
  * {@code double}. Nunca se escribe una fórmula. Escribe por bloques, sin guardar todo el libro en memoria.
+ *
+ * <p>Los tres reportes de la pantalla del corte piden además una {@link Presentacion} para leerlos en Excel (AP-396). Los
+ * demás libros no la piden y salen igual que siempre.
  */
 public final class LibroDeSalida {
 
@@ -30,6 +38,14 @@ public final class LibroDeSalida {
     private static final int ANCHO = 22;
 
     private static final int UNIDADES_POR_CARACTER = 256;
+
+    /** Los límites del ancho según el contenido, en caracteres, y lo que se suma para la flecha del filtro. */
+    private static final int ANCHO_MINIMO = 10;
+
+    private static final int ANCHO_MAXIMO = 70;
+    private static final int HOLGURA = 4;
+
+    private static final String TOTAL = "Total";
 
     /**
      * Las cifras significativas que un {@code double} conserva siempre: un número con más se escribe como texto para
@@ -50,19 +66,44 @@ public final class LibroDeSalida {
         ENTERO
     }
 
+    /** Cómo se presenta una hoja (AP-396). Solo cambia la forma: los valores son los mismos. */
+    public enum Presentacion {
+        /** Encabezados en negrita y columnas del mismo ancho. */
+        SIMPLE,
+        /** Datos con su valor: encabezado fijo y con fondo, y cada columna con el ancho de su contenido. */
+        FICHA,
+        /** Una lista: como la ficha, con filtros en el encabezado. */
+        LISTA,
+        /**
+         * Una lista con una última fila que suma cada columna de importes. Es un valor, no una fórmula, y queda fuera
+         * del filtro para que al ordenar siga al final. Una lista vacía no la lleva.
+         */
+        LISTA_CON_TOTAL
+    }
+
     /**
      * Una hoja del libro.
      *
      * @param filas cada fila con tantos valores como encabezados; un nulo es una celda vacía
      * @param tipos uno por encabezado
      */
-    public record Hoja(String nombre, List<String> encabezados, List<List<String>> filas, List<TipoDeColumna> tipos) {
+    public record Hoja(
+            String nombre,
+            List<String> encabezados,
+            List<List<String>> filas,
+            List<TipoDeColumna> tipos,
+            Presentacion presentacion) {
 
         public Hoja {
             tipos = List.copyOf(tipos);
             if (tipos.size() != encabezados.size()) {
                 throw new IllegalArgumentException("La hoja " + nombre + " necesita un tipo por encabezado");
             }
+        }
+
+        /** Una hoja con la presentación de siempre. */
+        public Hoja(String nombre, List<String> encabezados, List<List<String>> filas, List<TipoDeColumna> tipos) {
+            this(nombre, encabezados, filas, tipos, Presentacion.SIMPLE);
         }
 
         /** Una hoja de solo texto. */
@@ -72,7 +113,13 @@ public final class LibroDeSalida {
     }
 
     /** Los estilos del libro, creados una sola vez. */
-    private record Estilos(CellStyle encabezado, CellStyle importe, CellStyle entero) {}
+    private record Estilos(
+            CellStyle encabezado,
+            CellStyle importe,
+            CellStyle entero,
+            CellStyle encabezadoConFondo,
+            CellStyle total,
+            CellStyle importeTotal) {}
 
     private LibroDeSalida() {}
 
@@ -81,12 +128,25 @@ public final class LibroDeSalida {
             Estilos estilos = estilos(libro);
             for (Hoja hoja : hojas) {
                 Sheet pagina = libro.createSheet(hoja.nombre());
+                boolean simple = hoja.presentacion() == Presentacion.SIMPLE;
+                List<String> totales = hoja.presentacion() == Presentacion.LISTA_CON_TOTAL ? totales(hoja) : List.of();
                 for (int columna = 0; columna < hoja.encabezados().size(); columna++) {
-                    pagina.setColumnWidth(columna, ANCHO * UNIDADES_POR_CARACTER);
+                    int ancho = simple ? ANCHO : ancho(hoja, columna, totales);
+                    pagina.setColumnWidth(columna, ancho * UNIDADES_POR_CARACTER);
                 }
-                encabezados(pagina, hoja.encabezados(), estilos.encabezado());
+                if (!simple) {
+                    pagina.createFreezePane(0, 1);
+                }
+                encabezados(pagina, hoja.encabezados(), simple ? estilos.encabezado() : estilos.encabezadoConFondo());
                 for (int n = 0; n < hoja.filas().size(); n++) {
                     fila(pagina, n + 1, hoja.filas().get(n), hoja.tipos(), estilos);
+                }
+                if (hoja.presentacion() == Presentacion.LISTA || hoja.presentacion() == Presentacion.LISTA_CON_TOTAL) {
+                    pagina.setAutoFilter(new CellRangeAddress(
+                            0, hoja.filas().size(), 0, hoja.encabezados().size() - 1));
+                }
+                if (!totales.isEmpty()) {
+                    total(pagina, hoja.filas().size() + 1, totales, estilos);
                 }
             }
             libro.write(salida);
@@ -103,7 +163,91 @@ public final class LibroDeSalida {
         importe.setDataFormat(formatos.getFormat(FORMATO_IMPORTE));
         CellStyle entero = libro.createCellStyle();
         entero.setDataFormat(formatos.getFormat(FORMATO_ENTERO));
-        return new Estilos(encabezado, importe, entero);
+        CellStyle conFondo = libro.createCellStyle();
+        conFondo.setFont(negrita);
+        conFondo.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
+        conFondo.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+        CellStyle total = libro.createCellStyle();
+        total.setFont(negrita);
+        total.setBorderTop(BorderStyle.THIN);
+        CellStyle importeTotal = libro.createCellStyle();
+        importeTotal.cloneStyleFrom(total);
+        importeTotal.setDataFormat(formatos.getFormat(FORMATO_IMPORTE));
+        return new Estilos(encabezado, importe, entero, conFondo, total, importeTotal);
+    }
+
+    /**
+     * La última fila de la lista: la suma exacta de cada columna de importes con lo que se escribe en ella, sin contar
+     * las celdas vacías. Si un valor no es un número, esa columna no lleva total. Vacía si la lista no tiene filas.
+     */
+    private static List<String> totales(Hoja hoja) {
+        if (hoja.filas().isEmpty()) {
+            return List.of();
+        }
+        List<String> totales = new ArrayList<>();
+        for (int columna = 0; columna < hoja.encabezados().size(); columna++) {
+            totales.add(hoja.tipos().get(columna) == TipoDeColumna.IMPORTE ? suma(hoja.filas(), columna) : null);
+        }
+        if (totales.getFirst() == null) {
+            totales.set(0, TOTAL);
+        }
+        return totales;
+    }
+
+    private static String suma(List<List<String>> filas, int columna) {
+        BigDecimal suma = BigDecimal.ZERO;
+        boolean hay = false;
+        for (List<String> fila : filas) {
+            String valor = fila.get(columna);
+            if (valor == null) {
+                continue;
+            }
+            Optional<BigDecimal> numero = numeroExacto(valor);
+            if (numero.isEmpty()) {
+                return null;
+            }
+            suma = suma.add(numero.get());
+            hay = true;
+        }
+        return hay ? suma.toPlainString() : null;
+    }
+
+    private static void total(Sheet pagina, int numero, List<String> totales, Estilos estilos) {
+        Row fila = pagina.createRow(numero);
+        for (int columna = 0; columna < totales.size(); columna++) {
+            Cell celda = fila.createCell(columna);
+            celda.setCellStyle(estilos.total());
+            String valor = totales.get(columna);
+            if (valor == null) {
+                continue;
+            }
+            if (TOTAL.equals(valor)) {
+                celda.setCellValue(valor);
+            } else {
+                importe(celda, valor, estilos.importeTotal());
+            }
+        }
+    }
+
+    /** Lo que ocupa el texto más largo de la columna, entre el mínimo y el máximo. */
+    private static int ancho(Hoja hoja, int columna, List<String> totales) {
+        boolean importe = hoja.tipos().get(columna) == TipoDeColumna.IMPORTE;
+        int largo = hoja.encabezados().get(columna).length();
+        for (List<String> fila : hoja.filas()) {
+            largo = Math.max(largo, columna < fila.size() ? largo(fila.get(columna), importe) : 0);
+        }
+        if (!totales.isEmpty()) {
+            largo = Math.max(largo, largo(totales.get(columna), importe));
+        }
+        return Math.clamp(largo + HOLGURA, ANCHO_MINIMO, ANCHO_MAXIMO);
+    }
+
+    /** Un importe se ve con separador de miles, uno por cada tres cifras. */
+    private static int largo(String valor, boolean importe) {
+        if (valor == null) {
+            return 0;
+        }
+        return importe ? valor.length() + valor.length() / 3 : valor.length();
     }
 
     private static void encabezados(Sheet pagina, List<String> encabezados, CellStyle estilo) {
