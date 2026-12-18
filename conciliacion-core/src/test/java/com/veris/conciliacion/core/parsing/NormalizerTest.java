@@ -636,6 +636,9 @@ class NormalizerTest {
         /** Las columnas que el layout ignora comparten el destino {@code ignorar}: un valor por ese destino las llena. */
         private static final String IGNORADAS = "ignorar";
 
+        /** La única columna opcional del reporte: repite la autorización y el cruce no la usa (AP-412). */
+        private static final String AUTORIZACION_REPETIDA = "Num. Autorización3";
+
         private final LayoutDelPack reporte = ExcelDePrueba.layoutDelReporte();
 
         @Test
@@ -756,6 +759,42 @@ class NormalizerTest {
             assertThatThrownBy(() -> normalizarReporte(reporte, filas, parametrosDelPack()))
                     .isInstanceOf(LecturaNoValida.class)
                     .hasMessageContaining("Importe para liquidar");
+        }
+
+        @Test
+        @DisplayName("AP-412 Un reporte sin «Num. Autorización3», que se ignora, se lee igual que con ella")
+        void sinColumnaOpcional() {
+            int posicion = ExcelDePrueba.cabecera(reporte).indexOf(AUTORIZACION_REPETIDA);
+            List<List<Object>> filas = new ArrayList<>();
+            for (List<Object> fila : List.of(ExcelDePrueba.cabecera(reporte), partida(Map.of()))) {
+                List<Object> sinLaColumna = new ArrayList<>(fila);
+                sinLaColumna.remove(posicion);
+                filas.add(sinLaColumna);
+            }
+
+            ResultadoNormalizacion sin = normalizarReporte(reporte, filas, parametrosDelPack());
+            ResultadoNormalizacion con = leer(List.of(partida(Map.of())), parametrosDelPack());
+
+            assertThat(sin.observadas()).isEmpty();
+            assertThat(sin.vouchers()).singleElement().satisfies(partida -> {
+                VoucherNormalizado igual = con.vouchers().getFirst();
+                assertThat(partida.campos()).isEqualTo(igual.campos());
+                assertThat(partida.raw()).doesNotContainKey(AUTORIZACION_REPETIDA);
+            });
+            assertThat(con.vouchers().getFirst().raw()).containsKey(AUTORIZACION_REPETIDA);
+        }
+
+        @Test
+        @DisplayName("AP-412 Una columna que no es opcional sigue haciendo falta, aunque falte también la opcional")
+        void sinColumnaObligatoria() {
+            List<Object> cabecera = new ArrayList<>(ExcelDePrueba.cabecera(reporte));
+            cabecera.remove(AUTORIZACION_REPETIDA);
+            cabecera.remove("Marca Tarjeta");
+            List<List<Object>> filas = List.of(cabecera);
+
+            assertThatThrownBy(() -> normalizarReporte(reporte, filas, parametrosDelPack()))
+                    .isInstanceOf(LecturaNoValida.class)
+                    .hasMessageContaining("faltan [Marca Tarjeta]");
         }
 
         private ResultadoNormalizacion leer(List<List<Object>> partidas, Map<String, Valor> parametros) {

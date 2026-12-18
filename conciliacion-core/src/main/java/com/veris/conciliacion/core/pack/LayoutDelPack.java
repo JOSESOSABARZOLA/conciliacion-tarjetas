@@ -46,6 +46,7 @@ public record LayoutDelPack(
      * @param formatoOrigen el formato de una fecha en el archivo, como {@code AAAAMMDD}, si el layout lo da
      * @param obligatorio si un registro sin este valor queda observado
      * @param datoPersonal si la columna trae datos personales y no se guarda en el registro original
+     * @param opcional si el archivo puede no traer la columna; solo una columna con destino {@code ignorar} (AP-412)
      * @param transformaciones las del layout, en su orden
      */
     public record CampoDelLayout(
@@ -56,15 +57,16 @@ public record LayoutDelPack(
             Optional<String> formatoOrigen,
             boolean obligatorio,
             boolean datoPersonal,
+            boolean opcional,
             List<Transformacion> transformaciones) {
 
         public CampoDelLayout {
             transformaciones = List.copyOf(transformaciones);
         }
 
-        /** Una columna sin nombre provisional, sin obligatoriedad, sin dato personal y sin transformaciones. */
+        /** Una columna sin nombre provisional, sin obligatoriedad, sin dato personal, no opcional y sin transformaciones. */
         public CampoDelLayout(String origen, String destino, String tipo) {
-            this(origen, Optional.empty(), destino, tipo, Optional.empty(), false, false, List.of());
+            this(origen, Optional.empty(), destino, tipo, Optional.empty(), false, false, false, List.of());
         }
 
         /** Si la fuente da el nombre de la columna. */

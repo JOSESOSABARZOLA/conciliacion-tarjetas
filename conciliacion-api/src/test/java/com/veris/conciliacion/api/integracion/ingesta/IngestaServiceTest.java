@@ -37,6 +37,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.FormulaError;
 import org.apache.poi.ss.usermodel.Row;
@@ -834,6 +835,27 @@ class IngestaServiceTest {
 
             assertThat(ingesta.validar(id)).isEqualTo(EstadoArchivo.RECHAZADO);
             assertThat((String) fila(id).get("error_detalle")).contains("Importe para liquidar");
+        }
+
+        @Test
+        @DisplayName("AP-412 Un reporte sin «Num. Autorización3», que el cruce no usa, se valida igual")
+        void sinLaAutorizacionRepetida() {
+            long id = recibido(reporteBc(ArchivosSinteticos.reporteBc(hoja -> {
+                int columna = ArchivosSinteticos.columna(hoja, "Num. Autorización3");
+                int ultima = hoja.getRow(0).getLastCellNum() - 1;
+                for (Row fila : hoja) {
+                    Cell celda = fila.getCell(columna);
+                    if (celda != null) {
+                        fila.removeCell(celda);
+                    }
+                }
+                if (columna < ultima) {
+                    hoja.shiftColumns(columna + 1, ultima, -1);
+                }
+            })));
+
+            assertThat(ingesta.validar(id)).isEqualTo(EstadoArchivo.VALIDADO);
+            assertThat(fila(id).get("error_detalle")).isNull();
         }
 
         @Test

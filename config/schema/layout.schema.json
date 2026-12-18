@@ -99,6 +99,10 @@
             "description": "La columna trae datos personales: no se guarda en el registro original (AP-188, decisión 3)",
             "type": "boolean"
           },
+          "opcional": {
+            "description": "El archivo puede no traer la columna; si la trae, se lee como las demás. Solo con destino ignorar, que lo comprueba V3 (AP-412)",
+            "type": "boolean"
+          },
           "transformaciones": {
             "type": "array",
             "items": {
