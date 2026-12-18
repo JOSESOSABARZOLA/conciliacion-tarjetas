@@ -1,11 +1,11 @@
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { Icono } from '../../shared/icono/icono';
 import { MatDialog } from '@angular/material/dialog';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
   CruceConfirmado,
@@ -21,6 +21,12 @@ import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { Cargando } from '../../shared/cargando/cargando';
 import { confirmar, DatoDelResumen } from '../../shared/confirmacion/confirmacion';
+import { BarraDeSeleccion } from '../../shared/barra-de-seleccion/barra-de-seleccion';
+import { Comparador, FilaDeComparacion } from '../../shared/comparador/comparador';
+import { justificar } from '../../shared/dialogo-con-justificacion/dialogo-con-justificacion';
+import { escribirLista, EsquemaDeLista, leerLista } from '../../shared/estado-de-lista/estado-de-lista';
+import { FilaNoHecha, ResultadoDeLote } from '../../shared/resultado-de-lote/resultado-de-lote';
+import { CorteActual } from '../corte/corte-actual';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
@@ -74,19 +80,18 @@ function quienYCuando(confirmado: CruceConfirmado): string {
  * cambia por otra candidata (HU-020; AP-264). Nada se concilia sin esa decisión, y los datos recibidos no se modifican
  * (AP-262).
  */
-/** Un dato de la comparación entre el vale y la cuenta por cobrar, ya en texto. */
-interface FilaDeComparacion {
-  dato: string;
-  nombre: string;
-  clase: string;
-  vale: string;
-  erp: string;
-  coincide: boolean;
-}
+/** El estado y la página en la dirección (UXD-24); lo que no se reconoce se ignora (DEC-014). */
+const LISTA_EN_LA_DIRECCION = {
+  estado: { tipo: 'opcion', parametro: 'estado', opciones: ['PROPUESTO', 'CONFIRMADO', 'RECHAZADO'] },
+  pagina: { tipo: 'pagina', parametro: 'page' },
+} as const satisfies EsquemaDeLista;
 
 @Component({
   selector: 'conc-cruces-propuestos',
   imports: [
+    BarraDeSeleccion,
+    Comparador,
+    ResultadoDeLote,
     Paginacion,
     ChipsDeFiltro,
     Encabezado,
@@ -97,7 +102,6 @@ interface FilaDeComparacion {
     EtiquetaDeEstado,
     FechaPipe,
     ImportePipe,
-    RouterLink,
     MatButtonModule,
     MatCheckboxModule,
   ],
@@ -187,55 +191,30 @@ interface FilaDeComparacion {
       flex: none;
       margin-top: 1px;
     }
-    .comparacion {
-      margin: 0;
+    .desplegar {
+      margin: 0 0 8px;
     }
-    .comparacion tbody th {
-      width: 12rem;
-      font-weight: 500;
+    .desplegar conc-icono {
+      transition: transform var(--conc-duracion-corta, 150ms);
+    }
+    .desplegar[aria-expanded='true'] conc-icono {
+      transform: rotate(90deg);
+    }
+    .lote-del-cruce {
+      font-size: 0.8125rem;
       color: var(--conc-texto-secundario);
-    }
-    .inicio-erp {
-      border-inline-start: 2px solid var(--conc-borde);
     }
     .difiere {
       font-weight: 700;
       color: var(--conc-peligro);
       background: var(--conc-peligro-suave);
     }
-    .comparacion .fila-difiere th {
-      font-weight: 600;
-      color: var(--conc-peligro);
+    conc-resultado-de-lote {
+      display: block;
+      margin-bottom: 16px;
     }
-    .resultado {
-      white-space: nowrap;
-      font-weight: 600;
-      color: var(--conc-exito);
-    }
-    .resultado conc-icono {
-      vertical-align: -3px;
-    }
-    .resultado.no-coincide {
-      color: var(--conc-peligro);
-    }
-    /* En pantalla estrecha la columna del dato no reserva 12rem y el resultado se ve por su icono; el texto sigue
-       para el lector de pantalla. */
-    @include pc.hasta(pc.$medio) {
-      .comparacion tbody th {
-        width: auto;
-      }
-      .comparacion th,
-      .comparacion td {
-        padding-inline: 8px;
-      }
-      .texto-del-resultado {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
+    .error-del-cruce {
+      margin-top: 12px;
     }
     .importe-del-titulo {
       font-variant-numeric: tabular-nums;
@@ -266,10 +245,6 @@ interface FilaDeComparacion {
     .pie .acciones {
       margin-left: auto;
     }
-    .aviso-de-fallo {
-      border-color: var(--conc-peligro);
-      background: var(--conc-peligro-suave);
-    }
   `,
 })
 export class CrucesPropuestos implements OnInit {
@@ -277,6 +252,13 @@ export class CrucesPropuestos implements OnInit {
   private readonly avisos = inject(Avisos);
   private readonly sesion = inject(Sesion);
   private readonly dialogo = inject(MatDialog);
+  private readonly ruta = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly inyector = inject(Injector);
+  private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** El corte compartido del espacio del corte: tras decidir, sus contadores se actualizan (NAV-2). */
+  private readonly corteActual = inject(CorteActual, { optional: true });
+  private readonly enLaDireccion = leerLista(this.ruta.snapshot.queryParamMap, LISTA_EN_LA_DIRECCION);
 
   /** El corte de la ruta {@code cortes/:corteId/cruces-propuestos}. */
   readonly corteId = input.required<string>();
@@ -304,13 +286,18 @@ export class CrucesPropuestos implements OnInit {
       conteo: opcion.valor === 'PROPUESTO' ? this.porRevisar() : null,
     })),
   );
-  protected readonly estado = signal<EstadoDeCrucePropuesto>('PROPUESTO');
+  protected readonly estado = signal<EstadoDeCrucePropuesto>(this.enLaDireccion.estado as EstadoDeCrucePropuesto);
   protected readonly pagina = signal<Pagina<CrucePropuesto> | null>(null);
   /** Los propuestos del corte, sea cual sea la vista: el contador «N por revisar» del encabezado. */
   protected readonly porRevisar = signal<number | null>(null);
   protected readonly seleccion = signal<ReadonlySet<number>>(new Set());
   protected readonly error = signal<Diagnostico | null>(null);
-  protected readonly noConfirmados = signal<{ matchId: number; porQue: string }[]>([]);
+  /** El resultado de confirmar en lote, cruce por cruce (UXC-29). */
+  protected readonly lote = signal<{ hechas: number; elegidas: number; noHechas: FilaNoHecha[] } | null>(null);
+  /** Los cruces desplegados: cerrados muestran el vale y en qué no coincide; abiertos, la comparación (UXS-09). */
+  protected readonly desplegados = signal<ReadonlySet<number>>(new Set());
+  /** El error de una acción sobre un cruce, junto a él. */
+  protected readonly errorDelCruce = signal<{ matchId: number; diagnostico: Diagnostico } | null>(null);
   protected readonly puedeOperar = signal(false);
   protected readonly trabajando = signal(false);
 
@@ -327,7 +314,22 @@ export class CrucesPropuestos implements OnInit {
 
   async ngOnInit(): Promise<void> {
     this.puedeOperar.set(this.sesion.tieneRol(OPERAN));
-    await this.verPagina(0);
+    await this.verPagina(this.enLaDireccion.pagina, false);
+  }
+
+  protected desplegar(cruce: CrucePropuesto): void {
+    const nuevos = new Set(this.desplegados());
+    if (nuevos.has(cruce.matchId)) {
+      nuevos.delete(cruce.matchId);
+    } else {
+      nuevos.add(cruce.matchId);
+    }
+    this.desplegados.set(nuevos);
+  }
+
+  /** En qué no coincide el vale con la cuenta por cobrar, según el servidor: lo que se ve con el cruce cerrado. */
+  protected enQueNoCoincide(cruce: CrucePropuesto): string {
+    return cruce.noCoinciden.length === 0 ? 'Coincide en todos los datos que se comparan' : `No coincide: ${datosEnPalabras(cruce.noCoinciden)}`;
   }
 
   /** Por qué el cruce espera a una persona: la otra cuenta por cobrar de otro importe, la fecha o lo que no coincide. */
@@ -362,7 +364,7 @@ export class CrucesPropuestos implements OnInit {
 
   protected async verEstado(estado: EstadoDeCrucePropuesto): Promise<void> {
     this.estado.set(estado);
-    this.noConfirmados.set([]);
+    this.lote.set(null);
     await this.verPagina(0);
   }
 
@@ -372,30 +374,37 @@ export class CrucesPropuestos implements OnInit {
   }
 
   /**
-   * Los cinco datos que compara el servidor (lote, voucher, valor, fecha y autorización), con lo que tiene cada lado y
-   * si coinciden según `noCoinciden`: el panel no compara nada (AP-313). La cuenta por cobrar va como está en el ERP.
+   * Los datos que compara el servidor (lote, voucher, valor, fecha y autorización), con lo que tiene cada lado y si
+   * coinciden según `noCoinciden`: el panel no compara nada (AP-313). El comparador pone primero lo que no coincide
+   * (UXC-26). La cuenta por cobrar va como está en el ERP.
    */
   protected comparacion(cruce: CrucePropuesto): FilaDeComparacion[] {
     const { vale, cuentaPorCobrar: erp } = cruce;
-    const fila = (dato: string, nombre: string, clase: string, deVale: string, deErp: string): FilaDeComparacion => ({
-      dato,
-      nombre,
-      clase,
-      vale: deVale,
-      erp: deErp,
+    const fila = (dato: string, nombre: string, deVale: string, deErp: string): FilaDeComparacion => ({
+      dato: nombre,
+      a: deVale,
+      b: deErp,
       coincide: !this.noCoincide(cruce, dato),
     });
     return [
-      fila('lote', 'Lote', 'mono', vale.lote ?? '—', erp.lote ?? '—'),
-      fila('voucher', 'Voucher', 'mono', vale.voucher ?? '—', erp.voucher ?? '—'),
-      fila('valor', 'Valor', 'importe', formatearImporte(vale.valor), formatearImporte(erp.valor)),
-      fila('fecha', 'Fecha', 'fecha', formatearFecha(vale.fecha), erp.fecha ? formatearFecha(erp.fecha) : '—'),
-      fila('autorizacion', 'Autorización', 'mono', vale.autorizacion ?? '—', erp.autorizacion ?? '—'),
+      { dato: 'Liquidación · asiento', a: vale.liquidacion, b: erp.asiento, coincide: null, nota: 'No se compara' },
+      fila('lote', 'Lote', vale.lote ?? '—', erp.lote ?? '—'),
+      fila('voucher', 'Número de vale', vale.voucher ?? '—', erp.voucher ?? '—'),
+      fila('valor', 'Valor', formatearImporte(vale.valor), formatearImporte(erp.valor)),
+      fila('fecha', 'Fecha', formatearFecha(vale.fecha), erp.fecha ? formatearFecha(erp.fecha) : '—'),
+      fila('autorizacion', 'Autorización', vale.autorizacion ?? '—', erp.autorizacion ?? '—'),
     ];
   }
 
-  protected async verPagina(numero: number): Promise<void> {
+  protected async verPagina(numero: number, escribir = true): Promise<void> {
     this.seleccion.set(new Set());
+    if (escribir) {
+      void this.router.navigate([], {
+        relativeTo: this.ruta,
+        queryParams: escribirLista({ estado: this.estado(), pagina: numero }, LISTA_EN_LA_DIRECCION),
+        queryParamsHandling: 'merge',
+      });
+    }
     try {
       const pagina = await firstValueFrom(this.api.delCorte(this.corte(), this.estado(), numero, TAMANO_DE_PAGINA));
       this.pagina.set(pagina);
@@ -433,7 +442,7 @@ export class CrucesPropuestos implements OnInit {
   }
 
   protected async confirmar(cruce: CrucePropuesto): Promise<void> {
-    await this.hacer(async () => {
+    await this.hacer(cruce, async () => {
       const confirmado = await firstValueFrom(this.api.confirmar(cruce.matchId));
       this.avisos.exito(`Cruce del vale ${nombreDelVoucher(cruce)} confirmado ${quienYCuando(confirmado)}.`);
     });
@@ -455,7 +464,7 @@ export class CrucesPropuestos implements OnInit {
     if (typeof elegida !== 'number') {
       return;
     }
-    await this.hacer(async () => {
+    await this.hacer(cruce, async () => {
       const confirmado = await firstValueFrom(this.api.confirmar(cruce.matchId, elegida));
       this.avisos.exito(
         `Vale ${nombreDelVoucher(cruce)} cruzado con la cuenta por cobrar elegida ${quienYCuando(confirmado)}.`,
@@ -463,23 +472,34 @@ export class CrucesPropuestos implements OnInit {
     });
   }
 
+  /** Rechazar con el diálogo común con justificación y los textos de siempre (UXC-10; DLG-07). */
   protected async rechazar(cruce: CrucePropuesto): Promise<void> {
-    const respuesta = await confirmar(this.dialogo, {
+    const indice = this.indiceDe(cruce);
+    const motivo = await justificar(this.dialogo, {
       titulo: 'Rechazar el cruce propuesto',
       consecuencia:
         'El vale vuelve a la bandeja de errores y este par no se vuelve a proponer. Queda quién lo rechazó y por qué.',
+      objeto: this.resumen(cruce).map((dato) => `${dato.etiqueta}: ${dato.valor}`),
       accion: 'Rechazar',
-      resumen: this.resumen(cruce),
-      motivo: 'Por qué no es su cuenta por cobrar',
+      destructiva: true,
+      etiqueta: 'Por qué no es su cuenta por cobrar',
+      guardar: async (texto) => {
+        try {
+          await firstValueFrom(this.api.rechazar(cruce.matchId, texto));
+        } catch (error) {
+          throw diagnosticoDe(error);
+        }
+      },
     });
-    if (!respuesta?.motivo) {
+    if (motivo === null) {
       return;
     }
-    const motivo = respuesta.motivo;
-    await this.hacer(async () => {
-      await firstValueFrom(this.api.rechazar(cruce.matchId, motivo));
-      this.avisos.exito(`Cruce del vale ${nombreDelVoucher(cruce)} rechazado.`);
-    });
+    this.avisos.exito(`Cruce del vale ${nombreDelVoucher(cruce)} rechazado.`);
+    this.error.set(null);
+    this.errorDelCruce.set(null);
+    await this.verPagina(this.pagina()?.page ?? 0, false);
+    void this.corteActual?.recargar().catch(() => undefined);
+    this.enfocarDespues(cruce.matchId, indice);
   }
 
   protected async confirmarSeleccionados(): Promise<void> {
@@ -496,11 +516,18 @@ export class CrucesPropuestos implements OnInit {
     if (respuesta === null) {
       return;
     }
-    await this.hacer(async () => {
+    await this.hacer(null, async () => {
       const resultado = await firstValueFrom(this.api.confirmarVarios(cruces.map((cruce) => cruce.matchId)));
-      this.noConfirmados.set(resultado.rechazados.map(({ matchId, porQue }) => ({ matchId, porQue })));
-      const confirmados = resultado.confirmados.length;
-      this.avisos.exito(`${confirmados} ${confirmados === 1 ? 'cruce confirmado' : 'cruces confirmados'}.`);
+      const nombre = (matchId: number): string => {
+        const cruce = cruces.find((candidato) => candidato.matchId === matchId);
+        return cruce ? `Vale ${nombreDelVoucher(cruce)}` : `Cruce ${matchId}`;
+      };
+      // El resultado del lote, cruce por cruce (UXC-29)
+      this.lote.set({
+        hechas: resultado.confirmados.length,
+        elegidas: cruces.length,
+        noHechas: resultado.rechazados.map(({ matchId, porQue }) => ({ objeto: nombre(matchId), motivo: porQue })),
+      });
     });
   }
 
@@ -525,16 +552,53 @@ export class CrucesPropuestos implements OnInit {
     ];
   }
 
-  private async hacer(accion: () => Promise<void>): Promise<void> {
+  /**
+   * Una acción: mientras dura, los botones conservan el foco (UXK-12). Si es sobre un cruce, su error se explica junto
+   * a él y, al terminar, el foco pasa al cruce que ocupa su lugar; los contadores del corte se actualizan.
+   */
+  private async hacer(cruce: CrucePropuesto | null, accion: () => Promise<void>): Promise<void> {
+    const indice = cruce ? this.indiceDe(cruce) : -1;
     this.trabajando.set(true);
+    this.errorDelCruce.set(null);
     try {
       await accion();
       this.error.set(null);
-      await this.verPagina(this.pagina()?.page ?? 0);
+      await this.verPagina(this.pagina()?.page ?? 0, false);
+      void this.corteActual?.recargar().catch(() => undefined);
+      if (cruce) {
+        this.enfocarDespues(cruce.matchId, indice);
+      }
     } catch (error) {
-      this.error.set(diagnosticoDe(error));
+      if (cruce) {
+        this.errorDelCruce.set({ matchId: cruce.matchId, diagnostico: diagnosticoDe(error) });
+      } else {
+        this.error.set(diagnosticoDe(error));
+      }
     } finally {
       this.trabajando.set(false);
     }
+  }
+
+  private indiceDe(cruce: CrucePropuesto): number {
+    return (this.pagina()?.content ?? []).findIndex((candidato) => candidato.matchId === cruce.matchId);
+  }
+
+  /** Tras decidir un cruce, el foco pasa al que ocupa su lugar; si no queda ninguno, al título (UXA-03; UXK-12). */
+  private enfocarDespues(matchId: number, indice: number): void {
+    afterNextRender(
+      () => {
+        const raiz = this.elemento.nativeElement;
+        const cruces = Array.from(raiz.querySelectorAll<HTMLElement>('li[data-cruce]'));
+        const mismo = cruces.find((cruce) => cruce.dataset['cruce'] === String(matchId));
+        const destino = mismo ?? cruces[Math.min(Math.max(indice, 0), cruces.length - 1)];
+        const enfocable = destino?.querySelector<HTMLElement>('button.desplegar');
+        if (enfocable) {
+          enfocable.focus();
+        } else {
+          raiz.querySelector<HTMLElement>('h1')?.focus();
+        }
+      },
+      { injector: this.inyector },
+    );
   }
 }
