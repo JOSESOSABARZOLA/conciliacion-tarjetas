@@ -5,79 +5,41 @@
 // Los errores pendientes como tarjetas por motivo (AP-240): cuántos, por cuánto y qué hacer. Sirven de filtro.
 .motivos-pendientes {
   margin-bottom: 24px;
-}
 
-.motivos {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: 16px;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.motivo {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px 20px;
-  border: 1px solid var(--conc-borde);
-  border-top: 3px solid var(--conc-barra-peligro);
-  border-radius: var(--conc-radio-tarjeta);
-  background: var(--conc-superficie);
-
-  h3 {
-    margin: 0;
-    font-size: 0.875rem;
-    line-height: 1.25rem;
-    font-weight: 600;
+  h2 {
+    margin: 0 0 var(--conc-espacio-3);
   }
-
-  p {
-    margin: 0;
-  }
-
-  button {
-    align-self: flex-start;
-    margin-top: auto;
-  }
-}
-
-.motivo--elegido {
-  border-color: var(--conc-marca);
-  border-top-color: var(--conc-marca);
-  box-shadow: 0 0 0 1px var(--conc-marca);
-}
-
-.cifras {
-  color: var(--conc-texto-secundario);
-}
-
-.cantidad {
-  font-size: 1.75rem;
-  line-height: 2.25rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--conc-texto);
 }
 
 .causas {
-  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--conc-espacio-1) var(--conc-espacio-3);
+  margin: var(--conc-espacio-3) 0 0;
   padding: 0;
   list-style: none;
-  font-size: 0.8125rem;
-  line-height: 1.125rem;
+  font: var(--conc-tipo-ayuda);
   font-variant-numeric: tabular-nums;
+  color: var(--conc-texto-secundario);
+
+  .nombre-del-motivo {
+    font-weight: var(--conc-peso-semi);
+  }
 }
 
-.que-hacer {
-  font-size: 0.8125rem;
-  line-height: 1.125rem;
+// El diagnóstico en dos líneas; completo en el rastro (UXS-08)
+.diagnostico {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-width: 16rem;
 }
 
-.aviso-de-fallo {
-  border-color: var(--conc-peligro);
-  background: var(--conc-peligro-suave);
+.no-disponible {
+  max-width: 18rem;
+  font: var(--conc-tipo-ayuda);
 }
 
 .lista .titulo {
@@ -93,29 +55,12 @@
   }
 }
 
-conc-chips-de-filtro {
-  display: block;
-  margin-bottom: 16px;
-}
 
-[role='toolbar'] {
-  align-items: center;
-  margin-bottom: 12px;
-  padding: 8px 12px;
-  border-radius: var(--conc-radio-control);
-  background: var(--conc-marca-suave);
-  color: var(--conc-marca-intenso);
-  font-weight: 600;
-}
 
 .texto-corto {
   min-width: 10rem;
 }
 
-details {
-  margin-top: 24px;
-  color: var(--conc-texto-secundario);
-}
 
 .motivo-de-la-accion {
   margin: -8px 0 16px;
@@ -123,4 +68,10 @@ details {
   line-height: 1.125rem;
   text-align: right;
   color: var(--conc-texto-secundario);
+}
+
+conc-alerta,
+conc-resultado-de-lote {
+  display: block;
+  margin-bottom: var(--conc-espacio-4);
 }

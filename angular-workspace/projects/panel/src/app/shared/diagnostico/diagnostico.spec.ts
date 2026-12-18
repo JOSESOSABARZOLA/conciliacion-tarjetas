@@ -40,7 +40,7 @@ describe('TarjetaDeDiagnostico (CUI-11; UXA-24)', () => {
     expect(alerta?.querySelector('details')).toBeNull();
   });
 
-  it('CP-RNF070-71 con reintentable, «Reintentar» avisa a la pantalla', async () => {
+  it('CP-RNF070-71 con reintentable, «Volver a intentar» avisa a la pantalla', async () => {
     const fixture = TestBed.createComponent(TarjetaDeDiagnostico);
     fixture.componentRef.setInput('diagnostico', COMPLETO);
     fixture.componentRef.setInput('reintentable', true);
@@ -49,7 +49,7 @@ describe('TarjetaDeDiagnostico (CUI-11; UXA-24)', () => {
     await fixture.whenStable();
     const boton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.diagnostico > button');
 
-    expect(boton?.textContent?.trim()).toBe('Reintentar');
+    expect(boton?.textContent?.trim()).toBe('Volver a intentar');
     boton?.click();
     expect(reintentos).toBe(1);
   });

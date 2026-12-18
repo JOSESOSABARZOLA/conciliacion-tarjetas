@@ -4,7 +4,7 @@ import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { lineaDeFiltros } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
-import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, OnInit, signal, untracked } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -12,7 +12,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
   AccionDeError,
@@ -24,7 +24,6 @@ import {
   ResultadoDeAcciones,
   ResumenDeErrores,
 } from '../../core/api/contrato';
-import { CorridasApi } from '../../core/api/corridas-api';
 import { CortesApi } from '../../core/api/cortes-api';
 import { ErroresApi } from '../../core/api/errores-api';
 import { diagnosticoDe } from '../../core/http/problema';
@@ -35,24 +34,47 @@ import { ConfirmarDerivacion } from './confirmar-derivacion';
 import { ConfirmarReproceso } from './confirmar-reproceso';
 import { AceptarDiferencia, DiferenciaAceptada } from './aceptar-diferencia';
 import { ConciliarVariasLineas } from './conciliar-varias-lineas';
-import { DescartarErrores } from './descartar-errores';
 import { RastroDelError } from './rastro-del-error';
 import { OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
-import { Icono } from '../../shared/icono/icono';
 import { PanelLateral } from '../../shared/panel-lateral/panel-lateral';
 import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { Paginacion } from '../../shared/paginacion/paginacion';
 import { enColaEnPalabras } from '../../shared/formato/cola';
 import { ANCHO_DE_DIALOGO } from '../../shared/medidas/medidas';
+import { ProgresoService, Seguimiento } from '../../core/progreso/progreso';
+import { Alerta } from '../../shared/alerta/alerta';
+import { BarraDeSeleccion } from '../../shared/barra-de-seleccion/barra-de-seleccion';
+import { justificar } from '../../shared/dialogo-con-justificacion/dialogo-con-justificacion';
+import { escribirLista, EsquemaDeLista, leerLista } from '../../shared/estado-de-lista/estado-de-lista';
+import { formatearImporte } from '../../shared/formato/formatos';
+import { FilaNoHecha, ResultadoDeLote } from '../../shared/resultado-de-lote/resultado-de-lote';
+import { GrupoDeLista, TarjetasDeGrupo } from '../../shared/tarjetas-de-grupo/tarjetas-de-grupo';
+import { CorteActual } from '../corte/corte-actual';
 
 const TAMANO_DE_PAGINA = 50;
-/** Cada cuánto se pregunta el avance del reproceso: 2 s, y 10 s con la pestaña oculta (DOC-015 §5.6.2). */
-const SONDEO_MS = 2000;
-const SONDEO_OCULTA_MS = 10000;
 
 /** Los estados del error en el orden del filtro; el nombre sale del catálogo único (CUI-22). */
 const ESTADOS_DEL_ERROR = ['ABIERTO', 'EN_INVESTIGACION', 'EN_REPROCESO', 'RESUELTO_MATCH', 'RESUELTO_SOBRANTE', 'DESCARTADO'];
+
+/**
+ * El motivo, el estado y la página en la dirección (UXD-24; UX-04 UXT-03): «Atrás» y recargar los devuelven como estaban.
+ * Lo que no se reconoce se ignora (DEC-014).
+ */
+const LISTA_EN_LA_DIRECCION = {
+  motivo: { tipo: 'patron', parametro: 'motivo', patron: /^[A-Z][A-Z0-9_]{0,59}$/ },
+  estado: { tipo: 'patron', parametro: 'estado', patron: new RegExp(`^(${ESTADOS_DEL_ERROR.join('|')})$`) },
+  pagina: { tipo: 'pagina', parametro: 'page' },
+} as const satisfies EsquemaDeLista;
+
+/** Cómo se dice el resultado de cada acción sobre los errores (UXC-29). */
+const RESULTADO_DE_LA_ACCION: Record<AccionDeError, string> = {
+  DESCARTAR: 'Errores descartados:',
+  MARCAR_INVESTIGACION: 'Errores tomados para investigar:',
+  DERIVAR_SOBRANTE: 'Errores derivados a sobrante:',
+  CONCILIAR_VARIAS_LINEAS: 'Errores conciliados con sus líneas de AX:',
+  ACEPTAR_AJUSTE: 'Diferencias aceptadas:',
+} as Record<AccionDeError, string>;
 
 /**
  * Las acciones del diseño que aún no se pueden aplicar, y por qué (AP-223). «Corregir el voucher» no está: los datos
@@ -69,9 +91,12 @@ const NO_DISPONIBLES = [
 @Component({
   selector: 'conc-errores',
   imports: [
+    Alerta,
+    BarraDeSeleccion,
+    ResultadoDeLote,
+    TarjetasDeGrupo,
     Paginacion,
     Encabezado,
-    Icono,
     PanelLateral,
     RastroDelError,
     TarjetaDeDiagnostico,
@@ -93,10 +118,18 @@ const NO_DISPONIBLES = [
 export class Errores implements OnInit {
   private readonly cortes = inject(CortesApi);
   private readonly erroresApi = inject(ErroresApi);
-  private readonly corridas = inject(CorridasApi);
   private readonly sesion = inject(Sesion);
   private readonly dialogo = inject(MatDialog);
-  private sondeo: ReturnType<typeof setTimeout> | null = null;
+  private readonly ruta = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly inyector = inject(Injector);
+  private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly progresoService = inject(ProgresoService);
+  /** El corte compartido del espacio del corte: tras tratar errores, sus contadores se actualizan (NAV-2). */
+  private readonly corteActual = inject(CorteActual, { optional: true });
+  private readonly enLaDireccion = leerLista(this.ruta.snapshot.queryParamMap, LISTA_EN_LA_DIRECCION);
+  /** La página que se pidió en la dirección, para la primera lectura. */
+  private paginaPedida = this.enLaDireccion.pagina;
 
   /** El corte de la ruta {@code errores/:corteId}. */
   readonly corteId = input.required<string>();
@@ -113,14 +146,14 @@ export class Errores implements OnInit {
     contextoDelCorte(this.cortesConocidos.delCorte(this.corte()), 'lo que el motor no pudo conciliar, por motivo, con qué hacer en cada caso'),
   );
   protected readonly resumen = signal<ResumenDeErrores | null>(null);
-  protected readonly motivo = signal<string | null>(null);
+  protected readonly motivo = signal<string | null>(this.enLaDireccion.motivo);
   /** El nombre del motivo filtrado, como lo dice el catálogo, y no su código (AP-271). */
   protected readonly nombreDelMotivo = computed(() => {
     const codigo = this.motivo();
     return this.resumen()?.porMotivo.find((grupo) => grupo.motivo === codigo)?.etiqueta ?? codigo;
   });
   /** El estado elegido; vacío es «Todos los estados», que la lista muestra (con `null`, `mat-select` quedaría en blanco). */
-  protected readonly estado = new FormControl('', { nonNullable: true });
+  protected readonly estado = new FormControl(this.enLaDireccion.estado ?? '', { nonNullable: true });
   /** Los estados como chips, sin conteo: el backend no lo da por estado (C6). */
   protected readonly opcionesDeEstado: OpcionDeFiltro[] = [
     { valor: '', texto: 'Todos los estados' },
@@ -133,9 +166,34 @@ export class Errores implements OnInit {
   protected readonly error = signal<Diagnostico | null>(null);
   protected readonly puedeOperar = signal(false);
   protected readonly seleccion = signal<ReadonlySet<number>>(new Set());
-  protected readonly resultado = signal<ResultadoDeAcciones | null>(null);
+  /** El resultado de la última acción, fila por fila (UXC-29). */
+  protected readonly lote = signal<{ accion: string; hechas: number; elegidas: number; noHechas: FilaNoHecha[] } | null>(null);
+  /** El error de una acción sobre una fila, junto a ella (UXS-08). */
+  protected readonly errorDeFila = signal<{ errorId: number; diagnostico: Diagnostico } | null>(null);
   protected readonly trabajando = signal(false);
-  protected readonly reproceso = signal<Progreso | null>(null);
+  /** El reproceso que se sigue con el servicio común (UX-04 UXT-08), y cuántos errores se reprocesan. */
+  private readonly seguimiento = signal<{ datos: Seguimiento; cuantos: number } | null>(null);
+  protected readonly reproceso = computed(() => {
+    const actual = this.seguimiento();
+    return actual ? { avance: actual.datos.avance(), cuantos: actual.cuantos, sinConexion: actual.datos.sinConexion() } : null;
+  });
+  /** El reproceso que falló: su aviso ofrece volver a reprocesar (UXS-08). */
+  protected readonly falloDelReproceso = signal<Progreso | null>(null);
+  /** Los motivos como tarjetas de filtro, con la cantidad y el monto del servidor y su acción sugerida (UXC-27). */
+  protected readonly grupos = computed<GrupoDeLista[]>(() =>
+    (this.resumen()?.porMotivo ?? []).map((grupo) => ({
+      valor: grupo.motivo,
+      etiqueta: grupo.etiqueta,
+      cantidad: grupo.cantidad,
+      monto: formatearImporte(grupo.monto),
+      sugerencia: grupo.accionSugerida ? `Qué hacer: ${grupo.accionSugerida}` : null,
+      pideAccion: grupo.cantidad > 0,
+    })),
+  );
+  /** Las causas de cada motivo, como las da el servidor (AP-405). */
+  protected readonly causas = computed(() => (this.resumen()?.porMotivo ?? []).filter((grupo) => grupo.causas.length > 0));
+  /** Quien puede ver el archivo para el ERP: el vacío lleva a él (UXS-08; AP-417). */
+  protected readonly veElArchivoParaElErp = signal(false);
   /** Si el reproceso espera su turno, en lugar de la barra (SCR-008; AP-391). */
   protected readonly textoDeLaCola = (avance: Progreso): string =>
     `${enColaEnPalabras(avance.posicionEnCola, avance.corriendo)}.`;
@@ -150,11 +208,26 @@ export class Errores implements OnInit {
 
   constructor() {
     this.estado.valueChanges.subscribe(() => void this.verPagina(this.motivo(), 0));
-    inject(DestroyRef).onDestroy(() => this.detenerSondeo());
+    // Al terminar el reproceso, se dice si falló y se vuelven a leer los errores y el corte
+    effect(() => {
+      const actual = this.seguimiento();
+      const final = actual?.datos.final();
+      if (!actual || !final) {
+        return;
+      }
+      untracked(() => {
+        this.seguimiento.set(null);
+        this.falloDelReproceso.set(final.estado === 'FALLIDA' ? final : null);
+        this.trabajando.set(false);
+        void this.recargar();
+        void this.corteActual?.recargar().catch(() => undefined);
+      });
+    });
   }
 
   async ngOnInit(): Promise<void> {
     this.puedeOperar.set(this.sesion.tieneRol(OPERAN));
+    this.veElArchivoParaElErp.set(this.sesion.tieneRol([...OPERAN, 'AUDITOR']));
     await this.recargar();
     const rastro = Number(this.rastro());
     if (Number.isInteger(rastro) && rastro > 0) {
@@ -208,6 +281,12 @@ export class Errores implements OnInit {
   protected async verPagina(motivo: string | null, numero: number): Promise<void> {
     this.motivo.set(motivo);
     this.seleccion.set(new Set());
+    void this.router.navigate([], {
+      relativeTo: this.ruta,
+      queryParams: escribirLista({ motivo, estado: this.estado.value || null, pagina: numero }, LISTA_EN_LA_DIRECCION),
+      queryParamsHandling: 'merge',
+      replaceUrl: false,
+    });
     try {
       this.pagina.set(
         await firstValueFrom(this.cortes.errores(this.corte(), motivo, numero, TAMANO_DE_PAGINA, this.estado.value || null)),
@@ -231,15 +310,28 @@ export class Errores implements OnInit {
     this.seleccion.set(elegidos ? new Set(this.tratables().map((fila) => fila.id)) : new Set());
   }
 
+  /** Descartar con el diálogo común con justificación y los textos de siempre (UXC-10; DLG-03, VF-27). */
   protected async descartar(): Promise<void> {
     const ids = [...this.seleccion()];
-    const justificacion = await firstValueFrom(
-      this.dialogo
-        .open<DescartarErrores, number, string>(DescartarErrores, { data: ids.length, width: ANCHO_DE_DIALOGO.mediano })
-        .afterClosed(),
-    );
-    if (justificacion) {
-      await this.aplicar(ids, 'DESCARTAR', justificacion);
+    let resultado: ResultadoDeAcciones | null = null;
+    const justificacion = await justificar(this.dialogo, {
+      titulo: `Descartar ${ids.length} ${ids.length === 1 ? 'error' : 'errores'}`,
+      consecuencia:
+        'Descarte solo lo que no es un error. El vale sigue fuera de lo conciliado y no va al archivo del ERP; el error ' +
+        'deja de impedir el cierre del corte. Queda quién lo descartó, cuándo y por qué.',
+      accion: 'Descartar',
+      destructiva: true,
+      etiqueta: 'Justificación',
+      guardar: async (texto) => {
+        try {
+          resultado = await firstValueFrom(this.erroresApi.aplicar(ids, 'DESCARTAR', texto, null));
+        } catch (error) {
+          throw diagnosticoDe(error);
+        }
+      },
+    });
+    if (justificacion !== null && resultado !== null) {
+      await this.despuesDeAplicar(ids, 'DESCARTAR', resultado);
     }
   }
 
@@ -273,7 +365,7 @@ export class Errores implements OnInit {
         .afterClosed(),
     );
     if (justificacion) {
-      await this.aplicar([fila.id], 'CONCILIAR_VARIAS_LINEAS', justificacion);
+      await this.aplicar([fila.id], 'CONCILIAR_VARIAS_LINEAS', justificacion, null, true);
     }
   }
 
@@ -290,7 +382,7 @@ export class Errores implements OnInit {
         .afterClosed(),
     );
     if (decision) {
-      await this.aplicar([fila.id], 'ACEPTAR_AJUSTE', decision.justificacion, decision.importeAlErp);
+      await this.aplicar([fila.id], 'ACEPTAR_AJUSTE', decision.justificacion, decision.importeAlErp, true);
     }
   }
 
@@ -305,14 +397,17 @@ export class Errores implements OnInit {
     if (!usuario) {
       return;
     }
+    const indice = this.indiceDe(fila.id);
     this.trabajando.set(true);
+    this.errorDeFila.set(null);
     try {
       await firstValueFrom(this.erroresApi.asignar(fila.id, usuario.id));
-      this.resultado.set({ aplicados: [{ errorId: fila.id, estado: 'EN_INVESTIGACION' }], rechazados: [] });
+      this.lote.set({ accion: RESULTADO_DE_LA_ACCION.MARCAR_INVESTIGACION, hechas: 1, elegidas: 1, noHechas: [] });
       this.error.set(null);
       await this.recargar();
+      this.enfocarDespues(fila.id, indice);
     } catch (error) {
-      this.error.set(diagnosticoDe(error));
+      this.errorDeFila.set({ errorId: fila.id, diagnostico: diagnosticoDe(error) });
     } finally {
       this.trabajando.set(false);
     }
@@ -330,62 +425,100 @@ export class Errores implements OnInit {
     if (!confirmado) {
       return;
     }
+    const cuantos = this.resumen()?.pendientes ?? 0;
     this.trabajando.set(true);
+    this.falloDelReproceso.set(null);
     try {
       const lanzado = await firstValueFrom(this.cortes.reprocesar(this.corte()));
-      await this.seguirReproceso(lanzado.corridaId);
+      this.seguimiento.set({ datos: this.progresoService.seguir(lanzado.corridaId), cuantos });
     } catch (error) {
       this.error.set(diagnosticoDe(error));
       this.trabajando.set(false);
     }
   }
 
+  /**
+   * Una acción sobre uno o varios errores. Desde una fila, su error se explica junto a ella y, al terminar, el foco pasa
+   * a la fila que ocupa su lugar (UXK-12); en lote, el resultado dice cuáles no se hicieron y por qué (UXC-29).
+   */
   private async aplicar(
     ids: number[],
     accion: AccionDeError,
     justificacion: string | null = null,
     importeAlErp: ImporteAlErp | null = null,
+    desdeLaFila = false,
   ): Promise<void> {
+    const indice = desdeLaFila ? this.indiceDe(ids[0]) : -1;
     this.trabajando.set(true);
+    this.errorDeFila.set(null);
     try {
-      this.resultado.set(await firstValueFrom(this.erroresApi.aplicar(ids, accion, justificacion, importeAlErp)));
-      this.error.set(null);
-      await this.recargar();
+      const resultado = await firstValueFrom(this.erroresApi.aplicar(ids, accion, justificacion, importeAlErp));
+      await this.despuesDeAplicar(ids, accion, resultado);
+      if (desdeLaFila) {
+        this.enfocarDespues(ids[0], indice);
+      }
     } catch (error) {
-      this.error.set(diagnosticoDe(error));
+      if (desdeLaFila) {
+        this.errorDeFila.set({ errorId: ids[0], diagnostico: diagnosticoDe(error) });
+      } else {
+        this.error.set(diagnosticoDe(error));
+      }
     } finally {
       this.trabajando.set(false);
     }
   }
 
-  private async seguirReproceso(corridaId: number): Promise<void> {
-    try {
-      const avance = await firstValueFrom(this.corridas.progreso(corridaId));
-      if (avance.estado !== 'EN_EJECUCION') {
-        this.reproceso.set(avance.estado === 'FALLIDA' ? avance : null);
-        this.trabajando.set(false);
-        await this.recargar();
-        return;
-      }
-      this.reproceso.set(avance);
-    } catch (error) {
-      this.error.set(diagnosticoDe(error));
-    }
-    const espera = document.visibilityState === 'hidden' ? SONDEO_OCULTA_MS : SONDEO_MS;
-    this.sondeo = setTimeout(() => void this.seguirReproceso(corridaId), espera);
+  private async despuesDeAplicar(ids: number[], accion: AccionDeError, resultado: ResultadoDeAcciones): Promise<void> {
+    const filas = this.pagina()?.content ?? [];
+    const nombre = (errorId: number): string => {
+      const fila = filas.find((candidata) => candidata.id === errorId);
+      return fila?.voucher ? `Vale ${fila.voucher}` : `Error ${errorId}`;
+    };
+    this.lote.set({
+      accion: RESULTADO_DE_LA_ACCION[accion] ?? 'Errores tratados:',
+      hechas: resultado.aplicados.length,
+      elegidas: ids.length,
+      noHechas: resultado.rechazados.map((rechazado) => ({
+        objeto: nombre(rechazado.errorId),
+        motivo: `${rechazado.quePaso}. ${rechazado.porQue}.`,
+      })),
+    });
+    this.error.set(null);
+    await this.recargar();
+    void this.corteActual?.recargar().catch(() => undefined);
   }
 
-  private detenerSondeo(): void {
-    if (this.sondeo !== null) {
-      clearTimeout(this.sondeo);
-      this.sondeo = null;
-    }
+  private indiceDe(errorId: number): number {
+    return (this.pagina()?.content ?? []).findIndex((fila) => fila.id === errorId);
+  }
+
+  /**
+   * Tras tratar un error, el foco no vuelve al principio (UXA-03; UXK-12): se queda en su fila si sigue en la lista, o
+   * pasa a la que ocupa ahora su lugar; si no queda ninguna, al título de la lista.
+   */
+  private enfocarDespues(errorId: number, indice: number): void {
+    afterNextRender(
+      () => {
+        const raiz = this.elemento.nativeElement;
+        const filas = Array.from(raiz.querySelectorAll<HTMLElement>('tbody tr[data-error]'));
+        const misma = filas.find((fila) => fila.dataset['error'] === String(errorId));
+        const destino = misma ?? filas[Math.min(Math.max(indice, 0), filas.length - 1)];
+        const enfocable = destino?.querySelector<HTMLElement>('td.acciones button, td button');
+        if (enfocable) {
+          enfocable.focus();
+        } else {
+          raiz.querySelector<HTMLElement>('#titulo-lista, #titulo-motivos')?.focus();
+        }
+      },
+      { injector: this.inyector },
+    );
   }
 
   private async recargar(): Promise<void> {
     try {
       this.resumen.set(await firstValueFrom(this.cortes.resumenDeErrores(this.corte())));
-      await this.verPagina(this.motivo(), this.pagina()?.page ?? 0);
+      const numero = this.pagina()?.page ?? this.paginaPedida;
+      await this.verPagina(this.motivo(), numero);
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     }

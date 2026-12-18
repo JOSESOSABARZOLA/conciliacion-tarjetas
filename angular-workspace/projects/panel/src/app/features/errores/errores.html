@@ -3,16 +3,13 @@
   [contexto]="contexto()"
 >
   <ng-container conc-acciones>
-    <a mat-button [routerLink]="['/cortes', corte()]">
-      <conc-icono nombre="anterior" />
-      Volver al corte
-    </a>
     <a mat-stroked-button routerLink="/sobrantes" [queryParams]="{ corteId: corte() }">Sobrantes del corte</a>
     @if (puedeOperar()) {
       <button
         mat-flat-button
         type="button"
         [disabled]="trabajando() || (resumen()?.pendientes ?? 0) === 0"
+        [disabledInteractive]="true"
         [attr.aria-describedby]="resumen()?.pendientes === 0 ? 'motivo-reprocesar' : null"
         (click)="reprocesar()"
       >
@@ -30,10 +27,13 @@
   <conc-diagnostico [diagnostico]="diagnostico" />
 }
 
-@if (reproceso(); as avance) {
-  @if (avance.estado === 'EN_EJECUCION') {
-    <section class="seccion" aria-live="polite" aria-labelledby="titulo-reproceso">
-      <h2 id="titulo-reproceso" class="titulo-seccion">Reproceso en curso</h2>
+@if (reproceso(); as actual) {
+  <!-- El avance real del reproceso, del servicio común (UX-04 UXT-08) -->
+  <section class="seccion" aria-live="polite" aria-labelledby="titulo-reproceso">
+    <h2 id="titulo-reproceso" class="titulo-seccion">
+      Reprocesando {{ actual.cuantos }} {{ actual.cuantos === 1 ? 'error' : 'errores' }}
+    </h2>
+    @if (actual.avance; as avance) {
       @if (avance.enCola) {
         <!-- Espera su turno: sin barra al 0 % hasta que entre (AP-391). -->
         <p>{{ textoDeLaCola(avance) }}</p>
@@ -45,32 +45,29 @@
           [attr.aria-label]="'Avance del paso ' + avance.pasoEtiqueta"
         />
       }
-    </section>
-  } @else {
-    <section class="seccion aviso-de-fallo" role="alert">
-      <h2 class="titulo-seccion no-cuadra">El reproceso falló</h2>
-      <p>En el paso «{{ avance.pasoEtiqueta }}»: {{ avance.error ?? 'sin motivo registrado' }}.</p>
-      <p>Tus correcciones están guardadas y los errores siguen en la bandeja; reintenta el reproceso.</p>
-    </section>
-  }
-}
-
-@if (resultado(); as hecho) {
-  <section class="seccion" aria-live="polite">
-    <p>
-      {{ hecho.aplicados.length }} {{ hecho.aplicados.length === 1 ? 'error tratado' : 'errores tratados' }}
-      @if (hecho.rechazados.length > 0) {
-        · {{ hecho.rechazados.length }} sin aplicar
-      }
-    </p>
-    @if (hecho.rechazados.length > 0) {
-      <ul>
-        @for (rechazado of hecho.rechazados; track rechazado.errorId) {
-          <li>Error {{ rechazado.errorId }}: {{ rechazado.quePaso }}. {{ rechazado.porQue }}.</li>
-        }
-      </ul>
+    } @else {
+      <mat-progress-bar mode="indeterminate" aria-label="Reproceso en curso" />
+    }
+    @if (actual.sinConexion) {
+      <p class="no-cuadra" role="alert">Sin conexión con el servidor; el reproceso sigue en ejecución.</p>
     }
   </section>
+}
+
+@if (falloDelReproceso(); as avance) {
+  <!-- El reproceso que falló, en su propio aviso, con la acción para volver a reprocesar (UXS-08) -->
+  <conc-alerta papel="peligro" titulo="El reproceso falló" [encabezado]="2" anunciar="alerta">
+    En el paso «{{ avance.pasoEtiqueta }}»: {{ avance.error ?? 'sin motivo registrado' }}. Sus correcciones están
+    guardadas y los errores siguen en la lista.
+    @if (puedeOperar() && (resumen()?.pendientes ?? 0) > 0) {
+      <button accion mat-stroked-button type="button" [disabled]="trabajando()" (click)="reprocesar()">Volver a reprocesar</button>
+    }
+  </conc-alerta>
+}
+
+@if (lote(); as hecho) {
+  <!-- El resultado de la acción, fila por fila (UXC-29) -->
+  <conc-resultado-de-lote [accion]="hecho.accion" [hechas]="hecho.hechas" [elegidas]="hecho.elegidas" [noHechas]="hecho.noHechas" />
 }
 
 @if (!resumen() && !error()) {
@@ -81,7 +78,7 @@
   @if (datos.pendientes === 0) {
     <conc-estado-vacio
       tipo="exito"
-      mensaje="Este corte no tiene errores pendientes"
+      mensaje="No hay errores pendientes en este corte"
       [detalle]="
         datos.resueltos === 0
           ? null
@@ -90,43 +87,34 @@
             : 'Se resolvieron los ' + datos.resueltos + ' errores del corte.'
       "
     >
-      <a mat-stroked-button [routerLink]="['/cortes', corte()]">Volver al corte</a>
+      @if (veElArchivoParaElErp()) {
+        <a mat-stroked-button [routerLink]="['/cortes', corte(), 'erp']">Ir al archivo para el ERP</a>
+      }
     </conc-estado-vacio>
   } @else {
     <p class="texto-secundario conteo">{{ datos.pendientes }} pendientes · {{ datos.resueltos }} resueltos</p>
   }
   @if (datos.porMotivo.length > 0) {
+    <!-- Los motivos como tarjetas de filtro: cantidad, monto y qué hacer, del servidor (UXC-27) -->
     <section class="motivos-pendientes" aria-labelledby="titulo-motivos">
-      <h2 id="titulo-motivos" class="titulo-seccion">Errores pendientes por motivo</h2>
-      <ul class="motivos">
-        @for (grupo of datos.porMotivo; track grupo.motivo) {
-          <li class="motivo" [class.motivo--elegido]="motivo() === grupo.motivo">
-            <h3>{{ grupo.etiqueta }}</h3>
-            <p class="cifras">
-              <span class="cantidad">{{ grupo.cantidad }}</span>
-              {{ grupo.cantidad === 1 ? 'error' : 'errores' }} ·
-              <span class="importe">{{ grupo.monto | importe }}</span>
-            </p>
-            @if (grupo.causas.length > 0) {
-              <ul class="causas" [attr.aria-label]="'Causas de ' + grupo.etiqueta">
-                @for (causa of grupo.causas; track causa.causa) {
-                  <li><strong>{{ causa.cantidad }}</strong> {{ causa.etiqueta }}</li>
-                }
-              </ul>
+      <h2 id="titulo-motivos" class="titulo-seccion" tabindex="-1">Errores pendientes por motivo</h2>
+      <conc-tarjetas-de-grupo
+        etiqueta="Filtrar los errores por motivo"
+        [grupos]="grupos()"
+        [elegido]="motivo()"
+        (elegir)="verPagina($event, 0)"
+      />
+      @if (causas().length > 0) {
+        <!-- Las causas de cada motivo, como las da el servidor (AP-405) -->
+        @for (grupo of causas(); track grupo.motivo) {
+          <ul class="causas" [attr.aria-label]="'Causas de ' + grupo.etiqueta">
+            <li class="nombre-del-motivo">{{ grupo.etiqueta }}:</li>
+            @for (causa of grupo.causas; track causa.causa) {
+              <li><strong>{{ causa.cantidad }}</strong> {{ causa.etiqueta }}</li>
             }
-            <p class="que-hacer"><strong>Qué hacer:</strong> {{ grupo.accionSugerida ?? 'sin acción sugerida' }}</p>
-            <button
-              mat-stroked-button
-              type="button"
-              [attr.aria-label]="'Ver errores: ' + grupo.etiqueta"
-              [attr.aria-pressed]="motivo() === grupo.motivo"
-              (click)="verPagina(grupo.motivo, 0)"
-            >
-              Ver errores
-            </button>
-          </li>
+          </ul>
         }
-      </ul>
+      }
     </section>
   }
 }
@@ -137,7 +125,7 @@
     @if (resultadoDePagina.content.length > 0 || hayFiltros()) {
     <section class="seccion lista" aria-labelledby="titulo-lista">
       <div class="titulo">
-        <h2 id="titulo-lista" class="titulo-seccion">
+        <h2 id="titulo-lista" class="titulo-seccion" tabindex="-1">
           {{ motivo() ? 'Errores: ' + nombreDelMotivo() : 'Todos los errores' }}
         </h2>
         @if (motivo()) {
@@ -155,21 +143,6 @@
         </mat-select>
       </mat-form-field>
     </div>
-
-    @if (puedeOperar() && seleccion().size > 0) {
-      <div class="acciones" role="toolbar" aria-label="Acciones sobre los errores elegidos">
-        <span>{{ seleccion().size }} {{ seleccion().size === 1 ? 'elegido' : 'elegidos' }}</span>
-        <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="descartar()">Descartar</button>
-        <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="tomarParaInvestigar()">
-          Tomar para investigar
-        </button>
-        @if (derivables()) {
-          <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="derivarASobrante()">
-            Derivar a sobrante
-          </button>
-        }
-      </div>
-    }
 
     @if (resultadoDePagina.content.length === 0) {
       <conc-estado-vacio
@@ -217,7 +190,7 @@
           </thead>
           <tbody>
             @for (fila of resultadoDePagina.content; track fila.id) {
-              <tr [class.elegida]="errorDelRastro() === fila.id">
+              <tr [class.elegida]="errorDelRastro() === fila.id" [attr.data-error]="fila.id">
                 @if (puedeOperar()) {
                   <td>
                     <mat-checkbox
@@ -235,7 +208,7 @@
                 <td class="numero importe">{{ fila.valorAx | importe }}</td>
                 <td class="numero importe">{{ fila.diferencia | importe }}</td>
                 <td class="texto-corto">{{ fila.diagnostico.porQue }}</td>
-                <td class="texto-largo">
+                <td class="texto-largo diagnostico">
                   {{ fila.diagnostico.quePaso }}
                   @if (fila.diagnostico.queHacer; as queHacer) {
                     <br />
@@ -264,13 +237,14 @@
                 @if (puedeOperar()) {
                   <td class="acciones">
                     @if (fila.accionesDisponibles.includes('MARCAR_INVESTIGACION')) {
-                      <button mat-button type="button" [disabled]="trabajando()" (click)="tomar(fila)">Tomar</button>
+                      <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="tomar(fila)">Tomar</button>
                     }
                     @if (fila.accionesDisponibles.includes('CONCILIAR_VARIAS_LINEAS')) {
                       <button
                         mat-button
                         type="button"
                         [disabled]="trabajando()"
+                        [disabledInteractive]="true"
                         [attr.aria-label]="'Conciliar el vale ' + (fila.voucher ?? fila.id) + ' con sus líneas de AX'"
                         (click)="conciliarVariasLineas(fila)"
                       >
@@ -282,6 +256,7 @@
                         mat-button
                         type="button"
                         [disabled]="trabajando()"
+                        [disabledInteractive]="true"
                         [attr.aria-label]="'Aceptar la diferencia de valor del vale ' + (fila.voucher ?? fila.id)"
                         (click)="aceptarDiferencia(fila)"
                       >
@@ -291,11 +266,39 @@
                   </td>
                 }
               </tr>
+              @if (errorDeFila(); as fallo) {
+                @if (fallo.errorId === fila.id) {
+                  <!-- El error de la acción, junto a su fila -->
+                  <tr class="error-de-fila">
+                    <td colspan="99"><conc-diagnostico [diagnostico]="fallo.diagnostico" /></td>
+                  </tr>
+                }
+              }
             }
           </tbody>
         </table>
       </div>
       <conc-paginacion [pagina]="resultadoDePagina" nombre="errores" (cambio)="verPagina(motivo(), $event)" />
+    }
+
+    @if (puedeOperar()) {
+      <!-- La selección y sus acciones, fija abajo y anunciada (UXC-07) -->
+      <conc-barra-de-seleccion [cuantos]="seleccion().size" nombre="errores" (quitar)="elegirTodos(false)">
+        <button mat-stroked-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="descartar()">Descartar</button>
+        <button mat-stroked-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="tomarParaInvestigar()">
+          Tomar para investigar
+        </button>
+        @if (derivables()) {
+          <button mat-stroked-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="derivarASobrante()">
+            Derivar a sobrante
+          </button>
+        }
+        <!-- Visible como no disponible, con su motivo (UXS-08; AP-223) -->
+        @for (pendiente of noDisponibles; track pendiente.accion) {
+          <button mat-stroked-button type="button" disabled [attr.aria-describedby]="'no-disponible-' + $index">{{ pendiente.accion }}</button>
+          <span class="no-disponible" [id]="'no-disponible-' + $index">No disponible: {{ pendiente.porQue }}.</span>
+        }
+      </conc-barra-de-seleccion>
     }
   </section>
     }
@@ -312,12 +315,4 @@
   </conc-panel-lateral>
   </div>
 
-  <details>
-    <summary>Acciones que aún no están disponibles</summary>
-    <ul>
-      @for (pendiente of noDisponibles; track pendiente.accion) {
-        <li>{{ pendiente.accion }}: {{ pendiente.porQue }}.</li>
-      }
-    </ul>
-  </details>
 }

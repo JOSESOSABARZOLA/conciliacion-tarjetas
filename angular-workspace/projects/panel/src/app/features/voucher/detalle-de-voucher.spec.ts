@@ -262,13 +262,13 @@ describe('DetalleDeVoucher (SCR-007)', () => {
 });
 
 describe('DetalleDeVoucher: el rediseño (UXS-10; incremento 4c)', () => {
-  it('CP-RNF070-115 si falla la lectura, «Reintentar» vuelve a pedir el vale', async () => {
+  it('CP-RNF070-115 si falla la lectura, «Volver a intentar» vuelve a pedir el vale', async () => {
     const { http, estable, elemento } = await abrir();
     http.expectOne('/api/v1/transacciones/501').flush({ title: 'Error' }, { status: 500, statusText: 'Error' });
     await estable();
 
     const reintentar = Array.from(elemento.querySelectorAll('conc-diagnostico button')).find((boton) =>
-      boton.textContent?.includes('Reintentar'),
+      boton.textContent?.includes('Volver a intentar'),
     ) as HTMLButtonElement;
     reintentar.click();
     http.expectOne('/api/v1/transacciones/501').flush(DETALLE);

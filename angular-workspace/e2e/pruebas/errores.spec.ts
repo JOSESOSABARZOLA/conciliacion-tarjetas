@@ -7,10 +7,13 @@ test.describe('Errores (rediseño, plan §7)', () => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLosErrores7());
     await page.goto('/errores/7');
 
-    const motivos = page.locator('.motivo');
+    // Los motivos como tarjetas de filtro (UXC-27): la cantidad y el importe del servidor
+    const motivos = page.getByRole('group', { name: 'Filtrar los errores por motivo' }).getByRole('button');
     await expect(motivos).toHaveCount(2);
-    await expect(motivos.nth(0)).toContainText('3 errores · USD 1.041,06');
-    await expect(motivos.nth(1)).toContainText('1 error · USD 295,40');
+    await expect(motivos.nth(0).locator('.cantidad')).toHaveText('3');
+    await expect(motivos.nth(0).locator('.monto')).toHaveText('USD 1.041,06');
+    await expect(motivos.nth(1).locator('.cantidad')).toHaveText('1');
+    await expect(motivos.nth(1).locator('.monto')).toHaveText('USD 295,40');
     expect(sinRespuesta).toEqual([]);
   });
 
@@ -43,5 +46,39 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await expect(dialogo).toBeVisible();
     await expect(dialogo).toHaveAttribute('aria-modal', 'true');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
+  });
+
+  test('CP-RNF070-119 el motivo y el estado elegidos sobreviven a recargar la página (UXD-24)', async ({ page }) => {
+    const pedidas: string[] = [];
+    page.on('request', (peticion) => {
+      if (peticion.url().includes('/api/v1/cortes/7/errores?')) {
+        pedidas.push(peticion.url());
+      }
+    });
+    await conApiSintetica(page, apiDeLosErrores7());
+    await page.goto('/cortes/7/errores');
+
+    const motivos = page.getByRole('group', { name: 'Filtrar los errores por motivo' });
+    await motivos.getByRole('button', { name: /Sin registro contable/ }).click();
+    await expect(page).toHaveURL(/motivo=SIN_REGISTRO/);
+    await page.reload();
+    await expect(motivos.getByRole('button', { name: /Sin registro contable/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('heading', { name: 'Errores: Sin registro contable' })).toBeVisible();
+    expect(pedidas.at(-1)).toContain('motivo=SIN_REGISTRO');
+  });
+
+  test('CP-RNF070-120 desde 1280 px el rastro va al lado de la lista, sin taparla (UXS-08)', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await conApiSintetica(page, apiDeLosErrores7());
+    await page.goto('/cortes/7/errores');
+
+    await page.getByRole('button', { name: 'Ver el rastro del error del vale 916583' }).click();
+    const panel = page.getByRole('region', { name: 'Rastro del error: Valor distinto en AX' });
+    await expect(panel).toBeVisible();
+    // El rastro empieza donde termina la lista: están uno al lado del otro, no encima
+    const lista = await page.getByRole('region', { name: 'Todos los errores' }).boundingBox();
+    const rastro = await panel.boundingBox();
+    expect(rastro!.x).toBeGreaterThanOrEqual(lista!.x + lista!.width - 1);
+    await expect(panel).not.toHaveAttribute('aria-modal', 'true');
   });
 });

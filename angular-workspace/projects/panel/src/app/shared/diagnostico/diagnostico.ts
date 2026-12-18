@@ -12,7 +12,7 @@ export interface Diagnostico {
   detalles: string[];
 }
 
-/** CUI-11: la tarjeta de diagnóstico. Con {@code reintentable}, ofrece «Reintentar». */
+/** CUI-11: la tarjeta de diagnóstico. Con {@code reintentable}, ofrece «Volver a intentar» (AP-427). */
 @Component({
   selector: 'conc-diagnostico',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,7 +41,7 @@ export interface Diagnostico {
         </details>
       }
       @if (reintentable()) {
-        <button mat-stroked-button type="button" (click)="reintentar.emit()">Reintentar</button>
+        <button mat-stroked-button type="button" (click)="reintentar.emit()">Volver a intentar</button>
       }
     </section>
   `,
