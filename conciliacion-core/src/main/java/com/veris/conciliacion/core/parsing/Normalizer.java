@@ -369,7 +369,7 @@ public final class Normalizer {
 
     /**
      * Comprueba la cabecera de un archivo con la de su layout: tiene que traer exactamente sus columnas, sin que importe
-     * el orden (CA-015-03). Los lectores la aplican en cuanto leen la fila de la cabecera, para no leer entero un archivo
+     * el orden (CA-015-03). Una columna opcional puede faltar; si viene, cuenta como las demás (AP-412). Los lectores la aplican en cuanto leen la fila de la cabecera, para no leer entero un archivo
      * que se va a rechazar (AP-341); {@link #normalizar} la vuelve a aplicar, así que es la regla que manda.
      *
      * @param cabecera los títulos de la fila de la cabecera, tal como se leyeron
@@ -383,6 +383,9 @@ public final class Normalizer {
         List<String> titulos = cabecera.stream().map(String::strip).toList();
         Set<String> faltan = new LinkedHashSet<>(esperadas);
         titulos.forEach(faltan::remove);
+        layout.campos().stream()
+                .filter(CampoDelLayout::opcional)
+                .forEach(campo -> campo.columna().ifPresent(faltan::remove));
         Set<String> sobran = new LinkedHashSet<>(titulos);
         sobran.removeIf(nombre -> nombre.isEmpty() || esperadas.contains(nombre));
         if (!faltan.isEmpty() || !sobran.isEmpty()) {
@@ -404,7 +407,11 @@ public final class Normalizer {
         comprobarCabecera(layout, hoja.cabecera());
         List<String> cabecera = hoja.cabecera().stream().map(String::strip).toList();
         for (String origen : esperadas) {
-            posiciones.put(origen, cabecera.indexOf(origen));
+            int posicion = cabecera.indexOf(origen);
+            // Solo falta si es opcional (AP-412): sin posición, la columna no se lee
+            if (posicion >= 0) {
+                posiciones.put(origen, posicion);
+            }
         }
         return posiciones;
     }

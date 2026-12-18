@@ -113,7 +113,7 @@ La ingesta guarda la copia del archivo en el almacén antes de nada, lo registra
 
 El reporte llega por carga manual: la subida desde el panel llega con la pieza 8. El canal real sigue por confirmar (P-OCT-02), así que la carpeta de recepción no lo recoge.
 
-- **Validarlo es leerlo** con el layout del pack común (`config/common/layouts/erp-cxc-abiertas.yaml`), con las 25 columnas del reporte real de AX (AP-260): las que el cruce no usa se ignoran, y los textos de la transacción y «Aprobado por», que traen datos personales, no se guardan ni en el registro original. Se rechaza si no se puede leer, si su cabecera no es la del layout o si no trae ninguna partida que cargar.
+- **Validarlo es leerlo** con el layout del pack común (`config/common/layouts/erp-cxc-abiertas.yaml`), con las 25 columnas del reporte real de AX (AP-260): las que el cruce no usa se ignoran, `Num. Autorización3` puede faltar porque hay exportaciones que no la traen (AP-412), y los textos de la transacción y «Aprobado por», que traen datos personales, no se guardan ni en el registro original. Se rechaza si no se puede leer, si su cabecera no es la del layout o si no trae ninguna partida que cargar.
 - **Lo que no se carga queda en `metadatos`:**
   - las partidas de perfil `clientes generales`, contadas por el filtro (RB-12). La lista es el parámetro `perfiles_excluidos` de `common.yaml`;
   - las partidas observadas, con su línea y el campo que falla: un campo obligatorio vacío, también el perfil contable, un valor que no se puede transformar, como un importe con más de dos decimales, o un dato en una columna que no tiene título en la cabecera (AP-263). La marca de caja no se lee: no es llave (DIN-19).

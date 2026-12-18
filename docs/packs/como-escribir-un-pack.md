@@ -51,10 +51,11 @@ El núcleo lee el archivo con su layout (`core/parsing`; HU-015 a HU-017), sin c
 
 | Elemento del layout | Qué hace |
 |---|---|
-| `archivo.hoja`, `archivo.fila_inicio_datos`, `archivo.tiene_cabecera` | La hoja por posición, desde 0, y la primera fila de datos. Con cabecera, el archivo tiene que traer exactamente las columnas del layout, en cualquier orden. Si falta o sobra una, el archivo se rechaza diciendo cuál (CA-015-03). Sin `hoja`, solo se lee un archivo de una sola hoja |
+| `archivo.hoja`, `archivo.fila_inicio_datos`, `archivo.tiene_cabecera` | La hoja por posición, desde 0, y la primera fila de datos. Con cabecera, el archivo tiene que traer exactamente las columnas del layout, en cualquier orden. Si falta o sobra una, el archivo se rechaza diciendo cuál (CA-015-03); solo puede faltar una columna marcada `opcional`. Sin `hoja`, solo se lee un archivo de una sola hoja |
 | `campos[].tipo` | `decimal`, con 2 decimales como máximo: si llega uno con más, la fila queda observada. `fecha`, con el formato de `numero_a_fecha` o de `formato_origen`. Los números del Excel se toman como texto, nunca en coma flotante |
 | `campos[].obligatorio` | Una fila con el campo vacío queda observada |
 | `campos[].dato_personal` | La columna no entra en el registro original (`raw`) ni en su huella (AP-188, decisión 3) |
+| `campos[].opcional` | El archivo puede no traer la columna; si la trae, se lee como las demás. Solo vale con `destino: ignorar`: una columna que se usa no puede faltar, y V3 no deja pasar el pack (AP-412) |
 | `campos[].origen_provisional`, `archivo.formato_provisional` | Con un `origen` o un `formato` `POR_CONFIRMAR`, la columna o el formato con que se lee el archivo sintético. Sin ellos, la columna no se lee y un layout sin formato no se puede leer |
 | `campos[].tipo: enum` | El valor tiene que ser uno de los del campo canónico: si no, la fila queda observada |
 | `tolerancias.fecha_dias` de un nivel de `matching.yaml` | Los días que pueden separar la fecha del vale y la de registro del reporte, antes o después, para conciliar sin una persona. Fuera de ese margen el cruce se propone (AP-402). Sin él, el nivel no mira la fecha. `tolerancias.valor_abs` está en el esquema, pero el motor todavía no lo aplica: el importe se compara al centavo |

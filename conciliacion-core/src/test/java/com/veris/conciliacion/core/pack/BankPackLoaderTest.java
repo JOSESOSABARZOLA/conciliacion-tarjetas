@@ -214,6 +214,17 @@ class BankPackLoaderTest {
     }
 
     @Test
+    @DisplayName("V3 Una columna que se usa no puede ser opcional: solo una ignorada puede faltar (AP-412)")
+    void opcionalQueSeUsa() {
+        ContenidoPack pack =
+                cambiar(liquidadorBase(), LAYOUT, "destino: valor_total", "destino: valor_total, opcional: true");
+        assertThat(errores(cargar(pack), BANCO)).anySatisfy(e -> {
+            assertThat(e.reglaId()).isEqualTo("V3");
+            assertThat(e.jsonPointer()).isEqualTo("/campos/4/opcional");
+        });
+    }
+
+    @Test
     @DisplayName("V3 Un destino de layout que no es un campo canónico")
     void destinoNoCanonico() {
         ContenidoPack pack = cambiar(liquidadorBase(), LAYOUT, "destino: valor_total", "destino: valor_inventado");

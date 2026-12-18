@@ -168,6 +168,15 @@ final class ReglasDelPack {
                 String destino = Recorrido.texto(columnas.get(i).path("destino"));
                 if (!CamposCanonicos.IGNORAR.equals(destino)) {
                     canonico(destino, archivo, "/campos/" + i + "/destino", campos, hallazgos);
+                    if (columnas.get(i).path("opcional").asBoolean(false)) {
+                        // Una columna que se usa no puede faltar: solo es opcional lo que no se lee (AP-412)
+                        hallazgos.error(
+                                "V3",
+                                archivo,
+                                "/campos/" + i + "/opcional",
+                                "solo una columna con destino 'ignorar' puede ser opcional, y esta va a '" + destino
+                                        + "'");
+                    }
                 }
             }
             JsonNode derivados = arbol.path("derivados");

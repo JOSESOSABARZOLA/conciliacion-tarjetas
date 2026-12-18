@@ -115,10 +115,19 @@ class LayoutDelPackTest {
                                     Optional.empty(),
                                     true,
                                     false,
+                                    false,
                                     List.of()));
                     assertThat(layout.campos())
                             .as("las 25 columnas del reporte real de AX (AP-260)")
                             .hasSize(25);
+                    assertThat(layout.campos())
+                            .as("solo la autorización repetida puede faltar, y no se usa (AP-412)")
+                            .filteredOn(LayoutDelPack.CampoDelLayout::opcional)
+                            .singleElement()
+                            .satisfies(campo -> {
+                                assertThat(campo.origen()).isEqualTo("Num. Autorización3");
+                                assertThat(campo.destino()).isEqualTo("ignorar");
+                            });
                     assertThat(layout.campos())
                             .filteredOn(campo -> !campo.origenConocido())
                             .extracting(LayoutDelPack.CampoDelLayout::destino)

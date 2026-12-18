@@ -290,6 +290,7 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
                     texto(campo.path("formato_origen")),
                     campo.path("obligatorio").asBoolean(false),
                     campo.path("dato_personal").asBoolean(false),
+                    campo.path("opcional").asBoolean(false),
                     transformaciones));
         }
         return lista;

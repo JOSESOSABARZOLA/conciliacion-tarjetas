@@ -9,7 +9,8 @@
 #
 # Columnas reales (AP-260, paso B-01): las 25 del reporte de AX que entregó VERIS el 03-dic-2026, leído solo en su
 # estructura (evidencias/2026-12-04_paso-a-estructura-dc.md §2). Con cabecera, el lector exige exactamente estas
-# columnas (CA-015-03): las que el cruce no usa se declaran con destino ignorar. El reporte real no trae `Documento` ni
+# columnas (CA-015-03): las que el cruce no usa se declaran con destino ignorar; las marcadas opcional pueden faltar
+# (AP-412). El reporte real no trae `Documento` ni
 # fila de totales. Lo que estaba POR_CONFIRMAR sigue así, con la cabecera real como provisional: el origen en
 # producción es Business Central y no consta que conserve las columnas (Q-101).
 #
@@ -58,7 +59,8 @@ campos:
   # La marca registrada en caja no es un código del catálogo (DINERS CLUB, ELECTRON…) y no es llave: la marca nunca
   # valida, se reclasifica (DIN-19). Queda en el registro original
   - { origen: "Marca Tarjeta",       destino: ignorar,               tipo: string }
-  - { origen: "Num. Autorización3",  destino: ignorar,               tipo: string }
+  # Repite la autorización y el cruce no la usa: hay exportaciones del reporte que no la traen (AP-412)
+  - { origen: "Num. Autorización3",  destino: ignorar,               tipo: string,  opcional: true }
 filtros_exclusion:
   # El perfil "clientes generales" no es una marca de tarjeta (RB-12, confirmada). La lista es el parámetro
   # perfiles_excluidos: su valor por omisión está en common.yaml hasta que sea editable (D-9; HU-054; AP-190)
