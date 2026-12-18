@@ -4,40 +4,34 @@
 >
   @if (corte() !== null) {
     <ng-container conc-acciones>
-      <a mat-stroked-button [routerLink]="['/cortes', corte()]">
-        <conc-icono nombre="anterior" />
-        Volver al corte
-      </a>
-      <a mat-button routerLink="/sobrantes">Ver todos</a>
+      <a mat-stroked-button routerLink="/sobrantes">Ver todos los sobrantes</a>
     </ng-container>
   }
 </conc-encabezado>
 
 <section class="seccion" aria-labelledby="titulo-sobrantes">
   <h2 id="titulo-sobrantes" class="solo-lector">Lista de sobrantes</h2>
-  <!-- Seis estados sin conteo: una lista y no chips (plan de la iteración 2, 1.10). -->
-  <div class="formulario filtros">
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Estado</mat-label>
-      <mat-select [formControl]="estado">
-        @for (opcion of opcionesDeEstado; track opcion.valor) {
-          <mat-option [value]="opcion.valor">{{ opcion.texto }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
-  </div>
+  <!-- Seis estados sin conteo: una lista y no chips (plan de la iteración 2, 1.10); el estado va a la dirección. -->
+  <conc-filtros etiqueta="Filtros de los sobrantes" [activos]="activos()" (limpiar)="limpiarFiltros()">
+    <div class="formulario filtros">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Estado</mat-label>
+        <mat-select [formControl]="estado">
+          @for (opcion of opcionesDeEstado; track opcion.valor) {
+            <mat-option [value]="opcion.valor">{{ opcion.texto }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+  </conc-filtros>
 
   @if (error(); as diagnostico) {
     <conc-diagnostico [diagnostico]="diagnostico" />
   }
 
-  @if (puedeOperar() && seleccion().size > 0) {
-    <div class="barra-de-seleccion acciones" role="toolbar" aria-label="Acciones sobre los sobrantes elegidos">
-      <span class="cuantos">{{ seleccion().size }} {{ seleccion().size === 1 ? 'elegido' : 'elegidos' }}</span>
-      <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="derivar()">
-        Derivar a otras cuentas por pagar
-      </button>
-    </div>
+  @if (lote(); as hecho) {
+    <!-- El resultado de derivar en lote, sobrante por sobrante (UXC-29) -->
+    <conc-resultado-de-lote accion="Sobrantes derivados:" [hechas]="hecho.hechas" [elegidas]="hecho.elegidas" [noHechas]="hecho.noHechas" />
   }
 
   @if (pagina(); as resultado) {
@@ -63,9 +57,11 @@
           <thead>
             <tr>
               @if (puedeOperar()) {
-                <th scope="col"><span class="solo-lector">Elegir</span></th>
+                <th scope="col" class="columna-fija"><span class="solo-lector">Elegir</span></th>
+                <th scope="col">Fecha</th>
+              } @else {
+                <th scope="col" class="columna-fija">Fecha</th>
               }
-              <th scope="col">Fecha</th>
               <th scope="col" class="numero">Valor</th>
               <th scope="col">Liquidador</th>
               <th scope="col">Verificación</th>
@@ -79,9 +75,9 @@
           </thead>
           <tbody>
             @for (sobrante of resultado.content; track sobrante.id) {
-              <tr>
+              <tr [attr.data-sobrante]="sobrante.id">
                 @if (puedeOperar()) {
-                  <td>
+                  <td class="columna-fija">
                     <mat-checkbox
                       [checked]="seleccion().has(sobrante.id)"
                       [disabled]="sobrante.estado !== 'REGISTRADO'"
@@ -90,17 +86,19 @@
                     />
                   </td>
                 }
-                <td class="fecha">{{ sobrante.fecha | fecha }}</td>
+                <td class="fecha" [class.columna-fija]="!puedeOperar()">{{ sobrante.fecha | fecha }}</td>
                 <td class="numero importe">{{ sobrante.valor | importe }}</td>
                 <td>{{ sobrante.bancoLiquidador }}</td>
-                <td class="texto-largo">{{ verificacion(sobrante) }}</td>
-                <td class="mono texto-contable">{{ sobrante.textoTransaccion }}</td>
+                <td class="verificacion">{{ verificacion(sobrante) }}</td>
+                <td class="mono texto-contable" [attr.title]="sobrante.textoTransaccion">
+                  <span>{{ sobrante.textoTransaccion }}</span>
+                </td>
                 <td><conc-estado dominio="sobrante" [codigo]="sobrante.estado" /></td>
                 <td class="mono fecha">{{ sobrante.numeroDiarioAx ?? '—' }}</td>
                 @if (puedeOperar()) {
                   <td class="acciones">
                     @if (sobrante.estado === 'REGISTRADO') {
-                      <button mat-button type="button" [disabled]="trabajando()" (click)="devolver(sobrante)">
+                      <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="devolver(sobrante)">
                         Devolver a errores
                       </button>
                     }
@@ -112,8 +110,16 @@
         </table>
       </div>
       <conc-paginacion [pagina]="resultado" nombre="sobrantes" (cambio)="verPagina($event)" />
+      @if (puedeOperar()) {
+        <!-- La selección y su acción principal, fija abajo y anunciada (UXC-07; UXK-07) -->
+        <conc-barra-de-seleccion [cuantos]="seleccion().size" nombre="sobrantes" (quitar)="quitarSeleccion()">
+          <button mat-flat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="derivar()">
+            Derivar a otras cuentas por pagar
+          </button>
+        </conc-barra-de-seleccion>
+      }
     }
   } @else if (!error()) {
-    <conc-cargando [lineas]="4" texto="Cargando los sobrantes" />
+    <conc-cargando forma="tabla" [lineas]="4" texto="Cargando los sobrantes" />
   }
 </section>

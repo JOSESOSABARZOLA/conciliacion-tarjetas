@@ -188,7 +188,12 @@ const LISTA_EN_LA_DIRECCION = {
       margin-top: 1px;
     }
     .desplegar {
+      height: auto;
+      min-height: 40px;
       margin: 0 0 8px;
+      padding-block: 8px;
+      justify-content: flex-start;
+      text-align: start;
     }
     .desplegar conc-icono {
       transition: transform var(--conc-duracion-corta, 150ms);
