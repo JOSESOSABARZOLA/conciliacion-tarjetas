@@ -22,7 +22,11 @@ export interface CifraDelControl {
   template: `
     <section class="control" [attr.aria-label]="titulo()">
       <header class="cabecera-del-control">
-        <h2 class="titulo-seccion">{{ titulo() }}</h2>
+        @if (encabezado() === 3) {
+          <h3 class="titulo-seccion">{{ titulo() }}</h3>
+        } @else {
+          <h2 class="titulo-seccion">{{ titulo() }}</h2>
+        }
         <p class="veredicto" [class.cuadra]="cuadra()" [class.no-cuadra]="!cuadra()">
           <conc-icono [nombre]="cuadra() ? 'verificacion' : 'exclamacion'" />
           <span>{{ veredicto() }}</span>
@@ -97,4 +101,6 @@ export class Control {
   readonly cuadra = input.required<boolean>();
   /** El veredicto en palabras: «Cuadra» o «No cuadra: lo acreditado no es igual al valor a pagar». */
   readonly veredicto = input.required<string>();
+  /** El nivel de su título: 3 si va dentro de otra sección con su propio título. */
+  readonly encabezado = input<2 | 3>(2);
 }

@@ -11,6 +11,8 @@ export interface FilaDeComparacion {
   coincide: boolean | null;
   /** Una llave del cruce: se resalta. */
   llave?: boolean;
+  /** En una fila que no se compara, lo que se dice en lugar del resultado (por ejemplo, «Solo en el ERP»). */
+  nota?: string;
 }
 
 /**
@@ -54,7 +56,7 @@ export interface FilaDeComparacion {
                     <span class="difiere"><conc-icono nombre="alerta" /> No coincide</span>
                   }
                   @default {
-                    <span class="texto-secundario">—</span>
+                    <span class="texto-secundario">{{ fila.nota ?? '—' }}</span>
                   }
                 }
               </td>

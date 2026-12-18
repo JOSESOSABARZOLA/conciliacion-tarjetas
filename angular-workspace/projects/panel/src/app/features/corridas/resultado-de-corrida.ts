@@ -1,8 +1,9 @@
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { Icono } from '../../shared/icono/icono';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { Corrida } from '../../core/api/contrato';
+import { CifraDelControl, Control } from '../../shared/control/control';
+import { formatearImporte } from '../../shared/formato/formatos';
 
 /**
  * El resultado de una corrida con su ecuación de control término a término (HU-024). Muestra lo que calculó el backend:
@@ -10,7 +11,7 @@ import { Corrida } from '../../core/api/contrato';
  */
 @Component({
   selector: 'conc-resultado-de-corrida',
-  imports: [EtiquetaDeEstado, ImportePipe, Icono],
+  imports: [Control, EtiquetaDeEstado, ImportePipe],
   templateUrl: './resultado-de-corrida.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
@@ -30,11 +31,9 @@ import { Corrida } from '../../core/api/contrato';
       font-size: 0.8125rem;
       line-height: 1.125rem;
     }
-    .veredicto {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin: 0 0 12px;
+    conc-control {
+      display: block;
+      margin-bottom: var(--conc-espacio-4);
     }
     .cuerpo {
       display: grid;
@@ -73,4 +72,21 @@ import { Corrida } from '../../core/api/contrato';
 })
 export class ResultadoDeCorrida {
   readonly corrida = input.required<Corrida>();
+
+  /** La ecuación de control con las cifras del servidor y su veredicto, también cuando cuadra (UXC-25). */
+  protected readonly cifras = computed<CifraDelControl[]>(() => {
+    const resultados = this.corrida().resultados;
+    if (!resultados) {
+      return [];
+    }
+    return [
+      { etiqueta: 'Declarado por el liquidador', valor: `${resultados.totalRegistros} registros`, detalle: formatearImporte(resultados.totalMonto) },
+      {
+        etiqueta: 'Diferencia de registros',
+        valor: String(resultados.diferencia.conteo),
+        destacada: !resultados.ecuacionOk,
+      },
+      { etiqueta: 'Diferencia de monto', valor: formatearImporte(resultados.diferencia.monto), destacada: !resultados.ecuacionOk },
+    ];
+  });
 }

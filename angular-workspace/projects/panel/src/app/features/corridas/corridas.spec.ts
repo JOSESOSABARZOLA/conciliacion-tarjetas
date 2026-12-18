@@ -2,7 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { CorteDeBanco } from '../../core/api/contrato';
+import { CorteDeBanco, Progreso } from '../../core/api/contrato';
+import { ProgresoService } from '../../core/progreso/progreso';
 import { Sesion } from '../../core/sesion/sesion';
 import { Corridas } from './corridas';
 
@@ -19,6 +20,10 @@ const CORTE_7: CorteDeBanco = {
 };
 
 async function cortesCon(para: string | undefined, cortes: CorteDeBanco[], operan = true) {
+  return (await abrirCortes(para, cortes, operan)).elemento;
+}
+
+async function abrirCortes(para: string | undefined, cortes: CorteDeBanco[], operan = true) {
   await TestBed.configureTestingModule({
     imports: [Corridas],
     providers: [
@@ -40,7 +45,12 @@ async function cortesCon(para: string | undefined, cortes: CorteDeBanco[], opera
   await fixture.whenStable();
   await fixture.whenStable();
   fixture.detectChanges();
-  return fixture.nativeElement as HTMLElement;
+  const estable = async (): Promise<void> => {
+    await new Promise((listo) => setTimeout(listo, 0));
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  return { elemento: fixture.nativeElement as HTMLElement, http, estable };
 }
 
 function aviso(elemento: HTMLElement): string | undefined {
@@ -85,3 +95,75 @@ describe('Corridas', () => {
     expect(periodo(desconocida).getAttribute('href')).toBe('/cortes/7');
   });
 });
+
+describe('Corridas: el avance y el fallo (incremento 4c)', () => {
+  const CORTE_8: CorteDeBanco = { ...CORTE_7, corteId: 8, insumosPorConciliar: 2 };
+  const avance = (cambios: Partial<Progreso>): Progreso => ({
+    corridaId: 16,
+    estado: 'EN_EJECUCION',
+    paso: 'LECTURA',
+    pasoEtiqueta: 'Lectura de los archivos',
+    procesados: 1,
+    total: 2,
+    porcentaje: 50,
+    etaSegundos: null,
+    iniciadaAt: '2026-11-18T09:00:00-05:00',
+    actualizadoAt: '2026-11-18T09:00:02-05:00',
+    error: null,
+    enCola: false,
+    posicionEnCola: null,
+    corriendo: null,
+    ...cambios,
+  });
+
+  afterEach(() => TestBed.inject(ProgresoService).detener(16));
+
+  it('CP-RNF070-113 al preparar, el avance llega del servicio común con su paso y su porcentaje (UXT-08)', async () => {
+    const { elemento, http, estable } = await abrirCortes(undefined, [CORTE_8]);
+    (elemento.querySelector('tbody button') as HTMLButtonElement).click();
+    http.expectOne('/api/v1/corridas').flush({ corridaId: 16, estado: 'EN_EJECUCION' });
+    await estable();
+    http.expectOne('/api/v1/corridas/16/progreso').flush(avance({}));
+    await estable();
+
+    const tarjeta = elemento.querySelector('.en-curso') as HTMLElement;
+    expect(tarjeta.textContent).toContain('Preparando el corte');
+    expect(tarjeta.textContent).toContain('Lectura de los archivos: 1 de 2 · 50 %');
+    http.expectNone('/api/v1/corridas/16');
+  });
+
+  it('CP-RNF070-114 si la preparación falla, su aviso lo explica y ofrece volver a prepararla (UXA-31)', async () => {
+    const { elemento, http, estable } = await abrirCortes(undefined, [CORTE_8]);
+    (elemento.querySelector('tbody button') as HTMLButtonElement).click();
+    http.expectOne('/api/v1/corridas').flush({ corridaId: 16, estado: 'EN_EJECUCION' });
+    await estable();
+    http.expectOne('/api/v1/corridas/16/progreso').flush(avance({ estado: 'FALLIDA', error: 'archivo ilegible' }));
+    await estable();
+    http.expectOne('/api/v1/corridas/16').flush({
+      id: 16,
+      tipo: 'PREPARACION',
+      estado: 'FALLIDA',
+      packVersion: '0.1.0',
+      gitCommit: 'abc1234',
+      iniciadaAt: '2026-11-18T09:00:00-05:00',
+      finalizadaAt: '2026-11-18T09:00:05-05:00',
+      resultados: null,
+      montos: null,
+      pctCruce: null,
+      desglose: { comision: '0.00', iva: '0.00', renta: '0.00' },
+      insumos: [],
+    });
+    await estable();
+    http.expectOne('/api/v1/cortes?bancoId=1').flush([CORTE_8]);
+    await estable();
+
+    const aviso = elemento.querySelector('conc-alerta [role="alert"]') as HTMLElement;
+    expect(aviso.textContent).toContain('La preparación falló');
+    expect(aviso.textContent).toContain('En el paso «Lectura de los archivos»: archivo ilegible');
+    const volver = Array.from(aviso.querySelectorAll('button')).find((boton) => boton.textContent?.includes('Volver a preparar'));
+    (volver as HTMLButtonElement).click();
+    const otra = http.expectOne('/api/v1/corridas');
+    expect(otra.request.body).toEqual(expect.objectContaining({ corteId: 8 }));
+  });
+});
+

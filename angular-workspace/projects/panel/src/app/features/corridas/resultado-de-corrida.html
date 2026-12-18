@@ -6,10 +6,13 @@
   </div>
   <p class="sello texto-secundario">Pack {{ actual.packVersion }} · commit <span class="mono">{{ actual.gitCommit }}</span></p>
   @if (actual.resultados; as resultados) {
-    <p class="veredicto" [class.cuadra]="resultados.ecuacionOk" [class.no-cuadra]="!resultados.ecuacionOk">
-      <conc-icono [nombre]="resultados.ecuacionOk ? 'verificacion' : 'exclamacion'" />
-      {{ resultados.ecuacionOk ? 'La ecuación de control cuadra' : 'La ecuación de control no cuadra' }}
-    </p>
+    <conc-control
+      titulo="Ecuación de control"
+      [encabezado]="3"
+      [cifras]="cifras()"
+      [cuadra]="resultados.ecuacionOk"
+      [veredicto]="resultados.ecuacionOk ? 'La ecuación de control cuadra' : 'La ecuación de control no cuadra'"
+    />
     <div class="cuerpo">
       <div class="caja-tabla">
         <table class="tabla">
@@ -62,10 +65,6 @@
       </div>
       <div class="lado">
         <dl class="datos">
-          <dt>Monto declarado</dt>
-          <dd class="importe">{{ resultados.totalMonto | importe }}</dd>
-          <dt>Diferencia de monto</dt>
-          <dd class="importe">{{ resultados.diferencia.monto | importe }}</dd>
           <dt>Excluidos (informativo)</dt>
           <dd>{{ resultados.excluidos }}</dd>
           <dt>Comisión</dt>
