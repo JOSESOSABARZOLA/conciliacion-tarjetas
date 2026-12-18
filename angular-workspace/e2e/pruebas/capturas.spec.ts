@@ -99,7 +99,10 @@ test.describe('Capturas de referencia', () => {
         // El que se desplaza es el contenido del marco, no el documento: la ventana crece hasta su alto
         const alto = await page.evaluate(() => document.querySelector('mat-sidenav-content')?.scrollHeight ?? 900);
         await page.setViewportSize({ width: ancho, height: Math.max(alto, 900) });
-        await page.screenshot({ path: `${CARPETA}/${pantalla.nombre}-${ancho}.png` });
+        // Capturas repetibles, para comparar antes y después píxel a píxel (UX-05, E0): sin el cursor encima de un botón
+        // ni animaciones a medias
+        await page.mouse.move(0, 0);
+        await page.screenshot({ path: `${CARPETA}/${pantalla.nombre}-${ancho}.png`, animations: 'disabled', caret: 'hide' });
       });
     }
   }
