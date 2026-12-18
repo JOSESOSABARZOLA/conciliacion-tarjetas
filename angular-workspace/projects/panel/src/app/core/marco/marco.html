@@ -1,3 +1,4 @@
+<a class="saltar-al-contenido" href="#contenido" (click)="saltarAlContenido($event)">Saltar al contenido</a>
 <mat-sidenav-container class="contenedor">
   @if (sesion.usuario()) {
     <mat-sidenav
@@ -37,7 +38,12 @@
                   (click)="alElegir()"
                 >
                   <conc-icono [nombre]="enlace.icono" />
-                  <span>{{ enlace.texto }}</span>
+                  <span class="texto-del-enlace">
+                    <span>{{ enlace.texto }}</span>
+                    @if (enlace.detalle) {
+                      <span class="detalle-del-enlace"><span class="solo-lector">: </span>{{ enlace.detalle }}</span>
+                    }
+                  </span>
                   @if (enlace.sinCorte) {
                     <span class="solo-lector">: elija primero un corte</span>
                   }
@@ -76,7 +82,7 @@
       </header>
     }
     <ng-content select="[conc-aviso]" />
-    <main class="contenido" [class.con-panel]="conPanel()" [class.ancho-de-datos]="datos()" [class.completa]="completa()">
+    <main id="contenido" tabindex="-1" class="contenido" [class.con-panel]="conPanel()" [class.ancho-de-datos]="datos()" [class.completa]="completa()">
       @if (!completa()) {
         <conc-migas />
       }

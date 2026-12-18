@@ -25,3 +25,22 @@ a {
 a:hover {
   color: var(--conc-marca-intenso);
 }
+
+// UXC-22: «Saltar al contenido», fuera de la vista hasta que recibe el foco (UXA-07).
+.saltar-al-contenido {
+  position: fixed;
+  top: var(--conc-espacio-2);
+  left: var(--conc-espacio-4);
+  z-index: calc(var(--conc-capa-panel) + 1);
+  padding: var(--conc-espacio-2) var(--conc-espacio-4);
+  border-radius: var(--conc-radio-control);
+  background: var(--conc-superficie);
+  color: var(--conc-texto);
+  font-weight: var(--conc-peso-semi);
+  transform: translateY(-200%);
+
+  &:focus-visible,
+  &:focus {
+    transform: none;
+  }
+}

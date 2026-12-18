@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ArchivoRechazado } from '../../core/api/contrato';
+import type { ArchivoRechazado } from '../../core/api/contrato';
 import { Icono } from '../icono/icono';
 
 /**

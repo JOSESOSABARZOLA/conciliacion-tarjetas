@@ -107,6 +107,12 @@
 .principal {
   display: flex;
   flex-direction: column;
+  // Lo que se desplaza es este contenido: al llevar el foco a un elemento, queda por debajo de la barra fija (2.4.11)
+  scroll-padding-top: calc(var(--conc-alto-barra) + var(--conc-espacio-2));
+}
+
+.contenido:focus {
+  outline: none;
 }
 
 .barra {
@@ -197,4 +203,17 @@
   .contenido {
     padding: 16px 16px 32px;
   }
+}
+
+// «Último corte abierto» con su liquidador y sus fechas debajo (NAV-3)
+.texto-del-enlace {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.detalle-del-enlace {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 400;
 }

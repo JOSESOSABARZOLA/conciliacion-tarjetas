@@ -26,7 +26,7 @@ test.describe('Marco del panel (rediseño, plan §5)', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
 
     await boton.click();
-    await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Cortes y corridas' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Cortes', exact: true })).toBeVisible();
   });
 
   test('CP-RNF070-40 las pantallas de datos usan hasta 1600 px y las demás siguen en 1240; a 1366 y 400 px nada se sale', async ({
@@ -54,7 +54,7 @@ test.describe('Marco del panel (rediseño, plan §5)', () => {
     }
   });
 
-  test('CP-RNF070-54 sin corte, una entrada del menú de un corte dice en «Cortes y corridas» qué falta, y el corte elegido abre esa pantalla', async ({
+  test('CP-RNF070-54 sin corte, una entrada del menú de un corte dice en «Cortes» qué falta, y el corte elegido abre esa pantalla', async ({
     page,
   }) => {
     const { sinRespuesta } = await conApiSintetica(page, { ...apiDelEstadoDeCuenta7(), ...apiDeLosCortes() });
@@ -64,7 +64,7 @@ test.describe('Marco del panel (rediseño, plan §5)', () => {
     await expect(page.locator('tbody tr')).toHaveCount(3);
     await expect(aviso).toHaveCount(0);
 
-    // Ya en «Cortes y corridas», otra entrada del menú de un corte se nota: cambia el aviso (AP-319)
+    // Ya en «Cortes», otra entrada del menú de un corte se nota: cambia el aviso (AP-319)
     await menu.getByRole('link', { name: /^Errores ?: elija primero un corte$/ }).click();
     await expect(page).toHaveURL(/\/corridas\?para=errores$/);
     await expect(aviso).toHaveText('Para ver los errores, elija primero un corte: pulse su periodo en la tabla.');

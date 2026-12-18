@@ -1,6 +1,6 @@
 import { LOGOTIPO } from '../../core/marco/navegacion';
 import { Icono } from '../../shared/icono/icono';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -8,6 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { Router } from '@angular/router';
 import { mensajeDeError } from '../../core/http/problema';
 import { Sesion } from '../../core/sesion/sesion';
+import { SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
 
 /**
  * El acceso de prueba: solo en el ambiente local y con datos sintéticos (AP-192). La presentación a la izquierda y el
@@ -136,6 +137,16 @@ import { Sesion } from '../../core/sesion/sesion';
     .entrar {
       width: 100%;
     }
+    .sesion-vencida {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin: 0;
+      padding: 10px 12px;
+      border-radius: var(--conc-radio-control);
+      color: var(--conc-informacion);
+      background: var(--conc-informacion-contenedor);
+    }
     .nota {
       display: flex;
       gap: 10px;
@@ -168,6 +179,12 @@ export class Acceso {
   private readonly sesion = inject(Sesion);
   private readonly router = inject(Router);
 
+  /** Adónde volver al entrar (NAV-5): llega en la dirección y solo se usa si es un camino interno del panel. */
+  readonly returnUrl = input<string | undefined>(undefined);
+  /** `sesion-vencida` cuando se llega porque la sesión venció. */
+  readonly motivo = input<string | undefined>(undefined);
+  protected readonly sesionVencida = computed(() => this.motivo() === SESION_VENCIDA);
+
   protected readonly correo = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] });
   /** El formulario reactivo: sin él, el envío sería el nativo del navegador y recargaría la página. */
   protected readonly formulario = new FormGroup({ correo: this.correo });
@@ -183,7 +200,7 @@ export class Acceso {
     this.error.set(null);
     try {
       await this.sesion.iniciar(this.correo.value);
-      await this.router.navigateByUrl('/dashboard');
+      await this.router.navigateByUrl(vueltaSegura(this.returnUrl()) ?? '/dashboard');
     } catch (error) {
       this.error.set(mensajeDeError(error));
     } finally {

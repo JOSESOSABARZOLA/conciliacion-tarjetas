@@ -4,7 +4,7 @@ import { AUDITAN, OPERAN } from '../sesion/guardas';
 
 /** Una pantalla de un corte a la que lleva el menú. */
 export interface PantallaDeUnCorte {
-  /** Cómo se nombra en el aviso de «Cortes y corridas»: «Para ver el estado de cuenta, elija primero un corte». */
+  /** Cómo se nombra en el aviso de «Cortes»: «Para ver el estado de cuenta, elija primero un corte». */
   nombre: string;
   /** Su ruta con el número del corte. */
   delCorte: (corteId: string | number) => string;
@@ -21,10 +21,10 @@ const PANTALLAS_DE_UN_CORTE = {
   exportables: { nombre: 'los exportables', delCorte: (corte) => `/cortes/${corte}/exportables` },
 } as const satisfies Record<string, PantallaDeUnCorte>;
 
-/** La clave de una pantalla de un corte: la que lleva el menú a «Cortes y corridas» en `?para=` (AP-319). */
+/** La clave de una pantalla de un corte: la que lleva el menú a «Cortes» en `?para=` (AP-319). */
 export type ClaveDePantalla = keyof typeof PANTALLAS_DE_UN_CORTE;
 
-/** Parámetro con que el menú dice a «Cortes y corridas» qué pantalla se pidió sin corte (AP-319). */
+/** Parámetro con que el menú dice a «Cortes» qué pantalla se pidió sin corte (AP-319). */
 export const PARAMETRO_PARA = 'para';
 
 /** La pantalla de un corte con esa clave; `null` si la clave, que llega en la dirección, no es una de ellas. */
@@ -35,7 +35,7 @@ export function pantallaDeUnCorte(clave: string | null | undefined): PantallaDeU
 /** Un enlace del menú; sin roles, lo ven los cuatro roles de persona. */
 export interface EnlaceDelMenu {
   texto: string;
-  /** La ruta; en una pantalla de un corte, la de «Cortes y corridas», adonde lleva si todavía no hay corte. */
+  /** La ruta; en una pantalla de un corte, la de «Cortes», adonde lleva si todavía no hay corte. */
   ruta: string;
   icono: NombreDeIcono;
   roles?: readonly string[];
@@ -43,6 +43,8 @@ export interface EnlaceDelMenu {
   pantalla?: ClaveDePantalla;
   /** Las rutas en que queda activo; sin ellas, la suya y las que cuelgan de ella. */
   activaEn?: readonly RegExp[];
+  /** «Último corte abierto» (NAV-3): lleva al corte que se ve o al último que se abrió; sin ninguno, no se muestra. */
+  ultimoCorte?: true;
 }
 
 export interface GrupoDelMenu {
@@ -56,7 +58,7 @@ const CORTES = '/corridas';
 /**
  * El menú del marco (CUI-01), con las entradas y el orden del prototipo del rediseño (AP-313). Las pantallas de un
  * corte están siempre a la vista: van al corte que se está viendo o al último que se abrió; si no hay ninguno, a
- * «Cortes y corridas», para elegirlo, con la pantalla pedida en `?para=` (AP-319). Sin insignias de conteo: el
+ * «Cortes», para elegirlo, con la pantalla pedida en `?para=` (AP-319). Sin insignias de conteo: el
  * contrato no trae los totales (plan §4, C7). Las guardas de las rutas y los permisos del servidor siguen mandando: el
  * menú solo esconde lo que el rol no puede abrir.
  */
@@ -72,11 +74,14 @@ export const MENU: GrupoDelMenu[] = [
   {
     nombre: 'Conciliación',
     enlaces: [
+      // «Cortes», no «Cortes»: ante la persona, «corrida» es «preparación» o «conciliación» (NAV-7)
+      { texto: 'Cortes', ruta: CORTES, icono: 'capas', activaEn: [/^\/corridas(\/|$)/] },
       {
-        texto: 'Cortes y corridas',
+        texto: 'Último corte abierto',
         ruta: CORTES,
-        icono: 'capas',
-        activaEn: [/^\/corridas(\/|$)/, /^\/cortes\/[^/]+$/, /^\/cortes\/[^/]+\/vouchers\//],
+        icono: 'calendario',
+        ultimoCorte: true,
+        activaEn: [/^\/cortes\/[^/]+$/, /^\/cortes\/[^/]+\/vouchers\//],
       },
       {
         texto: 'Estado de cuenta',
@@ -135,9 +140,12 @@ export interface Destino {
 
 /**
  * Adónde lleva un enlace: la pantalla del corte, si es de un corte y hay corte. Sin corte, su ruta, que es la de
- * «Cortes y corridas», con la pantalla pedida para que allí se diga qué falta (AP-319).
+ * «Cortes», con la pantalla pedida para que allí se diga qué falta (AP-319).
  */
 export function destinoDe(enlace: EnlaceDelMenu, corteId: string | null): Destino {
+  if (enlace.ultimoCorte) {
+    return { ruta: corteId ? `/cortes/${corteId}` : enlace.ruta, parametros: null };
+  }
   if (!enlace.pantalla) {
     return { ruta: enlace.ruta, parametros: null };
   }

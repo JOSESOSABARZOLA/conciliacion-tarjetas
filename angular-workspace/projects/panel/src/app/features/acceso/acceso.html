@@ -23,6 +23,12 @@
         <h1 id="titulo-entrar">Entrar</h1>
         <p class="texto-secundario">Use el correo de su usuario del panel.</p>
       </div>
+      @if (sesionVencida()) {
+        <p class="sesion-vencida" role="status">
+          <conc-icono nombre="reloj" />
+          <span>Su sesión venció. Entre de nuevo para seguir en la pantalla en que estaba.</span>
+        </p>
+      }
       <form [formGroup]="formulario" (ngSubmit)="entrar()">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo">
           <mat-label>Correo</mat-label>

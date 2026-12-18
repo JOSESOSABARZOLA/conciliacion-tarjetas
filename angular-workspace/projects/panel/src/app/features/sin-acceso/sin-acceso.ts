@@ -7,8 +7,8 @@ import { RouterLink } from '@angular/router';
   selector: 'conc-sin-acceso',
   imports: [RouterLink, MatButtonModule],
   template: `
-    <h1 class="encabezado">No tienes acceso a esta pantalla</h1>
-    <p>Tu rol no permite abrirla. Si crees que deberías tener acceso, consulta al administrador del panel.</p>
+    <h1 class="encabezado">No tiene acceso a esta pantalla</h1>
+    <p>Su rol no permite abrirla. Si cree que debería tener acceso, consulte al administrador del panel.</p>
     <a mat-flat-button routerLink="/dashboard">Ir al inicio</a>
   `,
 })

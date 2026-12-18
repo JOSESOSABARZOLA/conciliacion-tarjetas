@@ -56,7 +56,7 @@ describe('Marco (CUI-01)', () => {
     expect(grupos).toEqual(['Insumos', 'Conciliación', 'Salidas', 'Configuración']);
   });
 
-  it('CP-RNF070-30 las pantallas de un corte están siempre en el menú: sin corte llevan a «Cortes y corridas» con la pantalla pedida y lo dicen', async () => {
+  it('CP-RNF070-30 las pantallas de un corte están siempre en el menú: sin corte llevan a «Cortes» con la pantalla pedida y lo dicen', async () => {
     const { elemento } = await marcoCon('ANALISTA');
     const errores = enlace(elemento, 'Errores');
     expect(errores.getAttribute('href')).toBe('/corridas?para=errores');
@@ -66,21 +66,25 @@ describe('Marco (CUI-01)', () => {
     expect(enlace(elemento, 'Cruces por confirmar').getAttribute('href')).toBe('/corridas?para=cruces-propuestos');
     expect(enlace(elemento, 'Archivo para el ERP').getAttribute('href')).toBe('/corridas?para=exportacion');
     expect(enlace(elemento, 'Exportables').getAttribute('href')).toBe('/corridas?para=exportables');
-    expect(enlace(elemento, 'Cortes y corridas').getAttribute('href')).toBe('/corridas');
+    expect(enlace(elemento, 'Cortes').getAttribute('href')).toBe('/corridas');
+    // Sin ningún corte abierto, no hay «Último corte abierto» (NAV-3)
+    expect(enlaces(elemento)).not.toContain('Último corte abierto');
   });
 
-  it('CP-RNF070-31 dentro de un corte, sus pantallas llevan a ese corte y «Cortes y corridas» queda activo; el corte se recuerda', async () => {
+  it('CP-RNF070-31 dentro de un corte, sus pantallas llevan a ese corte y «Último corte abierto» queda activo; el corte se recuerda', async () => {
     const { elemento } = await marcoCon('AUDITOR', '/cortes/7');
     const delCorte = Array.from(elemento.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Principal"] a'))
       .filter((a) => a.getAttribute('href')?.includes('7'))
       .map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
     expect(delCorte).toEqual([
+      ['Último corte abierto', '/cortes/7'],
       ['Estado de cuenta', '/cortes/7/estado-cuenta'],
       ['Errores', '/errores/7'],
       ['Cruces por confirmar', '/cortes/7/cruces-propuestos'],
       ['Exportables', '/cortes/7/exportables'],
     ]);
-    expect(enlace(elemento, 'Cortes y corridas').getAttribute('aria-current')).toBe('page');
+    expect(enlace(elemento, 'Último corte abierto').getAttribute('aria-current')).toBe('page');
+    expect(enlace(elemento, 'Cortes').getAttribute('aria-current')).toBeNull();
     expect(enlace(elemento, 'Errores').getAttribute('aria-current')).toBeNull();
     expect(sessionStorage.getItem('conc.corte-reciente')).toBe('7');
   });

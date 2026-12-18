@@ -8,6 +8,9 @@ import { filter, map, startWith } from 'rxjs';
 import { Icono } from '../../shared/icono/icono';
 import { Sesion } from '../sesion/sesion';
 import { CorteReciente } from './corte-reciente';
+import { CortesConocidos } from './cortes-conocidos';
+import { formatearRangoDeFechas } from '../../shared/formato/formatos';
+import { FocoAlNavegar } from './foco-al-navegar';
 import { Migas } from './migas';
 import { destinoDe, estaActivo, LOGOTIPO, MENU, NOMBRE_DEL_ROL } from './navegacion';
 import { hasta, PUNTOS_DE_CORTE } from '../../shared/medidas/medidas';
@@ -42,6 +45,7 @@ export class Marco {
   protected readonly sesion = inject(Sesion);
   private readonly router = inject(Router);
   private readonly corteReciente = inject(CorteReciente);
+  private readonly cortesConocidos = inject(CortesConocidos);
   protected readonly logotipo = LOGOTIPO;
 
   protected readonly estrecha = toSignal(
@@ -67,10 +71,18 @@ export class Marco {
   protected readonly completa = computed(() => this.pantalla().completa);
 
   constructor() {
+    inject(FocoAlNavegar).iniciar();
     effect(() => {
       const corteId = this.pantalla().corteId;
       if (corteId) {
         this.corteReciente.recordar(corteId);
+      }
+    });
+    // «Último corte abierto» lleva su liquidador y sus fechas (NAV-3): se piden una vez por corte
+    effect(() => {
+      const corteId = this.corteReciente.corteId();
+      if (corteId && this.sesion.usuario()) {
+        this.cortesConocidos.pedir(corteId);
       }
     });
   }
@@ -83,10 +95,12 @@ export class Marco {
     }
     const { camino } = this.pantalla();
     const corteId = this.pantalla().corteId ?? this.corteReciente.corteId();
+    const corte = this.cortesConocidos.delCorte(corteId);
     return MENU.map((grupo) => ({
       nombre: grupo.nombre,
       enlaces: grupo.enlaces
         .filter((enlace) => !enlace.roles || enlace.roles.includes(usuario.rol))
+        .filter((enlace) => !enlace.ultimoCorte || corteId !== null)
         .map((enlace) => {
           const destino = destinoDe(enlace, corteId);
           return {
@@ -95,6 +109,10 @@ export class Marco {
             destino: destino.ruta,
             parametros: destino.parametros,
             activo: estaActivo(enlace, camino),
+            detalle:
+              enlace.ultimoCorte && corte
+                ? `${corte.liquidador} · ${formatearRangoDeFechas(corte.fechaDesde, corte.fechaHasta)}`
+                : null,
             sinCorte: enlace.pantalla !== undefined && corteId === null,
           };
         }),
@@ -131,6 +149,12 @@ export class Marco {
     if (this.estrecha()) {
       this.elegido.set(false);
     }
+  }
+
+  /** UXC-22 (UXA-07): el primer elemento enfocable lleva al contenido, sin pasar por las entradas del menú. */
+  protected saltarAlContenido(evento: Event): void {
+    evento.preventDefault();
+    document.getElementById('contenido')?.focus();
   }
 
   protected async salir(): Promise<void> {

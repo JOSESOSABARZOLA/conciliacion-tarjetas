@@ -4,7 +4,7 @@ const CLAVE = 'conc.corte-reciente';
 
 /**
  * El último corte que se abrió en esta pestaña, para que las entradas del menú de un corte lleven a él (AP-313). Vive en
- * `sessionStorage`: si el navegador no lo deja usar, queda solo en memoria y el menú lleva a «Cortes y corridas».
+ * `sessionStorage`: si el navegador no lo deja usar, queda solo en memoria y el menú lleva a «Cortes».
  */
 @Injectable({ providedIn: 'root' })
 export class CorteReciente {
