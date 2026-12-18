@@ -16,12 +16,11 @@
   </span>
 </p>
 
-<conc-chips-de-filtro
-  variante="pestanas"
+<conc-tarjetas-de-grupo
   etiqueta="Estado de los cruces"
-  [opciones]="opcionesDeEstado()"
+  [grupos]="grupos()"
   [elegido]="estado()"
-  (cambio)="elegirEstado($event)"
+  (elegir)="elegirEstado($event)"
 />
 
 @if (error(); as diagnostico) {

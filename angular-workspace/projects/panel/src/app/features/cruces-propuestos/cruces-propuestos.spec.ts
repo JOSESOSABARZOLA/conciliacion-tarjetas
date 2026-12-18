@@ -84,6 +84,12 @@ async function abrir(opera: boolean, primera: Pagina<CrucePropuesto> = PAGINA) {
   };
   http.expectOne(LISTA).flush(primera);
   await estable();
+  // El total de los otros estados, para sus tarjetas (UXC-27)
+  for (const total of http.match((peticion) => peticion.urlWithParams.endsWith('size=1'))) {
+    total.flush({ ...PAGINA, content: [], totalElements: 0 });
+  }
+  await new Promise((listo) => setTimeout(listo, 0));
+  await estable();
   return { http, estable, elemento: fixture.nativeElement as HTMLElement };
 }
 
@@ -324,6 +330,14 @@ describe('CrucesPropuestos', () => {
     expect(conOtras.querySelector('.pie')?.textContent).not.toContain('Se pueden elegir en su lugar');
   });
 
+  it('CP-RNF070-124 los estados son tarjetas de grupo con el total del servidor de cada uno', async () => {
+    const { elemento } = await abrir(true);
+    const tarjetas = Array.from(elemento.querySelectorAll('conc-tarjetas-de-grupo button'));
+    expect(tarjetas.map((tarjeta) => tarjeta.querySelector('.cantidad')?.textContent?.trim())).toEqual(['2', '0', '0']);
+    expect(tarjetas[0].getAttribute('aria-pressed')).toBe('true');
+    expect(tarjetas[0].classList).toContain('pide-accion');
+  });
+
   it('CP-020-02-10 el contador del encabezado cuenta los propuestos aunque se vean los confirmados', async () => {
     const { http, estable, elemento } = await abrir(true);
 
@@ -402,7 +416,7 @@ describe('CrucesPropuestos', () => {
 describe('CrucesPropuestos: el rediseño (UXS-09; incremento 5b)', () => {
   it('CP-RNF070-121 el estado elegido va a la dirección (UXD-24)', async () => {
     const { http, estable, elemento } = await abrir(true);
-    boton(elemento.querySelector('conc-chips-de-filtro') as HTMLElement, 'Confirmados').click();
+    boton(elemento.querySelector('conc-tarjetas-de-grupo') as HTMLElement, 'Confirmados').click();
     await estable();
     http.expectOne('/api/v1/cortes/7/matches-debiles?estado=CONFIRMADO&page=0&size=50').flush({ ...PAGINA, content: [] });
     await estable();

@@ -1,7 +1,7 @@
 import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
+import { GrupoDeLista, TarjetasDeGrupo } from '../../shared/tarjetas-de-grupo/tarjetas-de-grupo';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { Icono } from '../../shared/icono/icono';
 import { MatDialog } from '@angular/material/dialog';
@@ -93,7 +93,7 @@ const LISTA_EN_LA_DIRECCION = {
     Comparador,
     ResultadoDeLote,
     Paginacion,
-    ChipsDeFiltro,
+    TarjetasDeGrupo,
     Encabezado,
     Icono,
     TarjetaDeDiagnostico,
@@ -131,10 +131,6 @@ const LISTA_EN_LA_DIRECCION = {
     .regla conc-icono {
       flex: none;
       margin-top: 1px;
-    }
-    conc-chips-de-filtro {
-      display: block;
-      margin-bottom: 16px;
     }
     .cuantos {
       margin: 0 0 8px;
@@ -278,18 +274,27 @@ export class CrucesPropuestos implements OnInit {
   protected readonly contexto = computed(() =>
     contextoDelCorte(this.cortesConocidos.delCorte(this.corte()), 'lo que el motor propone y solo se concilia cuando una persona lo confirma'),
   );
-  /** Las pestañas de estado: solo «Por confirmar» lleva cifra, la que da el servidor (`totalElements`). */
-  protected readonly opcionesDeEstado = computed<OpcionDeFiltro[]>(() =>
-    this.estados.map((opcion) => ({
-      valor: opcion.valor,
-      texto: opcion.nombre,
-      conteo: opcion.valor === 'PROPUESTO' ? this.porRevisar() : null,
-    })),
+  /**
+   * Los estados en tarjetas de grupo (UXC-27), cada uno con el total que da el servidor (`totalElements`); sin cifra
+   * mientras no llega o si no se pudo pedir. «Por confirmar» pide acción cuando tiene alguno.
+   */
+  protected readonly grupos = computed<GrupoDeLista[]>(() =>
+    this.estados.map((opcion) => {
+      const cantidad = this.conteos()[opcion.valor] ?? null;
+      return {
+        valor: opcion.valor,
+        etiqueta: opcion.nombre,
+        cantidad,
+        pideAccion: opcion.valor === 'PROPUESTO' && (cantidad ?? 0) > 0,
+      };
+    }),
   );
   protected readonly estado = signal<EstadoDeCrucePropuesto>(this.enLaDireccion.estado as EstadoDeCrucePropuesto);
   protected readonly pagina = signal<Pagina<CrucePropuesto> | null>(null);
+  /** El total de cada estado según el servidor. */
+  private readonly conteos = signal<Partial<Record<EstadoDeCrucePropuesto, number>>>({});
   /** Los propuestos del corte, sea cual sea la vista: el contador «N por revisar» del encabezado. */
-  protected readonly porRevisar = signal<number | null>(null);
+  protected readonly porRevisar = computed(() => this.conteos().PROPUESTO ?? null);
   protected readonly seleccion = signal<ReadonlySet<number>>(new Set());
   protected readonly error = signal<Diagnostico | null>(null);
   /** El resultado de confirmar en lote, cruce por cruce (UXC-29). */
@@ -355,9 +360,10 @@ export class CrucesPropuestos implements OnInit {
     return otra.noCoinciden.includes(dato);
   }
 
-  protected async elegirEstado(valor: string): Promise<void> {
+  /** El estado siempre filtra: volver a pulsar la tarjeta elegida no la quita (no hay vista «todos»). */
+  protected async elegirEstado(valor: string | null): Promise<void> {
     const opcion = this.estados.find((candidata) => candidata.valor === valor);
-    if (opcion) {
+    if (opcion && opcion.valor !== this.estado()) {
       await this.verEstado(opcion.valor);
     }
   }
@@ -408,11 +414,9 @@ export class CrucesPropuestos implements OnInit {
     try {
       const pagina = await firstValueFrom(this.api.delCorte(this.corte(), this.estado(), numero, TAMANO_DE_PAGINA));
       this.pagina.set(pagina);
-      if (this.estado() === 'PROPUESTO') {
-        this.porRevisar.set(pagina.totalElements);
-      } else {
-        await this.contarPorRevisar();
-      }
+      this.conteos.update((conteos) => ({ ...conteos, [this.estado()]: pagina.totalElements }));
+      // Las cifras de los otros estados no detienen la lista
+      void this.contarLosDemas();
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     }
@@ -432,13 +436,31 @@ export class CrucesPropuestos implements OnInit {
     this.seleccion.set(elegidos ? new Set(this.sinOtraCandidata().map((cruce) => cruce.matchId)) : new Set());
   }
 
-  /** Fuera de la vista «Por confirmar», el contador se pide aparte: basta el total de una página de uno. */
-  private async contarPorRevisar(): Promise<void> {
-    try {
-      this.porRevisar.set((await firstValueFrom(this.api.delCorte(this.corte(), 'PROPUESTO', 0, 1))).totalElements);
-    } catch {
-      this.porRevisar.set(null);
-    }
+  /** El total de los otros estados se pide aparte: basta el `totalElements` de una página de uno. */
+  private async contarLosDemas(): Promise<void> {
+    const actual = this.estado();
+    const totales = await Promise.all(
+      this.estados
+        .filter((opcion) => opcion.valor !== actual)
+        .map(async ({ valor }) => {
+          try {
+            return [valor, (await firstValueFrom(this.api.delCorte(this.corte(), valor, 0, 1))).totalElements] as const;
+          } catch {
+            return [valor, undefined] as const;
+          }
+        }),
+    );
+    this.conteos.update((conteos) => {
+      const nuevos = { ...conteos };
+      for (const [valor, total] of totales) {
+        if (total === undefined) {
+          delete nuevos[valor];
+        } else {
+          nuevos[valor] = total;
+        }
+      }
+      return nuevos;
+    });
   }
 
   protected async confirmar(cruce: CrucePropuesto): Promise<void> {
