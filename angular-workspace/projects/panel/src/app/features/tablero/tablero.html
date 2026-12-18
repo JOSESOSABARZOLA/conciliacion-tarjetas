@@ -19,7 +19,7 @@
 }
 
 @if (!tablero() && cargando()) {
-  <conc-cargando [lineas]="4" texto="Cargando el tablero" />
+  <conc-cargando forma="tabla" texto="Cargando el resumen" />
 }
 
 @if (tablero(); as datos) {
@@ -63,7 +63,7 @@
               <th scope="col" class="numero">Cruces débiles</th>
               <th scope="col" class="numero">Sobrantes</th>
               <th scope="col">Estado de cuenta</th>
-              <th scope="col">Diario del ERP</th>
+              <th scope="col">Documento del ERP</th>
             </tr>
           </thead>
           <tbody>

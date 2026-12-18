@@ -37,7 +37,17 @@ const ICONO_DEL_PAPEL: Record<PapelDeAlerta, NombreDeIcono> = {
       <conc-icono class="icono-de-alerta" [nombre]="icono()" />
       <div class="cuerpo">
         @if (titulo(); as texto) {
-          <p class="titulo" [id]="idDelTitulo">{{ texto }}</p>
+          @switch (encabezado()) {
+            @case (2) {
+              <h2 class="titulo" [id]="idDelTitulo">{{ texto }}</h2>
+            }
+            @case (3) {
+              <h3 class="titulo" [id]="idDelTitulo">{{ texto }}</h3>
+            }
+            @default {
+              <p class="titulo" [id]="idDelTitulo">{{ texto }}</p>
+            }
+          }
         }
         <div class="texto"><ng-content /></div>
         <div class="accion"><ng-content select="[accion]" /></div>
@@ -109,6 +119,7 @@ const ICONO_DEL_PAPEL: Record<PapelDeAlerta, NombreDeIcono> = {
     }
     .titulo {
       margin: 0 0 var(--conc-espacio-1);
+      font: inherit;
       font-weight: var(--conc-peso-semi);
     }
     .texto {
@@ -135,6 +146,8 @@ export class Alerta {
   readonly variante = input<'pantalla' | 'linea' | 'franja'>('pantalla');
   /** Solo las informativas se cierran: una advertencia o un peligro se quitan cuando se resuelve la causa. */
   readonly cerrable = input(false);
+  /** El título como encabezado (h2 o h3) cuando la alerta es una sección de la pantalla, como el resultado de una carga. */
+  readonly encabezado = input<2 | 3 | null>(null);
   readonly cerrar = output<void>();
 
   protected readonly idDelTitulo = `alerta-${++Alerta.siguiente}`;

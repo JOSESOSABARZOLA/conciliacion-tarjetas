@@ -60,4 +60,14 @@ describe('Alerta (UXC-09)', () => {
     cerrar.click();
     expect(fixture.componentInstance.cerradas).toBe(1);
   });
+
+  it('CP-RNF070-89 como sección de la pantalla, su título es un encabezado', async () => {
+    const fixture = TestBed.createComponent(Alerta);
+    fixture.componentRef.setInput('papel', 'exito');
+    fixture.componentRef.setInput('titulo', 'Archivo cargado');
+    fixture.componentRef.setInput('encabezado', 2);
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('h2.titulo')?.textContent).toBe('Archivo cargado');
+  });
 });
+

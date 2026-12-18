@@ -17,7 +17,9 @@ test.describe('Tablero (rediseño, plan §7)', () => {
     const tareas = page.getByRole('region', { name: 'Qué requiere acción' }).getByRole('listitem');
     await expect(tareas).toHaveCount(5);
     await expect(tareas.first()).toContainText('12 errores por corregir');
-    await expect(tareas.first()).toContainText('Liquidador D · corte 10');
+    // El corte por sus fechas, no por su número interno (UXA-28)
+    await expect(tareas.first()).toContainText('Liquidador D · corte del 11 al 17-nov-2026');
+    await expect(tareas.first()).not.toContainText('corte 10');
     expect(sinRespuesta).toEqual([]);
   });
 });

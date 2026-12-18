@@ -1,12 +1,14 @@
 import { LOGOTIPO } from '../../core/marco/navegacion';
 import { Icono } from '../../shared/icono/icono';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router } from '@angular/router';
-import { mensajeDeError } from '../../core/http/problema';
+import { diagnosticoDe } from '../../core/http/problema';
+import { Alerta } from '../../shared/alerta/alerta';
+import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { Sesion } from '../../core/sesion/sesion';
 import { SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
 
@@ -22,6 +24,8 @@ import { SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
     MatInputModule,
     MatButtonModule,
     Icono,
+    Alerta,
+    TarjetaDeDiagnostico,
   ],
   templateUrl: './acceso.html',
   styles: `
@@ -137,16 +141,6 @@ import { SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
     .entrar {
       width: 100%;
     }
-    .sesion-vencida {
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-      margin: 0;
-      padding: 10px 12px;
-      border-radius: var(--conc-radio-control);
-      color: var(--conc-informacion);
-      background: var(--conc-informacion-contenedor);
-    }
     .nota {
       display: flex;
       gap: 10px;
@@ -188,10 +182,19 @@ export class Acceso {
   protected readonly correo = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] });
   /** El formulario reactivo: sin él, el envío sería el nativo del navegador y recargaría la página. */
   protected readonly formulario = new FormGroup({ correo: this.correo });
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<Diagnostico | null>(null);
+  private readonly campoDelCorreo = viewChild<ElementRef<HTMLInputElement>>('campoDelCorreo');
+
+  constructor() {
+    // Al abrir, el foco en el correo: es lo único que hay que escribir (UXS-01)
+    afterNextRender(() => this.campoDelCorreo()?.nativeElement.focus());
+  }
   protected readonly enviando = signal(false);
 
   protected async entrar(): Promise<void> {
+    if (this.enviando()) {
+      return;
+    }
     if (this.correo.invalid) {
       this.correo.markAsTouched();
       return;
@@ -202,7 +205,7 @@ export class Acceso {
       await this.sesion.iniciar(this.correo.value);
       await this.router.navigateByUrl(vueltaSegura(this.returnUrl()) ?? '/dashboard');
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     } finally {
       this.enviando.set(false);
     }

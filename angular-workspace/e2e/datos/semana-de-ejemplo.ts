@@ -114,9 +114,22 @@ export const TABLERO: Tablero = {
   ],
 };
 
+/**
+ * Los cortes de las tareas, con solo lo que el Resumen usa para nombrarlos por sus fechas y no por su número (UXA-28).
+ * Una pantalla que necesita el corte completo lo pone después y lo reemplaza.
+ */
+const CORTES_DE_LAS_TAREAS = Object.fromEntries(
+  [
+    { corteId: 7, bancoId: 1 },
+    { corteId: 9, bancoId: 3 },
+    { corteId: 10, bancoId: 4 },
+  ].map((corte) => [`GET /cortes/${corte.corteId}`, { ...corte, fechaDesde: '2026-11-11', fechaHasta: '2026-11-17' }]),
+);
+
 /** Lo que pide todo el panel al abrir el tablero con la sesión de `usuario`. */
 export function apiDelTablero(usuario: UsuarioActual = ANALISTA) {
   return {
+    ...CORTES_DE_LAS_TAREAS,
     'GET /me': usuario,
     'GET /bancos': BANCOS,
     'GET /dashboard': TABLERO,

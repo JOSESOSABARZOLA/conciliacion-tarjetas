@@ -82,7 +82,7 @@ test.describe('Carga y archivos recibidos (rediseño, plan §7)', () => {
     await expect(page.getByRole('radio').first()).toBeDisabled();
 
     responder();
-    await expect(page.locator('.resultado--exito')).toContainText('Archivo recibido y validado');
+    await expect(page.locator('.alerta--exito')).toContainText('Archivo recibido y validado');
     await expect(progreso).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Cargar y validar' })).toBeEnabled();
     expect(sinRespuesta).toEqual([]);

@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { ArchivoRecibido, Pagina } from '../../core/api/contrato';
 import { Sesion } from '../../core/sesion/sesion';
 import { Ingesta } from './ingesta';
@@ -57,9 +57,13 @@ describe('Ingesta', () => {
     expect(fila.textContent).toContain('ERP (pack común)');
     expect(fila.textContent).toContain('USD 3.456,70');
 
+    // El filtro va a la dirección y la dirección pide la página (UXD-24)
     (fixture.componentInstance as unknown as { filtros: FormGroup }).filtros.patchValue({ tipo: 'LIQUIDACION' });
+    await fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/?tipo=LIQUIDACION');
     const filtrada = http.expectOne((peticion) => peticion.url === '/api/v1/archivos');
     expect(filtrada.request.params.get('tipo')).toBe('LIQUIDACION');
     expect(filtrada.request.params.get('page')).toBe('0');
+    expect(filtrada.request.params.get('size')).toBe('50');
   });
 });

@@ -3,13 +3,16 @@ import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diag
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { CortesConocidos } from '../../core/marco/cortes-conocidos';
+import { formatearRangoDeFechas } from '../../shared/formato/formatos';
+import { escribirLista, EsquemaDeLista, leerLista } from '../../shared/estado-de-lista/estado-de-lista';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { PorcentajePipe } from '../../shared/formato/porcentaje-pipe';
 import { ListaDeTareas, Tarea } from '../../shared/lista-de-tareas/lista-de-tareas';
@@ -35,6 +38,25 @@ const PEOR_PRIMERO: { codigo: SemaforoContraEstadoDeCuenta; clave: keyof EstadoD
   { codigo: 'GRIS', clave: 'gris' },
   { codigo: 'VERDE', clave: 'verde' },
 ];
+
+/**
+ * La semana elegida, en la dirección (UXD-24; UX-04 UXT-03): `?semana=AAAA-MM-DD`, o `?reciente=si` tras «Ver la semana
+ * más reciente». Así «Atrás» desde un corte vuelve a la misma semana.
+ */
+const SEMANA_EN_LA_DIRECCION = {
+  dia: { tipo: 'patron', parametro: 'semana', patron: /^\d{4}-\d{2}-\d{2}$/ },
+  reciente: { tipo: 'patron', parametro: 'reciente', patron: /^si$/ },
+} as const satisfies EsquemaDeLista;
+
+/** `AAAA-MM-DD` como fecha local; nula si no es un día que exista. */
+function deFechaDeLaApi(texto: string | null): Date | null {
+  if (!texto) {
+    return null;
+  }
+  const [anio, mes, dia] = texto.split('-').map(Number);
+  const fecha = new Date(anio, mes - 1, dia);
+  return fecha.getFullYear() === anio && fecha.getMonth() === mes - 1 && fecha.getDate() === dia ? fecha : null;
+}
 
 const NOMBRE_DEL_PENDIENTE: Record<string, string> = {
   ERRORES: 'Errores por corregir',
@@ -72,6 +94,9 @@ const NOMBRE_DEL_PENDIENTE: Record<string, string> = {
 export class Tablero implements OnInit {
   private readonly tableroApi = inject(TableroApi);
   private readonly bancosApi = inject(BancosApi);
+  private readonly ruta = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly cortes = inject(CortesConocidos);
 
   /** El día de la semana que se consulta; al abrir, hoy en el huso del navegador. */
   protected readonly semana = new FormControl<Date | null>(new Date());
@@ -84,7 +109,11 @@ export class Tablero implements OnInit {
   /** El trabajo pendiente como tareas, en el orden del servidor, con su cantidad tal como llega. */
   protected readonly tareas = computed<Tarea[]>(() =>
     (this.tablero()?.trabajoPendiente ?? []).map((pendiente) => {
-      const contexto = `${this.nombreDelBanco(pendiente.bancoId)} · corte ${pendiente.corteId}`;
+      // Las fechas del corte y no su número interno (UXA-28); mientras llegan, solo el liquidador
+      const corte = this.cortes.delCorte(pendiente.corteId);
+      const contexto = corte
+        ? `${this.nombreDelBanco(pendiente.bancoId)} · corte del ${formatearRangoDeFechas(corte.fechaDesde, corte.fechaHasta)}`
+        : this.nombreDelBanco(pendiente.bancoId);
       if (pendiente.tipo === 'ERRORES') {
         return {
           icono: 'exclamacion',
@@ -134,11 +163,25 @@ export class Tablero implements OnInit {
         return;
       }
       this.masReciente.set(false);
+      this.guardarLaSemana();
       void this.cargar();
+    });
+    // Las fechas de los cortes de las tareas, una vez por corte
+    effect(() => {
+      for (const pendiente of this.tablero()?.trabajoPendiente ?? []) {
+        this.cortes.pedir(String(pendiente.corteId));
+      }
     });
   }
 
   async ngOnInit(): Promise<void> {
+    const enLaDireccion = leerLista(this.ruta.snapshot.queryParamMap, SEMANA_EN_LA_DIRECCION);
+    const dia = deFechaDeLaApi(enLaDireccion.dia);
+    if (enLaDireccion.reciente) {
+      this.masReciente.set(true);
+    } else if (dia) {
+      this.semana.setValue(dia, { emitEvent: false });
+    }
     try {
       this.bancos.set(await firstValueFrom(this.bancosApi.todos()));
     } catch {
@@ -177,6 +220,19 @@ export class Tablero implements OnInit {
 
   protected async verMasRecientes(): Promise<void> {
     this.masReciente.set(true);
+    this.guardarLaSemana();
     await this.cargar();
+  }
+
+  /** La semana elegida a la dirección, para volver a ella con «Atrás» (UXD-24). */
+  private guardarLaSemana(): void {
+    const estado = this.masReciente()
+      ? { dia: null, reciente: 'si' }
+      : { dia: this.semana.value ? aFechaDeLaApi(this.semana.value) : null, reciente: null };
+    void this.router.navigate([], {
+      relativeTo: this.ruta,
+      queryParams: escribirLista(estado, SEMANA_EN_LA_DIRECCION),
+      queryParamsHandling: 'merge',
+    });
   }
 }

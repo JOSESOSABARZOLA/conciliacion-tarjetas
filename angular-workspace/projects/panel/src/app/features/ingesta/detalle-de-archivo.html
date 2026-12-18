@@ -2,21 +2,21 @@
   <dt>Estado</dt>
   <dd><conc-estado dominio="archivo" [codigo]="datos().archivo.estado" /></dd>
   <dt>Tipo</dt>
-  <dd>{{ datos().archivo.tipo }}</dd>
+  <dd>{{ datos().tipo }}</dd>
   <dt>Liquidador</dt>
   <dd>{{ datos().liquidador }}</dd>
   <dt>Origen</dt>
-  <dd>{{ datos().archivo.origen }}</dd>
+  <dd>{{ origen() }}</dd>
   <dt>Recibido</dt>
-  <dd>{{ datos().archivo.recibidoAt | fechaHora }} por {{ datos().archivo.cargadoPor }}</dd>
+  <dd>{{ datos().archivo.recibidoAt | fechaHora }} · {{ autor() }}</dd>
   <dt>Procesado</dt>
   <dd>{{ datos().archivo.procesadoAt ? (datos().archivo.procesadoAt | fechaHora) : 'Sin procesar' }}</dd>
   <dt>Registros</dt>
-  <dd class="numero">{{ datos().archivo.totalRegistros ?? '—' }}</dd>
+  <dd class="numero">{{ datos().archivo.totalRegistros === null ? '—' : conMiles(datos().archivo.totalRegistros!) }}</dd>
   <dt>Monto</dt>
   <dd class="numero importe">{{ datos().archivo.totalMonto | importe }}</dd>
   <dt>Tamaño</dt>
-  <dd class="numero">{{ datos().archivo.tamanoBytes }} bytes</dd>
+  <dd class="numero">{{ conMiles(datos().archivo.tamanoBytes) }} bytes</dd>
   <dt>Huella SHA-256</dt>
   <dd class="huella">{{ datos().archivo.hashSha256 }}</dd>
   @if (datos().archivo.archivoPadreId !== null) {
@@ -69,30 +69,23 @@
   </section>
 }
 
-@if (sePuedeAnular()) {
-  <form class="anulacion" [formGroup]="formulario" (ngSubmit)="anular()">
-    <!-- Quién anula sigue por definir (Q-65). -->
-    <p>
-      Un archivo anulado ya no se usa para nada: {{ efectoDeAnular() }} No se puede deshacer, pero el mismo archivo se
-      puede volver a subir.
-    </p>
-    <p>
-      No se puede anular lo que ya usó una corrida completada ni un estado de cuenta con un cruce bancario confirmado.
-      Regla provisional hasta que VERIS defina quién anula.
-    </p>
-    <mat-form-field appearance="outline" class="motivo">
-      <mat-label>Motivo de la anulación</mat-label>
-      <textarea matInput [formControl]="motivo" maxlength="500" rows="2"></textarea>
-      @if (motivo.touched && motivo.invalid) {
-        <mat-error>El motivo es obligatorio.</mat-error>
-      }
-    </mat-form-field>
-    <button mat-stroked-button color="warn" type="submit" [disabled]="anulando()">Anular archivo</button>
-  </form>
-}
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />
 }
 <div class="descarga">
-<a mat-stroked-button [href]="descarga()" download>Descargar original</a>
+  <conc-barra-de-descargas
+    etiqueta="Descargar el archivo"
+    [descargas]="descargas()"
+    [preparando]="preparando()"
+    [error]="errorDeDescarga()"
+    (descargar)="descargarElOriginal()"
+  />
 </div>
+@if (sePuedeAnular()) {
+  <section class="anulacion" aria-labelledby="titulo-anular">
+    <!-- Quién anula sigue por definir (Q-65). -->
+    <h3 id="titulo-anular">Anular el archivo</h3>
+    <p class="ayuda">{{ consecuenciaDeAnular() }}</p>
+    <button mat-stroked-button type="button" (click)="anular()">Anular el archivo…</button>
+  </section>
+}
