@@ -61,46 +61,6 @@
   padding: 20px 24px;
 }
 
-.cifras {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: 12px 24px;
-  margin: 16px 0 0;
-
-  div {
-    min-width: 0;
-  }
-
-  dt {
-    font-size: 0.75rem;
-    line-height: 1rem;
-    font-weight: 500;
-    color: var(--conc-texto-secundario);
-  }
-
-  dd {
-    margin: 0;
-  }
-
-  .cifra {
-    margin-top: 2px;
-    font-size: 1.25rem;
-    line-height: 1.75rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  .no-cuadra .cifra {
-    color: var(--conc-peligro);
-  }
-
-  .ayuda {
-    font-size: 0.75rem;
-    line-height: 1rem;
-  }
-}
-
 .falta-confirmar {
   margin: 4px 0 0;
   font-size: 0.8125rem;
@@ -159,7 +119,6 @@ tr.elegida {
   }
 }
 
-.cabecera-de-control,
 .cabecera-de-seccion {
   display: flex;
   flex-wrap: wrap;
@@ -205,7 +164,7 @@ tr.elegida {
   }
 }
 
-conc-chips-de-filtro {
+conc-tarjetas-de-grupo {
   display: block;
   margin-bottom: 16px;
 }
@@ -308,6 +267,38 @@ tfoot td {
   @media (prefers-reduced-motion: reduce) {
     .flecha-del-plegable {
       transition: none;
+    }
+  }
+}
+
+// Los encabezados agrupados (UXD-19): «Lo que liquidó» y «Lo que acreditó el banco», contiguos y separados por una
+// línea más marcada; las dos cifras que se comparan, en seminegrita.
+.tabla-agrupada {
+  .fila-de-grupos th {
+    position: sticky;
+    top: 0;
+    text-align: center;
+    border-bottom: var(--conc-borde-ancho) solid var(--conc-borde);
+  }
+
+  .fila-de-grupos + tr th {
+    top: 2.25rem;
+  }
+
+  .grupo-acredito {
+    border-left: 2px solid var(--conc-borde-control);
+  }
+
+  .comparada {
+    font-weight: var(--conc-peso-semi);
+  }
+
+  .con-diferencia {
+    font-weight: var(--conc-peso-semi);
+    color: var(--conc-advertencia);
+
+    conc-icono {
+      margin-right: var(--conc-espacio-1);
     }
   }
 }

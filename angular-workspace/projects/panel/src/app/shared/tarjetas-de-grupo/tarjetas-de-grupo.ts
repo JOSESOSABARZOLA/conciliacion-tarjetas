@@ -60,7 +60,7 @@ export interface GrupoDeLista {
   styles: `
     .tarjetas-de-grupo {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
       gap: var(--conc-espacio-3);
       margin-bottom: var(--conc-espacio-4);
     }

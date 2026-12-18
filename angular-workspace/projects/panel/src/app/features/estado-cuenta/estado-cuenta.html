@@ -4,21 +4,18 @@
 >
   <!-- Las migas ya llevan al corte (AP-372): sin «Volver al corte». Ya cruzado, cruzar deja de ser lo principal. -->
   <ng-container conc-acciones>
-    <a mat-button [href]="rutaDelLibro()" download>
-      <conc-icono nombre="descargar" />
-      Libro de cuadre (Excel)
-    </a>
+    <!-- Las descargas con su nombre y su error explicado (UXA-21; UXC-31) -->
+    <conc-barra-de-descargas
+      etiqueta="Descargas del estado de cuenta"
+      [descargas]="descargas()"
+      [preparando]="preparando()"
+      (descargar)="descargar($event)"
+    />
     @if (puedeOperar()) {
-      @if (vista() !== null && faltaParaLaPlantilla() === null) {
-        <a mat-button [href]="rutaDeLaPlantilla()" download>
-          <conc-icono nombre="descargar" />
-          Plantilla (Excel)
-        </a>
-      }
       @if (yaSeCruzo()) {
-        <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="cruzar()">Volver a cruzar</button>
+        <button mat-stroked-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="cruzar()">Volver a cruzar</button>
       } @else {
-        <button mat-flat-button type="button" [disabled]="trabajando()" (click)="cruzar()">
+        <button mat-flat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="cruzar()">
           Cruzar con el estado de cuenta
         </button>
       }
@@ -38,6 +35,9 @@
   </p>
 }
 
+@if (errorDeDescarga(); as diagnostico) {
+  <conc-diagnostico [diagnostico]="diagnostico" />
+}
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />
   @if (bloqueFallido()) {
@@ -65,48 +65,23 @@
 
     <div class="resumen seccion">
       <div class="principal">
-        <section class="control" aria-labelledby="titulo-control">
-          <div class="cabecera-de-control">
-            <h2 id="titulo-control" class="titulo-seccion">Control del corte</h2>
-            <p class="veredicto" [class.cuadra]="datos.resumen.totales.cuadra" [class.no-cuadra]="!datos.resumen.totales.cuadra">
-              <conc-icono [nombre]="datos.resumen.totales.cuadra ? 'verificacion' : 'exclamacion'" />
-              @if (datos.resumen.totales.cuadra && datos.resumen.propuestas > 0) {
-                Los montos cuadran
-              } @else if (datos.resumen.totales.cuadra) {
-                Cuadra: lo acreditado es igual al valor a pagar de las liquidaciones
-              } @else {
-                No cuadra: lo acreditado no es igual al valor a pagar de las liquidaciones
-              }
-            </p>
-            @if (datos.resumen.totales.cuadra && datos.resumen.propuestas > 0) {
-              <!-- Sin contradicción con la etapa 2 (AP-372): los montos cuadran, pero cada pago lo confirma una persona -->
-              <p class="falta-confirmar">Falta que una persona confirme cada pago</p>
-            }
-          </div>
-          <dl class="cifras">
-            <div>
-              <dt>Valor a pagar de las liquidaciones</dt>
-              <dd class="cifra">{{ datos.resumen.totales.valorEsperado | importe }}</dd>
-              <dd class="ayuda">Lo que debe llegar al banco</dd>
-            </div>
-            <div>
-              <dt>Acreditado a esas liquidaciones</dt>
-              <dd class="cifra">{{ datos.resumen.totales.acreditado | importe }}</dd>
-              <dd class="ayuda">Según el estado de cuenta</dd>
-            </div>
-            <div [class.no-cuadra]="!datos.resumen.totales.cuadra">
-              <dt>Diferencia</dt>
-              <dd class="cifra">{{ datos.resumen.totales.diferencia | importe }}</dd>
-              <dd class="ayuda">Acreditado − valor a pagar</dd>
-            </div>
-          </dl>
-          @if (datos.resumen.totales.cuadra && (datos.resumen.semaforo.amarillo > 0 || datos.resumen.semaforo.rojo > 0)) {
-            <p role="note">
-              El total cuadra, pero hay liquidaciones por decidir o sin su pago: una diferencia puede compensar otra. Revíselas
-              por el semáforo.
-            </p>
-          }
-        </section>
+        <!-- El control del corte con las cifras del servidor y su veredicto, también cuando cuadra (UXC-25) -->
+        <conc-control
+          titulo="Control del corte"
+          [cifras]="cifrasDelControl()"
+          [cuadra]="datos.resumen.totales.cuadra"
+          [veredicto]="veredicto()"
+        />
+        @if (datos.resumen.totales.cuadra && datos.resumen.propuestas > 0) {
+          <!-- Sin contradicción con la etapa 2 (AP-372): los montos cuadran, pero cada pago lo confirma una persona -->
+          <p class="falta-confirmar">Falta que una persona confirme cada pago</p>
+        }
+        @if (datos.resumen.totales.cuadra && (datos.resumen.semaforo.amarillo > 0 || datos.resumen.semaforo.rojo > 0)) {
+          <p role="note">
+            El total cuadra, pero hay liquidaciones por decidir o sin su pago: una diferencia puede compensar otra. Revíselas
+            por el semáforo.
+          </p>
+        }
       </div>
       <section class="desglose" aria-labelledby="titulo-desglose">
         <h2 id="titulo-desglose" class="titulo-seccion">Liquidaciones por resultado</h2>
@@ -175,10 +150,10 @@
               </div>
               @if (puedeOperar()) {
                 <div class="acciones" role="group" [attr.aria-label]="'Decidir el pago de la liquidación ' + (linea.numeroLiquidacion ?? linea.liquidacionId)">
-                  <button mat-flat-button type="button" [disabled]="trabajando()" (click)="elegirElPago(linea)">
+                  <button mat-flat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="elegirElPago(linea)">
                     Elegir el pago
                   </button>
-                  <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="ningunoEsElPago(linea)">
+                  <button mat-stroked-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="ningunoEsElPago(linea)">
                     Ninguno es el pago
                   </button>
                 </div>
@@ -195,16 +170,18 @@
     <div class="cabecera-de-seccion">
       <!-- tabindex: «Revisar una por una» lleva el foco aquí -->
       <h2 id="titulo-liquidaciones" class="titulo-seccion" tabindex="-1">Liquidaciones</h2>
+      <!-- La vista reducida por debajo de 1024 px; desde ahí, entera (UXD-19) -->
       <button mat-stroked-button type="button" [attr.aria-pressed]="completa()" (click)="completa.set(!completa())">
-        Ver la tabla completa
+        Ver el detalle del cálculo
       </button>
     </div>
 
-    <conc-chips-de-filtro
+    <!-- Los grupos por resultado como tarjetas de filtro, con el conteo del servidor (UXC-27) -->
+    <conc-tarjetas-de-grupo
       etiqueta="Filtrar las liquidaciones"
-      [opciones]="opcionesDelSemaforo()"
-      [elegido]="filtro() ?? ''"
-      (cambio)="filtrarPorChip($event)"
+      [grupos]="grupos()"
+      [elegido]="filtro()"
+      (elegir)="filtrarPorChip($event)"
     />
 
     @if (datos.liquidaciones.length === 0) {
@@ -222,10 +199,32 @@
           <button mat-button type="button" (click)="quitarLaSeleccion()">Quitar la selección</button>
         }
       </div>
-      <div class="caja-tabla">
-        <table class="tabla">
+      <!-- Encabezado fijo dentro de la caja (UXA-02) -->
+      <div class="caja-tabla caja-tabla--larga">
+        <table class="tabla tabla-agrupada">
           <caption class="solo-lector">Liquidaciones del corte frente al estado de cuenta</caption>
+          <!-- Los encabezados agrupados (UXD-19): lo que liquidó junto a lo que acreditó el banco -->
+          <colgroup [attr.span]="gruposDeColumnas().liquidacion"></colgroup>
+          <colgroup [attr.span]="gruposDeColumnas().liquido" class="grupo-liquido"></colgroup>
+          <colgroup [attr.span]="gruposDeColumnas().acredito" class="grupo-acredito"></colgroup>
           <thead>
+            <tr class="fila-de-grupos">
+              <th scope="colgroup" [attr.colspan]="gruposDeColumnas().liquidacion">Liquidación</th>
+              <th scope="colgroup" [attr.colspan]="gruposDeColumnas().liquido" class="grupo-liquido">Lo que liquidó</th>
+              <th scope="colgroup" [attr.colspan]="gruposDeColumnas().acredito" class="grupo-acredito">Lo que acreditó el banco</th>
+              <th scope="col" rowspan="2" class="numero">Diferencia</th>
+              <th scope="col" rowspan="2">Resultado</th>
+              <th
+                scope="col"
+                rowspan="2"
+                title="La de la acreditación confirmada en el estado de cuenta; si no la hay, la que declara el archivo del liquidador. Solo informativa"
+              >
+                Fecha de pago
+              </th>
+              @if (columnas().has('acciones')) {
+                <th scope="col" rowspan="2">Acciones</th>
+              }
+            </tr>
             <tr>
               @if (elegiblesDeLaPagina().length > 0) {
                 <th scope="col" class="eleccion">
@@ -255,29 +254,18 @@
               }
               <th
                 scope="col"
-                class="numero"
+                class="numero comparada"
                 title="Lo que debe llegar al banco: valor a pagar del liquidador − retención de IVA − retención de renta"
               >
                 Valor a pagar
               </th>
-              <th scope="col">Acreditación</th>
+              <th scope="col" class="grupo-acredito">Acreditación</th>
               <th scope="col" class="numero">Monto acreditado</th>
-              <th scope="col" class="numero">Diferencia</th>
-              <th scope="col">Resultado</th>
-              <th
-                scope="col"
-                title="La de la acreditación confirmada en el estado de cuenta; si no la hay, la que declara el archivo del liquidador. Solo informativa"
-              >
-                Fecha de pago
-              </th>
-              @if (columnas().has('acciones')) {
-                <th scope="col">Acciones</th>
-              }
             </tr>
           </thead>
           <tbody>
             @for (linea of lineasDeLaPagina(); track linea.liquidacionId) {
-              <tr [class.elegida]="elegidos().has(linea.cruceBancarioId ?? -1)">
+              <tr [class.elegida]="elegidos().has(linea.cruceBancarioId ?? -1)" [attr.data-liquidacion]="linea.liquidacionId">
                 @if (elegiblesDeLaPagina().length > 0) {
                   <td class="eleccion">
                     @if (puedeOperar() && sePuedeElegir(linea)) {
@@ -292,7 +280,7 @@
                 @if (conSemaforo()) {
                   <td><conc-estado dominio="semaforo-estado-cuenta" [codigo]="linea.semaforo" /></td>
                 }
-                <td>{{ linea.numeroLiquidacion ?? '—' }}</td>
+                <th scope="row">{{ linea.numeroLiquidacion ?? '—' }}</th>
                 @if (completa()) {
                   <td>{{ linea.numeroLiquidacion5d ?? '—' }}</td>
                 }
@@ -305,8 +293,8 @@
                   <td class="numero importe">{{ linea.sumas.retencionIva | importe }}</td>
                   <td class="numero importe">{{ linea.sumas.retencionRenta | importe }}</td>
                 }
-                <td class="numero importe">{{ linea.valorEsperado | importe }}</td>
-                <td>
+                <td class="numero importe comparada">{{ linea.valorEsperado | importe }}</td>
+                <td class="grupo-acredito">
                   <!-- La fecha arriba y el documento debajo (plan de la iteración 2, 1.12). -->
                   @if (linea.acreditacion; as acreditacion) {
                     <span class="linea fecha">{{ acreditacion.fecha | fecha }}</span>
@@ -328,8 +316,14 @@
                     —
                   }
                 </td>
-                <td class="numero importe">{{ montoAcreditado(linea) | importe }}</td>
-                <td class="numero importe">{{ linea.diferencia | importe }}</td>
+                <td class="numero importe comparada">{{ montoAcreditado(linea) | importe }}</td>
+                <!-- La diferencia se destaca solo si el resultado del servidor es de diferencia; con icono, no solo color -->
+                <td class="numero importe" [class.con-diferencia]="conDiferencia(linea)">
+                  @if (conDiferencia(linea)) {
+                    <conc-icono nombre="alerta" />
+                  }
+                  {{ linea.diferencia | importe }}
+                </td>
                 <td><conc-estado dominio="estado-cuenta" [codigo]="linea.resultado" /></td>
                 <td>
                   <!-- El origen, solo para el lector: la nota bajo la tabla lo explica a la vista (1.12). -->
@@ -343,33 +337,41 @@
                 @if (columnas().has('acciones')) {
                   <td class="acciones">
                     @if (linea.resultado === 'PROPUESTA' && linea.semaforo === 'AMARILLO') {
-                      <button mat-button type="button" [disabled]="trabajando()" (click)="aceptarConDiferencia(linea)">
+                      <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="aceptarConDiferencia(linea)">
                         Aceptar con diferencia
                       </button>
-                      <button mat-button type="button" [disabled]="trabajando()" (click)="rechazar(linea)">
+                      <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="rechazar(linea)">
                         No es este pago
                       </button>
                     } @else if (linea.resultado === 'PROPUESTA') {
-                      <button mat-button type="button" [disabled]="trabajando()" (click)="confirmar(linea)">Confirmar</button>
-                      <button mat-button type="button" [disabled]="trabajando()" (click)="rechazar(linea)">Rechazar</button>
+                      <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="confirmar(linea)">Confirmar</button>
+                      <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="rechazar(linea)">Rechazar</button>
                     } @else if (linea.resultado === 'COLISION' && linea.creditos) {
-                      <button mat-button type="button" [disabled]="trabajando()" (click)="elegirElPago(linea)">
+                      <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="elegirElPago(linea)">
                         Elegir el pago
                       </button>
-                      <button mat-button type="button" [disabled]="trabajando()" (click)="ningunoEsElPago(linea)">
+                      <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="ningunoEsElPago(linea)">
                         Ninguno es el pago
                       </button>
                     }
                   </td>
                 }
               </tr>
+              @if (errorDeFila(); as fallo) {
+                @if (fallo.liquidacionId === linea.liquidacionId) {
+                  <!-- El error de la acción, junto a su fila -->
+                  <tr class="error-de-fila">
+                    <td colspan="99"><conc-diagnostico [diagnostico]="fallo.diagnostico" /></td>
+                  </tr>
+                }
+              }
             }
           </tbody>
           <tfoot>
             <tr>
               <th
                 scope="row"
-                [attr.colspan]="(completa() ? 4 : 3) - (conSemaforo() ? 0 : 1) + (elegiblesDeLaPagina().length > 0 ? 1 : 0)"
+                [attr.colspan]="gruposDeColumnas().liquidacion - (completa() ? 1 : 0)"
               >
                 Total del corte
                 @if (filtro() !== null) {

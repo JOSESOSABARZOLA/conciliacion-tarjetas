@@ -1,30 +1,66 @@
 import { expect, test } from '@playwright/test';
-import { apiDelEstadoDeCuenta7 } from '../datos/estado-de-cuenta-de-ejemplo';
+import { apiDelEstadoDeCuenta7, ESTADO_DE_CUENTA_7 } from '../datos/estado-de-cuenta-de-ejemplo';
 import { conApiSintetica } from '../soporte/api-sintetica';
 
 test.describe('Estado de cuenta (rediseño, plan §7)', () => {
-  test('CP-RNF075-4 el control y el semáforo muestran las cifras del backend, y una diferencia que no cuadra lo dice en texto', async ({
+  // Reescrita para el diseño actual con la misma intención (AP-425): el control y los grupos con las cifras del backend
+  test('CP-RNF075-4 el control y los grupos por resultado muestran las cifras del backend, y una diferencia que no cuadra lo dice en texto', async ({
     page,
   }) => {
     const { sinRespuesta } = await conApiSintetica(page, apiDelEstadoDeCuenta7());
     await page.goto('/cortes/7/estado-cuenta');
 
     const control = page.getByRole('region', { name: 'Control del corte' });
-    await expect(control.locator('.cifras .cifra')).toHaveText([
-      'USD 3.840,25',
-      'USD 1.500,00',
-      'USD -2.340,25',
-    ]);
+    await expect(control.locator('.cifras .valor')).toHaveText(['USD 3.840,25', 'USD 1.500,00', 'USD -2.340,25']);
     await expect(control.locator('.veredicto')).toContainText('No cuadra');
-    await expect(control.locator('.cifras > div').nth(2)).toHaveClass(/no-cuadra/);
+    // La diferencia que no cuadra, destacada y dicha en texto, no solo en color
+    await expect(control.locator('.cifra').nth(2)).toHaveClass(/destacada/);
     // Los créditos sin liquidación, con el conteo y el monto del resumen, en su plegable (iteración 2, 1.12)
     await expect(page.locator('details.creditos summary')).toContainText('1 crédito · USD 150,00');
 
-    const semaforo = page.getByRole('group', { name: 'Filtrar las liquidaciones por semáforo' });
-    await expect(semaforo.getByRole('button', { name: /Cuadra/ })).toContainText('2');
-    await semaforo.getByRole('button', { name: /Falta el pago/ }).click();
+    const grupos = page.getByRole('group', { name: 'Filtrar las liquidaciones' });
+    await expect(grupos.getByRole('button', { name: /Cuadra/ })).toContainText('2');
+    await grupos.getByRole('button', { name: /Falta el pago/ }).click();
+    await expect(grupos.getByRole('button', { name: /Falta el pago/ })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('table', { name: 'Liquidaciones del corte frente al estado de cuenta' }).locator('tbody tr')).toHaveCount(1);
+    await expect(page).toHaveURL(/resultado=ROJO/);
     expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF070-112 tras confirmar una liquidación, el foco sigue en la tabla y no vuelve al principio (UXA-03; UXK-12)', async ({ page }) => {
+    const propuesta = {
+      ...ESTADO_DE_CUENTA_7.liquidaciones[0],
+      liquidacionId: 90,
+      numeroLiquidacion: '55590001',
+      resultado: 'PROPUESTA' as const,
+      cruceBancarioId: 390,
+    };
+    const otra = { ...propuesta, liquidacionId: 91, numeroLiquidacion: '55590002', cruceBancarioId: 391 };
+    const conPropuestas = (...liquidaciones: (typeof propuesta)[]) => ({
+      ...ESTADO_DE_CUENTA_7,
+      resumen: { ...ESTADO_DE_CUENTA_7.resumen, propuestas: liquidaciones.length },
+      liquidaciones: [...liquidaciones, ...ESTADO_DE_CUENTA_7.liquidaciones],
+    });
+    let confirmada = false;
+    await conApiSintetica(page, apiDelEstadoDeCuenta7());
+    await page.route('**/api/v1/cortes/7/estado-cuenta', (ruta) =>
+      ruta.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify(confirmada ? conPropuestas(otra) : conPropuestas(propuesta, otra)),
+      }),
+    );
+    await page.route('**/api/v1/cruces-bancarios/390/confirmar', (ruta) => {
+      confirmada = true;
+      return ruta.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...propuesta, resultado: 'CONFIRMADA' }) });
+    });
+    await page.goto('/cortes/7/estado-cuenta');
+
+    const tabla = page.getByRole('table', { name: 'Liquidaciones del corte frente al estado de cuenta' });
+    await tabla.locator('tr[data-liquidacion="90"]').getByRole('button', { name: 'Confirmar' }).focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => confirmada).toBe(true);
+    // La confirmada sale de «Por confirmar»: el foco pasa a la que ocupa su lugar, no al principio de la página
+    await expect(tabla.locator('tr[data-liquidacion="91"]').getByRole('button', { name: 'Confirmar' })).toBeFocused();
   });
 
   test('CP-RNF070-10 a 400 px el estado de cuenta no se desplaza a lo ancho', async ({ page }) => {

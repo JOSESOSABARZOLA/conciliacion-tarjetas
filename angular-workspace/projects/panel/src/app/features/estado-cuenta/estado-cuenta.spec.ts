@@ -1,8 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { EstadoDeCuenta, LiquidacionContraEstadoDeCuenta } from '../../core/api/contrato';
 import { Sesion } from '../../core/sesion/sesion';
 import { EstadoCuenta } from './estado-cuenta';
@@ -163,6 +165,8 @@ async function abrir(opera: boolean, vista: EstadoDeCuenta = VISTA) {
       provideHttpClientTesting(),
       { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
       { provide: Sesion, useValue: { tieneRol: () => opera } },
+      // Por debajo de 1024 px: la tabla abre en la vista reducida (UXD-19)
+      { provide: BreakpointObserver, useValue: { isMatched: () => true, observe: () => of({ matches: true, breakpoints: {} }) } },
     ],
   }).compileComponents();
   const fixture = TestBed.createComponent(EstadoCuenta);
@@ -178,9 +182,12 @@ async function abrir(opera: boolean, vista: EstadoDeCuenta = VISTA) {
   return { http, estable, elemento: fixture.nativeElement as HTMLElement };
 }
 
-/** La tabla abre en «Por confirmar» si hay alguna (AP-372): esto vuelve a todas. */
+/**
+ * La tabla abre en «Por confirmar» si hay alguna (AP-372): esto vuelve a todas. Con las tarjetas de grupo (UXC-27),
+ * volver a pulsar la elegida quita el filtro.
+ */
 async function verTodas(elemento: HTMLElement, estable: () => Promise<void>): Promise<void> {
-  boton(elemento.querySelector('conc-chips-de-filtro') as HTMLElement, 'Todas').click();
+  elemento.querySelector<HTMLButtonElement>('conc-tarjetas-de-grupo button[aria-pressed="true"]')?.click();
   await estable();
 }
 
@@ -226,7 +233,7 @@ describe('EstadoCuenta', () => {
     await verTodas(elemento, estable);
 
     const celdas = Array.from(elemento.querySelectorAll('table')[0].querySelectorAll('tbody tr')).map(
-      (fila) => fila.querySelectorAll('td')[8].textContent?.trim(),
+      (fila) => fila.querySelectorAll('td')[7].textContent?.trim(),
     );
     expect(celdas[0]).toContain('26-nov-2026');
     expect(celdas[0]).toContain('archivo del liquidador');
@@ -288,7 +295,7 @@ describe('EstadoCuenta', () => {
     expect(boton(tabla().querySelectorAll('tbody tr')[2], 'Aceptar con diferencia')).toBeDefined();
     expect(boton(tabla().querySelectorAll('tbody tr')[2], 'Confirmar')).toBeUndefined();
 
-    const decidir = boton(elemento.querySelector('[role="group"]') as HTMLElement, 'Decidir');
+    const decidir = boton(elemento.querySelector('conc-tarjetas-de-grupo [role="group"]') as HTMLElement, 'Decidir');
     expect(decidir.textContent).toContain('2');
     decidir.click();
     await estable();
@@ -297,7 +304,8 @@ describe('EstadoCuenta', () => {
     expect(filas.length).toBe(2);
     expect(Array.from(filas).every((fila) => fila.textContent?.includes('Decidir'))).toBe(true);
 
-    boton(elemento.querySelector('[role="group"]') as HTMLElement, 'Todas').click();
+    // Volver a pulsar la tarjeta elegida quita el filtro (UXC-27)
+    decidir.click();
     await estable();
     expect(tabla().querySelectorAll('tbody tr').length).toBe(3);
   });
@@ -311,7 +319,7 @@ describe('EstadoCuenta', () => {
     expect(dialogo.textContent).toContain('No se registra ningún asiento contable');
     boton(dialogo, 'Aceptar con diferencia').click();
     await estable();
-    expect(dialogo.textContent).toContain('Escriba por qué acepta la diferencia.');
+    expect(dialogo.textContent).toContain('Escriba el motivo.');
     http.expectNone('/api/v1/cruces-bancarios/78/confirmar');
 
     const justificacion = dialogo.querySelector('textarea') as HTMLTextAreaElement;
@@ -323,6 +331,7 @@ describe('EstadoCuenta', () => {
     const peticion = http.expectOne('/api/v1/cruces-bancarios/78/confirmar');
     expect(peticion.request.body).toEqual({ justificacion: 'Redondeo del liquidador' });
     peticion.flush({ ...CON_OTRO_MONTO, resultado: 'CONFIRMADA_CON_DIFERENCIA', semaforo: 'VERDE' });
+    await new Promise((listo) => setTimeout(listo, 0));
     await estable();
     http.expectOne('/api/v1/cortes/7/estado-cuenta').flush(VISTA);
     await estable();
@@ -354,7 +363,8 @@ describe('EstadoCuenta', () => {
     };
     const { elemento } = await abrir(false, cuadra);
 
-    const control = elemento.querySelector('.control') as HTMLElement;
+    // Las notas van con el control, en la misma columna (UXC-25)
+    const control = elemento.querySelector('.principal') as HTMLElement;
     expect(control.querySelector('.veredicto')?.classList).toContain('cuadra');
     // Con propuestas, sin contradecir a la etapa 2 (AP-372): los montos cuadran, pero falta confirmar cada pago
     expect(control.querySelector('.veredicto')?.textContent).toContain('Los montos cuadran');
@@ -418,9 +428,17 @@ describe('EstadoCuenta', () => {
     const { estable, elemento } = await abrir(true);
     await verTodas(elemento, estable);
     const tabla = () => elemento.querySelectorAll('table')[0];
-    const encabezados = () => Array.from(tabla().querySelectorAll('thead th')).map((th) => th.textContent?.trim());
+    // Los encabezados agrupados (UXD-19): las columnas son las de la segunda fila y, después, las que ocupan las dos filas
+    const encabezados = () => {
+      const [grupos, columnas] = Array.from(tabla().querySelectorAll('thead tr'));
+      return [...Array.from(columnas.querySelectorAll('th')), ...Array.from(grupos.querySelectorAll('th[rowspan="2"]'))].map((th) =>
+        th.textContent?.trim(),
+      );
+    };
+    const grupos = () => Array.from(tabla().querySelectorAll('thead tr:first-child th[scope="colgroup"]')).map((th) => th.textContent?.trim());
 
     expect(encabezados()).not.toContain('Total del vale');
+    expect(grupos()).toEqual(['Liquidación', 'Lo que liquidó', 'Lo que acreditó el banco']);
     const pie = () => tabla().querySelector('tfoot tr') as HTMLElement;
     expect(pie().textContent).toContain('Total del corte');
     expect(pie().textContent).toContain('USD 6.195,36');
@@ -430,7 +448,7 @@ describe('EstadoCuenta', () => {
       Array.from(pie().children).reduce((total, celda) => total + Number(celda.getAttribute('colspan') ?? 1), 0);
     expect(columnasDelPie()).toBe(encabezados().length);
 
-    const completa = boton(elemento, 'Ver la tabla completa');
+    const completa = boton(elemento, 'Ver el detalle del cálculo');
     completa.click();
     await estable();
     expect(completa.getAttribute('aria-pressed')).toBe('true');
@@ -458,7 +476,8 @@ describe('EstadoCuenta', () => {
     const celdas = Array.from(tabla().querySelectorAll('tbody tr')[0].querySelectorAll('td')).map((td) =>
       td.textContent?.trim(),
     );
-    expect(celdas.slice(3, 12)).toEqual([
+    // La liquidación es el encabezado de su fila (th): las celdas empiezan en los 5 dígitos
+    expect(celdas.slice(2, 11)).toEqual([
       '87170',
       '24-nov-2026',
       '4',
@@ -482,20 +501,22 @@ describe('EstadoCuenta', () => {
       'USD 6.195,36',
     ]);
 
-    boton(elemento.querySelector('[role="group"]') as HTMLElement, 'Decidir').click();
+    boton(elemento.querySelector('conc-tarjetas-de-grupo [role="group"]') as HTMLElement, 'Decidir').click();
     await estable();
     expect(pie().textContent).toContain('sin el filtro');
     expect(pie().textContent).toContain('USD 6.195,36');
   });
 
-  it('CP-041-01-18 cualquier rol que ve el estado de cuenta descarga el libro de cuadre del corte', async () => {
-    const { elemento } = await abrir(false);
+  it('CP-041-01-18 cualquier rol que ve el estado de cuenta descarga el libro de cuadre del corte, con su error explicado (UXA-21)', async () => {
+    const { elemento, http, estable } = await abrir(false);
 
-    const enlace = Array.from(elemento.querySelectorAll('a')).find((a) =>
-      a.textContent?.includes('Libro de cuadre (Excel)'),
-    ) as HTMLAnchorElement;
-    expect(enlace.getAttribute('href')).toBe('/api/v1/cortes/7/libro-de-cuadre.xlsx');
-    expect(enlace.hasAttribute('download')).toBe(true);
+    boton(elemento, 'Libro de cuadre (Excel)').click();
+    const peticion = http.expectOne('/api/v1/cortes/7/libro-de-cuadre.xlsx');
+    expect(peticion.request.responseType).toBe('blob');
+    peticion.flush(new Blob(['{}']), { status: 500, statusText: 'Error' });
+    await new Promise((listo) => setTimeout(listo, 0));
+    await estable();
+    expect(elemento.querySelector('conc-diagnostico')).not.toBeNull();
   });
 
   describe('CP-041-01-36 la plantilla de apoyo (AP-403)', () => {
@@ -503,8 +524,9 @@ describe('EstadoCuenta', () => {
       ...VISTA,
       resumen: { ...VISTA.resumen, ...cambios },
     });
+    // La descarga, ahora un botón de la barra de descargas (UXC-31)
     const enlace = (elemento: HTMLElement) =>
-      Array.from(elemento.querySelectorAll('a')).find((a) => a.textContent?.includes('Plantilla (Excel)'));
+      Array.from(elemento.querySelectorAll('conc-barra-de-descargas button')).find((b) => b.textContent?.includes('Plantilla (Excel)'));
     const nota = (elemento: HTMLElement) => elemento.querySelector('.falta-para-la-plantilla')?.textContent;
 
     it('con el banco decidido y algo pagado, quien opera la descarga', async () => {
@@ -513,8 +535,7 @@ describe('EstadoCuenta', () => {
         conResumen({ bancoListo: true, liquidacionesPorDecidir: 0, confirmadasConDiferencia: 1 }),
       );
 
-      expect(enlace(elemento)?.getAttribute('href')).toBe('/api/v1/cortes/7/plantilla.xlsx');
-      expect(enlace(elemento)?.hasAttribute('download')).toBe(true);
+      expect(enlace(elemento)).toBeDefined();
       expect(nota(elemento)).toBeUndefined();
     });
 
@@ -611,7 +632,7 @@ describe('EstadoCuenta', () => {
     expect(dialogo.textContent).toContain('Los 2 créditos posibles quedan descartados');
     boton(dialogo, 'Ninguno es el pago').click();
     await estable();
-    expect(dialogo.textContent).toContain('Escriba por qué ninguno es el pago.');
+    expect(dialogo.textContent).toContain('Escriba el motivo.');
     http.expectNone('/api/v1/liquidaciones/32/decidir-acreditacion');
 
     const motivo = dialogo.querySelector('textarea') as HTMLTextAreaElement;
@@ -623,6 +644,7 @@ describe('EstadoCuenta', () => {
     const peticion = http.expectOne('/api/v1/liquidaciones/32/decidir-acreditacion');
     expect(peticion.request.body).toEqual({ decision: 'NINGUNA', motivo: 'Son de otra liquidación' });
     peticion.flush({ ...CON_VARIAS, resultado: 'SIN_ACREDITACION', semaforo: 'ROJO' });
+    await new Promise((listo) => setTimeout(listo, 0));
     await estable();
     http.expectOne('/api/v1/cortes/7/estado-cuenta').flush(VISTA);
     await estable();
@@ -650,12 +672,12 @@ describe('EstadoCuenta', () => {
     expect(elemento.querySelector('.revisar')).toBeNull();
     const filas = elemento.querySelectorAll('table')[0].querySelectorAll('tbody tr');
     const celdas = (fila: Element) => Array.from(fila.querySelectorAll('td')).map((celda) => celda.textContent?.trim());
-    expect(celdas(filas[0])[4]).toContain('Pago en 2 créditos');
-    expect(celdas(filas[0])[4]).toContain('DOC-SINT-202');
-    expect(celdas(filas[0])[4]).toContain('DOC-SINT-302');
-    expect(celdas(filas[0])[5]).toContain('USD 2.065,12');
-    expect(celdas(filas[1])[4]).toContain('2 descartados');
-    expect(celdas(filas[1])[5]).not.toContain('USD');
+    expect(celdas(filas[0])[3]).toContain('Pago en 2 créditos');
+    expect(celdas(filas[0])[3]).toContain('DOC-SINT-202');
+    expect(celdas(filas[0])[3]).toContain('DOC-SINT-302');
+    expect(celdas(filas[0])[4]).toContain('USD 2.065,12');
+    expect(celdas(filas[1])[3]).toContain('2 descartados');
+    expect(celdas(filas[1])[4]).not.toContain('USD');
     expect(boton(filas[0], 'Elegir el pago')).toBeUndefined();
     expect(boton(filas[1], 'Elegir el pago')).toBeUndefined();
   });
@@ -784,7 +806,7 @@ describe('EstadoCuenta: confirmar en bloque las que cuadran (CA-041-05)', () => 
     });
     const tabla = () => elemento.querySelector('[aria-labelledby="titulo-liquidaciones"] table') as HTMLTableElement;
 
-    expect(boton(elemento.querySelector('conc-chips-de-filtro') as HTMLElement, 'Por confirmar').getAttribute('aria-pressed')).toBe(
+    expect(boton(elemento.querySelector('conc-tarjetas-de-grupo') as HTMLElement, 'Por confirmar').getAttribute('aria-pressed')).toBe(
       'true',
     );
     const encabezados = Array.from(tabla().querySelectorAll('thead th')).map((th) => th.textContent?.trim());
@@ -934,3 +956,41 @@ describe('EstadoCuenta: confirmar en bloque las que cuadran (CA-041-05)', () => 
     expect(elemento.querySelector('conc-diagnostico')).toBeNull();
   });
 });
+
+describe('EstadoCuenta: el rediseño (UXS-07; incremento 4b)', () => {
+  it('CP-RNF070-109 la diferencia se destaca, con icono, solo si el servidor dice que hay una que decidir', async () => {
+    const { elemento, estable } = await abrir(true);
+    await verTodas(elemento, estable);
+    const filas = Array.from(elemento.querySelectorAll('table')[0].querySelectorAll('tbody tr[data-liquidacion]'));
+    const destacada = (fila: Element) => fila.querySelector('td.con-diferencia');
+
+    const decidir = filas.find((fila) => fila.textContent?.includes('Decidir')) as Element;
+    expect(destacada(decidir)).not.toBeNull();
+    expect(destacada(decidir)?.querySelector('conc-icono')).not.toBeNull();
+    const cuadra = filas.find((fila) => fila.textContent?.includes('Cuadra')) as Element;
+    expect(destacada(cuadra)).toBeNull();
+  });
+
+  it('CP-RNF070-110 si una acción falla, el error se explica junto a su fila y no arriba de la pantalla', async () => {
+    const { elemento, estable, http } = await abrir(true);
+    boton(elemento.querySelector('tbody') as HTMLElement, 'Confirmar').click();
+    http.expectOne('/api/v1/cruces-bancarios/77/confirmar').flush(
+      { title: 'Conflicto', quePaso: 'Otra persona ya trató este cruce.' },
+      { status: 409, statusText: 'Conflicto' },
+    );
+    await new Promise((listo) => setTimeout(listo, 0));
+    await estable();
+
+    const error = elemento.querySelector('tbody tr.error-de-fila') as HTMLElement;
+    expect(error.textContent).toContain('Otra persona ya trató este cruce.');
+    expect(error.previousElementSibling?.getAttribute('data-liquidacion')).toBe(String(PROPUESTA.liquidacionId));
+  });
+
+  it('CP-RNF070-111 el filtro por resultado va a la dirección (UXD-24)', async () => {
+    const { elemento, estable } = await abrir(true);
+    boton(elemento.querySelector('conc-tarjetas-de-grupo') as HTMLElement, 'Decidir').click();
+    await estable();
+    expect(TestBed.inject(Router).url).toContain('resultado=AMARILLO');
+  });
+});
+
