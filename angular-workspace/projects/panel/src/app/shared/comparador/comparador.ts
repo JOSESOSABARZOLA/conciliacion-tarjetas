@@ -50,10 +50,10 @@ export interface FilaDeComparacion {
               <td class="resultado">
                 @switch (fila.coincide) {
                   @case (true) {
-                    <span class="coincide"><conc-icono nombre="verificacion" /> Coincide</span>
+                    <span class="coincide"><conc-icono nombre="verificacion" /> {{ textoIgual() }}</span>
                   }
                   @case (false) {
-                    <span class="difiere"><conc-icono nombre="alerta" /> No coincide</span>
+                    <span class="difiere"><conc-icono nombre="alerta" /> {{ textoDistinto() }}</span>
                   }
                   @default {
                     <span class="texto-secundario">{{ fila.nota ?? '—' }}</span>
@@ -73,7 +73,7 @@ export interface FilaDeComparacion {
     }
     .valor {
       font-variant-numeric: tabular-nums;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
     }
     .no-coincide .valor {
       font-weight: var(--conc-peso-semi);
@@ -109,6 +109,9 @@ export class Comparador {
   readonly filas = input.required<readonly FilaDeComparacion[]>();
   /** Título visible; sin él, el de la tabla solo para el lector de pantalla. */
   readonly titulo = input<string | null>(null);
+  /** El resultado en palabras: «Coincide» y «No coincide», o «Igual» y «Cambió» para el antes y el después. */
+  readonly textoIgual = input('Coincide');
+  readonly textoDistinto = input('No coincide');
 
   /** Lo que no coincide, primero; el resto, en el orden en que llega. */
   protected readonly ordenadas = computed(() => {

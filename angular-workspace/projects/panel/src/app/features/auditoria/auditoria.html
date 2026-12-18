@@ -1,9 +1,10 @@
 <conc-encabezado titulo="Auditoría" contexto="Quién hizo qué y cuándo, tal como se guardó">
   <ng-container conc-acciones>
-    <a mat-stroked-button [href]="rutaDelExcel()" download>
+    <!-- El Excel de la última búsqueda (UXC-31) -->
+    <button mat-stroked-button type="button" [disabled]="preparandoExcel()" [disabledInteractive]="true" (click)="descargarExcel()">
       <conc-icono nombre="descargar" />
-      Exportar a Excel
-    </a>
+      {{ preparandoExcel() ? 'Preparando…' : 'Descargar en Excel' }}
+    </button>
   </ng-container>
 </conc-encabezado>
 
@@ -15,10 +16,15 @@
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />
 }
+@if (errorDelExcel(); as diagnostico) {
+  <conc-diagnostico [diagnostico]="diagnostico" />
+}
 
 <div class="lista-con-panel" [class.con-panel-abierto]="detalle() !== null">
   <section class="seccion" aria-labelledby="titulo-eventos">
     <h2 id="titulo-eventos" class="solo-lector">Eventos</h2>
+    <!-- Los filtros, en la dirección (UXD-24); plegados por debajo de 720 px (UXC-06) -->
+    <conc-filtros etiqueta="Filtros de la auditoría" [activos]="activos()" (limpiar)="limpiar()">
     <form class="filtros" [formGroup]="filtros" (ngSubmit)="buscar()">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Desde</mat-label>
@@ -62,9 +68,10 @@
         <button mat-button type="button" (click)="limpiar()">Limpiar filtros</button>
       </div>
     </form>
+    </conc-filtros>
 
     @if (!pagina() && !error()) {
-      <conc-cargando [lineas]="5" texto="Cargando la auditoría" />
+      <conc-cargando forma="tabla" [lineas]="5" texto="Cargando la auditoría" />
     }
     @if (pagina(); as resultado) {
       @if (resultado.content.length === 0) {
@@ -141,10 +148,19 @@
           <dd class="mono">{{ entrada[1] }}</dd>
         }
       </dl>
-      <h3>Antes</h3>
-      <pre class="mono">{{ evento.antes === null ? 'No se guardó' : (evento.antes | json) }}</pre>
-      <h3>Después</h3>
-      <pre class="mono">{{ evento.despues === null ? 'No se guardó' : (evento.despues | json) }}</pre>
+      <!-- El antes y el después en una tabla con encabezados, con lo que cambió primero (UXS-15) -->
+      @if (cambios().length > 0) {
+        <conc-comparador
+          titulo="Antes y después, dato por dato"
+          ladoA="Antes"
+          ladoB="Después"
+          textoIgual="Igual"
+          textoDistinto="Cambió"
+          [filas]="cambios()"
+        />
+      } @else {
+        <p class="sin-cambio texto-secundario">No se guardó el antes ni el después de este evento.</p>
+      }
     }
   </conc-panel-lateral>
 </div>

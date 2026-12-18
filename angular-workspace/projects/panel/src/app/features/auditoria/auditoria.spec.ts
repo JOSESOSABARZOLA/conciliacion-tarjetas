@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { DetalleDeEventoDeAuditoria, EventoDeAuditoria, Pagina } from '../../core/api/contrato';
 import { Auditoria } from './auditoria';
 
@@ -80,7 +80,34 @@ describe('Auditoria', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const excel = elemento.querySelector('a[download]') as HTMLAnchorElement;
-    expect(excel.getAttribute('href')).toBe('/api/v1/auditoria/export.xlsx?accion=EXPORT_GENERADA');
+    boton(elemento, 'Descargar en Excel')?.click();
+    expect(http.expectOne('/api/v1/auditoria/export.xlsx?accion=EXPORT_GENERADA').request.responseType).toBe('blob');
+    // Los filtros van a la dirección (UXD-24)
+    expect(TestBed.inject(Router).url).toContain('eventos=EXPORT_GENERADA');
+  });
+
+  it('CP-RNF070-136 el antes y el después van en una tabla con encabezados, con lo que cambió primero (UXS-15)', async () => {
+    const { fixture, http, elemento } = await abrir();
+    boton(elemento.querySelector('tbody tr') as HTMLElement, 'Ver detalle')?.click();
+    http.expectOne('/api/v1/auditoria/31').flush({
+      ...EVENTO,
+      antes: { estado: 'GENERADA', lineas: 5, archivo: { nombre: 'a.csv' } },
+      despues: { estado: 'DEPOSITADA', lineas: 5, archivo: { nombre: 'a.csv' } },
+      contexto: null,
+    } satisfies DetalleDeEventoDeAuditoria);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const tabla = elemento.querySelector('aside conc-comparador') as HTMLElement;
+    const encabezados = Array.from(tabla.querySelectorAll('thead th')).map((th) => th.textContent?.trim());
+    expect(encabezados).toEqual(['Dato', 'Antes', 'Después', 'Resultado']);
+    const filas = Array.from(tabla.querySelectorAll('tbody tr'));
+    expect(filas[0].querySelector('th')?.textContent?.trim()).toBe('estado');
+    expect(filas[0].textContent).toContain('GENERADA');
+    expect(filas[0].textContent).toContain('DEPOSITADA');
+    expect(filas[0].textContent).toContain('Cambió');
+    expect(filas[2].textContent).toContain('{"nombre":"a.csv"}');
+    expect(filas[2].textContent).toContain('Igual');
   });
 });
+

@@ -24,6 +24,18 @@ test.describe('Auditoría y acceso (rediseño, plan §7)', () => {
     expect(sinRespuesta).toEqual([]);
   });
 
+  test('CP-RNF070-137 los filtros de la auditoría sobreviven a recargar la página (UXD-24)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await conApiSintetica(page, apiDeLaAuditoria());
+    await page.goto('/auditoria');
+    await page.getByRole('button', { name: 'Filtrar por este evento' }).first().click();
+    await expect(page).toHaveURL(/eventos=/);
+
+    await page.reload();
+    await expect(page.getByLabel('Eventos (códigos, separados por coma)')).not.toHaveValue('');
+    await expect(page.locator('tbody tr').first()).toBeVisible();
+  });
+
   test('CP-RNF070-27 a 400 px la auditoría abre el detalle como diálogo y no se desplaza a lo ancho', async ({ page }) => {
     await page.setViewportSize({ width: 400, height: 800 });
     await conApiSintetica(page, apiDeLaAuditoria());
