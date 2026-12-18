@@ -44,6 +44,7 @@ import { PanelLateral } from '../../shared/panel-lateral/panel-lateral';
 import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { Paginacion } from '../../shared/paginacion/paginacion';
 import { enColaEnPalabras } from '../../shared/formato/cola';
+import { ANCHO_DE_DIALOGO } from '../../shared/medidas/medidas';
 
 const TAMANO_DE_PAGINA = 50;
 /** Cada cuánto se pregunta el avance del reproceso: 2 s, y 10 s con la pestaña oculta (DOC-015 §5.6.2). */
@@ -234,7 +235,7 @@ export class Errores implements OnInit {
     const ids = [...this.seleccion()];
     const justificacion = await firstValueFrom(
       this.dialogo
-        .open<DescartarErrores, number, string>(DescartarErrores, { data: ids.length, width: '36rem' })
+        .open<DescartarErrores, number, string>(DescartarErrores, { data: ids.length, width: ANCHO_DE_DIALOGO.mediano })
         .afterClosed(),
     );
     if (justificacion) {
@@ -253,7 +254,7 @@ export class Errores implements OnInit {
     const ids = [...this.seleccion()];
     const confirmado = await firstValueFrom(
       this.dialogo
-        .open<ConfirmarDerivacion, number, boolean>(ConfirmarDerivacion, { data: ids.length, width: '36rem' })
+        .open<ConfirmarDerivacion, number, boolean>(ConfirmarDerivacion, { data: ids.length, width: ANCHO_DE_DIALOGO.mediano })
         .afterClosed(),
     );
     if (confirmado) {
@@ -268,7 +269,7 @@ export class Errores implements OnInit {
   protected async conciliarVariasLineas(fila: ErrorDeConciliacion): Promise<void> {
     const justificacion = await firstValueFrom(
       this.dialogo
-        .open<ConciliarVariasLineas, ErrorDeConciliacion, string>(ConciliarVariasLineas, { data: fila, width: '36rem' })
+        .open<ConciliarVariasLineas, ErrorDeConciliacion, string>(ConciliarVariasLineas, { data: fila, width: ANCHO_DE_DIALOGO.mediano })
         .afterClosed(),
     );
     if (justificacion) {
@@ -284,7 +285,7 @@ export class Errores implements OnInit {
       this.dialogo
         .open<AceptarDiferencia, ErrorDeConciliacion, DiferenciaAceptada>(AceptarDiferencia, {
           data: fila,
-          width: '36rem',
+          width: ANCHO_DE_DIALOGO.mediano,
         })
         .afterClosed(),
     );
@@ -322,7 +323,7 @@ export class Errores implements OnInit {
       this.dialogo
         .open<ConfirmarReproceso, number, boolean>(ConfirmarReproceso, {
           data: this.resumen()?.pendientes ?? 0,
-          width: '36rem',
+          width: ANCHO_DE_DIALOGO.mediano,
         })
         .afterClosed(),
     );

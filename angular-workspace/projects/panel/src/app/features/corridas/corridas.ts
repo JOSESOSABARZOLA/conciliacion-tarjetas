@@ -67,8 +67,8 @@ const VERBOS: Record<string, string> = {
     }
     .subtitulo {
       margin: 0;
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
     }
     .periodo {
       font-weight: 500;
@@ -89,18 +89,18 @@ const VERBOS: Record<string, string> = {
       margin: 0;
     }
     .cabecera-en-curso .titulo-seccion {
-      font-size: 15px;
-      line-height: 22px;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
     }
     .numero-de-corrida {
       display: block;
       margin-top: 2px;
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
     }
     .motivo {
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
       color: var(--conc-texto-secundario);
     }
     .nota {

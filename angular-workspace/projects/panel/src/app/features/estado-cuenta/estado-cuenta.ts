@@ -40,6 +40,7 @@ import { columnasConDatos } from '../../shared/tablas/columnas-con-datos';
 import { MetadatosDePagina, Paginacion } from '../../shared/paginacion/paginacion';
 import { ConfirmarEnBloque, QueConfirmar, ResultadoDelBloque } from './confirmar-en-bloque';
 import { EtapaBanco } from './etapa-banco';
+import { ANCHO_DE_DIALOGO } from '../../shared/medidas/medidas';
 
 /** Un color del semáforo, con lo que se ve en el filtro y cuántas liquidaciones tiene en el resumen. */
 interface ColorDelSemaforo {
@@ -434,7 +435,7 @@ export class EstadoCuenta implements OnInit {
     const resultado = await firstValueFrom(
       this.dialogo
         .open<ConfirmarEnBloque, QueConfirmar, ResultadoDelBloque>(ConfirmarEnBloque, {
-          width: '36rem',
+          width: ANCHO_DE_DIALOGO.mediano,
           data: que,
           autoFocus: 'first-tabbable',
           restoreFocus: true,
@@ -480,7 +481,7 @@ export class EstadoCuenta implements OnInit {
     const justificacion = await firstValueFrom(
       this.dialogo
         .open<AceptarConDiferencia, LiquidacionContraEstadoDeCuenta, string>(AceptarConDiferencia, {
-          width: '36rem',
+          width: ANCHO_DE_DIALOGO.mediano,
           data: linea,
         })
         .afterClosed(),
@@ -498,7 +499,7 @@ export class EstadoCuenta implements OnInit {
 
   protected async rechazar(linea: LiquidacionContraEstadoDeCuenta): Promise<void> {
     const motivo = await firstValueFrom(
-      this.dialogo.open<RechazarCruce, void, string>(RechazarCruce, { width: '36rem' }).afterClosed(),
+      this.dialogo.open<RechazarCruce, void, string>(RechazarCruce, { width: ANCHO_DE_DIALOGO.mediano }).afterClosed(),
     );
     if (!motivo) {
       return;
@@ -530,7 +531,7 @@ export class EstadoCuenta implements OnInit {
   protected async elegirElPago(linea: LiquidacionContraEstadoDeCuenta): Promise<void> {
     const elegido = await firstValueFrom(
       this.dialogo
-        .open<ElegirElPago, LiquidacionContraEstadoDeCuenta, PagoElegido>(ElegirElPago, { width: '40rem', data: linea })
+        .open<ElegirElPago, LiquidacionContraEstadoDeCuenta, PagoElegido>(ElegirElPago, { width: ANCHO_DE_DIALOGO.mediano, data: linea })
         .afterClosed(),
     );
     if (!elegido) {
@@ -547,7 +548,7 @@ export class EstadoCuenta implements OnInit {
   protected async ningunoEsElPago(linea: LiquidacionContraEstadoDeCuenta): Promise<void> {
     const motivo = await firstValueFrom(
       this.dialogo
-        .open<NingunoEsElPago, LiquidacionContraEstadoDeCuenta, string>(NingunoEsElPago, { width: '36rem', data: linea })
+        .open<NingunoEsElPago, LiquidacionContraEstadoDeCuenta, string>(NingunoEsElPago, { width: ANCHO_DE_DIALOGO.mediano, data: linea })
         .afterClosed(),
     );
     if (!motivo) {

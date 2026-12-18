@@ -66,8 +66,8 @@ export interface DatosDelDetalle {
     }
     h3 {
       margin: 0 0 8px;
-      font-size: 14px;
-      line-height: 20px;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
       font-weight: 600;
     }
     .descarga {

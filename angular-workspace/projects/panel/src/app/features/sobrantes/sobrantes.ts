@@ -26,6 +26,7 @@ import { Sesion } from '../../core/sesion/sesion';
 import { DevolverSobrante } from './devolver-sobrante';
 import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { Paginacion } from '../../shared/paginacion/paginacion';
+import { ANCHO_DE_DIALOGO } from '../../shared/medidas/medidas';
 
 const TAMANO_DE_PAGINA = 50;
 
@@ -185,7 +186,7 @@ export class Sobrantes implements OnInit {
 
   protected async devolver(sobrante: Sobrante): Promise<void> {
     const motivo = await firstValueFrom(
-      this.dialogo.open<DevolverSobrante, void, string>(DevolverSobrante, { width: '36rem' }).afterClosed(),
+      this.dialogo.open<DevolverSobrante, void, string>(DevolverSobrante, { width: ANCHO_DE_DIALOGO.mediano }).afterClosed(),
     );
     if (!motivo) {
       return;

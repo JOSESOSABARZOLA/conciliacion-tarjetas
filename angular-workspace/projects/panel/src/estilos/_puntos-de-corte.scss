@@ -1,5 +1,5 @@
 // Los puntos de corte del panel (UX-02 01 §7; UXD-15). Las consultas de medios no admiten propiedades personalizadas, así
-// que viven como variables SCSS; en TypeScript, las mismas en core/marco/puntos-de-corte.ts.
+// que viven como variables SCSS; en TypeScript, las mismas en app/shared/medidas/medidas.ts.
 // Uso en un componente: `@use 'puntos-de-corte' as pc;` y `@include pc.desde(pc.$escritorio) { … }`.
 
 $medio: 720px;

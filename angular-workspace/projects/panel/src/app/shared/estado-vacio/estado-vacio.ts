@@ -46,7 +46,7 @@ export const ICONO_DEL_VACIO: Readonly<Record<TipoDeVacio, NombreDeIcono>> = {
       width: 44px;
       height: 44px;
       border-radius: var(--conc-radio-tarjeta);
-      font-size: 18px;
+      font-size: 1.125rem;
       color: var(--conc-neutro);
       background: var(--conc-neutro-contenedor);
     }
@@ -60,16 +60,16 @@ export const ICONO_DEL_VACIO: Readonly<Record<TipoDeVacio, NombreDeIcono>> = {
     }
     .titulo {
       margin: 0;
-      font-size: 16px;
-      line-height: 24px;
+      font-size: 1rem;
+      line-height: 1.5rem;
       font-weight: 600;
       color: var(--conc-texto);
     }
     .detalle {
       margin: 0;
       max-width: 40ch;
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
       color: var(--conc-texto-secundario);
     }
   `,

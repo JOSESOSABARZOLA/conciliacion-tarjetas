@@ -28,8 +28,8 @@
 
   h3 {
     margin: 0;
-    font-size: 14px;
-    line-height: 20px;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
     font-weight: 600;
   }
 
@@ -54,8 +54,8 @@
 }
 
 .cantidad {
-  font-size: 28px;
-  line-height: 36px;
+  font-size: 1.75rem;
+  line-height: 2.25rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--conc-texto);
@@ -65,14 +65,14 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
   font-variant-numeric: tabular-nums;
 }
 
 .que-hacer {
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
 }
 
 .aviso-de-fallo {
@@ -119,8 +119,8 @@ details {
 
 .motivo-de-la-accion {
   margin: -8px 0 16px;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
   text-align: right;
   color: var(--conc-texto-secundario);
 }

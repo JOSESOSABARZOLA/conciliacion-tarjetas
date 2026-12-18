@@ -55,8 +55,8 @@ const TITULO_DEL_ARCHIVO: Record<string, string> = {
     }
     h3 {
       margin: 20px 0 8px;
-      font-size: 14px;
-      line-height: 20px;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
       font-weight: 600;
     }
     details {

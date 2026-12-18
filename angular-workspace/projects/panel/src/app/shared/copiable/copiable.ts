@@ -39,7 +39,7 @@ import { Icono } from '../icono/icono';
     }
     .valor {
       font-family: var(--conc-mono);
-      font-size: 13px;
+      font-size: 0.8125rem;
       font-variant-numeric: tabular-nums;
       overflow-wrap: anywhere;
     }
@@ -50,7 +50,7 @@ import { Icono } from '../icono/icono';
       width: 32px;
       height: 32px;
       padding: 6px;
-      font-size: 14px;
+      font-size: 0.875rem;
     }
   `,
 })

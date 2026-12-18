@@ -5,8 +5,8 @@
 }
 
 .ayuda {
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
   color: var(--conc-texto-secundario);
 }
 
@@ -38,14 +38,14 @@
 
 .importe {
   font-family: var(--conc-mono);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 
 // Lote, voucher, autorización, documentos y huellas.
 .mono {
   font-family: var(--conc-mono);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 

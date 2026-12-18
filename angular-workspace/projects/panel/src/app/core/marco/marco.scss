@@ -1,3 +1,5 @@
+@use 'puntos-de-corte' as pc;
+
 :host {
   display: block;
   height: 100dvh;
@@ -34,7 +36,7 @@
 .placa {
   display: inline-flex;
   padding: 6px 12px;
-  border-radius: 10px;
+  border-radius: var(--conc-radio-control);
   background: var(--conc-sobre-marca);
 
   picture {
@@ -49,16 +51,16 @@
 }
 
 .aplicacion {
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 0.75rem;
+  line-height: 1rem;
   font-weight: 600;
   color: var(--conc-sobre-marca);
 }
 
 .grupo {
   margin: 20px 12px 6px;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 0.75rem;
+  line-height: 1rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -136,21 +138,21 @@
   border-radius: 50%;
   background: var(--conc-marca-suave);
   color: var(--conc-marca-intenso);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
 .usuario {
   display: flex;
   flex-direction: column;
-  line-height: 18px;
+  line-height: 1.125rem;
 
   .nombre {
     font-weight: 600;
   }
 
   .rol {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--conc-texto-secundario);
   }
 }
@@ -184,7 +186,7 @@
   padding: 0;
 }
 
-@media (max-width: 719.98px) {
+@include pc.hasta(pc.$medio) {
   .barra {
     padding: 0 12px;
   }

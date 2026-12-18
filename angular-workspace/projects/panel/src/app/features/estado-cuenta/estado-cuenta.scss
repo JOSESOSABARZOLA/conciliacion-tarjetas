@@ -1,11 +1,13 @@
+@use 'puntos-de-corte' as pc;
+
 // La regla de tolerancia cero, siempre a la vista (AP-277).
 .regla {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   margin: -8px 0 24px;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
   color: var(--conc-texto-secundario);
 
   conc-icono {
@@ -49,7 +51,7 @@
   grid-template-columns: minmax(0, 1fr);
   padding: 0;
 
-  @media (min-width: 1100px) {
+  @include pc.desde(pc.$amplio) {
     grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
   }
 }
@@ -70,8 +72,8 @@
   }
 
   dt {
-    font-size: 12px;
-    line-height: 16px;
+    font-size: 0.75rem;
+    line-height: 1rem;
     font-weight: 500;
     color: var(--conc-texto-secundario);
   }
@@ -82,8 +84,8 @@
 
   .cifra {
     margin-top: 2px;
-    font-size: 24px;
-    line-height: 32px;
+    font-size: 1.25rem;
+    line-height: 1.75rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -94,15 +96,15 @@
   }
 
   .ayuda {
-    font-size: 12px;
-    line-height: 16px;
+    font-size: 0.75rem;
+    line-height: 1rem;
   }
 }
 
 .falta-confirmar {
   margin: 4px 0 0;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
   color: var(--conc-texto-secundario);
 }
 
@@ -146,7 +148,7 @@ tr.elegida {
   background: var(--conc-cabecera-tabla);
   border-radius: 0 0 var(--conc-radio-tarjeta) var(--conc-radio-tarjeta);
 
-  @media (min-width: 1100px) {
+  @include pc.desde(pc.$amplio) {
     border-top: 0;
     border-left: 1px solid var(--conc-borde);
     border-radius: 0 var(--conc-radio-tarjeta) var(--conc-radio-tarjeta) 0;
@@ -192,8 +194,8 @@ tr.elegida {
   }
 
   dt {
-    font-size: 13px;
-    line-height: 20px;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
     color: var(--conc-texto-secundario);
   }
 
@@ -221,8 +223,8 @@ tfoot td {
 // Los resultados en 0, en una línea bajo los que tienen casos (plan de la iteración 2, 1.12).
 .sin-casos {
   margin: 8px 0 0;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 0.75rem;
+  line-height: 1rem;
   color: var(--conc-texto-secundario);
 }
 
@@ -235,15 +237,15 @@ tfoot td {
   // El documento no se parte por sus guiones
   white-space: nowrap;
   font-family: var(--conc-mono);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 0.75rem;
+  line-height: 1rem;
   color: var(--conc-texto-secundario);
 }
 
 .nota-de-la-tabla {
   margin: 12px 0 0;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 0.75rem;
+  line-height: 1rem;
   color: var(--conc-texto-secundario);
 }
 
@@ -286,12 +288,12 @@ tfoot td {
     padding: 2px 10px;
     border-radius: var(--conc-radio-pildora);
     background: var(--conc-cabecera-tabla);
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-variant-numeric: tabular-nums;
   }
 
   .texto-secundario {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 
   .buscar-creditos {

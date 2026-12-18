@@ -10,9 +10,10 @@ import { Sesion } from '../sesion/sesion';
 import { CorteReciente } from './corte-reciente';
 import { Migas } from './migas';
 import { destinoDe, estaActivo, LOGOTIPO, MENU, NOMBRE_DEL_ROL } from './navegacion';
+import { hasta, PUNTOS_DE_CORTE } from '../../shared/medidas/medidas';
 
 /** Por debajo de 720 px, el menú se superpone al contenido y empieza cerrado (plan del rediseño §5). */
-const PANTALLA_ESTRECHA = '(max-width: 719.98px)';
+const PANTALLA_ESTRECHA = hasta(PUNTOS_DE_CORTE.medio);
 
 /** Lo que el marco necesita de la pantalla abierta: su camino, el corte, si es de un corte, y si lleva panel lateral. */
 interface PantallaDelMarco {

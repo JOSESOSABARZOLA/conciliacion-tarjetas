@@ -5,6 +5,7 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angu
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { firstValueFrom } from 'rxjs';
+import { ANCHO_DE_DIALOGO } from '../medidas/medidas';
 
 /** Un dato de lo que se confirma, ya formateado: la etiqueta y su valor. */
 export interface DatoDelResumen {
@@ -108,7 +109,7 @@ export class Confirmacion {
  */
 export async function confirmar(dialogo: MatDialog, datos: DatosDeConfirmacion): Promise<Confirmada | null> {
   const respuesta: unknown = await firstValueFrom(
-    dialogo.open<Confirmacion, DatosDeConfirmacion, Confirmada>(Confirmacion, { data: datos, width: '32rem' }).afterClosed(),
+    dialogo.open<Confirmacion, DatosDeConfirmacion, Confirmada>(Confirmacion, { data: datos, width: ANCHO_DE_DIALOGO.pequeno }).afterClosed(),
   );
   return typeof respuesta === 'object' && respuesta !== null ? (respuesta as Confirmada) : null;
 }

@@ -24,6 +24,8 @@ import { Sesion } from '../../core/sesion/sesion';
   ],
   templateUrl: './acceso.html',
   styles: `
+    @use 'puntos-de-corte' as pc;
+
     :host {
       display: flex;
       flex: 1 0 auto;
@@ -63,8 +65,8 @@ import { Sesion } from '../../core/sesion/sesion';
     }
     .aplicacion {
       margin: 0;
-      font-size: 14px;
-      line-height: 20px;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
       font-weight: 500;
     }
     .mensaje {
@@ -75,12 +77,12 @@ import { Sesion } from '../../core/sesion/sesion';
     }
     .mensaje p {
       margin: 0;
-      font-size: 15px;
-      line-height: 22px;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
     }
     .mensaje .lema {
-      font-size: 32px;
-      line-height: 40px;
+      font-size: 1.75rem;
+      line-height: 2.25rem;
       font-weight: 700;
       letter-spacing: -0.02em;
     }
@@ -117,8 +119,8 @@ import { Sesion } from '../../core/sesion/sesion';
     }
     h1 {
       margin: 0;
-      font-size: 28px;
-      line-height: 36px;
+      font-size: 1.75rem;
+      line-height: 2.25rem;
       font-weight: 700;
       letter-spacing: -0.015em;
     }
@@ -142,20 +144,20 @@ import { Sesion } from '../../core/sesion/sesion';
       border-radius: var(--conc-radio-control);
       background: var(--conc-advertencia-contenedor);
       color: var(--conc-advertencia);
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
     }
     .nota conc-icono {
       flex: none;
     }
-    @media (max-width: 719.98px) {
+    @include pc.hasta(pc.$medio) {
       .presentacion {
         gap: 24px;
         padding: 32px 24px;
       }
       .mensaje .lema {
-        font-size: 24px;
-        line-height: 32px;
+        font-size: 1.25rem;
+        line-height: 1.75rem;
       }
     }
   `,

@@ -70,8 +70,8 @@ export interface EnlaceDeTarjeta {
     }
     .etiqueta {
       margin: 0;
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
       font-weight: 500;
       color: var(--conc-texto-secundario);
     }
@@ -82,8 +82,8 @@ export interface EnlaceDeTarjeta {
       min-height: 24px;
       padding: 0 10px 0 6px;
       border-radius: var(--conc-radio-pildora);
-      font-size: 12px;
-      line-height: 16px;
+      font-size: 0.75rem;
+      line-height: 1rem;
       font-weight: 600;
     }
     .cifra--advertencia .motivo {
@@ -99,21 +99,21 @@ export interface EnlaceDeTarjeta {
       align-items: center;
       gap: 8px;
       margin: 6px 0 0;
-      font-size: 28px;
-      line-height: 36px;
+      font-size: 1.75rem;
+      line-height: 2.25rem;
       font-weight: 700;
       letter-spacing: -0.01em;
       font-variant-numeric: tabular-nums;
       overflow-wrap: anywhere;
     }
     .resuelta {
-      font-size: 18px;
+      font-size: 1.125rem;
       color: var(--conc-exito);
     }
     .detalle {
       margin: 2px 0 0;
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
       color: var(--conc-texto-secundario);
       font-variant-numeric: tabular-nums;
     }

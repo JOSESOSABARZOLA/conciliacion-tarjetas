@@ -94,8 +94,8 @@ const DECIMALES = new Intl.NumberFormat('es-EC', { minimumFractionDigits: 1, max
       margin: 0;
     }
     .detalle {
-      font-size: 12px;
-      line-height: 16px;
+      font-size: 0.75rem;
+      line-height: 1rem;
       color: var(--conc-texto-secundario);
     }
     .sin-movimiento {

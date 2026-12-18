@@ -95,6 +95,8 @@ function listaDeOrigen(estado: unknown): string | null {
   ],
   templateUrl: './detalle-de-voucher.html',
   styles: `
+    @use 'puntos-de-corte' as pc;
+
     .franja {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
@@ -113,8 +115,8 @@ function listaDeOrigen(estado: unknown): string | null {
       min-width: 0;
     }
     .franja dt {
-      font-size: 12px;
-      line-height: 16px;
+      font-size: 0.75rem;
+      line-height: 1rem;
       font-weight: 500;
       color: var(--conc-texto-secundario);
     }
@@ -125,8 +127,8 @@ function listaDeOrigen(estado: unknown): string | null {
     }
     .franja .valor dd {
       font-family: inherit;
-      font-size: 20px;
-      line-height: 28px;
+      font-size: 1.25rem;
+      line-height: 1.75rem;
       font-weight: 700;
     }
     .cuerpo {
@@ -135,7 +137,7 @@ function listaDeOrigen(estado: unknown): string | null {
       gap: 0 24px;
       align-items: start;
     }
-    @media (min-width: 1100px) {
+    @include pc.desde(pc.$amplio) {
       .cuerpo {
         grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
       }
@@ -216,8 +218,8 @@ function listaDeOrigen(estado: unknown): string | null {
       border-radius: var(--conc-radio-pequeno);
       background: var(--conc-llave);
       color: var(--conc-texto);
-      font-size: 11px;
-      line-height: 16px;
+      font-size: 0.75rem;
+      line-height: 1rem;
       font-weight: 600;
     }
     .por-confirmar {

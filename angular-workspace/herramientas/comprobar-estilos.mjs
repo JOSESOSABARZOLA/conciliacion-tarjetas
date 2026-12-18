@@ -3,6 +3,7 @@
 //   1. Ningún componente lleva un color suelto: solo los tokens de projects/panel/src/estilos (UXV-05).
 //   2. Los pares de texto y fondo de los tokens cumplen 4,5:1, y las barras y el foco 3:1 (WCAG 2.2 AA, UXV-19).
 //   3. El tema de Material usa los mismos colores que los tokens.
+//   4. Ningún texto en px (UXA-11) ni punto de corte escrito a mano: los de estilos/_puntos-de-corte.scss (UXD-15).
 // Es un script de Node y no una prueba de Vitest porque las pruebas del panel no tienen los tipos de Node, y añadirlos
 // sería una dependencia nueva. Sale con 1 y la lista de lo que falla.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -29,10 +30,21 @@ function estilosDe(ruta) {
   return ruta.endsWith('.scss') ? texto : (texto.match(/styles:\s*`([^`]*)`/)?.[1] ?? '');
 }
 
-// 1. Colores sueltos
+// 1. Colores sueltos, textos en px y puntos de corte escritos a mano
 for (const ruta of archivos(APP)) {
-  const hallados = estilosDe(ruta).match(/#[0-9a-fA-F]{3,8}\b|\brgba?\(/g) ?? [];
-  if (hallados.length > 0) fallos.push(`Color suelto en ${relative(RAIZ, ruta)}: ${hallados.join(', ')}`);
+  const estilos = estilosDe(ruta);
+  const colores = estilos.match(/#[0-9a-fA-F]{3,8}\b|\brgba?\(/g) ?? [];
+  if (colores.length > 0) fallos.push(`Color suelto en ${relative(RAIZ, ruta)}: ${colores.join(', ')}`);
+}
+for (const ruta of [...archivos(APP), ...archivos(ESTILOS)]) {
+  if (ruta.endsWith('_puntos-de-corte.scss')) continue;
+  const estilos = estilosDe(ruta);
+  // El texto en rem, para que respete el tamaño de letra del navegador (UXA-11; 1.4.4)
+  const enPx = estilos.match(/(?:font-size|line-height)\s*:\s*[^;]*\d+px|\bfont\s*:[^;]*\d+px|text-size:\s*\d+px/g) ?? [];
+  if (enPx.length > 0) fallos.push(`Texto en px en ${relative(RAIZ, ruta)}: ${enPx.join(', ')}`);
+  // Los puntos de corte, con los mixins de estilos/_puntos-de-corte.scss (UXD-15)
+  const anchos = estilos.match(/@media[^{]*(?:min|max)-width[^{]*/g) ?? [];
+  if (anchos.length > 0) fallos.push(`Punto de corte escrito a mano en ${relative(RAIZ, ruta)}: ${anchos.join(', ')}`);
 }
 
 // 2. Contraste de los tokens
@@ -112,4 +124,4 @@ if (fallos.length > 0) {
   console.error(`Sistema de diseño: ${fallos.length} fallos\n- ${fallos.join('\n- ')}`);
   process.exit(1);
 }
-console.log(`Sistema de diseño: sin colores sueltos; ${pares.length} pares de contraste y el tema, en orden.`);
+console.log(`Sistema de diseño: sin colores sueltos, sin textos en px ni puntos de corte a mano; ${pares.length} pares de contraste y el tema, en orden.`);

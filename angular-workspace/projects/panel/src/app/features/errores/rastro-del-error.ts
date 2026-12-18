@@ -30,8 +30,8 @@ type DatosComparados = ComparacionConAx['vale'];
     }
     h3 {
       margin: 0 0 8px;
-      font-size: 14px;
-      line-height: 20px;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
       font-weight: 600;
     }
     dl {
@@ -50,8 +50,8 @@ type DatosComparados = ComparacionConAx['vale'];
     }
     h4 {
       margin: 12px 0 8px;
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
       font-weight: 600;
       color: var(--conc-texto-secundario);
     }
@@ -95,8 +95,8 @@ type DatosComparados = ComparacionConAx['vale'];
       caption-side: top;
       padding: 12px 0 8px;
       text-align: left;
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
       font-weight: 600;
       color: var(--conc-texto-secundario);
     }

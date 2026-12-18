@@ -47,8 +47,8 @@ export interface Miga {
       margin: 0 0 12px;
       padding: 0;
       list-style: none;
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
       color: var(--conc-texto-secundario);
     }
     .migas li + li::before {

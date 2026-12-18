@@ -1,17 +1,19 @@
+@use 'puntos-de-corte' as pc;
+
 // Los patrones comunes del panel: títulos, secciones, tablas, filtros, datos y composiciones (UX-02 06 §2).
 // Viven aquí y no en cada componente: el presupuesto de estilo por componente es de 4 kB (angular.json).
 
 // Títulos (D7): uno solo por pantalla, 28/36 en negrita; las secciones, 16/24 en seminegrita.
 .encabezado {
   margin: 0;
-  font: 700 28px/36px var(--mat-sys-body-medium-font);
+  font: var(--conc-tipo-titulo);
   letter-spacing: -0.01em;
   color: var(--conc-texto);
 }
 
 .titulo-seccion {
   margin: 0;
-  font: 600 16px/24px var(--mat-sys-body-medium-font);
+  font: var(--conc-tipo-subtitulo);
   color: var(--conc-texto);
 }
 
@@ -97,7 +99,7 @@
   caption {
     padding-bottom: 8px;
     text-align: left;
-    font: 600 13px/18px var(--mat-sys-body-medium-font);
+    font: 600 0.8125rem/1.125rem var(--conc-fuente);
     color: var(--conc-texto-secundario);
   }
 
@@ -115,8 +117,8 @@
     z-index: var(--conc-capa-fija);
     padding-top: 10px;
     padding-bottom: 10px;
-    font-size: 12px;
-    line-height: 16px;
+    font-size: 0.75rem;
+    line-height: 1rem;
     font-weight: 600;
     color: var(--conc-texto-secundario);
     background: var(--conc-cabecera-tabla);
@@ -180,8 +182,8 @@
   gap: 0.25rem 1rem;
 
   dt {
-    font-size: 13px;
-    line-height: 20px;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
     font-weight: 500;
     color: var(--conc-texto-secundario);
   }
@@ -192,7 +194,7 @@
 }
 
 .veredicto {
-  font: 600 16px/24px var(--mat-sys-body-medium-font);
+  font: var(--conc-tipo-subtitulo);
 }
 
 .cuadra {
@@ -226,7 +228,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 
-  @media (min-width: 70rem) {
+  @include pc.desde(pc.$escritorio) {
     &:has(> .detalle) {
       grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
     }
@@ -266,7 +268,7 @@
   gap: 16px;
   align-items: start;
 
-  @media (min-width: 1280px) {
+  @include pc.desde(pc.$escritorio) {
     &.con-panel-abierto {
       grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
     }

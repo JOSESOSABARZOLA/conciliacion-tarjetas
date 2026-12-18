@@ -14,6 +14,8 @@ import { Corrida } from '../../core/api/contrato';
   templateUrl: './resultado-de-corrida.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
+    @use 'puntos-de-corte' as pc;
+
     :host {
       display: block;
     }
@@ -25,8 +27,8 @@ import { Corrida } from '../../core/api/contrato';
     }
     .sello {
       margin: 4px 0 12px;
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
     }
     .veredicto {
       display: flex;
@@ -40,7 +42,7 @@ import { Corrida } from '../../core/api/contrato';
       gap: 16px 32px;
       align-items: start;
     }
-    @media (min-width: 1100px) {
+    @include pc.desde(pc.$amplio) {
       .cuerpo {
         grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr);
       }
@@ -50,8 +52,8 @@ import { Corrida } from '../../core/api/contrato';
     }
     h3 {
       margin: 20px 0 8px;
-      font-size: 14px;
-      line-height: 20px;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
       font-weight: 600;
     }
     .avisos {

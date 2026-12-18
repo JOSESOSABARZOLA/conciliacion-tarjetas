@@ -35,6 +35,7 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { aFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
 import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { Copiable } from '../../shared/copiable/copiable';
+import { ANCHO_DE_DIALOGO } from '../../shared/medidas/medidas';
 
 /** Qué estados admiten cada acción (EST-07; AP-228). */
 const SE_ENTREGA: EstadoDeExportacion[] = ['GENERADA'];
@@ -224,7 +225,7 @@ export class Exportacion implements OnInit {
   protected async registrarDocumento(exportacion: ExportacionDeLaApi): Promise<void> {
     const documento = await firstValueFrom(
       this.dialogo
-        .open<RegistrarDocumento, void, DocumentoDelErp>(RegistrarDocumento, { width: '36rem' })
+        .open<RegistrarDocumento, void, DocumentoDelErp>(RegistrarDocumento, { width: ANCHO_DE_DIALOGO.mediano })
         .afterClosed(),
     );
     if (!documento) {
@@ -240,7 +241,7 @@ export class Exportacion implements OnInit {
 
   protected async registrarRechazo(exportacion: ExportacionDeLaApi): Promise<void> {
     const detalle = await firstValueFrom(
-      this.dialogo.open<RegistrarRechazo, void, string>(RegistrarRechazo, { width: '36rem' }).afterClosed(),
+      this.dialogo.open<RegistrarRechazo, void, string>(RegistrarRechazo, { width: ANCHO_DE_DIALOGO.mediano }).afterClosed(),
     );
     if (!detalle) {
       return;
@@ -253,7 +254,7 @@ export class Exportacion implements OnInit {
 
   protected async anular(exportacion: ExportacionDeLaApi): Promise<void> {
     const motivo = await firstValueFrom(
-      this.dialogo.open<AnularExportacion, void, string>(AnularExportacion, { width: '36rem' }).afterClosed(),
+      this.dialogo.open<AnularExportacion, void, string>(AnularExportacion, { width: ANCHO_DE_DIALOGO.mediano }).afterClosed(),
     );
     if (!motivo) {
       return;

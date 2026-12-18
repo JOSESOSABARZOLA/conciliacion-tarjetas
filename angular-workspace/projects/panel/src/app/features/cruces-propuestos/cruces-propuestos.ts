@@ -31,6 +31,7 @@ import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { DatosDeLaEleccion, ElegirCandidata } from './elegir-candidata';
 import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { Paginacion } from '../../shared/paginacion/paginacion';
+import { ANCHO_DE_DIALOGO } from '../../shared/medidas/medidas';
 
 const TAMANO_DE_PAGINA = 50;
 
@@ -102,14 +103,16 @@ interface FilaDeComparacion {
   ],
   templateUrl: './cruces-propuestos.html',
   styles: `
+    @use 'puntos-de-corte' as pc;
+
     .contador {
       margin: 0;
       padding: 2px 10px;
       border-radius: var(--conc-radio-pildora);
       background: var(--conc-advertencia-contenedor);
       color: var(--conc-advertencia);
-      font-size: 12px;
-      line-height: 20px;
+      font-size: 0.75rem;
+      line-height: 1.25rem;
       font-weight: 600;
     }
     .regla {
@@ -117,8 +120,8 @@ interface FilaDeComparacion {
       align-items: flex-start;
       gap: 8px;
       margin: -8px 0 20px;
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
       color: var(--conc-texto-secundario);
     }
     .regla conc-icono {
@@ -161,13 +164,13 @@ interface FilaDeComparacion {
     }
     h3 {
       margin: 0;
-      font-size: 16px;
-      line-height: 24px;
+      font-size: 1rem;
+      line-height: 1.5rem;
       font-weight: 600;
     }
     .regla-del-cruce {
       margin-left: auto;
-      font-size: 13px;
+      font-size: 0.8125rem;
       color: var(--conc-texto-secundario);
     }
     .por-que {
@@ -217,7 +220,7 @@ interface FilaDeComparacion {
     }
     /* En pantalla estrecha la columna del dato no reserva 12rem y el resultado se ve por su icono; el texto sigue
        para el lector de pantalla. */
-    @media (max-width: 719.98px) {
+    @include pc.hasta(pc.$medio) {
       .comparacion tbody th {
         width: auto;
       }
@@ -242,8 +245,8 @@ interface FilaDeComparacion {
     }
     .otras h4 {
       margin: 0 0 8px;
-      font-size: 14px;
-      line-height: 20px;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
       font-weight: 600;
     }
     .otras p {
@@ -446,7 +449,7 @@ export class CrucesPropuestos implements OnInit {
     }
     const elegida = await firstValueFrom(
       this.dialogo
-        .open<ElegirCandidata, DatosDeLaEleccion, number>(ElegirCandidata, { data: { cruce, candidatas }, width: '48rem' })
+        .open<ElegirCandidata, DatosDeLaEleccion, number>(ElegirCandidata, { data: { cruce, candidatas }, width: ANCHO_DE_DIALOGO.grande })
         .afterClosed(),
     );
     if (typeof elegida !== 'number') {

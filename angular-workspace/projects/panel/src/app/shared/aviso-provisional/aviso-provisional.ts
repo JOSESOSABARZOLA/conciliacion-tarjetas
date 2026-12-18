@@ -12,8 +12,8 @@ import { Component } from '@angular/core';
       padding: 6px 32px;
       background: var(--conc-informacion-contenedor);
       color: var(--conc-informacion);
-      font-size: 12px;
-      line-height: 16px;
+      font-size: 0.75rem;
+      line-height: 1rem;
     }
   `,
 })

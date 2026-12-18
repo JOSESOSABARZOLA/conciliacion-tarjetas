@@ -17,9 +17,10 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { map } from 'rxjs';
 import { Icono } from '../icono/icono';
+import { hasta, PUNTOS_DE_CORTE } from '../medidas/medidas';
 
 /** Por debajo de este ancho no cabe junto a la lista: se abre encima, como diálogo lateral. */
-export const PANEL_ENCIMA = '(max-width: 1279.98px)';
+export const PANEL_ENCIMA = hasta(PUNTOS_DE_CORTE.escritorio);
 
 let siguienteId = 0;
 
@@ -113,8 +114,8 @@ let siguienteId = 0;
     }
     .sobretitulo {
       margin: 0 0 2px;
-      font-size: 12px;
-      line-height: 16px;
+      font-size: 0.75rem;
+      line-height: 1rem;
       font-weight: 600;
       color: var(--conc-texto-secundario);
     }
