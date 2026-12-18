@@ -71,7 +71,7 @@ const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica; antes?
     },
   },
   { nombre: 'exportables', ruta: '/cortes/7/exportables', api: () => apiDeLasConsultas() },
-  { nombre: 'historico', ruta: '/historico', api: () => apiDeLasConsultas() },
+  { nombre: 'historico', ruta: '/historico?buscado=si', api: () => apiDeLasConsultas() },
   {
     nombre: 'reglas',
     ruta: '/bank-packs/1',

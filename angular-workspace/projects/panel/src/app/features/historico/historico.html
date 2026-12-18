@@ -3,10 +3,11 @@
   contexto="Cualquier corrida, archivo recibido, descarga automática, archivo al ERP o exportable pasado"
 >
   <ng-container conc-acciones>
-    <a mat-stroked-button [href]="rutaDelExcel()" download>
+    <!-- El Excel de la última búsqueda (UXC-31) -->
+    <button mat-stroked-button type="button" [disabled]="preparandoExcel()" [disabledInteractive]="true" (click)="descargarExcel()">
       <conc-icono nombre="descargar" />
-      Exportar a Excel
-    </a>
+      {{ preparandoExcel() ? 'Preparando…' : 'Descargar en Excel' }}
+    </button>
   </ng-container>
 </conc-encabezado>
 
@@ -17,6 +18,8 @@
 
 <section class="seccion" aria-labelledby="titulo-historico">
   <h2 id="titulo-historico" class="solo-lector">Buscar en el histórico</h2>
+  <!-- Los filtros, en la dirección (UXD-24); plegados por debajo de 720 px (UXC-06) -->
+  <conc-filtros etiqueta="Filtros del histórico" [activos]="activos()" (limpiar)="limpiar()">
   <form class="filtros" [formGroup]="filtros" (ngSubmit)="buscar()">
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Liquidador</mat-label>
@@ -73,12 +76,21 @@
       <button mat-button type="button" (click)="limpiar()">Limpiar filtros</button>
     </div>
   </form>
+  </conc-filtros>
+
+  @if (errorDelExcel(); as diagnostico) {
+    <conc-diagnostico [diagnostico]="diagnostico" />
+  }
 
   @if (error(); as diagnostico) {
     <conc-diagnostico [diagnostico]="diagnostico" />
   }
 
-  @if (pagina(); as resultado) {
+  @if (!buscado()) {
+    <conc-estado-vacio mensaje="Elija los filtros y busque" detalle="Sin filtros, «Buscar» trae todo el histórico, del más reciente al más antiguo." />
+  } @else if (pagina(); as resultado) {
+    <!-- El total del servidor, anunciado al buscar (UXS-14) -->
+    <p class="total texto-secundario" role="status">{{ total() }}</p>
     @if (resultado.content.length === 0) {
       <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún resultado con estos filtros.">
         <button mat-button type="button" (click)="limpiar()">Limpiar filtros</button>
@@ -103,6 +115,7 @@
           <tbody>
             @for (elemento of resultado.content; track elemento.tipo + elemento.id) {
               @let ir = destino(elemento);
+              @let clave = claveDe(elemento);
               <tr>
                 <td>{{ nombreDelTipo(elemento.tipo) }}</td>
                 <td>{{ nombreDelBanco(elemento.bancoId) }}</td>
@@ -117,10 +130,25 @@
                     <a mat-button [routerLink]="ir.ruta">Abrir</a>
                   }
                   @if (ir.original) {
-                    <a mat-button [href]="ir.original" download>Descargar el original</a>
+                    <button
+                      mat-button
+                      type="button"
+                      [disabled]="descargandoOriginal() === clave"
+                      [disabledInteractive]="true"
+                      (click)="descargarOriginal(elemento, ir)"
+                    >
+                      {{ descargandoOriginal() === clave ? 'Preparando…' : 'Descargar el original' }}
+                    </button>
                   }
                 </td>
               </tr>
+              @if (errorDeFila(); as fallo) {
+                @if (fallo.clave === clave) {
+                  <tr class="error-de-fila">
+                    <td [attr.colspan]="columnas().has('depurado') ? 7 : 6"><conc-diagnostico [diagnostico]="fallo.diagnostico" /></td>
+                  </tr>
+                }
+              }
             }
           </tbody>
         </table>
@@ -128,6 +156,6 @@
       <conc-paginacion [pagina]="resultado" nombre="registros del histórico" (cambio)="verPagina($event)" />
     }
   } @else if (!error()) {
-    <conc-cargando [lineas]="5" texto="Cargando el histórico" />
+    <conc-cargando forma="tabla" [lineas]="5" texto="Cargando el histórico" />
   }
 </section>

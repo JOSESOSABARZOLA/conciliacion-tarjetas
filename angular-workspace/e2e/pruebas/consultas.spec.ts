@@ -10,7 +10,11 @@ test.describe('Exportables, histórico y reglas (rediseño, plan §7)', () => {
     await expect(exportables).toHaveCount(2);
     await expect(exportables.first()).toContainText('19');
 
+    // El histórico busca al pulsar «Buscar» o al volver con una búsqueda en la dirección (UXS-14)
     await page.goto('/historico');
+    await expect(page.getByText('Elija los filtros y busque')).toBeVisible();
+    await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+    await expect(page).toHaveURL(/buscado=si/);
     const historico = page.locator('tbody tr');
     await expect(historico).toHaveCount(4);
     await expect(historico.first()).toContainText('Reproceso de errores: 19 vales, cuadra');
@@ -38,10 +42,24 @@ test.describe('Exportables, histórico y reglas (rediseño, plan §7)', () => {
   test('CP-RNF070-25 a 400 px exportables, histórico y reglas no se desplazan a lo ancho', async ({ page }) => {
     await page.setViewportSize({ width: 400, height: 800 });
     await conApiSintetica(page, apiDeLasConsultas());
-    for (const ruta of ['/cortes/7/exportables', '/historico', '/bank-packs/1']) {
+    for (const ruta of ['/cortes/7/exportables', '/historico?buscado=si', '/bank-packs/1']) {
       await page.goto(ruta);
       await expect(page.locator('tbody tr').first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth), ruta).toBeLessThanOrEqual(400);
     }
   });
+
+  test('CP-RNF070-135 los filtros del histórico sobreviven a recargar la página (UXD-24)', async ({ page }) => {
+    await conApiSintetica(page, apiDeLasConsultas());
+    await page.goto('/historico');
+    await page.getByLabel('Buscar', { exact: true }).fill('reproceso');
+    await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+    await expect(page).toHaveURL(/texto=reproceso/);
+
+    await page.reload();
+    await expect(page.getByLabel('Buscar', { exact: true })).toHaveValue('reproceso');
+    await expect(page.locator('tbody tr').first()).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'resultados' })).toBeVisible();
+  });
 });
+

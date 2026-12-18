@@ -38,17 +38,18 @@ test.describe('Navegación accesible (rediseño, incremento 2a)', () => {
 
   test('CP-RNF070-87 si la sesión vence, el acceso lo dice y al entrar vuelve a la misma pantalla (NAV-5; UXA-05)', async ({ page }) => {
     await conApiSintetica(page, { ...apiDeLasConsultas(), 'GET /historico': { estado: 401, cuerpo: { title: 'Sin sesión' } } });
-    await page.goto('/historico');
+    // Con una búsqueda en la dirección, el histórico consulta al abrir (UXS-14)
+    await page.goto('/historico?buscado=si');
 
     await expect(page).toHaveURL(/\/acceso\?/);
-    expect(new URL(page.url()).searchParams.get('returnUrl')).toBe('/historico');
+    expect(new URL(page.url()).searchParams.get('returnUrl')).toBe('/historico?buscado=si');
     await expect(page.getByRole('status')).toContainText('Su sesión venció');
 
     // Ya con sesión, el histórico responde
     await conApiSintetica(page, { ...apiDeLasConsultas(), 'POST /auth/login': ANALISTA });
     await page.getByLabel('Correo').fill('ana@sintetico.invalid');
     await page.getByRole('button', { name: 'Entrar' }).click();
-    await expect(page).toHaveURL(/\/historico$/);
+    await expect(page).toHaveURL(/\/historico\?buscado=si$/);
   });
 
   test('CP-RNF070-88 una consulta que falla un momento se repite sola; una acción no se repite nunca (UXD-24)', async ({ page }) => {
@@ -70,7 +71,7 @@ test.describe('Navegación accesible (rediseño, incremento 2a)', () => {
         await ruta.fallback();
       }
     });
-    await page.goto('/historico');
+    await page.goto('/historico?buscado=si');
     await expect(page.locator('tbody tr').first()).toBeVisible();
     expect(consultas).toBe(2);
 

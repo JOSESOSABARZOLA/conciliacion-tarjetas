@@ -1,14 +1,7 @@
 <conc-encabezado
   [titulo]="titulo()"
   [contexto]="contexto()"
->
-  <ng-container conc-acciones>
-    <a mat-stroked-button [routerLink]="['/cortes', corte()]">
-      <conc-icono nombre="anterior" />
-      Volver al corte
-    </a>
-  </ng-container>
-</conc-encabezado>
+/>
 
 <p class="regla" role="note">
   <conc-icono nombre="alerta" />
@@ -20,16 +13,13 @@
 
 <section class="seccion" aria-labelledby="titulo-descargar">
   <h2 id="titulo-descargar" class="titulo-seccion">Descargar</h2>
-  <div class="acciones">
-    <a mat-flat-button [href]="rutaDeLoConciliado()" download>
-      <conc-icono nombre="descargar" />
-      Descargar lo conciliado
-    </a>
-    <a mat-stroked-button [href]="rutaDeLosErrores()" download>
-      <conc-icono nombre="descargar" />
-      Descargar los errores
-    </a>
-  </div>
+  <conc-barra-de-descargas
+    etiqueta="Descargas del corte"
+    [descargas]="descargasDelCorte"
+    [preparando]="preparando()"
+    [error]="errorDeDescarga()"
+    (descargar)="descargar($event)"
+  />
 </section>
 
 @if (error(); as diagnostico) {
@@ -47,7 +37,7 @@
   @if (historial(); as resultado) {
     @if (resultado.content.length === 0) {
       <conc-estado-vacio
-        mensaje="Este liquidador aún no tiene exportables"
+        mensaje="Todavía no se archivó ninguna descarga de este liquidador"
         detalle="Cada descarga queda archivada aquí, con su huella."
       />
     } @else {
@@ -64,6 +54,7 @@
               <th scope="col" class="numero">Filas</th>
               <th scope="col">Por</th>
               <th scope="col">Huella SHA-256</th>
+              <th scope="col"><span class="solo-lector">Acciones</span></th>
             </tr>
           </thead>
           <tbody>
@@ -74,8 +65,29 @@
                 <td>{{ periodoLegible(exportable.periodo) }}</td>
                 <td class="numero">{{ exportable.totalFilas }}</td>
                 <td>{{ exportable.generadoPor }}</td>
-                <td class="huella">{{ exportable.hash }}</td>
+                <!-- Abreviada, con el valor entero para el lector de pantalla y «Copiar» (UXS-13) -->
+                <td class="huella"><conc-copiable [valor]="exportable.hash" nombre="la huella completa" /></td>
+                <td>
+                  <button
+                    mat-button
+                    type="button"
+                    [disabled]="redescargando() === exportable.id"
+                    [disabledInteractive]="true"
+                    [attr.aria-label]="'Volver a descargar ' + nombreDelTipo(exportable.tipo) + ' del ' + (exportable.generadoAt | fechaHora)"
+                    (click)="volverADescargar(exportable)"
+                  >
+                    <conc-icono nombre="descargar" />
+                    {{ redescargando() === exportable.id ? 'Preparando…' : 'Volver a descargar' }}
+                  </button>
+                </td>
               </tr>
+              @if (errorDeFila(); as fallo) {
+                @if (fallo.id === exportable.id) {
+                  <tr class="error-de-fila">
+                    <td colspan="7"><conc-diagnostico [diagnostico]="fallo.diagnostico" /></td>
+                  </tr>
+                }
+              }
             }
           </tbody>
         </table>
@@ -83,6 +95,6 @@
       <conc-paginacion [pagina]="resultado" nombre="exportables" (cambio)="verPagina($event)" />
     }
   } @else if (!error()) {
-    <conc-cargando [lineas]="3" texto="Cargando el historial de exportables" />
+    <conc-cargando forma="tabla" [lineas]="3" texto="Cargando el historial de exportables" />
   }
 </section>

@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { ElementoDelHistorico, Pagina } from '../../core/api/contrato';
 import { Sesion } from '../../core/sesion/sesion';
 import { Historico } from './historico';
@@ -39,16 +39,25 @@ describe('Historico', () => {
       { id: 1, codigo: 'diners', nombre: 'Diners Club', esAdquirente: true, esReceptor: false, marcas: [] },
     ]);
     await fixture.whenStable();
+    fixture.detectChanges();
+    const elemento = fixture.nativeElement as HTMLElement;
+    // Antes de buscar, «Elija los filtros y busque» y ninguna petición (UXS-14)
+    expect(elemento.querySelector('conc-estado-vacio')?.textContent).toContain('Elija los filtros y busque');
+    http.expectNone((peticion) => peticion.url === '/api/v1/historico');
+    elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
     http.expectOne('/api/v1/historico?page=0&size=50').flush(pagina([ELEMENTO]));
     await fixture.whenStable();
     fixture.detectChanges();
-    const elemento = fixture.nativeElement as HTMLElement;
 
     const fila = elemento.querySelector('tbody tr') as HTMLElement;
     expect(fila.textContent).toContain('Exportable');
     expect(fila.textContent).toContain('Diners Club');
-    const enlaces = Array.from(fila.querySelectorAll('a')).map((a) => a.getAttribute('href'));
-    expect(enlaces).toEqual(['/cortes/7/exportables', '/api/v1/exportables/4/archivo']);
+    expect(Array.from(fila.querySelectorAll('a')).map((a) => a.getAttribute('href'))).toEqual(['/cortes/7/exportables']);
+    expect(elemento.querySelector('.total[role="status"]')?.textContent).toContain('1 resultado');
+    // El original se descarga con su nombre, por el servicio de descargas
+    (Array.from(fila.querySelectorAll('button')).find((b) => b.textContent?.includes('Descargar el original')) as HTMLButtonElement).click();
+    http.expectOne('/api/v1/exportables/4/archivo').flush(new Blob(['x']));
+    await new Promise((listo) => setTimeout(listo, 0));
 
     const componente = fixture.componentInstance as unknown as {
       filtros: { patchValue(valor: object): void };
@@ -62,11 +71,12 @@ describe('Historico', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const excel = elemento.querySelector('a[download]:not([mat-button])') as HTMLAnchorElement;
-    expect(excel.getAttribute('href')).toBe('/api/v1/historico/export.xlsx?tipo=EXPORTACION&q=2026-11');
     // Sin rol que opere, la exportación al ERP se abre, pero su archivo no se descarga.
-    const acciones = Array.from(elemento.querySelectorAll('tbody tr a')).map((a) => a.textContent?.trim());
+    const acciones = Array.from(elemento.querySelectorAll('tbody tr a, tbody tr button')).map((a) => a.textContent?.trim());
     expect(acciones).toEqual(['Abrir']);
+    const excel = Array.from(elemento.querySelectorAll('button')).find((b) => b.textContent?.includes('Descargar en Excel')) as HTMLButtonElement;
+    excel.click();
+    expect(http.expectOne('/api/v1/historico/export.xlsx?tipo=EXPORTACION&q=2026-11').request.responseType).toBe('blob');
   });
 
   it('CP-RNF070-48 el estado se elige de la lista del tipo; sin tipo no se filtra por estado', async () => {
@@ -84,10 +94,15 @@ describe('Historico', () => {
     const http = TestBed.inject(HttpTestingController);
     http.expectOne('/api/v1/bancos').flush([]);
     await fixture.whenStable();
+    fixture.detectChanges();
+    const elemento = fixture.nativeElement as HTMLElement;
+    // Antes de buscar, «Elija los filtros y busque» y ninguna petición (UXS-14)
+    expect(elemento.querySelector('conc-estado-vacio')?.textContent).toContain('Elija los filtros y busque');
+    http.expectNone((peticion) => peticion.url === '/api/v1/historico');
+    elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
     http.expectOne('/api/v1/historico?page=0&size=50').flush(pagina([ELEMENTO]));
     await fixture.whenStable();
     fixture.detectChanges();
-    const elemento = fixture.nativeElement as HTMLElement;
     const componente = fixture.componentInstance as unknown as {
       filtros: { patchValue(valor: object): void; controls: { estado: { disabled: boolean; value: string } } };
       estadosDelTipo(): { codigo: string; nombre: string }[];
@@ -116,6 +131,29 @@ describe('Historico', () => {
     componente.filtros.patchValue({ tipo: '' });
     expect(componente.filtros.controls.estado.value).toBe('');
     expect(componente.filtros.controls.estado.disabled).toBe(true);
+  });
+
+  it('CP-RNF070-134 la búsqueda va a la dirección y, al volver con ella, se repite (UXD-24)', async () => {
+    await TestBed.configureTestingModule({
+      imports: [Historico],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Sesion, useValue: { tieneRol: () => false } },
+      ],
+    }).compileComponents();
+    await TestBed.inject(Router).navigateByUrl('/?tipo=EXPORTACION&estado=DEPOSITADA&texto=2026-11&page=2');
+    const fixture = TestBed.createComponent(Historico);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/bancos').flush([]);
+    await fixture.whenStable();
+    const busqueda = http.expectOne((peticion) => peticion.url === '/api/v1/historico');
+    expect(busqueda.request.params.get('tipo')).toBe('EXPORTACION');
+    expect(busqueda.request.params.get('estado')).toBe('DEPOSITADA');
+    expect(busqueda.request.params.get('q')).toBe('2026-11');
+    expect(busqueda.request.params.get('page')).toBe('2');
   });
 });
 
