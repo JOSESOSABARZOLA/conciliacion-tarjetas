@@ -59,7 +59,7 @@ export interface Confirmada {
       </mat-dialog-content>
       <mat-dialog-actions align="end">
         <button mat-button type="button" mat-dialog-close>Cancelar</button>
-        <button mat-flat-button type="submit" [class.destructiva]="datos.destructiva">{{ datos.accion }}</button>
+        <button mat-flat-button type="submit" [class.boton-peligro]="datos.destructiva">{{ datos.accion }}</button>
       </mat-dialog-actions>
     </form>
   `,
@@ -75,10 +75,6 @@ export interface Confirmada {
     }
     .resumen dd {
       margin: 0;
-    }
-    .destructiva {
-      background: var(--mat-sys-error);
-      color: var(--mat-sys-on-error);
     }
   `,
 })

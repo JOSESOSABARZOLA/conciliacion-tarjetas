@@ -116,6 +116,8 @@ for (const [clave, token] of [
   ['background', '--conc-fondo'],
   ['surface-container-high', '--conc-esqueleto'],
   ['outlined-outline-color', '--conc-borde-control'],
+  ['container-color', '--conc-marca-oscuro'],
+  ['filled-container-color', '--conc-peligro'],
 ]) {
   if (delTema(clave) !== tokens.get(token)) fallos.push(`El tema (${clave}: ${delTema(clave)}) no coincide con ${token} (${tokens.get(token)})`);
 }

@@ -14,7 +14,8 @@ describe('EtiquetaDeEstado (CUI-22)', () => {
     expect(elemento.textContent?.trim()).toBe('Con error');
     expect(elemento.querySelector('.estado--peligro')).not.toBeNull();
     expect(elemento.querySelector('conc-icono')?.getAttribute('aria-hidden')).toBe('true');
-    expect(elemento.querySelector('.estado')?.getAttribute('title')).toBe('NO_CUADRADA');
+    // El código interno no va en `title` (UXA-13)
+    expect(elemento.querySelector('.estado')?.hasAttribute('title')).toBe(false);
   });
 
   it('el mismo código cambia de significado según el dominio, y un código desconocido se ve tal cual', () => {

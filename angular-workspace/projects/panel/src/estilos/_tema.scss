@@ -84,3 +84,35 @@ html {
     )
   );
 }
+
+// Diálogos con el radio de las tarjetas, menús con el de los controles y avisos breves en azul marino (UX-02 02 §4).
+html {
+  @include mat.dialog-overrides(
+    (
+      container-shape: 12px,
+    )
+  );
+  @include mat.menu-overrides(
+    (
+      container-shape: 8px,
+    )
+  );
+  @include mat.snack-bar-overrides(
+    (
+      container-color: #05243f,
+      supporting-text-color: #ffffff,
+    )
+  );
+}
+
+// UXC-01: el botón destructivo, el mismo botón relleno en el rojo de peligro (8,3:1 con el texto blanco). Solo como
+// botón final de un diálogo que descarta, rechaza o anula: en la pantalla, la acción abre el diálogo.
+.boton-peligro {
+  @include mat.button-overrides(
+    (
+      filled-container-color: #991b1b,
+      filled-label-text-color: #ffffff,
+    )
+  );
+}
+

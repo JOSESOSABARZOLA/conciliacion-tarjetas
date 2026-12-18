@@ -42,6 +42,13 @@
   }
 }
 
+// UXA-02: en una tabla larga, la caja se desplaza en los dos ejes y con un alto máximo, así el encabezado queda fijo
+// dentro de ella (con `overflow-x` solo, `sticky` no funciona). Se aplica tabla por tabla, en su incremento.
+.caja-tabla--larga {
+  overflow: auto;
+  max-height: calc(100dvh - var(--conc-alto-barra) - 12rem);
+}
+
 .seccion > .caja-tabla {
   max-width: none;
   margin: 0 -24px;

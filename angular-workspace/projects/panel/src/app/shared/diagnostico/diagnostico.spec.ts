@@ -23,10 +23,11 @@ describe('TarjetaDeDiagnostico (CUI-11; UXA-24)', () => {
     ]);
     const detalles = alerta?.querySelector('details');
     expect(detalles?.open).toBe(false);
-    expect(detalles?.querySelector('summary')?.textContent).toBe('Detalles técnicos');
+    expect(detalles?.querySelector('summary')?.textContent).toBe('Detalle para soporte');
+    expect(detalles?.querySelector('button')?.textContent?.trim()).toBe('Copiar el detalle');
     expect(Array.from(detalles?.querySelectorAll('li') ?? []).map((li) => li.textContent)).toEqual(COMPLETO.detalles);
     // Sin `reintentable`, no ofrece reintentar
-    expect(alerta?.querySelector('button')).toBeNull();
+    expect(alerta?.querySelector(':scope > button')).toBeNull();
   });
 
   it('CP-RNF070-71 sin por qué, qué hacer ni detalles, solo lo que pasó', async () => {
@@ -46,7 +47,7 @@ describe('TarjetaDeDiagnostico (CUI-11; UXA-24)', () => {
     let reintentos = 0;
     fixture.componentInstance.reintentar.subscribe(() => reintentos++);
     await fixture.whenStable();
-    const boton = (fixture.nativeElement as HTMLElement).querySelector('button');
+    const boton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.diagnostico > button');
 
     expect(boton?.textContent?.trim()).toBe('Reintentar');
     boton?.click();

@@ -23,6 +23,16 @@ export interface MetadatosDePagina {
     @if (pagina().totalElements > 0) {
       <nav class="paginacion" [attr.aria-label]="'Páginas de ' + nombre()">
         <p class="rango">{{ rango() }}</p>
+        @if (tamanos(); as opciones) {
+          <label class="tamano">
+            Filas por página
+            <select [value]="pagina().size" (change)="elegirTamano($event)">
+              @for (opcion of opciones; track opcion) {
+                <option [value]="opcion" [selected]="opcion === pagina().size">{{ opcion }}</option>
+              }
+            </select>
+          </label>
+        }
         @if (pagina().totalPages > 1) {
           <div class="pasar">
             <span class="numero-de-pagina">Página {{ pagina().page + 1 }} de {{ conMiles(pagina().totalPages) }}</span>
@@ -66,6 +76,20 @@ export interface MetadatosDePagina {
       align-items: center;
       gap: 8px;
     }
+    .tamano {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--conc-espacio-2);
+    }
+    .tamano select {
+      min-height: 32px;
+      padding: 0 var(--conc-espacio-2);
+      border: var(--conc-borde-ancho) solid var(--conc-borde-control);
+      border-radius: var(--conc-radio-control);
+      font: inherit;
+      color: var(--conc-texto);
+      background: var(--conc-superficie);
+    }
     .numero-de-pagina {
       margin-right: 4px;
       font-variant-numeric: tabular-nums;
@@ -78,6 +102,10 @@ export class Paginacion {
   readonly nombre = input.required<string>();
   /** El número de la página que se pide, empezando en 0. */
   readonly cambio = output<number>();
+  /** Los tamaños de página que la persona puede elegir (50, 100 y 200, AP-057 §6.2); sin ellos, no se ofrece. */
+  readonly tamanos = input<readonly number[] | null>(null);
+  /** El tamaño elegido; la pantalla vuelve a la primera página. */
+  readonly cambioDeTamano = output<number>();
 
   protected readonly rango = computed(() => {
     const { page, size, totalElements } = this.pagina();
@@ -88,12 +116,19 @@ export class Paginacion {
 
   protected readonly conMiles = conMiles;
 
+  protected elegirTamano(evento: Event): void {
+    const tamano = Number((evento.target as HTMLSelectElement).value);
+    if (this.tamanos()?.includes(tamano)) {
+      this.cambioDeTamano.emit(tamano);
+    }
+  }
+
   protected ir(paso: -1 | 1): void {
     this.cambio.emit(this.pagina().page + paso);
   }
 }
 
 /** Un entero con punto de miles, como en Ecuador: 3567 → «3.567». */
-function conMiles(numero: number): string {
+export function conMiles(numero: number): string {
   return String(numero).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { ArchivoRechazado } from '../../core/api/contrato';
-import { Icono } from '../icono/icono';
+import { Alerta } from '../alerta/alerta';
 
 /**
  * Los archivos rechazados de una entrega o de un corte, en rojo y con su motivo (AP-407): una entrega se acepta con uno
@@ -10,10 +10,9 @@ import { Icono } from '../icono/icono';
 @Component({
   selector: 'conc-archivos-rechazados',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icono, RouterLink],
+  imports: [Alerta, RouterLink],
   template: `
-    <div class="rechazados" role="alert">
-      <p class="titulo"><conc-icono nombre="exclamacion" /> {{ titulo() }}</p>
+    <conc-alerta papel="peligro" anunciar="alerta" [titulo]="titulo()">
       <ul>
         @for (archivo of archivos(); track archivo.id) {
           <li>
@@ -27,28 +26,15 @@ import { Icono } from '../icono/icono';
         <a routerLink="/ingesta">Archivos recibidos</a> y cargue el corregido. Si no lo va a usar, anúlelo y este aviso
         desaparece del corte.
       </p>
-    </div>
+    </conc-alerta>
   `,
   styles: `
-    .rechazados {
-      padding: 12px 16px;
-      border-left: 4px solid var(--mat-sys-error);
-      border-radius: var(--conc-radio-pequeno);
-      background: var(--mat-sys-error-container);
-      color: var(--mat-sys-on-error-container);
-    }
     p {
       margin: 0;
     }
-    .titulo {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-      font-weight: 600;
-    }
     ul {
-      margin: 8px 0;
-      padding-left: 20px;
+      margin: 0 0 var(--conc-espacio-2);
+      padding-left: var(--conc-espacio-5);
     }
     li {
       overflow-wrap: anywhere;

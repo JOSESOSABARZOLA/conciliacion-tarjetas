@@ -37,4 +37,25 @@ describe('Paginacion (iteración 2, plan 1.9)', () => {
 
     expect(abrir({ page: 0, size: 50, totalElements: 0, totalPages: 0 }).elemento.querySelector('nav')).toBeNull();
   });
+
+  it('CP-RNF070-98 si la pantalla lo pide, se elige el tamaño de página entre 50, 100 y 200 (AP-057 §6.2)', () => {
+    const fixture = TestBed.createComponent(Paginacion);
+    fixture.componentRef.setInput('pagina', { page: 0, size: 50, totalElements: 3567, totalPages: 72 });
+    fixture.componentRef.setInput('nombre', 'vales');
+    fixture.detectChanges();
+    const elemento = fixture.nativeElement as HTMLElement;
+    expect(elemento.querySelector('select')).toBeNull();
+
+    fixture.componentRef.setInput('tamanos', [50, 100, 200]);
+    fixture.detectChanges();
+    const tamanos: number[] = [];
+    fixture.componentInstance.cambioDeTamano.subscribe((tamano) => tamanos.push(tamano));
+    const lista = elemento.querySelector('label.tamano select') as HTMLSelectElement;
+    expect(elemento.querySelector('label.tamano')?.textContent).toContain('Filas por página');
+    expect(Array.from(lista.options).map((opcion) => opcion.value)).toEqual(['50', '100', '200']);
+    lista.value = '200';
+    lista.dispatchEvent(new Event('change'));
+    expect(tamanos).toEqual([200]);
+  });
 });
+
