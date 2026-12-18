@@ -122,7 +122,7 @@ export class Tablero implements OnInit {
           titulo: `${pendiente.cantidad} ${pendiente.cantidad === 1 ? 'error por corregir' : 'errores por corregir'}`,
           contexto,
           importe: null,
-          accion: { texto: 'Ir a la bandeja', ruta: ['/errores', pendiente.corteId] },
+          accion: { texto: 'Ir a la bandeja', ruta: ['/cortes', pendiente.corteId, 'errores'] },
         };
       }
       if (pendiente.tipo === 'DEBILES') {
@@ -133,7 +133,7 @@ export class Tablero implements OnInit {
           titulo: `${pendiente.cantidad} ${pendiente.cantidad === 1 ? 'cruce débil por confirmar' : 'cruces débiles por confirmar'}`,
           contexto,
           importe: null,
-          accion: { texto: 'Revisar los cruces', ruta: ['/cortes', pendiente.corteId, 'cruces-propuestos'] },
+          accion: { texto: 'Revisar los cruces', ruta: ['/cortes', pendiente.corteId, 'cruces'] },
         };
       }
       return {

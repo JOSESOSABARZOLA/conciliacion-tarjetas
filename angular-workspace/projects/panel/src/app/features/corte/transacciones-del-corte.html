@@ -111,7 +111,7 @@
               <td class="acciones">
                 <a
                   mat-button
-                  [routerLink]="['/cortes', corteId(), 'vouchers', voucher.transaccionId]"
+                  [routerLink]="['/cortes', corteId(), 'vales', voucher.transaccionId]"
                   [state]="{ volverA: direccion() }"
                   [attr.data-transaccion]="voucher.transaccionId"
                   [attr.aria-label]="'Ver el detalle del vale ' + (voucher.voucher ?? 'sin número')"

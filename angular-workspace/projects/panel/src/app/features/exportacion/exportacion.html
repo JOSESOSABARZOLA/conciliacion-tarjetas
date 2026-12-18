@@ -10,6 +10,13 @@
   </ng-container>
 </conc-encabezado>
 
+@if (soloConsulta) {
+  <p class="regla" role="note">
+    <conc-icono nombre="informacion" />
+    <span>Consulta: las acciones sobre el archivo para el ERP las hace quien opera.</span>
+  </p>
+}
+
 <!-- La plantilla de otras cuentas por pagar espera su formato (Q-110). -->
 <p class="regla" role="note">
   <conc-icono nombre="alerta" />
@@ -33,6 +40,7 @@
         }
       </ul>
     }
+    @if (!soloConsulta) {
     <form class="campos" [formGroup]="formulario" (ngSubmit)="generar()">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Fecha contable</mat-label>
@@ -63,6 +71,7 @@
         <p id="motivo-generar" class="motivo">{{ motivo }}</p>
       }
     </form>
+    }
   </section>
 
   <section class="seccion" aria-labelledby="titulo-antes">
@@ -217,10 +226,12 @@
             <dd><conc-copiable [valor]="exportacion.hash" nombre="la huella completa" /></dd>
           </dl>
           <div class="acciones">
-            @if (exportacion.estado !== 'ANULADA') {
-              <a mat-button [href]="rutaDelArchivo(exportacion.id)" [attr.download]="exportacion.nombre">Descargar</a>
+            @if (!soloConsulta) {
+              @if (exportacion.estado !== 'ANULADA') {
+                <a mat-button [href]="rutaDelArchivo(exportacion.id)" [attr.download]="exportacion.nombre">Descargar</a>
+              }
+              <conc-acciones-de-fila [acciones]="acciones(exportacion)" [fila]="exportacion.nombre" />
             }
-            <conc-acciones-de-fila [acciones]="acciones(exportacion)" [fila]="exportacion.nombre" />
           </div>
         </li>
       }

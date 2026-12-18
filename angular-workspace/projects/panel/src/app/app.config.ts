@@ -1,6 +1,6 @@
 import { provideHttpClient, withInterceptors, withXhr, withXsrfConfiguration } from '@angular/common/http';
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideRouter, TitleStrategy, withComponentInputBinding } from '@angular/router';
+import { provideRouter, TitleStrategy, withComponentInputBinding, withRouterConfig } from '@angular/router';
 import { routes } from './app.routes';
 import { reintento } from './core/http/reintento';
 import { sesionVencida } from './core/http/sesion-vencida';
@@ -9,7 +9,8 @@ import { TituloDeLaPagina } from './core/marco/titulo-de-la-pagina';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes, withComponentInputBinding()),
+    // Las pestañas del corte reciben `corteId` de su ruta padre (`cortes/:corteId`, NAV-4)
+    provideRouter(routes, withComponentInputBinding(), withRouterConfig({ paramsInheritanceStrategy: 'always' })),
     // El título de la pestaña del navegador con el liquidador y el corte (NAV-6)
     { provide: TitleStrategy, useExisting: TituloDeLaPagina },
     // Token antifalsificación del backend (AP-192, opción A de PAP-06): cookie XSRF-TOKEN, cabecera X-XSRF-TOKEN

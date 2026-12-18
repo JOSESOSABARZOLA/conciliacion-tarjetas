@@ -246,7 +246,7 @@ describe('Corte', () => {
     expect(debiles.querySelector('.etiqueta')?.textContent).toBe('Cruces débiles por confirmar');
     expect(debiles.querySelector('.valor')?.textContent?.trim()).toBe('2');
     expect(debiles.querySelector('.motivo')?.textContent?.trim()).toBe('Pendiente');
-    expect(debiles.querySelector('a')?.getAttribute('href')).toBe('/cortes/7/cruces-propuestos');
+    expect(debiles.querySelector('a')?.getAttribute('href')).toBe('/cortes/7/cruces');
     expect(elemento.textContent).not.toContain('Esperando al banco');
   });
 
@@ -360,6 +360,9 @@ describe('Corte', () => {
     const { fixture, http } = await abrir(EN_CURSO);
 
     http.expectOne('/api/v1/corridas/13/progreso').flush(progreso({ estado: 'COMPLETADA', porcentaje: 100 }));
+    // El avance lo sigue ProgresoService (UXT-08): al terminar, la pantalla vuelve a pedir el corte
+    await fixture.whenStable();
+    fixture.detectChanges();
     await fixture.whenStable();
 
     http.expectOne('/api/v1/cortes/7').flush(CORTE);
@@ -406,7 +409,7 @@ describe('Corte', () => {
     const seccion = elemento.querySelector('.no-conciliado') as HTMLElement;
     expect(seccion.textContent?.replace(/\s+/g, ' ')).toContain('confirmen o rechacen los 7 cruces propuestos');
     expect(Array.from(seccion.querySelectorAll('a')).map((enlace) => enlace.getAttribute('href'))).toEqual([
-      '/cortes/7/cruces-propuestos',
+      '/cortes/7/cruces',
     ]);
   });
 
@@ -426,10 +429,8 @@ describe('Corte', () => {
     // El encabezado: solo la navegación, como botones de texto
     const encabezado = elemento.querySelector('conc-encabezado') as HTMLElement;
     expect(encabezado.querySelectorAll('[mat-flat-button], [mat-stroked-button]')).toHaveLength(0);
-    expect(Array.from(encabezado.querySelectorAll('[mat-button]')).map((enlace) => enlace.textContent?.trim())).toEqual([
-      'Estado de cuenta',
-      'Archivo para el ERP',
-    ]);
+    // Las pantallas del corte van en sus pestañas (NAV-1): el encabezado ya no lleva enlaces a ellas
+    expect(Array.from(encabezado.querySelectorAll('[mat-button]')).map((enlace) => enlace.textContent?.trim())).toEqual([]);
     // Preparar otra vez no es una acción del panel: el paso 1 vuelve a ser el actual cuando llega otro archivo validado
     expect(boton(elemento, 'Preparar')).toBeUndefined();
     expect(elemento.textContent).not.toContain('Volver a preparar');

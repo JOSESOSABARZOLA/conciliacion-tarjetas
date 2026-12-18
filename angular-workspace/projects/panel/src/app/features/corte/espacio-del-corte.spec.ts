@@ -1,0 +1,113 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, withComponentInputBinding, withRouterConfig } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { CorteDetalle } from '../../core/api/contrato';
+import { Sesion } from '../../core/sesion/sesion';
+import { CorteActual } from './corte-actual';
+import { EspacioDelCorte } from './espacio-del-corte';
+
+@Component({ template: '<h1>Pestaña</h1>' })
+class Pestana {}
+
+const CORTE = {
+  corteId: 7,
+  bancoId: 1,
+  fechaDesde: '2026-11-11',
+  fechaHasta: '2026-11-17',
+  estado: 'ABIERTO',
+  checklistCierre: { erroresAbiertos: 14, debilesPendientes: 0, sobrantesSinExportar: 0 },
+  etapas: { preparada: true, bancoListo: false, liquidacionesPorDecidir: 3, liquidacionesPorRevisar: 0, conciliada: false, valesEsperandoBanco: 0 },
+  corridas: [],
+  archivosRechazados: [],
+} as unknown as CorteDetalle;
+
+async function abrir(rol: string, url = '/cortes/7/errores') {
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideRouter(
+        [
+          {
+            path: 'cortes/:corteId',
+            component: EspacioDelCorte,
+            providers: [CorteActual],
+            children: [
+              { path: '', component: Pestana },
+              { path: 'errores', component: Pestana },
+              { path: 'erp', component: Pestana },
+            ],
+          },
+        ],
+        withComponentInputBinding(),
+        withRouterConfig({ paramsInheritanceStrategy: 'always' }),
+      ),
+      { provide: Sesion, useValue: { tieneRol: (roles: readonly string[]) => roles.includes(rol), usuario: () => null } },
+    ],
+  });
+  const harness = await RouterTestingHarness.create();
+  await harness.navigateByUrl(url);
+  const http = TestBed.inject(HttpTestingController);
+  for (const peticion of http.match('/api/v1/cortes/7')) {
+    peticion.flush(CORTE);
+  }
+  http.match('/api/v1/bancos').forEach((peticion) => peticion.flush([{ id: 1, nombre: 'Liquidador A', marcas: [] }]));
+  await harness.fixture.whenStable();
+  harness.detectChanges();
+  return { harness, http, elemento: harness.routeNativeElement?.closest('div') ?? (harness.fixture.nativeElement as HTMLElement) };
+}
+
+function pestanas(elemento: HTMLElement): string[] {
+  return Array.from(elemento.querySelectorAll('nav[aria-label="Pantallas del corte"] a')).map((a) => a.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+}
+
+describe('EspacioDelCorte (UXS-06; NAV-1, NAV-2)', () => {
+  it('CP-RNF070-105 las pestañas del corte llevan los contadores del servidor, dichos también al lector de pantalla', async () => {
+    const { harness } = await abrir('ANALISTA');
+    const elemento = harness.fixture.nativeElement as HTMLElement;
+
+    expect(pestanas(elemento)).toEqual([
+      'Resumen',
+      'Estado de cuenta , 3 liquidaciones por decidir',
+      'Cruces , 0 por confirmar',
+      'Errores , 14 abiertos',
+      'Vales',
+      'Archivo para el ERP',
+      'Exportables',
+    ]);
+    const errores = Array.from(elemento.querySelectorAll('nav a')).find((a) => a.textContent?.includes('Errores')) as HTMLElement;
+    expect(errores.getAttribute('href')).toBe('/cortes/7/errores');
+    expect(errores.querySelector('.contador--pendiente')?.textContent).toBe('14');
+    expect(elemento.querySelector('.contexto-del-corte')?.textContent).toContain('Etapa 2 de 4');
+  });
+
+  it('CP-RNF070-105 el auditor ve la pestaña del ERP; un rol que no opera ni audita, no (AP-417, AP-425)', async () => {
+    const auditor = await abrir('AUDITOR');
+    expect(pestanas(auditor.harness.fixture.nativeElement as HTMLElement)).toContain('Archivo para el ERP');
+
+    TestBed.resetTestingModule();
+    const otro = await abrir('INVITADO');
+    expect(pestanas(otro.harness.fixture.nativeElement as HTMLElement)).not.toContain('Archivo para el ERP');
+  });
+
+  it('CP-RNF070-105 al cambiar de pestaña, el corte se vuelve a pedir para que los contadores digan lo de ahora', async () => {
+    const { harness, http } = await abrir('ANALISTA');
+    await harness.navigateByUrl('/cortes/7/erp');
+    expect(http.match('/api/v1/cortes/7').length).toBe(1);
+  });
+
+  it('CP-RNF070-105 las pestañas son una lista de pestañas: la abierta está elegida y su panel lleva su nombre', async () => {
+    const { harness } = await abrir('ANALISTA');
+    const elemento = harness.fixture.nativeElement as HTMLElement;
+    const lista = elemento.querySelector('nav[aria-label="Pantallas del corte"]') as HTMLElement;
+    expect(lista.getAttribute('role')).toBe('tablist');
+    const elegida = lista.querySelector('a[role="tab"][aria-selected="true"]') as HTMLElement;
+    expect(elegida.textContent).toContain('Errores');
+    const panel = elemento.querySelector('[role="tabpanel"]') as HTMLElement;
+    expect(panel.getAttribute('aria-labelledby')).toBe(elegida.id);
+  });
+});
+

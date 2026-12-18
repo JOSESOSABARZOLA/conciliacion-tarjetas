@@ -240,7 +240,7 @@ export class DetalleDeVoucher implements OnInit {
   private readonly router = inject(Router);
   private readonly listaGuardada = listaDeOrigen(inject(Location).getState());
 
-  /** El corte y el vale de la ruta {@code cortes/:corteId/vouchers/:transaccionId}. */
+  /** El corte y el vale de la ruta {@code cortes/:corteId/vales/:transaccionId}. */
   readonly corteId = input.required<string>();
   readonly transaccionId = input.required<string>();
 
@@ -250,10 +250,11 @@ export class DetalleDeVoucher implements OnInit {
    * mismo corte; si no la hay, se va al corte sin filtros.
    */
   protected readonly volverAlCorte = computed(() => {
-    const corte = `/cortes/${this.corte()}`;
+    // La lista de vales del corte está en su pestaña (UXD-20): se vuelve a ella, con sus filtros si se guardaron
+    const lista = `/cortes/${this.corte()}/vales`;
     const guardada = this.listaGuardada;
-    const esDeEsteCorte = guardada !== null && (guardada === corte || guardada.startsWith(`${corte}?`));
-    return this.router.parseUrl(esDeEsteCorte ? guardada : corte);
+    const esDeEsteCorte = guardada !== null && (guardada === lista || guardada.startsWith(`${lista}?`));
+    return this.router.parseUrl(esDeEsteCorte ? guardada : lista);
   });
   /** Al volver, la lista pone el foco en este voucher. */
   protected readonly alVolver = computed(() => ({ enfocar: Number(this.transaccionId()) }));

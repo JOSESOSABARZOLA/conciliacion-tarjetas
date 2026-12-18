@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
 import { Exportacion as ExportacionDeLaApi, OpcionesDeExportacion, VistaPreviaDeExportacion } from '../../core/api/contrato';
+import { Sesion } from '../../core/sesion/sesion';
 import { Exportacion } from './exportacion';
 
 const OPCIONES: OpcionesDeExportacion = {
@@ -29,7 +30,7 @@ const GENERADA: ExportacionDeLaApi = {
   errorDetalle: null,
 };
 
-async function abrir(lista: ExportacionDeLaApi[] = [], opciones: OpcionesDeExportacion = OPCIONES) {
+async function abrir(lista: ExportacionDeLaApi[] = [], opciones: OpcionesDeExportacion = OPCIONES, opera = true) {
   await TestBed.configureTestingModule({
     imports: [Exportacion],
     providers: [
@@ -37,6 +38,8 @@ async function abrir(lista: ExportacionDeLaApi[] = [], opciones: OpcionesDeExpor
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+      // Quien opera, salvo en la prueba del auditor (AP-417, AP-425)
+      { provide: Sesion, useValue: { tieneRol: () => opera, usuario: () => null } },
     ],
   }).compileComponents();
   const fixture = TestBed.createComponent(Exportacion);
@@ -160,4 +163,17 @@ describe('Exportacion', () => {
     const motivo = elemento.querySelector(`#${generar.getAttribute('aria-describedby')}`);
     expect(motivo?.textContent).toBe('Todo lo conciliado ya está en un archivo generado.');
   });
+
+  it('CP-RNF070-104 el auditor consulta sin actuar: ve las validaciones y los archivos, no genera, ni descarga, ni tiene acciones (AP-417)', async () => {
+    const { elemento } = await abrir([GENERADA], OPCIONES, false);
+
+    expect(elemento.textContent).toContain('Consulta: las acciones sobre el archivo para el ERP las hace quien opera.');
+    expect(elemento.querySelector('form')).toBeNull();
+    expect(boton(elemento, 'Generar el archivo')).toBeUndefined();
+    expect(elemento.querySelector('a[download]')).toBeNull();
+    expect(elemento.querySelector('conc-acciones-de-fila')).toBeNull();
+    expect(elemento.textContent).toContain('Antes de generar');
+    expect(elemento.textContent).toContain(GENERADA.nombre);
+  });
 });
+

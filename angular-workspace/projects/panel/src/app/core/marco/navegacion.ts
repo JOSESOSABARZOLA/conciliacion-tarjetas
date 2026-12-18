@@ -12,12 +12,12 @@ export interface PantallaDeUnCorte {
 
 const PANTALLAS_DE_UN_CORTE = {
   'estado-cuenta': { nombre: 'el estado de cuenta', delCorte: (corte) => `/cortes/${corte}/estado-cuenta` },
-  errores: { nombre: 'los errores', delCorte: (corte) => `/errores/${corte}` },
+  errores: { nombre: 'los errores', delCorte: (corte) => `/cortes/${corte}/errores` },
   'cruces-propuestos': {
     nombre: 'los cruces por confirmar',
-    delCorte: (corte) => `/cortes/${corte}/cruces-propuestos`,
+    delCorte: (corte) => `/cortes/${corte}/cruces`,
   },
-  exportacion: { nombre: 'el archivo para el ERP', delCorte: (corte) => `/exportacion/${corte}` },
+  exportacion: { nombre: 'el archivo para el ERP', delCorte: (corte) => `/cortes/${corte}/erp` },
   exportables: { nombre: 'los exportables', delCorte: (corte) => `/cortes/${corte}/exportables` },
 } as const satisfies Record<string, PantallaDeUnCorte>;
 
@@ -53,7 +53,7 @@ export interface GrupoDelMenu {
   enlaces: EnlaceDelMenu[];
 }
 
-const CORTES = '/corridas';
+const CORTES = '/cortes';
 
 /**
  * El menú del marco (CUI-01), con las entradas y el orden del prototipo del rediseño (AP-313). Las pantallas de un
@@ -75,34 +75,14 @@ export const MENU: GrupoDelMenu[] = [
     nombre: 'Conciliación',
     enlaces: [
       // «Cortes», no «Cortes»: ante la persona, «corrida» es «preparación» o «conciliación» (NAV-7)
-      { texto: 'Cortes', ruta: CORTES, icono: 'capas', activaEn: [/^\/corridas(\/|$)/] },
+      { texto: 'Cortes', ruta: CORTES, icono: 'capas', activaEn: [/^\/cortes$/] },
       {
         texto: 'Último corte abierto',
         ruta: CORTES,
         icono: 'calendario',
         ultimoCorte: true,
-        activaEn: [/^\/cortes\/[^/]+$/, /^\/cortes\/[^/]+\/vouchers\//],
-      },
-      {
-        texto: 'Estado de cuenta',
-        ruta: CORTES,
-        icono: 'banco',
-        pantalla: 'estado-cuenta',
-        activaEn: [/^\/cortes\/[^/]+\/estado-cuenta/],
-      },
-      {
-        texto: 'Errores',
-        ruta: CORTES,
-        icono: 'exclamacion',
-        pantalla: 'errores',
-        activaEn: [/^\/errores\//],
-      },
-      {
-        texto: 'Cruces por confirmar',
-        ruta: CORTES,
-        icono: 'enlace',
-        pantalla: 'cruces-propuestos',
-        activaEn: [/^\/cortes\/[^/]+\/cruces-propuestos/],
+        // Las pantallas de un corte son sus pestañas (NAV-1): el corte queda activo en todas ellas
+        activaEn: [/^\/cortes\/[^/]+(\/|$)/],
       },
       { texto: 'Sobrantes', ruta: '/sobrantes', icono: 'mas' },
     ],
@@ -110,21 +90,6 @@ export const MENU: GrupoDelMenu[] = [
   {
     nombre: 'Salidas',
     enlaces: [
-      {
-        texto: 'Archivo para el ERP',
-        ruta: CORTES,
-        icono: 'descargar',
-        roles: OPERAN,
-        pantalla: 'exportacion',
-        activaEn: [/^\/exportacion\//],
-      },
-      {
-        texto: 'Exportables',
-        ruta: CORTES,
-        icono: 'documento-verificado',
-        pantalla: 'exportables',
-        activaEn: [/^\/cortes\/[^/]+\/exportables/],
-      },
       { texto: 'Histórico', ruta: '/historico', icono: 'reloj' },
       { texto: 'Auditoría', ruta: '/auditoria', icono: 'escudo', roles: AUDITAN },
     ],

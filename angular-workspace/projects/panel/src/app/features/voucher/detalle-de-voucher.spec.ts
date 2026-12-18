@@ -84,7 +84,7 @@ async function abrir(transaccionId = '501', volverA?: string) {
     providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
   }).compileComponents();
   if (volverA !== undefined) {
-    TestBed.inject(Location).replaceState(`/cortes/7/vouchers/${transaccionId}`, '', { volverA });
+    TestBed.inject(Location).replaceState(`/cortes/7/vales/${transaccionId}`, '', { volverA });
   }
   const fixture = TestBed.createComponent(DetalleDeVoucher);
   fixture.componentRef.setInput('corteId', '7');
@@ -106,7 +106,7 @@ function seccion(elemento: HTMLElement, titulo: string): HTMLElement {
 
 function volverAlCorte(elemento: HTMLElement): HTMLAnchorElement {
   return Array.from(elemento.querySelectorAll('a')).find((enlace) =>
-    enlace.textContent?.includes('Volver al corte'),
+    enlace.textContent?.includes('Volver a los vales'),
   ) as HTMLAnchorElement;
 }
 
@@ -152,7 +152,7 @@ describe('DetalleDeVoucher (SCR-007)', () => {
     const irAlError = Array.from(historia.querySelectorAll('a')).find((enlace) =>
       enlace.textContent?.includes('Ir al error'),
     ) as HTMLAnchorElement;
-    expect(irAlError.getAttribute('href')).toBe('/errores/7?rastro=5');
+    expect(irAlError.getAttribute('href')).toBe('/cortes/7/errores?rastro=5');
   });
 
   it('CP-051-01-10 sin cruce ni cálculos, cada sección lo dice', async () => {
@@ -176,23 +176,23 @@ describe('DetalleDeVoucher (SCR-007)', () => {
     await estable();
 
     expect(elemento.querySelector('[role="alert"]')?.textContent).toContain('No se encontró el vale.');
-    expect(elemento.querySelector('a')?.getAttribute('href')).toBe('/cortes/7');
+    expect(elemento.querySelector('a')?.getAttribute('href')).toBe('/cortes/7/vales');
   });
 
-  it('CP-051-01-12 «Volver al corte» regresa a la lista del corte tal como estaba, con el foco en este voucher (AP-305)', async () => {
-    const { http, estable, elemento } = await abrir('501', '/cortes/7?estado=CONCILIADA,NO_CUADRADA&page=2');
+  it('CP-051-01-12 «Volver a los vales» regresa a la lista del corte tal como estaba, con el foco en este voucher (AP-305)', async () => {
+    const { http, estable, elemento } = await abrir('501', '/cortes/7/vales?estado=CONCILIADA,NO_CUADRADA&page=2');
     http.expectOne('/api/v1/transacciones/501').flush(DETALLE);
     await estable();
 
-    expect(volverAlCorte(elemento).getAttribute('href')).toBe('/cortes/7?estado=CONCILIADA,NO_CUADRADA&page=2');
+    expect(volverAlCorte(elemento).getAttribute('href')).toBe('/cortes/7/vales?estado=CONCILIADA,NO_CUADRADA&page=2');
   });
 
-  it('CP-051-01-13 si la lista guardada no es la de este corte, «Volver al corte» va al corte sin filtros', async () => {
-    const { http, estable, elemento } = await abrir('501', '/cortes/70?page=2');
+  it('CP-051-01-13 si la lista guardada no es la de este corte, «Volver a los vales» va al corte sin filtros', async () => {
+    const { http, estable, elemento } = await abrir('501', '/cortes/70/vales?page=2');
     http.expectOne('/api/v1/transacciones/501').flush(DETALLE);
     await estable();
 
-    expect(volverAlCorte(elemento).getAttribute('href')).toBe('/cortes/7');
+    expect(volverAlCorte(elemento).getAttribute('href')).toBe('/cortes/7/vales');
   });
 
   it('CP-051-01-15 pone el vale y su cuenta por cobrar lado a lado: primero las llaves de la regla, y si cada dato coincide según el backend (AP-306)', async () => {
@@ -251,7 +251,7 @@ describe('DetalleDeVoucher (SCR-007)', () => {
     const aviso = propuesto.elemento.querySelector('.por-confirmar') as HTMLElement;
     expect(aviso.textContent).toContain('Por confirmar');
     expect(aviso.textContent).toContain('una persona lo confirme o lo rechace');
-    expect(aviso.querySelector('a')?.getAttribute('href')).toBe('/cortes/7/cruces-propuestos');
+    expect(aviso.querySelector('a')?.getAttribute('href')).toBe('/cortes/7/cruces');
 
     TestBed.resetTestingModule();
     const confirmado = await abrir();

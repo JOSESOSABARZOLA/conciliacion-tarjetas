@@ -4,7 +4,7 @@ import { ArchivosRechazados } from '../../shared/archivos-rechazados/archivos-re
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
-import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, OnInit, signal, untracked } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -26,11 +26,10 @@ import { mostrarLaSeccion, Paso, Pasos } from '../../shared/pasos/pasos';
 import { EnlaceDeTarjeta, PideAccion, TarjetaDeCifra } from '../../shared/tarjeta-de-cifra/tarjeta-de-cifra';
 import { BalanceDeLaCorrida } from './balance-de-la-corrida';
 import { ETAPAS_DEL_CORTE, estadosDeLasEtapas, pasoActual, pendienteDelBanco } from './etapas-del-corte';
-import { TransaccionesDelCorte } from './transacciones-del-corte';
+import { ProgresoService, Seguimiento } from '../../core/progreso/progreso';
+import { CorteActual } from './corte-actual';
 
 /** Cada cuánto se pregunta el avance: 2 s, y 10 s con la pestaña oculta (DOC-015 §5.6.2). */
-const SONDEO_MS = 2000;
-const SONDEO_OCULTA_MS = 10000;
 
 /** Cómo se nombra cada tipo de corrida en la pantalla (AP-293: la preparación es la etapa 1). */
 const NOMBRE_DEL_TIPO: Record<CorridaResumen['tipo'], { historial: string; enCurso: string; fallo: string }> = {
@@ -86,7 +85,6 @@ interface CifraDelCorte {
     MatButtonModule,
     MatMenuModule,
     MatProgressBarModule,
-    TransaccionesDelCorte,
   ],
   templateUrl: './corte.html',
   styleUrl: './corte.scss',
@@ -99,7 +97,11 @@ export class Corte implements OnInit {
   private readonly exportables = inject(ExportablesApi);
   private readonly bancosApi = inject(BancosApi);
   private readonly sesion = inject(Sesion);
-  private sondeo: ReturnType<typeof setTimeout> | null = null;
+  private readonly progresoService = inject(ProgresoService);
+  /** El corte compartido con las demás pestañas; fuera del espacio del corte (pruebas), se pide aquí. */
+  private readonly corteActual = inject(CorteActual, { optional: true });
+  /** La corrida en curso que se sigue, con el servicio de avance (AP-057 §6.3; UXT-08). */
+  private readonly seguimiento = signal<Seguimiento | null>(null);
 
   protected readonly corte = signal<CorteDetalle | null>(null);
   protected readonly bancos = signal<Banco[]>([]);
@@ -179,7 +181,7 @@ export class Corte implements OnInit {
         texto: 'Cruces débiles por confirmar',
         listo: debilesPendientes === 0,
         detalle: debilesPendientes === 0 ? 'Ninguno' : `${debilesPendientes} por confirmar`,
-        ruta: ['/cortes', corteId, 'cruces-propuestos'],
+        ruta: ['/cortes', corteId, 'cruces'],
       },
       {
         texto: 'Sobrantes sin exportar',
@@ -289,7 +291,7 @@ export class Corte implements OnInit {
         etiqueta: 'Cruces débiles por confirmar',
         cifra: String(debiles),
         detalle: conDebiles ? null : 'Ninguno por confirmar',
-        enlace: conDebiles ? { texto: 'Confirmar', ruta: ['/cortes', corte.corteId, 'cruces-propuestos'] } : null,
+        enlace: conDebiles ? { texto: 'Confirmar', ruta: ['/cortes', corte.corteId, 'cruces'] } : null,
         pideAccion: conDebiles ? 'advertencia' : 'no',
         motivo: conDebiles ? 'Pendiente' : null,
         resuelta: !conDebiles,
@@ -298,7 +300,26 @@ export class Corte implements OnInit {
   });
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.detenerSondeo());
+    // El avance lo consulta `ProgresoService`; al terminar la corrida, el corte se vuelve a pedir
+    effect(() => {
+      const seguimiento = this.seguimiento();
+      if (!seguimiento) {
+        return;
+      }
+      const avance = seguimiento.avance();
+      const final = seguimiento.final();
+      this.sinConexion.set(seguimiento.sinConexion());
+      untracked(() => {
+        if (final) {
+          this.seguimiento.set(null);
+          this.progreso.set(null);
+          this.version.update((version) => version + 1);
+          void this.cargar();
+        } else if (avance) {
+          this.progreso.set(avance);
+        }
+      });
+    });
   }
 
   async ngOnInit(): Promise<void> {
@@ -410,7 +431,9 @@ export class Corte implements OnInit {
 
   protected async cargar(): Promise<void> {
     try {
-      const corte = await firstValueFrom(this.cortes.detalle(Number(this.corteId())));
+      const corte = this.corteActual
+        ? await this.corteActual.recargar()
+        : await firstValueFrom(this.cortes.detalle(Number(this.corteId())));
       this.corte.set(corte);
       this.error.set(null);
       void this.leerElBalance(corte);
@@ -447,28 +470,12 @@ export class Corte implements OnInit {
   }
 
   private async preguntarAvance(corridaId: number): Promise<void> {
-    try {
-      const avance = await firstValueFrom(this.corridas.progreso(corridaId));
-      this.sinConexion.set(false);
-      if (avance.estado !== 'EN_EJECUCION') {
-        this.progreso.set(null);
-        this.version.update((version) => version + 1);
-        await this.cargar();
-        return;
-      }
-      this.progreso.set(avance);
-    } catch {
-      this.sinConexion.set(true);
-    }
-    const espera = document.visibilityState === 'hidden' ? SONDEO_OCULTA_MS : SONDEO_MS;
-    this.sondeo = setTimeout(() => void this.preguntarAvance(corridaId), espera);
+    this.seguimiento.set(this.progresoService.seguir(corridaId));
   }
 
+  /** Deja de mirar la corrida en esta pantalla; el servicio la sigue hasta que termine (salir y volver la retoma). */
   private detenerSondeo(): void {
-    if (this.sondeo !== null) {
-      clearTimeout(this.sondeo);
-      this.sondeo = null;
-    }
+    this.seguimiento.set(null);
   }
 
   protected faltan(segundos: number | null): string {

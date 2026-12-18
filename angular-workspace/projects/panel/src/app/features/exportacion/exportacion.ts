@@ -36,6 +36,8 @@ import { aFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
 import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { Copiable } from '../../shared/copiable/copiable';
 import { ANCHO_DE_DIALOGO } from '../../shared/medidas/medidas';
+import { OPERAN } from '../../core/sesion/guardas';
+import { Sesion } from '../../core/sesion/sesion';
 
 /** Qué estados admiten cada acción (EST-07; AP-228). */
 const SE_ENTREGA: EstadoDeExportacion[] = ['GENERADA'];
@@ -77,6 +79,11 @@ export class Exportacion implements OnInit {
   private readonly exportaciones = inject(ExportacionesApi);
   private readonly avisos = inject(Avisos);
   private readonly dialogo = inject(MatDialog);
+  /**
+   * El auditor consulta sin actuar (AP-417, AP-425): ve las validaciones y los archivos con su estado; no genera,
+   * entrega, registra ni anula, y no ve la vista previa ni la descarga, que el servidor reserva a quien opera.
+   */
+  protected readonly soloConsulta = !inject(Sesion).tieneRol(OPERAN);
 
   /** El corte de la ruta {@code exportacion/:corteId}. */
   readonly corteId = input.required<string>();
@@ -135,6 +142,9 @@ export class Exportacion implements OnInit {
 
   /** Las transiciones que admite el estado del archivo (EST-07), como acciones de su fila (CUI-09). */
   protected acciones(exportacion: ExportacionDeLaApi): AccionDeFila[] {
+    if (this.soloConsulta) {
+      return [];
+    }
     const acciones: AccionDeFila[] = [];
     const ocupado = this.enviando();
     if (this.seEntrega(exportacion)) {

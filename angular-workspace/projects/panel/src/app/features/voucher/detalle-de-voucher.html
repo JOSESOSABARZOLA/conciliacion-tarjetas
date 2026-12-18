@@ -1,11 +1,11 @@
 @if (noEncontrado()) {
   <h1 class="encabezado">Detalle del vale</h1>
   <p role="alert">No se encontró el vale.</p>
-  <a mat-button [routerLink]="volverAlCorte()" [state]="alVolver()">Volver al corte</a>
+  <a mat-button [routerLink]="volverAlCorte()" [state]="alVolver()">Volver a los vales</a>
 } @else if (error(); as diagnostico) {
   <h1 class="encabezado">Detalle del vale</h1>
   <conc-diagnostico [diagnostico]="diagnostico" />
-  <a mat-button [routerLink]="volverAlCorte()" [state]="alVolver()">Volver al corte</a>
+  <a mat-button [routerLink]="volverAlCorte()" [state]="alVolver()">Volver a los vales</a>
 } @else if (detalle(); as d) {
   <conc-encabezado
     [titulo]="'Vale ' + (d.vale.voucher ?? 'sin número')"
@@ -15,10 +15,10 @@
     <ng-container conc-acciones>
       <a mat-stroked-button [routerLink]="volverAlCorte()" [state]="alVolver()">
         <conc-icono nombre="anterior" />
-        Volver al corte
+        Volver a los vales
       </a>
       @if (d.cruce?.estado === 'PROPUESTO') {
-        <a mat-flat-button [routerLink]="['/cortes', corte(), 'cruces-propuestos']">Confirmar o rechazar el cruce</a>
+        <a mat-flat-button [routerLink]="['/cortes', corte(), 'cruces']">Confirmar o rechazar el cruce</a>
       }
     </ng-container>
   </conc-encabezado>
@@ -134,7 +134,7 @@
         <div class="por-confirmar" role="note">
           <conc-estado dominio="cruce" [codigo]="cruce.estado" />
           <span>El motor lo cruzó con una regla que pide que una persona lo confirme o lo rechace.</span>
-          <a mat-stroked-button [routerLink]="['/cortes', corte(), 'cruces-propuestos']">Ir a cruces por confirmar</a>
+          <a mat-stroked-button [routerLink]="['/cortes', corte(), 'cruces']">Ir a cruces por confirmar</a>
         </div>
       }
       <dl>
@@ -265,7 +265,7 @@
       <dd>
         @if (d.error; as error) {
           {{ error.etiqueta }} · <conc-estado dominio="error" [codigo]="error.estado" />
-          <a mat-button [routerLink]="['/errores', corte()]" [queryParams]="{ rastro: error.errorId }">Ir al error</a>
+          <a mat-button [routerLink]="['/cortes', corte(), 'errores']" [queryParams]="{ rastro: error.errorId }">Ir al error</a>
         } @else {
           Ninguno
         }

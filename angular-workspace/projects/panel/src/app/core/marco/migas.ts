@@ -139,7 +139,7 @@ export function migasDe(raiz: ActivatedRouteSnapshot, corte?: CorteConocido): Mi
     return [];
   }
   const corteId = ruta.paramMap.get('corteId');
-  const esElCorte = ruta.routeConfig?.path === 'cortes/:corteId';
+  const esElCorte = ruta.routeConfig?.path === 'cortes/:corteId' || ruta.data['esElCorte'] === true;
   const migas: Miga[] = [
     { texto: 'Resumen', ruta: ['/dashboard'] },
     { texto: corteId && corte ? corte.liquidador : modulo, ruta: null },

@@ -25,15 +25,16 @@ const ANCHOS = (process.env['CAPTURAS_ANCHOS'] ?? '1440,400').split(',').map(Num
 const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica; antes?: (page: Page) => Promise<void> }[] = [
   { nombre: 'tablero', ruta: '/dashboard', api: () => apiDelTablero() },
   { nombre: 'corte', ruta: '/cortes/7', api: () => apiDelCorte7() },
+  { nombre: 'vales', ruta: '/cortes/7/vales', api: () => apiDelCorte7() },
   // El corte en cada etapa (AP-325): la 4 es la de `corte`
   { nombre: 'corte-etapa-1', ruta: '/cortes/7', api: () => apiDelCorte7EnLaEtapa(1) },
   { nombre: 'corte-etapa-2', ruta: '/cortes/7', api: () => apiDelCorte7EnLaEtapa(2) },
   { nombre: 'corte-etapa-3', ruta: '/cortes/7', api: () => apiDelCorte7EnLaEtapa(3) },
   { nombre: 'corte-cerrado', ruta: '/cortes/7', api: () => apiDelCorte7EnLaEtapa('cerrado') },
   { nombre: 'estado-de-cuenta', ruta: '/cortes/7/estado-cuenta', api: () => apiDelEstadoDeCuenta7() },
-  { nombre: 'errores', ruta: '/errores/7?rastro=1', api: () => apiDeLosErrores7() },
-  { nombre: 'cruces', ruta: '/cortes/7/cruces-propuestos', api: () => apiDeLosCruces7() },
-  { nombre: 'voucher', ruta: '/cortes/7/vouchers/501', api: () => apiDelVoucher501() },
+  { nombre: 'errores', ruta: '/cortes/7/errores?rastro=1', api: () => apiDeLosErrores7() },
+  { nombre: 'cruces', ruta: '/cortes/7/cruces', api: () => apiDeLosCruces7() },
+  { nombre: 'voucher', ruta: '/cortes/7/vales/501', api: () => apiDelVoucher501() },
   { nombre: 'carga', ruta: '/carga', api: () => apiDeLosArchivos() },
   {
     nombre: 'archivos',
@@ -43,7 +44,7 @@ const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica; antes?
   },
   {
     nombre: 'cortes',
-    ruta: '/corridas',
+    ruta: '/cortes',
     api: () => apiDeLosCortes(),
     antes: async (page) => {
       await page.getByRole('button', { name: /Acciones de el corte del 17-nov-2026/ }).click();
@@ -58,7 +59,7 @@ const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica; antes?
   },
   {
     nombre: 'exportacion',
-    ruta: '/exportacion/7',
+    ruta: '/cortes/7/erp',
     api: () => apiDeLaExportacion7(),
     antes: async (page) => {
       await page.getByLabel('Fecha contable').fill('30/11/2026');

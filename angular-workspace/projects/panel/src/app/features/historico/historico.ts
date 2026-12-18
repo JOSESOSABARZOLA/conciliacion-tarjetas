@@ -166,7 +166,7 @@ export class Historico implements OnInit {
         return { ruta: ['/ingesta'], original: this.archivos.contenido(elemento.id) };
       case 'EXPORTACION':
         return {
-          ruta: elemento.corteId === null ? null : ['/exportacion', elemento.corteId],
+          ruta: elemento.corteId === null ? null : ['/cortes', elemento.corteId, 'erp'],
           original: this.sesion.tieneRol(OPERAN) ? this.exportaciones.rutaDelArchivo(elemento.id) : null,
         };
       case 'EXPORTABLE':

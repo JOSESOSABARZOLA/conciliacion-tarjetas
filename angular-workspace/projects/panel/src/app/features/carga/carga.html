@@ -134,7 +134,7 @@
               }
             }
             @if (algunoValidado()) {
-              <a accion mat-stroked-button routerLink="/corridas">Ir a Cortes</a>
+              <a accion mat-stroked-button routerLink="/cortes">Ir a Cortes</a>
             }
           </conc-alerta>
         }
@@ -155,7 +155,7 @@
             <dt>Monto</dt>
             <dd class="importe">{{ archivo.totalMonto | importe }}</dd>
           </dl>
-          <a accion mat-stroked-button routerLink="/corridas">Ir a Cortes</a>
+          <a accion mat-stroked-button routerLink="/cortes">Ir a Cortes</a>
         </conc-alerta>
       }
       @if (noProcesado(); as archivo) {

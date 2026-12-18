@@ -199,12 +199,12 @@ export class Corridas implements OnInit {
     if (ultima !== null) {
       acciones.push(
         { texto: 'Ver resultado', ejecutar: () => void this.ver(ultima, corte) },
-        { texto: 'Ver errores', ejecutar: () => void this.router.navigate(['/errores', corte.corteId]) },
+        { texto: 'Ver errores', ejecutar: () => void this.router.navigate(['/cortes', corte.corteId, 'errores']) },
       );
       if (this.puedeOperar()) {
         acciones.push({
           texto: 'Archivo para el ERP',
-          ejecutar: () => void this.router.navigate(['/exportacion', corte.corteId]),
+          ejecutar: () => void this.router.navigate(['/cortes', corte.corteId, 'erp']),
         });
       }
     }

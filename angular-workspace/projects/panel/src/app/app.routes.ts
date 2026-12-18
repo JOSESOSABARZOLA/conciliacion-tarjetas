@@ -1,4 +1,6 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
+import { CorteActual } from './features/corte/corte-actual';
 import { AUDITAN, CONSULTAN, conRol, OPERAN } from './core/sesion/guardas';
 import { confirmarSalida } from './core/marco/salida-confirmable';
 
@@ -31,54 +33,87 @@ export const routes: Routes = [
     canActivate: [conRol(CONSULTAN)],
     loadComponent: () => import('./features/ingesta/ingesta').then((m) => m.Ingesta),
   },
+  // `/cortes` en lugar de `/corridas` (NAV-7, UXD-21; AP-425): la dirección antigua redirige, con sus parámetros
   {
-    path: 'corridas',
+    path: 'cortes',
+    pathMatch: 'full',
     data: { modulo: 'Conciliación' },
     title: 'Cortes',
     canActivate: [conRol(CONSULTAN)],
     loadComponent: () => import('./features/corridas/corridas').then((m) => m.Corridas),
   },
+  { path: 'corridas', pathMatch: 'full', redirectTo: ({ queryParams }) => inject(Router).createUrlTree(['/cortes'], { queryParams }) },
+  // El espacio del corte (UXS-06; NAV-1, NAV-4): sus pantallas son pestañas que cuelgan de `/cortes/:corteId/…`
   {
     path: 'cortes/:corteId',
-    data: { modulo: 'Conciliación', datos: true },
-    title: 'Corte',
-    canActivate: [conRol(CONSULTAN)],
-    loadComponent: () => import('./features/corte/corte').then((m) => m.Corte),
-  },
-  {
-    path: 'cortes/:corteId/vouchers/:transaccionId',
     data: { modulo: 'Conciliación' },
-    title: 'Detalle del vale',
     canActivate: [conRol(CONSULTAN)],
-    loadComponent: () => import('./features/voucher/detalle-de-voucher').then((m) => m.DetalleDeVoucher),
+    providers: [CorteActual],
+    loadComponent: () => import('./features/corte/espacio-del-corte').then((m) => m.EspacioDelCorte),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        data: { datos: true, esElCorte: true },
+        title: 'Corte',
+        loadComponent: () => import('./features/corte/corte').then((m) => m.Corte),
+      },
+      {
+        path: 'estado-cuenta',
+        data: { datos: true },
+        title: 'Estado de cuenta',
+        loadComponent: () => import('./features/estado-cuenta/estado-cuenta').then((m) => m.EstadoCuenta),
+      },
+      {
+        path: 'cruces',
+        data: { datos: true },
+        title: 'Cruces por confirmar',
+        loadComponent: () => import('./features/cruces-propuestos/cruces-propuestos').then((m) => m.CrucesPropuestos),
+      },
+      {
+        path: 'errores',
+        data: { conPanel: true, datos: true },
+        title: 'Errores',
+        loadComponent: () => import('./features/errores/errores').then((m) => m.Errores),
+      },
+      {
+        path: 'vales',
+        data: { datos: true },
+        title: 'Vales',
+        loadComponent: () => import('./features/corte/vales').then((m) => m.ValesDelCorte),
+      },
+      {
+        path: 'vales/:transaccionId',
+        title: 'Detalle del vale',
+        loadComponent: () => import('./features/voucher/detalle-de-voucher').then((m) => m.DetalleDeVoucher),
+      },
+      {
+        // Quien opera, y el auditor en consulta (AP-417, AP-425)
+        path: 'erp',
+        data: { modulo: 'Salidas' },
+        title: 'Archivo para el ERP',
+        canActivate: [conRol([...OPERAN, 'AUDITOR'])],
+        loadComponent: () => import('./features/exportacion/exportacion').then((m) => m.Exportacion),
+      },
+      {
+        path: 'exportables',
+        data: { modulo: 'Salidas' },
+        title: 'Exportables',
+        loadComponent: () => import('./features/exportables/exportables').then((m) => m.Exportables),
+      },
+      // Las direcciones de antes dentro del corte
+      { path: 'cruces-propuestos', redirectTo: 'cruces' },
+      { path: 'vouchers/:transaccionId', redirectTo: 'vales/:transaccionId' },
+    ],
   },
-  {
-    path: 'cortes/:corteId/estado-cuenta',
-    data: { modulo: 'Conciliación', datos: true },
-    title: 'Estado de cuenta',
-    canActivate: [conRol(CONSULTAN)],
-    loadComponent: () => import('./features/estado-cuenta/estado-cuenta').then((m) => m.EstadoCuenta),
-  },
-  {
-    path: 'cortes/:corteId/cruces-propuestos',
-    data: { modulo: 'Conciliación', datos: true },
-    title: 'Cruces por confirmar',
-    canActivate: [conRol(CONSULTAN)],
-    loadComponent: () => import('./features/cruces-propuestos/cruces-propuestos').then((m) => m.CrucesPropuestos),
-  },
-  {
-    path: 'cortes/:corteId/exportables',
-    data: { modulo: 'Salidas' },
-    title: 'Exportables',
-    canActivate: [conRol(CONSULTAN)],
-    loadComponent: () => import('./features/exportables/exportables').then((m) => m.Exportables),
-  },
+  // Las direcciones de antes fuera del corte, con sus parámetros (`?rastro=` en errores)
   {
     path: 'errores/:corteId',
-    data: { modulo: 'Conciliación', conPanel: true, datos: true },
-    title: 'Errores',
-    canActivate: [conRol(CONSULTAN)],
-    loadComponent: () => import('./features/errores/errores').then((m) => m.Errores),
+    redirectTo: ({ params, queryParams }) => inject(Router).createUrlTree(['/cortes', params['corteId'], 'errores'], { queryParams }),
+  },
+  {
+    path: 'exportacion/:corteId',
+    redirectTo: ({ params, queryParams }) => inject(Router).createUrlTree(['/cortes', params['corteId'], 'erp'], { queryParams }),
   },
   {
     path: 'sobrantes',
@@ -86,13 +121,6 @@ export const routes: Routes = [
     title: 'Sobrantes',
     canActivate: [conRol(CONSULTAN)],
     loadComponent: () => import('./features/sobrantes/sobrantes').then((m) => m.Sobrantes),
-  },
-  {
-    path: 'exportacion/:corteId',
-    data: { modulo: 'Salidas' },
-    title: 'Archivo para el ERP',
-    canActivate: [conRol(OPERAN)],
-    loadComponent: () => import('./features/exportacion/exportacion').then((m) => m.Exportacion),
   },
   {
     path: 'historico',

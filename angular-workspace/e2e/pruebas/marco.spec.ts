@@ -54,30 +54,26 @@ test.describe('Marco del panel (rediseño, plan §5)', () => {
     }
   });
 
-  test('CP-RNF070-54 sin corte, una entrada del menú de un corte dice en «Cortes» qué falta, y el corte elegido abre esa pantalla', async ({
+  test('CP-RNF070-54 un enlace de antes con la pantalla pedida (`/corridas?para=`) lleva a «Cortes», que dice qué falta, y el corte elegido abre esa pestaña', async ({
     page,
   }) => {
     const { sinRespuesta } = await conApiSintetica(page, { ...apiDelEstadoDeCuenta7(), ...apiDeLosCortes() });
-    await page.goto('/corridas');
-    const menu = page.getByRole('navigation', { name: 'Principal' });
+    await page.goto('/corridas?para=estado-cuenta');
+    await expect(page).toHaveURL(/\/cortes\?para=estado-cuenta$/);
     const aviso = page.locator('[role="status"] .nota');
-    await expect(page.locator('tbody tr')).toHaveCount(3);
-    await expect(aviso).toHaveCount(0);
-
-    // Ya en «Cortes», otra entrada del menú de un corte se nota: cambia el aviso (AP-319)
-    await menu.getByRole('link', { name: /^Errores ?: elija primero un corte$/ }).click();
-    await expect(page).toHaveURL(/\/corridas\?para=errores$/);
-    await expect(aviso).toHaveText('Para ver los errores, elija primero un corte: pulse su periodo en la tabla.');
-    await menu.getByRole('link', { name: /^Estado de cuenta ?: elija primero un corte$/ }).click();
-    await expect(aviso).toHaveText(
-      'Para ver el estado de cuenta, elija primero un corte: pulse su periodo en la tabla.',
-    );
+    await expect(aviso).toHaveText('Para ver el estado de cuenta, elija primero un corte: pulse su periodo en la tabla.');
 
     await page.getByRole('link', { name: /al 17-nov-2026 ?: ver el estado de cuenta$/ }).click();
     await expect(page).toHaveURL(/\/cortes\/7\/estado-cuenta$/);
     await expect(page.getByRole('region', { name: 'Control del corte' })).toBeVisible();
-    // El corte queda recordado: el menú ya lleva a sus pantallas
-    await expect(menu.getByRole('link', { name: 'Errores', exact: true })).toHaveAttribute('href', '/errores/7');
+    // El corte queda recordado: el menú lleva a él, y sus pantallas son pestañas (NAV-1, NAV-3)
+    const menu = page.getByRole('navigation', { name: 'Principal' });
+    await expect(menu.getByRole('link', { name: /Último corte abierto/ })).toHaveAttribute('href', '/cortes/7');
+    await expect(menu.getByRole('link', { name: 'Errores', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('tablist', { name: 'Pantallas del corte' }).getByRole('tab', { name: /^Estado de cuenta/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     expect(sinRespuesta).toEqual([]);
   });
 });

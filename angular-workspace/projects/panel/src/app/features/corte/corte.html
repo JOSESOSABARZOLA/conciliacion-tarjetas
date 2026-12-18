@@ -12,10 +12,6 @@
     <conc-estado conc-estados dominio="corte" [codigo]="datos.estado" />
     <!-- Solo navegación (AP-325): la acción de la etapa va en el panel del paso actual, debajo de la franja. -->
     <ng-container conc-acciones>
-      <a mat-button [routerLink]="['/cortes', datos.corteId, 'estado-cuenta']">Estado de cuenta</a>
-      @if (opera) {
-        <a mat-button [routerLink]="['/exportacion', datos.corteId]">Archivo para el ERP</a>
-      }
       @if (ultimaCompletada() || puedeOperar()) {
         <button mat-icon-button type="button" aria-label="Más acciones" title="Más acciones" [matMenuTriggerFor]="mas">
           <conc-icono nombre="mas-opciones" />
@@ -170,7 +166,7 @@
       </div>
       <div class="descargas">
         @if (crucesPorDecidir() > 0) {
-          <a mat-stroked-button [routerLink]="['/cortes', datos.corteId, 'cruces-propuestos']">
+          <a mat-stroked-button [routerLink]="['/cortes', datos.corteId, 'cruces']">
             Revisar los cruces propuestos
           </a>
         } @else {
@@ -275,11 +271,7 @@
     </div>
   </div>
 
-  <section class="seccion" aria-labelledby="titulo-vouchers">
-    <conc-transacciones-del-corte [corteId]="datos.corteId" [marcas]="marcas(datos.bancoId)" [version]="version()">
-      <h2 conc-titulo id="titulo-vouchers" class="titulo-seccion">Vales del corte</h2>
-    </conc-transacciones-del-corte>
-  </section>
+  <!-- Los vales del corte, en su pestaña (UXD-20) -->
   <!-- Sin la tabla «Liquidaciones»: están, con su acreditación, en el estado de cuenta del encabezado (I2-D12). -->
 } @else if (!error()) {
   <conc-cargando [lineas]="6" texto="Cargando el corte" />

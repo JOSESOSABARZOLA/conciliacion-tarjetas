@@ -315,7 +315,7 @@ describe('Errores', () => {
     const enlace = Array.from(elemento.querySelectorAll<HTMLAnchorElement>('tbody tr a')).find((candidato) =>
       candidato.textContent?.includes('Ver vale'),
     ) as HTMLAnchorElement;
-    expect(enlace.getAttribute('href')).toBe('/cortes/7/vouchers/51');
+    expect(enlace.getAttribute('href')).toBe('/cortes/7/vales/51');
   });
 
   it('CP-037-03-2 descartar pide la justificación y aplica la acción a los elegidos', async () => {

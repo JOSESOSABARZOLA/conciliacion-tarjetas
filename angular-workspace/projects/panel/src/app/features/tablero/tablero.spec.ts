@@ -100,7 +100,7 @@ describe('Tablero', () => {
     expect(tarjeta.textContent).toContain('Sin registrar');
     const bandeja = elemento.querySelector('conc-lista-de-tareas a') as HTMLAnchorElement;
     expect(bandeja.textContent).toContain('Ir a la bandeja');
-    expect(bandeja.getAttribute('href')).toBe('/errores/7');
+    expect(bandeja.getAttribute('href')).toBe('/cortes/7/errores');
   });
 
   it('CP-050-01-11 una semana sin cortes lo dice y ofrece ver la más reciente, que pide el corte más reciente', async () => {
