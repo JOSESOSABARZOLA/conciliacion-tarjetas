@@ -21,8 +21,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
     }
     .linea {
       height: 1rem;
-      border-radius: 0.25rem;
-      background: var(--mat-sys-surface-container-high);
+      border-radius: var(--conc-radio-pequeno);
+      background: var(--conc-esqueleto);
       animation: pulso 1.4s ease-in-out infinite;
     }
     @keyframes pulso {

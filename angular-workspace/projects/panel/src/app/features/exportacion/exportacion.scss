@@ -47,7 +47,7 @@
     align-items: flex-start;
     gap: 8px;
     padding: 10px 12px;
-    border-radius: 8px;
+    border-radius: var(--conc-radio-control);
   }
 
   a {
@@ -97,7 +97,7 @@
   div {
     padding: 12px 16px;
     border: 1px solid var(--conc-borde);
-    border-radius: 8px;
+    border-radius: var(--conc-radio-control);
   }
 
   dt {
@@ -130,7 +130,7 @@
   gap: 12px;
   padding: 16px;
   border: 1px solid var(--conc-borde);
-  border-radius: 8px;
+  border-radius: var(--conc-radio-control);
   background: var(--conc-fondo);
 
   p {

@@ -213,7 +213,7 @@ function listaDeOrigen(estado: unknown): string | null {
     .llave {
       margin-inline-start: 8px;
       padding: 0 6px;
-      border-radius: 4px;
+      border-radius: var(--conc-radio-pequeno);
       background: var(--conc-llave);
       color: var(--conc-texto);
       font-size: 11px;

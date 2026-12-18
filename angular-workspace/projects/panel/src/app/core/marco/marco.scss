@@ -15,7 +15,7 @@
 // (AP-240; plan del rediseño §5).
 .menu {
   --mat-sidenav-container-background-color: var(--conc-marca);
-  --mat-sidenav-container-text-color: #ffffff;
+  --mat-sidenav-container-text-color: var(--conc-sobre-marca);
   --mat-sidenav-container-divider-color: transparent;
   --mat-sidenav-container-shape: 0;
   width: var(--conc-ancho-menu);
@@ -35,7 +35,7 @@
   display: inline-flex;
   padding: 6px 12px;
   border-radius: 10px;
-  background: #ffffff;
+  background: var(--conc-sobre-marca);
 
   picture {
     display: block;
@@ -52,7 +52,7 @@
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--conc-sobre-marca);
 }
 
 .grupo {
@@ -62,7 +62,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #ffffff;
+  color: var(--conc-sobre-marca);
 }
 
 .menu ul {
@@ -81,23 +81,23 @@
   min-height: 40px;
   padding: 0 12px;
   border-radius: var(--conc-radio-control);
-  color: #ffffff;
+  color: var(--conc-sobre-marca);
   text-decoration: none;
   font-weight: 500;
 }
 
 .menu a:hover {
   background: var(--conc-marca-intenso);
-  color: #ffffff;
+  color: var(--conc-sobre-marca);
 }
 
 .menu a:focus-visible {
-  outline: 2px solid #ffffff;
+  outline: 2px solid var(--conc-sobre-marca);
   outline-offset: 2px;
 }
 
 .menu a.activo {
-  background: #ffffff;
+  background: var(--conc-sobre-marca);
   color: var(--conc-marca-oscuro);
   font-weight: 600;
 }
@@ -110,7 +110,7 @@
 .barra {
   position: sticky;
   top: 0;
-  z-index: 3;
+  z-index: var(--conc-capa-barra);
   display: flex;
   align-items: center;
   gap: 12px;

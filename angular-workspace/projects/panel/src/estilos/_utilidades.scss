@@ -1,0 +1,56 @@
+// Utilidades de una sola responsabilidad: cifras, datos monoespaciados, fechas y texto solo para el lector de pantalla.
+
+.texto-secundario {
+  color: var(--conc-texto-secundario);
+}
+
+.ayuda {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--conc-texto-secundario);
+}
+
+// Visible solo para el lector de pantalla.
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// Un texto largo en una tabla ancha no se estrecha a una palabra por línea: la tabla se desplaza en su caja.
+.texto-largo {
+  min-width: 16rem;
+}
+
+// Una fecha no se parte por sus guiones.
+.fecha {
+  white-space: nowrap;
+}
+
+.numero {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.importe {
+  font-family: var(--conc-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+// Lote, voucher, autorización, documentos y huellas.
+.mono {
+  font-family: var(--conc-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.huella {
+  font-family: var(--conc-mono);
+  font-size: 0.8em;
+  overflow-wrap: anywhere;
+}

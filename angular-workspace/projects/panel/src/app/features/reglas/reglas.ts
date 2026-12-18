@@ -74,7 +74,7 @@ const TITULO_DEL_ARCHIVO: Record<string, string> = {
     .contenido-del-archivo {
       margin: 8px 0 0;
       padding: 12px;
-      border-radius: 8px;
+      border-radius: var(--conc-radio-control);
       background: var(--conc-fondo);
     }
   `,

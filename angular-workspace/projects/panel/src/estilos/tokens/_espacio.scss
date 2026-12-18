@@ -1,0 +1,25 @@
+// Espacio, tamaños y anchos (UX-02 01 §5 y §6, 02 §2.3). Los espacios van en px: el diseño se mantiene estable cuando la
+// persona agranda la letra.
+:root {
+  --conc-espacio-1: 4px;
+  --conc-espacio-2: 8px;
+  --conc-espacio-3: 12px;
+  --conc-espacio-4: 16px;
+  --conc-espacio-5: 20px;
+  --conc-espacio-6: 24px;
+  --conc-espacio-8: 32px;
+  --conc-espacio-10: 40px;
+
+  // Controles y filas de 40 px (D8).
+  --conc-alto-control: 40px;
+  --conc-alto-fila: 40px;
+  --conc-alto-barra: 64px;
+
+  --conc-ancho-menu: 232px;
+  --conc-ancho-pagina: 1240px;
+  --conc-ancho-pagina-con-panel: 1320px;
+  --conc-ancho-pagina-datos: 1600px;
+  --conc-ancho-lectura: 960px;
+  --conc-ancho-panel-min: 320px;
+  --conc-ancho-panel-max: 420px;
+}

@@ -81,7 +81,7 @@ export interface EnlaceDeTarjeta {
       gap: 4px;
       min-height: 24px;
       padding: 0 10px 0 6px;
-      border-radius: 999px;
+      border-radius: var(--conc-radio-pildora);
       font-size: 12px;
       line-height: 16px;
       font-weight: 600;

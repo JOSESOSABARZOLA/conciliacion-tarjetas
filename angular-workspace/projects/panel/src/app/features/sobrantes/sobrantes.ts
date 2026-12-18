@@ -60,7 +60,7 @@ const ESTADOS_DEL_SOBRANTE = ['REGISTRADO', 'EXPORTADO', 'CONTABILIZADO', 'RECLA
     .barra-de-seleccion {
       margin: 0 0 12px;
       padding: 8px 12px;
-      border-radius: 8px;
+      border-radius: var(--conc-radio-control);
       background: var(--conc-marca-suave);
     }
     .cuantos {

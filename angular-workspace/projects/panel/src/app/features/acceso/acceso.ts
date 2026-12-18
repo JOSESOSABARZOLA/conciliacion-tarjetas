@@ -42,7 +42,7 @@ import { Sesion } from '../../core/sesion/sesion';
       gap: 48px;
       padding: 48px;
       background: var(--conc-marca);
-      color: #ffffff;
+      color: var(--conc-sobre-marca);
     }
     .marca {
       display: flex;
@@ -53,8 +53,8 @@ import { Sesion } from '../../core/sesion/sesion';
       align-self: flex-start;
       display: inline-flex;
       padding: 10px 16px;
-      border-radius: 12px;
-      background: #ffffff;
+      border-radius: var(--conc-radio-tarjeta);
+      background: var(--conc-superficie);
     }
     .placa img {
       display: block;

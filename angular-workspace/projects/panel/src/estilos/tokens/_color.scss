@@ -1,0 +1,50 @@
+// Los colores del panel por papel, no por tono (UX-02 01 §2 y 02 §2.1). Ninguna pantalla usa un color suelto: si hace
+// falta uno nuevo, se añade aquí con su contraste comprobado (estilos/contraste.spec.ts).
+:root {
+  // Marca. Sobre el azul suave, el texto va en el azul intenso: el de la marca solo da 4,0:1 (§3.3).
+  --conc-marca: #276cf0;
+  --conc-marca-intenso: #1f5bd1;
+  --conc-marca-oscuro: #05243f;
+  --conc-marca-suave: #e6eefd;
+  --conc-llave: #d6e8f8;
+  // La zona para soltar un archivo y la opción elegida, en el azul más tenue del prototipo (AP-313).
+  --conc-marca-tenue: #f2f8fe;
+  --conc-borde-zona: #b3d4f0;
+  // Texto, iconos y placas sobre el azul del menú (15,8:1 el azul marino sobre blanco; 4,7:1 el blanco sobre el azul).
+  --conc-sobre-marca: #ffffff;
+
+  // Neutros. El azul nunca va como texto sobre el fondo gris (4,3:1), solo sobre blanco.
+  --conc-texto: #05243f;
+  --conc-texto-secundario: #5a6576;
+  --conc-fondo: #f5f6f8;
+  --conc-superficie: #ffffff;
+  --conc-borde: #e3e6eb;
+  --conc-borde-control: #d5dae1;
+  --conc-separador: #edf0f3;
+  --conc-cabecera-tabla: #f8f9fb;
+  --conc-fila-hover: #fafbfc;
+  // Las líneas del esqueleto de carga: el mismo tono que `surface-container-high` del tema.
+  --conc-esqueleto: #eef0f3;
+  // Detrás de un panel o un diálogo que se abre encima.
+  --conc-velo: rgb(5 36 63 / 32%);
+
+  // Los cinco papeles de estado, texto sobre su contenedor: de 6,4:1 a 7,2:1 (D2).
+  --conc-exito: #166534;
+  --conc-exito-contenedor: #dcfce7;
+  --conc-advertencia: #92400e;
+  --conc-advertencia-contenedor: #fef3c7;
+  --conc-peligro: #991b1b;
+  --conc-peligro-contenedor: #fee2e2;
+  --conc-peligro-suave: #fef2f2;
+  --conc-informacion: #1e40af;
+  --conc-informacion-contenedor: #dbeafe;
+  --conc-neutro: #475569;
+  --conc-neutro-contenedor: #eef1f5;
+
+  // Barras y medidores, nunca texto: todos llegan a 3:1 sobre blanco (D3).
+  --conc-barra-peligro: #dc2626;
+  --conc-barra-advertencia: #b45309;
+  --conc-barra-exito: #16a34a;
+  --conc-barra-informacion: #0284c7;
+  --conc-barra-neutro: #64748b;
+}

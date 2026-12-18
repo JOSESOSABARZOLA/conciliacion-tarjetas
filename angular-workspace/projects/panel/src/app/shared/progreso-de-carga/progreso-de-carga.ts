@@ -82,11 +82,11 @@ const DECIMALES = new Intl.NumberFormat('es-EC', { minimumFractionDigits: 1, max
       --mat-progress-bar-active-indicator-height: 8px;
       --mat-progress-bar-track-height: 8px;
       --mat-progress-bar-track-shape: 4px;
-      border-radius: 4px;
+      border-radius: var(--conc-radio-pequeno);
     }
     .barra-quieta {
       height: 8px;
-      border-radius: 4px;
+      border-radius: var(--conc-radio-pequeno);
       background: var(--conc-marca-suave);
     }
     .detalle,

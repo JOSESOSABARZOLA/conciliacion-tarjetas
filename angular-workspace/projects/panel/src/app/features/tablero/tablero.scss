@@ -55,14 +55,14 @@
     display: block;
     height: 6px;
     margin-top: 4px;
-    border-radius: 999px;
+    border-radius: var(--conc-radio-pildora);
     overflow: hidden;
     background: var(--conc-marca-suave);
 
     span {
       display: block;
       height: 100%;
-      border-radius: 999px;
+      border-radius: var(--conc-radio-pildora);
       background: var(--conc-marca);
     }
   }

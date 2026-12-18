@@ -1,0 +1,15 @@
+// Radios, bordes y sombras (UX-02 01 §8 a §10, 02 §2.4). El panel es plano: la sombra solo dice que algo está encima.
+:root {
+  --conc-radio-pequeno: 4px;
+  --conc-radio-control: 8px;
+  --conc-radio-tarjeta: 12px;
+  --conc-radio-pildora: 999px;
+
+  --conc-borde-ancho: 1px;
+  --conc-foco-ancho: 2px;
+  --conc-foco-separacion: 2px;
+  --conc-acento-ancho: 3px;
+
+  --conc-sombra-fija: 0 -2px 8px rgb(5 36 63 / 8%);
+  --conc-sombra-panel: -8px 0 24px rgb(5 36 63 / 16%);
+}

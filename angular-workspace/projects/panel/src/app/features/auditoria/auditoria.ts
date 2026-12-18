@@ -91,7 +91,7 @@ const TAMANO = 50;
       margin: 0;
       padding: 12px;
       overflow-x: auto;
-      border-radius: 8px;
+      border-radius: var(--conc-radio-control);
       background: var(--conc-fondo);
       white-space: pre-wrap;
       overflow-wrap: anywhere;

@@ -105,7 +105,7 @@ interface FilaDeComparacion {
     .contador {
       margin: 0;
       padding: 2px 10px;
-      border-radius: 999px;
+      border-radius: var(--conc-radio-pildora);
       background: var(--conc-advertencia-contenedor);
       color: var(--conc-advertencia);
       font-size: 12px;

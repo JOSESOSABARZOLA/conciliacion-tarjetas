@@ -33,7 +33,7 @@ import { Icono } from '../icono/icono';
     .rechazados {
       padding: 12px 16px;
       border-left: 4px solid var(--mat-sys-error);
-      border-radius: 0.25rem;
+      border-radius: var(--conc-radio-pequeno);
       background: var(--mat-sys-error-container);
       color: var(--mat-sys-on-error-container);
     }

@@ -45,7 +45,7 @@ export interface Diagnostico {
       margin: 1rem 0;
       padding: 1rem;
       border-left: 4px solid var(--mat-sys-error);
-      border-radius: 0.25rem;
+      border-radius: var(--conc-radio-pequeno);
       background: var(--mat-sys-error-container);
       color: var(--mat-sys-on-error-container);
     }

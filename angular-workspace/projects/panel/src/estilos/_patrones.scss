@@ -1,0 +1,274 @@
+// Los patrones comunes del panel: títulos, secciones, tablas, filtros, datos y composiciones (UX-02 06 §2).
+// Viven aquí y no en cada componente: el presupuesto de estilo por componente es de 4 kB (angular.json).
+
+// Títulos (D7): uno solo por pantalla, 28/36 en negrita; las secciones, 16/24 en seminegrita.
+.encabezado {
+  margin: 0;
+  font: 700 28px/36px var(--mat-sys-body-medium-font);
+  letter-spacing: -0.01em;
+  color: var(--conc-texto);
+}
+
+.titulo-seccion {
+  margin: 0;
+  font: 600 16px/24px var(--mat-sys-body-medium-font);
+  color: var(--conc-texto);
+}
+
+// Una sección de contenido: blanca, con borde y sin sombra.
+.seccion {
+  background: var(--conc-superficie);
+  border: 1px solid var(--conc-borde);
+  border-radius: var(--conc-radio-tarjeta);
+  padding: 20px 24px;
+  margin: 0 0 24px;
+  min-width: 0;
+
+  > .titulo-seccion,
+  > header {
+    margin-bottom: 12px;
+  }
+}
+
+// Una tabla que no cabe se desplaza dentro de su caja: la página nunca se desplaza a lo ancho.
+.caja-tabla {
+  overflow-x: auto;
+  max-width: 100%;
+
+  > .tabla {
+    margin: 0;
+  }
+}
+
+.seccion > .caja-tabla {
+  max-width: none;
+  margin: 0 -24px;
+  padding: 0;
+
+  .tabla caption {
+    padding-inline: 24px;
+  }
+
+  .tabla th:first-child,
+  .tabla td:first-child {
+    padding-left: 24px;
+  }
+
+  .tabla th:last-child,
+  .tabla td:last-child {
+    padding-right: 24px;
+  }
+}
+
+.tarjeta {
+  max-width: 28rem;
+  margin: 2rem auto;
+}
+
+.campo {
+  width: 100%;
+}
+
+.formulario {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.error {
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-body-large);
+}
+
+.resultado {
+  margin-top: 1.5rem;
+}
+
+// CUI-09: la tabla base. Encabezado fijo al desplazarse, importes a la derecha (.numero), filas de unos 40 px (D8) que
+// se distinguen al pasar el cursor (UI_DESIGN_GUIDELINES §5).
+.tabla {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 1rem 0;
+
+  // Un título de tabla visible es secundario: el de la sección es el h2.
+  caption {
+    padding-bottom: 8px;
+    text-align: left;
+    font: 600 13px/18px var(--mat-sys-body-medium-font);
+    color: var(--conc-texto-secundario);
+  }
+
+  th,
+  td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--conc-separador);
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: var(--conc-capa-fija);
+    padding-top: 10px;
+    padding-bottom: 10px;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--conc-texto-secundario);
+    background: var(--conc-cabecera-tabla);
+    border-bottom-color: var(--conc-borde);
+  }
+
+  tbody tr:hover {
+    background: var(--conc-fila-hover);
+  }
+
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  tfoot th,
+  tfoot td {
+    font-weight: 600;
+    border-top: 1px solid var(--conc-borde);
+    border-bottom: 0;
+  }
+}
+
+// Una regla o un aviso de la pantalla bajo el encabezado, con su icono (rediseño, plan §7).
+.regla {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 16px;
+  color: var(--conc-texto-secundario);
+
+  conc-icono {
+    flex: none;
+  }
+}
+
+// Los filtros de una lista: los campos compactos en fila y sus botones al final (AP-313).
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+
+  mat-form-field {
+    width: 12rem;
+  }
+
+  > .acciones {
+    min-height: 40px;
+  }
+}
+
+// Las acciones de una fila no se parten en dos líneas.
+.tabla .mat-mdc-button-base {
+  white-space: nowrap;
+}
+
+.datos {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+
+  dt {
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 500;
+    color: var(--conc-texto-secundario);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.veredicto {
+  font: 600 16px/24px var(--mat-sys-body-medium-font);
+}
+
+.cuadra {
+  color: var(--conc-exito);
+}
+
+.no-cuadra {
+  color: var(--conc-peligro);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+// En una celda, las acciones siguen siendo celda: con display flex, la fila pierde su alto y su borde.
+.tabla td.acciones {
+  display: table-cell;
+  white-space: nowrap;
+
+  > * + * {
+    margin-left: 8px;
+  }
+}
+
+// Una tabla con su detalle al lado (SCR-017); en pantallas estrechas, el detalle va debajo.
+.con-detalle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+
+  @media (min-width: 70rem) {
+    &:has(> .detalle) {
+      grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+    }
+  }
+
+  .detalle {
+    padding: 1rem;
+    background: var(--conc-superficie);
+    border: 1px solid var(--conc-borde);
+    border-radius: var(--conc-radio-tarjeta);
+    align-self: start;
+
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+// La fila o el elemento elegido: azul suave con el texto en azul marino o en el azul intenso (5,2:1).
+.elegida {
+  background: var(--conc-marca-suave);
+}
+
+// Una rejilla de tarjetas de cifra.
+.cifras-de-la-pantalla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 16px;
+  margin: 0 0 24px;
+}
+
+// Una lista con su panel lateral (conc-panel-lateral): al lado en pantalla ancha, encima en la estrecha.
+.lista-con-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+
+  @media (min-width: 1280px) {
+    &.con-panel-abierto {
+      grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+    }
+  }
+}

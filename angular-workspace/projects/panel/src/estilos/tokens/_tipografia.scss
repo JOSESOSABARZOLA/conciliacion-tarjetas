@@ -1,0 +1,16 @@
+// La tipografía del panel: la del sistema, sin fuentes de Internet (DEC-062), en seis pasos (UX-02 01 §3 y §4).
+:root {
+  --conc-fuente: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --conc-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+
+  --conc-tipo-leyenda: 400 0.75rem/1rem var(--conc-fuente);
+  --conc-tipo-ayuda: 400 0.8125rem/1.125rem var(--conc-fuente);
+  --conc-tipo-cuerpo: 400 0.875rem/1.25rem var(--conc-fuente);
+  --conc-tipo-subtitulo: 600 1rem/1.5rem var(--conc-fuente);
+  --conc-tipo-titulo-dialogo: 600 1.25rem/1.75rem var(--conc-fuente);
+  --conc-tipo-titulo: 700 1.75rem/2.25rem var(--conc-fuente);
+
+  --conc-peso-dato: 500;
+  --conc-peso-semi: 600;
+  --conc-peso-fuerte: 700;
+}

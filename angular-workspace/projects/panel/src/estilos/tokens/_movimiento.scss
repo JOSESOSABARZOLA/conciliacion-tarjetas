@@ -1,0 +1,19 @@
+// Capas y movimiento (UX-02 02 §2.5). Las capas conservan los valores que el panel ya usaba, para no cambiar qué queda
+// encima de qué; los menús, diálogos y avisos usan las capas de CDK, que no se tocan.
+:root {
+  --conc-capa-fija: 1;
+  --conc-capa-barra: 3;
+  --conc-capa-velo: 19;
+  --conc-capa-panel: 20;
+
+  --conc-duracion-corta: 120ms;
+  --conc-duracion-media: 200ms;
+  --conc-curva: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --conc-duracion-corta: 0ms;
+    --conc-duracion-media: 0ms;
+  }
+}

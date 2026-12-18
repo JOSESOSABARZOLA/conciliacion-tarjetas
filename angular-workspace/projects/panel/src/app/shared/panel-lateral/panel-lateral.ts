@@ -86,23 +86,23 @@ let siguienteId = 0;
       top: 0;
       right: 0;
       bottom: 0;
-      z-index: 20;
+      z-index: var(--conc-capa-panel);
       width: min(440px, 100vw);
       max-height: none;
       border-radius: 0;
       border-width: 0 0 0 1px;
-      box-shadow: -8px 0 24px rgb(5 36 63 / 16%);
+      box-shadow: var(--conc-sombra-panel);
     }
     .velo {
       position: fixed;
       inset: 0;
-      z-index: 19;
-      background: rgb(5 36 63 / 32%);
+      z-index: var(--conc-capa-velo);
+      background: var(--conc-velo);
     }
     .cabecera {
       position: sticky;
       top: 0;
-      z-index: 1;
+      z-index: var(--conc-capa-fija);
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
