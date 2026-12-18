@@ -18,7 +18,7 @@ export const VISTA_PREVIA_DEL_CORTE_7: VistaPreviaDeExportacion = {
     { regla: 'CORRIDA_CUADRA', ok: true, detalle: 'La ecuación de control cuadra', lineasInvalidas: [] },
     { regla: 'LINEAS_COMPLETAS', ok: true, detalle: 'Cada línea tiene cuenta, valor y documento', lineasInvalidas: [] },
   ],
-  control: { banco: '4910.44', cxc: '668.47', erroresMasSobrantes: '4241.97', cuadra: true },
+  control: { banco: '4910.44', cxc: '668.47', erroresMasSobrantes: '4241.97', diferenciasAceptadas: '0.00', cuadra: true },
   preview: [
     {
       plantilla: 'CXC',

@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -25,6 +26,10 @@ export interface DatosDeJustificacion {
   destructiva: boolean;
   /** La etiqueta del campo; por omisión, «Motivo». */
   etiqueta?: string;
+  /** El largo máximo del motivo, si la API admite otro; por omisión, 500. */
+  largo?: number;
+  /** Una casilla que hay que marcar para hacer la acción («Confirmo que el ERP no importó este archivo»). */
+  casilla?: { texto: string; siFalta: string };
   /**
    * La acción, que pone la pantalla: recibe el motivo y llama a la API. Si falla, rechaza con el diagnóstico
    * (`diagnosticoDe()`) y el diálogo lo muestra sin perder lo escrito. Sin ella, el diálogo solo devuelve el motivo.
@@ -39,7 +44,15 @@ export interface DatosDeJustificacion {
  */
 @Component({
   selector: 'conc-dialogo-con-justificacion',
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule, TarjetaDeDiagnostico],
+  imports: [
+    ReactiveFormsModule,
+    MatDialogModule,
+    MatButtonModule,
+    MatCheckboxModule,
+    MatFormFieldModule,
+    MatInputModule,
+    TarjetaDeDiagnostico,
+  ],
   template: `
     <h2 mat-dialog-title>{{ datos.titulo }}</h2>
     <form [formGroup]="formulario" (ngSubmit)="confirmar()">
@@ -60,6 +73,12 @@ export interface DatosDeJustificacion {
             <mat-error>Escriba el motivo.</mat-error>
           }
         </mat-form-field>
+        @if (datos.casilla; as casilla) {
+          <mat-checkbox formControlName="confirma">{{ casilla.texto }}</mat-checkbox>
+          @if (confirma.touched && confirma.invalid) {
+            <p class="falta-la-casilla" role="alert">{{ casilla.siFalta }}</p>
+          }
+        }
         @if (error(); as diagnostico) {
           <conc-diagnostico [diagnostico]="diagnostico" />
         }
@@ -84,19 +103,28 @@ export interface DatosDeJustificacion {
       padding-left: var(--conc-espacio-5);
       font-weight: var(--conc-peso-dato);
     }
+    .falta-la-casilla {
+      margin: var(--conc-espacio-1) 0 0;
+      color: var(--conc-peligro);
+    }
   `,
 })
 export class DialogoConJustificacion {
   private readonly dialogo = inject<MatDialogRef<DialogoConJustificacion, string>>(MatDialogRef);
   protected readonly datos = inject<DatosDeJustificacion>(MAT_DIALOG_DATA);
-  protected readonly largo = LARGO_DEL_MOTIVO;
+  protected readonly largo = this.datos.largo ?? LARGO_DEL_MOTIVO;
 
   protected readonly motivo = new FormControl('', {
     nonNullable: true,
-    validators: [Validators.required, Validators.maxLength(LARGO_DEL_MOTIVO)],
+    validators: [Validators.required, Validators.maxLength(this.largo)],
+  });
+  /** La casilla, solo si la acción la pide. */
+  protected readonly confirma = new FormControl(false, {
+    nonNullable: true,
+    validators: this.datos.casilla ? [Validators.requiredTrue] : [],
   });
   /** Con su grupo: un formulario sin [formGroup] se enviaría de forma nativa y recargaría la página. */
-  protected readonly formulario = new FormGroup({ motivo: this.motivo });
+  protected readonly formulario = new FormGroup({ motivo: this.motivo, confirma: this.confirma });
   protected readonly guardando = signal(false);
   protected readonly error = signal<Diagnostico | null>(null);
 
@@ -109,8 +137,9 @@ export class DialogoConJustificacion {
       return;
     }
     const texto = this.motivo.value.trim();
-    if (this.motivo.invalid || texto === '') {
+    if (this.formulario.invalid || texto === '') {
       this.motivo.markAsTouched();
+      this.confirma.markAsTouched();
       return;
     }
     if (!this.datos.guardar) {

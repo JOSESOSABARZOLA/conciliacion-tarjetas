@@ -62,8 +62,12 @@ const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica; antes?
     ruta: '/cortes/7/erp',
     api: () => apiDeLaExportacion7(),
     antes: async (page) => {
-      await page.getByLabel('Fecha contable').fill('30/11/2026');
-      await page.getByRole('button', { name: 'Ver la vista previa' }).click();
+      // Por debajo de 1024 px no se genera (UXS-12): solo hay vista previa en el escritorio
+      await page.getByRole('region', { name: 'Antes de generar' }).locator('li').first().waitFor();
+      if ((await page.getByLabel('Fecha contable').count()) > 0) {
+        await page.getByLabel('Fecha contable').fill('30/11/2026');
+        await page.getByRole('button', { name: 'Ver la vista previa' }).click();
+      }
     },
   },
   { nombre: 'exportables', ruta: '/cortes/7/exportables', api: () => apiDeLasConsultas() },

@@ -68,7 +68,7 @@ function ponerFecha(elemento: HTMLElement): void {
 
 describe('Exportacion', () => {
   it('al enviar el formulario pide el archivo de cuentas por cobrar del corte, sin recargar la página', async () => {
-    const { http, elemento } = await abrir();
+    const { fixture, http, elemento } = await abrir();
     expect(elemento.textContent).toContain('USD 1.520,30');
     ponerFecha(elemento);
 
@@ -76,6 +76,14 @@ describe('Exportacion', () => {
     elemento.querySelector('form')?.dispatchEvent(envio);
 
     expect(envio.defaultPrevented).toBe(true);
+    // Generar se confirma con la fecha contable y lo que hay por exportar, con las cifras del servidor (UXS-12)
+    await fixture.whenStable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.textContent).toContain('03-dic-2026');
+    expect(dialogo.textContent).toContain('14 líneas · USD 1.520,30');
+    expect(dialogo.textContent).toContain('Sin vista previa');
+    boton(dialogo, 'Generar')?.click();
+    await fixture.whenStable();
     const generar = http.expectOne('/api/v1/exportaciones');
     expect(generar.request.body).toEqual({
       corteId: 7,
@@ -134,7 +142,8 @@ describe('Exportacion', () => {
 
     boton(filas[0] as HTMLElement, 'Anular')?.click();
     await fixture.whenStable();
-    const dialogo = document.querySelector('conc-anular-exportacion') as HTMLElement;
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.textContent).toContain('cxc-diners-2026-11-16-2026-12-03.csv');
     const motivo = dialogo.querySelector('textarea') as HTMLTextAreaElement;
     motivo.value = 'Se generó con la fecha equivocada';
     motivo.dispatchEvent(new Event('input'));
@@ -159,7 +168,8 @@ describe('Exportacion', () => {
     const generar = Array.from(elemento.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Generar'),
     ) as HTMLButtonElement;
-    expect(generar.disabled).toBe(true);
+    // Deshabilitado sin perder el foco (UXK-12)
+    expect(generar.getAttribute('aria-disabled')).toBe('true');
     const motivo = elemento.querySelector(`#${generar.getAttribute('aria-describedby')}`);
     expect(motivo?.textContent).toBe('Todo lo conciliado ya está en un archivo generado.');
   });
@@ -174,6 +184,32 @@ describe('Exportacion', () => {
     expect(elemento.querySelector('conc-acciones-de-fila')).toBeNull();
     expect(elemento.textContent).toContain('Antes de generar');
     expect(elemento.textContent).toContain(GENERADA.nombre);
+  });
+
+  it('CP-RNF070-130 «Antes de generar» va primero y pone arriba lo que bloquea', async () => {
+    const { elemento } = await abrir();
+    const secciones = Array.from(elemento.querySelectorAll('section.seccion h2')).map((h2) => h2.textContent?.trim());
+    expect(secciones.slice(0, 2)).toEqual(['Antes de generar', 'Generar un archivo nuevo']);
+    const condiciones = Array.from(elemento.querySelectorAll('.condiciones li'));
+    expect(condiciones[0].classList).toContain('no-cumple');
+    expect(condiciones[0].textContent).toContain('4 errores abiertos');
+    expect(condiciones[0].querySelector('a')?.getAttribute('href')).toBe('/cortes/7/errores');
+  });
+
+  it('CP-RNF070-131 si una acción sobre un archivo falla, el error se explica junto a él', async () => {
+    const { fixture, http, elemento } = await abrir([GENERADA]);
+    boton(elemento.querySelector('.comprobante') as HTMLElement, 'Marcar entregado')?.click();
+    await fixture.whenStable();
+    boton(document.querySelector('mat-dialog-container') as HTMLElement, 'Marcar entregado')?.click();
+    await fixture.whenStable();
+    http.expectOne('/api/v1/exportaciones/21/depositada').flush(
+      { title: 'Conflicto', quePaso: 'El archivo ya no está generado.' },
+      { status: 409, statusText: 'Conflicto' },
+    );
+    await new Promise((listo) => setTimeout(listo, 0));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(elemento.querySelector('.comprobante conc-diagnostico')?.textContent).toContain('El archivo ya no está generado.');
   });
 });
 

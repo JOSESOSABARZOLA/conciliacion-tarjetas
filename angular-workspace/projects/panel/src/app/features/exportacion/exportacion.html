@@ -1,19 +1,18 @@
 <conc-encabezado
   [titulo]="titulo()"
   [contexto]="contexto()"
->
-  <ng-container conc-acciones>
-    <a mat-stroked-button [routerLink]="['/cortes', corte()]">
-      <conc-icono nombre="anterior" />
-      Volver al corte
-    </a>
-  </ng-container>
-</conc-encabezado>
+/>
 
 @if (soloConsulta) {
   <p class="regla" role="note">
     <conc-icono nombre="informacion" />
     <span>Consulta: las acciones sobre el archivo para el ERP las hace quien opera.</span>
+  </p>
+} @else if (fueraDelEscritorio()) {
+  <!-- La exportación no se ofrece fuera del escritorio (RESPONSIVE_DESIGN §3; UXS-12) -->
+  <p class="regla" role="note">
+    <conc-icono nombre="informacion" />
+    <span>Para generar el archivo, use un equipo de escritorio.</span>
   </p>
 }
 
@@ -26,7 +25,32 @@
   </span>
 </p>
 
-<div class="generacion">
+<!-- Primero lo que bloquea; después, generar; después, la vista previa; al final, los archivos (UXS-12) -->
+<section class="seccion" aria-labelledby="titulo-antes">
+  <h2 id="titulo-antes" class="titulo-seccion">Antes de generar</h2>
+  @if (cargado()) {
+    <ul class="condiciones">
+      @for (condicion of condiciones(); track $index) {
+        <li [class]="condicion.clase">
+          <conc-icono [nombre]="condicion.icono" />
+          <span>
+            @if (condicion.etiqueta) {
+              <strong>{{ condicion.etiqueta }}</strong>
+            }
+            {{ condicion.texto }}
+            @if (condicion.enlace; as enlace) {
+              <a [routerLink]="enlace.ruta">{{ enlace.texto }}</a>
+            }
+          </span>
+        </li>
+      }
+    </ul>
+  } @else {
+    <conc-cargando [lineas]="3" texto="Cargando las validaciones" />
+  }
+</section>
+
+@if (actua()) {
   <section class="seccion" aria-labelledby="titulo-generar">
     <h2 id="titulo-generar" class="titulo-seccion">Generar un archivo nuevo</h2>
     @if (opciones(); as datos) {
@@ -40,7 +64,6 @@
         }
       </ul>
     }
-    @if (!soloConsulta) {
     <form class="campos" [formGroup]="formulario" (ngSubmit)="generar()">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Fecha contable</mat-label>
@@ -55,84 +78,25 @@
         Exportar solo lo conciliado aunque queden errores abiertos
       </mat-checkbox>
       <div class="acciones">
-        <button mat-stroked-button type="button" [disabled]="enviando()" (click)="previsualizar()">
-          Ver la vista previa
+        <button mat-stroked-button type="button" [disabled]="enviando()" [disabledInteractive]="true" (click)="previsualizar()">
+          {{ haciendo() === 'vista-previa' ? 'Preparando la vista previa…' : 'Ver la vista previa' }}
         </button>
         <button
           mat-flat-button
           type="submit"
           [disabled]="enviando() || motivoParaNoGenerar() !== null"
+          [disabledInteractive]="true"
           [attr.aria-describedby]="motivoParaNoGenerar() ? 'motivo-generar' : null"
         >
-          Generar el archivo
+          {{ haciendo() === 'generar' ? 'Generando…' : 'Generar el archivo' }}
         </button>
       </div>
       @if (motivoParaNoGenerar(); as motivo) {
         <p id="motivo-generar" class="motivo">{{ motivo }}</p>
       }
     </form>
-    }
   </section>
-
-  <section class="seccion" aria-labelledby="titulo-antes">
-    <h2 id="titulo-antes" class="titulo-seccion">Antes de generar</h2>
-    <ul class="condiciones">
-      @if (opciones(); as datos) {
-        @if (datos.erroresPendientes === 0) {
-          <li class="cumple">
-            <conc-icono nombre="verificacion" />
-            <span><strong>Cumple:</strong> el corte no tiene errores abiertos</span>
-          </li>
-        } @else {
-          <li [class.no-cumple]="!parcial()" [class.aviso]="parcial()">
-            <conc-icono [nombre]="parcial() ? 'alerta' : 'cruz'" />
-            <span>
-              <strong>{{ parcial() ? 'Aviso:' : 'No cumple:' }}</strong>
-              {{ datos.erroresPendientes }}
-              {{ datos.erroresPendientes === 1 ? 'error abierto' : 'errores abiertos'
-              }}{{ parcial() ? '; no entran en el archivo' : '' }}
-              <a [routerLink]="['/errores', corte()]">Ver los errores</a>
-            </span>
-          </li>
-        }
-        @if (datos.debilesPendientes === 0) {
-          <li class="cumple">
-            <conc-icono nombre="verificacion" />
-            <span><strong>Cumple:</strong> no quedan cruces débiles por confirmar</span>
-          </li>
-        } @else {
-          <li class="aviso">
-            <conc-icono nombre="alerta" />
-            <span>
-              <strong>Aviso:</strong> {{ datos.debilesPendientes }}
-              {{ datos.debilesPendientes === 1 ? 'cruce débil sin confirmar' : 'cruces débiles sin confirmar' }}; no
-              entran en el archivo
-              <a [routerLink]="['/cortes', corte(), 'cruces-propuestos']">Confirmar los cruces</a>
-            </span>
-          </li>
-        }
-      }
-      @if (vistaPrevia(); as vista) {
-        @for (validacion of vista.validaciones; track validacion.regla) {
-          <li [class.cumple]="validacion.ok" [class.no-cumple]="!validacion.ok">
-            <conc-icono [nombre]="validacion.ok ? 'verificacion' : 'cruz'" />
-            <span>
-              <strong>{{ validacion.ok ? 'Cumple' : 'No cumple' }}: {{ validacion.regla }}</strong>
-              @if (!validacion.ok) {
-                — {{ validacion.detalle }}
-              }
-            </span>
-          </li>
-        }
-      } @else {
-        <li class="informacion">
-          <conc-icono nombre="lupa" />
-          <span>Las reglas del archivo se comprueban al ver la vista previa.</span>
-        </li>
-      }
-    </ul>
-  </section>
-</div>
+}
 
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />
@@ -142,28 +106,13 @@
   <section class="seccion" aria-labelledby="titulo-vista-previa">
     <h2 id="titulo-vista-previa" class="titulo-seccion">Vista previa</h2>
     <p class="texto-secundario subtitulo">No se guarda nada hasta generar el archivo.</p>
-    <p class="veredicto" [class.cuadra]="vista.control.cuadra" [class.no-cuadra]="!vista.control.cuadra">
-      <conc-icono [nombre]="vista.control.cuadra ? 'verificacion' : 'exclamacion'" />
-      Control contable: {{ vista.control.cuadra ? 'Cuadra al centavo' : 'No cuadra' }}
-    </p>
-    <dl class="control">
-      <div>
-        <dt>Total del liquidador</dt>
-        <dd class="importe">{{ vista.control.banco | importe }}</dd>
-      </div>
-      <div>
-        <dt>Cuentas por cobrar del archivo</dt>
-        <dd class="importe">{{ vista.control.cxc | importe }}</dd>
-      </div>
-      <div>
-        <dt>Resto (vales que no se exportan ahora)</dt>
-        <dd class="importe">{{ vista.control.erroresMasSobrantes | importe }}</dd>
-      </div>
-      <div>
-        <dt>Diferencias aceptadas con el importe de AX</dt>
-        <dd class="importe">{{ vista.control.diferenciasAceptadas | importe }}</dd>
-      </div>
-    </dl>
+    <conc-control
+      titulo="Control contable"
+      [encabezado]="3"
+      [cifras]="cifrasDelControl()"
+      [cuadra]="vista.control.cuadra"
+      [veredicto]="vista.control.cuadra ? 'Cuadra al centavo' : 'No cuadra'"
+    />
     @for (plantilla of vista.preview; track plantilla.plantilla) {
       @if (plantilla.lineas.length > 0) {
         <div class="caja-tabla">
@@ -199,7 +148,7 @@
 <section class="seccion" aria-labelledby="titulo-exportaciones">
   <h2 id="titulo-exportaciones" class="titulo-seccion">Archivos de este corte</h2>
   @if (lista().length === 0) {
-    <conc-estado-vacio mensaje="El corte aún no tiene archivos generados." />
+    <conc-estado-vacio mensaje="Este corte todavía no tiene archivo para el ERP" />
   } @else {
     <ul class="comprobantes">
       @for (exportacion of lista(); track exportacion.id) {
@@ -226,13 +175,34 @@
             <dd><conc-copiable [valor]="exportacion.hash" nombre="la huella completa" /></dd>
           </dl>
           <div class="acciones">
+            <!-- La descarga la reserva el servidor a quien opera; fuera del escritorio, se descarga pero no se actúa -->
             @if (!soloConsulta) {
               @if (exportacion.estado !== 'ANULADA') {
-                <a mat-button [href]="rutaDelArchivo(exportacion.id)" [attr.download]="exportacion.nombre">Descargar</a>
+                <button
+                  mat-button
+                  type="button"
+                  [disabled]="descargando() === exportacion.id"
+                  [disabledInteractive]="true"
+                  [attr.aria-label]="'Descargar ' + exportacion.nombre"
+                  (click)="descargar(exportacion)"
+                >
+                  <conc-icono nombre="descargar" />
+                  {{ descargando() === exportacion.id ? 'Preparando…' : 'Descargar' }}
+                </button>
               }
               <conc-acciones-de-fila [acciones]="acciones(exportacion)" [fila]="exportacion.nombre" />
             }
           </div>
+          @if (errorDeDescarga(); as fallo) {
+            @if (fallo.id === exportacion.id) {
+              <conc-diagnostico [diagnostico]="fallo.diagnostico" />
+            }
+          }
+          @if (errorDelArchivo(); as fallo) {
+            @if (fallo.id === exportacion.id) {
+              <conc-diagnostico [diagnostico]="fallo.diagnostico" />
+            }
+          }
         </li>
       }
     </ul>

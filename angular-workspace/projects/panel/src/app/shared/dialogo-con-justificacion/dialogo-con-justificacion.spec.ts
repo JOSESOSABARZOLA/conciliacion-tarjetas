@@ -77,4 +77,20 @@ describe('DialogoConJustificacion (UXC-10; UXR-10)', () => {
     expect((elemento.querySelector('textarea') as HTMLTextAreaElement).value).toBe('Otra liquidación');
     expect(referencia.disableClose).toBe(false);
   });
+
+  it('CP-RNF070-129 si la acción pide una casilla, no se hace sin marcarla, y explica por qué', async () => {
+    const { elemento, cerrar, escribir, enviar } = await abrir({
+      ...RECHAZAR,
+      casilla: { texto: 'Confirmo que el ERP no importó este archivo', siFalta: 'Confirme que el ERP no lo importó.' },
+    });
+    await escribir('Archivo duplicado');
+    await enviar();
+    expect(cerrar).not.toHaveBeenCalled();
+    expect(elemento.querySelector('[role="alert"]')?.textContent).toContain('Confirme que el ERP no lo importó.');
+
+    (elemento.querySelector('mat-checkbox input') as HTMLInputElement).click();
+    await enviar();
+    expect(cerrar).toHaveBeenCalledWith('Archivo duplicado');
+  });
 });
+
