@@ -679,6 +679,30 @@ class EstadoDeCuentaTest {
     }
 
     @Test
+    @DisplayName("CP-041-01-37 Cada liquidación lleva la fecha de su vale más antiguo y la del más reciente, tal como"
+            + " constan en el archivo; su fecha de corte no cambia (AP-442)")
+    void fechasDeLosValesDeCadaLiquidacion() throws Exception {
+        Escenario escenario = preparadoConEstadoDeCuenta();
+        String vista = vista(escenario.corteId());
+        List<Map<String, Object>> lineas = JsonPath.read(vista, "$.liquidaciones[*]");
+        assertThat(lineas).isNotEmpty();
+        for (Map<String, Object> linea : lineas) {
+            long liquidacion = ((Number) linea.get("liquidacionId")).longValue();
+            Map<String, Object> deLosVales = jdbc.queryForMap(
+                    "SELECT min(fecha_transaccion)::text AS desde, max(fecha_transaccion)::text AS hasta"
+                            + " FROM transacciones_canonicas WHERE liquidacion_id = ? AND estado <> 'ANULADA'",
+                    liquidacion);
+            String fechaCorte = jdbc.queryForObject(
+                    "SELECT fecha_corte::text FROM liquidaciones WHERE id = ?", String.class, liquidacion);
+            assertThat(linea)
+                    .as("liquidación %s", linea.get("numeroLiquidacion"))
+                    .containsEntry("valesDesde", deLosVales.get("desde"))
+                    .containsEntry("valesHasta", deLosVales.get("hasta"))
+                    .containsEntry("fechaCorte", fechaCorte);
+        }
+    }
+
+    @Test
     @DisplayName("CP-041-04-1 Un movimiento bancario recibido no se modifica")
     void movimientoInmutable() throws Exception {
         EscenarioDeConciliacion escenarios = escenarios();

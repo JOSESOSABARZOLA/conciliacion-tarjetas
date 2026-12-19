@@ -27,10 +27,13 @@ import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaServic
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaService.DecisionDeAcreditacion;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaService.Tratado;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService.MovimientoBancario;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.FechasDeLosVales;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.SumasDeLiquidacion;
 import com.veris.conciliacion.core.canonical.Money;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -50,12 +53,17 @@ public class EstadoDeCuentaController {
     private final EstadoDeCuentaQueryService consultas;
     private final EstadoDeCuentaService estadoDeCuenta;
     private final CorteQueryService cortes;
+    private final VoucherQueryService vouchers;
 
     public EstadoDeCuentaController(
-            EstadoDeCuentaQueryService consultas, EstadoDeCuentaService estadoDeCuenta, CorteQueryService cortes) {
+            EstadoDeCuentaQueryService consultas,
+            EstadoDeCuentaService estadoDeCuenta,
+            CorteQueryService cortes,
+            VoucherQueryService vouchers) {
         this.consultas = consultas;
         this.estadoDeCuenta = estadoDeCuenta;
         this.cortes = cortes;
+        this.vouchers = vouchers;
     }
 
     @PostMapping("/api/v1/cortes/{id}/estado-cuenta/cruzar")
@@ -68,10 +76,11 @@ public class EstadoDeCuentaController {
     public EstadoDeCuentaResponse vista(@PathVariable("id") long corteId) {
         Vista vista =
                 consultas.vista(corteId).orElseThrow(() -> ErrorDeLaApi.noEncontrado("No existe el corte " + corteId));
+        Map<Long, FechasDeLosVales> vales = fechasDeLosVales(vista.liquidaciones());
         return new EstadoDeCuentaResponse(
                 resumen(vista.resumen()),
                 vista.liquidaciones().stream()
-                        .map(EstadoDeCuentaController::liquidacion)
+                        .map(linea -> liquidacion(linea, vales))
                         .toList(),
                 vista.sinLiquidacion().stream()
                         .map(EstadoDeCuentaController::movimiento)
@@ -143,11 +152,17 @@ public class EstadoDeCuentaController {
     }
 
     private LiquidacionResponse lineaDe(Tratado tratado) {
-        return consultas.vista(tratado.corteId()).orElseThrow().liquidaciones().stream()
+        LineaDeLiquidacion tratada = consultas.vista(tratado.corteId()).orElseThrow().liquidaciones().stream()
                 .filter(linea -> linea.liquidacionId() == tratado.liquidacionId())
                 .findFirst()
-                .map(EstadoDeCuentaController::liquidacion)
                 .orElseThrow();
+        return liquidacion(tratada, fechasDeLosVales(List.of(tratada)));
+    }
+
+    /** Las fechas de los vales de cada liquidación, tal como constan en el archivo (AP-442). */
+    private Map<Long, FechasDeLosVales> fechasDeLosVales(List<LineaDeLiquidacion> lineas) {
+        return vouchers.fechasPorLiquidacion(
+                lineas.stream().map(LineaDeLiquidacion::liquidacionId).toList());
     }
 
     private static ResumenResponse resumen(Resumen resumen) {
@@ -192,12 +207,15 @@ public class EstadoDeCuentaController {
                 sumas.retencionRenta().toString());
     }
 
-    private static LiquidacionResponse liquidacion(LineaDeLiquidacion linea) {
+    private static LiquidacionResponse liquidacion(LineaDeLiquidacion linea, Map<Long, FechasDeLosVales> vales) {
         Optional<FechaDePago> fechaDePago = linea.fechaDePago();
+        Optional<FechasDeLosVales> suyas = Optional.ofNullable(vales.get(linea.liquidacionId()));
         return new LiquidacionResponse(
                 linea.liquidacionId(),
                 linea.numeroLiquidacion().orElse(null),
                 linea.fechaCorte().orElse(null),
+                suyas.map(FechasDeLosVales::desde).orElse(null),
+                suyas.map(FechasDeLosVales::hasta).orElse(null),
                 linea.valorEsperado().toString(),
                 linea.acreditacion().map(EstadoDeCuentaController::movimiento).orElse(null),
                 creditos(linea),

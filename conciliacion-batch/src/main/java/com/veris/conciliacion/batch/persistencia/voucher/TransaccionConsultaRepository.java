@@ -5,8 +5,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -95,6 +99,38 @@ public class TransaccionConsultaRepository {
                         + orden.sql,
                 parametros,
                 (fila, n) -> fila(fila));
+    }
+
+    /** La fecha del vale más antiguo y la del más reciente de un grupo de vales, tal como están guardadas. */
+    public record FechasDeVales(LocalDate desde, LocalDate hasta) {}
+
+    /** Por corte, las fechas de su vale más antiguo y más reciente, sin los anulados; un corte sin vales no aparece. */
+    public Map<Long, FechasDeVales> fechasPorCorte(Collection<Long> cortes) {
+        return fechas("corte_id", cortes);
+    }
+
+    /** Por liquidación, como {@link #fechasPorCorte}. */
+    public Map<Long, FechasDeVales> fechasPorLiquidacion(Collection<Long> liquidaciones) {
+        return fechas("liquidacion_id", liquidaciones);
+    }
+
+    /** El mínimo y el máximo de la fecha que trae cada vale: no se calcula ninguna fecha nueva (AP-442). */
+    private Map<Long, FechasDeVales> fechas(String columna, Collection<Long> ids) {
+        Map<Long, FechasDeVales> fechas = new HashMap<>();
+        if (ids.isEmpty()) {
+            return fechas;
+        }
+        // La columna es una de las dos constantes de arriba, nunca texto de quien consulta
+        jdbc.query(
+                "SELECT " + columna + " AS grupo, min(fecha_transaccion) AS desde, max(fecha_transaccion) AS hasta"
+                        + " FROM transacciones_canonicas WHERE " + columna + " IN (:ids) AND estado <> 'ANULADA'"
+                        + " GROUP BY " + columna,
+                new MapSqlParameterSource("ids", ids),
+                (RowCallbackHandler) fila -> fechas.put(
+                        fila.getLong("grupo"),
+                        new FechasDeVales(
+                                fila.getObject("desde", LocalDate.class), fila.getObject("hasta", LocalDate.class))));
+        return fechas;
     }
 
     private static String donde(Filtros filtros, MapSqlParameterSource parametros) {

@@ -60,11 +60,16 @@ public final class EstadoDeCuentaResponses {
     public record MovimientoResponse(
             long partidaId, LocalDate fecha, String monto, String concepto, String documento, String liquidacion5d) {}
 
-    /** {@code LiquidacionContraEstadoDeCuenta}. */
+    /**
+     * {@code LiquidacionContraEstadoDeCuenta}. {@code valesDesde} y {@code valesHasta}: la fecha del vale más antiguo y
+     * la del más reciente de la liquidación, tal como constan en el archivo; solo para mostrar (AP-442).
+     */
     public record LiquidacionResponse(
             long liquidacionId,
             String numeroLiquidacion,
             LocalDate fechaCorte,
+            LocalDate valesDesde,
+            LocalDate valesHasta,
             String valorEsperado,
             MovimientoResponse acreditacion,
             CreditosResponse creditos,

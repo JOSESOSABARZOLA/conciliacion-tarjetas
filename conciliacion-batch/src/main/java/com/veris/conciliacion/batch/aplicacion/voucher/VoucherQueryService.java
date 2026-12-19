@@ -9,6 +9,7 @@ import com.veris.conciliacion.core.calculation.ValorDepositado;
 import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.control.Recuento;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -328,6 +329,30 @@ public class VoucherQueryService {
         public Money depositoEsperado() {
             return ValorDepositado.de(new ValorDepositado.Sumas(valorPago, retencionIva, retencionRenta));
         }
+    }
+
+    /**
+     * La fecha del vale más antiguo y la del más reciente, tal como las trae el archivo del liquidador, para mostrarlas
+     * (AP-442): son fechas de los vales, no se calcula ninguna. El periodo del corte no cambia.
+     */
+    public record FechasDeLosVales(LocalDate desde, LocalDate hasta) {}
+
+    /** Por corte, las fechas de sus vales sin los anulados; un corte sin vales no aparece. */
+    @Transactional(readOnly = true)
+    public Map<Long, FechasDeLosVales> fechasPorCorte(Collection<Long> cortes) {
+        return deLaBase(transacciones.fechasPorCorte(cortes));
+    }
+
+    /** Por liquidación, como {@link #fechasPorCorte}. */
+    @Transactional(readOnly = true)
+    public Map<Long, FechasDeLosVales> fechasPorLiquidacion(Collection<Long> liquidaciones) {
+        return deLaBase(transacciones.fechasPorLiquidacion(liquidaciones));
+    }
+
+    private static Map<Long, FechasDeLosVales> deLaBase(Map<Long, TransaccionConsultaRepository.FechasDeVales> fechas) {
+        Map<Long, FechasDeLosVales> deLosVales = new LinkedHashMap<>();
+        fechas.forEach((id, deLaBase) -> deLosVales.put(id, new FechasDeLosVales(deLaBase.desde(), deLaBase.hasta())));
+        return deLosVales;
     }
 
     /** Por cada liquidación, las sumas de sus vales; una sin vales que sumar no aparece. */

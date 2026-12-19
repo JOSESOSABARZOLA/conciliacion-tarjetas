@@ -12,6 +12,9 @@ import java.util.List;
 public record TableroResponse(List<Object> alertas, List<Tarjeta> tarjetas, List<Pendiente> trabajoPendiente) {
 
     /**
+     * @param valesDesde la fecha del vale más antiguo del corte, tal como consta en el archivo; solo para mostrar
+     *     (AP-442). Nula si el corte no tiene vales
+     * @param valesHasta la del vale más reciente, igual
      * @param numeroDiarioAx el número del documento del ERP de la última exportación del corte; nulo hasta que se
      *     registre (SCR-013)
      * @param estadoCuenta cómo van sus liquidaciones frente al estado de cuenta (contrato 0.19.0-borrador; AP-286);
@@ -23,6 +26,8 @@ public record TableroResponse(List<Object> alertas, List<Tarjeta> tarjetas, List
             String estadoCorte,
             LocalDate fechaDesde,
             LocalDate fechaHasta,
+            LocalDate valesDesde,
+            LocalDate valesHasta,
             long corteId,
             String pctCruce,
             long errores,

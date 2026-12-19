@@ -5,9 +5,12 @@ import com.veris.conciliacion.batch.aplicacion.tablero.TableroQueryService.Estad
 import com.veris.conciliacion.batch.aplicacion.tablero.TableroQueryService.Tablero;
 import com.veris.conciliacion.batch.aplicacion.tablero.TableroQueryService.TarjetaDeBanco;
 import com.veris.conciliacion.batch.aplicacion.tablero.TableroQueryService.TrabajoPendiente;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.FechasDeLosVales;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,9 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class TableroController {
 
     private final TableroQueryService tablero;
+    private final VoucherQueryService vouchers;
 
-    public TableroController(TableroQueryService tablero) {
+    public TableroController(TableroQueryService tablero, VoucherQueryService vouchers) {
         this.tablero = tablero;
+        this.vouchers = vouchers;
     }
 
     @GetMapping("/api/v1/dashboard")
@@ -29,21 +34,27 @@ public class TableroController {
             @RequestParam(name = "semana", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
                     LocalDate semana) {
         Tablero consulta = tablero.tablero(Optional.ofNullable(semana));
+        Map<Long, FechasDeLosVales> vales = vouchers.fechasPorCorte(
+                consulta.tarjetas().stream().map(TarjetaDeBanco::corteId).toList());
         return new TableroResponse(
                 List.of(),
-                consulta.tarjetas().stream().map(TableroController::tarjeta).toList(),
+                consulta.tarjetas().stream()
+                        .map(tarjeta -> tarjeta(tarjeta, Optional.ofNullable(vales.get(tarjeta.corteId()))))
+                        .toList(),
                 consulta.trabajoPendiente().stream()
                         .map(TableroController::pendiente)
                         .toList());
     }
 
-    private static TableroResponse.Tarjeta tarjeta(TarjetaDeBanco tarjeta) {
+    private static TableroResponse.Tarjeta tarjeta(TarjetaDeBanco tarjeta, Optional<FechasDeLosVales> vales) {
         return new TableroResponse.Tarjeta(
                 tarjeta.bancoId(),
                 tarjeta.semaforo().name(),
                 tarjeta.estadoCorte(),
                 tarjeta.fechaDesde(),
                 tarjeta.fechaHasta(),
+                vales.map(FechasDeLosVales::desde).orElse(null),
+                vales.map(FechasDeLosVales::hasta).orElse(null),
                 tarjeta.corteId(),
                 tarjeta.pctCruce().map(BigDecimal::toPlainString).orElse(null),
                 tarjeta.errores(),

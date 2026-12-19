@@ -1,6 +1,7 @@
 package com.veris.conciliacion.api.integracion.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -132,6 +133,64 @@ class CorteYCorridasTest {
                         .containsEntry("estado", "COMPLETADA")
                         .containsEntry("cuadra", true)
                         .containsEntry("pctCruce", "73.68"));
+    }
+
+    @Test
+    @DisplayName("CP-024-01-13 El corte, la lista de cortes y el tablero llevan la fecha del vale más antiguo y la del"
+            + " más reciente tal como constan en los archivos, sin calcular ninguna; el periodo del corte no cambia"
+            + " (AP-442)")
+    void fechasDeLosVales() throws Exception {
+        EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
+        Escenario escenario = escenarios.preparar(salida);
+        long corte = escenario.corteId();
+        mvc.perform(get("/api/v1/cortes/" + corte).with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valesDesde").value(nullValue()))
+                .andExpect(jsonPath("$.valesHasta").value(nullValue()));
+        // Los vales se guardan al preparar el corte: antes no hay fechas de vales que mostrar, y no se inventan
+        escenarios.prepararElCorte(escenario);
+        Map<String, Object> deLosVales = jdbc.queryForMap(
+                "SELECT min(fecha_transaccion)::text AS desde, max(fecha_transaccion)::text AS hasta"
+                        + " FROM transacciones_canonicas WHERE corte_id = ? AND estado <> 'ANULADA'",
+                corte);
+        Map<String, Object> periodo = jdbc.queryForMap(
+                "SELECT banco_id, fecha_desde::text AS desde, fecha_hasta::text AS hasta FROM cortes WHERE id = ?",
+                corte);
+        String desde = (String) deLosVales.get("desde");
+        String hasta = (String) deLosVales.get("hasta");
+        assertThat(desde).isNotNull();
+        assertThat(hasta).isNotNull();
+
+        mvc.perform(get("/api/v1/cortes/" + corte).with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valesDesde").value(desde))
+                .andExpect(jsonPath("$.valesHasta").value(hasta))
+                .andExpect(jsonPath("$.fechaDesde").value(periodo.get("desde")))
+                .andExpect(jsonPath("$.fechaHasta").value(periodo.get("hasta")));
+
+        String lista = mvc.perform(get("/api/v1/cortes")
+                        .param("bancoId", String.valueOf(periodo.get("banco_id")))
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(JsonPath.<List<String>>read(lista, "$[?(@.corteId == " + corte + ")].valesDesde"))
+                .containsExactly(desde);
+        assertThat(JsonPath.<List<String>>read(lista, "$[?(@.corteId == " + corte + ")].valesHasta"))
+                .containsExactly(hasta);
+
+        String tablero = mvc.perform(get("/api/v1/dashboard")
+                        .param("semana", (String) periodo.get("desde"))
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(JsonPath.<List<String>>read(tablero, "$.tarjetas[?(@.corteId == " + corte + ")].valesDesde"))
+                .containsExactly(desde);
+        assertThat(JsonPath.<List<String>>read(tablero, "$.tarjetas[?(@.corteId == " + corte + ")].valesHasta"))
+                .containsExactly(hasta);
     }
 
     @Test

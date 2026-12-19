@@ -10,13 +10,16 @@ import java.util.List;
  * 0.20.0-borrador). {@code transitoria} y {@code transitoriaCero} van nulos mientras la cuenta transitoria no se calcule
  * (D-01); {@code numeroDiarioAx} va vacía hasta que se registre el documento del ERP (SCR-013).
  * {@code archivosRechazados} son los de sus entregas que no entraron: con alguno, el corte está incompleto (contrato
- * 0.35.0-borrador; AP-407).
+ * 0.35.0-borrador; AP-407). {@code valesDesde} y {@code valesHasta}: la fecha del vale más antiguo y la del más
+ * reciente, tal como constan en los archivos; solo para mostrar (contrato 0.36.0-borrador; AP-442).
  */
 public record CorteDetalleResponse(
         long corteId,
         long bancoId,
         LocalDate fechaDesde,
         LocalDate fechaHasta,
+        LocalDate valesDesde,
+        LocalDate valesHasta,
         String estado,
         String estadoCorte,
         String transitoria,

@@ -13,7 +13,9 @@ import com.veris.conciliacion.batch.aplicacion.errores.SobranteQueryService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
 import com.veris.conciliacion.batch.aplicacion.voucher.LiquidacionQueryService;
 import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService.FechasDeLosVales;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -58,11 +60,15 @@ public class CorteController {
     public CorteDetalleResponse corte(@PathVariable("id") long id) {
         CorteDeBanco corte = cortes.porId(id).orElseThrow(() -> ErrorDeLaApi.noEncontrado("No existe el corte " + id));
         EtapasDelCorte etapas = corridas.etapas(id);
+        Optional<FechasDeLosVales> vales =
+                Optional.ofNullable(vouchers.fechasPorCorte(List.of(id)).get(id));
         return new CorteDetalleResponse(
                 corte.id(),
                 corte.bancoId(),
                 corte.fechaDesde(),
                 corte.fechaHasta(),
+                vales.map(FechasDeLosVales::desde).orElse(null),
+                vales.map(FechasDeLosVales::hasta).orElse(null),
                 corte.estado(),
                 corte.estado(),
                 null,
@@ -92,16 +98,23 @@ public class CorteController {
 
     @GetMapping("/api/v1/cortes")
     public List<CorteResponse> delBanco(@RequestParam("bancoId") long bancoId) {
-        return cortes.delBanco(bancoId).stream().map(this::respuesta).toList();
+        List<CorteDeBanco> delBanco = cortes.delBanco(bancoId);
+        Map<Long, FechasDeLosVales> vales =
+                vouchers.fechasPorCorte(delBanco.stream().map(CorteDeBanco::id).toList());
+        return delBanco.stream()
+                .map(corte -> respuesta(corte, Optional.ofNullable(vales.get(corte.id()))))
+                .toList();
     }
 
-    private CorteResponse respuesta(CorteDeBanco corte) {
+    private CorteResponse respuesta(CorteDeBanco corte, Optional<FechasDeLosVales> vales) {
         Optional<UltimaDelCorte> ultima = corridas.ultimaDelCorte(corte.id());
         return new CorteResponse(
                 corte.id(),
                 corte.bancoId(),
                 corte.fechaDesde(),
                 corte.fechaHasta(),
+                vales.map(FechasDeLosVales::desde).orElse(null),
+                vales.map(FechasDeLosVales::hasta).orElse(null),
                 corte.estado(),
                 ingesta.insumosDelCorte(corte.bancoId(), corte.id()).size(),
                 ultima.map(UltimaDelCorte::id).orElse(null),
