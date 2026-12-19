@@ -24,6 +24,27 @@ export function formatearImporte(importe: string | null | undefined): string {
 }
 
 /**
+ * Un importe con punto y dos decimales dentro de una frase del backend: «197.23», «-5.00». No lo es si va pegado a una
+ * letra, a otro dígito o a un punto o coma (versiones como «0.23.0», fechas con puntos, un importe ya con formato), ni si
+ * le sigue un «%»; el punto final de la frase sí puede seguirle.
+ */
+const IMPORTE_EN_FRASE = /(?<![\p{L}\d.,])-?\d+\.\d{2}(?!\d|[.,]\d|\s?%)/gu;
+
+/**
+ * UXQ-07 (AP-437): los importes de una frase del backend con el formato del panel, solo para mostrarla: «AX tiene el
+ * mismo lote y vale por 197.23» → «… vale por USD 197,23». El resto de la frase no cambia. Lo que se descarga o se
+ * exporta no pasa por aquí: los archivos generados siguen como los escribe el backend.
+ */
+export function importesLegibles(texto: string): string;
+export function importesLegibles(texto: string | null | undefined): string | null;
+export function importesLegibles(texto: string | null | undefined): string | null {
+  if (texto === null || texto === undefined) {
+    return null;
+  }
+  return texto.replace(IMPORTE_EN_FRASE, (importe) => formatearImporte(importe));
+}
+
+/**
  * «26.32» → «26,32 %» (D5, AP-310). Solo cambia el separador del texto que manda el backend, sin convertirlo a número:
  * el panel no recalcula porcentajes. Un texto que no es un porcentaje se devuelve tal cual.
  */

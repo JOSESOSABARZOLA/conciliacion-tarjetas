@@ -189,7 +189,7 @@
         <conc-icono nombre="cruz" />
         {{ nombreDeLaUltima().fallo }}
       </h2>
-      <p>En el paso «{{ avance.pasoEtiqueta }}»: {{ avance.error ?? 'sin motivo registrado' }}.</p>
+      <p>En el paso «{{ avance.pasoEtiqueta }}»: {{ (avance.error | importesLegibles) ?? 'sin motivo registrado' }}.</p>
       <p>Nada se contabilizó. Revise los archivos en la ingesta o vuelva a lanzar la etapa.</p>
       <a mat-stroked-button routerLink="/ingesta">Volver a la ingesta</a>
     </section>

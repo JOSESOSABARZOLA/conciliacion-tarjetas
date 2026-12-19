@@ -167,12 +167,12 @@
             }
           </conc-alerta>
         } @else {
-          <conc-alerta papel="peligro" [titulo]="archivo.quePaso ?? 'El archivo se rechazó'" [encabezado]="2">
+          <conc-alerta papel="peligro" [titulo]="(archivo.quePaso | importesLegibles) ?? 'El archivo se rechazó'" [encabezado]="2">
             <dl class="datos">
               <dt>Por qué</dt>
-              <dd>{{ archivo.porQue }}</dd>
+              <dd>{{ archivo.porQue | importesLegibles }}</dd>
               <dt>Qué hacer</dt>
-              <dd>{{ archivo.queHacer }}</dd>
+              <dd>{{ archivo.queHacer | importesLegibles }}</dd>
             </dl>
             @if (rechazadosDe(archivo); as rechazados) {
               @if (rechazados.length > 0) {

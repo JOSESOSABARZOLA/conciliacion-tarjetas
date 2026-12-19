@@ -57,7 +57,7 @@
 @if (falloDelReproceso(); as avance) {
   <!-- El reproceso que falló, en su propio aviso, con la acción para volver a reprocesar (UXS-08) -->
   <conc-alerta papel="peligro" titulo="El reproceso falló" [encabezado]="2" anunciar="alerta">
-    En el paso «{{ avance.pasoEtiqueta }}»: {{ avance.error ?? 'sin motivo registrado' }}. Sus correcciones están
+    En el paso «{{ avance.pasoEtiqueta }}»: {{ (avance.error | importesLegibles) ?? 'sin motivo registrado' }}. Sus correcciones están
     guardadas y los errores siguen en la lista.
     @if (puedeOperar() && (resumen()?.pendientes ?? 0) > 0) {
       <button accion mat-stroked-button type="button" [disabled]="trabajando()" (click)="reprocesar()">Volver a reprocesar</button>
@@ -221,12 +221,12 @@
                 <td class="numero importe">{{ fila.valorBanco | importe }}</td>
                 <td class="numero importe">{{ fila.valorAx | importe }}</td>
                 <td class="numero importe">{{ fila.diferencia | importe }}</td>
-                <td class="texto-corto">{{ fila.diagnostico.porQue }}</td>
+                <td class="texto-corto">{{ fila.diagnostico.porQue | importesLegibles }}</td>
                 <td class="texto-largo diagnostico">
-                  {{ fila.diagnostico.quePaso }}
+                  {{ fila.diagnostico.quePaso | importesLegibles }}
                   @if (fila.diagnostico.queHacer; as queHacer) {
                     <br />
-                    <strong>Qué hacer:</strong> {{ queHacer }}
+                    <strong>Qué hacer:</strong> {{ queHacer | importesLegibles }}
                   }
                 </td>
                 <td><conc-estado dominio="error" [codigo]="fila.estado" /></td>

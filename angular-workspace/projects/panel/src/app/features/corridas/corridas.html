@@ -71,7 +71,7 @@
 @if (fallida(); as fallo) {
   <!-- La preparación que falló, en su propio aviso, con la acción para volver a prepararla (UXA-31) -->
   <conc-alerta papel="peligro" titulo="La preparación falló" [encabezado]="2" anunciar="alerta">
-    En el paso «{{ fallo.avance.pasoEtiqueta }}»: {{ fallo.avance.error ?? 'sin motivo registrado' }}. Nada se
+    En el paso «{{ fallo.avance.pasoEtiqueta }}»: {{ (fallo.avance.error | importesLegibles) ?? 'sin motivo registrado' }}. Nada se
     contabilizó.
     @if (paraVolverAPreparar(); as volver) {
       @if (volver.motivo; as motivo) {

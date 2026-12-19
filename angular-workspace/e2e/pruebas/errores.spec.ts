@@ -102,4 +102,19 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await expect(panel).toBeHidden();
     await expect(page.getByRole('heading', { level: 1, name: /^Errores/ })).toBeFocused();
   });
+
+  test('CP-RNF075-14 los importes de las frases del backend se ven con el formato del panel, en la lista y en el rastro (UXQ-07)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await conApiSintetica(page, apiDeLosErrores7());
+    await page.goto('/errores/7?rastro=1');
+
+    // La frase llega como «… vale por 197.23 … El vale es de 192.73.»
+    const fila = page.locator('tbody tr').first();
+    await expect(fila).toContainText('AX tiene el mismo lote y vale por USD 197,23 (asiento AS-SINT-00090). El vale es de USD 192,73.');
+    const rastro = page.getByRole('region', { name: /^Rastro del error/ });
+    await expect(rastro).toContainText('vale por USD 197,23');
+    await expect(page.locator('main')).not.toContainText('197.23');
+  });
 });

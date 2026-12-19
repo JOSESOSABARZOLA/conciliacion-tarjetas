@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Diagnostico } from '../../shared/diagnostico/diagnostico';
+import { importesLegibles } from '../../shared/formato/formatos';
 import { Problema } from '../api/contrato';
 
 /** El texto para la persona de un error de la API: qué pasó y, si los hay, los campos que fallaron. */
@@ -13,7 +14,8 @@ export function mensajeDeError(error: unknown): string {
   const problema = error.error as Partial<Problema> | null;
   if (problema && typeof problema.quePaso === 'string') {
     const detalles = (problema.detalles ?? []).map((detalle) => `${detalle.campo}: ${detalle.mensaje}`);
-    return [problema.quePaso, ...detalles].join(' · ');
+    // Los importes de las frases del backend, con el formato del panel (UXQ-07)
+    return importesLegibles([problema.quePaso, ...detalles].join(' · '));
   }
   return `El servidor respondió ${error.status}.`;
 }
@@ -45,9 +47,10 @@ export function diagnosticoDe(error: unknown): Diagnostico {
     detalles.push(`Petición ${peticion}`);
   }
   return {
-    quePaso: typeof problema?.quePaso === 'string' ? problema.quePaso : `El servidor respondió ${error.status}.`,
-    porQue: problema?.porQue ?? null,
-    queHacer: problema?.queHacer ?? null,
+    // Los importes de las frases del backend, con el formato del panel (UXQ-07); los datos técnicos, tal cual
+    quePaso: typeof problema?.quePaso === 'string' ? importesLegibles(problema.quePaso) : `El servidor respondió ${error.status}.`,
+    porQue: importesLegibles(problema?.porQue),
+    queHacer: importesLegibles(problema?.queHacer),
     detalles,
   };
 }

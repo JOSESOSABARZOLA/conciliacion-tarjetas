@@ -6,6 +6,7 @@ import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { datoEnPalabras, datosEnPalabras } from '../../shared/formato/datos-del-cruce';
 import { formatearFecha, formatearImporte } from '../../shared/formato/formatos';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
+import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
 
 type DatosComparados = ComparacionConAx['vale'];
 
@@ -17,7 +18,7 @@ type DatosComparados = ComparacionConAx['vale'];
 @Component({
   selector: 'conc-rastro-del-error',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EtiquetaDeEstado, FechaPipe, FechaHoraPipe, ImportePipe],
+  imports: [ImportesLegiblesPipe, EtiquetaDeEstado, FechaPipe, FechaHoraPipe, ImportePipe],
   templateUrl: './rastro-del-error.html',
   styles: `
     :host {

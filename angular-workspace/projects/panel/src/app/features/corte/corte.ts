@@ -28,6 +28,7 @@ import { BalanceDeLaCorrida } from './balance-de-la-corrida';
 import { ETAPAS_DEL_CORTE, estadosDeLasEtapas, pasoActual, pendienteDelBanco } from './etapas-del-corte';
 import { ProgresoService, Seguimiento } from '../../core/progreso/progreso';
 import { CorteActual } from './corte-actual';
+import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
 
 /** Cada cuánto se pregunta el avance: 2 s, y 10 s con la pestaña oculta (DOC-015 §5.6.2). */
 
@@ -70,6 +71,7 @@ interface CifraDelCorte {
 @Component({
   selector: 'conc-corte',
   imports: [
+    ImportesLegiblesPipe,
     ArchivosRechazados,
     BalanceDeLaCorrida,
     Encabezado,

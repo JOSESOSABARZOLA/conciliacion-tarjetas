@@ -37,6 +37,7 @@ import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diag
 import { Alerta } from '../../shared/alerta/alerta';
 import { formatearFechaHora } from '../../shared/formato/formatos';
 import { conMiles } from '../../shared/paginacion/paginacion';
+import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
 
 /** Una carga reciente, con su estado en palabras. */
 interface CargaReciente {
@@ -70,6 +71,7 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
 @Component({
   selector: 'conc-carga',
   imports: [
+    ImportesLegiblesPipe,
     Alerta,
     ArchivosRechazados,
     TarjetaDeDiagnostico,

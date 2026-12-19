@@ -1,7 +1,7 @@
 @if (rastro().comparacion; as comparacion) {
   <section aria-labelledby="rastro-comparacion">
     <h3 id="rastro-comparacion">Lo que dice el banco y lo que dice AX</h3>
-    <p>{{ rastro().error.quePaso }}</p>
+    <p>{{ rastro().error.quePaso | importesLegibles }}</p>
     <div class="caja-tabla">
       <table class="tabla comparacion">
         <caption class="solo-lector">El vale del banco y los registros de AX; lo que no coincide va resaltado</caption>
@@ -32,7 +32,7 @@
         </tbody>
       </table>
     </div>
-    <p><strong>Qué hacer:</strong> {{ rastro().error.queHacer }}</p>
+    <p><strong>Qué hacer:</strong> {{ rastro().error.queHacer | importesLegibles }}</p>
   </section>
 }
 
@@ -44,9 +44,9 @@
     <!-- Con la comparación, ya lo dice ella -->
     @if (rastro().comparacion === null) {
       <dt>Qué pasó</dt>
-      <dd>{{ rastro().error.quePaso ?? '—' }}</dd>
+      <dd>{{ (rastro().error.quePaso | importesLegibles) ?? '—' }}</dd>
       <dt>Qué hacer</dt>
-      <dd>{{ rastro().error.queHacer ?? '—' }}</dd>
+      <dd>{{ (rastro().error.queHacer | importesLegibles) ?? '—' }}</dd>
     }
     <dt>Abierto el</dt>
     <dd>{{ rastro().error.abiertoAt | fechaHora }}</dd>

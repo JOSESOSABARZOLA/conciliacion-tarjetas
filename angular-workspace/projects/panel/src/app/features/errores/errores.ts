@@ -47,10 +47,11 @@ import { Alerta } from '../../shared/alerta/alerta';
 import { BarraDeSeleccion } from '../../shared/barra-de-seleccion/barra-de-seleccion';
 import { justificar } from '../../shared/dialogo-con-justificacion/dialogo-con-justificacion';
 import { escribirLista, EsquemaDeLista, leerLista } from '../../shared/estado-de-lista/estado-de-lista';
-import { formatearImporte } from '../../shared/formato/formatos';
+import { formatearImporte, importesLegibles } from '../../shared/formato/formatos';
 import { FilaNoHecha, ResultadoDeLote } from '../../shared/resultado-de-lote/resultado-de-lote';
 import { GrupoDeLista, TarjetasDeGrupo } from '../../shared/tarjetas-de-grupo/tarjetas-de-grupo';
 import { CorteActual } from '../corte/corte-actual';
+import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
 
 const TAMANO_DE_PAGINA = 50;
 
@@ -91,6 +92,7 @@ const NO_DISPONIBLES = [
 @Component({
   selector: 'conc-errores',
   imports: [
+    ImportesLegiblesPipe,
     Alerta,
     BarraDeSeleccion,
     ResultadoDeLote,
@@ -480,7 +482,7 @@ export class Errores implements OnInit {
       elegidas: ids.length,
       noHechas: resultado.rechazados.map((rechazado) => ({
         objeto: nombre(rechazado.errorId),
-        motivo: `${rechazado.quePaso}. ${rechazado.porQue}.`,
+        motivo: importesLegibles(`${rechazado.quePaso}. ${rechazado.porQue}.`),
       })),
     });
     this.error.set(null);

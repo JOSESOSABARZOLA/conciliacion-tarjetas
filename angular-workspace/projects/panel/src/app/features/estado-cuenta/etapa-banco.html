@@ -70,7 +70,7 @@
       <p><strong>No entraron en el bloque:</strong></p>
       <ul>
         @for (omitido of omitidos(); track omitido.cruceId) {
-          <li>{{ omitido.motivo }}</li>
+          <li>{{ omitido.motivo | importesLegibles }}</li>
         }
       </ul>
     </div>

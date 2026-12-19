@@ -24,6 +24,7 @@ import { ResultadoDeCorrida } from './resultado-de-corrida';
 import { ProgresoService, Seguimiento } from '../../core/progreso/progreso';
 import { Alerta } from '../../shared/alerta/alerta';
 import { enColaEnPalabras } from '../../shared/formato/cola';
+import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
 
 const VERBOS: Record<string, string> = {
   PREPARACION: 'Preparando',
@@ -38,6 +39,7 @@ const VERBOS: Record<string, string> = {
 @Component({
   selector: 'conc-corridas',
   imports: [
+    ImportesLegiblesPipe,
     Alerta,
     TarjetaDeDiagnostico,
     AccionesDeFila,
