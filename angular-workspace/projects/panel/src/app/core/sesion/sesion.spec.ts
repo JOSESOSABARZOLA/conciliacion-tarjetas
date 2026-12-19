@@ -36,4 +36,32 @@ describe('Sesion', () => {
     expect(sesion.tieneRol(['ANALISTA', 'CONTADORA'])).toBe(true);
     expect(sesion.tieneRol(['AUDITOR'])).toBe(false);
   });
+
+  it('con sesión, la carga guarda el usuario y no vuelve a preguntar al servidor', async () => {
+    const carga = sesion.cargar();
+    http.expectOne('/api/v1/me').flush(ANALISTA);
+    expect(await carga).toEqual(ANALISTA);
+    // La segunda vez responde lo que ya sabe: http.verify() comprueba que no hubo otra consulta
+    expect(await sesion.cargar()).toEqual(ANALISTA);
+  });
+
+  it('cerrar avisa al servidor y olvida al usuario, aunque el servidor falle', async () => {
+    const carga = sesion.cargar();
+    http.expectOne('/api/v1/me').flush(ANALISTA);
+    await carga;
+
+    const cierre = sesion.cerrar().catch((error: unknown) => error);
+    http.expectOne('/api/v1/auth/logout').flush(null, { status: 503, statusText: 'No disponible' });
+    await cierre;
+    expect(sesion.usuario()).toBeNull();
+    expect(sesion.tieneRol(['ANALISTA'])).toBe(false);
+  });
+
+  it('olvidar deja la sesión sin usuario sin llamar al servidor', async () => {
+    const carga = sesion.cargar();
+    http.expectOne('/api/v1/me').flush(ANALISTA);
+    await carga;
+    sesion.olvidar();
+    expect(sesion.usuario()).toBeNull();
+  });
 });

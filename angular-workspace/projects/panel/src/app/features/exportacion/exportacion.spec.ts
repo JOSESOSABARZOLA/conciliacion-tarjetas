@@ -1,9 +1,10 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
 import { Exportacion as ExportacionDeLaApi, OpcionesDeExportacion, VistaPreviaDeExportacion } from '../../core/api/contrato';
+import { DescargaArchivoService } from '../../core/descargas/descarga-archivo';
 import { Sesion } from '../../core/sesion/sesion';
 import { Exportacion } from './exportacion';
 
@@ -53,6 +54,25 @@ async function abrir(lista: ExportacionDeLaApi[] = [], opciones: OpcionesDeExpor
   await fixture.whenStable();
   fixture.detectChanges();
   return { fixture, http, elemento: fixture.nativeElement as HTMLElement };
+}
+
+/** Una acción de la fila: a la vista con dos o menos; si no, dentro del menú «Acciones», que se pinta fuera. */
+async function accion(fila: HTMLElement, texto: string, estable: () => Promise<unknown>): Promise<HTMLButtonElement> {
+  const directa = boton(fila, texto);
+  if (directa) {
+    return directa;
+  }
+  boton(fila, 'Acciones')?.click();
+  await estable();
+  return Array.from(document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel button')).find(
+    (b) => b.textContent?.trim() === texto,
+  ) as HTMLButtonElement;
+}
+
+/** Tras una acción, la pantalla vuelve a pedir las opciones y la lista. */
+function recargar(http: HttpTestingController, lista: ExportacionDeLaApi[]): void {
+  http.expectOne('/api/v1/cortes/7/exportacion/opciones').flush(OPCIONES);
+  http.expectOne('/api/v1/exportaciones?corteId=7').flush(lista);
 }
 
 function boton(elemento: HTMLElement, texto: string): HTMLButtonElement | undefined {
@@ -211,5 +231,79 @@ describe('Exportacion', () => {
     fixture.detectChanges();
     expect(elemento.querySelector('.comprobante conc-diagnostico')?.textContent).toContain('El archivo ya no está generado.');
   });
-});
 
+  /** UXQ-09: los caminos de las acciones contables que no tenían prueba. */
+  it('CP-046-01-3 «Marcar entregado» se confirma, avisa al servidor y vuelve a pedir la lista', async () => {
+    const { fixture, http, elemento } = await abrir([GENERADA]);
+    boton(elemento.querySelector('.comprobante') as HTMLElement, 'Marcar entregado')?.click();
+    await fixture.whenStable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.textContent).toContain('queda entregado al ERP');
+    boton(dialogo, 'Marcar entregado')?.click();
+    await fixture.whenStable();
+    http.expectOne('/api/v1/exportaciones/21/depositada').flush({ estado: 'DEPOSITADA' });
+    await new Promise((listo) => setTimeout(listo, 0));
+    recargar(http, [{ ...GENERADA, estado: 'DEPOSITADA' }]);
+    await fixture.whenStable();
+    expect(document.querySelector('mat-snack-bar-container')?.textContent).toContain(
+      'cxc-diners-2026-11-16-2026-12-03.csv marcado como entregado al ERP.',
+    );
+  });
+
+  it('CP-046-01-4 «Registrar documento» manda el número y la fecha del diálogo; cancelar no manda nada', async () => {
+    const depositada: ExportacionDeLaApi = { ...GENERADA, estado: 'DEPOSITADA' };
+    const { fixture, http, elemento } = await abrir([depositada]);
+    const fila = elemento.querySelector('.comprobante') as HTMLElement;
+
+    (await accion(fila, 'Registrar documento', () => fixture.whenStable())).click();
+    await fixture.whenStable();
+    boton(document.querySelector('conc-registrar-documento') as HTMLElement, 'Cancelar')?.click();
+    await fixture.whenStable();
+    http.expectNone('/api/v1/exportaciones/21/documento-erp');
+
+    (await accion(fila, 'Registrar documento', () => fixture.whenStable())).click();
+    await fixture.whenStable();
+    const dialogo = document.querySelector('conc-registrar-documento') as HTMLElement;
+    const [numero, fecha] = Array.from(dialogo.querySelectorAll('input'));
+    numero.value = 'DOC-SINT-0042';
+    numero.dispatchEvent(new Event('input'));
+    fecha.value = '17/12/2026';
+    fecha.dispatchEvent(new Event('input'));
+    boton(dialogo, 'Registrar')?.click();
+    await fixture.whenStable();
+    const registro = http.expectOne('/api/v1/exportaciones/21/documento-erp');
+    expect(registro.request.body).toEqual({ numeroDocumentoErp: 'DOC-SINT-0042', fechaImportacion: '2026-12-17' });
+  });
+
+  it('CP-046-01-5 «Registrar rechazo» manda lo que dijo el ERP', async () => {
+    const depositada: ExportacionDeLaApi = { ...GENERADA, estado: 'DEPOSITADA' };
+    const { fixture, http, elemento } = await abrir([depositada]);
+    (await accion(elemento.querySelector('.comprobante') as HTMLElement, 'Registrar rechazo', () => fixture.whenStable())).click();
+    await fixture.whenStable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    const detalle = dialogo.querySelector('textarea') as HTMLTextAreaElement;
+    detalle.value = 'La cuenta contable no existe';
+    detalle.dispatchEvent(new Event('input'));
+    boton(dialogo, 'Registrar')?.click();
+    await fixture.whenStable();
+    const rechazo = http.expectOne('/api/v1/exportaciones/21/fallida');
+    expect(rechazo.request.body).toEqual({ errorDetalle: 'La cuenta contable no existe' });
+  });
+
+  it('CP-046-01-6 el archivo se descarga con su nombre y, si falla, el error se explica junto a él (UXA-21)', async () => {
+    const { fixture, elemento } = await abrir([GENERADA]);
+    const descargar = vi.spyOn(TestBed.inject(DescargaArchivoService), 'descargar').mockResolvedValueOnce(undefined);
+    const fila = elemento.querySelector('.comprobante') as HTMLElement;
+    boton(fila, 'Descargar')?.click();
+    await fixture.whenStable();
+    expect(descargar).toHaveBeenCalledWith('/api/v1/exportaciones/21/archivo', 'cxc-diners-2026-11-16-2026-12-03.csv');
+
+    descargar.mockRejectedValueOnce(
+      new HttpErrorResponse({ status: 404, error: { status: 404, quePaso: 'El archivo ya no está en el almacén' } }),
+    );
+    boton(fila, 'Descargar')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(elemento.querySelector('conc-diagnostico')?.textContent).toContain('El archivo ya no está en el almacén');
+  });
+});
