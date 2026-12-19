@@ -2,6 +2,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { CorteDetalle } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
+import { CortesConocidos } from '../../core/marco/cortes-conocidos';
 
 /**
  * El corte abierto, compartido por las pestañas de su espacio (UX-04 02 §4; UXD-25): se pide una vez y una pestaña que
@@ -11,6 +12,7 @@ import { CortesApi } from '../../core/api/cortes-api';
 @Injectable()
 export class CorteActual {
   private readonly cortes = inject(CortesApi);
+  private readonly conocidos = inject(CortesConocidos);
   private corteId: number | null = null;
   private pedido: Promise<CorteDetalle> | null = null;
 
@@ -38,6 +40,8 @@ export class CorteActual {
       if (this.corteId === corteId) {
         this.corte.set(corte);
       }
+      // Al prepararlo llegan las fechas de sus vales: el marco, las migas y el título las muestran (AP-444)
+      this.conocidos.anotar(corte);
       return corte;
     });
   }

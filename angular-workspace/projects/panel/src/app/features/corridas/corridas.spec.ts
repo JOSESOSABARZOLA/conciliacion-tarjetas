@@ -13,6 +13,8 @@ const CORTE_7: CorteDeBanco = {
   bancoId: 1,
   fechaDesde: '2026-11-11',
   fechaHasta: '2026-11-17',
+  valesDesde: '2026-11-12',
+  valesHasta: '2026-11-16',
   estado: 'ABIERTO',
   insumosPorConciliar: 0,
   ultimaCorridaId: null,
@@ -93,6 +95,16 @@ describe('Corridas', () => {
     const desconocida = await cortesCon('constructor', [CORTE_7]);
     expect(aviso(desconocida)).toBeUndefined();
     expect(periodo(desconocida).getAttribute('href')).toBe('/cortes/7');
+  });
+
+  it('CP-RNF075-16 el periodo es el de los vales y no la semana; sin preparar, el corte por su número y cuándo se ven sus fechas (AP-442, AP-444)', async () => {
+    const sinPreparar: CorteDeBanco = { ...CORTE_7, corteId: 8, valesDesde: null, valesHasta: null, insumosPorConciliar: 2 };
+    const elemento = await cortesCon(undefined, [sinPreparar, CORTE_7]);
+    const filas = Array.from(elemento.querySelectorAll('tbody tr'));
+    expect(filas[0].querySelector('a.periodo')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Corte 8, por preparar');
+    expect(filas[0].querySelector('.sin-fechas')?.textContent?.trim()).toBe('Las fechas de los vales se ven al prepararlo.');
+    expect(filas[1].querySelector('a.periodo')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('12 al 16-nov-2026');
+    expect(elemento.textContent).not.toContain('17-nov-2026');
   });
 });
 

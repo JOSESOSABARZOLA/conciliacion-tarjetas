@@ -23,6 +23,8 @@ const CON_UN_CORTE: TableroDeLaApi = {
       estadoCorte: 'ABIERTO',
       fechaDesde: '2026-11-25',
       fechaHasta: '2026-12-01',
+      valesDesde: '2026-11-26',
+      valesHasta: '2026-11-30',
       corteId: 7,
       pctCruce: '73.68',
       errores: 5,

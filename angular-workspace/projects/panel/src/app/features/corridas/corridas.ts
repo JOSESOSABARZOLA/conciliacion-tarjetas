@@ -24,6 +24,7 @@ import { ResultadoDeCorrida } from './resultado-de-corrida';
 import { ProgresoService, Seguimiento } from '../../core/progreso/progreso';
 import { Alerta } from '../../shared/alerta/alerta';
 import { enColaEnPalabras } from '../../shared/formato/cola';
+import { AVISO_SIN_FECHAS_DE_LOS_VALES, fechasDeLosVales } from '../../shared/formato/formatos';
 import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
 
 const VERBOS: Record<string, string> = {
@@ -74,6 +75,9 @@ const VERBOS: Record<string, string> = {
     }
     .periodo {
       font-weight: 500;
+    }
+    .sin-fechas {
+      display: block;
     }
     .en-curso {
       display: flex;
@@ -225,6 +229,19 @@ export class Corridas implements OnInit {
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     }
+  }
+
+  protected readonly avisoSinFechas = AVISO_SIN_FECHAS_DE_LOS_VALES.charAt(0).toUpperCase() + AVISO_SIN_FECHAS_DE_LOS_VALES.slice(1) + '.';
+
+  /** Las fechas de los vales del corte, tal como constan en los archivos; nulas si aún no se preparó (AP-442, AP-444). */
+  protected fechas(corte: CorteDeBanco): string | null {
+    return fechasDeLosVales(corte);
+  }
+
+  /** Cómo se nombra el corte en sus acciones: por las fechas de sus vales o, sin ellas, por su número. */
+  protected nombreDeLaFila(corte: CorteDeBanco): string {
+    const rango = this.fechas(corte);
+    return rango === null ? `el corte ${corte.corteId}, por preparar` : `el corte del ${rango}`;
   }
 
   /** Adónde lleva el periodo de un corte: la pantalla pedida en el menú, si se pidió una; si no, el corte (AP-319). */

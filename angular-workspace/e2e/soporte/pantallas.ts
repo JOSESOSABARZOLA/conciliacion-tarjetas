@@ -43,7 +43,7 @@ export const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica;
     ruta: '/cortes',
     api: () => apiDeLosCortes(),
     antes: async (page) => {
-      await page.getByRole('button', { name: /Acciones de el corte del 17-nov-2026/ }).click();
+      await page.getByRole('button', { name: /Acciones de el corte del 12 al 16-nov-2026/ }).click();
       await page.getByRole('menuitem', { name: 'Ver resultado' }).click();
     },
   },

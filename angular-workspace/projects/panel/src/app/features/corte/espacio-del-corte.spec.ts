@@ -17,6 +17,8 @@ const CORTE = {
   bancoId: 1,
   fechaDesde: '2026-11-11',
   fechaHasta: '2026-11-17',
+  valesDesde: '2026-11-12',
+  valesHasta: '2026-11-16',
   estado: 'ABIERTO',
   checklistCierre: { erroresAbiertos: 14, debilesPendientes: 0, sobrantesSinExportar: 0 },
   etapas: { preparada: true, bancoListo: false, liquidacionesPorDecidir: 3, liquidacionesPorRevisar: 0, conciliada: false, valesEsperandoBanco: 0 },

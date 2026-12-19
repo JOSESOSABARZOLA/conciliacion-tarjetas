@@ -11,7 +11,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CortesConocidos } from '../../core/marco/cortes-conocidos';
-import { formatearRangoDeFechas } from '../../shared/formato/formatos';
+import { AVISO_SIN_FECHAS_DE_LOS_VALES, fechasDeLosVales, nombreDelCorte } from '../../shared/formato/formatos';
 import { escribirLista, EsquemaDeLista, leerLista } from '../../shared/estado-de-lista/estado-de-lista';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { PorcentajePipe } from '../../shared/formato/porcentaje-pipe';
@@ -106,13 +106,16 @@ export class Tablero implements OnInit {
   protected readonly fallo = signal(false);
   /** Sin día: el corte más reciente de cada liquidador, tras «Ver la semana más reciente». */
   protected readonly masReciente = signal(false);
+  /** Las fechas de los vales del corte de cada tarjeta, tal como constan en los archivos (AP-442, AP-444). */
+  protected readonly fechasDeLosVales = fechasDeLosVales;
+  protected readonly avisoSinFechas = AVISO_SIN_FECHAS_DE_LOS_VALES;
   /** El trabajo pendiente como tareas, en el orden del servidor, con su cantidad tal como llega. */
   protected readonly tareas = computed<Tarea[]>(() =>
     (this.tablero()?.trabajoPendiente ?? []).map((pendiente) => {
       // Las fechas del corte y no su número interno (UXA-28); mientras llegan, solo el liquidador
       const corte = this.cortes.delCorte(pendiente.corteId);
       const contexto = corte
-        ? `${this.nombreDelBanco(pendiente.bancoId)} · corte del ${formatearRangoDeFechas(corte.fechaDesde, corte.fechaHasta)}`
+        ? `${this.nombreDelBanco(pendiente.bancoId)} · ${nombreDelCorte(corte).toLowerCase()}`
         : this.nombreDelBanco(pendiente.bancoId);
       if (pendiente.tipo === 'ERRORES') {
         return {

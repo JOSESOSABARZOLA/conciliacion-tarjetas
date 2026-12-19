@@ -14,6 +14,8 @@ const CORTE: CorteDetalle = {
   bancoId: 1,
   fechaDesde: '2026-11-25',
   fechaHasta: '2026-12-01',
+  valesDesde: '2026-11-26',
+  valesHasta: '2026-11-30',
   estado: 'ABIERTO',
   estadoCorte: 'ABIERTO',
   transitoria: null,
@@ -172,7 +174,7 @@ describe('Corte', () => {
 
     // El liquidador como título y el periodo como contexto (iteración 2, 1.6)
     expect(elemento.querySelector('h1')?.textContent?.trim()).toBe('Diners Club');
-    expect(elemento.querySelector('conc-encabezado .contexto')?.textContent).toBe('Corte del 25-nov al 01-dic-2026');
+    expect(elemento.querySelector('conc-encabezado .contexto')?.textContent).toBe('Corte del 26 al 30-nov-2026');
     const historial = elemento.querySelector('[aria-labelledby="titulo-historial"] .corridas') as HTMLElement;
     expect(historial.textContent).toContain('Conciliación');
     expect(historial.textContent).toContain('Cuadra · 73,68 % de cruce');

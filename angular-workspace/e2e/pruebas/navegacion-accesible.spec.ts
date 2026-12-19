@@ -23,7 +23,7 @@ test.describe('Navegación accesible (rediseño, incremento 2a)', () => {
     await conApiSintetica(page, apiDelEstadoDeCuenta7());
     await page.goto('/cortes/7/estado-cuenta');
 
-    await expect(page).toHaveTitle('Estado de cuenta · Liquidador A · corte del 11 al 17-nov-2026 · Conciliación de tarjetas');
+    await expect(page).toHaveTitle('Estado de cuenta · Liquidador A · corte del 12 al 16-nov-2026 · Conciliación de tarjetas');
   });
 
   test('CP-RNF070-86 al abrir otra pantalla desde el menú, el foco va a su título (UXK-13)', async ({ page }) => {

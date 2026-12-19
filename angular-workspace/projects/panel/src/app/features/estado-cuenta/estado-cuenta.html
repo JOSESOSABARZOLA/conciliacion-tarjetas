@@ -243,7 +243,8 @@
               @if (completa()) {
                 <th scope="col" title="Los 5 últimos dígitos, los que el banco pone en el concepto del crédito">5 dígitos</th>
               }
-              <th scope="col">Fecha de corte</th>
+              <!-- Las fechas de sus vales, tal como constan en el archivo; no la semana calculada del corte (AP-442) -->
+              <th scope="col">Fechas de los vales</th>
               @if (completa()) {
                 <th scope="col" class="numero" title="Sin los vales rechazados ni los anulados">Vales</th>
                 <th scope="col" class="numero" title="Comisión + valor a pagar del liquidador">Total del vale</th>
@@ -284,7 +285,7 @@
                 @if (completa()) {
                   <td>{{ linea.numeroLiquidacion5d ?? '—' }}</td>
                 }
-                <td class="fecha">{{ linea.fechaCorte | fecha }}</td>
+                <td class="fecha">{{ fechasDeLosVales(linea) ?? '—' }}</td>
                 @if (completa()) {
                   <td class="numero">{{ linea.sumas.vales }}</td>
                   <td class="numero importe">{{ linea.sumas.totalVale | importe }}</td>

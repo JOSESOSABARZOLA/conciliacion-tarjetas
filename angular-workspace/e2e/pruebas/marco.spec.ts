@@ -63,7 +63,7 @@ test.describe('Marco del panel (rediseño, plan §5)', () => {
     const aviso = page.locator('[role="status"] .nota');
     await expect(aviso).toHaveText('Para ver el estado de cuenta, elija primero un corte: pulse su periodo en la tabla.');
 
-    await page.getByRole('link', { name: /al 17-nov-2026 ?: ver el estado de cuenta$/ }).click();
+    await page.getByRole('link', { name: /al 16-nov-2026 ?: ver el estado de cuenta$/ }).click();
     await expect(page).toHaveURL(/\/cortes\/7\/estado-cuenta$/);
     await expect(page.getByRole('region', { name: 'Control del corte' })).toBeVisible();
     // El corte queda recordado: el menú lleva a él, y sus pantallas son pestañas (NAV-1, NAV-3)

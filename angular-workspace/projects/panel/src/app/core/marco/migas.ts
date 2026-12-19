@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map, startWith, tap } from 'rxjs';
-import { formatearRangoDeFechas } from '../../shared/formato/formatos';
+import { nombreDelCorte } from '../../shared/formato/formatos';
 import { hasta, PUNTOS_DE_CORTE } from '../../shared/medidas/medidas';
 import { CorteConocido, CortesConocidos } from './cortes-conocidos';
 
@@ -145,10 +145,9 @@ export function migasDe(raiz: ActivatedRouteSnapshot, corte?: CorteConocido): Mi
     { texto: corteId && corte ? corte.liquidador : modulo, ruta: null },
   ];
   if (corteId) {
-    const nombreDelCorte = corte
-      ? `Corte del ${formatearRangoDeFechas(corte.fechaDesde, corte.fechaHasta)}`
-      : `Corte ${corteId}`;
-    migas.push({ texto: nombreDelCorte, ruta: esElCorte ? null : ['/cortes', corteId] });
+    // Las fechas de sus vales, no la semana calculada (AP-442)
+    const nombre = corte ? nombreDelCorte(corte) : `Corte ${corteId}`;
+    migas.push({ texto: nombre, ruta: esElCorte ? null : ['/cortes', corteId] });
     if (esElCorte) {
       return migas;
     }

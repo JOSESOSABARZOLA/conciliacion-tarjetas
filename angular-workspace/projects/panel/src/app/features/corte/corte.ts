@@ -21,7 +21,13 @@ import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diag
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { Encabezado } from '../../shared/encabezado/encabezado';
-import { formatearImporte, formatearPorcentaje, formatearRangoDeFechas } from '../../shared/formato/formatos';
+import {
+  AVISO_SIN_FECHAS_DE_LOS_VALES,
+  fechasDeLosVales,
+  formatearImporte,
+  formatearPorcentaje,
+  nombreDelCorte,
+} from '../../shared/formato/formatos';
 import { enColaEnPalabras } from '../../shared/formato/cola';
 import { mostrarLaSeccion, Paso, Pasos } from '../../shared/pasos/pasos';
 import { EnlaceDeTarjeta, PideAccion, TarjetaDeCifra } from '../../shared/tarjeta-de-cifra/tarjeta-de-cifra';
@@ -339,9 +345,14 @@ export class Corte implements OnInit {
     await this.cargar();
   }
 
-  /** «04 al 10-nov-2026»: las fechas del corte en corto, como el prototipo (iteración 2, 1.6). */
-  protected periodo(desde: string, hasta: string): string {
-    return formatearRangoDeFechas(desde, hasta);
+  /**
+   * «Corte del 12 al 26-nov-2026»: las fechas de sus vales en corto, tal como constan en los archivos, y no la semana
+   * calculada del corte (AP-442). Sin preparar no hay vales guardados: se dice cuándo se ven (AP-444).
+   */
+  protected periodo(corte: CorteDetalle): string {
+    return fechasDeLosVales(corte) === null
+      ? `${nombreDelCorte(corte)} · ${AVISO_SIN_FECHAS_DE_LOS_VALES}`
+      : nombreDelCorte(corte);
   }
 
   protected liquidador(bancoId: number): string {

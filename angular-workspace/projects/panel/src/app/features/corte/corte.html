@@ -7,7 +7,7 @@
   <!-- El liquidador como título y el periodo como contexto: el título no se parte con tres botones al lado (Corte-v2). -->
   <conc-encabezado
     [titulo]="liquidador(datos.bancoId)"
-    [contexto]="'Corte del ' + periodo(datos.fechaDesde, datos.fechaHasta)"
+    [contexto]="periodo(datos)"
   >
     <conc-estado conc-estados dominio="corte" [codigo]="datos.estado" />
     <!-- Solo navegación (AP-325): la acción de la etapa va en el panel del paso actual, debajo de la franja. -->

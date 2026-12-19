@@ -36,7 +36,7 @@ import { BarraDeDescargas, Descarga } from '../../shared/barra-de-descargas/barr
 import { CifraDelControl, Control } from '../../shared/control/control';
 import { justificar } from '../../shared/dialogo-con-justificacion/dialogo-con-justificacion';
 import { escribirLista, EsquemaDeLista, leerLista } from '../../shared/estado-de-lista/estado-de-lista';
-import { formatearImporte } from '../../shared/formato/formatos';
+import { fechasDeLosVales, formatearImporte } from '../../shared/formato/formatos';
 import { hasta, PUNTOS_DE_CORTE } from '../../shared/medidas/medidas';
 import { GrupoDeLista, TarjetasDeGrupo } from '../../shared/tarjetas-de-grupo/tarjetas-de-grupo';
 import { CorteActual } from '../corte/corte-actual';
@@ -164,6 +164,8 @@ export class EstadoCuenta implements OnInit {
   /** El corte de la ruta {@code cortes/:corteId/estado-cuenta}. */
   readonly corteId = input.required<string>();
 
+  /** Las fechas de los vales de cada liquidación, tal como constan en el archivo (AP-442). */
+  protected readonly fechasDeLosVales = fechasDeLosVales;
   protected readonly corte = computed(() => Number(this.corteId()));
   private readonly cortesConocidos = inject(CortesConocidos);
   /** El título y el contexto con el liquidador y las fechas del corte, como el prototipo (iteración 2, 1.6). */

@@ -8,7 +8,7 @@ import { Migas } from './migas';
 @Component({ template: '' })
 class Vacia {}
 
-const CORTE_7 = { corteId: 7, bancoId: 3, fechaDesde: '2026-11-11', fechaHasta: '2026-11-17' };
+const CORTE_7 = { corteId: 7, bancoId: 3, fechaDesde: '2026-11-11', fechaHasta: '2026-11-17', valesDesde: '2026-11-12', valesHasta: '2026-11-16' };
 const BANCOS = [{ id: 3, codigo: 'diners', nombre: 'Diners Club', esAdquirente: true, esReceptor: false, marcas: [] }];
 
 let fixture: ComponentFixture<Migas>;
@@ -60,15 +60,15 @@ describe('Migas (CUI-33)', () => {
   it('una pantalla de un corte nombra al liquidador y las fechas del corte, y lleva al corte', async () => {
     await ir('/errores/7');
     responderElCorte();
-    expect(migas()).toEqual(['Resumen', 'Diners Club', 'Corte del 11 al 17-nov-2026', 'Errores del corte']);
+    expect(migas()).toEqual(['Resumen', 'Diners Club', 'Corte del 12 al 16-nov-2026', 'Errores del corte']);
     const enlace = (fixture.nativeElement as HTMLElement).querySelector('a[href="/cortes/7"]');
-    expect(enlace?.textContent?.trim()).toBe('Corte del 11 al 17-nov-2026');
+    expect(enlace?.textContent?.trim()).toBe('Corte del 12 al 16-nov-2026');
   });
 
   it('en el propio corte, el corte es la última miga', async () => {
     await ir('/cortes/7');
     responderElCorte();
-    expect(migas()).toEqual(['Resumen', 'Diners Club', 'Corte del 11 al 17-nov-2026']);
+    expect(migas()).toEqual(['Resumen', 'Diners Club', 'Corte del 12 al 16-nov-2026']);
   });
 
   it('mientras llega el corte, o si no llega, se queda el módulo y el número del corte', async () => {
@@ -84,7 +84,7 @@ describe('Migas (CUI-33)', () => {
     responderElCorte();
     await ir('/cortes/7/estado-cuenta');
     http.expectNone('/api/v1/cortes/7');
-    expect(migas()).toEqual(['Resumen', 'Diners Club', 'Corte del 11 al 17-nov-2026', 'Estado de cuenta']);
+    expect(migas()).toEqual(['Resumen', 'Diners Club', 'Corte del 12 al 16-nov-2026', 'Estado de cuenta']);
   });
 
   it('una pantalla sin corte va directa a su título, sin pedir nada', async () => {

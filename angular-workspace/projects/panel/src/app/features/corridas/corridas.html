@@ -45,8 +45,9 @@
       <h2 id="titulo-en-curso" class="titulo-seccion">
         {{ verboDe(actual.tipo) }} el corte
         @if (corteDeLaCorrida(); as corte) {
-          del <span class="fecha">{{ corte.fechaDesde | fecha }}</span> al
-          <span class="fecha">{{ corte.fechaHasta | fecha }}</span>
+          @if (fechas(corte); as rango) {
+            del <span class="fecha">{{ rango }}</span>
+          }
         }
       </h2>
       <span class="texto-secundario numero-de-corrida">Corrida {{ actual.corridaId }}</span>
@@ -104,13 +105,20 @@
         @for (corte of cortes(); track corte.corteId) {
           <tr>
             <td>
+              <!-- Las fechas de sus vales, tal como constan en los archivos; no la semana calculada (AP-442, AP-444) -->
               <a [routerLink]="destinoDelCorte(corte)" class="periodo">
-                <span class="fecha">{{ corte.fechaDesde | fecha }}</span> al
-                <span class="fecha">{{ corte.fechaHasta | fecha }}</span>
+                @if (fechas(corte); as rango) {
+                  <span class="fecha">{{ rango }}</span>
+                } @else {
+                  Corte {{ corte.corteId }}, por preparar
+                }
                 @if (pantallaPedida(); as pantalla) {
                   <span class="solo-lector">: ver {{ pantalla.nombre }}</span>
                 }
               </a>
+              @if (!fechas(corte)) {
+                <span class="texto-secundario sin-fechas">{{ avisoSinFechas }}</span>
+              }
             </td>
             <td><conc-estado dominio="corte" [codigo]="corte.estado" /></td>
             <td class="numero">{{ corte.insumosPorConciliar }}</td>
@@ -138,7 +146,7 @@
                   <span [id]="'motivo-preparar-' + corte.corteId" class="motivo">{{ motivo }}</span>
                 }
               }
-              <conc-acciones-de-fila [acciones]="acciones(corte)" [fila]="'el corte del ' + (corte.fechaHasta | fecha)" />
+              <conc-acciones-de-fila [acciones]="acciones(corte)" [fila]="nombreDeLaFila(corte)" />
             </td>
           </tr>
         } @empty {

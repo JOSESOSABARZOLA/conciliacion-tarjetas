@@ -14,6 +14,8 @@ const PROPUESTA: LiquidacionContraEstadoDeCuenta = {
   numeroLiquidacion: '12387170',
   numeroLiquidacion5d: '87170',
   fechaCorte: '2026-11-24',
+  valesDesde: '2026-11-19',
+  valesHasta: '2026-11-23',
   valorEsperado: '2065.12',
   acreditacion: {
     partidaId: 501,
@@ -458,7 +460,7 @@ describe('EstadoCuenta', () => {
       'Semáforo',
       'Liquidación',
       '5 dígitos',
-      'Fecha de corte',
+      'Fechas de los vales',
       'Vales',
       'Total del vale',
       'Comisión',
@@ -479,7 +481,7 @@ describe('EstadoCuenta', () => {
     // La liquidación es el encabezado de su fila (th): las celdas empiezan en los 5 dígitos
     expect(celdas.slice(2, 11)).toEqual([
       '87170',
-      '24-nov-2026',
+      '19 al 23-nov-2026',
       '4',
       'USD 2.150,00',
       'USD 82,50',

@@ -7,7 +7,7 @@ import { CortesConocidos } from '../../core/marco/cortes-conocidos';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
-import { formatearRangoDeFechas } from '../../shared/formato/formatos';
+import { nombreDelCorte } from '../../shared/formato/formatos';
 import { CorteActual } from './corte-actual';
 import { ETAPAS_DEL_CORTE, pasoActual } from './etapas-del-corte';
 
@@ -38,7 +38,7 @@ const VEN_EL_ERP = [...OPERAN, 'AUDITOR'];
       <p class="contexto-del-corte">
         @if (conocido(); as corte) {
           <strong>{{ corte.liquidador }}</strong>
-          <span>Corte del {{ periodo() }}</span>
+          <span>{{ periodo() }}</span>
         } @else {
           <strong>Corte {{ corteId() }}</strong>
         }
@@ -122,7 +122,8 @@ export class EspacioDelCorte {
   protected readonly conocido = computed(() => this.cortesConocidos.delCorte(this.corteId()));
   protected readonly periodo = computed(() => {
     const corte = this.conocido();
-    return corte ? formatearRangoDeFechas(corte.fechaDesde, corte.fechaHasta) : '';
+    // Las fechas de sus vales, no la semana calculada (AP-442); sin preparar, «Corte por preparar» (AP-444)
+    return corte ? nombreDelCorte(corte) : '';
   });
   protected readonly etapa = computed(() => {
     const corte = this.actual();

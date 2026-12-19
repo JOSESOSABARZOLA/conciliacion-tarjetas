@@ -87,6 +87,34 @@ export function formatearRangoDeFechas(desde: string, hasta: string): string {
   return `${inicio[3]}${mesDeInicio} al ${formatearFecha(hasta)}`;
 }
 
+/** Las fechas de los vales de un corte o de una liquidación, tal como llegan del servidor (AP-442). */
+export interface FechasDeLosVales {
+  valesDesde: string | null;
+  valesHasta: string | null;
+}
+
+/** Lo que se dice de un corte sin vales guardados todavía: sus fechas se ven al prepararlo (AP-444). */
+export const AVISO_SIN_FECHAS_DE_LOS_VALES = 'las fechas de los vales se ven al prepararlo';
+
+/**
+ * Las fechas de un corte o de una liquidación que ve la persona: las de su vale más antiguo y su vale más reciente, tal
+ * como constan en los archivos, en corto: «12 al 26-nov-2026», o «12-nov-2026» si son el mismo día. Nunca la semana
+ * calculada del corte, que no consta en ningún archivo (AP-442). Sin vales guardados, nulo (AP-444).
+ */
+export function fechasDeLosVales(fechas: FechasDeLosVales): string | null {
+  const { valesDesde, valesHasta } = fechas;
+  if (!valesDesde || !valesHasta) {
+    return null;
+  }
+  return valesDesde === valesHasta ? formatearFecha(valesDesde) : formatearRangoDeFechas(valesDesde, valesHasta);
+}
+
+/** El nombre de un corte por sus vales: «Corte del 12 al 26-nov-2026»; sin vales guardados, «Corte por preparar». */
+export function nombreDelCorte(fechas: FechasDeLosVales): string {
+  const rango = fechasDeLosVales(fechas);
+  return rango === null ? 'Corte por preparar' : `Corte del ${rango}`;
+}
+
 /** «2026-11-16 a 2026-11-30» → «16-nov-2026 a 30-nov-2026»; otro texto se devuelve tal cual. */
 export function formatearPeriodo(periodo: string | null | undefined): string {
   if (!periodo) {

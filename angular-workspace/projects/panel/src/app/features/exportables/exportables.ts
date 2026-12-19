@@ -1,4 +1,4 @@
-import { formatearFecha, formatearPeriodo } from '../../shared/formato/formatos';
+import { formatearPeriodo, nombreDelCorte } from '../../shared/formato/formatos';
 import { Cargando } from '../../shared/cargando/cargando';
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
@@ -89,7 +89,7 @@ export class Exportables implements OnInit {
     const corte = this.cortesConocidos.delCorte(this.corte());
     const periodo = this.periodo();
     if (!corte && periodo) {
-      return `Periodo: ${periodo}`;
+      return periodo;
     }
     return contextoDelCorte(corte, 'los Excel del periodo, archivados con su huella');
   });
@@ -100,7 +100,8 @@ export class Exportables implements OnInit {
     try {
       const corte = await firstValueFrom(this.cortes.detalle(this.corte()));
       this.bancoId.set(corte.bancoId);
-      this.periodo.set(`${formatearFecha(corte.fechaDesde)} a ${formatearFecha(corte.fechaHasta)}`);
+      // Las fechas de sus vales, no la semana calculada (AP-442)
+      this.periodo.set(nombreDelCorte(corte));
     } catch (error) {
       this.error.set(diagnosticoDe(error));
       return;

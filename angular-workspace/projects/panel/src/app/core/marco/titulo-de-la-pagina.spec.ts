@@ -9,11 +9,11 @@ import { tituloDeLaPagina, TituloDeLaPagina } from './titulo-de-la-pagina';
 @Component({ template: '' })
 class Vacia {}
 
-const CORTE: CorteConocido = { liquidador: 'Liquidador A', fechaDesde: '2026-11-11', fechaHasta: '2026-11-17' };
+const CORTE: CorteConocido = { liquidador: 'Liquidador A', valesDesde: '2026-11-12', valesHasta: '2026-11-16' };
 
 describe('Título de la pestaña del navegador (NAV-6; UXA-04)', () => {
   it('CP-RNF070-81 lleva la pantalla, el liquidador y el corte, y el nombre de la aplicación', () => {
-    expect(tituloDeLaPagina('Errores', CORTE)).toBe('Errores · Liquidador A · corte del 11 al 17-nov-2026 · Conciliación de tarjetas');
+    expect(tituloDeLaPagina('Errores', CORTE)).toBe('Errores · Liquidador A · corte del 12 al 16-nov-2026 · Conciliación de tarjetas');
     expect(tituloDeLaPagina('Histórico', undefined)).toBe('Histórico · Conciliación de tarjetas');
     expect(tituloDeLaPagina(undefined, undefined)).toBe('Conciliación de tarjetas');
   });
@@ -45,6 +45,6 @@ describe('Título de la pestaña del navegador (NAV-6; UXA-04)', () => {
     conocido.corte = CORTE;
     await harness.navigateByUrl('/errores/7?rastro=1');
     TestBed.tick();
-    expect(titulo.getTitle()).toBe('Errores · Liquidador A · corte del 11 al 17-nov-2026 · Conciliación de tarjetas');
+    expect(titulo.getTitle()).toBe('Errores · Liquidador A · corte del 12 al 16-nov-2026 · Conciliación de tarjetas');
   });
 });

@@ -10,7 +10,7 @@ import { AvisoDeSesion } from '../sesion/aviso-de-sesion';
 import { Sesion } from '../sesion/sesion';
 import { CorteReciente } from './corte-reciente';
 import { CortesConocidos } from './cortes-conocidos';
-import { formatearRangoDeFechas } from '../../shared/formato/formatos';
+import { fechasDeLosVales } from '../../shared/formato/formatos';
 import { FocoAlNavegar } from './foco-al-navegar';
 import { Migas } from './migas';
 import { destinoDe, estaActivo, LOGOTIPO, MENU, NOMBRE_DEL_ROL } from './navegacion';
@@ -115,7 +115,7 @@ export class Marco {
             activo: estaActivo(enlace, camino),
             detalle:
               enlace.ultimoCorte && corte
-                ? `${corte.liquidador} · ${formatearRangoDeFechas(corte.fechaDesde, corte.fechaHasta)}`
+                ? `${corte.liquidador} · ${fechasDeLosVales(corte) ?? 'por preparar'}`
                 : null,
             sinCorte: enlace.pantalla !== undefined && corteId === null,
           };
