@@ -26,7 +26,7 @@ test.describe('Cortes y corridas (rediseño, plan §7)', () => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLosCortes());
     await page.goto('/corridas');
 
-    await page.getByRole('button', { name: /Acciones de el corte del 17-nov-2026/ }).click();
+    await page.getByRole('button', { name: /Acciones de el corte del 12 al 16-nov-2026/ }).click();
     await page.getByRole('menuitem', { name: 'Ver resultado' }).click();
     const resultado = page.getByRole('region', { name: 'Corrida 15' });
     await expect(resultado).toContainText('La ecuación de control cuadra');
@@ -43,6 +43,12 @@ test.describe('Cortes y corridas (rediseño, plan §7)', () => {
       ...apiDeLosCortes(),
       'POST /corridas': { estado: 202, cuerpo: { corridaId: 16, estado: 'EN_EJECUCION' } },
       'GET /corridas/16': enCurso,
+      // El avance lo da el servicio común (UX-04 UXT-08)
+      'GET /corridas/16/progreso': {
+        corridaId: 16, estado: 'EN_EJECUCION', paso: 'LECTURA', pasoEtiqueta: 'Lectura de los archivos', procesados: 1, total: 2,
+        porcentaje: 50, etaSegundos: null, iniciadaAt: '2026-11-18T09:00:00-05:00', actualizadoAt: '2026-11-18T09:00:02-05:00',
+        error: null, enCola: false, posicionEnCola: null, corriendo: null,
+      },
     });
     await page.goto('/corridas');
     const titulos = page.getByRole('main').getByRole('heading', { level: 2 });
@@ -50,9 +56,10 @@ test.describe('Cortes y corridas (rediseño, plan §7)', () => {
     await expect(page.locator('tbody tr').first().getByRole('link')).toHaveAttribute('href', '/cortes/8');
 
     await page.locator('tbody tr').first().getByRole('button', { name: 'Preparar' }).click();
-    const tarjeta = page.getByRole('region', { name: /Preparando el corte del 18-nov-2026 al 24-nov-2026/ });
+    const tarjeta = page.getByRole('region', { name: /Preparando el corte del 19 al 23-nov-2026/ });
     await expect(tarjeta).toBeVisible();
     await expect(tarjeta.getByRole('progressbar', { name: 'Corrida en curso' })).toBeVisible();
+    await expect(tarjeta).toContainText('Lectura de los archivos: 1 de 2 · 50 %');
     const arriba = await tarjeta.boundingBox();
     const tabla = await page.getByRole('region', { name: 'Cortes de Liquidador A' }).boundingBox();
     expect(arriba!.y).toBeLessThan(tabla!.y);

@@ -10,10 +10,10 @@ function conUsuario(usuario: UsuarioActual | null): void {
   });
 }
 
-async function evaluar(): Promise<boolean | UrlTree> {
+async function evaluar(url = '/carga'): Promise<boolean | UrlTree> {
   const guarda = conRol(OPERAN);
   return (await TestBed.runInInjectionContext(() =>
-    guarda({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+    guarda({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot),
   )) as boolean | UrlTree;
 }
 
@@ -26,10 +26,17 @@ describe('conRol', () => {
     expect(TestBed.inject(Router).serializeUrl(resultado as UrlTree)).toBe('/sin-acceso');
   });
 
-  it('sin sesión va al acceso', async () => {
+  it('CP-RNF070-76 sin sesión va al acceso con la pantalla pedida, para volver a ella al entrar (NAV-5)', async () => {
     conUsuario(null);
-    const resultado = await evaluar();
-    expect(TestBed.inject(Router).serializeUrl(resultado as UrlTree)).toBe('/acceso');
+    const resultado = await evaluar('/errores/7?rastro=3');
+    expect(TestBed.inject(Router).serializeUrl(resultado as UrlTree)).toBe('/acceso?returnUrl=%2Ferrores%2F7%3Frastro%3D3');
+  });
+
+  it('sin sesión y sin pantalla pedida, o pidiendo el resumen, va al acceso sin más', async () => {
+    conUsuario(null);
+    for (const url of ['/', '/dashboard']) {
+      expect(TestBed.inject(Router).serializeUrl((await evaluar(url)) as UrlTree)).toBe('/acceso');
+    }
   });
 
   it('un rol con permiso entra', async () => {

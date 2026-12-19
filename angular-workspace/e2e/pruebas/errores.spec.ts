@@ -7,10 +7,13 @@ test.describe('Errores (rediseño, plan §7)', () => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLosErrores7());
     await page.goto('/errores/7');
 
-    const motivos = page.locator('.motivo');
+    // Los motivos como tarjetas de filtro (UXC-27): la cantidad y el importe del servidor
+    const motivos = page.getByRole('group', { name: 'Filtrar los errores por motivo' }).getByRole('button');
     await expect(motivos).toHaveCount(2);
-    await expect(motivos.nth(0)).toContainText('3 errores · USD 1.041,06');
-    await expect(motivos.nth(1)).toContainText('1 error · USD 295,40');
+    await expect(motivos.nth(0).locator('.cantidad')).toHaveText('3');
+    await expect(motivos.nth(0).locator('.monto')).toHaveText('USD 1.041,06');
+    await expect(motivos.nth(1).locator('.cantidad')).toHaveText('1');
+    await expect(motivos.nth(1).locator('.monto')).toHaveText('USD 295,40');
     expect(sinRespuesta).toEqual([]);
   });
 
@@ -20,7 +23,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await conApiSintetica(page, apiDeLosErrores7());
     await page.goto('/errores/7');
 
-    const verRastro = page.getByRole('button', { name: 'Ver el rastro del error del vale 916583' });
+    const verRastro = page.getByRole('button', { name: 'Ver rastro del error del vale 916583' });
     await verRastro.click();
     const panel = page.getByRole('region', { name: 'Rastro del error: Valor distinto en AX' });
     await expect(panel).toBeVisible();
@@ -38,10 +41,80 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await conApiSintetica(page, apiDeLosErrores7());
     await page.goto('/errores/7');
 
-    await page.getByRole('button', { name: 'Ver el rastro del error del vale 916583' }).click();
+    await page.getByRole('button', { name: 'Ver rastro del error del vale 916583' }).click();
     const dialogo = page.getByRole('dialog', { name: 'Rastro del error: Valor distinto en AX' });
     await expect(dialogo).toBeVisible();
     await expect(dialogo).toHaveAttribute('aria-modal', 'true');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
+  });
+
+  test('CP-RNF070-119 el motivo y el estado elegidos sobreviven a recargar la página (UXD-24)', async ({ page }) => {
+    const pedidas: string[] = [];
+    page.on('request', (peticion) => {
+      if (peticion.url().includes('/api/v1/cortes/7/errores?')) {
+        pedidas.push(peticion.url());
+      }
+    });
+    await conApiSintetica(page, apiDeLosErrores7());
+    await page.goto('/cortes/7/errores');
+
+    const motivos = page.getByRole('group', { name: 'Filtrar los errores por motivo' });
+    await motivos.getByRole('button', { name: /Sin registro contable/ }).click();
+    await expect(page).toHaveURL(/motivo=SIN_REGISTRO/);
+    await page.reload();
+    await expect(motivos.getByRole('button', { name: /Sin registro contable/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('heading', { name: 'Errores: Sin registro contable' })).toBeVisible();
+    expect(pedidas.at(-1)).toContain('motivo=SIN_REGISTRO');
+  });
+
+  test('CP-RNF070-120 desde 1280 px el rastro va al lado de la lista, sin taparla (UXS-08)', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await conApiSintetica(page, apiDeLosErrores7());
+    await page.goto('/cortes/7/errores');
+
+    await page.getByRole('button', { name: 'Ver rastro del error del vale 916583' }).click();
+    const panel = page.getByRole('region', { name: 'Rastro del error: Valor distinto en AX' });
+    await expect(panel).toBeVisible();
+    // El rastro empieza donde termina la lista: están uno al lado del otro, no encima
+    const lista = await page.getByRole('region', { name: 'Todos los errores' }).boundingBox();
+    const rastro = await panel.boundingBox();
+    expect(rastro!.x).toBeGreaterThanOrEqual(lista!.x + lista!.width - 1);
+    await expect(panel).not.toHaveAttribute('aria-modal', 'true');
+  });
+  test('CP-RNF070-144 al llegar con el rastro abierto desde la dirección, el foco va al rastro y, al cerrarlo, al título de la pantalla (UXQ-04)', async ({
+    page,
+  }) => {
+    await conApiSintetica(page, apiDeLosErrores7());
+    // Se llega desde otra pantalla, como desde «Ir al error» del vale: en la primera carga el foco no se mueve (UXK-13)
+    await page.goto('/no-existe');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.evaluate(() => {
+      history.pushState({}, '', '/cortes/7/errores?rastro=1');
+      dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+    });
+
+    const panel = page.getByRole('region', { name: /^Rastro del error/ });
+    await expect(panel).toBeFocused();
+    await page.waitForTimeout(500);
+    await expect(panel, 'el foco no vuelve al título después').toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(page.getByRole('heading', { level: 1, name: /^Errores/ })).toBeFocused();
+  });
+
+  test('CP-RNF075-14 los importes de las frases del backend se ven con el formato del panel, en la lista y en el rastro (UXQ-07)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await conApiSintetica(page, apiDeLosErrores7());
+    await page.goto('/errores/7?rastro=1');
+
+    // La frase llega como «… vale por 197.23 … El vale es de 192.73.»
+    const fila = page.locator('tbody tr').first();
+    await expect(fila).toContainText('AX tiene el mismo lote y vale por USD 197,23 (asiento AS-SINT-00090). El vale es de USD 192,73.');
+    const rastro = page.getByRole('region', { name: /^Rastro del error/ });
+    await expect(rastro).toContainText('vale por USD 197,23');
+    await expect(page.locator('main')).not.toContainText('197.23');
   });
 });

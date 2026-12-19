@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { CandidataDeCruce, CrucePropuesto, Pagina } from '../../core/api/contrato';
 import { Sesion } from '../../core/sesion/sesion';
 import { CrucesPropuestos } from './cruces-propuestos';
@@ -84,7 +84,19 @@ async function abrir(opera: boolean, primera: Pagina<CrucePropuesto> = PAGINA) {
   };
   http.expectOne(LISTA).flush(primera);
   await estable();
+  // El total de los otros estados, para sus tarjetas (UXC-27)
+  for (const total of http.match((peticion) => peticion.urlWithParams.endsWith('size=1'))) {
+    total.flush({ ...PAGINA, content: [], totalElements: 0 });
+  }
+  await new Promise((listo) => setTimeout(listo, 0));
+  await estable();
   return { http, estable, elemento: fixture.nativeElement as HTMLElement };
+}
+
+/** Abre la comparación de cada cruce: cerrado solo muestra el vale y en qué no coincide (UXS-09). */
+async function desplegarTodos(elemento: HTMLElement, estable: () => Promise<void>): Promise<void> {
+  elemento.querySelectorAll<HTMLButtonElement>('button.desplegar').forEach((desplegar) => desplegar.click());
+  await estable();
 }
 
 function casilla(raiz: ParentNode): HTMLInputElement {
@@ -99,7 +111,12 @@ function boton(raiz: ParentNode, texto: string): HTMLButtonElement {
 
 describe('CrucesPropuestos', () => {
   it('CP-020-02-6 muestra cada cruce propuesto en su tarjeta, con las dos autorizaciones, lo que no coincide y sus acciones', async () => {
-    const { elemento } = await abrir(true);
+    const { elemento, estable } = await abrir(true);
+    const desplegar = elemento.querySelector('button.desplegar') as HTMLButtonElement;
+    expect(desplegar.getAttribute('aria-expanded')).toBe('false');
+    expect(desplegar.textContent).toContain('No coincide: autorización');
+    await desplegarTodos(elemento, estable);
+    expect(desplegar.getAttribute('aria-expanded')).toBe('true');
 
     const filas = elemento.querySelectorAll('.cruce');
     expect(filas.length).toBe(2);
@@ -112,12 +129,14 @@ describe('CrucesPropuestos', () => {
     expect(filas[0].textContent).toContain('vale-cxc-por-fecha');
     expect(celdas.filter((celda) => celda === '17-nov-2026').length).toBe(2);
     expect(celdas.filter((celda) => celda.includes('125,40')).length).toBe(2);
-    const autorizacion = Array.from(filas[0].querySelectorAll('.comparacion tbody tr')).find(
-      (fila) => fila.querySelector('th')?.textContent?.trim() === 'Autorización',
-    ) as HTMLElement;
-    expect(autorizacion.querySelector('.difiere')?.textContent?.trim()).toBe('9988117');
+    // El comparador común: lo que no coincide va primero (UXC-26)
+    const comparacion = Array.from(filas[0].querySelectorAll('conc-comparador tbody tr'));
+    const autorizacion = comparacion[0] as HTMLElement;
+    expect(autorizacion.querySelector('th')?.textContent?.trim()).toBe('Autorización');
+    expect(autorizacion.classList).toContain('no-coincide');
+    expect(autorizacion.querySelectorAll('td')[1].textContent?.trim()).toBe('9988117');
     expect(autorizacion.querySelector('.resultado')?.textContent?.trim()).toBe('No coincide');
-    expect(filas[0].querySelectorAll('.comparacion .resultado:not(.no-coincide)').length).toBe(4);
+    expect(filas[0].querySelectorAll('conc-comparador .resultado .coincide').length).toBe(4);
     expect(elemento.querySelector('[role="status"]')?.textContent?.trim()).toBe('2 por revisar');
     expect(boton(filas[0], 'Confirmar')).toBeDefined();
     expect(boton(filas[0], 'Elegir otra')).toBeUndefined();
@@ -185,11 +204,12 @@ describe('CrucesPropuestos', () => {
   it('CP-020-02-9 en bloque se envían solo los que no tienen otra candidata, y se muestra el que no se confirmó', async () => {
     const { http, estable, elemento } = await abrir(true);
 
-    expect(boton(elemento, 'Confirmar 1 elegido')).toBeUndefined();
+    expect(boton(elemento, 'Confirmar los elegidos')).toBeUndefined();
     casilla(elemento.querySelector('.elegir-todos') as HTMLElement).click();
     await estable();
-    expect(elemento.querySelector('conc-encabezado')?.textContent).toContain('Confirmar 1 elegido');
-    boton(elemento, 'Confirmar 1 elegido').click();
+    // La barra de la selección (UXC-07)
+    expect(elemento.querySelector('conc-barra-de-seleccion')?.textContent).toContain('1 elegido');
+    boton(elemento, 'Confirmar los elegidos').click();
     await estable();
     boton(document.querySelector('mat-dialog-container') as HTMLElement, 'Confirmar').click();
     await estable();
@@ -203,8 +223,10 @@ describe('CrucesPropuestos', () => {
     http.expectOne(LISTA).flush(PAGINA);
     await estable();
 
-    expect(elemento.querySelector('[role="alert"]')?.textContent).toContain('El cruce 41 ya no está propuesto');
-    expect(document.body.textContent).toContain('0 cruces confirmados.');
+    // El resultado del lote, cruce por cruce (UXC-29)
+    const resultado = elemento.querySelector('conc-resultado-de-lote') as HTMLElement;
+    expect(resultado.textContent).toContain('Cruces confirmados: 0 de 1');
+    expect(resultado.textContent).toContain('Vale 450021: El cruce 41 ya no está propuesto');
   });
 
   it('CP-021-01-12 la propuesta por el importe dice por qué espera, no entra en el bloque y se confirma sola', async () => {
@@ -222,8 +244,10 @@ describe('CrucesPropuestos', () => {
     const fila = elemento.querySelectorAll('.cruce')[1];
     expect(fila.textContent).toContain('En el ERP hay otra cuenta por cobrar con el mismo lote, número de vale y autorización, pero con otro importe; se propone la única con el importe del vale');
     expect(boton(fila, 'Elegir otra')).toBeUndefined();
-    expect(casilla(fila).disabled).toBe(true);
-    expect(casilla(elemento.querySelectorAll('.cruce')[0]).disabled).toBe(false);
+    expect(casilla(fila).getAttribute('aria-disabled')).toBe('true');
+    // Y dice por qué (UXV-16)
+    expect(document.getElementById(casilla(fila).getAttribute('aria-describedby') ?? '')?.textContent).toContain('de uno en uno');
+    expect(casilla(elemento.querySelectorAll('.cruce')[0]).getAttribute('aria-disabled')).not.toBe('true');
 
     boton(fila, 'Confirmar').click();
     await estable();
@@ -282,12 +306,13 @@ describe('CrucesPropuestos', () => {
         },
       ],
     };
-    const { elemento } = await abrir(true, { ...PAGINA, content: [SIN_OTRA, porImporte], totalElements: 2 });
+    const { elemento, estable } = await abrir(true, { ...PAGINA, content: [SIN_OTRA, porImporte], totalElements: 2 });
+    await desplegarTodos(elemento, estable);
 
     const [sinOtras, conOtras] = Array.from(elemento.querySelectorAll('.cruce'));
     expect(sinOtras.querySelector('.otras')).toBeNull();
     expect(conOtras.querySelector('.por-que')?.textContent).toContain('se propone la única con el importe del vale');
-    expect(conOtras.querySelector('.otras h4')?.textContent).toContain('Otras cuentas por cobrar con el mismo lote y número de vale (2)');
+    expect(conOtras.querySelector('.otras h3')?.textContent).toContain('Otras cuentas por cobrar con el mismo lote y número de vale (2)');
     const filas = Array.from(conOtras.querySelectorAll('.otras tbody tr')).map((fila) =>
       Array.from(fila.querySelectorAll('td')).map((celda) => celda.textContent?.trim()),
     );
@@ -305,6 +330,14 @@ describe('CrucesPropuestos', () => {
     expect(celdasQueDifieren[0].classList).toContain('importe');
     // Con 0, la línea no se muestra (iteración 2, 1.14)
     expect(conOtras.querySelector('.pie')?.textContent).not.toContain('Se pueden elegir en su lugar');
+  });
+
+  it('CP-RNF070-124 los estados son tarjetas de grupo con el total del servidor de cada uno', async () => {
+    const { elemento } = await abrir(true);
+    const tarjetas = Array.from(elemento.querySelectorAll('conc-tarjetas-de-grupo button'));
+    expect(tarjetas.map((tarjeta) => tarjeta.querySelector('.cantidad')?.textContent?.trim())).toEqual(['2', '0', '0']);
+    expect(tarjetas[0].getAttribute('aria-pressed')).toBe('true');
+    expect(tarjetas[0].classList).toContain('pide-accion');
   });
 
   it('CP-020-02-10 el contador del encabezado cuenta los propuestos aunque se vean los confirmados', async () => {
@@ -336,10 +369,10 @@ describe('CrucesPropuestos', () => {
     });
 
     const filas = elemento.querySelectorAll('.cruce');
-    expect(casilla(filas[2]).disabled).toBe(true);
+    expect(casilla(filas[2]).getAttribute('aria-disabled')).toBe('true');
     casilla(filas[1]).click();
     await estable();
-    boton(elemento, 'Confirmar 1 elegido').click();
+    boton(elemento, 'Confirmar los elegidos').click();
     await estable();
     boton(document.querySelector('mat-dialog-container') as HTMLElement, 'Confirmar').click();
     await estable();
@@ -353,14 +386,13 @@ describe('CrucesPropuestos', () => {
     boton(elemento.querySelectorAll('.cruce')[0], 'Rechazar').click();
     await estable();
     const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
-    const resumen = Object.fromEntries(
-      Array.from(dialogo.querySelectorAll('dt')).map((dt) => [dt.textContent?.trim(), dt.nextElementSibling?.textContent?.trim()]),
-    );
-    expect(resumen['Número de vale']).toBe('450021, lote 777001');
-    expect(resumen['Vale']).toBe('17-nov-2026, USD 125,40, autorización 998811');
-    expect(resumen['Cuenta por cobrar en el ERP']).toBe('asiento AS-SINT-00003, 17-nov-2026, USD 125,40, autorización 9988117');
-    expect(resumen['Regla']).toBe('vale-cxc-por-fecha');
-    expect(resumen['Por qué espera a una persona']).toBe('En el ERP tiene otra autorización');
+    // El par, en las líneas del diálogo común con justificación (UXC-10)
+    const resumen = Array.from(dialogo.querySelectorAll('.objeto li')).map((li) => li.textContent?.trim());
+    expect(resumen).toContain('Número de vale: 450021, lote 777001');
+    expect(resumen).toContain('Vale: 17-nov-2026, USD 125,40, autorización 998811');
+    expect(resumen).toContain('Cuenta por cobrar en el ERP: asiento AS-SINT-00003, 17-nov-2026, USD 125,40, autorización 9988117');
+    expect(resumen).toContain('Regla: vale-cxc-por-fecha');
+    expect(resumen).toContain('Por qué espera a una persona: En el ERP tiene otra autorización');
     boton(dialogo, 'Cancelar').click();
     await estable();
   });
@@ -380,6 +412,33 @@ describe('CrucesPropuestos', () => {
     const [sinOtra, conOtra] = Array.from(elemento.querySelectorAll('.cruce'));
     expect(sinOtra.querySelector('.pie')?.textContent).not.toContain('Se pueden elegir en su lugar');
     expect(conOtra.querySelector('.pie')?.textContent?.replace(/\s+/g, ' ')).toContain('Se pueden elegir en su lugar: 1');
+  });
+});
+
+describe('CrucesPropuestos: el rediseño (UXS-09; incremento 5b)', () => {
+  it('CP-RNF070-121 el estado elegido va a la dirección (UXD-24)', async () => {
+    const { http, estable, elemento } = await abrir(true);
+    boton(elemento.querySelector('conc-tarjetas-de-grupo') as HTMLElement, 'Confirmados').click();
+    await estable();
+    http.expectOne('/api/v1/cortes/7/matches-debiles?estado=CONFIRMADO&page=0&size=50').flush({ ...PAGINA, content: [] });
+    await estable();
+    http.expectOne('/api/v1/cortes/7/matches-debiles?estado=PROPUESTO&page=0&size=1').flush(PAGINA);
+    await estable();
+    expect(TestBed.inject(Router).url).toContain('estado=CONFIRMADO');
+  });
+
+  it('CP-RNF070-122 si confirmar un cruce falla, el error se explica junto a él', async () => {
+    const { http, estable, elemento } = await abrir(true);
+    boton(elemento.querySelectorAll('.cruce')[0], 'Confirmar').click();
+    http.expectOne('/api/v1/matches/41/confirmar').flush(
+      { title: 'Conflicto', quePaso: 'Otra persona ya decidió este cruce.' },
+      { status: 409, statusText: 'Conflicto' },
+    );
+    await new Promise((listo) => setTimeout(listo, 0));
+    await estable();
+
+    const cruce = elemento.querySelector('li[data-cruce="41"]') as HTMLElement;
+    expect(cruce.querySelector('.error-del-cruce')?.textContent).toContain('Otra persona ya decidió este cruce.');
   });
 });
 

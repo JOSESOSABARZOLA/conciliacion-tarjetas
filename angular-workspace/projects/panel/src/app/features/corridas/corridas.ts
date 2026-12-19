@@ -2,7 +2,7 @@ import { AccionDeFila, AccionesDeFila } from '../../shared/acciones-de-fila/acci
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
-import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, OnInit, signal, untracked } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -12,7 +12,7 @@ import { Icono } from '../../shared/icono/icono';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { BancosApi } from '../../core/api/bancos-api';
-import { Banco, Corrida, CorteDeBanco } from '../../core/api/contrato';
+import { Banco, Corrida, CorteDeBanco, Progreso } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
 import { CorridasApi } from '../../core/api/corridas-api';
 import { diagnosticoDe } from '../../core/http/problema';
@@ -21,10 +21,11 @@ import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diag
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { ResultadoDeCorrida } from './resultado-de-corrida';
-
-/** Cada cuánto se mira el avance: 2 s con la pestaña visible y 10 s oculta (contrato, OPA-015). */
-const SONDEO_VISIBLE_MS = 2_000;
-const SONDEO_OCULTO_MS = 10_000;
+import { ProgresoService, Seguimiento } from '../../core/progreso/progreso';
+import { Alerta } from '../../shared/alerta/alerta';
+import { enColaEnPalabras } from '../../shared/formato/cola';
+import { AVISO_SIN_FECHAS_DE_LOS_VALES, fechasDeLosVales } from '../../shared/formato/formatos';
+import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
 
 const VERBOS: Record<string, string> = {
   PREPARACION: 'Preparando',
@@ -39,6 +40,8 @@ const VERBOS: Record<string, string> = {
 @Component({
   selector: 'conc-corridas',
   imports: [
+    ImportesLegiblesPipe,
+    Alerta,
     TarjetaDeDiagnostico,
     AccionesDeFila,
     EstadoVacio,
@@ -67,11 +70,14 @@ const VERBOS: Record<string, string> = {
     }
     .subtitulo {
       margin: 0;
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
     }
     .periodo {
       font-weight: 500;
+    }
+    .sin-fechas {
+      display: block;
     }
     .en-curso {
       display: flex;
@@ -89,18 +95,31 @@ const VERBOS: Record<string, string> = {
       margin: 0;
     }
     .cabecera-en-curso .titulo-seccion {
-      font-size: 15px;
-      line-height: 22px;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
     }
     .numero-de-corrida {
       display: block;
       margin-top: 2px;
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
+    }
+    .avance {
+      margin: 0;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
+    }
+    .sin-conexion {
+      margin: 0;
+      color: var(--conc-peligro);
+    }
+    conc-alerta {
+      display: block;
+      margin-bottom: var(--conc-espacio-4);
     }
     .motivo {
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
       color: var(--conc-texto-secundario);
     }
     .nota {
@@ -128,7 +147,9 @@ export class Corridas implements OnInit {
   private readonly corridasApi = inject(CorridasApi);
   private readonly sesion = inject(Sesion);
   private readonly router = inject(Router);
-  private sondeo: ReturnType<typeof setTimeout> | null = null;
+  /** El avance lo consulta un solo servicio (UX-04 UXT-08): salir y volver retoma el mismo seguimiento. */
+  private readonly progresoService = inject(ProgresoService);
+  private readonly seguimiento = signal<{ corridaId: number; tipo: string; datos: Seguimiento } | null>(null);
 
   /** La pantalla de un corte que se pidió en el menú sin corte: el parámetro `para` de la dirección (AP-319). */
   readonly para = input<string | undefined>();
@@ -143,6 +164,17 @@ export class Corridas implements OnInit {
   /** El corte de la corrida que se ve: el de la fila desde la que se preparó o se pidió su resultado. */
   protected readonly corteDeLaCorrida = signal<CorteDeBanco | null>(null);
   protected readonly error = signal<Diagnostico | null>(null);
+  /** La corrida que se sigue mientras está en ejecución, con su avance del servidor. */
+  protected readonly enCurso = computed(() => {
+    const actual = this.seguimiento();
+    return actual ? { corridaId: actual.corridaId, tipo: actual.tipo, avance: actual.datos.avance() } : null;
+  });
+  protected readonly sinConexion = computed(() => this.seguimiento()?.datos.sinConexion() ?? false);
+  /** Si espera su turno, en lugar de la barra (SCR-006; AP-391). */
+  protected readonly textoDeLaCola = (avance: Progreso): string =>
+    `${enColaEnPalabras(avance.posicionEnCola, avance.corriendo)}; la suya empieza en cuanto termine una.`;
+  /** La preparación que falló: su aviso ofrece volver a prepararla (UXA-31). */
+  protected readonly fallida = signal<{ avance: Progreso; corte: CorteDeBanco | null } | null>(null);
   protected readonly puedeOperar = signal(false);
   /** El liquidador elegido, como señal, para el título de la tabla. */
   private readonly bancoElegido = signal<number | null>(null);
@@ -154,7 +186,21 @@ export class Corridas implements OnInit {
   );
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.detenerSondeo());
+    // Al terminar la corrida que se sigue, se pide su resultado una vez y se vuelven a leer los cortes
+    effect(() => {
+      const actual = this.seguimiento();
+      const final = actual?.datos.final();
+      if (!actual || !final) {
+        return;
+      }
+      untracked(() => {
+        this.seguimiento.set(null);
+        if (final.estado === 'FALLIDA') {
+          this.fallida.set({ avance: final, corte: this.corteDeLaCorrida() });
+        }
+        void this.ver(actual.corridaId);
+      });
+    });
     this.banco.valueChanges.subscribe((banco) => {
       this.bancoElegido.set(banco);
       void this.cargarCortes();
@@ -185,6 +231,19 @@ export class Corridas implements OnInit {
     }
   }
 
+  protected readonly avisoSinFechas = AVISO_SIN_FECHAS_DE_LOS_VALES.charAt(0).toUpperCase() + AVISO_SIN_FECHAS_DE_LOS_VALES.slice(1) + '.';
+
+  /** Las fechas de los vales del corte, tal como constan en los archivos; nulas si aún no se preparó (AP-442, AP-444). */
+  protected fechas(corte: CorteDeBanco): string | null {
+    return fechasDeLosVales(corte);
+  }
+
+  /** Cómo se nombra el corte en sus acciones: por las fechas de sus vales o, sin ellas, por su número. */
+  protected nombreDeLaFila(corte: CorteDeBanco): string {
+    const rango = this.fechas(corte);
+    return rango === null ? `el corte ${corte.corteId}, por preparar` : `el corte del ${rango}`;
+  }
+
   /** Adónde lleva el periodo de un corte: la pantalla pedida en el menú, si se pidió una; si no, el corte (AP-319). */
   protected destinoDelCorte(corte: CorteDeBanco): string {
     return this.pantallaPedida()?.delCorte(corte.corteId) ?? `/cortes/${corte.corteId}`;
@@ -199,12 +258,12 @@ export class Corridas implements OnInit {
     if (ultima !== null) {
       acciones.push(
         { texto: 'Ver resultado', ejecutar: () => void this.ver(ultima, corte) },
-        { texto: 'Ver errores', ejecutar: () => void this.router.navigate(['/errores', corte.corteId]) },
+        { texto: 'Ver errores', ejecutar: () => void this.router.navigate(['/cortes', corte.corteId, 'errores']) },
       );
       if (this.puedeOperar()) {
         acciones.push({
           texto: 'Archivo para el ERP',
-          ejecutar: () => void this.router.navigate(['/exportacion', corte.corteId]),
+          ejecutar: () => void this.router.navigate(['/cortes', corte.corteId, 'erp']),
         });
       }
     }
@@ -234,30 +293,49 @@ export class Corridas implements OnInit {
     return null;
   }
 
+  /** El corte de la preparación que falló, como está ahora, y si se puede volver a preparar o por qué no. */
+  protected readonly paraVolverAPreparar = computed(() => {
+    const corte = this.fallida()?.corte;
+    if (!corte || !this.puedeOperar()) {
+      return null;
+    }
+    const actual = this.cortes().find((candidato) => candidato.corteId === corte.corteId) ?? corte;
+    return { corte: actual, motivo: actual.estado === 'ABIERTO' ? this.motivoParaNoPreparar(actual) : 'El corte ya no está abierto' };
+  });
+
+  /** Volver a preparar el corte de una preparación que falló, desde su aviso (UXA-31). */
+  protected async volverAPreparar(): Promise<void> {
+    const volver = this.paraVolverAPreparar();
+    if (volver && volver.motivo === null) {
+      await this.preparar(volver.corte);
+    }
+  }
+
   protected async preparar(corte: CorteDeBanco): Promise<void> {
     const banco = this.banco.value;
     if (banco === null || !this.puedeOperar() || corte.estado !== 'ABIERTO' || this.motivoParaNoPreparar(corte) !== null) {
       return;
     }
     this.error.set(null);
+    this.fallida.set(null);
     try {
       const lanzada = await firstValueFrom(this.corridasApi.lanzar(banco, corte.corteId, 'PREPARAR'));
-      await this.ver(lanzada.corridaId, corte);
+      this.corrida.set(null);
+      this.seguir(lanzada.corridaId, 'PREPARACION', corte);
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     }
   }
 
   protected async ver(corridaId: number, corte: CorteDeBanco | null = this.corteDeLaCorrida()): Promise<void> {
-    this.detenerSondeo();
     this.corteDeLaCorrida.set(corte);
     try {
       const corrida = await firstValueFrom(this.corridasApi.corrida(corridaId));
-      this.corrida.set(corrida);
       if (corrida.estado === 'EN_EJECUCION') {
-        const espera = document.hidden ? SONDEO_OCULTO_MS : SONDEO_VISIBLE_MS;
-        this.sondeo = setTimeout(() => void this.ver(corridaId, corte), espera);
+        this.corrida.set(null);
+        this.seguir(corridaId, corrida.tipo, corte);
       } else {
+        this.corrida.set(corrida);
         await this.cargarCortes();
       }
     } catch (error) {
@@ -265,10 +343,9 @@ export class Corridas implements OnInit {
     }
   }
 
-  private detenerSondeo(): void {
-    if (this.sondeo !== null) {
-      clearTimeout(this.sondeo);
-      this.sondeo = null;
-    }
+  /** Sigue el avance de la corrida con el servicio común: ni un sondeo propio ni otro lanzamiento. */
+  private seguir(corridaId: number, tipo: string, corte: CorteDeBanco | null): void {
+    this.corteDeLaCorrida.set(corte);
+    this.seguimiento.set({ corridaId, tipo, datos: this.progresoService.seguir(corridaId) });
   }
 }

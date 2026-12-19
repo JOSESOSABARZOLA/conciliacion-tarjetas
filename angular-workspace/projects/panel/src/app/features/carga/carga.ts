@@ -34,6 +34,10 @@ import { ArchivoCargado, ArchivoNoProcesado, ArchivoRechazado, ArchivoRecibido, 
 import { EstadoLegible, estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
+import { Alerta } from '../../shared/alerta/alerta';
+import { formatearFechaHora } from '../../shared/formato/formatos';
+import { conMiles } from '../../shared/paginacion/paginacion';
+import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
 
 /** Una carga reciente, con su estado en palabras. */
 interface CargaReciente {
@@ -67,6 +71,8 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
 @Component({
   selector: 'conc-carga',
   imports: [
+    ImportesLegiblesPipe,
+    Alerta,
     ArchivosRechazados,
     TarjetaDeDiagnostico,
     EtiquetaDeEstado,
@@ -93,8 +99,19 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
     .seccion {
       margin: 0;
     }
-    .formulario-de-carga {
+    /* El formulario y su resultado a la izquierda; las cargas recientes a la derecha (UXS-03) */
+    .columna-principal {
       flex: 999 1 560px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--conc-espacio-4);
+      min-width: 0;
+    }
+    /* Sin resultado, la zona no deja hueco */
+    .resultado-de-carga:empty {
+      display: none;
+    }
+    .formulario-de-carga {
       display: flex;
       flex-direction: column;
       gap: 24px;
@@ -106,8 +123,8 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       gap: 10px;
       margin: 0 0 10px;
       padding: 0;
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
       font-weight: 600;
       color: var(--conc-texto);
     }
@@ -120,7 +137,7 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       border-radius: 50%;
       background: var(--conc-marca-suave);
       color: var(--conc-marca-intenso);
-      font-size: 12px;
+      font-size: 0.75rem;
       font-weight: 700;
     }
     .tipos {
@@ -140,7 +157,7 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       gap: 12px;
       padding: 14px 16px;
       border: 1px solid var(--conc-borde-control);
-      border-radius: 10px;
+      border-radius: var(--conc-radio-control);
       background: var(--conc-superficie);
       cursor: pointer;
     }
@@ -263,12 +280,12 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       margin: 0;
     }
     .dato-reciente .mono {
-      font-size: 12px;
+      font-size: 0.75rem;
       overflow-wrap: anywhere;
     }
     .dato-reciente .ayuda {
-      font-size: 12px;
-      line-height: 16px;
+      font-size: 0.75rem;
+      line-height: 1rem;
     }
     .rol--exito {
       color: var(--conc-barra-exito);
@@ -288,25 +305,6 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
     .ver-todos {
       align-self: flex-start;
     }
-    .resultado {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 12px;
-      max-width: 560px;
-      margin-bottom: 16px;
-    }
-    .resultado p {
-      margin: 0;
-    }
-    .resultado--exito {
-      border-color: var(--conc-barra-exito);
-      box-shadow: inset 0 3px 0 var(--conc-barra-exito);
-    }
-    .resultado--advertencia {
-      border-color: var(--conc-barra-advertencia);
-      box-shadow: inset 0 3px 0 var(--conc-barra-advertencia);
-    }
     .lista-de-resultados {
       display: flex;
       flex-direction: column;
@@ -320,10 +318,6 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       flex-wrap: wrap;
       align-items: center;
       gap: 6px 10px;
-    }
-    .resultado--peligro {
-      border-color: var(--conc-barra-peligro);
-      box-shadow: inset 0 3px 0 var(--conc-barra-peligro);
     }
   `,
 })
@@ -533,7 +527,7 @@ export class Carga implements OnInit, SalidaConfirmable {
   protected resumen(resultado: ResultadoDeCarga): string {
     switch (resultado.estado) {
       case 'DUPLICADO':
-        return `Repetido: ya se había recibido como archivo ${(resultado as ArchivoNoProcesado).archivoOriginalId}`;
+        return `Repetido: ya se había recibido el ${formatearFechaHora((resultado as ArchivoNoProcesado).cargadoAt)}`;
       case 'RECHAZADO':
         return `Rechazado: ${(resultado as ArchivoNoProcesado).porQue}`;
       default: {
@@ -542,6 +536,30 @@ export class Carga implements OnInit, SalidaConfirmable {
       }
     }
   }
+
+  protected readonly conMiles = conMiles;
+
+  /** Lo único que se anuncia del resultado: su resumen, no toda la zona (UXA-14). */
+  protected readonly anuncio = computed(() => {
+    if (this.cargando()) {
+      return '';
+    }
+    const varios = this.resultados();
+    if (varios && varios.length > 0) {
+      const rechazados = this.rechazadosDeVarios().length;
+      return `Proceso de carga de ${varios.length} archivos terminado${rechazados > 0 ? `: ${this.cuantosRechazados(rechazados)}` : ''}.`;
+    }
+    const cargado = this.cargado();
+    if (cargado) {
+      const rechazados = this.rechazadosDe(cargado).length;
+      return rechazados > 0 ? `Entrega recibida, pero ${this.cuantosRechazados(rechazados)}.` : 'Archivo recibido y validado.';
+    }
+    const noProcesado = this.noProcesado();
+    if (noProcesado) {
+      return noProcesado.estado === 'DUPLICADO' ? 'Archivo repetido: no se procesa otra vez.' : `Archivo rechazado: ${noProcesado.quePaso ?? ''}`;
+    }
+    return '';
+  });
 
   /** Los archivos de un ZIP que no se aceptaron, aunque la entrega sea válida (AP-407). */
   protected rechazadosDe(resultado: ResultadoDeCarga): ArchivoRechazado[] {

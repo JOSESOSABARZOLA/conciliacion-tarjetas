@@ -4,7 +4,8 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl } from '@angular/forms';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { ProgresoService } from '../../core/progreso/progreso';
 import { ErrorDeConciliacion, Pagina, RastroDeError, ResumenDeErrores } from '../../core/api/contrato';
 import { Sesion } from '../../core/sesion/sesion';
 import { Errores } from './errores';
@@ -170,9 +171,10 @@ function boton(raiz: ParentNode, texto: string): HTMLButtonElement {
 
 describe('Errores', () => {
   it('CP-036-02-2 agrupa por motivo con qué hacer y muestra el diagnóstico, el estado y quién investiga', async () => {
-    const { elemento } = await abrir(true);
+    const { elemento, estable } = await abrir(true);
 
-    const motivo = elemento.querySelector('.motivo') as HTMLElement;
+    // Los motivos como tarjetas de filtro (UXC-27)
+    const motivo = elemento.querySelector('conc-tarjetas-de-grupo button') as HTMLElement;
     expect(motivo.textContent).toContain('Sin registro contable');
     expect(motivo.textContent).toContain('Pida a caja el registro que falta');
     const filas = elemento.querySelectorAll('table')[0].querySelectorAll('tbody tr');
@@ -181,8 +183,12 @@ describe('Errores', () => {
     expect(filas[1].textContent).toContain('Resuelto: conciliado');
     expect(filas[1].textContent).toContain('Analista Sintética');
     expect(filas[1].textContent).toContain('Corrida 20');
-    const pendientes = elemento.querySelector('details')?.textContent ?? '';
+    // Lo no disponible se ve, con su motivo, en la barra de la selección (UXS-08)
+    (elemento.querySelector('tbody tr mat-checkbox input') as HTMLInputElement).click();
+    await estable();
+    const pendientes = elemento.querySelector('conc-barra-de-seleccion')?.textContent ?? '';
     expect(pendientes).toContain('Reclasificar a otro banco');
+    expect(boton(elemento.querySelector('conc-barra-de-seleccion') as HTMLElement, 'Reclasificar a otro banco').disabled).toBe(true);
     expect(pendientes).not.toContain('Aceptar con ajuste');
     expect(pendientes).not.toContain('Corregir el voucher');
     expect(pendientes).not.toMatch(/Q-\d+/);
@@ -191,7 +197,7 @@ describe('Errores', () => {
   it('CP-021-01-14 al ver los errores de un motivo, el encabezado dice su nombre y no su código (AP-271)', async () => {
     const { http, estable, elemento } = await abrir(true);
 
-    boton(elemento.querySelector('.motivo') as HTMLElement, 'Ver errores').click();
+    (elemento.querySelector('conc-tarjetas-de-grupo button') as HTMLButtonElement).click();
     await estable();
     http.expectOne((peticion) => peticion.url === '/api/v1/cortes/7/errores').flush(PAGINA);
     await estable();
@@ -254,7 +260,7 @@ describe('Errores', () => {
       },
     );
 
-    const causas = Array.from(elemento.querySelectorAll('.causas li')).map((causa) => causa.textContent?.trim());
+    const causas = Array.from(elemento.querySelectorAll('.causas li:not(.nombre-del-motivo)')).map((causa) => causa.textContent?.trim());
     expect(causas).toEqual(['2 Vale distinto en AX', '6 Sin registro en AX']);
     const fila = elemento.querySelector('tbody tr') as HTMLElement;
     expect(fila.textContent).toContain('Vale distinto en AX');
@@ -315,7 +321,7 @@ describe('Errores', () => {
     const enlace = Array.from(elemento.querySelectorAll<HTMLAnchorElement>('tbody tr a')).find((candidato) =>
       candidato.textContent?.includes('Ver vale'),
     ) as HTMLAnchorElement;
-    expect(enlace.getAttribute('href')).toBe('/cortes/7/vouchers/51');
+    expect(enlace.getAttribute('href')).toBe('/cortes/7/vales/51');
   });
 
   it('CP-037-03-2 descartar pide la justificación y aplica la acción a los elegidos', async () => {
@@ -340,12 +346,15 @@ describe('Errores', () => {
       parametros: { justificacion: 'Vale de prueba' },
     });
     peticion.flush({ aplicados: [{ errorId: 5, estado: 'DESCARTADO' }], rechazados: [] });
+    // Con el diálogo común, la llamada se hace dentro del diálogo: la recarga llega una vuelta después
+    await new Promise((listo) => setTimeout(listo, 0));
     await estable();
     http.expectOne('/api/v1/cortes/7/errores/resumen').flush({ ...RESUMEN, pendientes: 1, resueltos: 1 });
     await estable();
     http.expectOne((otra) => otra.url === '/api/v1/cortes/7/errores').flush(PAGINA);
     await estable();
-    expect(elemento.textContent).toContain('1 error tratado');
+    // El resultado del lote (UXC-29)
+    expect(elemento.querySelector('conc-resultado-de-lote')?.textContent).toContain('Errores descartados: 1');
   });
 
   it('CP-038-01-2 reprocesar confirma el alcance, lanza el reproceso y muestra su avance', async () => {
@@ -537,14 +546,14 @@ describe('Errores', () => {
     expect(boton(elemento, 'Reprocesar pendientes')).toBeUndefined();
   });
 
-  it('CP-RNF070-35 un corte sin errores lo dice como un éxito, con «Volver al corte», y no muestra una lista vacía con filtros', async () => {
+  it('CP-RNF070-35 un corte sin errores lo dice como un éxito, con «Ir al archivo para el ERP», y no muestra una lista vacía con filtros', async () => {
     const vacia: Pagina<ErrorDeConciliacion> = { content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 };
     const { elemento } = await abrir(true, undefined, { pendientes: 0, resueltos: 0, porMotivo: [] }, vacia);
 
     const vacio = elemento.querySelector('conc-estado-vacio') as HTMLElement;
-    expect(vacio.querySelector('.titulo')?.textContent).toBe('Este corte no tiene errores pendientes');
+    expect(vacio.querySelector('.titulo')?.textContent).toBe('No hay errores pendientes en este corte');
     expect(vacio.querySelector('.ico--exito')).not.toBeNull();
-    expect(vacio.querySelector('a')?.getAttribute('href')).toBe('/cortes/7');
+    expect(vacio.querySelector('a')?.getAttribute('href')).toBe('/cortes/7/erp');
     expect(elemento.textContent).not.toContain('filtros');
     expect(elemento.querySelector('#titulo-lista')).toBeNull();
   });
@@ -570,8 +579,76 @@ describe('Errores', () => {
     const { elemento } = await abrir(true, undefined, { pendientes: 0, resueltos: 3, porMotivo: [] }, vacia);
 
     const reprocesar = boton(elemento, 'Reprocesar pendientes');
-    expect(reprocesar.disabled).toBe(true);
+    // Conserva el foco: deshabilitado con aria-disabled (UXK-12)
+    expect(reprocesar.getAttribute('aria-disabled')).toBe('true');
     const motivo = elemento.querySelector(`#${reprocesar.getAttribute('aria-describedby')}`);
     expect(motivo?.textContent).toBe('No hay errores pendientes que reprocesar.');
   });
 });
+
+describe('Errores: el rediseño (UXS-08; incremento 5a)', () => {
+  afterEach(() => TestBed.inject(ProgresoService).detener(20));
+
+  it('CP-RNF070-116 si el reproceso falla, su aviso lo explica y ofrece volver a reprocesar', async () => {
+    const { http, estable, elemento } = await abrir(true);
+    boton(elemento, 'Reprocesar pendientes').click();
+    await estable();
+    boton(document.querySelector('mat-dialog-container') as HTMLElement, 'Reprocesar').click();
+    await estable();
+    http.expectOne('/api/v1/cortes/7/reproceso').flush({ corridaId: 20, tipo: 'REPROCESO_ERRORES', alcance: 2 });
+    await estable();
+    expect(elemento.querySelector('#titulo-reproceso')?.textContent).toContain('Reprocesando 2 errores');
+    http.expectOne('/api/v1/corridas/20/progreso').flush({
+      corridaId: 20,
+      estado: 'FALLIDA',
+      paso: 'CRUZAR',
+      pasoEtiqueta: 'Cruzar con las cuentas por cobrar',
+      procesados: 1,
+      total: 2,
+      porcentaje: 50,
+      etaSegundos: null,
+      iniciadaAt: '2026-12-01T10:05:00-05:00',
+      actualizadoAt: '2026-12-01T10:05:01-05:00',
+      error: 'tiempo agotado',
+      enCola: false,
+      posicionEnCola: null,
+      corriendo: null,
+    });
+    await estable();
+    http.expectOne('/api/v1/cortes/7/errores/resumen').flush(RESUMEN);
+    await estable();
+    http.expectOne((otra) => otra.url === '/api/v1/cortes/7/errores').flush(PAGINA);
+    await estable();
+
+    const aviso = elemento.querySelector('conc-alerta [role="alert"]') as HTMLElement;
+    expect(aviso.textContent).toContain('El reproceso falló');
+    expect(aviso.textContent).toContain('En el paso «Cruzar con las cuentas por cobrar»: tiempo agotado');
+    expect(boton(aviso, 'Volver a reprocesar')).toBeDefined();
+  });
+
+  it('CP-RNF070-117 si tomar un error falla, se explica junto a su fila', async () => {
+    const { http, estable, elemento } = await abrir(true);
+    const fila = elemento.querySelector('tbody tr[data-error="5"]') as HTMLElement;
+    boton(fila, 'Tomar').click();
+    http.expectOne('/api/v1/errores/5').flush(
+      { title: 'Conflicto', quePaso: 'Otra persona ya tomó este error.' },
+      { status: 409, statusText: 'Conflicto' },
+    );
+    await new Promise((listo) => setTimeout(listo, 0));
+    await estable();
+
+    const error = elemento.querySelector('tbody tr.error-de-fila') as HTMLElement;
+    expect(error.textContent).toContain('Otra persona ya tomó este error.');
+    expect(error.previousElementSibling?.getAttribute('data-error')).toBe('5');
+  });
+
+  it('CP-RNF070-118 el motivo elegido va a la dirección (UXD-24)', async () => {
+    const { http, estable, elemento } = await abrir(true);
+    (elemento.querySelector('conc-tarjetas-de-grupo button') as HTMLButtonElement).click();
+    await estable();
+    http.expectOne((otra) => otra.url === '/api/v1/cortes/7/errores' && otra.params.get('motivo') === 'SIN_REGISTRO').flush(PAGINA);
+    await estable();
+    expect(TestBed.inject(Router).url).toContain('motivo=SIN_REGISTRO');
+  });
+});
+

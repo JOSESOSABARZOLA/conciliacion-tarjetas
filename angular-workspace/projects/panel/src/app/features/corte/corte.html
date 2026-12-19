@@ -7,36 +7,46 @@
   <!-- El liquidador como título y el periodo como contexto: el título no se parte con tres botones al lado (Corte-v2). -->
   <conc-encabezado
     [titulo]="liquidador(datos.bancoId)"
-    [contexto]="'Corte del ' + periodo(datos.fechaDesde, datos.fechaHasta)"
+    [contexto]="periodo(datos)"
   >
     <conc-estado conc-estados dominio="corte" [codigo]="datos.estado" />
     <!-- Solo navegación (AP-325): la acción de la etapa va en el panel del paso actual, debajo de la franja. -->
     <ng-container conc-acciones>
-      <a mat-button [routerLink]="['/cortes', datos.corteId, 'estado-cuenta']">Estado de cuenta</a>
-      @if (opera) {
-        <a mat-button [routerLink]="['/exportacion', datos.corteId]">Archivo para el ERP</a>
-      }
       @if (ultimaCompletada() || puedeOperar()) {
         <button mat-icon-button type="button" aria-label="Más acciones" title="Más acciones" [matMenuTriggerFor]="mas">
           <conc-icono nombre="mas-opciones" />
         </button>
         <mat-menu #mas="matMenu" xPosition="before">
           @if (ultimaCompletada(); as completada) {
-            <a mat-menu-item [href]="rutaDelResumen(completada.id)" download>
+            <button
+              mat-menu-item
+              type="button"
+              (click)="descargar('resumen', rutaDelResumen(completada.id), 'resumen-de-la-corrida.xlsx')"
+            >
               <conc-icono nombre="descargar" />
               <span>Descargar resumen</span>
-            </a>
+            </button>
           }
           @if (puedeOperar()) {
-            <a mat-menu-item [href]="rutaDelReporteParaElBanco(datos.corteId)" download>
+            <button
+              mat-menu-item
+              type="button"
+              (click)="descargar('reporte', rutaDelReporteParaElBanco(datos.corteId), 'reporte-banco.xlsx')"
+            >
               <conc-icono nombre="descargar" />
               <span>Reporte para el banco</span>
-            </a>
+            </button>
           }
         </mat-menu>
       }
     </ng-container>
   </conc-encabezado>
+  <!-- Las descargas del menú explican su error aquí, bajo el encabezado (UXQ-06; UXA-21) -->
+  @if (errorDeDescarga(); as fallo) {
+    @if (fallo.clave === 'resumen' || fallo.clave === 'reporte') {
+      <conc-diagnostico [diagnostico]="fallo.diagnostico" />
+    }
+  }
 
   @if (datos.archivosRechazados.length > 0 && datos.estado !== 'CERRADO') {
     <conc-archivos-rechazados
@@ -170,20 +180,37 @@
       </div>
       <div class="descargas">
         @if (crucesPorDecidir() > 0) {
-          <a mat-stroked-button [routerLink]="['/cortes', datos.corteId, 'cruces-propuestos']">
+          <a mat-stroked-button [routerLink]="['/cortes', datos.corteId, 'cruces']">
             Revisar los cruces propuestos
           </a>
         } @else {
-          <a mat-stroked-button [href]="rutaDeLosRechazadosDelBanco(datos.corteId)" download>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="preparando() === 'rechazados'"
+            [disabledInteractive]="true"
+            (click)="descargar('rechazados', rutaDeLosRechazadosDelBanco(datos.corteId), 'rechazados-banco.xlsx')"
+          >
             <conc-icono nombre="descargar" />
-            Rechazados del banco
-          </a>
-          <a mat-stroked-button [href]="rutaDeLosPendientesDeAx(datos.corteId)" download>
+            {{ preparando() === 'rechazados' ? 'Preparando…' : 'Rechazados del banco' }}
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="preparando() === 'pendientes'"
+            [disabledInteractive]="true"
+            (click)="descargar('pendientes', rutaDeLosPendientesDeAx(datos.corteId), 'pendientes-ax.xlsx')"
+          >
             <conc-icono nombre="descargar" />
-            Pendientes de AX
-          </a>
+            {{ preparando() === 'pendientes' ? 'Preparando…' : 'Pendientes de AX' }}
+          </button>
         }
       </div>
+      @if (errorDeDescarga(); as fallo) {
+        @if (fallo.clave === 'rechazados' || fallo.clave === 'pendientes') {
+          <conc-diagnostico [diagnostico]="fallo.diagnostico" />
+        }
+      }
     </section>
   }
 
@@ -193,7 +220,7 @@
         <conc-icono nombre="cruz" />
         {{ nombreDeLaUltima().fallo }}
       </h2>
-      <p>En el paso «{{ avance.pasoEtiqueta }}»: {{ avance.error ?? 'sin motivo registrado' }}.</p>
+      <p>En el paso «{{ avance.pasoEtiqueta }}»: {{ (avance.error | importesLegibles) ?? 'sin motivo registrado' }}.</p>
       <p>Nada se contabilizó. Revise los archivos en la ingesta o vuelva a lanzar la etapa.</p>
       <a mat-stroked-button routerLink="/ingesta">Volver a la ingesta</a>
     </section>
@@ -275,11 +302,7 @@
     </div>
   </div>
 
-  <section class="seccion" aria-labelledby="titulo-vouchers">
-    <conc-transacciones-del-corte [corteId]="datos.corteId" [marcas]="marcas(datos.bancoId)" [version]="version()">
-      <h2 conc-titulo id="titulo-vouchers" class="titulo-seccion">Vales del corte</h2>
-    </conc-transacciones-del-corte>
-  </section>
+  <!-- Los vales del corte, en su pestaña (UXD-20) -->
   <!-- Sin la tabla «Liquidaciones»: están, con su acreditación, en el estado de cuenta del encabezado (I2-D12). -->
 } @else if (!error()) {
   <conc-cargando [lineas]="6" texto="Cargando el corte" />

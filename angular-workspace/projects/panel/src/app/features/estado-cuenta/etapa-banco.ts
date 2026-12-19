@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { ConfirmacionEnBloque, ResumenEstadoDeCuenta } from '../../core/api/contrato';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Icono } from '../../shared/icono/icono';
+import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
 
 /**
  * La etapa 2 del corte, lo primero del estado de cuenta (AP-372): cuántas liquidaciones esperan una decisión, cuántas
@@ -12,7 +13,7 @@ import { Icono } from '../../shared/icono/icono';
  */
 @Component({
   selector: 'conc-etapa-banco',
-  imports: [Icono, ImportePipe, MatButtonModule, RouterLink],
+  imports: [ImportesLegiblesPipe, Icono, ImportePipe, MatButtonModule, RouterLink],
   templateUrl: './etapa-banco.html',
   styleUrl: './etapa-banco.scss',
 })

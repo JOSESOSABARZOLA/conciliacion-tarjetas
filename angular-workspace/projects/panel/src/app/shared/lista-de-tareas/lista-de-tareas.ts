@@ -69,7 +69,7 @@ export interface Tarea {
       place-items: center;
       width: 36px;
       height: 36px;
-      border-radius: 10px;
+      border-radius: var(--conc-radio-control);
       flex: none;
     }
     .tono--peligro {
@@ -98,8 +98,8 @@ export interface Tarea {
     }
     .contexto {
       margin: 2px 0 0;
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
       color: var(--conc-texto-secundario);
     }
     .importe-de-tarea {

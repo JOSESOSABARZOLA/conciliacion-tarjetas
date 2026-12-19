@@ -1,3 +1,4 @@
+<a class="saltar-al-contenido" href="#contenido" (click)="saltarAlContenido($event)">Saltar al contenido</a>
 <mat-sidenav-container class="contenedor">
   @if (sesion.usuario()) {
     <mat-sidenav
@@ -21,11 +22,12 @@
         <span class="aplicacion">Conciliación de tarjetas</span>
       </div>
       <nav aria-label="Principal">
+        <!-- Los grupos del menú nombran su lista, sin ser títulos de la página: el h1 es el primer título (UXQ-08) -->
         @for (grupo of grupos(); track grupo.nombre) {
           @if (grupo.nombre) {
-            <h2 class="grupo">{{ grupo.nombre }}</h2>
+            <p class="grupo" [id]="'grupo-del-menu-' + $index">{{ grupo.nombre }}</p>
           }
-          <ul>
+          <ul [attr.aria-labelledby]="grupo.nombre ? 'grupo-del-menu-' + $index : null">
             @for (enlace of grupo.enlaces; track enlace.texto) {
               <li>
                 <a
@@ -37,7 +39,12 @@
                   (click)="alElegir()"
                 >
                   <conc-icono [nombre]="enlace.icono" />
-                  <span>{{ enlace.texto }}</span>
+                  <span class="texto-del-enlace">
+                    <span>{{ enlace.texto }}</span>
+                    @if (enlace.detalle) {
+                      <span class="detalle-del-enlace"><span class="solo-lector">: </span>{{ enlace.detalle }}</span>
+                    }
+                  </span>
                   @if (enlace.sinCorte) {
                     <span class="solo-lector">: elija primero un corte</span>
                   }
@@ -76,7 +83,7 @@
       </header>
     }
     <ng-content select="[conc-aviso]" />
-    <main class="contenido" [class.con-panel]="conPanel()" [class.ancho-de-datos]="datos()" [class.completa]="completa()">
+    <main id="contenido" tabindex="-1" class="contenido" [class.con-panel]="conPanel()" [class.ancho-de-datos]="datos()" [class.completa]="completa()">
       @if (!completa()) {
         <conc-migas />
       }

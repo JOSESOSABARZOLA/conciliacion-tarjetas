@@ -1,8 +1,7 @@
 import { Cargando } from '../../shared/cargando/cargando';
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
-import { JsonPipe } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -25,10 +24,46 @@ import { UsuariosApi } from '../../core/api/usuarios-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { MatDatepickerModule } from '@angular/material/datepicker';
-import { aFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
+import { aFechaDeLaApi, deFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
+import { ActivatedRoute, Router } from '@angular/router';
+import { DescargaArchivoService } from '../../core/descargas/descarga-archivo';
+import { escribirLista, EsquemaDeLista, leerLista } from '../../shared/estado-de-lista/estado-de-lista';
+import { Filtros } from '../../shared/filtros/filtros';
+import { Comparador, FilaDeComparacion } from '../../shared/comparador/comparador';
+import { formatearFecha } from '../../shared/formato/formatos';
 import { Paginacion } from '../../shared/paginacion/paginacion';
 
 const TAMANO = 50;
+
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Los filtros y la página en la dirección (UXD-24). Los eventos siguen como códigos separados por coma: el catálogo de
+ * acciones no está en el contrato (AP-428, opción a). Lo que no se reconoce se ignora (DEC-014).
+ */
+const LISTA_EN_LA_DIRECCION = {
+  desde: { tipo: 'patron', parametro: 'desde', patron: FECHA },
+  hasta: { tipo: 'patron', parametro: 'hasta', patron: FECHA },
+  usuario: { tipo: 'patron', parametro: 'usuario', patron: /^\d{1,9}$/ },
+  liquidador: { tipo: 'patron', parametro: 'liquidador', patron: /^\d{1,9}$/ },
+  eventos: { tipo: 'patron', parametro: 'eventos', patron: /^[A-Z0-9_]{1,60}(,[A-Z0-9_]{1,60}){0,19}$/ },
+  pagina: { tipo: 'pagina', parametro: 'page' },
+} as const satisfies EsquemaDeLista;
+
+/** Un valor guardado, en texto: lo simple tal cual; lo compuesto, como JSON. */
+function enTexto(valor: unknown): string {
+  if (valor === null || valor === undefined) {
+    return '—';
+  }
+  return typeof valor === 'object' ? JSON.stringify(valor) : String(valor);
+}
+
+/** Un lado que el evento no guardó: no es un cambio, y así se dice. */
+const NO_SE_GUARDO = 'No se guardó';
+
+function esObjeto(valor: unknown): valor is Record<string, unknown> {
+  return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
+}
 
 /**
  * SCR-017: la auditoría (HU-059; AP-231). El detalle de un evento se abre en el panel lateral (rediseño, plan §7). Quién hizo qué y cuándo, con el liquidador de la fila auditada, y el detalle
@@ -46,7 +81,8 @@ const TAMANO = 50;
     Cargando,
     EstadoVacio,
     FechaHoraPipe,
-    JsonPipe,
+    Filtros,
+    Comparador,
     ReactiveFormsModule,
     MatButtonModule,
     MatFormFieldModule,
@@ -81,20 +117,12 @@ const TAMANO = 50;
       min-width: 0;
       overflow-wrap: anywhere;
     }
-    h3 {
-      margin: 20px 0 8px;
-      font-size: 14px;
-      line-height: 20px;
-      font-weight: 600;
+    conc-comparador {
+      display: block;
+      margin-top: 20px;
     }
-    pre {
-      margin: 0;
-      padding: 12px;
-      overflow-x: auto;
-      border-radius: 8px;
-      background: var(--conc-fondo);
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
+    .sin-cambio {
+      margin: 20px 0 0;
     }
   `,
 })
@@ -102,6 +130,12 @@ export class Auditoria implements OnInit {
   private readonly api = inject(AuditoriaApi);
   private readonly bancosApi = inject(BancosApi);
   private readonly usuariosApi = inject(UsuariosApi);
+  private readonly ruta = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly descargas = inject(DescargaArchivoService);
+  private readonly enLaDireccion = leerLista(this.ruta.snapshot.queryParamMap, LISTA_EN_LA_DIRECCION);
+  protected readonly preparandoExcel = signal(false);
+  protected readonly errorDelExcel = signal<Diagnostico | null>(null);
 
   protected readonly bancos = signal<Banco[]>([]);
   protected readonly usuarios = signal<UsuarioNombre[]>([]);
@@ -116,6 +150,41 @@ export class Auditoria implements OnInit {
     acciones: new FormControl('', { nonNullable: true }),
   });
   private readonly aplicados = signal<FiltrosDeAuditoria>(this.leerFiltros());
+  /** Los filtros de la última búsqueda, en palabras, para el resumen de `conc-filtros`. */
+  protected readonly activos = computed(() => {
+    const aplicados = this.aplicados();
+    return [
+      aplicados.desde ? `Desde: ${formatearFecha(aplicados.desde)}` : null,
+      aplicados.hasta ? `Hasta: ${formatearFecha(aplicados.hasta)}` : null,
+      aplicados.usuarioId !== null ? `Usuario: ${this.usuarios().find((usuario) => usuario.id === aplicados.usuarioId)?.nombre ?? aplicados.usuarioId}` : null,
+      aplicados.bancoId !== null ? `Liquidador: ${this.nombreDelBanco(aplicados.bancoId)}` : null,
+      aplicados.acciones.length > 0 ? `Eventos: ${aplicados.acciones.join(', ')}` : null,
+    ].filter((texto): texto is string => texto !== null);
+  });
+
+  /**
+   * El antes y el después en una tabla con encabezados, dato por dato, con lo que cambió primero (UXS-15; UXC-26). Se
+   * comparan como texto los valores guardados; no se calcula nada. Si falta un lado, no se marca cambio.
+   */
+  protected readonly cambios = computed<FilaDeComparacion[]>(() => {
+    const evento = this.detalle();
+    if (!evento || (evento.antes === null && evento.despues === null)) {
+      return [];
+    }
+    const { antes, despues } = evento;
+    const unLado = antes === null || despues === null;
+    if (!(esObjeto(antes) || antes === null) || !(esObjeto(despues) || despues === null)) {
+      const a = antes === null ? NO_SE_GUARDO : enTexto(antes);
+      const b = despues === null ? NO_SE_GUARDO : enTexto(despues);
+      return [{ dato: 'Valor', a, b, coincide: unLado ? null : a === b }];
+    }
+    const claves = [...new Set([...Object.keys(antes ?? {}), ...Object.keys(despues ?? {})])];
+    return claves.map((clave) => {
+      const a = antes === null ? NO_SE_GUARDO : enTexto(antes[clave]);
+      const b = despues === null ? NO_SE_GUARDO : enTexto(despues[clave]);
+      return { dato: clave, a, b, coincide: unLado ? null : a === b };
+    });
+  });
 
   async ngOnInit(): Promise<void> {
     try {
@@ -128,16 +197,36 @@ export class Auditoria implements OnInit {
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     }
-    await this.verPagina(0);
+    // La dirección manda: se ponen sus filtros y se busca con ellos
+    const enLaDireccion = this.enLaDireccion;
+    this.filtros.patchValue({
+      desde: deFechaDeLaApi(enLaDireccion.desde),
+      hasta: deFechaDeLaApi(enLaDireccion.hasta),
+      usuarioId: enLaDireccion.usuario === null ? null : Number(enLaDireccion.usuario),
+      bancoId: enLaDireccion.liquidador === null ? null : Number(enLaDireccion.liquidador),
+      acciones: enLaDireccion.eventos?.split(',').join(', ') ?? '',
+    });
+    this.aplicados.set(this.leerFiltros());
+    await this.verPagina(enLaDireccion.pagina, false);
+  }
+
+  /** Descarga el Excel de la última búsqueda; si falla, se explica (UXA-21). */
+  protected async descargarExcel(): Promise<void> {
+    this.preparandoExcel.set(true);
+    this.errorDelExcel.set(null);
+    try {
+      await this.descargas.descargar(this.api.rutaDelExcel(this.aplicados()), 'auditoria.xlsx');
+    } catch (error) {
+      this.errorDelExcel.set(diagnosticoDe(error));
+    } finally {
+      this.preparandoExcel.set(false);
+    }
   }
 
   protected nombreDelBanco(id: number | null): string {
     return this.bancos().find((banco) => banco.id === id)?.nombre ?? '—';
   }
 
-  protected rutaDelExcel(): string {
-    return this.api.rutaDelExcel(this.aplicados());
-  }
 
   /** Las entradas del contexto, para mostrarlas como lista. */
   protected entradas(contexto: Record<string, string> | null): [string, string][] {
@@ -172,7 +261,24 @@ export class Auditoria implements OnInit {
     }
   }
 
-  protected async verPagina(numero: number): Promise<void> {
+  protected async verPagina(numero: number, escribir = true): Promise<void> {
+    if (escribir) {
+      const aplicados = this.aplicados();
+      void this.router.navigate([], {
+        relativeTo: this.ruta,
+        queryParams: escribirLista(
+          {
+            desde: aplicados.desde || null,
+            hasta: aplicados.hasta || null,
+            usuario: aplicados.usuarioId === null ? null : String(aplicados.usuarioId),
+            liquidador: aplicados.bancoId === null ? null : String(aplicados.bancoId),
+            eventos: aplicados.acciones.length > 0 ? aplicados.acciones.join(',') : null,
+            pagina: numero,
+          },
+          LISTA_EN_LA_DIRECCION,
+        ),
+      });
+    }
     try {
       this.pagina.set(await firstValueFrom(this.api.buscar(this.aplicados(), numero, TAMANO)));
       this.error.set(null);

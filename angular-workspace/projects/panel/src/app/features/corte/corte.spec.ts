@@ -1,8 +1,9 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Banco, Corrida, CorteDetalle, Progreso } from '../../core/api/contrato';
+import { DescargaArchivoService } from '../../core/descargas/descarga-archivo';
 import { Sesion } from '../../core/sesion/sesion';
 import { Corte } from './corte';
 
@@ -13,6 +14,8 @@ const CORTE: CorteDetalle = {
   bancoId: 1,
   fechaDesde: '2026-11-25',
   fechaHasta: '2026-12-01',
+  valesDesde: '2026-11-26',
+  valesHasta: '2026-11-30',
   estado: 'ABIERTO',
   estadoCorte: 'ABIERTO',
   transitoria: null,
@@ -83,6 +86,7 @@ const CORRIDA_12: Corrida = {
 };
 
 async function abrir(corte: CorteDetalle = CORTE) {
+  const descargar = vi.fn().mockResolvedValue(undefined);
   await TestBed.configureTestingModule({
     imports: [Corte],
     providers: [
@@ -90,6 +94,7 @@ async function abrir(corte: CorteDetalle = CORTE) {
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: Sesion, useValue: { tieneRol: () => true } },
+      { provide: DescargaArchivoService, useValue: { descargar } },
     ],
   }).compileComponents();
   const fixture = TestBed.createComponent(Corte);
@@ -101,7 +106,7 @@ async function abrir(corte: CorteDetalle = CORTE) {
   http.expectOne('/api/v1/cortes/7').flush(corte);
   await fixture.whenStable();
   fixture.detectChanges();
-  return { fixture, http, elemento: fixture.nativeElement as HTMLElement };
+  return { fixture, http, elemento: fixture.nativeElement as HTMLElement, descargar };
 }
 
 const EN_CURSO: CorteDetalle = {
@@ -165,19 +170,21 @@ const RUTAS = [{ path: '**', children: [] }];
 
 describe('Corte', () => {
   it('CP-024-01-6 muestra el historial con el resultado de cada corrida y lo que falta para cerrar', async () => {
-    const { fixture, elemento } = await abrir();
+    const { fixture, elemento, descargar } = await abrir();
 
     // El liquidador como título y el periodo como contexto (iteración 2, 1.6)
     expect(elemento.querySelector('h1')?.textContent?.trim()).toBe('Diners Club');
-    expect(elemento.querySelector('conc-encabezado .contexto')?.textContent).toBe('Corte del 25-nov al 01-dic-2026');
+    expect(elemento.querySelector('conc-encabezado .contexto')?.textContent).toBe('Corte del 26 al 30-nov-2026');
     const historial = elemento.querySelector('[aria-labelledby="titulo-historial"] .corridas') as HTMLElement;
     expect(historial.textContent).toContain('Conciliación');
     expect(historial.textContent).toContain('Cuadra · 73,68 % de cruce');
     expect(elemento.textContent).toContain('Sin calcular');
     // Sin la tabla de liquidaciones: están en el estado de cuenta (I2-D12)
     expect(elemento.querySelector('[aria-labelledby="titulo-liquidaciones"]')).toBeNull();
+    // La descarga pasa por la API para explicar su error (UXQ-06)
     const resumen = await enMasAcciones(fixture, 'Descargar resumen');
-    expect(resumen?.getAttribute('href')).toBe('/api/v1/corridas/12/resumen.xlsx');
+    resumen?.click();
+    expect(descargar).toHaveBeenCalledWith('/api/v1/corridas/12/resumen.xlsx', 'resumen-de-la-corrida.xlsx');
   });
 
   it('la composición de la última corrida completada muestra cada término con vales con las cifras del backend', async () => {
@@ -246,7 +253,7 @@ describe('Corte', () => {
     expect(debiles.querySelector('.etiqueta')?.textContent).toBe('Cruces débiles por confirmar');
     expect(debiles.querySelector('.valor')?.textContent?.trim()).toBe('2');
     expect(debiles.querySelector('.motivo')?.textContent?.trim()).toBe('Pendiente');
-    expect(debiles.querySelector('a')?.getAttribute('href')).toBe('/cortes/7/cruces-propuestos');
+    expect(debiles.querySelector('a')?.getAttribute('href')).toBe('/cortes/7/cruces');
     expect(elemento.textContent).not.toContain('Esperando al banco');
   });
 
@@ -360,6 +367,9 @@ describe('Corte', () => {
     const { fixture, http } = await abrir(EN_CURSO);
 
     http.expectOne('/api/v1/corridas/13/progreso').flush(progreso({ estado: 'COMPLETADA', porcentaje: 100 }));
+    // El avance lo sigue ProgresoService (UXT-08): al terminar, la pantalla vuelve a pedir el corte
+    await fixture.whenStable();
+    fixture.detectChanges();
     await fixture.whenStable();
 
     http.expectOne('/api/v1/cortes/7').flush(CORTE);
@@ -384,20 +394,47 @@ describe('Corte', () => {
   });
 
   it('CP-052-01-5 quien opera ve «Reporte para el banco», que descarga el reporte del corte para su liquidador', async () => {
-    const { fixture } = await abrir();
-    const enlace = await enMasAcciones(fixture, 'Reporte para el banco');
-    expect(enlace?.getAttribute('href')).toBe('/api/v1/cortes/7/reporte-banco.xlsx');
+    const { fixture, descargar } = await abrir();
+    const opcion = await enMasAcciones(fixture, 'Reporte para el banco');
+    opcion?.click();
+    expect(descargar).toHaveBeenCalledWith('/api/v1/cortes/7/reporte-banco.xlsx', 'reporte-banco.xlsx');
   });
 
   it('CP-052-01-9 con el corte conciliado y sin cruces por decidir, quien opera descarga los rechazados del banco y los pendientes de AX', async () => {
-    const { elemento } = await abrir({ ...CORTE, checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 0 } });
+    const { elemento, fixture, descargar } = await abrir({
+      ...CORTE,
+      checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 0 },
+    });
 
-    const enlaces = Array.from(elemento.querySelectorAll<HTMLAnchorElement>('.no-conciliado a'));
-    expect(enlaces.map((enlace) => enlace.getAttribute('href'))).toEqual([
-      '/api/v1/cortes/7/rechazados-banco.xlsx',
-      '/api/v1/cortes/7/pendientes-ax.xlsx',
+    const seccion = elemento.querySelector('.no-conciliado') as HTMLElement;
+    boton(seccion, 'Rechazados del banco').click();
+    await fixture.whenStable();
+    boton(seccion, 'Pendientes de AX').click();
+    await fixture.whenStable();
+    expect(descargar.mock.calls).toEqual([
+      ['/api/v1/cortes/7/rechazados-banco.xlsx', 'rechazados-banco.xlsx'],
+      ['/api/v1/cortes/7/pendientes-ax.xlsx', 'pendientes-ax.xlsx'],
     ]);
-    expect(enlaces.every((enlace) => enlace.hasAttribute('download'))).toBe(true);
+  });
+
+  it('CP-052-01-12 si una descarga del corte falla, se explica junto a ella y el botón vuelve a estar disponible (UXQ-06; UXA-21)', async () => {
+    const { elemento, fixture, descargar } = await abrir({
+      ...CORTE,
+      checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 0 },
+    });
+    descargar.mockRejectedValueOnce(
+      new HttpErrorResponse({
+        status: 409,
+        error: { status: 409, quePaso: 'El corte no tiene una conciliación terminada', queHacer: 'Concilie el corte' },
+      }),
+    );
+
+    const seccion = elemento.querySelector('.no-conciliado') as HTMLElement;
+    boton(seccion, 'Rechazados del banco').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(seccion.querySelector('conc-diagnostico')?.textContent).toContain('El corte no tiene una conciliación terminada');
+    expect(boton(seccion, 'Rechazados del banco').disabled).toBe(false);
   });
 
   it('CP-052-01-10 con cruces propuestos por decidir, dice cuántos faltan y lleva a ellos en lugar de ofrecer los archivos', async () => {
@@ -406,7 +443,7 @@ describe('Corte', () => {
     const seccion = elemento.querySelector('.no-conciliado') as HTMLElement;
     expect(seccion.textContent?.replace(/\s+/g, ' ')).toContain('confirmen o rechacen los 7 cruces propuestos');
     expect(Array.from(seccion.querySelectorAll('a')).map((enlace) => enlace.getAttribute('href'))).toEqual([
-      '/cortes/7/cruces-propuestos',
+      '/cortes/7/cruces',
     ]);
   });
 
@@ -426,10 +463,8 @@ describe('Corte', () => {
     // El encabezado: solo la navegación, como botones de texto
     const encabezado = elemento.querySelector('conc-encabezado') as HTMLElement;
     expect(encabezado.querySelectorAll('[mat-flat-button], [mat-stroked-button]')).toHaveLength(0);
-    expect(Array.from(encabezado.querySelectorAll('[mat-button]')).map((enlace) => enlace.textContent?.trim())).toEqual([
-      'Estado de cuenta',
-      'Archivo para el ERP',
-    ]);
+    // Las pantallas del corte van en sus pestañas (NAV-1): el encabezado ya no lleva enlaces a ellas
+    expect(Array.from(encabezado.querySelectorAll('[mat-button]')).map((enlace) => enlace.textContent?.trim())).toEqual([]);
     // Preparar otra vez no es una acción del panel: el paso 1 vuelve a ser el actual cuando llega otro archivo validado
     expect(boton(elemento, 'Preparar')).toBeUndefined();
     expect(elemento.textContent).not.toContain('Volver a preparar');

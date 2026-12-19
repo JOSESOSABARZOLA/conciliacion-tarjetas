@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { FormControl } from '@angular/forms';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { Pagina, Sobrante } from '../../core/api/contrato';
 import { Sesion } from '../../core/sesion/sesion';
 import { Sobrantes } from './sobrantes';
@@ -74,6 +74,20 @@ describe('Sobrantes', () => {
     expect(boton(filas[1], 'Devolver a errores')).toBeUndefined();
   });
 
+  it('CP-RNF070-141 la casilla de un sobrante que no se puede elegir dice por qué y no se marca (UXV-16)', async () => {
+    const { http, estable, elemento } = await abrir('7');
+    http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush(PAGINA);
+    await estable();
+
+    const casilla = elemento.querySelectorAll('tbody tr')[1].querySelector('input[type="checkbox"]') as HTMLInputElement;
+    expect(casilla.getAttribute('aria-disabled')).toBe('true');
+    const motivo = document.getElementById(casilla.getAttribute('aria-describedby') ?? '');
+    expect(motivo?.textContent?.trim()).toBe('Solo se eligen los sobrantes registrados.');
+    casilla.click();
+    await estable();
+    expect(elemento.querySelector('[aria-label^="Acciones sobre"]')).toBeNull();
+  });
+
   it('CP-039-02-3 devolver a errores pide el motivo y avisa el error nuevo', async () => {
     const { http, estable, elemento } = await abrir();
     http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush(PAGINA);
@@ -92,6 +106,7 @@ describe('Sobrantes', () => {
     expect(peticion.request.body).toEqual({ motivo: 'Caja encontró el registro' });
     peticion.flush({ id: 44 });
     await estable();
+    await new Promise((listo) => setTimeout(listo, 0));
     http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush(PAGINA);
     await estable();
     expect(document.body.textContent).toContain('El sobrante volvió a errores como el error 44.');
@@ -120,3 +135,51 @@ describe('Sobrantes', () => {
     expect(sinFiltro.request.params.has('estado')).toBe(false);
   });
 });
+
+describe('Sobrantes: el rediseño (UXS-11; incremento 5c)', () => {
+  const OTRO: Sobrante = { ...REGISTRADO, id: 10, valor: '48.00', fecha: '2026-12-02' };
+
+  it('CP-RNF070-125 derivar dice el valor de cada sobrante, sin total, y muestra el resultado del lote', async () => {
+    const { http, estable, elemento } = await abrir('7');
+    http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush({ ...PAGINA, content: [REGISTRADO, OTRO], totalElements: 2 });
+    await estable();
+
+    elemento.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]').forEach((casilla) => casilla.click());
+    await estable();
+    // La barra de la selección, anunciada (UXC-07)
+    expect(elemento.querySelector('conc-barra-de-seleccion [role="status"]')?.textContent).toContain('2');
+    boton(elemento.querySelector('conc-barra-de-seleccion') as HTMLElement, 'Derivar a otras cuentas por pagar').click();
+    await estable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.textContent).toContain('Derivar 2 sobrantes a otras cuentas por pagar');
+    expect(dialogo.textContent).toContain('USD 125,40');
+    expect(dialogo.textContent).toContain('USD 48,00');
+    expect(dialogo.textContent).not.toContain('173,40');
+    expect(dialogo.textContent).not.toMatch(/total/i);
+    boton(dialogo, 'Derivar').click();
+    await estable();
+
+    const peticion = http.expectOne('/api/v1/sobrantes/derivar');
+    expect(peticion.request.body).toEqual({ sobranteIds: [9, 10] });
+    peticion.flush({ derivados: [{ sobranteId: 9, estado: 'EXPORTADO' }] });
+    await estable();
+    http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush(PAGINA);
+    await estable();
+
+    const resultado = elemento.querySelector('conc-resultado-de-lote') as HTMLElement;
+    expect(resultado.textContent).toContain('Sobrantes derivados: 1 de 2');
+    expect(resultado.textContent).toContain('Sobrante 10');
+  });
+
+  it('CP-RNF070-126 el estado elegido va a la dirección, junto al corte (UXD-24)', async () => {
+    const { fixture, http, estable } = await abrir('7');
+    http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush(PAGINA);
+    await estable();
+
+    (fixture.componentInstance as unknown as { estado: FormControl<string> }).estado.setValue('RECLAMADO');
+    http.expectOne((otra) => otra.url === '/api/v1/sobrantes' && otra.params.get('estado') === 'RECLAMADO').flush(PAGINA);
+    await estable();
+    expect(TestBed.inject(Router).url).toContain('estado=RECLAMADO');
+  });
+});
+

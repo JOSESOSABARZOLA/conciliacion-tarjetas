@@ -24,6 +24,27 @@ export function formatearImporte(importe: string | null | undefined): string {
 }
 
 /**
+ * Un importe con punto y dos decimales dentro de una frase del backend: «197.23», «-5.00». No lo es si va pegado a una
+ * letra, a otro dígito o a un punto o coma (versiones como «0.23.0», fechas con puntos, un importe ya con formato), ni si
+ * le sigue un «%»; el punto final de la frase sí puede seguirle.
+ */
+const IMPORTE_EN_FRASE = /(?<![\p{L}\d.,])-?\d+\.\d{2}(?!\d|[.,]\d|\s?%)/gu;
+
+/**
+ * UXQ-07 (AP-437): los importes de una frase del backend con el formato del panel, solo para mostrarla: «AX tiene el
+ * mismo lote y vale por 197.23» → «… vale por USD 197,23». El resto de la frase no cambia. Lo que se descarga o se
+ * exporta no pasa por aquí: los archivos generados siguen como los escribe el backend.
+ */
+export function importesLegibles(texto: string): string;
+export function importesLegibles(texto: string | null | undefined): string | null;
+export function importesLegibles(texto: string | null | undefined): string | null {
+  if (texto === null || texto === undefined) {
+    return null;
+  }
+  return texto.replace(IMPORTE_EN_FRASE, (importe) => formatearImporte(importe));
+}
+
+/**
  * «26.32» → «26,32 %» (D5, AP-310). Solo cambia el separador del texto que manda el backend, sin convertirlo a número:
  * el panel no recalcula porcentajes. Un texto que no es un porcentaje se devuelve tal cual.
  */
@@ -64,6 +85,34 @@ export function formatearRangoDeFechas(desde: string, hasta: string): string {
   }
   const mesDeInicio = inicio[2] === fin[2] ? '' : `-${MESES[Number(inicio[2]) - 1]}`;
   return `${inicio[3]}${mesDeInicio} al ${formatearFecha(hasta)}`;
+}
+
+/** Las fechas de los vales de un corte o de una liquidación, tal como llegan del servidor (AP-442). */
+export interface FechasDeLosVales {
+  valesDesde: string | null;
+  valesHasta: string | null;
+}
+
+/** Lo que se dice de un corte sin vales guardados todavía: sus fechas se ven al prepararlo (AP-444). */
+export const AVISO_SIN_FECHAS_DE_LOS_VALES = 'las fechas de los vales se ven al prepararlo';
+
+/**
+ * Las fechas de un corte o de una liquidación que ve la persona: las de su vale más antiguo y su vale más reciente, tal
+ * como constan en los archivos, en corto: «12 al 26-nov-2026», o «12-nov-2026» si son el mismo día. Nunca la semana
+ * calculada del corte, que no consta en ningún archivo (AP-442). Sin vales guardados, nulo (AP-444).
+ */
+export function fechasDeLosVales(fechas: FechasDeLosVales): string | null {
+  const { valesDesde, valesHasta } = fechas;
+  if (!valesDesde || !valesHasta) {
+    return null;
+  }
+  return valesDesde === valesHasta ? formatearFecha(valesDesde) : formatearRangoDeFechas(valesDesde, valesHasta);
+}
+
+/** El nombre de un corte por sus vales: «Corte del 12 al 26-nov-2026»; sin vales guardados, «Corte por preparar». */
+export function nombreDelCorte(fechas: FechasDeLosVales): string {
+  const rango = fechasDeLosVales(fechas);
+  return rango === null ? 'Corte por preparar' : `Corte del ${rango}`;
 }
 
 /** «2026-11-16 a 2026-11-30» → «16-nov-2026 a 30-nov-2026»; otro texto se devuelve tal cual. */

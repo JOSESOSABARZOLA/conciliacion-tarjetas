@@ -24,16 +24,30 @@ test.describe('Archivo para el ERP (rediseño, plan §7)', () => {
 
   test('CP-RNF075-11 la vista previa muestra el control contable del backend tal cual, sin restar', async ({ page }) => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLaExportacion7());
-    await page.goto('/exportacion/7');
+    await page.goto('/cortes/7/erp');
 
     await page.getByLabel('Fecha contable').fill('30/11/2026');
     await page.getByRole('button', { name: 'Ver la vista previa' }).click();
     const vista = page.getByRole('region', { name: 'Vista previa' });
-    await expect(vista).toContainText('Control contable: Cuadra al centavo');
-    await expect(vista.locator('.control dd')).toHaveText(['USD 4.910,44', 'USD 668,47', 'USD 4.241,97']);
+    // Reescrita en el incremento 6 (AP-428): el control común (UXC-25) con las cuatro cifras del contrato y su veredicto
+    const control = vista.getByRole('region', { name: 'Control contable' });
+    await expect(control).toContainText('Cuadra al centavo');
+    await expect(control.locator('.cifras .valor')).toHaveText(['USD 4.910,44', 'USD 668,47', 'USD 4.241,97', 'USD 0,00']);
     await expect(vista.locator('tbody tr')).toHaveCount(3);
     await expect(page.getByRole('region', { name: 'Antes de generar' })).toContainText('Cumple: CORRIDA_CUADRA');
     expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF070-132 por debajo de 1024 px se consulta, con el aviso de usar un equipo de escritorio (UXS-12)', async ({ page }) => {
+    await page.setViewportSize({ width: 720, height: 900 });
+    await conApiSintetica(page, apiDeLaExportacion7());
+    await page.goto('/cortes/7/erp');
+
+    await expect(page.getByText('Para generar el archivo, use un equipo de escritorio.')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Antes de generar' })).toBeVisible();
+    await expect(page.locator('.comprobante')).toHaveCount(3);
+    await expect(page.getByRole('button', { name: 'Generar el archivo' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Acciones/ })).toHaveCount(0);
   });
 
   test('CP-RNF070-23 a 400 px la pantalla no se desplaza a lo ancho', async ({ page }) => {

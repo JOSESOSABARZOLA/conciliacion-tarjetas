@@ -40,6 +40,8 @@ export const TABLERO: Tablero = {
       estadoCorte: 'ABIERTO',
       fechaDesde: '2026-11-11',
       fechaHasta: '2026-11-17',
+      valesDesde: '2026-11-12',
+      valesHasta: '2026-11-16',
       corteId: 7,
       pctCruce: '26.32',
       errores: 4,
@@ -54,6 +56,8 @@ export const TABLERO: Tablero = {
       estadoCorte: 'CONCILIADO_BANCO',
       fechaDesde: '2026-11-11',
       fechaHasta: '2026-11-17',
+      valesDesde: '2026-11-12',
+      valesHasta: '2026-11-16',
       corteId: 8,
       pctCruce: '100.00',
       errores: 0,
@@ -68,6 +72,8 @@ export const TABLERO: Tablero = {
       estadoCorte: 'ABIERTO',
       fechaDesde: '2026-11-11',
       fechaHasta: '2026-11-17',
+      valesDesde: '2026-11-12',
+      valesHasta: '2026-11-16',
       corteId: 9,
       pctCruce: '96.20',
       errores: 3,
@@ -82,6 +88,8 @@ export const TABLERO: Tablero = {
       estadoCorte: 'ABIERTO',
       fechaDesde: '2026-11-11',
       fechaHasta: '2026-11-17',
+      valesDesde: '2026-11-12',
+      valesHasta: '2026-11-16',
       corteId: 10,
       pctCruce: '88.40',
       errores: 12,
@@ -96,6 +104,8 @@ export const TABLERO: Tablero = {
       estadoCorte: 'ABIERTO',
       fechaDesde: '2026-11-11',
       fechaHasta: '2026-11-17',
+      valesDesde: '2026-11-12',
+      valesHasta: '2026-11-16',
       corteId: 11,
       pctCruce: null,
       errores: 0,
@@ -114,9 +124,22 @@ export const TABLERO: Tablero = {
   ],
 };
 
+/**
+ * Los cortes de las tareas, con solo lo que el Resumen usa para nombrarlos por sus fechas y no por su número (UXA-28).
+ * Una pantalla que necesita el corte completo lo pone después y lo reemplaza.
+ */
+const CORTES_DE_LAS_TAREAS = Object.fromEntries(
+  [
+    { corteId: 7, bancoId: 1 },
+    { corteId: 9, bancoId: 3 },
+    { corteId: 10, bancoId: 4 },
+  ].map((corte) => [`GET /cortes/${corte.corteId}`, { ...corte, fechaDesde: '2026-11-11', fechaHasta: '2026-11-17', valesDesde: '2026-11-12', valesHasta: '2026-11-16' }]),
+);
+
 /** Lo que pide todo el panel al abrir el tablero con la sesión de `usuario`. */
 export function apiDelTablero(usuario: UsuarioActual = ANALISTA) {
   return {
+    ...CORTES_DE_LAS_TAREAS,
     'GET /me': usuario,
     'GET /bancos': BANCOS,
     'GET /dashboard': TABLERO,

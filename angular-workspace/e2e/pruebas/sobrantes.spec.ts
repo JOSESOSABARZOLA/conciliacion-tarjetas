@@ -25,7 +25,8 @@ test.describe('Sobrantes (rediseño, plan §7)', () => {
     await expect(page.getByRole('checkbox', { name: 'Elegir el sobrante 55' })).toBeDisabled();
 
     await page.getByRole('checkbox', { name: 'Elegir el sobrante 61' }).check();
-    const barra = page.getByRole('toolbar', { name: 'Acciones sobre los sobrantes elegidos' });
+    // La barra común de la selección, anunciada (UXC-07)
+    const barra = page.getByRole('region', { name: 'Acciones sobre sobrantes elegidos' });
     await expect(barra).toContainText('1 elegido');
     await expect(barra).not.toContainText('USD');
   });
@@ -36,5 +37,29 @@ test.describe('Sobrantes (rediseño, plan §7)', () => {
     await page.goto('/sobrantes?corteId=7');
     await expect(page.locator('tbody tr')).toHaveCount(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
+  });
+
+  test('CP-RNF070-127 el estado elegido sobrevive a recargar la página, con el corte (UXD-24)', async ({ page }) => {
+    await conApiSintetica(page, apiDeLosSobrantes());
+    await page.goto('/sobrantes?corteId=7');
+    await page.getByRole('combobox', { name: 'Estado' }).click();
+    await page.getByRole('option', { name: 'Registrado' }).click();
+    await expect(page).toHaveURL(/estado=REGISTRADO/);
+    await expect(page).toHaveURL(/corteId=7/);
+
+    await page.reload();
+    await expect(page.getByRole('combobox', { name: 'Estado' })).toContainText('Registrado');
+  });
+
+  test('CP-RNF070-128 a 400 px la primera columna queda fija al desplazar la tabla a lo ancho (UXS-11)', async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 800 });
+    await conApiSintetica(page, apiDeLosSobrantes());
+    await page.goto('/sobrantes?corteId=7');
+    const primera = page.locator('tbody tr').first().locator('td').first();
+    await expect(primera).toBeVisible();
+    const antes = (await primera.boundingBox())!.x;
+    await page.locator('.caja-tabla').evaluate((caja) => caja.scrollBy({ left: 300 }));
+    await expect.poll(async () => (await primera.boundingBox())!.x).toBe(antes);
+    await expect(page.locator('tbody tr').first().locator('td').nth(2)).not.toBeInViewport({ ratio: 1 });
   });
 });

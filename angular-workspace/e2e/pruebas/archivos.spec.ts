@@ -22,7 +22,7 @@ test.describe('Carga y archivos recibidos (rediseño, plan §7)', () => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLosArchivos());
     await page.goto('/ingesta');
 
-    const ver = page.getByRole('button', { name: 'Ver el detalle de liquidacion-liq-a-sintetica.xlsx' });
+    const ver = page.getByRole('button', { name: 'Ver detalle de liquidacion-liq-a-sintetica.xlsx' });
     await ver.click();
     const panel = page.getByRole('region', { name: 'liquidacion-liq-a-sintetica.xlsx' });
     await expect(panel).toBeVisible();
@@ -82,7 +82,7 @@ test.describe('Carga y archivos recibidos (rediseño, plan §7)', () => {
     await expect(page.getByRole('radio').first()).toBeDisabled();
 
     responder();
-    await expect(page.locator('.resultado--exito')).toContainText('Archivo recibido y validado');
+    await expect(page.locator('.alerta--exito')).toContainText('Archivo recibido y validado');
     await expect(progreso).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Cargar y validar' })).toBeEnabled();
     expect(sinRespuesta).toEqual([]);

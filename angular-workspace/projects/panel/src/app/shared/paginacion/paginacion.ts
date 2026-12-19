@@ -23,10 +23,28 @@ export interface MetadatosDePagina {
     @if (pagina().totalElements > 0) {
       <nav class="paginacion" [attr.aria-label]="'Páginas de ' + nombre()">
         <p class="rango">{{ rango() }}</p>
+        @if (tamanos(); as opciones) {
+          <label class="tamano">
+            Filas por página
+            <select [value]="pagina().size" (change)="elegirTamano($event)">
+              @for (opcion of opciones; track opcion) {
+                <option [value]="opcion" [selected]="opcion === pagina().size">{{ opcion }}</option>
+              }
+            </select>
+          </label>
+        }
         @if (pagina().totalPages > 1) {
           <div class="pasar">
-            <span class="numero-de-pagina">Página {{ pagina().page + 1 }} de {{ conMiles(pagina().totalPages) }}</span>
-            <button mat-stroked-button type="button" [disabled]="pagina().page === 0" (click)="ir(-1)">
+            <span class="numero-de-pagina" [id]="id">Página {{ pagina().page + 1 }} de {{ conMiles(pagina().totalPages) }}</span>
+            <!-- En los extremos, deshabilitados sin perder el foco y con la página en que está como motivo (UXV-16) -->
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="pagina().page === 0"
+              [disabledInteractive]="true"
+              [attr.aria-describedby]="pagina().page === 0 ? id : null"
+              (click)="ir(-1)"
+            >
               <conc-icono nombre="anterior" />
               Anterior
             </button>
@@ -34,6 +52,8 @@ export interface MetadatosDePagina {
               mat-stroked-button
               type="button"
               [disabled]="pagina().page + 1 >= pagina().totalPages"
+              [disabledInteractive]="true"
+              [attr.aria-describedby]="pagina().page + 1 >= pagina().totalPages ? id : null"
               (click)="ir(1)"
             >
               Siguiente
@@ -52,8 +72,8 @@ export interface MetadatosDePagina {
       justify-content: space-between;
       gap: 8px 16px;
       margin-top: 12px;
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
       color: var(--conc-texto-secundario);
     }
     .rango {
@@ -66,6 +86,20 @@ export interface MetadatosDePagina {
       align-items: center;
       gap: 8px;
     }
+    .tamano {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--conc-espacio-2);
+    }
+    .tamano select {
+      min-height: 32px;
+      padding: 0 var(--conc-espacio-2);
+      border: var(--conc-borde-ancho) solid var(--conc-borde-control);
+      border-radius: var(--conc-radio-control);
+      font: inherit;
+      color: var(--conc-texto);
+      background: var(--conc-superficie);
+    }
     .numero-de-pagina {
       margin-right: 4px;
       font-variant-numeric: tabular-nums;
@@ -73,11 +107,17 @@ export interface MetadatosDePagina {
   `,
 })
 export class Paginacion {
+  /** Para enlazar el número de página como motivo de un botón deshabilitado. */
+  protected readonly id = `numero-de-pagina-${++instancias}`;
   readonly pagina = input.required<MetadatosDePagina>();
   /** Qué se pagina, en plural: «vouchers», «archivos». */
   readonly nombre = input.required<string>();
   /** El número de la página que se pide, empezando en 0. */
   readonly cambio = output<number>();
+  /** Los tamaños de página que la persona puede elegir (50, 100 y 200, AP-057 §6.2); sin ellos, no se ofrece. */
+  readonly tamanos = input<readonly number[] | null>(null);
+  /** El tamaño elegido; la pantalla vuelve a la primera página. */
+  readonly cambioDeTamano = output<number>();
 
   protected readonly rango = computed(() => {
     const { page, size, totalElements } = this.pagina();
@@ -88,12 +128,25 @@ export class Paginacion {
 
   protected readonly conMiles = conMiles;
 
+  protected elegirTamano(evento: Event): void {
+    const tamano = Number((evento.target as HTMLSelectElement).value);
+    if (this.tamanos()?.includes(tamano)) {
+      this.cambioDeTamano.emit(tamano);
+    }
+  }
+
   protected ir(paso: -1 | 1): void {
-    this.cambio.emit(this.pagina().page + paso);
+    const destino = this.pagina().page + paso;
+    if (destino < 0 || destino >= this.pagina().totalPages) {
+      return;
+    }
+    this.cambio.emit(destino);
   }
 }
 
+let instancias = 0;
+
 /** Un entero con punto de miles, como en Ecuador: 3567 → «3.567». */
-function conMiles(numero: number): string {
+export function conMiles(numero: number): string {
   return String(numero).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }

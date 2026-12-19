@@ -11,9 +11,15 @@ test.describe('Cruces por confirmar (rediseño, plan §7)', () => {
 
     const cruce = page.getByRole('article', { name: 'Vale 596700 · USD 243,41' });
     await expect(cruce).toBeVisible();
-    await expect(cruce.locator('.comparacion .difiere')).toHaveCount(1);
-    await expect(cruce.locator('.comparacion .difiere')).toHaveText('675728');
-    await expect(cruce.locator('.comparacion tbody tr', { hasText: 'Autorización' }).locator('.resultado')).toHaveText('No coincide');
+    // Cerrado dice en qué no coincide; abierto, el comparador común con lo que no coincide primero (UXS-09)
+    const desplegar = cruce.getByRole('button', { name: /No coincide: autorización/ });
+    await expect(desplegar).toHaveAttribute('aria-expanded', 'false');
+    await desplegar.click();
+    await expect(desplegar).toHaveAttribute('aria-expanded', 'true');
+    const primera = cruce.locator('conc-comparador tbody tr').first();
+    await expect(primera.locator('th')).toHaveText('Autorización');
+    await expect(primera.locator('td').nth(1)).toHaveText('675728');
+    await expect(primera.locator('.resultado')).toHaveText('No coincide');
     await expect(page.getByRole('group', { name: 'Estado de los cruces' }).getByRole('button', { name: /Por confirmar/ })).toContainText('2');
     await expect(cruce.getByRole('button', { name: 'Confirmar' })).toBeVisible();
     expect(sinRespuesta).toEqual([]);
@@ -26,6 +32,7 @@ test.describe('Cruces por confirmar (rediseño, plan §7)', () => {
     await page.goto('/cortes/7/cruces-propuestos');
 
     const cruce = page.getByRole('article', { name: 'Vale 596700 · USD 243,41' });
+    await cruce.getByRole('button', { name: /Ver la comparación/ }).click();
     const otras = cruce.getByRole('region', { name: 'Otras cuentas por cobrar con el mismo lote y número de vale (1)' });
     await expect(otras).toBeVisible();
     const fila = otras.getByRole('row').nth(1);
@@ -62,4 +69,30 @@ test.describe('Cruces por confirmar (rediseño, plan §7)', () => {
       expect(caja!.x + caja!.width).toBeLessThanOrEqual(400);
     }
   });
+
+  test('CP-RNF070-123 tras confirmar un cruce, el foco pasa al que ocupa su lugar (UXA-03; UXK-12)', async ({ page }) => {
+    let confirmado = false;
+    const api = apiDeLosCruces7();
+    await conApiSintetica(page, api);
+    const pagina = api['GET /cortes/7/matches-debiles'] as { content: { matchId: number }[]; totalElements: number };
+    const primero = pagina.content[0].matchId;
+    const sinElPrimero = { ...pagina, content: pagina.content.slice(1), totalElements: pagina.totalElements - 1 };
+    await page.route('**/api/v1/cortes/7/matches-debiles?**', (ruta) =>
+      ruta.fulfill({ contentType: 'application/json', body: JSON.stringify(confirmado ? sinElPrimero : pagina) }),
+    );
+    await page.route(`**/api/v1/matches/${primero}/confirmar`, (ruta) => {
+      confirmado = true;
+      return ruta.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ matchId: primero, estado: 'CONFIRMADO', confirmadoPor: 'Analista', confirmadoAt: '2026-12-01T10:00:00-05:00' }),
+      });
+    });
+    await page.goto('/cortes/7/cruces');
+
+    await page.locator(`li[data-cruce="${primero}"]`).getByRole('button', { name: 'Confirmar' }).click();
+    await expect.poll(() => confirmado).toBe(true);
+    const siguiente = sinElPrimero.content[0].matchId;
+    await expect(page.locator(`li[data-cruce="${siguiente}"] button.desplegar`)).toBeFocused();
+  });
 });
+

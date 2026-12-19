@@ -17,9 +17,10 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { map } from 'rxjs';
 import { Icono } from '../icono/icono';
+import { hasta, PUNTOS_DE_CORTE } from '../medidas/medidas';
 
 /** Por debajo de este ancho no cabe junto a la lista: se abre encima, como diálogo lateral. */
-export const PANEL_ENCIMA = '(max-width: 1279.98px)';
+export const PANEL_ENCIMA = hasta(PUNTOS_DE_CORTE.escritorio);
 
 let siguienteId = 0;
 
@@ -86,23 +87,23 @@ let siguienteId = 0;
       top: 0;
       right: 0;
       bottom: 0;
-      z-index: 20;
+      z-index: var(--conc-capa-panel);
       width: min(440px, 100vw);
       max-height: none;
       border-radius: 0;
       border-width: 0 0 0 1px;
-      box-shadow: -8px 0 24px rgb(5 36 63 / 16%);
+      box-shadow: var(--conc-sombra-panel);
     }
     .velo {
       position: fixed;
       inset: 0;
-      z-index: 19;
-      background: rgb(5 36 63 / 32%);
+      z-index: var(--conc-capa-velo);
+      background: var(--conc-velo);
     }
     .cabecera {
       position: sticky;
       top: 0;
-      z-index: 1;
+      z-index: var(--conc-capa-fija);
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
@@ -113,8 +114,8 @@ let siguienteId = 0;
     }
     .sobretitulo {
       margin: 0 0 2px;
-      font-size: 12px;
-      line-height: 16px;
+      font-size: 0.75rem;
+      line-height: 1rem;
       font-weight: 600;
       color: var(--conc-texto-secundario);
     }
@@ -142,6 +143,20 @@ export class PanelLateral {
   /** Lo que tenía el foco al abrirse: allí vuelve al cerrarse. */
   private origen: HTMLElement | null = null;
 
+  /**
+   * Al cerrarse, el foco vuelve a lo que lo tenía. Si el panel se abrió al llegar, desde la dirección, y no había nada con
+   * el foco (o ya no está en la pantalla), va al título, como al llegar (UXQ-04, AP-431; UXK-13).
+   */
+  private devolverElFoco(origen: HTMLElement): void {
+    if (origen !== document.body && origen.isConnected) {
+      origen.focus();
+      return;
+    }
+    const titulo = document.querySelector<HTMLElement>('main h1');
+    titulo?.setAttribute('tabindex', '-1');
+    titulo?.focus({ preventScroll: true });
+  }
+
   constructor() {
     effect(() => {
       const abierto = this.abierto();
@@ -152,7 +167,7 @@ export class PanelLateral {
         } else if (this.origen) {
           const origen = this.origen;
           this.origen = null;
-          afterNextRender({ write: () => origen.focus() }, { injector: this.injector });
+          afterNextRender({ write: () => this.devolverElFoco(origen) }, { injector: this.injector });
         }
       });
     });

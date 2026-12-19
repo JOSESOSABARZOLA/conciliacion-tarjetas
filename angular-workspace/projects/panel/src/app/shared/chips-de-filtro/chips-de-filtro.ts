@@ -44,13 +44,13 @@ export interface OpcionDeFiltro {
       gap: 6px;
       min-height: 40px;
       padding: 0 14px;
-      border-radius: 999px;
+      border-radius: var(--conc-radio-pildora);
       border: 1px solid var(--conc-borde-control);
       background: var(--conc-superficie);
       color: var(--conc-texto);
       font: inherit;
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
       font-weight: 500;
       cursor: pointer;
     }
@@ -89,7 +89,7 @@ export interface OpcionDeFiltro {
       border-radius: 0;
       background: transparent;
       color: var(--conc-texto-secundario);
-      font-size: 14px;
+      font-size: 0.875rem;
     }
     .pestanas .chip:hover {
       background: transparent;
@@ -103,10 +103,10 @@ export interface OpcionDeFiltro {
     .pestanas .conteo {
       min-width: 20px;
       padding: 0 6px;
-      border-radius: 999px;
+      border-radius: var(--conc-radio-pildora);
       background: var(--conc-neutro-contenedor);
-      font-size: 12px;
-      line-height: 20px;
+      font-size: 0.75rem;
+      line-height: 1.25rem;
       text-align: center;
     }
   `,

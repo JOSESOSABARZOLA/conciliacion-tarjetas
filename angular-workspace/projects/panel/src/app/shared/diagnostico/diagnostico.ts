@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ClipboardModule } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
 import { Icono } from '../icono/icono';
 
@@ -11,11 +12,11 @@ export interface Diagnostico {
   detalles: string[];
 }
 
-/** CUI-11: la tarjeta de diagnóstico. Con {@code reintentable}, ofrece «Reintentar». */
+/** CUI-11: la tarjeta de diagnóstico. Con {@code reintentable}, ofrece «Volver a intentar» (AP-427). */
 @Component({
   selector: 'conc-diagnostico',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, Icono],
+  imports: [MatButtonModule, ClipboardModule, Icono],
   template: `
     <section class="diagnostico" role="alert">
       <h2 class="que-paso"><conc-icono nombre="exclamacion" /> {{ diagnostico().quePaso }}</h2>
@@ -27,16 +28,20 @@ export interface Diagnostico {
       }
       @if (diagnostico().detalles.length > 0) {
         <details>
-          <summary>Detalles técnicos</summary>
+          <summary>Detalle para soporte</summary>
           <ul>
             @for (detalle of diagnostico().detalles; track $index) {
               <li class="huella">{{ detalle }}</li>
             }
           </ul>
+          <button mat-button type="button" [cdkCopyToClipboard]="diagnostico().detalles.join('\n')">
+            <conc-icono nombre="copiar" />
+            Copiar el detalle
+          </button>
         </details>
       }
       @if (reintentable()) {
-        <button mat-stroked-button type="button" (click)="reintentar.emit()">Reintentar</button>
+        <button mat-stroked-button type="button" (click)="reintentar.emit()">Volver a intentar</button>
       }
     </section>
   `,
@@ -45,7 +50,7 @@ export interface Diagnostico {
       margin: 1rem 0;
       padding: 1rem;
       border-left: 4px solid var(--mat-sys-error);
-      border-radius: 0.25rem;
+      border-radius: var(--conc-radio-pequeno);
       background: var(--mat-sys-error-container);
       color: var(--mat-sys-on-error-container);
     }

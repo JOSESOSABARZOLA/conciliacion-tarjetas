@@ -59,6 +59,13 @@ export interface CorteDeBanco {
   bancoId: number;
   fechaDesde: string;
   fechaHasta: string;
+  /**
+   * La fecha del vale más antiguo y la del más reciente, tal como constan en los archivos (contrato 0.36.0-borrador;
+   * AP-442). Es lo que se muestra como fechas del corte: `fechaDesde` y `fechaHasta` son la semana con que se cruzan el
+   * estado de cuenta y los reportes, que no consta en ningún archivo. Nulas mientras el corte no está preparado (AP-444).
+   */
+  valesDesde: string | null;
+  valesHasta: string | null;
   estado: 'ABIERTO' | 'CONCILIADO_BANCO' | 'CERRADO';
   insumosPorConciliar: number;
   ultimaCorridaId: number | null;
@@ -246,6 +253,13 @@ export interface TarjetaDeBanco {
   estadoCorte: string;
   fechaDesde: string;
   fechaHasta: string;
+  /**
+   * La fecha del vale más antiguo y la del más reciente, tal como constan en los archivos (contrato 0.36.0-borrador;
+   * AP-442). Es lo que se muestra como fechas del corte: `fechaDesde` y `fechaHasta` son la semana con que se cruzan el
+   * estado de cuenta y los reportes, que no consta en ningún archivo. Nulas mientras el corte no está preparado (AP-444).
+   */
+  valesDesde: string | null;
+  valesHasta: string | null;
   corteId: number;
   /** Porcentaje con dos decimales, como texto; nulo si el corte aún no tiene una corrida completada. */
   pctCruce: string | null;
@@ -328,6 +342,13 @@ export interface CorteDetalle {
   bancoId: number;
   fechaDesde: string;
   fechaHasta: string;
+  /**
+   * La fecha del vale más antiguo y la del más reciente, tal como constan en los archivos (contrato 0.36.0-borrador;
+   * AP-442). Es lo que se muestra como fechas del corte: `fechaDesde` y `fechaHasta` son la semana con que se cruzan el
+   * estado de cuenta y los reportes, que no consta en ningún archivo. Nulas mientras el corte no está preparado (AP-444).
+   */
+  valesDesde: string | null;
+  valesHasta: string | null;
   estado: 'ABIERTO' | 'CONCILIADO_BANCO' | 'CERRADO';
   estadoCorte: string;
   transitoria: Dinero | null;
@@ -526,6 +547,9 @@ export interface LiquidacionContraEstadoDeCuenta {
   /** Los 5 últimos dígitos, los que el banco pone en el concepto del crédito. */
   numeroLiquidacion5d: string | null;
   fechaCorte: string | null;
+  /** Las fechas del vale más antiguo y del más reciente de la liquidación, tal como constan en el archivo (AP-442). */
+  valesDesde: string | null;
+  valesHasta: string | null;
   valorEsperado: Dinero;
   acreditacion: MovimientoDeEstadoDeCuenta | null;
   /**

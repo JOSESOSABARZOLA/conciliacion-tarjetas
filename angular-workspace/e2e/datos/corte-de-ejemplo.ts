@@ -10,6 +10,8 @@ export const CORTE_7: CorteDetalle = {
   bancoId: 1,
   fechaDesde: '2026-11-11',
   fechaHasta: '2026-11-17',
+  valesDesde: '2026-11-12',
+  valesHasta: '2026-11-16',
   estado: 'ABIERTO',
   estadoCorte: 'ABIERTO',
   transitoria: null,

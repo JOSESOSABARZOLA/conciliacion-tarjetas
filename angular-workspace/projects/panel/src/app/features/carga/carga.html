@@ -4,6 +4,7 @@
 />
 
 <div class="carga">
+  <div class="columna-principal">
   <form class="seccion formulario-de-carga" aria-label="Cargar un archivo" [formGroup]="formulario" (ngSubmit)="cargar()">
     <fieldset class="tipos">
       <legend class="leyenda"><span class="paso" aria-hidden="true">1</span>Tipo de archivo</legend>
@@ -96,13 +97,93 @@
       } @else if (avance()?.fase === 'validando') {
         <p class="ayuda">Ya no se puede cancelar: el servidor recibió el archivo y lo está validando.</p>
       }
-      <button mat-flat-button type="submit" [disabled]="cargando()">
+      <!-- Mientras sube y valida, el botón conserva el foco (UXK-12) -->
+      <button mat-flat-button type="submit" [disabled]="cargando()" [disabledInteractive]="true">
         <conc-icono nombre="subir" />
         {{ cargando() ? 'Cargando…' : 'Cargar y validar' }}
       </button>
     </div>
   </form>
 
+    <!-- Solo el resumen se anuncia, no toda la zona (UXA-14) -->
+    <p class="solo-lector" role="status">{{ anuncio() }}</p>
+    <div #zonaDelResultado class="resultado-de-carga">
+      @if (error(); as diagnostico) {
+        <conc-diagnostico [diagnostico]="diagnostico" />
+      }
+      @if (resultados(); as lista) {
+        @if (lista.length > 0 && !cargando()) {
+          <conc-alerta
+            [encabezado]="2"
+            [papel]="rechazadosDeVarios().length > 0 ? 'peligro' : algunoValidado() ? 'exito' : 'advertencia'"
+            [titulo]="'Proceso de carga: ' + lista.length + ' archivos'"
+          >
+            <p>Los archivos validados van a un solo corte y se procesan en una sola conciliación.</p>
+            <ul class="lista-de-resultados">
+              @for (uno of lista; track $index) {
+                <li>
+                  <conc-estado dominio="archivo" [codigo]="uno.resultado.estado" />
+                  <span class="mono">{{ uno.nombre }}</span>
+                  <span class="ayuda">{{ resumen(uno.resultado) }}</span>
+                </li>
+              }
+            </ul>
+            @if (rechazadosDeVarios(); as rechazados) {
+              @if (rechazados.length > 0) {
+                <conc-archivos-rechazados titulo="El corte queda incompleto: estos archivos no entraron" [archivos]="rechazados" />
+              }
+            }
+            @if (algunoValidado()) {
+              <a accion mat-stroked-button routerLink="/cortes">Ir a Cortes</a>
+            }
+          </conc-alerta>
+        }
+      }
+      @if (cargado(); as archivo) {
+        @let rechazados = rechazadosDe(archivo);
+        <conc-alerta
+            [encabezado]="2"
+          [papel]="rechazados.length > 0 ? 'peligro' : 'exito'"
+          [titulo]="rechazados.length > 0 ? 'Entrega recibida, pero ' + cuantosRechazados(rechazados.length) : archivo.estado === 'PROCESADO' ? 'Archivo cargado' : 'Archivo recibido y validado'"
+        >
+          @if (rechazados.length > 0) {
+            <conc-archivos-rechazados titulo="El corte queda incompleto: estos archivos no entraron" [archivos]="rechazados" />
+          }
+          <dl class="datos">
+            <dt>Registros</dt>
+            <dd class="numero-de-registros">{{ archivo.totalRegistros === null || archivo.totalRegistros === undefined ? '—' : conMiles(archivo.totalRegistros) }}</dd>
+            <dt>Monto</dt>
+            <dd class="importe">{{ archivo.totalMonto | importe }}</dd>
+          </dl>
+          <a accion mat-stroked-button routerLink="/cortes">Ir a Cortes</a>
+        </conc-alerta>
+      }
+      @if (noProcesado(); as archivo) {
+        @if (archivo.estado === 'DUPLICADO') {
+          <conc-alerta papel="advertencia" titulo="Archivo repetido" [encabezado]="2">
+            <p>Ya se había recibido el {{ archivo.cargadoAt | fechaHora }}. No se procesa otra vez.</p>
+            @if (archivo.archivoOriginalId) {
+              <a accion mat-stroked-button routerLink="/ingesta" [queryParams]="{ archivo: archivo.archivoOriginalId }">Ver en Archivos recibidos</a>
+            }
+          </conc-alerta>
+        } @else {
+          <conc-alerta papel="peligro" [titulo]="(archivo.quePaso | importesLegibles) ?? 'El archivo se rechazó'" [encabezado]="2">
+            <dl class="datos">
+              <dt>Por qué</dt>
+              <dd>{{ archivo.porQue | importesLegibles }}</dd>
+              <dt>Qué hacer</dt>
+              <dd>{{ archivo.queHacer | importesLegibles }}</dd>
+            </dl>
+            @if (rechazadosDe(archivo); as rechazados) {
+              @if (rechazados.length > 0) {
+                <conc-archivos-rechazados titulo="Lo que traía la entrega" [archivos]="rechazados" />
+              }
+            }
+          </conc-alerta>
+        }
+      }
+    </div>
+  </div>
   <aside class="seccion recientes" aria-labelledby="titulo-recientes">
     <h2 id="titulo-recientes" class="titulo-seccion">Cargas recientes</h2>
     @if (recientes(); as lista) {
@@ -128,92 +209,4 @@
     }
     <a mat-button routerLink="/ingesta" class="ver-todos">Ver todos los archivos</a>
   </aside>
-</div>
-
-<div #zonaDelResultado class="resultado-de-carga" aria-live="polite">
-  @if (error(); as diagnostico) {
-    <conc-diagnostico [diagnostico]="diagnostico" />
-  }
-  @if (resultados(); as lista) {
-    @if (lista.length > 0 && !cargando()) {
-      <section class="seccion resultado" [class.resultado--exito]="algunoValidado() && rechazadosDeVarios().length === 0" [class.resultado--peligro]="rechazadosDeVarios().length > 0" [class.resultado--advertencia]="!algunoValidado() && rechazadosDeVarios().length === 0">
-        <h2 class="titulo-seccion">Proceso de carga: {{ lista.length }} archivos</h2>
-        <p>Los archivos validados van a un solo corte y se procesan en una sola corrida.</p>
-        <ul class="lista-de-resultados">
-          @for (uno of lista; track $index) {
-            <li>
-              <conc-estado dominio="archivo" [codigo]="uno.resultado.estado" />
-              <span class="mono">{{ uno.nombre }}</span>
-              <span class="ayuda">{{ resumen(uno.resultado) }}</span>
-            </li>
-          }
-        </ul>
-        @if (rechazadosDeVarios(); as rechazados) {
-          @if (rechazados.length > 0) {
-            <conc-archivos-rechazados
-              titulo="El corte queda incompleto: estos archivos no entraron"
-              [archivos]="rechazados"
-            />
-          }
-        }
-        @if (algunoValidado()) {
-          <a mat-stroked-button routerLink="/corridas">Ir a cortes y corridas</a>
-        }
-      </section>
-    }
-  }
-  @if (cargado(); as archivo) {
-    @let rechazados = rechazadosDe(archivo);
-    <section
-      class="seccion resultado"
-      [class.resultado--exito]="rechazados.length === 0"
-      [class.resultado--peligro]="rechazados.length > 0"
-    >
-      @if (rechazados.length > 0) {
-        <h2 class="titulo-seccion">Entrega recibida, pero {{ cuantosRechazados(rechazados.length) }}</h2>
-        <conc-archivos-rechazados
-          titulo="El corte queda incompleto: estos archivos no entraron"
-          [archivos]="rechazados"
-        />
-      } @else {
-        <conc-estado dominio="archivo" [codigo]="archivo.estado" />
-        <h2 class="titulo-seccion">Archivo {{ archivo.estado === 'PROCESADO' ? 'cargado' : 'recibido y validado' }}</h2>
-      }
-      <dl class="datos">
-        <dt>Registros</dt>
-        <dd>{{ archivo.totalRegistros ?? '—' }}</dd>
-        <dt>Monto</dt>
-        <dd class="importe">{{ archivo.totalMonto | importe }}</dd>
-      </dl>
-      <a mat-stroked-button routerLink="/corridas">Ir a cortes y corridas</a>
-    </section>
-  }
-  @if (noProcesado(); as archivo) {
-    @if (archivo.estado === 'DUPLICADO') {
-      <section class="seccion resultado resultado--advertencia">
-        <conc-estado dominio="archivo" codigo="DUPLICADO" />
-        <h2 class="titulo-seccion">Archivo repetido</h2>
-        <p>
-          Ya se había recibido como archivo {{ archivo.archivoOriginalId }}, el {{ archivo.cargadoAt | fechaHora }}. No
-          se procesa otra vez.
-        </p>
-      </section>
-    } @else {
-      <section class="seccion resultado resultado--peligro">
-        <conc-estado dominio="archivo" codigo="RECHAZADO" />
-        <h2 class="titulo-seccion">{{ archivo.quePaso }}</h2>
-        <dl class="datos">
-          <dt>Por qué</dt>
-          <dd>{{ archivo.porQue }}</dd>
-          <dt>Qué hacer</dt>
-          <dd>{{ archivo.queHacer }}</dd>
-        </dl>
-        @if (rechazadosDe(archivo); as rechazados) {
-          @if (rechazados.length > 0) {
-            <conc-archivos-rechazados titulo="Lo que traía la entrega" [archivos]="rechazados" />
-          }
-        }
-      </section>
-    }
-  }
 </div>

@@ -1,0 +1,48 @@
+// La base del documento: fondo, texto, enlaces y foco visible (sistema de diseño, UX-02 06 §2).
+
+body {
+  margin: 0;
+  background: var(--conc-fondo);
+  color: var(--conc-texto);
+  font: var(--mat-sys-body-medium);
+}
+
+// Foco visible de 2 px en el azul de la marca (en blanco dentro del menú, ver el marco).
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--conc-marca);
+  outline-offset: 2px;
+}
+
+// Los enlaces, en el azul intenso: van también sobre el fondo gris, la fila elegida y las alertas, donde el de la marca
+// no llega a 4,5:1 (UXQ-01, AP-431).
+a {
+  color: var(--conc-marca-intenso);
+}
+
+a:hover {
+  color: var(--conc-marca-oscuro);
+}
+
+// UXC-22: «Saltar al contenido», fuera de la vista hasta que recibe el foco (UXA-07).
+.saltar-al-contenido {
+  position: fixed;
+  top: var(--conc-espacio-2);
+  left: var(--conc-espacio-4);
+  z-index: calc(var(--conc-capa-panel) + 1);
+  padding: var(--conc-espacio-2) var(--conc-espacio-4);
+  border-radius: var(--conc-radio-control);
+  background: var(--conc-superficie);
+  color: var(--conc-texto);
+  font-weight: var(--conc-peso-semi);
+  transform: translateY(-200%);
+
+  &:focus-visible,
+  &:focus {
+    transform: none;
+  }
+}

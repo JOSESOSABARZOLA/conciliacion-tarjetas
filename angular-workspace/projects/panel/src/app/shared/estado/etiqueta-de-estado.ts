@@ -2,13 +2,16 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { Icono } from '../icono/icono';
 import { DominioDeEstado, estadoLegible } from './catalogo-de-estados';
 
-/** CUI-22: un estado con su icono, su texto y su color; el color nunca es la única señal (RNF-070). */
+/**
+ * CUI-22: un estado con su icono, su texto y su color; el color nunca es la única señal (RNF-070). El código interno no
+ * va en `title`, que no llega por teclado ni en pantallas táctiles (UXA-13): si hace falta, se muestra en el detalle.
+ */
 @Component({
   selector: 'conc-estado',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Icono],
   template: `
-    <span [class]="'estado estado--' + legible().rol" [attr.title]="codigo()">
+    <span [class]="'estado estado--' + legible().rol">
       <conc-icono [nombre]="legible().icono" />
       <span>{{ legible().etiqueta }}</span>
     </span>
@@ -20,14 +23,14 @@ import { DominioDeEstado, estadoLegible } from './catalogo-de-estados';
       gap: 4px;
       min-height: 24px;
       padding: 0 10px 0 6px;
-      border-radius: 999px;
-      font-size: 12px;
-      line-height: 16px;
+      border-radius: var(--conc-radio-pildora);
+      font-size: 0.75rem;
+      line-height: 1rem;
       font-weight: 600;
       white-space: nowrap;
     }
     .estado conc-icono {
-      font-size: 14px;
+      font-size: 0.875rem;
     }
     .estado--exito {
       color: var(--conc-exito);

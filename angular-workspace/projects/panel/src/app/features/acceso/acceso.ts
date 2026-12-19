@@ -1,13 +1,16 @@
 import { LOGOTIPO } from '../../core/marco/navegacion';
 import { Icono } from '../../shared/icono/icono';
-import { Component, inject, signal } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router } from '@angular/router';
-import { mensajeDeError } from '../../core/http/problema';
+import { diagnosticoDe } from '../../core/http/problema';
+import { Alerta } from '../../shared/alerta/alerta';
+import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { Sesion } from '../../core/sesion/sesion';
+import { SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
 
 /**
  * El acceso de prueba: solo en el ambiente local y con datos sintéticos (AP-192). La presentación a la izquierda y el
@@ -21,9 +24,13 @@ import { Sesion } from '../../core/sesion/sesion';
     MatInputModule,
     MatButtonModule,
     Icono,
+    Alerta,
+    TarjetaDeDiagnostico,
   ],
   templateUrl: './acceso.html',
   styles: `
+    @use 'puntos-de-corte' as pc;
+
     :host {
       display: flex;
       flex: 1 0 auto;
@@ -42,7 +49,7 @@ import { Sesion } from '../../core/sesion/sesion';
       gap: 48px;
       padding: 48px;
       background: var(--conc-marca);
-      color: #ffffff;
+      color: var(--conc-sobre-marca);
     }
     .marca {
       display: flex;
@@ -53,8 +60,8 @@ import { Sesion } from '../../core/sesion/sesion';
       align-self: flex-start;
       display: inline-flex;
       padding: 10px 16px;
-      border-radius: 12px;
-      background: #ffffff;
+      border-radius: var(--conc-radio-tarjeta);
+      background: var(--conc-superficie);
     }
     .placa img {
       display: block;
@@ -63,8 +70,8 @@ import { Sesion } from '../../core/sesion/sesion';
     }
     .aplicacion {
       margin: 0;
-      font-size: 14px;
-      line-height: 20px;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
       font-weight: 500;
     }
     .mensaje {
@@ -75,12 +82,12 @@ import { Sesion } from '../../core/sesion/sesion';
     }
     .mensaje p {
       margin: 0;
-      font-size: 15px;
-      line-height: 22px;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
     }
     .mensaje .lema {
-      font-size: 32px;
-      line-height: 40px;
+      font-size: 1.75rem;
+      line-height: 2.25rem;
       font-weight: 700;
       letter-spacing: -0.02em;
     }
@@ -117,8 +124,8 @@ import { Sesion } from '../../core/sesion/sesion';
     }
     h1 {
       margin: 0;
-      font-size: 28px;
-      line-height: 36px;
+      font-size: 1.75rem;
+      line-height: 2.25rem;
       font-weight: 700;
       letter-spacing: -0.015em;
     }
@@ -142,20 +149,20 @@ import { Sesion } from '../../core/sesion/sesion';
       border-radius: var(--conc-radio-control);
       background: var(--conc-advertencia-contenedor);
       color: var(--conc-advertencia);
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
     }
     .nota conc-icono {
       flex: none;
     }
-    @media (max-width: 719.98px) {
+    @include pc.hasta(pc.$medio) {
       .presentacion {
         gap: 24px;
         padding: 32px 24px;
       }
       .mensaje .lema {
-        font-size: 24px;
-        line-height: 32px;
+        font-size: 1.25rem;
+        line-height: 1.75rem;
       }
     }
   `,
@@ -166,13 +173,28 @@ export class Acceso {
   private readonly sesion = inject(Sesion);
   private readonly router = inject(Router);
 
+  /** Adónde volver al entrar (NAV-5): llega en la dirección y solo se usa si es un camino interno del panel. */
+  readonly returnUrl = input<string | undefined>(undefined);
+  /** `sesion-vencida` cuando se llega porque la sesión venció. */
+  readonly motivo = input<string | undefined>(undefined);
+  protected readonly sesionVencida = computed(() => this.motivo() === SESION_VENCIDA);
+
   protected readonly correo = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] });
   /** El formulario reactivo: sin él, el envío sería el nativo del navegador y recargaría la página. */
   protected readonly formulario = new FormGroup({ correo: this.correo });
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<Diagnostico | null>(null);
+  private readonly campoDelCorreo = viewChild<ElementRef<HTMLInputElement>>('campoDelCorreo');
+
+  constructor() {
+    // Al abrir, el foco en el correo: es lo único que hay que escribir (UXS-01)
+    afterNextRender(() => this.campoDelCorreo()?.nativeElement.focus());
+  }
   protected readonly enviando = signal(false);
 
   protected async entrar(): Promise<void> {
+    if (this.enviando()) {
+      return;
+    }
     if (this.correo.invalid) {
       this.correo.markAsTouched();
       return;
@@ -181,9 +203,9 @@ export class Acceso {
     this.error.set(null);
     try {
       await this.sesion.iniciar(this.correo.value);
-      await this.router.navigateByUrl('/dashboard');
+      await this.router.navigateByUrl(vueltaSegura(this.returnUrl()) ?? '/dashboard');
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.error.set(diagnosticoDe(error));
     } finally {
       this.enviando.set(false);
     }

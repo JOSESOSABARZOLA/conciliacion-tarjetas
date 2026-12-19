@@ -2,20 +2,24 @@ import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { firstValueFrom } from 'rxjs';
 import { ArchivosApi } from '../../core/api/archivos-api';
 import { ArchivoRecibido, FilasObservadas } from '../../core/api/contrato';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
+import { DescargaArchivoService } from '../../core/descargas/descarga-archivo';
+import { BarraDeDescargas, Descarga } from '../../shared/barra-de-descargas/barra-de-descargas';
+import { justificar } from '../../shared/dialogo-con-justificacion/dialogo-con-justificacion';
+import { conMiles } from '../../shared/paginacion/paginacion';
 
 /** Lo que recibe el detalle: el archivo de la fila y si quien mira puede anular. */
 export interface DatosDelDetalle {
   archivo: ArchivoRecibido;
   liquidador: string;
+  /** El tipo en palabras: «Liquidación del liquidador». */
+  tipo: string;
   puedeAnular: boolean;
 }
 
@@ -30,10 +34,8 @@ export interface DatosDelDetalle {
     EtiquetaDeEstado,
     FechaHoraPipe,
     ImportePipe,
-    ReactiveFormsModule,
     MatButtonModule,
-    MatFormFieldModule,
-    MatInputModule,
+    BarraDeDescargas,
   ],
   templateUrl: './detalle-de-archivo.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,15 +68,15 @@ export interface DatosDelDetalle {
     }
     h3 {
       margin: 0 0 8px;
-      font-size: 14px;
-      line-height: 20px;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
       font-weight: 600;
     }
     .descarga {
       margin-top: 16px;
     }
-    .motivo {
-      width: 100%;
+    .anulacion p {
+      margin: 0 0 var(--conc-espacio-3);
     }
   `,
 })
@@ -83,16 +85,25 @@ export class DetalleDeArchivo {
   /** Se anuló el archivo: la lista cierra el detalle y vuelve a leerse. */
   readonly anulado = output<void>();
   private readonly archivos = inject(ArchivosApi);
-
-  protected readonly motivo = new FormControl('', {
-    nonNullable: true,
-    validators: [Validators.required, Validators.maxLength(500)],
-  });
-  /** Con su grupo: un formulario sin [formGroup] se enviaría de forma nativa y recargaría la página. */
-  protected readonly formulario = new FormGroup({ motivo: this.motivo });
-  protected readonly anulando = signal(false);
+  private readonly descargasApi = inject(DescargaArchivoService);
+  private readonly dialogo = inject(MatDialog);
   protected readonly error = signal<Diagnostico | null>(null);
-  protected readonly descarga = computed(() => this.archivos.contenido(this.datos().archivo.id));
+  protected readonly conMiles = conMiles;
+
+  /** El origen en palabras, no como código (UXA-25). */
+  protected readonly origen = computed(() => ORIGEN[this.datos().archivo.origen] ?? this.datos().archivo.origen);
+  /** Quién lo cargó; el usuario técnico de la recepción automática, en palabras (UXA-25). */
+  protected readonly autor = computed(() => {
+    const quien = this.datos().archivo.cargadoPor;
+    return quien === USUARIO_TECNICO ? 'Recepción automática' : `por ${quien}`;
+  });
+
+  /** La descarga del original con su nombre y su error explicado (UXA-21; AP-057 §5.1). */
+  protected readonly descargas = computed<Descarga[]>(() => [
+    { clave: 'original', texto: 'Descargar el original', formato: extension(this.datos().archivo.nombreOriginal) },
+  ]);
+  protected readonly preparando = signal<string | null>(null);
+  protected readonly errorDeDescarga = signal<Diagnostico | null>(null);
   /** Las filas que la lectura dejó observadas o apartadas, tal como llegaron (OPA-082; AP-276). */
   protected readonly filas = signal<FilasObservadas | null>(null);
 
@@ -103,7 +114,7 @@ export class DetalleDeArchivo {
       untracked(() => {
         this.filas.set(null);
         this.error.set(null);
-        this.formulario.reset();
+        this.errorDeDescarga.set(null);
         void this.cargarFilas(archivoId);
       });
     });
@@ -129,26 +140,54 @@ export class DetalleDeArchivo {
   /** Qué deja inválido anular, según el tipo de archivo (AP-321). */
   protected readonly efectoDeAnular = computed(() => efectoDeAnular(this.datos().archivo.tipo));
 
+  /** Lo que dice el diálogo y la sección de anular: los mismos textos y la misma regla de hoy (AP-321; Q-65). */
+  protected readonly consecuenciaDeAnular = computed(
+    () =>
+      `Un archivo anulado ya no se usa para nada: ${this.efectoDeAnular()} No se puede deshacer, pero el mismo archivo ` +
+      'se puede volver a subir. No se puede anular lo que ya usó una corrida completada ni un estado de cuenta con un ' +
+      'cruce bancario confirmado. Regla provisional hasta que VERIS defina quién anula.',
+  );
+
+  protected async descargarElOriginal(): Promise<void> {
+    const archivo = this.datos().archivo;
+    this.preparando.set('original');
+    this.errorDeDescarga.set(null);
+    try {
+      await this.descargasApi.descargar(this.archivos.contenido(archivo.id), archivo.nombreOriginal);
+    } catch (error) {
+      this.errorDeDescarga.set(diagnosticoDe(error));
+    } finally {
+      this.preparando.set(null);
+    }
+  }
+
   protected sePuedeAnular(): boolean {
     return this.datos().puedeAnular && this.datos().archivo.estado !== 'ANULADO';
   }
 
+  /** Anular con el diálogo común con justificación (UXC-10): pide el motivo y explica un error sin perderlo. */
   protected async anular(): Promise<void> {
-    if (this.motivo.invalid || this.motivo.value.trim() === '') {
-      this.motivo.markAsTouched();
-      return;
-    }
-    this.anulando.set(true);
-    this.error.set(null);
-    try {
-      await firstValueFrom(this.archivos.anular(this.datos().archivo.id, this.motivo.value.trim()));
+    const archivo = this.datos().archivo;
+    const motivo = await justificar(this.dialogo, {
+      titulo: 'Anular el archivo',
+      consecuencia: this.consecuenciaDeAnular(),
+      objeto: [`${archivo.nombreOriginal} · ${this.datos().tipo}`],
+      accion: 'Anular',
+      destructiva: true,
+      etiqueta: 'Motivo de la anulación',
+      guardar: async (texto) => {
+        try {
+          await firstValueFrom(this.archivos.anular(archivo.id, texto));
+        } catch (error) {
+          throw diagnosticoDe(error);
+        }
+      },
+    });
+    if (motivo !== null) {
       this.anulado.emit();
-    } catch (error) {
-      this.error.set(diagnosticoDe(error));
-    } finally {
-      this.anulando.set(false);
     }
   }
+
 }
 
 function efectoDeAnular(tipo: string): string {
@@ -168,4 +207,14 @@ function efectoDeAnular(tipo: string): string {
     default:
       return '';
   }
+}
+
+const ORIGEN: Record<string, string> = { SFTP: 'Recibido por SFTP', CARGA_MANUAL: 'Carga manual' };
+/** El usuario técnico que firma lo que recibe la recepción automática (semillas del modelo, SEC-015). */
+const USUARIO_TECNICO = 'SISTEMA';
+
+/** El formato del archivo por su extensión, para el botón de descarga: «XLSX», «ZIP». */
+function extension(nombre: string): string {
+  const partes = nombre.split('.');
+  return partes.length > 1 ? (partes.at(-1) as string).toUpperCase() : 'archivo';
 }

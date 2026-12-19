@@ -82,11 +82,11 @@ const DECIMALES = new Intl.NumberFormat('es-EC', { minimumFractionDigits: 1, max
       --mat-progress-bar-active-indicator-height: 8px;
       --mat-progress-bar-track-height: 8px;
       --mat-progress-bar-track-shape: 4px;
-      border-radius: 4px;
+      border-radius: var(--conc-radio-pequeno);
     }
     .barra-quieta {
       height: 8px;
-      border-radius: 4px;
+      border-radius: var(--conc-radio-pequeno);
       background: var(--conc-marca-suave);
     }
     .detalle,
@@ -94,8 +94,8 @@ const DECIMALES = new Intl.NumberFormat('es-EC', { minimumFractionDigits: 1, max
       margin: 0;
     }
     .detalle {
-      font-size: 12px;
-      line-height: 16px;
+      font-size: 0.75rem;
+      line-height: 1rem;
       color: var(--conc-texto-secundario);
     }
     .sin-movimiento {

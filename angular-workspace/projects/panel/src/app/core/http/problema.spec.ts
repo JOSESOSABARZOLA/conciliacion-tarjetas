@@ -40,3 +40,26 @@ describe('diagnosticoDe (CUI-11)', () => {
     expect(diagnosticoDe(new HttpErrorResponse({ status: 0 })).quePaso).toBe('No hay conexión con el servidor.');
   });
 });
+
+describe('Importes en los errores de la API (UXQ-07)', () => {
+  it('CP-RNF075-13 muestra los importes de qué pasó, por qué y qué hacer con el formato del panel; lo técnico, tal cual', () => {
+    const error = new HttpErrorResponse({
+      status: 409,
+      error: {
+        status: 409,
+        codigo: 'JUSTIFICACION_OBLIGATORIA',
+        quePaso: 'Lo elegido suma 1520.30 y se debía pagar 1500.00: la diferencia es 20.30. Escriba por qué la acepta',
+        porQue: 'La diferencia es 20.30',
+        queHacer: 'Escriba la justificación',
+      },
+    });
+    const diagnostico = diagnosticoDe(error);
+    expect(diagnostico.quePaso).toBe(
+      'Lo elegido suma USD 1.520,30 y se debía pagar USD 1.500,00: la diferencia es USD 20,30. Escriba por qué la acepta',
+    );
+    expect(diagnostico.porQue).toBe('La diferencia es USD 20,30');
+    expect(diagnostico.queHacer).toBe('Escriba la justificación');
+    expect(diagnostico.detalles).toEqual(['Estado HTTP 409', 'Código JUSTIFICACION_OBLIGATORIA']);
+    expect(mensajeDeError(error)).toContain('suma USD 1.520,30');
+  });
+});

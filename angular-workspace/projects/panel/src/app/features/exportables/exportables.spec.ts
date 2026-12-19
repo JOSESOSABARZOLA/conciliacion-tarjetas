@@ -35,7 +35,7 @@ describe('Exportables', () => {
     fixture.componentRef.setInput('corteId', '7');
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne('/api/v1/cortes/7').flush({ corteId: 7, bancoId: 1, fechaDesde: '2026-11-16', fechaHasta: '2026-11-30' });
+    http.expectOne('/api/v1/cortes/7').flush({ corteId: 7, bancoId: 1, fechaDesde: '2026-11-16', fechaHasta: '2026-11-30', valesDesde: '2026-11-17', valesHasta: '2026-11-29' });
     await fixture.whenStable();
     const historial = http.expectOne((peticion) => peticion.url === '/api/v1/exportables');
     expect(historial.request.params.get('bancoId')).toBe('1');
@@ -44,14 +44,46 @@ describe('Exportables', () => {
     fixture.detectChanges();
 
     const elemento = fixture.nativeElement as HTMLElement;
-    const enlaces = Array.from(elemento.querySelectorAll('a[download]')).map((a) => a.getAttribute('href'));
-    expect(enlaces).toEqual([
-      '/api/v1/cortes/7/exportables/conciliado.xlsx',
-      '/api/v1/cortes/7/exportables/errores.xlsx',
-    ]);
+    // Las dos descargas, como botones que dicen qué descargan y en qué formato (UXC-31)
+    const botones = Array.from(elemento.querySelectorAll('conc-barra-de-descargas button')).map((b) => b.textContent?.trim());
+    expect(botones).toEqual(['Descargar lo conciliado (Excel)', 'Descargar los errores (Excel)']);
     const texto = elemento.textContent ?? '';
-    expect(texto).toContain('Periodo: 16-nov-2026 a 30-nov-2026');
+    expect(texto).toContain('Corte del 17 al 29-nov-2026');
     expect(texto).toContain('Errores y no cruzados');
-    expect(texto).toContain('b'.repeat(64));
+    expect(elemento.querySelector('conc-copiable')).not.toBeNull();
+
+    // Descargar pide el Excel al servidor y vuelve a leer el historial, donde queda archivado
+    (elemento.querySelector('conc-barra-de-descargas button') as HTMLButtonElement).click();
+    const conciliado = http.expectOne('/api/v1/cortes/7/exportables/conciliado.xlsx');
+    expect(conciliado.request.responseType).toBe('blob');
+    conciliado.flush(new Blob(['x']));
+    await new Promise((listo) => setTimeout(listo, 0));
+    http.expectOne((peticion) => peticion.url === '/api/v1/exportables').flush(PAGINA);
+    await fixture.whenStable();
+  });
+
+  it('CP-RNF070-133 volver a descargar un archivado pide sus bytes y, si falla, lo explica junto a su fila', async () => {
+    await TestBed.configureTestingModule({
+      imports: [Exportables],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(Exportables);
+    fixture.componentRef.setInput('corteId', '7');
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/cortes/7').flush({ corteId: 7, bancoId: 1, fechaDesde: '2026-11-16', fechaHasta: '2026-11-30', valesDesde: '2026-11-17', valesHasta: '2026-11-29' });
+    await fixture.whenStable();
+    http.expectOne((peticion) => peticion.url === '/api/v1/exportables').flush(PAGINA);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const elemento = fixture.nativeElement as HTMLElement;
+
+    const boton = Array.from(elemento.querySelectorAll('tbody button')).find((b) => b.textContent?.includes('Volver a descargar')) as HTMLButtonElement;
+    boton.click();
+    http.expectOne('/api/v1/exportables/3/archivo').flush(new Blob(['{}']), { status: 409, statusText: 'Conflicto' });
+    await new Promise((listo) => setTimeout(listo, 0));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(elemento.querySelector('tr.error-de-fila conc-diagnostico')).not.toBeNull();
   });
 });

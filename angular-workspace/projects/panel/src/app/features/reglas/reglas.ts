@@ -7,7 +7,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { Icono } from '../../shared/icono/icono';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
+import { hasta, PUNTOS_DE_CORTE } from '../../shared/medidas/medidas';
+import { Cargando } from '../../shared/cargando/cargando';
+import { escribirLista, EsquemaDeLista, leerLista } from '../../shared/estado-de-lista/estado-de-lista';
 import { firstValueFrom } from 'rxjs';
 import { BancosApi } from '../../core/api/bancos-api';
 import { Banco, DiferenciaDeReglas, ReglasDelLiquidador, VersionDeReglas } from '../../core/api/contrato';
@@ -17,6 +23,19 @@ import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diag
 
 /** El valor de la ruta para el pack común, que no tiene banco. */
 export const PACK_COMUN = 'comun';
+
+/** La versión vista y la comparada, en la dirección (UXD-24; UXV-12). Lo que no se reconoce se ignora (DEC-014). */
+const LISTA_EN_LA_DIRECCION = {
+  version: { tipo: 'patron', parametro: 'version', patron: /^\d{1,9}$/ },
+  contra: { tipo: 'patron', parametro: 'contra', patron: /^\d{1,9}$/ },
+} as const satisfies EsquemaDeLista;
+
+/** El tipo de cambio en palabras (UXS-16). */
+const CAMBIO_EN_PALABRAS: Record<DiferenciaDeReglas['cambio'], string> = {
+  AGREGADO: 'Añadido',
+  QUITADO: 'Quitado',
+  CAMBIADO: 'Cambiado',
+};
 
 /** El título legible de cada archivo del pack (CUI-20). */
 const TITULO_DEL_ARCHIVO: Record<string, string> = {
@@ -46,6 +65,7 @@ const TITULO_DEL_ARCHIVO: Record<string, string> = {
     ChipsDeFiltro,
     Encabezado,
     Icono,
+    Cargando,
   ],
   templateUrl: './reglas.html',
   styles: `
@@ -55,8 +75,8 @@ const TITULO_DEL_ARCHIVO: Record<string, string> = {
     }
     h3 {
       margin: 20px 0 8px;
-      font-size: 14px;
-      line-height: 20px;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
       font-weight: 600;
     }
     details {
@@ -71,10 +91,33 @@ const TITULO_DEL_ARCHIVO: Record<string, string> = {
       font-weight: 400;
       color: var(--conc-texto-secundario);
     }
+    .cambios {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .cambios > li {
+      padding: 12px 0;
+      border-top: 1px solid var(--conc-separador);
+    }
+    .cambios dl {
+      display: grid;
+      grid-template-columns: minmax(5rem, auto) 1fr;
+      gap: 4px 12px;
+      margin: 0;
+    }
+    .cambios dt {
+      color: var(--conc-texto-secundario);
+    }
+    .cambios dd {
+      margin: 0;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
     .contenido-del-archivo {
       margin: 8px 0 0;
       padding: 12px;
-      border-radius: 8px;
+      border-radius: var(--conc-radio-control);
       background: var(--conc-fondo);
     }
   `,
@@ -83,6 +126,21 @@ export class Reglas {
   private readonly api = inject(ReglasApi);
   private readonly bancosApi = inject(BancosApi);
   private readonly router = inject(Router);
+  private readonly ruta = inject(ActivatedRoute);
+  /** Lo que pide la dirección al abrir; se usa una vez, con el liquidador de la ruta. */
+  private pedido: { version: string | null; contra: string | null } | null = leerLista(
+    this.ruta.snapshot.queryParamMap,
+    LISTA_EN_LA_DIRECCION,
+  );
+  /** Por debajo de 1024 px, cada diferencia en una columna: antes arriba y después abajo (UXS-16). */
+  protected readonly estrecho = toSignal(
+    inject(BreakpointObserver)
+      .observe(hasta(PUNTOS_DE_CORTE.amplio))
+      .pipe(map((estado) => estado.matches)),
+    { initialValue: false },
+  );
+  protected readonly cargando = signal(false);
+  protected readonly enPalabras = CAMBIO_EN_PALABRAS;
 
   /** El liquidador de la ruta {@code bank-packs/:bancoId}, o {@code comun}; vacío sin elegir. */
   readonly bancoId = input<string | undefined>();
@@ -120,6 +178,7 @@ export class Reglas {
   }
 
   protected async ver(version: VersionDeReglas): Promise<void> {
+    this.escribirEnLaDireccion(version, null);
     await this.hacer(async () => {
       this.reglas.set(await firstValueFrom(this.api.reglas(version.id)));
       this.diferencias.set(null);
@@ -132,8 +191,21 @@ export class Reglas {
     if (!actual) {
       return;
     }
+    this.escribirEnLaDireccion(actual, contra);
     await this.hacer(async () => {
       this.diferencias.set({ contra, cambios: await firstValueFrom(this.api.diferencias(actual.id, contra.id)) });
+    });
+  }
+
+  /** La versión vista (si no es la vigente) y la comparada, en la dirección. */
+  private escribirEnLaDireccion(vista: { id: number; vigente: boolean }, contra: VersionDeReglas | null): void {
+    void this.router.navigate([], {
+      relativeTo: this.ruta,
+      replaceUrl: false,
+      queryParams: escribirLista(
+        { version: vista.vigente ? null : String(vista.id), contra: contra ? String(contra.id) : null },
+        LISTA_EN_LA_DIRECCION,
+      ),
     });
   }
 
@@ -149,20 +221,32 @@ export class Reglas {
     this.reglas.set(null);
     this.diferencias.set(null);
     this.versiones.set([]);
+    const pedido = this.pedido;
+    this.pedido = null;
     if (elegido === null) {
       return;
     }
+    this.cargando.set(true);
     await this.hacer(async () => {
       const todas =
         elegido === PACK_COMUN
           ? (await firstValueFrom(this.api.versiones(null))).filter((version) => version.ambito === 'COMUN')
           : await firstValueFrom(this.api.versiones(Number(elegido)));
       this.versiones.set(todas);
-      const vigente = todas.find((version) => version.vigente) ?? todas[0];
-      if (vigente) {
-        this.reglas.set(await firstValueFrom(this.api.reglas(vigente.id)));
+      // La de la dirección, si es de este liquidador; si no, la vigente
+      const vista =
+        todas.find((version) => String(version.id) === pedido?.version) ??
+        todas.find((version) => version.vigente) ??
+        todas[0];
+      if (vista) {
+        this.reglas.set(await firstValueFrom(this.api.reglas(vista.id)));
+        const contra = todas.find((version) => String(version.id) === pedido?.contra && version.id !== vista.id);
+        if (contra) {
+          this.diferencias.set({ contra, cambios: await firstValueFrom(this.api.diferencias(vista.id, contra.id)) });
+        }
       }
     });
+    this.cargando.set(false);
   }
 
   private async hacer(accion: () => Promise<void>): Promise<void> {

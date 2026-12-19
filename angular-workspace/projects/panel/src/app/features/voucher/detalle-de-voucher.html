@@ -1,11 +1,11 @@
 @if (noEncontrado()) {
   <h1 class="encabezado">Detalle del vale</h1>
-  <p role="alert">No se encontró el vale.</p>
-  <a mat-button [routerLink]="volverAlCorte()" [state]="alVolver()">Volver al corte</a>
+  <p role="alert">No encontramos este vale.</p>
+  <a mat-button [routerLink]="volverAlCorte()" [state]="alVolver()">Volver a los vales</a>
 } @else if (error(); as diagnostico) {
   <h1 class="encabezado">Detalle del vale</h1>
-  <conc-diagnostico [diagnostico]="diagnostico" />
-  <a mat-button [routerLink]="volverAlCorte()" [state]="alVolver()">Volver al corte</a>
+  <conc-diagnostico [diagnostico]="diagnostico" [reintentable]="true" (reintentar)="cargar()" />
+  <a mat-button [routerLink]="volverAlCorte()" [state]="alVolver()">Volver a los vales</a>
 } @else if (detalle(); as d) {
   <conc-encabezado
     [titulo]="'Vale ' + (d.vale.voucher ?? 'sin número')"
@@ -15,10 +15,10 @@
     <ng-container conc-acciones>
       <a mat-stroked-button [routerLink]="volverAlCorte()" [state]="alVolver()">
         <conc-icono nombre="anterior" />
-        Volver al corte
+        Volver a los vales
       </a>
       @if (d.cruce?.estado === 'PROPUESTO') {
-        <a mat-flat-button [routerLink]="['/cortes', corte(), 'cruces-propuestos']">Confirmar o rechazar el cruce</a>
+        <a mat-flat-button [routerLink]="['/cortes', corte(), 'cruces']">Confirmar o rechazar el cruce</a>
       }
     </ng-container>
   </conc-encabezado>
@@ -55,74 +55,20 @@
     }
   </dl>
 
-  <!-- Dos columnas como en el prototipo (AP-313): el cruce y los datos; al lado, los cálculos y la historia. -->
-  <div class="cuerpo">
-  <div class="columna">
+  <!-- UXS-10: el vale frente a su cuenta por cobrar, a todo el ancho; datos y cálculos en dos columnas desde 1024 px;
+       la historia al final -->
   <section class="seccion" aria-labelledby="voucher-cruce">
-    <h2 id="voucher-cruce" class="titulo-seccion">Vale y cuenta por cobrar</h2>
+    <h2 id="voucher-cruce" class="titulo-seccion">El vale frente a su cuenta por cobrar</h2>
     @if (d.cruce; as cruce) {
-      <div class="caja-tabla">
-        <table class="tabla">
-          <caption>
-            El vale y la cuenta por cobrar con que cruzó
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Dato</th>
-              <th scope="col">Vale (liquidador)</th>
-              <th scope="col" class="inicio-erp">Cuenta por cobrar (ERP)</th>
-              <th scope="col">Resultado</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (fila of filas(cruce); track fila.dato) {
-              <tr [class.difiere]="!fila.coincide">
-                <th scope="row">
-                  {{ fila.nombre }}
-                  @if (fila.llave) {
-                    <span class="llave">Llave</span>
-                  }
-                </th>
-                @switch (fila.dato) {
-                  @case ('lote') {
-                    <td>{{ d.vale.lote ?? '—' }}</td>
-                    <td class="inicio-erp">{{ cruce.cuentaPorCobrar.lote ?? '—' }}</td>
-                  }
-                  @case ('voucher') {
-                    <td>{{ d.vale.voucher ?? '—' }}</td>
-                    <td class="inicio-erp">{{ cruce.cuentaPorCobrar.voucher ?? '—' }}</td>
-                  }
-                  @case ('autorizacion') {
-                    <td>{{ d.vale.autorizacion ?? '—' }}</td>
-                    <td class="inicio-erp">{{ cruce.cuentaPorCobrar.autorizacion ?? '—' }}</td>
-                  }
-                  @case ('fecha') {
-                    <td>{{ d.vale.fecha | fecha }}</td>
-                    <td class="inicio-erp">{{ cruce.cuentaPorCobrar.fecha | fecha }}</td>
-                  }
-                  @case ('valor') {
-                    <td class="importe">{{ d.vale.valor | importe }}</td>
-                    <td class="inicio-erp importe">{{ cruce.cuentaPorCobrar.valor | importe }}</td>
-                  }
-                }
-                <td [class.cuadra]="fila.coincide" [class.no-cuadra]="!fila.coincide">
-                  <conc-icono [nombre]="fila.coincide ? 'verificacion' : 'cruz'" />
-                  {{ fila.coincide ? 'Coincide' : 'No coincide' }}
-                </td>
-              </tr>
-            }
-            <tr>
-              <th scope="row">Asiento</th>
-              <td>—</td>
-              <td class="inicio-erp">{{ cruce.cuentaPorCobrar.asiento ?? '—' }}</td>
-              <td>Solo en el ERP</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <conc-comparador
+        titulo="El vale y la cuenta por cobrar con que cruzó"
+        ladoA="Vale (liquidador)"
+        ladoB="Cuenta por cobrar (ERP)"
+        [filas]="comparacion()"
+      />
       <p>
         @if (cruce.llaves.length > 0) {
-          Primero van los datos que exige la regla {{ cruce.regla }}, marcados como llave.
+          Lo que no coincide va primero; después, los datos que exige la regla {{ cruce.regla }}, marcados como llave.
         } @else if (cruce.tipo === 'MANUAL') {
           Lo eligió una persona: no hay llaves de una regla.
         } @else {
@@ -134,7 +80,7 @@
         <div class="por-confirmar" role="note">
           <conc-estado dominio="cruce" [codigo]="cruce.estado" />
           <span>El motor lo cruzó con una regla que pide que una persona lo confirme o lo rechace.</span>
-          <a mat-stroked-button [routerLink]="['/cortes', corte(), 'cruces-propuestos']">Ir a cruces por confirmar</a>
+          <a mat-stroked-button [routerLink]="['/cortes', corte(), 'cruces']">Ir a cruces por confirmar</a>
         </div>
       }
       <dl>
@@ -158,6 +104,7 @@
     }
   </section>
 
+  <div class="cuerpo">
   <section class="seccion" aria-labelledby="voucher-datos">
     <h2 id="voucher-datos" class="titulo-seccion">Datos</h2>
     @if (d.cambios.length === 0) {
@@ -218,10 +165,7 @@
     </div>
   </section>
 
-  </div>
-
-  <div class="columna lateral">
-  <section class="seccion" aria-labelledby="voucher-calculos">
+  <section class="seccion lateral" aria-labelledby="voucher-calculos">
     <h2 id="voucher-calculos" class="titulo-seccion">Cálculos</h2>
     @if (d.calculos.length === 0) {
       <p>Sin cálculos para este vale.</p>
@@ -245,6 +189,8 @@
     }
   </section>
 
+  </div>
+
   <section class="seccion" aria-labelledby="voucher-historia">
     <h2 id="voucher-historia" class="titulo-seccion">Historia</h2>
     <ol class="linea-de-tiempo">
@@ -265,7 +211,7 @@
       <dd>
         @if (d.error; as error) {
           {{ error.etiqueta }} · <conc-estado dominio="error" [codigo]="error.estado" />
-          <a mat-button [routerLink]="['/errores', corte()]" [queryParams]="{ rastro: error.errorId }">Ir al error</a>
+          <a mat-button [routerLink]="['/cortes', corte(), 'errores']" [queryParams]="{ rastro: error.errorId }">Ir al error</a>
         } @else {
           Ninguno
         }
@@ -282,8 +228,6 @@
       <dd>{{ d.documentoDelErp ?? 'Sin contabilizar' }}</dd>
     </dl>
   </section>
-  </div>
-  </div>
 } @else {
-  <conc-cargando [lineas]="6" texto="Cargando el detalle del vale" />
+  <conc-cargando forma="detalle" [lineas]="6" texto="Cargando el detalle del vale" />
 }

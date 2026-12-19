@@ -35,6 +35,7 @@ export type NombreDeIcono =
   | 'bandeja'
   | 'tarjeta'
   | 'calendario'
+  | 'informacion'
   | 'copiar';
 
 /**
@@ -152,6 +153,10 @@ export type NombreDeIcono =
         }
         @case ('siguiente') {
           <path d="M9 6l6 6-6 6" />
+        }
+        @case ('informacion') {
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5M12 7.5v.5" />
         }
         @case ('alerta') {
           <path d="M12 4l9 16H3zM12 10v4M12 17v.5" />

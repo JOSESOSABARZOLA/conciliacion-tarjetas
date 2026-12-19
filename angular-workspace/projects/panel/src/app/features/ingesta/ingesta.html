@@ -12,6 +12,7 @@
 <div class="lista-con-panel" [class.con-panel-abierto]="detalle() !== null">
   <section class="seccion" aria-labelledby="titulo-archivos">
     <h2 id="titulo-archivos" class="solo-lector">Lista de archivos</h2>
+    <conc-filtros etiqueta="Filtros de los archivos" [activos]="activos()" (limpiar)="limpiarFiltros()">
     <form class="filtros" [formGroup]="filtros">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Liquidador</mat-label>
@@ -41,6 +42,7 @@
         </mat-select>
       </mat-form-field>
     </form>
+    </conc-filtros>
 
     @if (error(); as diagnostico) {
       <conc-diagnostico [diagnostico]="diagnostico" />
@@ -48,15 +50,26 @@
 
     @if (pagina(); as resultado) {
       @if (resultado.content.length === 0) {
-        <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún archivo con estos filtros." />
+        @if (activos().length > 0) {
+          <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún archivo con estos filtros.">
+            <button mat-stroked-button type="button" (click)="limpiarFiltros()">Limpiar filtros</button>
+          </conc-estado-vacio>
+        } @else {
+          <conc-estado-vacio mensaje="Todavía no se recibió ningún archivo.">
+            @if (puedeOperar()) {
+              <a mat-flat-button routerLink="/carga">Cargar archivos</a>
+            }
+          </conc-estado-vacio>
+        }
       } @else {
-        <div class="caja-tabla">
+        <!-- Encabezado fijo dentro de la caja (UXA-02) -->
+        <div class="caja-tabla caja-tabla--larga">
           <table class="tabla">
             <caption class="solo-lector">Archivos recibidos, del más reciente al más antiguo ({{ resultado.totalElements }})</caption>
             <thead>
               <tr>
+                <th scope="col" class="nombre">Nombre</th>
                 <th scope="col">Recibido</th>
-                <th scope="col">Nombre</th>
                 <th scope="col">Tipo</th>
                 <th scope="col">Liquidador</th>
                 <th scope="col">Estado</th>
@@ -68,18 +81,19 @@
             <tbody>
               @for (archivo of resultado.content; track archivo.id) {
                 <tr [class.elegida]="detalle()?.archivo?.id === archivo.id">
+                  <th scope="row" class="mono nombre">{{ archivo.nombreOriginal }}</th>
                   <td class="fecha">{{ archivo.recibidoAt | fechaHora }}</td>
-                  <td class="mono">{{ archivo.nombreOriginal }}</td>
                   <td>{{ nombreDelTipo(archivo.tipo) }}</td>
                   <td>{{ liquidador(archivo) }}</td>
                   <td><conc-estado dominio="archivo" [codigo]="archivo.estado" /></td>
-                  <td class="numero">{{ archivo.totalRegistros ?? '—' }}</td>
+                  <td class="numero">{{ archivo.totalRegistros === null ? '—' : conMiles(archivo.totalRegistros) }}</td>
                   <td class="numero importe">{{ archivo.totalMonto | importe }}</td>
                   <td class="acciones">
                     <button
                       mat-button
                       type="button"
-                      [attr.aria-label]="'Ver el detalle de ' + archivo.nombreOriginal"
+                      [attr.aria-label]="'Ver detalle de ' + archivo.nombreOriginal"
+                      [attr.aria-current]="detalle()?.archivo?.id === archivo.id ? 'true' : null"
                       (click)="verDetalle(archivo)"
                     >
                       Ver detalle
@@ -90,10 +104,16 @@
             </tbody>
           </table>
         </div>
-        <conc-paginacion [pagina]="resultado" nombre="archivos" (cambio)="verPagina($event)" />
+        <conc-paginacion
+          [pagina]="resultado"
+          nombre="archivos"
+          [tamanos]="tamanos"
+          (cambio)="verPagina($event)"
+          (cambioDeTamano)="cambiarTamano($event)"
+        />
       }
     } @else if (!error()) {
-      <conc-cargando [lineas]="5" texto="Cargando los archivos recibidos" />
+      <conc-cargando forma="tabla" texto="Cargando los archivos recibidos" />
     }
   </section>
 

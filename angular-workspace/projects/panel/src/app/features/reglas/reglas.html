@@ -24,8 +24,12 @@
 
 @if (elegido() === null) {
   <conc-estado-vacio mensaje="Elija un liquidador para ver sus reglas." />
-} @else if (versiones().length === 0) {
-  <conc-estado-vacio mensaje="No hay versiones desplegadas." />
+} @else if (cargando()) {
+  <conc-cargando forma="detalle" [lineas]="6" texto="Cargando las reglas" />
+} @else if (versiones().length === 0 && !error()) {
+  <conc-estado-vacio
+    [mensaje]="elegido() === comun ? 'El pack común todavía no tiene reglas publicadas.' : 'Este liquidador todavía no tiene reglas publicadas.'"
+  />
 }
 
 @if (reglas(); as version) {
@@ -123,6 +127,26 @@
     </h2>
     @if (comparacion.cambios.length === 0) {
       <conc-estado-vacio tipo="exito" mensaje="Sin diferencias entre las dos versiones." />
+    } @else if (estrecho()) {
+      <!-- Por debajo de 1024 px, una columna: antes arriba y después abajo, con sus encabezados (UXS-16) -->
+      <ul class="cambios">
+        @for (cambio of comparacion.cambios; track cambio.archivo + cambio.ruta) {
+          <li>
+            <dl>
+              <dt>Archivo</dt>
+              <dd>{{ cambio.archivo }}</dd>
+              <dt>Ruta</dt>
+              <dd class="huella">{{ cambio.ruta || '(todo el archivo)' }}</dd>
+              <dt>Cambio</dt>
+              <dd>{{ enPalabras[cambio.cambio] }}</dd>
+              <dt>Antes</dt>
+              <dd><conc-valor-legible [valor]="cambio.antes" /></dd>
+              <dt>Después</dt>
+              <dd><conc-valor-legible [valor]="cambio.despues" /></dd>
+            </dl>
+          </li>
+        }
+      </ul>
     } @else {
       <div class="caja-tabla">
         <table class="tabla">
@@ -141,7 +165,7 @@
               <tr>
                 <td>{{ cambio.archivo }}</td>
                 <td class="huella">{{ cambio.ruta || '(todo el archivo)' }}</td>
-                <td>{{ cambio.cambio }}</td>
+                <td>{{ enPalabras[cambio.cambio] }}</td>
                 <td><conc-valor-legible [valor]="cambio.antes" /></td>
                 <td><conc-valor-legible [valor]="cambio.despues" /></td>
               </tr>

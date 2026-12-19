@@ -10,7 +10,7 @@ test.describe('Auditoría y acceso (rediseño, plan §7)', () => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLaAuditoria());
     await page.goto('/auditoria');
 
-    const ver = page.getByRole('button', { name: 'Ver el detalle del evento 31' });
+    const ver = page.getByRole('button', { name: 'Ver detalle del evento 31' });
     await ver.click();
     const panel = page.getByRole('region', { name: 'Evento 31' });
     await expect(panel).toBeVisible();
@@ -24,6 +24,18 @@ test.describe('Auditoría y acceso (rediseño, plan §7)', () => {
     expect(sinRespuesta).toEqual([]);
   });
 
+  test('CP-RNF070-137 los filtros de la auditoría sobreviven a recargar la página (UXD-24)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await conApiSintetica(page, apiDeLaAuditoria());
+    await page.goto('/auditoria');
+    await page.getByRole('button', { name: 'Filtrar por este evento' }).first().click();
+    await expect(page).toHaveURL(/eventos=/);
+
+    await page.reload();
+    await expect(page.getByLabel('Eventos (códigos, separados por coma)')).not.toHaveValue('');
+    await expect(page.locator('tbody tr').first()).toBeVisible();
+  });
+
   test('CP-RNF070-27 a 400 px la auditoría abre el detalle como diálogo y no se desplaza a lo ancho', async ({ page }) => {
     await page.setViewportSize({ width: 400, height: 800 });
     await conApiSintetica(page, apiDeLaAuditoria());
@@ -31,7 +43,7 @@ test.describe('Auditoría y acceso (rediseño, plan §7)', () => {
     await expect(page.locator('tbody tr')).toHaveCount(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
 
-    await page.getByRole('button', { name: 'Ver el detalle del evento 31' }).click();
+    await page.getByRole('button', { name: 'Ver detalle del evento 31' }).click();
     await expect(page.getByRole('dialog', { name: 'Evento 31' })).toHaveAttribute('aria-modal', 'true');
   });
 

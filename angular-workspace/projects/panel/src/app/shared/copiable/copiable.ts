@@ -39,9 +39,9 @@ import { Icono } from '../icono/icono';
     }
     .valor {
       font-family: var(--conc-mono);
-      font-size: 13px;
+      font-size: 0.8125rem;
       font-variant-numeric: tabular-nums;
-      overflow-wrap: anywhere;
+      white-space: nowrap; // Abreviado, cabe entero: no se parte letra a letra en una tabla estrecha
     }
     // Compacto, para no alargar la fila de una tabla o de una lista de datos; sigue por encima de los 24 px de WCAG 2.5.8
     .copiar {
@@ -50,7 +50,7 @@ import { Icono } from '../icono/icono';
       width: 32px;
       height: 32px;
       padding: 6px;
-      font-size: 14px;
+      font-size: 0.875rem;
     }
   `,
 })

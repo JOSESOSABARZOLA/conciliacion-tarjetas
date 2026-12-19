@@ -1,4 +1,4 @@
-<conc-encabezado titulo="Cortes y corridas" contexto="Un corte agrupa una o varias semanas de liquidaciones de un liquidador: las que se cargaron juntas van a un solo corte." />
+<conc-encabezado titulo="Cortes" contexto="Un corte agrupa una o varias semanas de liquidaciones de un liquidador: las que se cargaron juntas van a un solo corte." />
 
 <!-- Se llegó desde una entrada del menú de un corte sin haber abierto ninguno (AP-319) -->
 <div role="status">
@@ -37,23 +37,51 @@
   <conc-diagnostico [diagnostico]="diagnostico" />
 }
 
-@if (corrida(); as actual) {
-  @if (actual.estado === 'EN_EJECUCION') {
-    <section class="seccion en-curso" aria-live="polite" aria-labelledby="titulo-en-curso">
-      <div class="cabecera-en-curso">
-        <conc-estado dominio="corrida" codigo="EN_EJECUCION" />
-        <h2 id="titulo-en-curso" class="titulo-seccion">
-          {{ verboDe(actual.tipo) }} el corte
-          @if (corteDeLaCorrida(); as corte) {
-            del <span class="fecha">{{ corte.fechaDesde | fecha }}</span> al
-            <span class="fecha">{{ corte.fechaHasta | fecha }}</span>
+@if (enCurso(); as actual) {
+  <!-- El avance del servidor, con su paso y su porcentaje, o su lugar en la cola (UX-04 UXT-08; AP-391) -->
+  <section class="seccion en-curso" aria-live="polite" aria-labelledby="titulo-en-curso">
+    <div class="cabecera-en-curso">
+      <conc-estado dominio="corrida" codigo="EN_EJECUCION" />
+      <h2 id="titulo-en-curso" class="titulo-seccion">
+        {{ verboDe(actual.tipo) }} el corte
+        @if (corteDeLaCorrida(); as corte) {
+          @if (fechas(corte); as rango) {
+            del <span class="fecha">{{ rango }}</span>
           }
-        </h2>
-        <span class="texto-secundario numero-de-corrida">Corrida {{ actual.id }}</span>
-      </div>
+        }
+      </h2>
+      <span class="texto-secundario numero-de-corrida">Corrida {{ actual.corridaId }}</span>
+    </div>
+    @if (actual.avance; as avance) {
+      @if (avance.enCola) {
+        <p class="avance">{{ textoDeLaCola(avance) }}</p>
+        <mat-progress-bar mode="indeterminate" aria-label="Corrida en curso" />
+      } @else {
+        <p class="avance">{{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} %</p>
+        <mat-progress-bar mode="determinate" [value]="avance.porcentaje" aria-label="Corrida en curso" />
+      }
+    } @else {
       <mat-progress-bar mode="indeterminate" aria-label="Corrida en curso" />
-    </section>
-  }
+    }
+    @if (sinConexion()) {
+      <p class="sin-conexion" role="alert">Sin conexión con el servidor; la corrida sigue en ejecución.</p>
+    }
+  </section>
+}
+
+@if (fallida(); as fallo) {
+  <!-- La preparación que falló, en su propio aviso, con la acción para volver a prepararla (UXA-31) -->
+  <conc-alerta papel="peligro" titulo="La preparación falló" [encabezado]="2" anunciar="alerta">
+    En el paso «{{ fallo.avance.pasoEtiqueta }}»: {{ (fallo.avance.error | importesLegibles) ?? 'sin motivo registrado' }}. Nada se
+    contabilizó.
+    @if (paraVolverAPreparar(); as volver) {
+      @if (volver.motivo; as motivo) {
+        <span accion class="motivo">No se puede volver a preparar. {{ motivo }}.</span>
+      } @else {
+        <button accion mat-stroked-button type="button" (click)="volverAPreparar()">Volver a preparar</button>
+      }
+    }
+  </conc-alerta>
 }
 
 <section class="seccion" aria-labelledby="titulo-cortes">
@@ -77,13 +105,20 @@
         @for (corte of cortes(); track corte.corteId) {
           <tr>
             <td>
+              <!-- Las fechas de sus vales, tal como constan en los archivos; no la semana calculada (AP-442, AP-444) -->
               <a [routerLink]="destinoDelCorte(corte)" class="periodo">
-                <span class="fecha">{{ corte.fechaDesde | fecha }}</span> al
-                <span class="fecha">{{ corte.fechaHasta | fecha }}</span>
+                @if (fechas(corte); as rango) {
+                  <span class="fecha">{{ rango }}</span>
+                } @else {
+                  Corte {{ corte.corteId }}, por preparar
+                }
                 @if (pantallaPedida(); as pantalla) {
                   <span class="solo-lector">: ver {{ pantalla.nombre }}</span>
                 }
               </a>
+              @if (!fechas(corte)) {
+                <span class="texto-secundario sin-fechas">{{ avisoSinFechas }}</span>
+              }
             </td>
             <td><conc-estado dominio="corte" [codigo]="corte.estado" /></td>
             <td class="numero">{{ corte.insumosPorConciliar }}</td>
@@ -111,7 +146,7 @@
                   <span [id]="'motivo-preparar-' + corte.corteId" class="motivo">{{ motivo }}</span>
                 }
               }
-              <conc-acciones-de-fila [acciones]="acciones(corte)" [fila]="'el corte del ' + (corte.fechaHasta | fecha)" />
+              <conc-acciones-de-fila [acciones]="acciones(corte)" [fila]="nombreDeLaFila(corte)" />
             </td>
           </tr>
         } @empty {

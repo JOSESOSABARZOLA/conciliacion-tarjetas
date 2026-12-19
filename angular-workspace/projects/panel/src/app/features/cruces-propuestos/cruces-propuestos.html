@@ -5,18 +5,6 @@
   @if (porRevisar() !== null) {
     <p conc-estados class="contador" role="status">{{ porRevisar() }} por revisar</p>
   }
-  <ng-container conc-acciones>
-    <a mat-stroked-button [routerLink]="['/cortes', corte()]">
-      <conc-icono nombre="anterior" />
-      Volver al corte
-    </a>
-    <!-- La confirmación en bloque, en el encabezado como en el prototipo (AP-313). -->
-    @if (puedeOperar() && seleccion().size > 0) {
-      <button mat-flat-button type="button" [disabled]="trabajando()" (click)="confirmarSeleccionados()">
-        Confirmar {{ seleccion().size }} {{ seleccion().size === 1 ? 'elegido' : 'elegidos' }}
-      </button>
-    }
-  </ng-container>
 </conc-encabezado>
 <p class="regla" role="note">
   <conc-icono nombre="alerta" />
@@ -28,34 +16,27 @@
   </span>
 </p>
 
-<conc-chips-de-filtro
-  variante="pestanas"
+<conc-tarjetas-de-grupo
   etiqueta="Estado de los cruces"
-  [opciones]="opcionesDeEstado()"
+  [grupos]="grupos()"
   [elegido]="estado()"
-  (cambio)="elegirEstado($event)"
+  (elegir)="elegirEstado($event)"
 />
 
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />
 }
 
-@if (noConfirmados().length > 0) {
-  <section class="seccion aviso-de-fallo" role="alert" aria-labelledby="titulo-no-confirmados">
-    <h2 id="titulo-no-confirmados" class="titulo-seccion">No se confirmaron</h2>
-    <ul>
-      @for (cruce of noConfirmados(); track cruce.matchId) {
-        <li>Cruce {{ cruce.matchId }}: {{ cruce.porQue }}</li>
-      }
-    </ul>
-  </section>
+@if (lote(); as hecho) {
+  <!-- El resultado de confirmar en lote, cruce por cruce (UXC-29) -->
+  <conc-resultado-de-lote accion="Cruces confirmados:" [hechas]="hecho.hechas" [elegidas]="hecho.elegidas" [noHechas]="hecho.noHechas" />
 }
 
 @if (pagina(); as resultado) {
   @if (resultado.content.length === 0) {
     <conc-estado-vacio
       [tipo]="estado() === 'PROPUESTO' ? 'exito' : 'vacio'"
-      [mensaje]="estado() === 'PROPUESTO' ? 'Ningún cruce espera confirmación en este corte.' : 'No hay cruces en este estado.'"
+      [mensaje]="estado() === 'PROPUESTO' ? 'No hay cruces por confirmar' : 'No hay cruces en este estado.'"
     />
   } @else {
     <p class="cuantos texto-secundario">
@@ -67,29 +48,44 @@
         <mat-checkbox
           [checked]="todosElegidos()"
           [disabled]="sinOtraCandidata().length === 0"
+          [disabledInteractive]="true"
+          [aria-describedby]="sinOtraCandidata().length === 0 ? 'motivo-elegir-todos' : ''"
           (change)="elegirTodos($event.checked)"
         >
           Elegir todos los que se pueden confirmar juntos
         </mat-checkbox>
+        @if (sinOtraCandidata().length === 0) {
+          <span id="motivo-elegir-todos" class="solo-lector">
+            En esta página ninguno se confirma junto con otros: cada uno se confirma de uno en uno.
+          </span>
+        }
       </div>
     }
     <ul class="cruces">
       @for (cruce of resultado.content; track cruce.matchId) {
-        <li class="cruce" [class.cruce--elegido]="seleccion().has(cruce.matchId)">
+        @let abierto = desplegados().has(cruce.matchId);
+        <li class="cruce" [class.cruce--elegido]="seleccion().has(cruce.matchId)" [attr.data-cruce]="cruce.matchId">
           <article [attr.aria-labelledby]="'cruce-' + cruce.matchId">
             <header class="cabecera">
               @if (puedeOperar() && estado() === 'PROPUESTO') {
                 <mat-checkbox
                   [checked]="seleccion().has(cruce.matchId)"
                   [disabled]="!seConfirmaEnLote(cruce)"
+                  [disabledInteractive]="true"
+                  [aria-describedby]="seConfirmaEnLote(cruce) ? '' : 'motivo-elegir-' + cruce.matchId"
                   (change)="elegir(cruce, $event.checked)"
                   [aria-label]="'Elegir el cruce del vale ' + (cruce.vale.voucher ?? cruce.matchId)"
                 />
+                @if (!seConfirmaEnLote(cruce)) {
+                  <span [id]="'motivo-elegir-' + cruce.matchId" class="solo-lector">{{ motivoParaNoElegir(cruce) }}</span>
+                }
               }
-              <h3 [id]="'cruce-' + cruce.matchId">
+              <!-- Cada cruce es un h2 bajo el h1 de la pantalla, sin saltar de nivel (UXQ-08) -->
+              <h2 [id]="'cruce-' + cruce.matchId">
                 Vale <span class="mono">{{ cruce.vale.voucher ?? '—' }}</span> ·
                 <span class="importe-del-titulo">{{ cruce.vale.valor | importe }}</span>
-              </h3>
+              </h2>
+              <span class="lote-del-cruce">Lote <span class="mono">{{ cruce.vale.lote ?? '—' }}</span></span>
               <conc-estado dominio="cruce" [codigo]="cruce.estado" />
               <span class="regla-del-cruce">Regla <span class="mono">{{ cruce.regla }}</span></span>
             </header>
@@ -97,44 +93,32 @@
               <conc-icono nombre="interrogacion" />
               <span><strong>Por qué espera a una persona:</strong> {{ porQue(cruce) }}</span>
             </p>
-            <div class="caja-tabla">
-              <table class="tabla comparacion">
-                <caption class="solo-lector">El vale frente a la cuenta por cobrar del ERP, dato por dato</caption>
-                <thead>
-                  <tr>
-                    <th scope="col"><span class="solo-lector">Dato</span></th>
-                    <th scope="col">Vale del liquidador</th>
-                    <th scope="col" class="inicio-erp">Cuenta por cobrar en el ERP</th>
-                    <th scope="col"><span class="texto-del-resultado">Resultado</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <th scope="row">Liquidación · asiento</th>
-                    <td class="mono">{{ cruce.vale.liquidacion ?? '—' }}</td>
-                    <td class="mono inicio-erp">{{ cruce.cuentaPorCobrar.asiento ?? '—' }}</td>
-                    <td class="texto-secundario"><span class="texto-del-resultado">No se compara</span></td>
-                  </tr>
-                  @for (fila of comparacion(cruce); track fila.dato) {
-                    <tr [class.fila-difiere]="!fila.coincide">
-                      <th scope="row">{{ fila.nombre }}</th>
-                      <td [class]="fila.clase">{{ fila.vale }}</td>
-                      <td [class]="fila.clase + ' inicio-erp'" [class.difiere]="!fila.coincide">{{ fila.erp }}</td>
-                      <td class="resultado" [class.no-coincide]="!fila.coincide">
-                        <conc-icono [nombre]="fila.coincide ? 'verificacion' : 'cruz'" />
-                        <span class="texto-del-resultado">{{ fila.coincide ? 'Coincide' : 'No coincide' }}</span>
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
+            <!-- Cerrado: el vale y en qué no coincide; abierto, la comparación (UXS-09) -->
+            <button
+              mat-button
+              type="button"
+              class="desplegar"
+              [attr.aria-expanded]="abierto"
+              [attr.aria-controls]="'comparacion-' + cruce.matchId"
+              (click)="desplegar(cruce)"
+            >
+              <conc-icono nombre="siguiente" />
+              {{ enQueNoCoincide(cruce) }} · {{ abierto ? 'Ocultar la comparación' : 'Ver la comparación' }}
+            </button>
+            <div [id]="'comparacion-' + cruce.matchId" [hidden]="!abierto">
+            @if (abierto) {
+            <conc-comparador
+              titulo="El vale frente a la cuenta por cobrar del ERP, dato por dato"
+              ladoA="Vale del liquidador"
+              ladoB="Cuenta por cobrar en el ERP"
+              [filas]="comparacion(cruce)"
+            />
             @if (cruce.otrasDelLoteYVoucher.length > 0) {
               <section class="otras" [attr.aria-labelledby]="'otras-' + cruce.matchId">
-                <h4 [id]="'otras-' + cruce.matchId">
+                <h3 [id]="'otras-' + cruce.matchId">
                   Otras cuentas por cobrar con el mismo lote y número de vale
                   <span class="numero">({{ cruce.otrasDelLoteYVoucher.length }})</span>
-                </h4>
+                </h3>
                 <div class="caja-tabla">
                   <table class="tabla">
                     <caption class="solo-lector">
@@ -177,6 +161,14 @@
                 }
               </section>
             }
+            }
+            </div>
+            @if (errorDelCruce(); as fallo) {
+              @if (fallo.matchId === cruce.matchId) {
+                <!-- El error de la acción, junto a su cruce -->
+                <div class="error-del-cruce"><conc-diagnostico [diagnostico]="fallo.diagnostico" /></div>
+              }
+            }
             <footer class="pie">
               <!-- Solo si hay alguna: un «0» no dice nada (plan de la iteración 2, 1.14). -->
               @if (cruce.candidatasAlternas > 0) {
@@ -186,15 +178,15 @@
               }
               @if (puedeOperar() && cruce.estado === 'PROPUESTO') {
                 <div class="acciones">
-                  <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="rechazar(cruce)">
+                  <button mat-stroked-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="rechazar(cruce)">
                     Rechazar
                   </button>
                   @if (cruce.candidatasAlternas > 0) {
-                    <button mat-stroked-button type="button" [disabled]="trabajando()" (click)="elegirOtra(cruce)">
+                    <button mat-stroked-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="elegirOtra(cruce)">
                       Elegir otra
                     </button>
                   }
-                  <button mat-flat-button type="button" [disabled]="trabajando()" (click)="confirmar(cruce)">
+                  <button mat-flat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="confirmar(cruce)">
                     Confirmar
                   </button>
                 </div>
@@ -205,6 +197,14 @@
       }
     </ul>
     <conc-paginacion [pagina]="resultado" nombre="cruces" (cambio)="verPagina($event)" />
+    @if (puedeOperar()) {
+      <!-- La selección y su acción principal, fija abajo y anunciada (UXC-07) -->
+      <conc-barra-de-seleccion [cuantos]="seleccion().size" nombre="cruces" (quitar)="elegirTodos(false)">
+        <button mat-flat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="confirmarSeleccionados()">
+          Confirmar los elegidos
+        </button>
+      </conc-barra-de-seleccion>
+    }
   }
 } @else if (!error()) {
   <conc-cargando [lineas]="5" texto="Cargando los cruces del corte" />

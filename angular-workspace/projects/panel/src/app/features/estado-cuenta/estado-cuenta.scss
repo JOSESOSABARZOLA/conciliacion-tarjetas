@@ -1,11 +1,13 @@
+@use 'puntos-de-corte' as pc;
+
 // La regla de tolerancia cero, siempre a la vista (AP-277).
 .regla {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   margin: -8px 0 24px;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
   color: var(--conc-texto-secundario);
 
   conc-icono {
@@ -49,7 +51,7 @@
   grid-template-columns: minmax(0, 1fr);
   padding: 0;
 
-  @media (min-width: 1100px) {
+  @include pc.desde(pc.$amplio) {
     grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
   }
 }
@@ -59,50 +61,10 @@
   padding: 20px 24px;
 }
 
-.cifras {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: 12px 24px;
-  margin: 16px 0 0;
-
-  div {
-    min-width: 0;
-  }
-
-  dt {
-    font-size: 12px;
-    line-height: 16px;
-    font-weight: 500;
-    color: var(--conc-texto-secundario);
-  }
-
-  dd {
-    margin: 0;
-  }
-
-  .cifra {
-    margin-top: 2px;
-    font-size: 24px;
-    line-height: 32px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  .no-cuadra .cifra {
-    color: var(--conc-peligro);
-  }
-
-  .ayuda {
-    font-size: 12px;
-    line-height: 16px;
-  }
-}
-
 .falta-confirmar {
   margin: 4px 0 0;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
   color: var(--conc-texto-secundario);
 }
 
@@ -146,7 +108,7 @@ tr.elegida {
   background: var(--conc-cabecera-tabla);
   border-radius: 0 0 var(--conc-radio-tarjeta) var(--conc-radio-tarjeta);
 
-  @media (min-width: 1100px) {
+  @include pc.desde(pc.$amplio) {
     border-top: 0;
     border-left: 1px solid var(--conc-borde);
     border-radius: 0 var(--conc-radio-tarjeta) var(--conc-radio-tarjeta) 0;
@@ -157,7 +119,6 @@ tr.elegida {
   }
 }
 
-.cabecera-de-control,
 .cabecera-de-seccion {
   display: flex;
   flex-wrap: wrap;
@@ -192,8 +153,8 @@ tr.elegida {
   }
 
   dt {
-    font-size: 13px;
-    line-height: 20px;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
     color: var(--conc-texto-secundario);
   }
 
@@ -203,7 +164,7 @@ tr.elegida {
   }
 }
 
-conc-chips-de-filtro {
+conc-tarjetas-de-grupo {
   display: block;
   margin-bottom: 16px;
 }
@@ -221,8 +182,8 @@ tfoot td {
 // Los resultados en 0, en una línea bajo los que tienen casos (plan de la iteración 2, 1.12).
 .sin-casos {
   margin: 8px 0 0;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 0.75rem;
+  line-height: 1rem;
   color: var(--conc-texto-secundario);
 }
 
@@ -235,15 +196,15 @@ tfoot td {
   // El documento no se parte por sus guiones
   white-space: nowrap;
   font-family: var(--conc-mono);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 0.75rem;
+  line-height: 1rem;
   color: var(--conc-texto-secundario);
 }
 
 .nota-de-la-tabla {
   margin: 12px 0 0;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 0.75rem;
+  line-height: 1rem;
   color: var(--conc-texto-secundario);
 }
 
@@ -264,7 +225,7 @@ tfoot td {
     &:focus-visible {
       outline: 2px solid var(--conc-marca);
       outline-offset: 4px;
-      border-radius: 4px;
+      border-radius: var(--conc-radio-pequeno);
     }
   }
 
@@ -284,14 +245,14 @@ tfoot td {
 
   .cuantos-creditos {
     padding: 2px 10px;
-    border-radius: 999px;
+    border-radius: var(--conc-radio-pildora);
     background: var(--conc-cabecera-tabla);
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-variant-numeric: tabular-nums;
   }
 
   .texto-secundario {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 
   .buscar-creditos {
@@ -306,6 +267,38 @@ tfoot td {
   @media (prefers-reduced-motion: reduce) {
     .flecha-del-plegable {
       transition: none;
+    }
+  }
+}
+
+// Los encabezados agrupados (UXD-19): «Lo que liquidó» y «Lo que acreditó el banco», contiguos y separados por una
+// línea más marcada; las dos cifras que se comparan, en seminegrita.
+.tabla-agrupada {
+  .fila-de-grupos th {
+    position: sticky;
+    top: 0;
+    text-align: center;
+    border-bottom: var(--conc-borde-ancho) solid var(--conc-borde);
+  }
+
+  .fila-de-grupos + tr th {
+    top: 2.25rem;
+  }
+
+  .grupo-acredito {
+    border-left: 2px solid var(--conc-borde-control);
+  }
+
+  .comparada {
+    font-weight: var(--conc-peso-semi);
+  }
+
+  .con-diferencia {
+    font-weight: var(--conc-peso-semi);
+    color: var(--conc-advertencia);
+
+    conc-icono {
+      margin-right: var(--conc-espacio-1);
     }
   }
 }

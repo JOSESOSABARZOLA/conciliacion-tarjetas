@@ -185,7 +185,7 @@ describe('Carga', () => {
     expect(elemento.textContent).toContain('Proceso de carga: 2 archivos');
     expect(elemento.textContent).toContain('Recibido y validado');
     expect(elemento.textContent).toContain('Rechazado: El corte ya tiene corridas');
-    expect(elemento.querySelector('.resultado--peligro conc-archivos-rechazados')?.textContent).toContain('semana-2-visa.xls');
+    expect(elemento.querySelector('.alerta--peligro conc-archivos-rechazados')?.textContent).toContain('semana-2-visa.xls');
   });
 
   it('CP-RNF070-60 mientras sube, el formulario queda quieto con «Cargando…»; cancelar aborta la subida y lo dice', async () => {
@@ -194,7 +194,8 @@ describe('Carga', () => {
 
     expect(elemento.querySelector('conc-progreso-de-carga')?.textContent).toContain('Subiendo… 42 %');
     expect(elemento.querySelector('.elegido')).toBeNull();
-    expect(boton(elemento, 'Cargando…')?.disabled).toBe(true);
+    // El botón conserva el foco mientras sube (UXK-12): deshabilitado para el lector de pantalla, no para el foco
+    expect(boton(elemento, 'Cargando…')?.getAttribute('aria-disabled')).toBe('true');
     expect(boton(elemento, 'Elegir archivos')?.disabled).toBe(true);
     expect(Array.from(elemento.querySelectorAll<HTMLInputElement>('input[type="radio"]')).every((r) => r.disabled)).toBe(true);
     expect(elemento.querySelector('.zona')?.classList).toContain('deshabilitada');
@@ -227,7 +228,7 @@ describe('Carga', () => {
     fixture.detectChanges();
 
     expect(elemento.querySelector('conc-progreso-de-carga')).toBeNull();
-    expect(elemento.querySelector('.resultado--exito')?.textContent).toContain('Archivo recibido y validado');
+    expect(elemento.querySelector('.alerta--exito')?.textContent).toContain('Archivo recibido y validado');
     expect(boton(elemento, 'Cargar y validar')?.disabled).toBe(false);
   });
 
@@ -248,9 +249,9 @@ describe('Carga', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(elemento.querySelector('.resultado--exito')).toBeNull();
-    const resultado = elemento.querySelector('.resultado--peligro');
-    expect(resultado?.querySelector('h2')?.textContent).toBe('Entrega recibida, pero 1 de sus archivos se rechazó');
+    expect(elemento.querySelector('.alerta--exito')).toBeNull();
+    const resultado = elemento.querySelector('.alerta--peligro');
+    expect(resultado?.querySelector('.titulo')?.textContent).toBe('Entrega recibida, pero 1 de sus archivos se rechazó');
     const aviso = resultado?.querySelector('conc-archivos-rechazados [role="alert"]');
     expect(aviso?.textContent).toContain('El corte queda incompleto');
     expect(aviso?.textContent).toContain('sintetico-visa.xls');

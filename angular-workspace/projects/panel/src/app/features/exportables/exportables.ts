@@ -1,12 +1,14 @@
-import { formatearFecha, formatearPeriodo } from '../../shared/formato/formatos';
+import { formatearPeriodo, nombreDelCorte } from '../../shared/formato/formatos';
 import { Cargando } from '../../shared/cargando/cargando';
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { RouterLink } from '@angular/router';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { Icono } from '../../shared/icono/icono';
+import { BarraDeDescargas, Descarga } from '../../shared/barra-de-descargas/barra-de-descargas';
+import { Copiable } from '../../shared/copiable/copiable';
+import { DescargaArchivoService } from '../../core/descargas/descarga-archivo';
 import { firstValueFrom } from 'rxjs';
 import { Exportable, Pagina, TipoDeExportable } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
@@ -36,15 +38,16 @@ const TAMANO = 50;
     Cargando,
     EstadoVacio,
     FechaHoraPipe,
-    RouterLink,
+    BarraDeDescargas,
+    Copiable,
     MatButtonModule,
     Encabezado,
     Icono,
   ],
   templateUrl: './exportables.html',
   styles: `
-    .seccion .acciones {
-      margin-top: 4px;
+    .error-de-fila td {
+      padding-top: 0;
     }
     .cabecera {
       display: flex;
@@ -58,6 +61,18 @@ const TAMANO = 50;
 export class Exportables implements OnInit {
   private readonly api = inject(ExportablesApi);
   private readonly cortes = inject(CortesApi);
+  private readonly descargas = inject(DescargaArchivoService);
+
+  /** Las dos descargas del corte, con lo que descargan y su formato (UXC-31): primero lo conciliado. */
+  protected readonly descargasDelCorte: readonly Descarga[] = [
+    { clave: 'conciliado', texto: 'Descargar lo conciliado', formato: 'Excel' },
+    { clave: 'errores', texto: 'Descargar los errores', formato: 'Excel' },
+  ];
+  protected readonly preparando = signal<string | null>(null);
+  protected readonly errorDeDescarga = signal<Diagnostico | null>(null);
+  /** El archivado que se vuelve a descargar, y su error, junto a su fila. */
+  protected readonly redescargando = signal<number | null>(null);
+  protected readonly errorDeFila = signal<{ id: number; diagnostico: Diagnostico } | null>(null);
 
   /** El corte de la ruta {@code cortes/:corteId/exportables}. */
   readonly corteId = input.required<string>();
@@ -74,7 +89,7 @@ export class Exportables implements OnInit {
     const corte = this.cortesConocidos.delCorte(this.corte());
     const periodo = this.periodo();
     if (!corte && periodo) {
-      return `Periodo: ${periodo}`;
+      return periodo;
     }
     return contextoDelCorte(corte, 'los Excel del periodo, archivados con su huella');
   });
@@ -85,7 +100,8 @@ export class Exportables implements OnInit {
     try {
       const corte = await firstValueFrom(this.cortes.detalle(this.corte()));
       this.bancoId.set(corte.bancoId);
-      this.periodo.set(`${formatearFecha(corte.fechaDesde)} a ${formatearFecha(corte.fechaHasta)}`);
+      // Las fechas de sus vales, no la semana calculada (AP-442)
+      this.periodo.set(nombreDelCorte(corte));
     } catch (error) {
       this.error.set(diagnosticoDe(error));
       return;
@@ -93,12 +109,40 @@ export class Exportables implements OnInit {
     await this.verPagina(0);
   }
 
-  protected rutaDeLoConciliado(): string {
-    return this.api.rutaDeLoConciliado(this.corte());
+  /**
+   * Descarga lo conciliado o los errores: el servidor genera el Excel y lo archiva, así que después se vuelve a leer el
+   * historial. Si falla, se explica en la barra (UXA-21).
+   */
+  protected async descargar(clave: string): Promise<void> {
+    const conciliado = clave === 'conciliado';
+    this.preparando.set(clave);
+    this.errorDeDescarga.set(null);
+    try {
+      await this.descargas.descargar(
+        conciliado ? this.api.rutaDeLoConciliado(this.corte()) : this.api.rutaDeLosErrores(this.corte()),
+        conciliado ? 'conciliado.xlsx' : 'errores.xlsx',
+      );
+      if (this.bancoId() !== null) {
+        await this.verPagina(0);
+      }
+    } catch (error) {
+      this.errorDeDescarga.set(diagnosticoDe(error));
+    } finally {
+      this.preparando.set(null);
+    }
   }
 
-  protected rutaDeLosErrores(): string {
-    return this.api.rutaDeLosErrores(this.corte());
+  /** Vuelve a descargar los bytes archivados, sin generarlos otra vez; el error, junto a su fila. */
+  protected async volverADescargar(exportable: Exportable): Promise<void> {
+    this.redescargando.set(exportable.id);
+    this.errorDeFila.set(null);
+    try {
+      await this.descargas.descargar(this.api.rutaDelArchivado(exportable.id), `exportable-${exportable.id}.xlsx`);
+    } catch (error) {
+      this.errorDeFila.set({ id: exportable.id, diagnostico: diagnosticoDe(error) });
+    } finally {
+      this.redescargando.set(null);
+    }
   }
 
   protected periodoLegible(periodo: string | null): string {

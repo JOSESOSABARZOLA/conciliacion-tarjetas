@@ -10,6 +10,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Pagina, TransaccionDelCorte } from '../../core/api/contrato';
 import { TransaccionesDelCorte } from './transacciones-del-corte';
+import { DescargaArchivoService } from '../../core/descargas/descarga-archivo';
 
 const VOUCHER: TransaccionDelCorte = {
   transaccionId: 501,
@@ -68,8 +69,8 @@ async function abrirEnLaRuta(url: string, estado?: Record<string, unknown>) {
       provideHttpClientTesting(),
       provideLocationMocks(),
       provideRouter([
-        { path: 'cortes/:corteId', component: CorteDePrueba },
-        { path: 'cortes/:corteId/vouchers/:transaccionId', component: VoucherDePrueba },
+        { path: 'cortes/:corteId/vales', component: CorteDePrueba },
+        { path: 'cortes/:corteId/vales/:transaccionId', component: VoucherDePrueba },
       ]),
     ],
   });
@@ -141,11 +142,15 @@ describe('TransaccionesDelCorte', () => {
     expect(vacio.querySelector('.titulo')?.textContent).toBe('Ningún vale coincide con los filtros');
     expect(vacio.querySelector('.detalle')?.textContent).toMatch(/^Estado «.+» · estado «.+» · búsqueda «4512» · marca «DINERS»$/);
     expect(vacio.textContent).toContain('Limpiar filtros');
-    const exportar = Array.from(elemento.querySelectorAll('a')).find((enlace) =>
-      enlace.textContent?.includes('Exportar a Excel'),
-    ) as HTMLAnchorElement;
-    expect(exportar.getAttribute('href')).toBe(
+    // La exportación pasa por la API con los mismos filtros y explica su error (UXQ-06)
+    const descargar = vi.spyOn(TestBed.inject(DescargaArchivoService), 'descargar').mockResolvedValue(undefined);
+    const exportar = Array.from(elemento.querySelectorAll('button')).find((candidato) =>
+      candidato.textContent?.includes('Exportar a Excel'),
+    ) as HTMLButtonElement;
+    exportar.click();
+    expect(descargar).toHaveBeenCalledWith(
       '/api/v1/cortes/7/transacciones/export.xlsx?estado=CONCILIADA,NO_CUADRADA&marca=DINERS&q=4512',
+      'vales-del-corte.xlsx',
     );
   });
 
@@ -157,13 +162,13 @@ describe('TransaccionesDelCorte', () => {
     const enlaces = Array.from(elemento.querySelectorAll<HTMLAnchorElement>('tbody tr a')).filter((enlace) =>
       enlace.textContent?.includes('Ver detalle'),
     );
-    expect(enlaces.map((enlace) => enlace.getAttribute('href'))).toEqual(['/cortes/7/vouchers/501', '/cortes/7/vouchers/502']);
-    expect(enlaces[0].getAttribute('aria-label')).toBe('Ver el detalle del vale 004512');
+    expect(enlaces.map((enlace) => enlace.getAttribute('href'))).toEqual(['/cortes/7/vales/501', '/cortes/7/vales/502']);
+    expect(enlaces[0].getAttribute('aria-label')).toBe('Ver detalle del vale 004512');
   });
 
   it('CP-051-02-3 con la lista en la dirección, pide esa página con esos filtros, ignora lo que no reconoce y, si la página ya no existe, muestra la última', async () => {
     const { http, estable, router, elemento } = await abrirEnLaRuta(
-      '/cortes/7?estado=CONCILIADA,INVENTADO&marca=DINERS&q=4512&sort=lote,asc&size=7&page=4',
+      '/cortes/7/vales?estado=CONCILIADA,INVENTADO&marca=DINERS&q=4512&sort=lote,asc&size=7&page=4',
     );
 
     const pedida = http.expectOne(delCorte);
@@ -182,16 +187,16 @@ describe('TransaccionesDelCorte', () => {
     ultima.flush({ ...UNA_PAGINA, page: 1, totalElements: 60, totalPages: 2 });
     await estable();
 
-    expect(router.url).toBe('/cortes/7?estado=CONCILIADA&marca=DINERS&q=4512&sort=lote,asc&page=1');
+    expect(router.url).toBe('/cortes/7/vales?estado=CONCILIADA&marca=DINERS&q=4512&sort=lote,asc&page=1');
     expect((elemento.querySelector('input') as HTMLInputElement).value).toBe('4512');
     expect(elemento.textContent).toContain('Página 2 de 2');
   });
 
   it('CP-051-02-4 cambiar la página o un filtro reemplaza la dirección, sin los valores por omisión ni entradas nuevas en el historial', async () => {
-    const { harness, http, estable, router, historial, elemento } = await abrirEnLaRuta('/cortes/7');
+    const { harness, http, estable, router, historial, elemento } = await abrirEnLaRuta('/cortes/7/vales');
     http.expectOne(delCorte).flush({ ...UNA_PAGINA, totalElements: 120, totalPages: 3 });
     await estable();
-    expect(router.url).toBe('/cortes/7');
+    expect(router.url).toBe('/cortes/7/vales');
 
     const siguiente = Array.from(elemento.querySelectorAll('button')).find((boton) =>
       boton.textContent?.includes('Siguiente'),
@@ -199,7 +204,7 @@ describe('TransaccionesDelCorte', () => {
     siguiente.click();
     http.expectOne(delCorte).flush({ ...UNA_PAGINA, page: 1, totalElements: 120, totalPages: 3 });
     await estable();
-    expect(router.url).toBe('/cortes/7?page=1');
+    expect(router.url).toBe('/cortes/7/vales?page=1');
 
     const lista = harness.routeDebugElement?.query(By.directive(TransaccionesDelCorte)).componentInstance as {
       filtros: FormGroup;
@@ -211,12 +216,12 @@ describe('TransaccionesDelCorte', () => {
     filtrada.flush(UNA_PAGINA);
     await estable();
 
-    expect(router.url).toBe('/cortes/7?marca=DINERS&size=100');
-    expect(historial.urlChanges.filter((cambio) => !cambio.startsWith('replace: '))).toEqual(['/cortes/7']);
+    expect(router.url).toBe('/cortes/7/vales?marca=DINERS&size=100');
+    expect(historial.urlChanges.filter((cambio) => !cambio.startsWith('replace: '))).toEqual(['/cortes/7/vales']);
   });
 
   it('CP-051-02-5 al volver del detalle con «Volver al corte», el foco va al voucher visto; «Ver detalle» guarda la lista tal como está', async () => {
-    const { http, estable, router, historial, elemento } = await abrirEnLaRuta('/cortes/7?page=1', { enfocar: 502 });
+    const { http, estable, router, historial, elemento } = await abrirEnLaRuta('/cortes/7/vales?page=1', { enfocar: 502 });
     http.expectOne(delCorte).flush({ ...UNA_PAGINA, page: 1, totalElements: 60, totalPages: 2 });
     await estable();
 
@@ -225,8 +230,8 @@ describe('TransaccionesDelCorte', () => {
 
     enlaces[0].click();
     await estable();
-    expect(router.url).toBe('/cortes/7/vouchers/501');
-    expect(historial.getState()).toEqual(expect.objectContaining({ volverA: '/cortes/7?page=1' }));
+    expect(router.url).toBe('/cortes/7/vales/501');
+    expect(historial.getState()).toEqual(expect.objectContaining({ volverA: '/cortes/7/vales?page=1' }));
   });
 
   it('CP-RNF070-43 una columna sin ningún dato en la página no se muestra: sin documentos del ERP, no hay esa columna', async () => {

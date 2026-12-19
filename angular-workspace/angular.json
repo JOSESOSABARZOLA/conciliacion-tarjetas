@@ -31,7 +31,10 @@
             ],
             "styles": [
               "projects/panel/src/styles.scss"
-            ]
+            ],
+            "stylePreprocessorOptions": {
+              "includePaths": ["projects/panel/src/estilos"]
+            }
           },
           "configurations": {
             "production": {

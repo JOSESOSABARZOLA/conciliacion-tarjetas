@@ -23,18 +23,26 @@
         <h1 id="titulo-entrar">Entrar</h1>
         <p class="texto-secundario">Use el correo de su usuario del panel.</p>
       </div>
+      @if (sesionVencida()) {
+        <conc-alerta papel="informacion" anunciar="estado" variante="linea">
+          Su sesión venció. Entre de nuevo para seguir en la pantalla en que estaba.
+        </conc-alerta>
+      }
       <form [formGroup]="formulario" (ngSubmit)="entrar()">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo">
           <mat-label>Correo</mat-label>
-          <input matInput type="email" autocomplete="username" formControlName="correo" />
+          <input #campoDelCorreo matInput type="email" autocomplete="username" formControlName="correo" />
           @if (correo.touched && correo.invalid) {
             <mat-error>Escriba un correo válido</mat-error>
           }
         </mat-form-field>
-        @if (error(); as mensaje) {
-          <p class="error" role="alert">{{ mensaje }}</p>
+        @if (error(); as diagnostico) {
+          <conc-diagnostico [diagnostico]="diagnostico" />
         }
-        <button mat-flat-button type="submit" class="entrar" [disabled]="enviando()">Entrar</button>
+        <!-- Mientras entra, el botón conserva el foco (UXK-12) -->
+        <button mat-flat-button type="submit" class="entrar" [disabled]="enviando()" [disabledInteractive]="true">
+          {{ enviando() ? 'Entrando…' : 'Entrar' }}
+        </button>
       </form>
       <p class="nota" role="note">
         <conc-icono nombre="alerta" />

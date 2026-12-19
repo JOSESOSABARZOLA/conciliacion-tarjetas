@@ -27,6 +27,35 @@ module.exports = defineConfig(
       'no-restricted-properties': ['error', { object: 'Number', property: 'parseFloat', message: SIN_RECALCULO }],
     },
   },
+  // Reglas de dependencia del panel (angular-workspace/CLAUDE.md; UX-04 UXT-10, UXD-26): shared no usa features ni los
+  // clientes de la API (sí los tipos del contrato, con `import type`), y core no usa features.
+  {
+    files: ['projects/panel/src/app/shared/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['**/features/**'], message: 'shared no usa features: lo que usan dos o más funcionalidades no depende de ninguna.' },
+            {
+              group: ['**/core/api/**'],
+              allowTypeImports: true,
+              message: 'shared no llama a la API: recibe los datos por input(). Los tipos del contrato, con «import type».',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['projects/panel/src/app/core/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['**/features/**'], message: 'core no usa features: es una sola instancia para toda la aplicación.' }] },
+      ],
+    },
+  },
   {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],

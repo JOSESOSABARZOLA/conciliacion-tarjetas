@@ -6,13 +6,18 @@ import { MatSidenavModule } from '@angular/material/sidenav';
 import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { Icono } from '../../shared/icono/icono';
+import { AvisoDeSesion } from '../sesion/aviso-de-sesion';
 import { Sesion } from '../sesion/sesion';
 import { CorteReciente } from './corte-reciente';
+import { CortesConocidos } from './cortes-conocidos';
+import { fechasDeLosVales } from '../../shared/formato/formatos';
+import { FocoAlNavegar } from './foco-al-navegar';
 import { Migas } from './migas';
 import { destinoDe, estaActivo, LOGOTIPO, MENU, NOMBRE_DEL_ROL } from './navegacion';
+import { hasta, PUNTOS_DE_CORTE } from '../../shared/medidas/medidas';
 
 /** Por debajo de 720 px, el menú se superpone al contenido y empieza cerrado (plan del rediseño §5). */
-const PANTALLA_ESTRECHA = '(max-width: 719.98px)';
+const PANTALLA_ESTRECHA = hasta(PUNTOS_DE_CORTE.medio);
 
 /** Lo que el marco necesita de la pantalla abierta: su camino, el corte, si es de un corte, y si lleva panel lateral. */
 interface PantallaDelMarco {
@@ -41,6 +46,8 @@ export class Marco {
   protected readonly sesion = inject(Sesion);
   private readonly router = inject(Router);
   private readonly corteReciente = inject(CorteReciente);
+  private readonly cortesConocidos = inject(CortesConocidos);
+  private readonly avisoDeSesion = inject(AvisoDeSesion);
   protected readonly logotipo = LOGOTIPO;
 
   protected readonly estrecha = toSignal(
@@ -66,10 +73,20 @@ export class Marco {
   protected readonly completa = computed(() => this.pantalla().completa);
 
   constructor() {
+    inject(FocoAlNavegar).iniciar();
+    // UXC-32: avisa antes de que la sesión venza por inactividad (UXQ-05; WCAG 2.2.1)
+    this.avisoDeSesion.iniciar();
     effect(() => {
       const corteId = this.pantalla().corteId;
       if (corteId) {
         this.corteReciente.recordar(corteId);
+      }
+    });
+    // «Último corte abierto» lleva su liquidador y sus fechas (NAV-3): se piden una vez por corte
+    effect(() => {
+      const corteId = this.corteReciente.corteId();
+      if (corteId && this.sesion.usuario()) {
+        this.cortesConocidos.pedir(corteId);
       }
     });
   }
@@ -82,10 +99,12 @@ export class Marco {
     }
     const { camino } = this.pantalla();
     const corteId = this.pantalla().corteId ?? this.corteReciente.corteId();
+    const corte = this.cortesConocidos.delCorte(corteId);
     return MENU.map((grupo) => ({
       nombre: grupo.nombre,
       enlaces: grupo.enlaces
         .filter((enlace) => !enlace.roles || enlace.roles.includes(usuario.rol))
+        .filter((enlace) => !enlace.ultimoCorte || corteId !== null)
         .map((enlace) => {
           const destino = destinoDe(enlace, corteId);
           return {
@@ -94,6 +113,10 @@ export class Marco {
             destino: destino.ruta,
             parametros: destino.parametros,
             activo: estaActivo(enlace, camino),
+            detalle:
+              enlace.ultimoCorte && corte
+                ? `${corte.liquidador} · ${fechasDeLosVales(corte) ?? 'por preparar'}`
+                : null,
             sinCorte: enlace.pantalla !== undefined && corteId === null,
           };
         }),
@@ -132,9 +155,16 @@ export class Marco {
     }
   }
 
+  /** UXC-22 (UXA-07): el primer elemento enfocable lleva al contenido, sin pasar por las entradas del menú. */
+  protected saltarAlContenido(evento: Event): void {
+    evento.preventDefault();
+    document.getElementById('contenido')?.focus();
+  }
+
   protected async salir(): Promise<void> {
     await this.sesion.cerrar();
     this.corteReciente.olvidar();
+    this.avisoDeSesion.anunciarCierre();
     this.elegido.set(null);
     await this.router.navigateByUrl('/acceso');
   }

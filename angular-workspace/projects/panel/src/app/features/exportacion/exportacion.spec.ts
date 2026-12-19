@@ -1,9 +1,11 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
 import { Exportacion as ExportacionDeLaApi, OpcionesDeExportacion, VistaPreviaDeExportacion } from '../../core/api/contrato';
+import { DescargaArchivoService } from '../../core/descargas/descarga-archivo';
+import { Sesion } from '../../core/sesion/sesion';
 import { Exportacion } from './exportacion';
 
 const OPCIONES: OpcionesDeExportacion = {
@@ -29,7 +31,7 @@ const GENERADA: ExportacionDeLaApi = {
   errorDetalle: null,
 };
 
-async function abrir(lista: ExportacionDeLaApi[] = [], opciones: OpcionesDeExportacion = OPCIONES) {
+async function abrir(lista: ExportacionDeLaApi[] = [], opciones: OpcionesDeExportacion = OPCIONES, opera = true) {
   await TestBed.configureTestingModule({
     imports: [Exportacion],
     providers: [
@@ -37,6 +39,8 @@ async function abrir(lista: ExportacionDeLaApi[] = [], opciones: OpcionesDeExpor
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+      // Quien opera, salvo en la prueba del auditor (AP-417, AP-425)
+      { provide: Sesion, useValue: { tieneRol: () => opera, usuario: () => null } },
     ],
   }).compileComponents();
   const fixture = TestBed.createComponent(Exportacion);
@@ -52,6 +56,25 @@ async function abrir(lista: ExportacionDeLaApi[] = [], opciones: OpcionesDeExpor
   return { fixture, http, elemento: fixture.nativeElement as HTMLElement };
 }
 
+/** Una acción de la fila: a la vista con dos o menos; si no, dentro del menú «Acciones», que se pinta fuera. */
+async function accion(fila: HTMLElement, texto: string, estable: () => Promise<unknown>): Promise<HTMLButtonElement> {
+  const directa = boton(fila, texto);
+  if (directa) {
+    return directa;
+  }
+  boton(fila, 'Acciones')?.click();
+  await estable();
+  return Array.from(document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel button')).find(
+    (b) => b.textContent?.trim() === texto,
+  ) as HTMLButtonElement;
+}
+
+/** Tras una acción, la pantalla vuelve a pedir las opciones y la lista. */
+function recargar(http: HttpTestingController, lista: ExportacionDeLaApi[]): void {
+  http.expectOne('/api/v1/cortes/7/exportacion/opciones').flush(OPCIONES);
+  http.expectOne('/api/v1/exportaciones?corteId=7').flush(lista);
+}
+
 function boton(elemento: HTMLElement, texto: string): HTMLButtonElement | undefined {
   return Array.from(elemento.querySelectorAll('button')).find((b) => b.textContent?.trim() === texto);
 }
@@ -65,7 +88,7 @@ function ponerFecha(elemento: HTMLElement): void {
 
 describe('Exportacion', () => {
   it('al enviar el formulario pide el archivo de cuentas por cobrar del corte, sin recargar la página', async () => {
-    const { http, elemento } = await abrir();
+    const { fixture, http, elemento } = await abrir();
     expect(elemento.textContent).toContain('USD 1.520,30');
     ponerFecha(elemento);
 
@@ -73,6 +96,14 @@ describe('Exportacion', () => {
     elemento.querySelector('form')?.dispatchEvent(envio);
 
     expect(envio.defaultPrevented).toBe(true);
+    // Generar se confirma con la fecha contable y lo que hay por exportar, con las cifras del servidor (UXS-12)
+    await fixture.whenStable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.textContent).toContain('03-dic-2026');
+    expect(dialogo.textContent).toContain('14 líneas · USD 1.520,30');
+    expect(dialogo.textContent).toContain('Sin vista previa');
+    boton(dialogo, 'Generar')?.click();
+    await fixture.whenStable();
     const generar = http.expectOne('/api/v1/exportaciones');
     expect(generar.request.body).toEqual({
       corteId: 7,
@@ -131,7 +162,8 @@ describe('Exportacion', () => {
 
     boton(filas[0] as HTMLElement, 'Anular')?.click();
     await fixture.whenStable();
-    const dialogo = document.querySelector('conc-anular-exportacion') as HTMLElement;
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.textContent).toContain('cxc-diners-2026-11-16-2026-12-03.csv');
     const motivo = dialogo.querySelector('textarea') as HTMLTextAreaElement;
     motivo.value = 'Se generó con la fecha equivocada';
     motivo.dispatchEvent(new Event('input'));
@@ -156,8 +188,122 @@ describe('Exportacion', () => {
     const generar = Array.from(elemento.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Generar'),
     ) as HTMLButtonElement;
-    expect(generar.disabled).toBe(true);
+    // Deshabilitado sin perder el foco (UXK-12)
+    expect(generar.getAttribute('aria-disabled')).toBe('true');
     const motivo = elemento.querySelector(`#${generar.getAttribute('aria-describedby')}`);
     expect(motivo?.textContent).toBe('Todo lo conciliado ya está en un archivo generado.');
+  });
+
+  it('CP-RNF070-104 el auditor consulta sin actuar: ve las validaciones y los archivos, no genera, ni descarga, ni tiene acciones (AP-417)', async () => {
+    const { elemento } = await abrir([GENERADA], OPCIONES, false);
+
+    expect(elemento.textContent).toContain('Consulta: las acciones sobre el archivo para el ERP las hace quien opera.');
+    expect(elemento.querySelector('form')).toBeNull();
+    expect(boton(elemento, 'Generar el archivo')).toBeUndefined();
+    expect(elemento.querySelector('a[download]')).toBeNull();
+    expect(elemento.querySelector('conc-acciones-de-fila')).toBeNull();
+    expect(elemento.textContent).toContain('Antes de generar');
+    expect(elemento.textContent).toContain(GENERADA.nombre);
+  });
+
+  it('CP-RNF070-130 «Antes de generar» va primero y pone arriba lo que bloquea', async () => {
+    const { elemento } = await abrir();
+    const secciones = Array.from(elemento.querySelectorAll('section.seccion h2')).map((h2) => h2.textContent?.trim());
+    expect(secciones.slice(0, 2)).toEqual(['Antes de generar', 'Generar un archivo nuevo']);
+    const condiciones = Array.from(elemento.querySelectorAll('.condiciones li'));
+    expect(condiciones[0].classList).toContain('no-cumple');
+    expect(condiciones[0].textContent).toContain('4 errores abiertos');
+    expect(condiciones[0].querySelector('a')?.getAttribute('href')).toBe('/cortes/7/errores');
+  });
+
+  it('CP-RNF070-131 si una acción sobre un archivo falla, el error se explica junto a él', async () => {
+    const { fixture, http, elemento } = await abrir([GENERADA]);
+    boton(elemento.querySelector('.comprobante') as HTMLElement, 'Marcar entregado')?.click();
+    await fixture.whenStable();
+    boton(document.querySelector('mat-dialog-container') as HTMLElement, 'Marcar entregado')?.click();
+    await fixture.whenStable();
+    http.expectOne('/api/v1/exportaciones/21/depositada').flush(
+      { title: 'Conflicto', quePaso: 'El archivo ya no está generado.' },
+      { status: 409, statusText: 'Conflicto' },
+    );
+    await new Promise((listo) => setTimeout(listo, 0));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(elemento.querySelector('.comprobante conc-diagnostico')?.textContent).toContain('El archivo ya no está generado.');
+  });
+
+  /** UXQ-09: los caminos de las acciones contables que no tenían prueba. */
+  it('CP-046-01-3 «Marcar entregado» se confirma, avisa al servidor y vuelve a pedir la lista', async () => {
+    const { fixture, http, elemento } = await abrir([GENERADA]);
+    boton(elemento.querySelector('.comprobante') as HTMLElement, 'Marcar entregado')?.click();
+    await fixture.whenStable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.textContent).toContain('queda entregado al ERP');
+    boton(dialogo, 'Marcar entregado')?.click();
+    await fixture.whenStable();
+    http.expectOne('/api/v1/exportaciones/21/depositada').flush({ estado: 'DEPOSITADA' });
+    await new Promise((listo) => setTimeout(listo, 0));
+    recargar(http, [{ ...GENERADA, estado: 'DEPOSITADA' }]);
+    await fixture.whenStable();
+    expect(document.querySelector('mat-snack-bar-container')?.textContent).toContain(
+      'cxc-diners-2026-11-16-2026-12-03.csv marcado como entregado al ERP.',
+    );
+  });
+
+  it('CP-046-01-4 «Registrar documento» manda el número y la fecha del diálogo; cancelar no manda nada', async () => {
+    const depositada: ExportacionDeLaApi = { ...GENERADA, estado: 'DEPOSITADA' };
+    const { fixture, http, elemento } = await abrir([depositada]);
+    const fila = elemento.querySelector('.comprobante') as HTMLElement;
+
+    (await accion(fila, 'Registrar documento', () => fixture.whenStable())).click();
+    await fixture.whenStable();
+    boton(document.querySelector('conc-registrar-documento') as HTMLElement, 'Cancelar')?.click();
+    await fixture.whenStable();
+    http.expectNone('/api/v1/exportaciones/21/documento-erp');
+
+    (await accion(fila, 'Registrar documento', () => fixture.whenStable())).click();
+    await fixture.whenStable();
+    const dialogo = document.querySelector('conc-registrar-documento') as HTMLElement;
+    const [numero, fecha] = Array.from(dialogo.querySelectorAll('input'));
+    numero.value = 'DOC-SINT-0042';
+    numero.dispatchEvent(new Event('input'));
+    fecha.value = '17/12/2026';
+    fecha.dispatchEvent(new Event('input'));
+    boton(dialogo, 'Registrar')?.click();
+    await fixture.whenStable();
+    const registro = http.expectOne('/api/v1/exportaciones/21/documento-erp');
+    expect(registro.request.body).toEqual({ numeroDocumentoErp: 'DOC-SINT-0042', fechaImportacion: '2026-12-17' });
+  });
+
+  it('CP-046-01-5 «Registrar rechazo» manda lo que dijo el ERP', async () => {
+    const depositada: ExportacionDeLaApi = { ...GENERADA, estado: 'DEPOSITADA' };
+    const { fixture, http, elemento } = await abrir([depositada]);
+    (await accion(elemento.querySelector('.comprobante') as HTMLElement, 'Registrar rechazo', () => fixture.whenStable())).click();
+    await fixture.whenStable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    const detalle = dialogo.querySelector('textarea') as HTMLTextAreaElement;
+    detalle.value = 'La cuenta contable no existe';
+    detalle.dispatchEvent(new Event('input'));
+    boton(dialogo, 'Registrar')?.click();
+    await fixture.whenStable();
+    const rechazo = http.expectOne('/api/v1/exportaciones/21/fallida');
+    expect(rechazo.request.body).toEqual({ errorDetalle: 'La cuenta contable no existe' });
+  });
+
+  it('CP-046-01-6 el archivo se descarga con su nombre y, si falla, el error se explica junto a él (UXA-21)', async () => {
+    const { fixture, elemento } = await abrir([GENERADA]);
+    const descargar = vi.spyOn(TestBed.inject(DescargaArchivoService), 'descargar').mockResolvedValueOnce(undefined);
+    const fila = elemento.querySelector('.comprobante') as HTMLElement;
+    boton(fila, 'Descargar')?.click();
+    await fixture.whenStable();
+    expect(descargar).toHaveBeenCalledWith('/api/v1/exportaciones/21/archivo', 'cxc-diners-2026-11-16-2026-12-03.csv');
+
+    descargar.mockRejectedValueOnce(
+      new HttpErrorResponse({ status: 404, error: { status: 404, quePaso: 'El archivo ya no está en el almacén' } }),
+    );
+    boton(fila, 'Descargar')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(elemento.querySelector('conc-diagnostico')?.textContent).toContain('El archivo ya no está en el almacén');
   });
 });

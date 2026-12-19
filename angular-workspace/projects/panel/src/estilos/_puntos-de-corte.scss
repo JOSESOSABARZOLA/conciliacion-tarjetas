@@ -1,0 +1,20 @@
+// Los puntos de corte del panel (UX-02 01 §7; UXD-15). Las consultas de medios no admiten propiedades personalizadas, así
+// que viven como variables SCSS; en TypeScript, las mismas en app/shared/medidas/medidas.ts.
+// Uso en un componente: `@use 'puntos-de-corte' as pc;` y `@include pc.desde(pc.$escritorio) { … }`.
+
+$medio: 720px;
+$amplio: 1024px;
+$escritorio: 1280px;
+
+@mixin desde($punto) {
+  @media (min-width: $punto) {
+    @content;
+  }
+}
+
+// 0,02 px menos, para no solapar con `desde`.
+@mixin hasta($punto) {
+  @media (max-width: ($punto - 0.02px)) {
+    @content;
+  }
+}

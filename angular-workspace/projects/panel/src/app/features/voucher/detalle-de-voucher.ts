@@ -9,6 +9,8 @@ import { CalculoDelVale, CruceDelVale, DetalleDeVoucher as Detalle } from '../..
 import { TransaccionesApi } from '../../core/api/transacciones-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Cargando } from '../../shared/cargando/cargando';
+import { Comparador, FilaDeComparacion } from '../../shared/comparador/comparador';
+import { formatearFecha, formatearImporte } from '../../shared/formato/formatos';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { Icono } from '../../shared/icono/icono';
@@ -57,14 +59,6 @@ const NOMBRES_COMPARABLES: Record<DatoComparable, string> = {
   valor: 'Valor',
 };
 
-/** Una fila de la comparación: si el dato es llave de la regla y si coincide, tal como lo dice el backend. */
-interface FilaDeComparacion {
-  dato: DatoComparable;
-  nombre: string;
-  llave: boolean;
-  coincide: boolean;
-}
-
 function esComparable(dato: string): dato is DatoComparable {
   return (COMPARABLES as readonly string[]).includes(dato);
 }
@@ -82,6 +76,7 @@ function listaDeOrigen(estado: unknown): string | null {
 @Component({
   selector: 'conc-detalle-de-voucher',
   imports: [
+    Comparador,
     Encabezado,
     RouterLink,
     MatButtonModule,
@@ -95,6 +90,8 @@ function listaDeOrigen(estado: unknown): string | null {
   ],
   templateUrl: './detalle-de-voucher.html',
   styles: `
+    @use 'puntos-de-corte' as pc;
+
     .franja {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
@@ -113,8 +110,8 @@ function listaDeOrigen(estado: unknown): string | null {
       min-width: 0;
     }
     .franja dt {
-      font-size: 12px;
-      line-height: 16px;
+      font-size: 0.75rem;
+      line-height: 1rem;
       font-weight: 500;
       color: var(--conc-texto-secundario);
     }
@@ -125,8 +122,8 @@ function listaDeOrigen(estado: unknown): string | null {
     }
     .franja .valor dd {
       font-family: inherit;
-      font-size: 20px;
-      line-height: 28px;
+      font-size: 1.25rem;
+      line-height: 1.75rem;
       font-weight: 700;
     }
     .cuerpo {
@@ -135,16 +132,20 @@ function listaDeOrigen(estado: unknown): string | null {
       gap: 0 24px;
       align-items: start;
     }
-    @media (min-width: 1100px) {
+    @include pc.desde(pc.$amplio) {
       .cuerpo {
-        grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+        grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr);
       }
     }
     .columna {
       min-width: 0;
     }
+    .cuerpo > .seccion,
     .lateral p {
       margin: 0;
+    }
+    .cuerpo {
+      margin-bottom: var(--conc-espacio-6);
     }
     .calculos,
     .linea-de-tiempo {
@@ -194,31 +195,22 @@ function listaDeOrigen(estado: unknown): string | null {
       display: grid;
       grid-template-columns: max-content 1fr;
       gap: 4px 16px;
+      // En pantalla estrecha, cada dato bajo su nombre, como las demás listas de datos (UXQ-03, AP-431; WCAG 1.4.10)
+      @include pc.hasta(pc.$medio) {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 0;
+      }
+    }
+    .seccion dd + dt {
+      @include pc.hasta(pc.$medio) {
+        margin-top: 8px;
+      }
     }
     .seccion dt {
       color: var(--conc-texto-secundario);
     }
     .seccion dd {
       margin: 0;
-    }
-    .inicio-erp {
-      border-inline-start: 2px solid var(--conc-borde);
-    }
-    .difiere td,
-    .difiere th {
-      font-weight: 700;
-      color: var(--conc-peligro);
-      background: var(--conc-peligro-suave);
-    }
-    .llave {
-      margin-inline-start: 8px;
-      padding: 0 6px;
-      border-radius: 4px;
-      background: var(--conc-llave);
-      color: var(--conc-texto);
-      font-size: 11px;
-      line-height: 16px;
-      font-weight: 600;
     }
     .por-confirmar {
       display: flex;
@@ -238,7 +230,7 @@ export class DetalleDeVoucher implements OnInit {
   private readonly router = inject(Router);
   private readonly listaGuardada = listaDeOrigen(inject(Location).getState());
 
-  /** El corte y el vale de la ruta {@code cortes/:corteId/vouchers/:transaccionId}. */
+  /** El corte y el vale de la ruta {@code cortes/:corteId/vales/:transaccionId}. */
   readonly corteId = input.required<string>();
   readonly transaccionId = input.required<string>();
 
@@ -248,10 +240,11 @@ export class DetalleDeVoucher implements OnInit {
    * mismo corte; si no la hay, se va al corte sin filtros.
    */
   protected readonly volverAlCorte = computed(() => {
-    const corte = `/cortes/${this.corte()}`;
+    // La lista de vales del corte está en su pestaña (UXD-20): se vuelve a ella, con sus filtros si se guardaron
+    const lista = `/cortes/${this.corte()}/vales`;
     const guardada = this.listaGuardada;
-    const esDeEsteCorte = guardada !== null && (guardada === corte || guardada.startsWith(`${corte}?`));
-    return this.router.parseUrl(esDeEsteCorte ? guardada : corte);
+    const esDeEsteCorte = guardada !== null && (guardada === lista || guardada.startsWith(`${lista}?`));
+    return this.router.parseUrl(esDeEsteCorte ? guardada : lista);
   });
   /** Al volver, la lista pone el foco en este voucher. */
   protected readonly alVolver = computed(() => ({ enfocar: Number(this.transaccionId()) }));
@@ -260,6 +253,13 @@ export class DetalleDeVoucher implements OnInit {
   protected readonly error = signal<Diagnostico | null>(null);
 
   async ngOnInit(): Promise<void> {
+    await this.cargar();
+  }
+
+  /** Lee el vale; tras un error, «Volver a intentar» lo vuelve a pedir (UXS-10). */
+  protected async cargar(): Promise<void> {
+    this.error.set(null);
+    this.noEncontrado.set(false);
     try {
       this.detalle.set(await firstValueFrom(this.api.detalle(Number(this.transaccionId()))));
     } catch (error) {
@@ -272,19 +272,38 @@ export class DetalleDeVoucher implements OnInit {
   }
 
   /**
-   * La comparación del vale con su cuenta por cobrar: primero las llaves de la regla, en el orden del pack, y después
-   * los demás datos. Si coinciden lo dice el backend, que compara los datos normalizados: el panel no compara.
+   * La comparación del vale con su cuenta por cobrar (UXC-26): lo que no coincide va primero (lo ordena el comparador);
+   * después, las llaves de la regla en el orden del pack y los demás datos. Si coinciden lo dice el backend, que compara
+   * los datos normalizados: el panel no compara. El asiento solo existe en el ERP.
    */
-  protected filas(cruce: CruceDelVale): FilaDeComparacion[] {
+  protected readonly comparacion = computed<FilaDeComparacion[]>(() => {
+    const detalle = this.detalle();
+    const cruce = detalle?.cruce;
+    if (!detalle || !cruce) {
+      return [];
+    }
+    const { vale } = detalle;
+    const cuenta = cruce.cuentaPorCobrar;
+    const valores: Record<DatoComparable, [string | null, string | null]> = {
+      lote: [vale.lote, cuenta.lote],
+      voucher: [vale.voucher, cuenta.voucher],
+      autorizacion: [vale.autorizacion, cuenta.autorizacion],
+      fecha: [formatearFecha(vale.fecha), formatearFecha(cuenta.fecha)],
+      valor: [formatearImporte(vale.valor), formatearImporte(cuenta.valor)],
+    };
     const llaves = cruce.llaves.filter(esComparable);
     const resto = COMPARABLES.filter((dato) => !llaves.includes(dato));
-    return [...llaves, ...resto].map((dato) => ({
-      dato,
-      nombre: NOMBRES_COMPARABLES[dato],
-      llave: llaves.includes(dato),
-      coincide: !cruce.noCoinciden.includes(dato),
-    }));
-  }
+    return [
+      ...[...llaves, ...resto].map((dato) => ({
+        dato: NOMBRES_COMPARABLES[dato],
+        a: valores[dato][0],
+        b: valores[dato][1],
+        llave: llaves.includes(dato),
+        coincide: !cruce.noCoinciden.includes(dato),
+      })),
+      { dato: 'Asiento', a: null, b: cuenta.asiento, coincide: null, nota: 'Solo en el ERP' },
+    ];
+  });
 
   protected concepto(calculo: CalculoDelVale): string {
     return CONCEPTOS[calculo.concepto] ?? calculo.concepto;

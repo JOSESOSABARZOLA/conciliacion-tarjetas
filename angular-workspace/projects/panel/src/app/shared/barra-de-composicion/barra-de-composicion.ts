@@ -67,7 +67,7 @@ export interface SegmentoDeComposicion {
       gap: 2px;
       height: 14px;
       margin-bottom: 12px;
-      border-radius: 999px;
+      border-radius: var(--conc-radio-pildora);
       overflow: hidden;
       background: var(--conc-separador);
     }
@@ -80,7 +80,7 @@ export interface SegmentoDeComposicion {
       width: 10px;
       height: 10px;
       margin-right: 8px;
-      border-radius: 3px;
+      border-radius: var(--conc-radio-pequeno);
       vertical-align: 0;
     }
     .segmento--exito {

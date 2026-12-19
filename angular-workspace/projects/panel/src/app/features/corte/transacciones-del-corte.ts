@@ -24,6 +24,7 @@ import { debounceTime, firstValueFrom } from 'rxjs';
 import { FiltrosDeTransacciones, Pagina, TransaccionDelCorte } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
 import { diagnosticoDe } from '../../core/http/problema';
+import { DescargaArchivoService } from '../../core/descargas/descarga-archivo';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { Icono } from '../../shared/icono/icono';
 import { ESTADOS_DEL_VOUCHER } from './estados-del-voucher';
@@ -138,6 +139,10 @@ export class TransaccionesDelCorte {
   protected readonly error = signal<Diagnostico | null>(null);
   private readonly elegidos = signal<FiltrosDeTransacciones>({ estados: [], marca: null, texto: null });
   protected readonly exportacion = computed(() => this.cortes.rutaDeLaExportacion(this.corteId(), this.elegidos()));
+  private readonly descargas = inject(DescargaArchivoService);
+  /** La exportación pasa por la API con su error explicado, como las demás descargas (UXQ-06; UXA-21; UXV-18). */
+  protected readonly exportando = signal(false);
+  protected readonly errorDeExportacion = signal<Diagnostico | null>(null);
   /** La dirección de la lista tal como está, que «Ver detalle» guarda para «Volver al corte» (AP-305). */
   protected readonly direccion = signal(this.router.url);
   private porEnfocar = voucherPorEnfocar(inject(Location).getState());
@@ -238,5 +243,20 @@ export class TransaccionesDelCorte {
       },
       { injector: this.injector },
     );
+  }
+
+  protected async exportar(): Promise<void> {
+    if (this.exportando()) {
+      return;
+    }
+    this.exportando.set(true);
+    this.errorDeExportacion.set(null);
+    try {
+      await this.descargas.descargar(this.exportacion(), 'vales-del-corte.xlsx');
+    } catch (error) {
+      this.errorDeExportacion.set(diagnosticoDe(error));
+    } finally {
+      this.exportando.set(false);
+    }
   }
 }

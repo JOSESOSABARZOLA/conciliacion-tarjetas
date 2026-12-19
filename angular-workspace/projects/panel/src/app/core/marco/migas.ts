@@ -1,8 +1,10 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map, startWith, tap } from 'rxjs';
-import { formatearRangoDeFechas } from '../../shared/formato/formatos';
+import { nombreDelCorte } from '../../shared/formato/formatos';
+import { hasta, PUNTOS_DE_CORTE } from '../../shared/medidas/medidas';
 import { CorteConocido, CortesConocidos } from './cortes-conocidos';
 
 /** Un nivel de las migas: con ruta, se puede volver a él. */
@@ -23,7 +25,14 @@ export interface Miga {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink],
   template: `
-    @if (migas().length > 0) {
+    @if (estrecha()) {
+      <!-- En pantalla estrecha, solo «Volver» al nivel anterior (UXC-13; RESPONSIVE_DESIGN §2) -->
+      @if (volverA(); as anterior) {
+        <nav class="migas" aria-label="Migas de pan">
+          <a class="volver" [routerLink]="anterior.ruta">‹ Volver a {{ anterior.texto }}</a>
+        </nav>
+      }
+    } @else if (migas().length > 0) {
       <nav class="migas" aria-label="Migas de pan">
         <ol>
           @for (miga of migas(); track $index; let ultima = $last) {
@@ -47,17 +56,24 @@ export interface Miga {
       margin: 0 0 12px;
       padding: 0;
       list-style: none;
-      font-size: 13px;
-      line-height: 18px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
       color: var(--conc-texto-secundario);
     }
     .migas li + li::before {
-      content: '/';
+      /* El separador es decorativo: el lector de pantalla no lo lee */
+      content: '/' / '';
       margin-right: 6px;
       color: var(--conc-borde-control);
     }
     .migas a {
       color: var(--conc-texto-secundario);
+    }
+    .migas .volver {
+      display: inline-block;
+      margin: 0 0 12px;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
     }
     .migas a:hover {
       color: var(--conc-marca-intenso);
@@ -82,6 +98,19 @@ export class Migas {
     ),
     { initialValue: null },
   );
+
+  protected readonly estrecha = toSignal(
+    inject(BreakpointObserver)
+      .observe(hasta(PUNTOS_DE_CORTE.medio))
+      .pipe(map((estado) => estado.matches)),
+    { initialValue: false },
+  );
+
+  /** El nivel anterior con ruta: adónde lleva «Volver» en pantalla estrecha. */
+  protected readonly volverA = computed(() => {
+    const conRuta = this.migas().filter((miga, i, todas) => miga.ruta !== null && i < todas.length - 1);
+    return conRuta.at(-1) ?? null;
+  });
 
   protected readonly migas = computed(() => {
     const pantalla = this.pantalla();
@@ -110,16 +139,15 @@ export function migasDe(raiz: ActivatedRouteSnapshot, corte?: CorteConocido): Mi
     return [];
   }
   const corteId = ruta.paramMap.get('corteId');
-  const esElCorte = ruta.routeConfig?.path === 'cortes/:corteId';
+  const esElCorte = ruta.routeConfig?.path === 'cortes/:corteId' || ruta.data['esElCorte'] === true;
   const migas: Miga[] = [
-    { texto: 'Inicio', ruta: ['/dashboard'] },
+    { texto: 'Resumen', ruta: ['/dashboard'] },
     { texto: corteId && corte ? corte.liquidador : modulo, ruta: null },
   ];
   if (corteId) {
-    const nombreDelCorte = corte
-      ? `Corte del ${formatearRangoDeFechas(corte.fechaDesde, corte.fechaHasta)}`
-      : `Corte ${corteId}`;
-    migas.push({ texto: nombreDelCorte, ruta: esElCorte ? null : ['/cortes', corteId] });
+    // Las fechas de sus vales, no la semana calculada (AP-442)
+    const nombre = corte ? nombreDelCorte(corte) : `Corte ${corteId}`;
+    migas.push({ texto: nombre, ruta: esElCorte ? null : ['/cortes', corteId] });
     if (esElCorte) {
       return migas;
     }

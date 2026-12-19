@@ -1,3 +1,5 @@
+@use 'puntos-de-corte' as pc;
+
 :host {
   display: block;
   height: 100dvh;
@@ -15,7 +17,7 @@
 // (AP-240; plan del rediseño §5).
 .menu {
   --mat-sidenav-container-background-color: var(--conc-marca);
-  --mat-sidenav-container-text-color: #ffffff;
+  --mat-sidenav-container-text-color: var(--conc-sobre-marca);
   --mat-sidenav-container-divider-color: transparent;
   --mat-sidenav-container-shape: 0;
   width: var(--conc-ancho-menu);
@@ -34,8 +36,8 @@
 .placa {
   display: inline-flex;
   padding: 6px 12px;
-  border-radius: 10px;
-  background: #ffffff;
+  border-radius: var(--conc-radio-control);
+  background: var(--conc-sobre-marca);
 
   picture {
     display: block;
@@ -49,20 +51,20 @@
 }
 
 .aplicacion {
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 0.75rem;
+  line-height: 1rem;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--conc-sobre-marca);
 }
 
 .grupo {
   margin: 20px 12px 6px;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 0.75rem;
+  line-height: 1rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #ffffff;
+  color: var(--conc-sobre-marca);
 }
 
 .menu ul {
@@ -81,23 +83,23 @@
   min-height: 40px;
   padding: 0 12px;
   border-radius: var(--conc-radio-control);
-  color: #ffffff;
+  color: var(--conc-sobre-marca);
   text-decoration: none;
   font-weight: 500;
 }
 
 .menu a:hover {
   background: var(--conc-marca-intenso);
-  color: #ffffff;
+  color: var(--conc-sobre-marca);
 }
 
 .menu a:focus-visible {
-  outline: 2px solid #ffffff;
+  outline: 2px solid var(--conc-sobre-marca);
   outline-offset: 2px;
 }
 
 .menu a.activo {
-  background: #ffffff;
+  background: var(--conc-sobre-marca);
   color: var(--conc-marca-oscuro);
   font-weight: 600;
 }
@@ -105,12 +107,18 @@
 .principal {
   display: flex;
   flex-direction: column;
+  // Lo que se desplaza es este contenido: al llevar el foco a un elemento, queda por debajo de la barra fija (2.4.11)
+  scroll-padding-top: calc(var(--conc-alto-barra) + var(--conc-espacio-2));
+}
+
+.contenido:focus {
+  outline: none;
 }
 
 .barra {
   position: sticky;
   top: 0;
-  z-index: 3;
+  z-index: var(--conc-capa-barra);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -136,21 +144,21 @@
   border-radius: 50%;
   background: var(--conc-marca-suave);
   color: var(--conc-marca-intenso);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
 .usuario {
   display: flex;
   flex-direction: column;
-  line-height: 18px;
+  line-height: 1.125rem;
 
   .nombre {
     font-weight: 600;
   }
 
   .rol {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--conc-texto-secundario);
   }
 }
@@ -184,7 +192,7 @@
   padding: 0;
 }
 
-@media (max-width: 719.98px) {
+@include pc.hasta(pc.$medio) {
   .barra {
     padding: 0 12px;
   }
@@ -195,4 +203,17 @@
   .contenido {
     padding: 16px 16px 32px;
   }
+}
+
+// «Último corte abierto» con su liquidador y sus fechas debajo (NAV-3)
+.texto-del-enlace {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.detalle-del-enlace {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 400;
 }
