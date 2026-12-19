@@ -6,6 +6,7 @@ import { MatSidenavModule } from '@angular/material/sidenav';
 import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { Icono } from '../../shared/icono/icono';
+import { AvisoDeSesion } from '../sesion/aviso-de-sesion';
 import { Sesion } from '../sesion/sesion';
 import { CorteReciente } from './corte-reciente';
 import { CortesConocidos } from './cortes-conocidos';
@@ -46,6 +47,7 @@ export class Marco {
   private readonly router = inject(Router);
   private readonly corteReciente = inject(CorteReciente);
   private readonly cortesConocidos = inject(CortesConocidos);
+  private readonly avisoDeSesion = inject(AvisoDeSesion);
   protected readonly logotipo = LOGOTIPO;
 
   protected readonly estrecha = toSignal(
@@ -72,6 +74,8 @@ export class Marco {
 
   constructor() {
     inject(FocoAlNavegar).iniciar();
+    // UXC-32: avisa antes de que la sesión venza por inactividad (UXQ-05; WCAG 2.2.1)
+    this.avisoDeSesion.iniciar();
     effect(() => {
       const corteId = this.pantalla().corteId;
       if (corteId) {
@@ -160,6 +164,7 @@ export class Marco {
   protected async salir(): Promise<void> {
     await this.sesion.cerrar();
     this.corteReciente.olvidar();
+    this.avisoDeSesion.anunciarCierre();
     this.elegido.set(null);
     await this.router.navigateByUrl('/acceso');
   }

@@ -2,6 +2,7 @@ import { provideHttpClient, withInterceptors, withXhr, withXsrfConfiguration } f
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter, RouteReuseStrategy, TitleStrategy, withComponentInputBinding, withRouterConfig } from '@angular/router';
 import { routes } from './app.routes';
+import { actividadDeSesion } from './core/http/actividad-de-sesion';
 import { reintento } from './core/http/reintento';
 import { sesionVencida } from './core/http/sesion-vencida';
 import { TituloDeLaPagina } from './core/marco/titulo-de-la-pagina';
@@ -21,8 +22,9 @@ export const appConfig: ApplicationConfig = {
       // XHR y no Fetch, el de Angular por omisión: solo XHR informa el avance de una subida (AP-320)
       withXhr(),
       withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }),
-      // Primero el reintento de las consultas por fallos pasajeros (UXD-24); después, la sesión vencida (NAV-5)
-      withInterceptors([reintento, sesionVencida]),
+      // Primero el reintento de las consultas por fallos pasajeros (UXD-24); después, la sesión vencida (NAV-5); al final,
+      // la actividad para el aviso de sesión (UXC-32), que así anota cada respuesta, también la de cada reintento
+      withInterceptors([reintento, sesionVencida, actividadDeSesion]),
     ),
   ],
 };

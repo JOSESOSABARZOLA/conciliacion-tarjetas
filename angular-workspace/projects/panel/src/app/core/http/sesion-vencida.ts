@@ -17,12 +17,17 @@ export const sesionVencida: HttpInterceptorFn = (peticion, siguiente) => {
       const esDeLaSesion = peticion.url.endsWith('/me') || peticion.url.includes('/auth/');
       if (error instanceof HttpErrorResponse && error.status === 401 && !esDeLaSesion) {
         sesion.olvidar();
-        const vuelta = vueltaSegura(router.url);
-        void router.navigate(['/acceso'], {
-          queryParams: { [PARAMETRO_MOTIVO]: SESION_VENCIDA, ...(vuelta ? { [PARAMETRO_VUELTA]: vuelta } : {}) },
-        });
+        llevarAlAccesoPorVencimiento(router);
       }
       return throwError(() => error);
     }),
   );
 };
+
+/** Al acceso, con el aviso de que la sesión venció y la pantalla a la que volver. También lo usa el aviso (UXC-32). */
+export function llevarAlAccesoPorVencimiento(router: Router): void {
+  const vuelta = vueltaSegura(router.url);
+  void router.navigate(['/acceso'], {
+    queryParams: { [PARAMETRO_MOTIVO]: SESION_VENCIDA, ...(vuelta ? { [PARAMETRO_VUELTA]: vuelta } : {}) },
+  });
+}
