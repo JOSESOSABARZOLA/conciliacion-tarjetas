@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.35.1-borrador
-  description: '**0.35.1-borrador (AP-411, 17-dic-2026):** solo descripción: `bancoListo` de las etapas del corte (OPA-021) y de `ResumenEstadoDeCuenta` exige además un estado de cuenta con créditos en las fechas del corte, o alguna liquidación ya pagada. Sin él, conciliar, la plantilla y el archivo para el ERP responden `BANCO_PENDIENTE`. La interfaz no cambia.
+  version: 0.36.0-borrador
+  description: '**0.36.0-borrador (AP-442, AP-443, 19-dic-2026):** las fechas reales de los vales, solo para mostrar. `getCortesX`, `getCortes` y las tarjetas de `getDashboard` suman `valesDesde` y `valesHasta`: la fecha del vale más antiguo y la del más reciente del corte, tal como constan en los archivos, sin los anulados. `LiquidacionContraEstadoDeCuenta` suma lo mismo para los vales de cada liquidación. No se calcula ninguna fecha: el periodo del corte sigue siendo `fechaDesde` a `fechaHasta`, la semana de miércoles a martes con que se cruzan el estado de cuenta y los reportes, y `fechaCorte` no cambia. Solo suma: nada de lo anterior cambia.
+
+  **0.35.1-borrador (AP-411, 17-dic-2026):** solo descripción: `bancoListo` de las etapas del corte (OPA-021) y de `ResumenEstadoDeCuenta` exige además un estado de cuenta con créditos en las fechas del corte, o alguna liquidación ya pagada. Sin él, conciliar, la plantilla y el archivo para el ERP responden `BANCO_PENDIENTE`. La interfaz no cambia.
 
   **0.35.0-borrador (AP-407, 17-dic-2026):** los archivos rechazados de una entrega, a la vista (SCR-003, SCR-006). `postArchivos` (OPA-006) suma `rechazados`: los archivos de un ZIP que no se aceptaron, con su motivo, aunque la entrega quede validada con los demás; también si el ZIP se rechaza entero. `getCortesX` (OPA-021) suma `archivosRechazados`: los de las entregas del corte que siguen rechazados. Con alguno, el corte está incompleto; es un aviso y no impide preparar ni conciliar. Se va al anular el archivo rechazado. Nuevo esquema `ArchivoRechazado`. Solo suma: nada de lo anterior cambia.
 
@@ -399,6 +401,18 @@ paths:
                         fechaHasta:
                           type: string
                           format: date
+                        valesDesde:
+                          type:
+                          - string
+                          - 'null'
+                          format: date
+                          description: 'La fecha del vale más antiguo del corte, tal como consta en el archivo (fecha_vale). Solo para mostrar: no se calcula ninguna fecha. Nula si no tiene vales (0.36.0-borrador; AP-442)'
+                        valesHasta:
+                          type:
+                          - string
+                          - 'null'
+                          format: date
+                          description: 'La fecha del vale más reciente del corte, tal como consta en el archivo (fecha_vale). Solo para mostrar. Nula si no tiene vales (0.36.0-borrador; AP-442)'
                         corteId:
                           type: integer
                           format: int64
@@ -2240,6 +2254,18 @@ paths:
                     fechaHasta:
                       type: string
                       format: date
+                    valesDesde:
+                      type:
+                      - string
+                      - 'null'
+                      format: date
+                      description: 'La fecha del vale más antiguo del corte, tal como consta en el archivo (fecha_vale). Solo para mostrar: no se calcula ninguna fecha. Nula si no tiene vales (0.36.0-borrador; AP-442)'
+                    valesHasta:
+                      type:
+                      - string
+                      - 'null'
+                      format: date
+                      description: 'La fecha del vale más reciente del corte, tal como consta en el archivo (fecha_vale). Solo para mostrar. Nula si no tiene vales (0.36.0-borrador; AP-442)'
                     estado:
                       type: string
                       enum:
@@ -2338,6 +2364,18 @@ paths:
                   fechaHasta:
                     type: string
                     format: date
+                  valesDesde:
+                    type:
+                    - string
+                    - 'null'
+                    format: date
+                    description: 'La fecha del vale más antiguo del corte, tal como consta en el archivo (fecha_vale). Solo para mostrar: no se calcula ninguna fecha. Nula si no tiene vales (0.36.0-borrador; AP-442)'
+                  valesHasta:
+                    type:
+                    - string
+                    - 'null'
+                    format: date
+                    description: 'La fecha del vale más reciente del corte, tal como consta en el archivo (fecha_vale). Solo para mostrar. Nula si no tiene vales (0.36.0-borrador; AP-442)'
                   estado:
                     type: string
                     enum:
@@ -10264,6 +10302,18 @@ components:
           - string
           - 'null'
           format: date
+        valesDesde:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: 'La fecha del vale más antiguo de la liquidación, tal como consta en el archivo (fecha_vale). Solo para mostrar: no se calcula ninguna fecha. Nula si no tiene vales (0.36.0-borrador; AP-442)'
+        valesHasta:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: 'La fecha del vale más reciente de la liquidación, tal como consta en el archivo (fecha_vale). Solo para mostrar. Nula si no tiene vales (0.36.0-borrador; AP-442)'
         sumas:
           $ref: '#/components/schemas/SumasDeLiquidacion'
         valorEsperado:
