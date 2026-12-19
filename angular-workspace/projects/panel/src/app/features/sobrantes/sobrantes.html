@@ -81,9 +81,16 @@
                     <mat-checkbox
                       [checked]="seleccion().has(sobrante.id)"
                       [disabled]="sobrante.estado !== 'REGISTRADO'"
+                      [disabledInteractive]="true"
+                      [aria-describedby]="sobrante.estado === 'REGISTRADO' ? '' : 'motivo-elegir-sobrante-' + sobrante.id"
                       (change)="elegir(sobrante, $event.checked)"
                       [aria-label]="'Elegir el sobrante ' + sobrante.id"
                     />
+                    @if (sobrante.estado !== 'REGISTRADO') {
+                      <span [id]="'motivo-elegir-sobrante-' + sobrante.id" class="solo-lector">
+                        Solo se eligen los sobrantes registrados.
+                      </span>
+                    }
                   </td>
                 }
                 <td class="fecha" [class.columna-fija]="!puedeOperar()">{{ sobrante.fecha | fecha }}</td>

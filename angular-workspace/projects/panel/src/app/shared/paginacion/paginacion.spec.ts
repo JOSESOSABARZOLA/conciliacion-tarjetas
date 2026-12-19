@@ -29,7 +29,12 @@ describe('Paginacion (iteración 2, plan 1.9)', () => {
   it('CP-RNF070-42 en la última página el rango acaba en el total; con una sola página no hay botones; sin nada, no se muestra', () => {
     const ultima = abrir({ page: 71, size: 50, totalElements: 3567, totalPages: 72 });
     expect(ultima.elemento.querySelector('.rango')?.textContent).toBe('3.551–3.567 de 3.567 vales');
-    expect(ultima.boton('Siguiente').disabled).toBe(true);
+    // Deshabilitado sin perder el foco, con la página en que está como motivo (UXV-16), y no pide nada
+    const siguiente = ultima.boton('Siguiente');
+    expect(siguiente.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(siguiente.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Página 72 de 72');
+    siguiente.click();
+    expect(ultima.pedidas).toEqual([]);
 
     const una = abrir({ page: 0, size: 50, totalElements: 3, totalPages: 1 });
     expect(una.elemento.querySelector('.rango')?.textContent).toBe('1–3 de 3 vales');

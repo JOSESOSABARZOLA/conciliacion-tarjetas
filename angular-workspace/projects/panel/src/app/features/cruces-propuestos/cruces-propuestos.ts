@@ -320,6 +320,17 @@ export class CrucesPropuestos implements OnInit {
     () => this.sinOtraCandidata().length > 0 && this.sinOtraCandidata().every((cruce) => this.seleccion().has(cruce.matchId)),
   );
   protected readonly seConfirmaEnLote = seConfirmaEnLote;
+
+  /** Por qué un cruce no se elige para confirmar junto con otros (UXV-16). */
+  protected motivoParaNoElegir(cruce: CrucePropuesto): string {
+    if (cruce.estado !== 'PROPUESTO') {
+      return 'Ya no está propuesto.';
+    }
+    if (cruce.candidatasAlternas > 0) {
+      return 'Tiene otras candidatas: se confirma de uno en uno.';
+    }
+    return 'Cruzó solo por importe: se confirma de uno en uno.';
+  }
   protected readonly maximoDeOtras = MAXIMO_DE_OTRAS;
 
   async ngOnInit(): Promise<void> {

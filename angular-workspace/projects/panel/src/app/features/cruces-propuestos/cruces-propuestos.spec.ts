@@ -244,8 +244,10 @@ describe('CrucesPropuestos', () => {
     const fila = elemento.querySelectorAll('.cruce')[1];
     expect(fila.textContent).toContain('En el ERP hay otra cuenta por cobrar con el mismo lote, número de vale y autorización, pero con otro importe; se propone la única con el importe del vale');
     expect(boton(fila, 'Elegir otra')).toBeUndefined();
-    expect(casilla(fila).disabled).toBe(true);
-    expect(casilla(elemento.querySelectorAll('.cruce')[0]).disabled).toBe(false);
+    expect(casilla(fila).getAttribute('aria-disabled')).toBe('true');
+    // Y dice por qué (UXV-16)
+    expect(document.getElementById(casilla(fila).getAttribute('aria-describedby') ?? '')?.textContent).toContain('de uno en uno');
+    expect(casilla(elemento.querySelectorAll('.cruce')[0]).getAttribute('aria-disabled')).not.toBe('true');
 
     boton(fila, 'Confirmar').click();
     await estable();
@@ -367,7 +369,7 @@ describe('CrucesPropuestos', () => {
     });
 
     const filas = elemento.querySelectorAll('.cruce');
-    expect(casilla(filas[2]).disabled).toBe(true);
+    expect(casilla(filas[2]).getAttribute('aria-disabled')).toBe('true');
     casilla(filas[1]).click();
     await estable();
     boton(elemento, 'Confirmar los elegidos').click();

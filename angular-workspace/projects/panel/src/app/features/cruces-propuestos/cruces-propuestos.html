@@ -48,10 +48,17 @@
         <mat-checkbox
           [checked]="todosElegidos()"
           [disabled]="sinOtraCandidata().length === 0"
+          [disabledInteractive]="true"
+          [aria-describedby]="sinOtraCandidata().length === 0 ? 'motivo-elegir-todos' : ''"
           (change)="elegirTodos($event.checked)"
         >
           Elegir todos los que se pueden confirmar juntos
         </mat-checkbox>
+        @if (sinOtraCandidata().length === 0) {
+          <span id="motivo-elegir-todos" class="solo-lector">
+            En esta página ninguno se confirma junto con otros: cada uno se confirma de uno en uno.
+          </span>
+        }
       </div>
     }
     <ul class="cruces">
@@ -64,9 +71,14 @@
                 <mat-checkbox
                   [checked]="seleccion().has(cruce.matchId)"
                   [disabled]="!seConfirmaEnLote(cruce)"
+                  [disabledInteractive]="true"
+                  [aria-describedby]="seConfirmaEnLote(cruce) ? '' : 'motivo-elegir-' + cruce.matchId"
                   (change)="elegir(cruce, $event.checked)"
                   [aria-label]="'Elegir el cruce del vale ' + (cruce.vale.voucher ?? cruce.matchId)"
                 />
+                @if (!seConfirmaEnLote(cruce)) {
+                  <span [id]="'motivo-elegir-' + cruce.matchId" class="solo-lector">{{ motivoParaNoElegir(cruce) }}</span>
+                }
               }
               <h3 [id]="'cruce-' + cruce.matchId">
                 Vale <span class="mono">{{ cruce.vale.voucher ?? '—' }}</span> ·

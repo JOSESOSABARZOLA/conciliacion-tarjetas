@@ -35,8 +35,16 @@ export interface MetadatosDePagina {
         }
         @if (pagina().totalPages > 1) {
           <div class="pasar">
-            <span class="numero-de-pagina">Página {{ pagina().page + 1 }} de {{ conMiles(pagina().totalPages) }}</span>
-            <button mat-stroked-button type="button" [disabled]="pagina().page === 0" (click)="ir(-1)">
+            <span class="numero-de-pagina" [id]="id">Página {{ pagina().page + 1 }} de {{ conMiles(pagina().totalPages) }}</span>
+            <!-- En los extremos, deshabilitados sin perder el foco y con la página en que está como motivo (UXV-16) -->
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="pagina().page === 0"
+              [disabledInteractive]="true"
+              [attr.aria-describedby]="pagina().page === 0 ? id : null"
+              (click)="ir(-1)"
+            >
               <conc-icono nombre="anterior" />
               Anterior
             </button>
@@ -44,6 +52,8 @@ export interface MetadatosDePagina {
               mat-stroked-button
               type="button"
               [disabled]="pagina().page + 1 >= pagina().totalPages"
+              [disabledInteractive]="true"
+              [attr.aria-describedby]="pagina().page + 1 >= pagina().totalPages ? id : null"
               (click)="ir(1)"
             >
               Siguiente
@@ -97,6 +107,8 @@ export interface MetadatosDePagina {
   `,
 })
 export class Paginacion {
+  /** Para enlazar el número de página como motivo de un botón deshabilitado. */
+  protected readonly id = `numero-de-pagina-${++instancias}`;
   readonly pagina = input.required<MetadatosDePagina>();
   /** Qué se pagina, en plural: «vouchers», «archivos». */
   readonly nombre = input.required<string>();
@@ -124,9 +136,15 @@ export class Paginacion {
   }
 
   protected ir(paso: -1 | 1): void {
-    this.cambio.emit(this.pagina().page + paso);
+    const destino = this.pagina().page + paso;
+    if (destino < 0 || destino >= this.pagina().totalPages) {
+      return;
+    }
+    this.cambio.emit(destino);
   }
 }
+
+let instancias = 0;
 
 /** Un entero con punto de miles, como en Ecuador: 3567 → «3.567». */
 export function conMiles(numero: number): string {

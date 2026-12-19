@@ -166,9 +166,16 @@
                   <mat-checkbox
                     [checked]="todosElegidos()"
                     [disabled]="tratables().length === 0"
+                    [disabledInteractive]="true"
+                    [aria-describedby]="tratables().length === 0 ? 'motivo-elegir-todos-los-errores' : ''"
                     (change)="elegirTodos($event.checked)"
                     aria-label="Elegir todos los errores que se pueden tratar"
                   />
+                  @if (tratables().length === 0) {
+                    <span id="motivo-elegir-todos-los-errores" class="solo-lector">
+                      En esta página ningún error admite una acción.
+                    </span>
+                  }
                 </th>
               }
               <th scope="col">Vale</th>
@@ -196,9 +203,16 @@
                     <mat-checkbox
                       [checked]="seleccion().has(fila.id)"
                       [disabled]="fila.accionesDisponibles.length === 0"
+                      [disabledInteractive]="true"
+                      [aria-describedby]="fila.accionesDisponibles.length === 0 ? 'motivo-elegir-error-' + fila.id : ''"
                       (change)="elegir(fila, $event.checked)"
                       [aria-label]="'Elegir el error del vale ' + (fila.voucher ?? fila.id)"
                     />
+                    @if (fila.accionesDisponibles.length === 0) {
+                      <span [id]="'motivo-elegir-error-' + fila.id" class="solo-lector">
+                        En su estado no admite ninguna acción.
+                      </span>
+                    }
                   </td>
                 }
                 <td class="mono">{{ fila.voucher ?? '—' }}</td>

@@ -74,6 +74,20 @@ describe('Sobrantes', () => {
     expect(boton(filas[1], 'Devolver a errores')).toBeUndefined();
   });
 
+  it('CP-RNF070-141 la casilla de un sobrante que no se puede elegir dice por qué y no se marca (UXV-16)', async () => {
+    const { http, estable, elemento } = await abrir('7');
+    http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush(PAGINA);
+    await estable();
+
+    const casilla = elemento.querySelectorAll('tbody tr')[1].querySelector('input[type="checkbox"]') as HTMLInputElement;
+    expect(casilla.getAttribute('aria-disabled')).toBe('true');
+    const motivo = document.getElementById(casilla.getAttribute('aria-describedby') ?? '');
+    expect(motivo?.textContent?.trim()).toBe('Solo se eligen los sobrantes registrados.');
+    casilla.click();
+    await estable();
+    expect(elemento.querySelector('[aria-label^="Acciones sobre"]')).toBeNull();
+  });
+
   it('CP-039-02-3 devolver a errores pide el motivo y avisa el error nuevo', async () => {
     const { http, estable, elemento } = await abrir();
     http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush(PAGINA);

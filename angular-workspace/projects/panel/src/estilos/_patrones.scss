@@ -34,6 +34,9 @@
 
 // Una tabla que no cabe se desplaza dentro de su caja: la página nunca se desplaza a lo ancho.
 .caja-tabla {
+  // Bloque contenedor de lo absoluto de dentro (los textos solo para el lector de pantalla de las celdas): sin él,
+  // escapan del recorte y el contenido entero se desplaza a lo ancho (UXV-17)
+  position: relative;
   overflow-x: auto;
   max-width: 100%;
 
