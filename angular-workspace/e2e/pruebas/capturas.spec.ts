@@ -74,7 +74,7 @@ const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica; antes?
   { nombre: 'historico', ruta: '/historico?buscado=si', api: () => apiDeLasConsultas() },
   {
     nombre: 'reglas',
-    ruta: '/bank-packs/1',
+    ruta: '/bank-packs/1?contra=9',
     api: () => apiDeLasConsultas(),
     antes: (page) => page.getByRole('button', { name: 'Ver diferencias' }).click(),
   },

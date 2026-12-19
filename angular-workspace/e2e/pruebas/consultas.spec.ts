@@ -39,6 +39,18 @@ test.describe('Exportables, histórico y reglas (rediseño, plan §7)', () => {
     expect(sinRespuesta).toEqual([]);
   });
 
+  test('CP-RNF070-139 la comparación de reglas sobrevive a recargar, con el cambio en palabras (UXS-16)', async ({ page }) => {
+    await conApiSintetica(page, apiDeLasConsultas());
+    await page.goto('/bank-packs/1');
+    await page.getByRole('button', { name: 'Ver diferencias' }).click();
+    await expect(page).toHaveURL(/contra=9/);
+
+    await page.reload();
+    const diferencias = page.getByRole('region', { name: /Diferencias de 0.19.0 a 0.20.0/ });
+    await expect(diferencias).toContainText('Cambiado');
+    await expect(diferencias).not.toContainText('CAMBIADO');
+  });
+
   test('CP-RNF070-25 a 400 px exportables, histórico y reglas no se desplazan a lo ancho', async ({ page }) => {
     await page.setViewportSize({ width: 400, height: 800 });
     await conApiSintetica(page, apiDeLasConsultas());

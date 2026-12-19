@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { ReglasDelLiquidador, VersionDeReglas } from '../../core/api/contrato';
 import { Reglas } from './reglas';
 
@@ -71,5 +71,46 @@ describe('Reglas', () => {
 
     expect(elemento.textContent).toContain('Diferencias de 0.8.0 a 0.9.0');
     expect(elemento.textContent).toContain('/pack_version');
+    // El cambio en palabras, no el código del servidor (UXS-16)
+    expect(elemento.querySelector('[aria-labelledby="titulo-diferencias"] tbody')?.textContent).toContain('Cambiado');
+    expect(elemento.querySelector('[aria-labelledby="titulo-diferencias"] tbody')?.textContent).not.toContain('CAMBIADO');
+  });
+
+  it('CP-RNF070-138 abre la versión y la comparación que pide la dirección (UXD-24)', async () => {
+    await TestBed.configureTestingModule({
+      imports: [Reglas],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap({ version: '9', contra: '12' }) } },
+        },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(Reglas);
+    fixture.componentRef.setInput('bancoId', '1');
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/bancos').flush([]);
+    http.expectOne('/api/v1/bank-packs?bancoId=1').flush([VIGENTE, ANTERIOR]);
+    await estable(fixture);
+    http.expectOne('/api/v1/bank-packs/9').flush({
+      ...ANTERIOR,
+      config: { ambito: 'LIQUIDADOR', archivos: {} },
+      parametrosEfectivos: [],
+    } satisfies ReglasDelLiquidador);
+    await estable(fixture);
+    http.expectOne('/api/v1/bank-packs/9/diff?contra=12').flush([
+      { archivo: 'matching.yaml', ruta: '/llaves', cambio: 'AGREGADO', antes: null, despues: ['voucher'] },
+    ]);
+    await estable(fixture);
+
+    const elemento = fixture.nativeElement as HTMLElement;
+    expect(elemento.textContent).toContain('Versión 0.8.0');
+    expect(elemento.textContent).toContain('Diferencias de 0.9.0 a 0.8.0');
+    expect(elemento.textContent).toContain('Añadido');
   });
 });
+
