@@ -18,21 +18,35 @@
         </button>
         <mat-menu #mas="matMenu" xPosition="before">
           @if (ultimaCompletada(); as completada) {
-            <a mat-menu-item [href]="rutaDelResumen(completada.id)" download>
+            <button
+              mat-menu-item
+              type="button"
+              (click)="descargar('resumen', rutaDelResumen(completada.id), 'resumen-de-la-corrida.xlsx')"
+            >
               <conc-icono nombre="descargar" />
               <span>Descargar resumen</span>
-            </a>
+            </button>
           }
           @if (puedeOperar()) {
-            <a mat-menu-item [href]="rutaDelReporteParaElBanco(datos.corteId)" download>
+            <button
+              mat-menu-item
+              type="button"
+              (click)="descargar('reporte', rutaDelReporteParaElBanco(datos.corteId), 'reporte-banco.xlsx')"
+            >
               <conc-icono nombre="descargar" />
               <span>Reporte para el banco</span>
-            </a>
+            </button>
           }
         </mat-menu>
       }
     </ng-container>
   </conc-encabezado>
+  <!-- Las descargas del menú explican su error aquí, bajo el encabezado (UXQ-06; UXA-21) -->
+  @if (errorDeDescarga(); as fallo) {
+    @if (fallo.clave === 'resumen' || fallo.clave === 'reporte') {
+      <conc-diagnostico [diagnostico]="fallo.diagnostico" />
+    }
+  }
 
   @if (datos.archivosRechazados.length > 0 && datos.estado !== 'CERRADO') {
     <conc-archivos-rechazados
@@ -170,16 +184,33 @@
             Revisar los cruces propuestos
           </a>
         } @else {
-          <a mat-stroked-button [href]="rutaDeLosRechazadosDelBanco(datos.corteId)" download>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="preparando() === 'rechazados'"
+            [disabledInteractive]="true"
+            (click)="descargar('rechazados', rutaDeLosRechazadosDelBanco(datos.corteId), 'rechazados-banco.xlsx')"
+          >
             <conc-icono nombre="descargar" />
-            Rechazados del banco
-          </a>
-          <a mat-stroked-button [href]="rutaDeLosPendientesDeAx(datos.corteId)" download>
+            {{ preparando() === 'rechazados' ? 'Preparando…' : 'Rechazados del banco' }}
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="preparando() === 'pendientes'"
+            [disabledInteractive]="true"
+            (click)="descargar('pendientes', rutaDeLosPendientesDeAx(datos.corteId), 'pendientes-ax.xlsx')"
+          >
             <conc-icono nombre="descargar" />
-            Pendientes de AX
-          </a>
+            {{ preparando() === 'pendientes' ? 'Preparando…' : 'Pendientes de AX' }}
+          </button>
         }
       </div>
+      @if (errorDeDescarga(); as fallo) {
+        @if (fallo.clave === 'rechazados' || fallo.clave === 'pendientes') {
+          <conc-diagnostico [diagnostico]="fallo.diagnostico" />
+        }
+      }
     </section>
   }
 

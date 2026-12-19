@@ -10,6 +10,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Pagina, TransaccionDelCorte } from '../../core/api/contrato';
 import { TransaccionesDelCorte } from './transacciones-del-corte';
+import { DescargaArchivoService } from '../../core/descargas/descarga-archivo';
 
 const VOUCHER: TransaccionDelCorte = {
   transaccionId: 501,
@@ -141,11 +142,15 @@ describe('TransaccionesDelCorte', () => {
     expect(vacio.querySelector('.titulo')?.textContent).toBe('Ningún vale coincide con los filtros');
     expect(vacio.querySelector('.detalle')?.textContent).toMatch(/^Estado «.+» · estado «.+» · búsqueda «4512» · marca «DINERS»$/);
     expect(vacio.textContent).toContain('Limpiar filtros');
-    const exportar = Array.from(elemento.querySelectorAll('a')).find((enlace) =>
-      enlace.textContent?.includes('Exportar a Excel'),
-    ) as HTMLAnchorElement;
-    expect(exportar.getAttribute('href')).toBe(
+    // La exportación pasa por la API con los mismos filtros y explica su error (UXQ-06)
+    const descargar = vi.spyOn(TestBed.inject(DescargaArchivoService), 'descargar').mockResolvedValue(undefined);
+    const exportar = Array.from(elemento.querySelectorAll('button')).find((candidato) =>
+      candidato.textContent?.includes('Exportar a Excel'),
+    ) as HTMLButtonElement;
+    exportar.click();
+    expect(descargar).toHaveBeenCalledWith(
       '/api/v1/cortes/7/transacciones/export.xlsx?estado=CONCILIADA,NO_CUADRADA&marca=DINERS&q=4512',
+      'vales-del-corte.xlsx',
     );
   });
 

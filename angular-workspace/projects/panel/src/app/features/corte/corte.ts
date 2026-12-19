@@ -15,6 +15,7 @@ import { Banco, Corrida, CorridaResumen, CorteDetalle, EtapaDeCorrida, Progreso 
 import { CortesApi } from '../../core/api/cortes-api';
 import { CorridasApi } from '../../core/api/corridas-api';
 import { ExportablesApi } from '../../core/api/exportables-api';
+import { DescargaArchivoService } from '../../core/descargas/descarga-archivo';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
@@ -156,6 +157,10 @@ export class Corte implements OnInit {
     this.exportables.rutaDeLosRechazadosDelBanco(corteId);
   protected readonly rutaDeLosPendientesDeAx = (corteId: number): string =>
     this.exportables.rutaDeLosPendientesDeAx(corteId);
+  private readonly descargasApi = inject(DescargaArchivoService);
+  /** La descarga que se está preparando y el error de la última, explicado en tres partes (UXQ-06; UXA-21; UXV-18). */
+  protected readonly preparando = signal<string | null>(null);
+  protected readonly errorDeDescarga = signal<{ clave: string; diagnostico: Diagnostico } | null>(null);
   /** La última corrida completada con sus términos en importe, para el balance (AP-240). */
   protected readonly balance = signal<Corrida | null>(null);
   protected readonly pasosDelCierre = computed<PasoDelCierre[]>(() => {
@@ -429,6 +434,22 @@ export class Corte implements OnInit {
 
   protected marcas(bancoId: number): string[] {
     return this.bancos().find((banco) => banco.id === bancoId)?.marcas ?? [];
+  }
+
+  /** Con la sesión y su nombre; si el servidor falla, se explica junto a la descarga en lugar de guardar el error. */
+  protected async descargar(clave: string, url: string, nombre: string): Promise<void> {
+    if (this.preparando() !== null) {
+      return;
+    }
+    this.preparando.set(clave);
+    this.errorDeDescarga.set(null);
+    try {
+      await this.descargasApi.descargar(url, nombre);
+    } catch (error) {
+      this.errorDeDescarga.set({ clave, diagnostico: diagnosticoDe(error) });
+    } finally {
+      this.preparando.set(null);
+    }
   }
 
   protected async cargar(): Promise<void> {
