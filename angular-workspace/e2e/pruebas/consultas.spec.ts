@@ -51,6 +51,23 @@ test.describe('Exportables, histórico y reglas (rediseño, plan §7)', () => {
     await expect(diferencias).not.toContainText('CAMBIADO');
   });
 
+  test('CP-RNF070-143 «Atrás» devuelve el histórico a la búsqueda anterior (UXV-12)', async ({ page }) => {
+    await conApiSintetica(page, apiDeLasConsultas());
+    await page.goto('/historico');
+    const campo = page.getByLabel('Buscar', { exact: true });
+    for (const texto of ['uno', 'dos']) {
+      await campo.fill(texto);
+      await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`texto=${texto}`));
+    }
+
+    await page.goBack();
+    await expect(page).toHaveURL(/texto=uno/);
+    await expect(campo).toHaveValue('uno');
+    await page.goForward();
+    await expect(campo).toHaveValue('dos');
+  });
+
   test('CP-RNF070-25 a 400 px exportables, histórico y reglas no se desplazan a lo ancho', async ({ page }) => {
     await page.setViewportSize({ width: 400, height: 800 });
     await conApiSintetica(page, apiDeLasConsultas());

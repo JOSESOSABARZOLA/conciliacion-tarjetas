@@ -1,10 +1,11 @@
 import { provideHttpClient, withInterceptors, withXhr, withXsrfConfiguration } from '@angular/common/http';
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideRouter, TitleStrategy, withComponentInputBinding, withRouterConfig } from '@angular/router';
+import { provideRouter, RouteReuseStrategy, TitleStrategy, withComponentInputBinding, withRouterConfig } from '@angular/router';
 import { routes } from './app.routes';
 import { reintento } from './core/http/reintento';
 import { sesionVencida } from './core/http/sesion-vencida';
 import { TituloDeLaPagina } from './core/marco/titulo-de-la-pagina';
+import { VolverAtras } from './core/marco/volver-atras';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -13,6 +14,8 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withComponentInputBinding(), withRouterConfig({ paramsInheritanceStrategy: 'always' })),
     // El título de la pestaña del navegador con el liquidador y el corte (NAV-6)
     { provide: TitleStrategy, useExisting: TituloDeLaPagina },
+    // «Atrás» y «Adelante» devuelven la pantalla a los filtros de la dirección (UXV-12)
+    { provide: RouteReuseStrategy, useExisting: VolverAtras },
     // Token antifalsificación del backend (AP-192, opción A de PAP-06): cookie XSRF-TOKEN, cabecera X-XSRF-TOKEN
     provideHttpClient(
       // XHR y no Fetch, el de Angular por omisión: solo XHR informa el avance de una subida (AP-320)
