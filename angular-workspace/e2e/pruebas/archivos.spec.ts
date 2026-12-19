@@ -22,7 +22,7 @@ test.describe('Carga y archivos recibidos (rediseño, plan §7)', () => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLosArchivos());
     await page.goto('/ingesta');
 
-    const ver = page.getByRole('button', { name: 'Ver el detalle de liquidacion-liq-a-sintetica.xlsx' });
+    const ver = page.getByRole('button', { name: 'Ver detalle de liquidacion-liq-a-sintetica.xlsx' });
     await ver.click();
     const panel = page.getByRole('region', { name: 'liquidacion-liq-a-sintetica.xlsx' });
     await expect(panel).toBeVisible();

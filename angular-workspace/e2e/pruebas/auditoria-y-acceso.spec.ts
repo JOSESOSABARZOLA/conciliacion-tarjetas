@@ -10,7 +10,7 @@ test.describe('Auditoría y acceso (rediseño, plan §7)', () => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLaAuditoria());
     await page.goto('/auditoria');
 
-    const ver = page.getByRole('button', { name: 'Ver el detalle del evento 31' });
+    const ver = page.getByRole('button', { name: 'Ver detalle del evento 31' });
     await ver.click();
     const panel = page.getByRole('region', { name: 'Evento 31' });
     await expect(panel).toBeVisible();
@@ -43,7 +43,7 @@ test.describe('Auditoría y acceso (rediseño, plan §7)', () => {
     await expect(page.locator('tbody tr')).toHaveCount(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
 
-    await page.getByRole('button', { name: 'Ver el detalle del evento 31' }).click();
+    await page.getByRole('button', { name: 'Ver detalle del evento 31' }).click();
     await expect(page.getByRole('dialog', { name: 'Evento 31' })).toHaveAttribute('aria-modal', 'true');
   });
 

@@ -35,11 +35,11 @@ test.describe('Resumen y Archivos recibidos (rediseño, incremento 3)', () => {
     await expect.poll(() => pedidas.at(-1)).toContain('tipo=LIQUIDACION');
     expect(pedidas.at(-1)).toContain('size=100');
 
-    await page.getByRole('button', { name: 'Ver el detalle de liquidacion-liq-a-sintetica.xlsx' }).click();
+    await page.getByRole('button', { name: 'Ver detalle de liquidacion-liq-a-sintetica.xlsx' }).click();
     await expect(page).toHaveURL(/archivo=31/);
     await page.reload();
     await expect(page.locator('conc-panel-lateral').getByText('Carga manual')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Ver el detalle de liquidacion-liq-a-sintetica.xlsx' })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: 'Ver detalle de liquidacion-liq-a-sintetica.xlsx' })).toHaveAttribute(
       'aria-current',
       'true',
     );

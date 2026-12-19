@@ -18,12 +18,14 @@ textarea:focus-visible,
   outline-offset: 2px;
 }
 
+// Los enlaces, en el azul intenso: van también sobre el fondo gris, la fila elegida y las alertas, donde el de la marca
+// no llega a 4,5:1 (UXQ-01, AP-431).
 a {
-  color: var(--conc-marca);
+  color: var(--conc-marca-intenso);
 }
 
 a:hover {
-  color: var(--conc-marca-intenso);
+  color: var(--conc-marca-oscuro);
 }
 
 // UXC-22: «Saltar al contenido», fuera de la vista hasta que recibe el foco (UXA-07).

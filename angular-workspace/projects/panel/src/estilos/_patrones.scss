@@ -201,6 +201,16 @@
   dd {
     margin: 0;
   }
+
+  // En pantalla estrecha, cada dato bajo su nombre: en dos columnas no caben a 320 px (UXQ-03, AP-431; WCAG 1.4.10).
+  @include pc.hasta(pc.$medio) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+
+    dd + dt {
+      margin-top: 0.5rem;
+    }
+  }
 }
 
 .veredicto {

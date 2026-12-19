@@ -236,7 +236,7 @@
                   <button
                     mat-button
                     type="button"
-                    [attr.aria-label]="'Ver el rastro del error del vale ' + (fila.voucher ?? fila.id)"
+                    [attr.aria-label]="'Ver rastro del error del vale ' + (fila.voucher ?? fila.id)"
                     (click)="verRastro(fila)"
                   >
                     Ver rastro
@@ -244,7 +244,7 @@
                   <a
                     mat-button
                     [routerLink]="['/cortes', corteId(), 'vales', fila.transaccionId]"
-                    [attr.aria-label]="'Ver el vale ' + (fila.voucher ?? fila.id)"
+                    [attr.aria-label]="'Ver vale ' + (fila.voucher ?? fila.id)"
                     >Ver vale</a
                   >
                 </td>

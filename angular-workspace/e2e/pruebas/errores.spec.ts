@@ -23,7 +23,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await conApiSintetica(page, apiDeLosErrores7());
     await page.goto('/errores/7');
 
-    const verRastro = page.getByRole('button', { name: 'Ver el rastro del error del vale 916583' });
+    const verRastro = page.getByRole('button', { name: 'Ver rastro del error del vale 916583' });
     await verRastro.click();
     const panel = page.getByRole('region', { name: 'Rastro del error: Valor distinto en AX' });
     await expect(panel).toBeVisible();
@@ -41,7 +41,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await conApiSintetica(page, apiDeLosErrores7());
     await page.goto('/errores/7');
 
-    await page.getByRole('button', { name: 'Ver el rastro del error del vale 916583' }).click();
+    await page.getByRole('button', { name: 'Ver rastro del error del vale 916583' }).click();
     const dialogo = page.getByRole('dialog', { name: 'Rastro del error: Valor distinto en AX' });
     await expect(dialogo).toBeVisible();
     await expect(dialogo).toHaveAttribute('aria-modal', 'true');
@@ -72,7 +72,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await conApiSintetica(page, apiDeLosErrores7());
     await page.goto('/cortes/7/errores');
 
-    await page.getByRole('button', { name: 'Ver el rastro del error del vale 916583' }).click();
+    await page.getByRole('button', { name: 'Ver rastro del error del vale 916583' }).click();
     const panel = page.getByRole('region', { name: 'Rastro del error: Valor distinto en AX' });
     await expect(panel).toBeVisible();
     // El rastro empieza donde termina la lista: están uno al lado del otro, no encima
@@ -80,5 +80,26 @@ test.describe('Errores (rediseño, plan §7)', () => {
     const rastro = await panel.boundingBox();
     expect(rastro!.x).toBeGreaterThanOrEqual(lista!.x + lista!.width - 1);
     await expect(panel).not.toHaveAttribute('aria-modal', 'true');
+  });
+  test('CP-RNF070-144 al llegar con el rastro abierto desde la dirección, el foco va al rastro y, al cerrarlo, al título de la pantalla (UXQ-04)', async ({
+    page,
+  }) => {
+    await conApiSintetica(page, apiDeLosErrores7());
+    // Se llega desde otra pantalla, como desde «Ir al error» del vale: en la primera carga el foco no se mueve (UXK-13)
+    await page.goto('/no-existe');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.evaluate(() => {
+      history.pushState({}, '', '/cortes/7/errores?rastro=1');
+      dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+    });
+
+    const panel = page.getByRole('region', { name: /^Rastro del error/ });
+    await expect(panel).toBeFocused();
+    await page.waitForTimeout(500);
+    await expect(panel, 'el foco no vuelve al título después').toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(page.getByRole('heading', { level: 1, name: /^Errores/ })).toBeFocused();
   });
 });

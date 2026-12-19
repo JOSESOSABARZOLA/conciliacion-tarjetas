@@ -58,6 +58,9 @@ html {
       text-container-height: 40px,
       protected-container-height: 40px,
       tonal-container-height: 40px,
+      // El botón de texto, en el azul intenso: el de la marca da 4,3:1 sobre el fondo gris y 4,0:1 sobre la fila elegida
+      // o el azul suave; el intenso pasa de 4,8:1 en todos los fondos (UXQ-01, AP-431; WCAG 1.4.3).
+      text-label-text-color: #1f5bd1,
       // El botón secundario del prototipo: blanco, con borde gris y texto azul marino (AP-313).
       outlined-label-text-color: #05243f,
       outlined-outline-color: #d5dae1,
@@ -76,6 +79,8 @@ html {
       container-vertical-padding: 8px,
       container-text-size: 0.875rem,
       outlined-label-text-size: 0.875rem,
+      // La etiqueta del campo con el foco, en el azul intenso: el campo puede estar sobre el fondo gris (UXQ-01).
+      outlined-focus-label-text-color: #1f5bd1,
     )
   );
   @include mat.select-overrides(

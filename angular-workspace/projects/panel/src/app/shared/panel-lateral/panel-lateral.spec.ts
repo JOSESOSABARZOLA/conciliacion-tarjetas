@@ -61,4 +61,25 @@ describe('PanelLateral (rediseño, plan §6)', () => {
     expect(elemento.querySelector('aside')).toBeNull();
     expect(document.activeElement).toBe(abrir);
   });
+  it('CP-RNF070-145 abierto al llegar, sin nada con el foco, al cerrarse lleva el foco al título de la pantalla (UXQ-04)', async () => {
+    TestBed.configureTestingModule({
+      providers: [{ provide: BreakpointObserver, useValue: { observe: () => of({ matches: false, breakpoints: {} }) } }],
+    });
+    const main = document.createElement('main');
+    const titulo = document.createElement('h1');
+    titulo.textContent = 'Errores';
+    main.appendChild(titulo);
+    document.body.appendChild(main);
+    (document.activeElement as HTMLElement | null)?.blur();
+    const fixture = TestBed.createComponent(Anfitrion);
+    main.appendChild(fixture.nativeElement);
+    fixture.componentInstance.abierto.set(true);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(main.querySelector('aside'));
+
+    fixture.componentInstance.abierto.set(false);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(titulo);
+    expect(titulo.getAttribute('tabindex')).toBe('-1');
+  });
 });

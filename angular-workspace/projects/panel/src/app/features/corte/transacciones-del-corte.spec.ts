@@ -158,7 +158,7 @@ describe('TransaccionesDelCorte', () => {
       enlace.textContent?.includes('Ver detalle'),
     );
     expect(enlaces.map((enlace) => enlace.getAttribute('href'))).toEqual(['/cortes/7/vales/501', '/cortes/7/vales/502']);
-    expect(enlaces[0].getAttribute('aria-label')).toBe('Ver el detalle del vale 004512');
+    expect(enlaces[0].getAttribute('aria-label')).toBe('Ver detalle del vale 004512');
   });
 
   it('CP-051-02-3 con la lista en la dirección, pide esa página con esos filtros, ignora lo que no reconoce y, si la página ya no existe, muestra la última', async () => {

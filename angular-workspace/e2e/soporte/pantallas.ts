@@ -36,7 +36,7 @@ export const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica;
     nombre: 'archivos',
     ruta: '/ingesta',
     api: () => apiDeLosArchivos(),
-    antes: (page) => page.getByRole('button', { name: 'Ver el detalle de liquidacion-liq-a-sintetica.xlsx' }).click(),
+    antes: (page) => page.getByRole('button', { name: 'Ver detalle de liquidacion-liq-a-sintetica.xlsx' }).click(),
   },
   {
     nombre: 'cortes',
@@ -78,7 +78,7 @@ export const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica;
     nombre: 'auditoria',
     ruta: '/auditoria',
     api: () => apiDeLaAuditoria(),
-    antes: (page) => page.getByRole('button', { name: 'Ver el detalle del evento 31' }).click(),
+    antes: (page) => page.getByRole('button', { name: 'Ver detalle del evento 31' }).click(),
   },
   { nombre: 'acceso', ruta: '/acceso', api: () => ({ 'GET /me': { estado: 401, cuerpo: { title: 'Sin sesión' } } }) },
 ];

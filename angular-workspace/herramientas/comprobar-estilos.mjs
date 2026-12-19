@@ -78,6 +78,15 @@ const pares = [
   ['--conc-marca-intenso', '--conc-marca-suave', 4.5],
   ['--conc-marca-intenso', '--conc-marca-tenue', 4.5],
   ['--conc-marca-intenso', '--conc-llave', 4.5],
+  // Enlaces y botones de texto, en el azul intenso, sobre todos los fondos donde van (UXQ-01, AP-431)
+  ['--conc-marca-intenso', '--conc-superficie', 4.5],
+  ['--conc-marca-intenso', '--conc-fondo', 4.5],
+  ['--conc-marca-intenso', '--conc-esqueleto', 4.5],
+  ['--conc-marca-intenso', '--conc-peligro-contenedor', 4.5],
+  ['--conc-marca-intenso', '--conc-advertencia-contenedor', 4.5],
+  ['--conc-marca-intenso', '--conc-exito-contenedor', 4.5],
+  ['--conc-marca-intenso', '--conc-informacion-contenedor', 4.5],
+  ['--conc-marca-intenso', '--conc-neutro-contenedor', 4.5],
   ['--conc-sobre-marca', '--conc-marca', 4.5],
   ['--conc-sobre-marca', '--conc-marca-intenso', 4.5],
   ['--conc-exito', '--conc-exito-contenedor', 4.5],
@@ -117,6 +126,8 @@ for (const [clave, token] of [
   ['surface-container-high', '--conc-esqueleto'],
   ['outlined-outline-color', '--conc-borde-control'],
   ['container-color', '--conc-marca-oscuro'],
+  ['text-label-text-color', '--conc-marca-intenso'],
+  ['outlined-focus-label-text-color', '--conc-marca-intenso'],
   ['filled-container-color', '--conc-peligro'],
 ]) {
   if (delTema(clave) !== tokens.get(token)) fallos.push(`El tema (${clave}: ${delTema(clave)}) no coincide con ${token} (${tokens.get(token)})`);

@@ -195,6 +195,16 @@ function listaDeOrigen(estado: unknown): string | null {
       display: grid;
       grid-template-columns: max-content 1fr;
       gap: 4px 16px;
+      // En pantalla estrecha, cada dato bajo su nombre, como las demás listas de datos (UXQ-03, AP-431; WCAG 1.4.10)
+      @include pc.hasta(pc.$medio) {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 0;
+      }
+    }
+    .seccion dd + dt {
+      @include pc.hasta(pc.$medio) {
+        margin-top: 8px;
+      }
     }
     .seccion dt {
       color: var(--conc-texto-secundario);

@@ -143,6 +143,20 @@ export class PanelLateral {
   /** Lo que tenía el foco al abrirse: allí vuelve al cerrarse. */
   private origen: HTMLElement | null = null;
 
+  /**
+   * Al cerrarse, el foco vuelve a lo que lo tenía. Si el panel se abrió al llegar, desde la dirección, y no había nada con
+   * el foco (o ya no está en la pantalla), va al título, como al llegar (UXQ-04, AP-431; UXK-13).
+   */
+  private devolverElFoco(origen: HTMLElement): void {
+    if (origen !== document.body && origen.isConnected) {
+      origen.focus();
+      return;
+    }
+    const titulo = document.querySelector<HTMLElement>('main h1');
+    titulo?.setAttribute('tabindex', '-1');
+    titulo?.focus({ preventScroll: true });
+  }
+
   constructor() {
     effect(() => {
       const abierto = this.abierto();
@@ -153,7 +167,7 @@ export class PanelLateral {
         } else if (this.origen) {
           const origen = this.origen;
           this.origen = null;
-          afterNextRender({ write: () => origen.focus() }, { injector: this.injector });
+          afterNextRender({ write: () => this.devolverElFoco(origen) }, { injector: this.injector });
         }
       });
     });

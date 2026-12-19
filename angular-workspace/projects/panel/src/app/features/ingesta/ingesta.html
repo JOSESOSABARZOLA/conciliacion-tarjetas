@@ -92,7 +92,7 @@
                     <button
                       mat-button
                       type="button"
-                      [attr.aria-label]="'Ver el detalle de ' + archivo.nombreOriginal"
+                      [attr.aria-label]="'Ver detalle de ' + archivo.nombreOriginal"
                       [attr.aria-current]="detalle()?.archivo?.id === archivo.id ? 'true' : null"
                       (click)="verDetalle(archivo)"
                     >
