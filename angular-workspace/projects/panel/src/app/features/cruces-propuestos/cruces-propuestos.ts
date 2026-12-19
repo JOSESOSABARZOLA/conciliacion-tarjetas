@@ -162,7 +162,7 @@ const LISTA_EN_LA_DIRECCION = {
       align-items: center;
       gap: 8px 12px;
     }
-    h3 {
+    .cabecera h2 {
       margin: 0;
       font-size: 1rem;
       line-height: 1.5rem;
@@ -223,7 +223,7 @@ const LISTA_EN_LA_DIRECCION = {
     .otras {
       margin-top: 16px;
     }
-    .otras h4 {
+    .otras h3 {
       margin: 0 0 8px;
       font-size: 0.875rem;
       line-height: 1.25rem;

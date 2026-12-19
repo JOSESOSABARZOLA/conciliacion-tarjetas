@@ -40,6 +40,26 @@ async function navegarDentro(page: Page, ruta: string): Promise<void> {
  */
 test.describe('Criterios de aceptación del rediseño en todas las pantallas', () => {
   for (const pantalla of PANTALLAS) {
+    test(`CP-RNF070-151 ${pantalla.nombre}: el primer título es el h1 y los niveles no saltan (UXQ-08; WCAG 1.3.1)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await conApiSintetica(page, pantalla.api());
+      await page.goto(pantalla.ruta);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await page.waitForLoadState('networkidle');
+
+      const niveles = await page.evaluate(() =>
+        Array.from(document.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'))
+          .filter((titulo) => titulo.getClientRects().length > 0 || titulo.closest('.solo-lector') !== null)
+          .map((titulo) => ({ nivel: Number(titulo.tagName[1]), texto: titulo.textContent?.trim().slice(0, 60) ?? '' })),
+      );
+      expect(niveles[0]?.nivel, JSON.stringify(niveles)).toBe(1);
+      for (let i = 1; i < niveles.length; i++) {
+        expect(niveles[i].nivel, `«${niveles[i].texto}» tras «${niveles[i - 1].texto}»`).toBeLessThanOrEqual(niveles[i - 1].nivel + 1);
+      }
+    });
+
     test(`CP-RNF070-140 ${pantalla.nombre}: foco al llegar, título de la pestaña y sin desplazamiento a 720 y 320 px`, async ({
       page,
     }) => {

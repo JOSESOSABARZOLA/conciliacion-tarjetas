@@ -22,11 +22,12 @@
         <span class="aplicacion">Conciliación de tarjetas</span>
       </div>
       <nav aria-label="Principal">
+        <!-- Los grupos del menú nombran su lista, sin ser títulos de la página: el h1 es el primer título (UXQ-08) -->
         @for (grupo of grupos(); track grupo.nombre) {
           @if (grupo.nombre) {
-            <h2 class="grupo">{{ grupo.nombre }}</h2>
+            <p class="grupo" [id]="'grupo-del-menu-' + $index">{{ grupo.nombre }}</p>
           }
-          <ul>
+          <ul [attr.aria-labelledby]="grupo.nombre ? 'grupo-del-menu-' + $index : null">
             @for (enlace of grupo.enlaces; track enlace.texto) {
               <li>
                 <a

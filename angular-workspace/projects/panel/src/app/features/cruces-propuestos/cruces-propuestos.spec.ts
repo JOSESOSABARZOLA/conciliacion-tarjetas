@@ -312,7 +312,7 @@ describe('CrucesPropuestos', () => {
     const [sinOtras, conOtras] = Array.from(elemento.querySelectorAll('.cruce'));
     expect(sinOtras.querySelector('.otras')).toBeNull();
     expect(conOtras.querySelector('.por-que')?.textContent).toContain('se propone la única con el importe del vale');
-    expect(conOtras.querySelector('.otras h4')?.textContent).toContain('Otras cuentas por cobrar con el mismo lote y número de vale (2)');
+    expect(conOtras.querySelector('.otras h3')?.textContent).toContain('Otras cuentas por cobrar con el mismo lote y número de vale (2)');
     const filas = Array.from(conOtras.querySelectorAll('.otras tbody tr')).map((fila) =>
       Array.from(fila.querySelectorAll('td')).map((celda) => celda.textContent?.trim()),
     );

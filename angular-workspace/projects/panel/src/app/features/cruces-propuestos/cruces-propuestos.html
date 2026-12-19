@@ -80,10 +80,11 @@
                   <span [id]="'motivo-elegir-' + cruce.matchId" class="solo-lector">{{ motivoParaNoElegir(cruce) }}</span>
                 }
               }
-              <h3 [id]="'cruce-' + cruce.matchId">
+              <!-- Cada cruce es un h2 bajo el h1 de la pantalla, sin saltar de nivel (UXQ-08) -->
+              <h2 [id]="'cruce-' + cruce.matchId">
                 Vale <span class="mono">{{ cruce.vale.voucher ?? '—' }}</span> ·
                 <span class="importe-del-titulo">{{ cruce.vale.valor | importe }}</span>
-              </h3>
+              </h2>
               <span class="lote-del-cruce">Lote <span class="mono">{{ cruce.vale.lote ?? '—' }}</span></span>
               <conc-estado dominio="cruce" [codigo]="cruce.estado" />
               <span class="regla-del-cruce">Regla <span class="mono">{{ cruce.regla }}</span></span>
@@ -114,10 +115,10 @@
             />
             @if (cruce.otrasDelLoteYVoucher.length > 0) {
               <section class="otras" [attr.aria-labelledby]="'otras-' + cruce.matchId">
-                <h4 [id]="'otras-' + cruce.matchId">
+                <h3 [id]="'otras-' + cruce.matchId">
                   Otras cuentas por cobrar con el mismo lote y número de vale
                   <span class="numero">({{ cruce.otrasDelLoteYVoucher.length }})</span>
-                </h4>
+                </h3>
                 <div class="caja-tabla">
                   <table class="tabla">
                     <caption class="solo-lector">
