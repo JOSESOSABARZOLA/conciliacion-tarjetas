@@ -1,0 +1,381 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T23:02:31+00:00",
+  "title": "Design System: Conciliación de tarjetas",
+  "extensions": {
+    "colorMeta": {
+      "azul-veris": {
+        "role": "primary",
+        "displayName": "Azul VERIS",
+        "tonalRamp": [
+          "#001848",
+          "#002b73",
+          "#0040a1",
+          "#0056d2",
+          "#2c6ff3",
+          "#5b8cff",
+          "#b2c5ff",
+          "#eef0ff"
+        ]
+      },
+      "azul-veris-intenso": {
+        "role": "primary",
+        "displayName": "Azul VERIS intenso",
+        "tonalRamp": [
+          "#001848",
+          "#002b73",
+          "#0040a1",
+          "#0056d2",
+          "#2c6ff3",
+          "#5b8cff",
+          "#b2c5ff",
+          "#eef0ff"
+        ]
+      },
+      "azul-veris-suave": {
+        "role": "primary",
+        "displayName": "Azul VERIS suave",
+        "tonalRamp": [
+          "#001848",
+          "#002b73",
+          "#0040a1",
+          "#0056d2",
+          "#2c6ff3",
+          "#5b8cff",
+          "#b2c5ff",
+          "#eef0ff"
+        ]
+      },
+      "tinta-marina": {
+        "role": "neutral",
+        "displayName": "Tinta marina",
+        "tonalRamp": [
+          "#001d36",
+          "#17324d",
+          "#2f4865",
+          "#47607e",
+          "#607998",
+          "#94adcf",
+          "#d1e4ff",
+          "#f8f9ff"
+        ]
+      },
+      "papel-gris": {
+        "role": "neutral",
+        "displayName": "Papel gris",
+        "tonalRamp": [
+          "#191b23",
+          "#2e3039",
+          "#44464f",
+          "#5c5e67",
+          "#8f909a",
+          "#c5c6d1",
+          "#e7e7f3",
+          "#f2f3fe"
+        ]
+      },
+      "texto-secundario": {
+        "role": "neutral",
+        "displayName": "Texto secundario",
+        "tonalRamp": [
+          "#191b23",
+          "#2e3039",
+          "#44464f",
+          "#5c5e67",
+          "#8f909a",
+          "#c5c6d1",
+          "#e7e7f3",
+          "#f2f3fe"
+        ]
+      },
+      "superficie": {
+        "role": "neutral",
+        "displayName": "Superficie",
+        "tonalRamp": [
+          "#191b23",
+          "#2e3039",
+          "#44464f",
+          "#5c5e67",
+          "#8f909a",
+          "#c5c6d1",
+          "#e7e7f3",
+          "#f2f3fe"
+        ]
+      },
+      "exito": {
+        "role": "status",
+        "displayName": "Éxito"
+      },
+      "exito-contenedor": {
+        "role": "status",
+        "displayName": "Éxito (contenedor)"
+      },
+      "barra-exito": {
+        "role": "status",
+        "displayName": "Éxito (barra, nunca texto)"
+      },
+      "advertencia": {
+        "role": "status",
+        "displayName": "Advertencia"
+      },
+      "advertencia-contenedor": {
+        "role": "status",
+        "displayName": "Advertencia (contenedor)"
+      },
+      "barra-advertencia": {
+        "role": "status",
+        "displayName": "Advertencia (barra, nunca texto)"
+      },
+      "peligro": {
+        "role": "status",
+        "displayName": "Peligro"
+      },
+      "peligro-contenedor": {
+        "role": "status",
+        "displayName": "Peligro (contenedor)"
+      },
+      "barra-peligro": {
+        "role": "status",
+        "displayName": "Peligro (barra, nunca texto)"
+      },
+      "informacion": {
+        "role": "status",
+        "displayName": "Información"
+      },
+      "informacion-contenedor": {
+        "role": "status",
+        "displayName": "Información (contenedor)"
+      },
+      "barra-informacion": {
+        "role": "status",
+        "displayName": "Información (barra, nunca texto)"
+      },
+      "neutro": {
+        "role": "status",
+        "displayName": "Neutro"
+      },
+      "neutro-contenedor": {
+        "role": "status",
+        "displayName": "Neutro (contenedor)"
+      },
+      "barra-neutro": {
+        "role": "status",
+        "displayName": "Neutro (barra, nunca texto)"
+      }
+    },
+    "typographyMeta": {
+      "titulo": {
+        "displayName": "Título",
+        "purpose": "Uno solo por pantalla; también el valor de las tarjetas de cifra."
+      },
+      "titulo-dialogo": {
+        "displayName": "Título de diálogo",
+        "purpose": "Diálogos y cifras de la ecuación de control (en 700)."
+      },
+      "subtitulo": {
+        "displayName": "Subtítulo",
+        "purpose": "Título de sección y veredicto."
+      },
+      "cuerpo": {
+        "displayName": "Cuerpo",
+        "purpose": "Texto de trabajo, celdas y campos."
+      },
+      "ayuda": {
+        "displayName": "Ayuda",
+        "purpose": "Etiquetas de datos y detalles."
+      },
+      "leyenda": {
+        "displayName": "Leyenda",
+        "purpose": "Encabezados de tabla y etiquetas de estado; mínimo del panel, 12 px."
+      },
+      "importe": {
+        "displayName": "Importe",
+        "purpose": "Importes, lotes, vouchers, autorizaciones, documentos y huellas."
+      }
+    },
+    "shadows": [
+      {
+        "name": "sombra-fija",
+        "value": "0 -2px 8px rgb(5 36 63 / 8%)",
+        "purpose": "Barra de acciones fija al pie de una lista."
+      },
+      {
+        "name": "sombra-panel",
+        "value": "-8px 0 24px rgb(5 36 63 / 16%)",
+        "purpose": "Panel lateral que se abre encima."
+      },
+      {
+        "name": "velo",
+        "value": "rgb(5 36 63 / 32%)",
+        "purpose": "Detrás de un diálogo o de un panel que se abre encima."
+      }
+    ],
+    "motion": [
+      {
+        "name": "duracion-corta",
+        "value": "120ms",
+        "purpose": "Cambios de estado de controles; 0 con prefers-reduced-motion."
+      },
+      {
+        "name": "duracion-media",
+        "value": "200ms",
+        "purpose": "Paneles y apariciones; 0 con prefers-reduced-motion."
+      },
+      {
+        "name": "curva",
+        "value": "cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "Curva única de las transiciones."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "medio",
+        "value": "720px"
+      },
+      {
+        "name": "amplio",
+        "value": "1024px"
+      },
+      {
+        "name": "escritorio",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botón principal",
+      "kind": "button",
+      "refersTo": "boton-principal",
+      "description": "La única acción principal rellena de la pantalla.",
+      "html": "<button class=\"ds-boton-principal\">Generar archivo para el ERP</button>",
+      "css": ".ds-boton-principal { height: 40px; padding: 0 24px; border: 0; border-radius: 8px; background: var(--conc-marca, #276cf0); color: #fff; font: 600 0.875rem/1.25rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; cursor: pointer; transition: background 120ms cubic-bezier(0.2,0,0,1); } .ds-boton-principal:hover { background: var(--conc-marca-intenso, #1f5bd1); } .ds-boton-principal:focus-visible { outline: 2px solid var(--conc-marca, #276cf0); outline-offset: 2px; }"
+    },
+    {
+      "name": "Botón secundario",
+      "kind": "button",
+      "refersTo": "boton-secundario",
+      "description": "Acciones de apoyo: blanco con borde gris y texto en tinta marina.",
+      "html": "<button class=\"ds-boton-secundario\">Exportar a Excel</button>",
+      "css": ".ds-boton-secundario { height: 40px; padding: 0 24px; border: 1px solid var(--conc-borde-control, #d5dae1); border-radius: 8px; background: #fff; color: var(--conc-texto, #05243f); font: 600 0.875rem/1.25rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; cursor: pointer; } .ds-boton-secundario:hover { background: var(--conc-fila-hover, #fafbfc); } .ds-boton-secundario:focus-visible { outline: 2px solid var(--conc-marca, #276cf0); outline-offset: 2px; }"
+    },
+    {
+      "name": "Botón de texto",
+      "kind": "button",
+      "refersTo": "boton-de-texto",
+      "description": "Acciones de fila y menores, en azul intenso.",
+      "html": "<button class=\"ds-boton-texto\">Ver rastro</button>",
+      "css": ".ds-boton-texto { height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--conc-marca-intenso, #1f5bd1); font: 600 0.875rem/1.25rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; white-space: nowrap; cursor: pointer; } .ds-boton-texto:hover { background: var(--conc-marca-suave, #e6eefd); } .ds-boton-texto:focus-visible { outline: 2px solid var(--conc-marca, #276cf0); outline-offset: 2px; }"
+    },
+    {
+      "name": "Botón de peligro",
+      "kind": "button",
+      "refersTo": "boton-peligro",
+      "description": "Solo el botón final de un diálogo que descarta, rechaza o anula.",
+      "html": "<button class=\"ds-boton-peligro\">Anular vale</button>",
+      "css": ".ds-boton-peligro { height: 40px; padding: 0 24px; border: 0; border-radius: 8px; background: var(--conc-peligro, #991b1b); color: #fff; font: 600 0.875rem/1.25rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; cursor: pointer; } .ds-boton-peligro:focus-visible { outline: 2px solid var(--conc-marca, #276cf0); outline-offset: 2px; }"
+    },
+    {
+      "name": "Campo",
+      "kind": "input",
+      "refersTo": "campo",
+      "description": "Campo con contorno de 40 px; la etiqueta pasa al azul intenso con el foco.",
+      "html": "<label class=\"ds-campo\"><span>Liquidador</span><input value=\"Diners\" /></label>",
+      "css": ".ds-campo { display: inline-flex; flex-direction: column; gap: 4px; font: 400 0.8125rem/1.125rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: var(--conc-texto-secundario, #5a6576); } .ds-campo input { height: 40px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--conc-borde-control, #d5dae1); border-radius: 4px; background: #fff; color: var(--conc-texto, #05243f); font: 400 0.875rem/1.25rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; width: 12rem; } .ds-campo:focus-within span { color: var(--conc-marca-intenso, #1f5bd1); } .ds-campo input:focus-visible { outline: 2px solid var(--conc-marca, #276cf0); outline-offset: 2px; }"
+    },
+    {
+      "name": "Etiqueta de estado",
+      "kind": "chip",
+      "refersTo": "etiqueta-de-estado-exito",
+      "description": "Píldora con icono y texto; cinco papeles de estado.",
+      "html": "<span class=\"ds-estado ds-estado--exito\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z\"/></svg>Conciliado</span> <span class=\"ds-estado ds-estado--advertencia\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M11 7h2v6h-2zm0 8h2v2h-2z\"/></svg>Por confirmar</span> <span class=\"ds-estado ds-estado--peligro\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7l1.4-1.4 6.3 6.3 6.3-6.3z\"/></svg>Sin registro</span>",
+      "css": ".ds-estado { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 10px 0 6px; border-radius: 999px; font: 600 0.75rem/1rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; white-space: nowrap; } .ds-estado--exito { color: var(--conc-exito, #166534); background: var(--conc-exito-contenedor, #dcfce7); } .ds-estado--advertencia { color: var(--conc-advertencia, #92400e); background: var(--conc-advertencia-contenedor, #fef3c7); } .ds-estado--peligro { color: var(--conc-peligro, #991b1b); background: var(--conc-peligro-contenedor, #fee2e2); }"
+    },
+    {
+      "name": "Tarjeta de cifra",
+      "kind": "card",
+      "refersTo": "tarjeta-de-cifra",
+      "description": "Una cifra con su etiqueta, su detalle y, si pide atención, filete y motivo.",
+      "html": "<div class=\"ds-cifra ds-cifra--advertencia\"><div class=\"ds-cifra-cab\"><p class=\"ds-cifra-etq\">Cruces por confirmar</p><span class=\"ds-cifra-motivo\">Pide decisión</span></div><p class=\"ds-cifra-valor\">12</p><p class=\"ds-cifra-det\">de 1.240 vales del corte</p></div>",
+      "css": ".ds-cifra { box-sizing: border-box; width: 16rem; padding: 16px 20px; background: #fff; border: 1px solid var(--conc-borde, #e3e6eb); border-radius: 12px; font-family: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: var(--conc-texto, #05243f); } .ds-cifra--advertencia { border-top: 3px solid var(--conc-barra-advertencia, #b45309); } .ds-cifra-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .ds-cifra-etq { margin: 0; font: 500 0.8125rem/1.125rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: var(--conc-texto-secundario, #5a6576); } .ds-cifra-motivo { min-height: 24px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 999px; font: 600 0.75rem/1rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: var(--conc-advertencia, #92400e); background: var(--conc-advertencia-contenedor, #fef3c7); } .ds-cifra-valor { margin: 6px 0 0; font: 700 1.75rem/2.25rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; } .ds-cifra-det { margin: 2px 0 0; font: 400 0.8125rem/1.125rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: var(--conc-texto-secundario, #5a6576); font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Menú lateral",
+      "kind": "nav",
+      "refersTo": "menu",
+      "description": "Menú en Azul VERIS; el activo, blanco con tinta marina.",
+      "html": "<nav class=\"ds-menu\"><p class=\"ds-menu-grupo\">Trabajo</p><a href=\"#\" class=\"activo\">Resumen</a><a href=\"#\">Cortes</a><a href=\"#\">Carga de archivos</a></nav>",
+      "css": ".ds-menu { width: 232px; box-sizing: border-box; padding: 20px 12px 24px; background: var(--conc-marca, #276cf0); display: flex; flex-direction: column; gap: 2px; font-family: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; } .ds-menu-grupo { margin: 0 12px 6px; font: 600 0.75rem/1rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: #fff; } .ds-menu a { display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 8px; color: #fff; text-decoration: none; font: 500 0.875rem/1.25rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; } .ds-menu a:hover { background: var(--conc-marca-intenso, #1f5bd1); } .ds-menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; } .ds-menu a.activo { background: #fff; color: var(--conc-marca-oscuro, #05243f); font-weight: 600; }"
+    },
+    {
+      "name": "Pasos del corte",
+      "kind": "custom",
+      "description": "Las cuatro etapas del corte; la en curso, con fondo tenue y filete inferior.",
+      "html": "<ol class=\"ds-pasos\"><li class=\"hecho\"><span class=\"m\">1</span><span>Preparar</span></li><li class=\"en-curso\"><span class=\"m\">2</span><span>Decidir con el banco</span></li><li><span class=\"m\">3</span><span>Conciliar con las cuentas por cobrar</span></li><li><span class=\"m\">4</span><span>Cerrar</span></li></ol>",
+      "css": ".ds-pasos { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); margin: 0; padding: 0; list-style: none; background: #fff; border: 1px solid var(--conc-borde, #e3e6eb); border-radius: 12px; overflow: hidden; font: 600 0.875rem/1.25rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: var(--conc-texto, #05243f); } .ds-pasos li { display: flex; gap: 12px; align-items: flex-start; padding: 16px; } .ds-pasos li + li { border-left: 1px solid var(--conc-separador, #edf0f3); } .ds-pasos .m { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; font: 700 0.8125rem/1 system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: var(--conc-neutro, #475569); background: var(--conc-neutro-contenedor, #eef1f5); } .ds-pasos .hecho .m { color: #fff; background: var(--conc-barra-exito, #16a34a); } .ds-pasos .en-curso { background: var(--conc-marca-tenue, #f2f8fe); box-shadow: inset 0 -3px 0 var(--conc-marca, #276cf0); } .ds-pasos .en-curso .m { color: #fff; background: var(--conc-marca, #276cf0); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "El tablero de control",
+    "overview": "El panel es un tablero de control para cerrar cortes. Cada pantalla dice qué falta, en qué etapa está el corte y qué sigue, y pone por delante los estados, las etapas y los avisos que piden una decisión. El tono es **sobrio y preciso**: plano, denso y calmado. La confianza sale de la exactitud de las cifras, no del adorno.\n\nEl color tiene dos trabajos y ninguno más. El Azul VERIS identifica el producto en el menú lateral y marca la acción principal y la etapa en curso. Los cinco colores de estado (éxito, advertencia, peligro, información y neutro) dicen cómo está cada cosa, siempre acompañados de icono y texto. Todo lo demás son superficies blancas con borde fino sobre Papel gris, y texto en Tinta marina.\n\nLa densidad es la de una herramienta de trabajo diario: controles y filas de 40 px, tablas que se desplazan dentro de su caja y nunca la página, y cifras con dígitos tabulares alineadas a la derecha. La identidad es provisional (UXD-14): el logotipo público de VERIS en PNG y su azul, hasta que VERIS entregue su guía de marca (Q-61).",
+    "keyCharacteristics": [
+      "Plano por defecto: borde de 1 px para separar, sombra solo para lo que queda encima.",
+      "Un menú lateral en Azul VERIS y un contenido blanco sobre Papel gris.",
+      "Cinco papeles de estado, cada uno con texto oscuro sobre su contenedor claro.",
+      "Letra del sistema, sin fuentes de Internet, en seis pasos.",
+      "Cifras tabulares, alineadas a la derecha, con su veredicto a la vista.",
+      "WCAG 2.2 AA: contraste comprobado por token y foco visible de 2 px."
+    ],
+    "rules": [
+      {
+        "name": "The Solo Tokens Rule",
+        "body": "Ninguna pantalla usa un color suelto. Si hace falta uno nuevo, se añade a `angular-workspace/projects/panel/src/estilos/tokens/_color.scss` con su contraste comprobado. `npm run estilos` (`angular-workspace/herramientas/comprobar-estilos.mjs`) rechaza los colores sueltos y comprueba el contraste de los pares de tokens y que el tema use los mismos colores.",
+        "section": "colors"
+      },
+      {
+        "name": "The Barra No Es Texto Rule",
+        "body": "Los colores de barra son para bordes, filetes y medidores, nunca para texto. El texto de estado usa el tono oscuro de su papel.",
+        "section": "colors"
+      },
+      {
+        "name": "The Azul Sobre Blanco Rule",
+        "body": "El Azul VERIS solo va como texto o icono sobre blanco. Sobre Papel gris, la fila elegida o una alerta, se usa el Azul VERIS intenso.",
+        "section": "colors"
+      },
+      {
+        "name": "The Cifras Tabulares Rule",
+        "body": "Toda cifra lleva dígitos tabulares (`font-variant-numeric: tabular-nums`) y, en una tabla, va alineada a la derecha y sin partirse (`.numero`).",
+        "section": "typography"
+      },
+      {
+        "name": "The Un Solo Título Rule",
+        "body": "Cada pantalla tiene un único título de 1.75rem. Las secciones bajan a subtítulo.",
+        "section": "typography"
+      },
+      {
+        "name": "The Plano Por Defecto Rule",
+        "body": "Ninguna sección, tarjeta ni tabla lleva sombra en reposo. Si algo necesita destacarse, se usa un borde de acento de 3 px en el color de su estado, no una sombra.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do usar solo los tokens `--conc-*` para color, tipo, radio, espacio y medidas, con `var()` desde cada componente.",
+      "Do acompañar cada estado de icono y texto, con el color de su papel (texto oscuro sobre contenedor claro).",
+      "Do mostrar una sola acción principal rellena por pantalla y explicar con texto por qué está deshabilitada una acción.",
+      "Do alinear los importes a la derecha con dígitos tabulares, y mostrar la ecuación de control también cuando cuadra.",
+      "Do separar las superficies con un borde de 1 px sobre Papel gris y reservar la sombra para lo que queda encima.",
+      "Do mantener el foco visible de 2 px en Azul VERIS, separado 2 px, y respetar `prefers-reduced-motion` (las duraciones de 120 ms y 200 ms pasan a 0).",
+      "Do ajustar Angular Material solo con sus variables y sus `*-overrides()` en el tema."
+    ],
+    "donts": [
+      "Don't escribir colores, tamaños ni radios sueltos en un componente.",
+      "Don't usar el Azul VERIS como texto sobre Papel gris, sobre la fila elegida ni sobre una alerta: ahí va el Azul VERIS intenso.",
+      "Don't usar los colores de barra para texto.",
+      "Don't cargar fuentes ni iconos de Internet: la letra es la del sistema y los iconos son SVG propios (`conc-icono`).",
+      "Don't poner sombra a secciones, tarjetas o tablas en reposo.",
+      "Don't dejar que la página se desplace a lo ancho: la tabla se desplaza dentro de su caja.",
+      "Don't usar el botón de peligro fuera del diálogo final de una acción que descarta, rechaza o anula.",
+      "Don't crear una identidad visual propia mientras VERIS no entregue su guía (UXD-14, Q-61)."
+    ]
+  }
+}
