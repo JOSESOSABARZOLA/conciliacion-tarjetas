@@ -194,6 +194,15 @@ describe('Errores', () => {
     expect(pendientes).not.toMatch(/Q-\d+/);
   });
 
+  it('CP-RNF070-182 el diagnóstico se recorta dentro de su celda, que sigue siendo una celda de la tabla (polish de la crítica 2)', async () => {
+    const { elemento } = await abrir(true);
+    const fila = elemento.querySelectorAll('table')[0].querySelector('tbody tr') as HTMLElement;
+    const recorte = fila.querySelector('.diagnostico') as HTMLElement;
+    expect(recorte.tagName).toBe('DIV');
+    expect(recorte.parentElement?.tagName).toBe('TD');
+    expect(recorte.textContent).toContain('No hay cuenta por cobrar con esas llaves');
+  });
+
   it('CP-021-01-14 al ver los errores de un motivo, el encabezado dice su nombre y no su código (AP-271)', async () => {
     const { http, estable, elemento } = await abrir(true);
 

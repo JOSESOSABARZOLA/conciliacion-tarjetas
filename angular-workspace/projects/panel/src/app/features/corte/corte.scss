@@ -9,7 +9,8 @@
 .paso-actual {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  // Arriba: el título del paso y su acción (o la corrida en curso) empiezan a la misma altura
+  align-items: flex-start;
   justify-content: space-between;
   gap: 16px 24px;
   margin: 0;

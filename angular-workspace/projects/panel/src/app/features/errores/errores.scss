@@ -27,7 +27,8 @@
   }
 }
 
-// El diagnóstico en dos líneas; completo en el rastro (UXS-08)
+// El diagnóstico en dos líneas; completo en el rastro (UXS-08). El recorte va en un bloque dentro de la celda: en la
+// celda misma, `display: -webkit-box` la saca de la tabla y deja ver media tercera línea en su relleno
 .diagnostico {
   display: -webkit-box;
   -webkit-box-orient: vertical;

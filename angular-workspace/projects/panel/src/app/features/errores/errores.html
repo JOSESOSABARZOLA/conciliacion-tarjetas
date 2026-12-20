@@ -222,12 +222,14 @@
                 <td class="numero importe">{{ fila.valorAx | importe }}</td>
                 <td class="numero importe">{{ fila.diferencia | importe }}</td>
                 <td class="texto-corto">{{ fila.diagnostico.porQue | importesLegibles }}</td>
-                <td class="texto-largo diagnostico">
-                  {{ fila.diagnostico.quePaso | importesLegibles }}
-                  @if (fila.diagnostico.queHacer; as queHacer) {
-                    <br />
-                    <strong>Qué hacer:</strong> {{ queHacer | importesLegibles }}
-                  }
+                <td class="texto-largo">
+                  <div class="diagnostico">
+                    {{ fila.diagnostico.quePaso | importesLegibles }}
+                    @if (fila.diagnostico.queHacer; as queHacer) {
+                      <br />
+                      <strong>Qué hacer:</strong> {{ queHacer | importesLegibles }}
+                    }
+                  </div>
                 </td>
                 <td><conc-estado dominio="error" [codigo]="fila.estado" /></td>
                 <td>{{ fila.asignadoA?.nombre ?? '—' }}</td>

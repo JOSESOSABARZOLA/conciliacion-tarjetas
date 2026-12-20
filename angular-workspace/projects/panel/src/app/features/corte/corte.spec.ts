@@ -781,6 +781,10 @@ describe('Corte', () => {
       'Aún no hay cifras de este corte',
     );
     expect(elemento.textContent).not.toContain('Primero prepare el corte.');
+    // Las corridas, con título y detalle como la composición (polish de la crítica 2)
+    const sinCorridas = elemento.querySelector('[aria-labelledby="titulo-historial"] conc-estado-vacio') as HTMLElement;
+    expect(sinCorridas.textContent).toContain('Aún no hay corridas');
+    expect(sinCorridas.textContent).toContain('Empiece por preparar el corte.');
 
     const principales = Array.from(elemento.querySelectorAll<HTMLButtonElement>('[mat-flat-button]'));
     expect(principales.map((boton) => boton.textContent?.trim())).toEqual(['Preparar el corte']);

@@ -213,7 +213,8 @@
     <section class="seccion" aria-labelledby="titulo-historial">
       <h2 id="titulo-historial" class="titulo-seccion" tabindex="-1">Corridas</h2>
       @if (datos.corridas.length === 0) {
-        <conc-estado-vacio mensaje="El corte aún no tiene corridas: empiece por prepararlo." />
+        <!-- Título y detalle, como el estado vacío de la composición -->
+        <conc-estado-vacio mensaje="Aún no hay corridas" detalle="Empiece por preparar el corte." />
       } @else {
         <ol class="corridas" aria-label="Corridas del corte, de la más reciente a la más antigua">
           @for (corrida of datos.corridas; track corrida.id) {
@@ -254,6 +255,15 @@
       <!-- Todas las descargas del corte en un solo lugar, con su nombre (F1, F10 y F20 de la crítica del UX-07, AP-454). -->
       <section class="seccion salidas" aria-labelledby="titulo-salidas">
         <h2 id="titulo-salidas" class="titulo-seccion">Salidas del corte</h2>
+        @if (puedeOperar()) {
+          <!-- Para qué es, antes de descargarlo: el panel no sabe si tendrá filas (F17 de la crítica 2; OPA-083). Los
+               textos siguen el orden de los botones -->
+          <p id="para-que-del-reporte" class="ayuda">
+            El reporte para el banco es para enviarlo al liquidador: sus vales rechazados con la causa, las filas
+            observadas o apartadas de sus archivos, sus archivos rechazados y las liquidaciones cuya acreditación no
+            cuadra o no llegó.
+          </p>
+        }
         @if (hayArchivosDeRechazados()) {
           @if (crucesPorDecidir() > 0) {
             <p class="ayuda">
@@ -269,14 +279,6 @@
               Los rechazados del banco y los pendientes del ERP traen cada vale o cuenta por cobrar con su causa.
             </p>
           }
-        }
-        @if (puedeOperar()) {
-          <!-- Para qué es, antes de descargarlo: el panel no sabe si tendrá filas (F17 de la crítica 2; OPA-083) -->
-          <p id="para-que-del-reporte" class="ayuda">
-            El reporte para el banco es para enviarlo al liquidador: sus vales rechazados con la causa, las filas
-            observadas o apartadas de sus archivos, sus archivos rechazados y las liquidaciones cuya acreditación no
-            cuadra o no llegó.
-          </p>
         }
         <div class="descargas">
           @if (ultimaCompletada(); as completada) {
