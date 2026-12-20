@@ -7,11 +7,26 @@
         · terminada el <span class="fecha">{{ fin | fechaHora }}</span>
       }
     </p>
-    <p class="texto-secundario">
-      Dónde quedó cada vale al terminar esa corrida. Lo resuelto después no cambia estas cifras: se ve al día en las
-      pestañas del corte.
-    </p>
+    @if (!cerrado()) {
+      <p class="texto-secundario">
+        Dónde quedó cada vale al terminar esa corrida. Lo resuelto después no cambia estas cifras: se ve al día en las
+        pestañas del corte.
+      </p>
+    }
   </header>
+  @if (cerrado()) {
+    <!-- Corte cerrado: que no se lean como la foto del cierre (F9 de la crítica 2 del UX-07) -->
+    <conc-alerta
+      class="de-la-corrida-no-del-cierre"
+      papel="informacion"
+      variante="linea"
+      titulo="Cifras de la corrida, no del cierre"
+    >
+      <p>
+        El corte está cerrado. Estas cifras son las de la corrida {{ corrida().id }}: lo resuelto después no está aquí.
+      </p>
+    </conc-alerta>
+  }
   <!-- La ecuación primero, con la diferencia en su celda; cuadrar no es estar listo para cerrar (F5, AP-454) -->
   <div class="ecuacion">
     <conc-control
@@ -33,6 +48,18 @@
     textoDelTotal="Total declarado"
   />
   @if (sinVales()) {
-    <p class="ayuda">Sin vales en: {{ sinVales() }}.</p>
+    <p class="ayuda">En cero: {{ sinVales() }}.</p>
   }
+  <!-- Los términos que no se explican solos, a un clic y sin tapar nada (F24) -->
+  <details class="definiciones">
+    <summary>Qué significa cada categoría</summary>
+    <dl>
+      @for (definicion of definiciones; track definicion.termino) {
+        <div>
+          <dt>{{ definicion.termino }}</dt>
+          <dd>{{ definicion.que }}</dd>
+        </div>
+      }
+    </dl>
+  </details>
 }

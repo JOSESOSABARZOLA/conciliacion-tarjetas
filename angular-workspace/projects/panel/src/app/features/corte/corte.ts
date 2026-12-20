@@ -269,7 +269,8 @@ export class Corte implements OnInit {
         ruta: ['/cortes', corteId, 'cruces'],
         accion: 'Confirmar los cruces débiles',
         seSabe: alConciliar(debilesPendientes),
-        ayuda: null,
+        // Qué es un cruce débil, en contexto (F24; glosario de DEC-001)
+        ayuda: 'Coinciden solo por algunas llaves: una persona debe confirmarlos.',
       },
       {
         texto: 'Sobrantes sin exportar',
@@ -299,16 +300,19 @@ export class Corte implements OnInit {
         // conciliar aún no hay nada que exportar
         ruta: this.corte()?.etapas.conciliada ? ['/cortes', corteId, 'erp'] : null,
         accion: 'Ir al archivo para el ERP',
-        seSabe: null,
+        // Antes de conciliar no hay archivo que entregar: aún no es un pendiente (F18)
+        seSabe: !exportacionesContabilizadas && !conciliada ? 'Se sabe al conciliar' : null,
         ayuda: 'Los archivos entregados al ERP, con su documento registrado.',
       },
       {
         texto: 'Cuenta transitoria en cero',
         listo: transitoriaCero === true,
-        // Con su saldo, si el servidor lo da y no está en cero (F16)
+        // Con su saldo, si el servidor lo da y no está en cero (F16). Nula mientras el backend no la calcule (D-01): se
+        // dice tal cual, sin prometer cuándo (F19). Antes de conciliar no encabeza la lista; después sigue pendiente,
+        // porque el cierre la exige (F18)
         detalle:
           transitoriaCero === null
-            ? 'Sin calcular'
+            ? 'Aún no se calcula'
             : transitoriaCero
               ? 'Sí'
               : transitoria
@@ -316,8 +320,11 @@ export class Corte implements OnInit {
                 : 'No',
         ruta: null,
         accion: null,
-        seSabe: null,
-        ayuda: 'Su saldo debe quedar en cero al cerrar el corte (RB-5).',
+        seSabe: transitoriaCero === null && !conciliada ? 'Aún no se calcula' : null,
+        // Qué es, en contexto y sin códigos internos (F2, F24; glosario de DEC-001)
+        ayuda:
+          'La cuenta puente de la liquidación: recibe los vales liquidados y las partidas del banco, y debe quedar ' +
+          'en cero al cerrar el corte.',
       },
     ]
       // Lo que aún no se sabe no está listo, aunque su cuenta sea cero (F2)
@@ -326,6 +333,8 @@ export class Corte implements OnInit {
   });
   /** Si queda algo por cumplir: la ecuación puede cuadrar con el corte aún sin estar listo para cerrar (F5). */
   protected readonly hayPendientes = computed(() => this.pasosDelCierre().some((paso) => !paso.listo && !paso.seSabe));
+  /** Si algo de la lista aún no se sabe: entonces no está «todo listo», aunque no quede nada por hacer. */
+  protected readonly hayPorSaber = computed(() => this.pasosDelCierre().some((paso) => paso.seSabe !== null));
   /**
    * La acción principal de la etapa 4: lleva al primer pendiente que se resuelve en una pantalla, en el orden de la
    * lista. Sin ninguno, no hay botón (F3 de la crítica del UX-07, AP-454).
@@ -511,7 +520,8 @@ export class Corte implements OnInit {
         // Las de varias acreditaciones no frenan la etapa, pero se ven (AP-296)
         const porRevisar = corte.etapas.liquidacionesPorRevisar;
         return {
-          detalle: porRevisar === 0 ? 'Decidido' : `Decidido · ${porRevisar} por revisar`,
+          // Con alguna por revisar no está «Decidido»: lo que frena la etapa sí, pero falta decidir su pago (F1)
+          detalle: porRevisar === 0 ? 'Decidido' : `Lista para conciliar · ${porRevisar} por revisar`,
           enlace: { texto: 'Ver el estado de cuenta', ruta: ['/cortes', corte.corteId, 'estado-cuenta'] },
         };
       }

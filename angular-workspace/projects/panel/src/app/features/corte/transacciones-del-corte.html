@@ -13,7 +13,7 @@
   </button>
 </div>
 @if (errorDeExportacion(); as diagnostico) {
-<conc-diagnostico [diagnostico]="diagnostico" />
+  <conc-diagnostico [diagnostico]="diagnostico" />
 }
 
 <!-- La pieza común de filtros (UXC-06): los aplicados como chips que se quitan uno a uno y «Limpiar filtros» (F7, AP-454) -->
@@ -24,16 +24,8 @@
   (limpiar)="limpiar()"
   (quitar)="quitar($event)"
 >
-  <form
-    class="formulario filtros"
-    [formGroup]="filtros"
-    aria-label="Filtros del detalle vale a vale"
-  >
-    <mat-form-field
-      appearance="outline"
-      subscriptSizing="dynamic"
-      class="busqueda"
-    >
+  <form class="formulario filtros" [formGroup]="filtros" aria-label="Filtros del detalle vale a vale">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="busqueda">
       <conc-icono matPrefix nombre="lupa" />
       <input
         matInput
@@ -46,32 +38,29 @@
     <!-- Diez estados sin conteo: una lista y no chips (plan de la iteración 2, 1.10). -->
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Estado</mat-label>
-      <mat-select
-        [value]="estadoElegido()"
-        (selectionChange)="elegirEstado($event.value)"
-      >
+      <mat-select [value]="estadoElegido()" (selectionChange)="elegirEstado($event.value)">
         <mat-option value="">Todos los estados</mat-option>
         @for (estado of estadosDelVoucher; track estado.codigo) {
-        <mat-option [value]="estado.codigo">{{ estado.nombre }}</mat-option>
+          <mat-option [value]="estado.codigo">{{ estado.nombre }}</mat-option>
         }
       </mat-select>
     </mat-form-field>
     @if (marcas().length > 0) {
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Marca</mat-label>
-      <mat-select formControlName="marca">
-        <mat-option [value]="null">Todas</mat-option>
-        @for (marca of marcas(); track marca) {
-        <mat-option [value]="marca">{{ marca }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Marca</mat-label>
+        <mat-select formControlName="marca">
+          <mat-option [value]="null">Todas</mat-option>
+          @for (marca of marcas(); track marca) {
+            <mat-option [value]="marca">{{ marca }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
     }
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Ordenar por</mat-label>
       <mat-select formControlName="orden">
         @for (orden of ordenes; track orden.valor) {
-        <mat-option [value]="orden.valor">{{ orden.etiqueta }}</mat-option>
+          <mat-option [value]="orden.valor">{{ orden.etiqueta }}</mat-option>
         }
       </mat-select>
     </mat-form-field>
@@ -79,84 +68,79 @@
 </conc-filtros>
 
 @if (error(); as diagnostico) {
-<conc-diagnostico [diagnostico]="diagnostico" />
-} @if (pagina(); as resultado) { @if (resultado.content.length === 0) { @if
-(textoDeLosFiltros(); as filtrosActivos) {
-<conc-estado-vacio
-  tipo="sin-resultados"
-  mensaje="Ningún vale coincide con los filtros"
-  [detalle]="filtrosActivos"
->
-  <button mat-stroked-button type="button" (click)="limpiar()">
-    Limpiar filtros
-  </button>
-</conc-estado-vacio>
-} @else {
-<conc-estado-vacio mensaje="Este corte no tiene vales" />
-} } @else {
-<!-- Encabezado fijo dentro de su caja; vale, estado y valor primero y «Ver detalle» siempre a la vista (F24, AP-454) -->
-<div class="caja-tabla caja-tabla--larga">
-  <table class="tabla">
-    <caption class="solo-lector">
-      Vales del corte ({{ resultado.totalElements }})
-    </caption>
-    <thead>
-      <tr>
-        <th scope="col">Vale</th>
-        <th scope="col">Estado</th>
-        <th scope="col" class="numero">Valor</th>
-        <th scope="col">Lote</th>
-        <th scope="col">Autorización</th>
-        <th scope="col">Liquidación</th>
-        @if (columnas().has('marca')) {
-        <th scope="col">Marca</th>
-        }
-        <th scope="col" class="numero">Comisión</th>
-        @if (columnas().has('documento')) {
-        <th scope="col">Documento del ERP</th>
-        }
-        <th scope="col" class="fija-al-final">
-          <span class="solo-lector">Acciones</span>
-        </th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (voucher of resultado.content; track $index) {
-      <tr>
-        <td class="mono">{{ voucher.voucher ?? '—' }}</td>
-        <td><conc-estado dominio="voucher" [codigo]="voucher.estado" /></td>
-        <td class="numero importe">{{ voucher.valorBruto | importe }}</td>
-        <td class="mono">{{ voucher.lote ?? '—' }}</td>
-        <td class="mono">{{ voucher.autorizacion ?? '—' }}</td>
-        <td class="mono">{{ voucher.liquidacion ?? '—' }}</td>
-        @if (columnas().has('marca')) {
-        <td>{{ voucher.marca ?? '—' }}</td>
-        }
-        <td class="numero importe">{{ voucher.comision | importe }}</td>
-        @if (columnas().has('documento')) {
-        <td class="mono">{{ voucher.numeroDiarioAx ?? '—' }}</td>
-        }
-        <td class="acciones fija-al-final">
-          <a
-            mat-button
-            [routerLink]="['/cortes', corteId(), 'vales', voucher.transaccionId]"
-            [state]="{ volverA: direccion() }"
-            [attr.data-transaccion]="voucher.transaccionId"
-            [attr.aria-label]="'Ver detalle del vale ' + (voucher.voucher ?? 'sin número')"
-            >Ver detalle</a
-          >
-        </td>
-      </tr>
-      }
-    </tbody>
-  </table>
-</div>
-<!-- Las filas por página, solo aquí, junto al rango que cambian (F26, AP-454) -->
-<conc-paginacion
-  [pagina]="resultado"
-  nombre="vales"
-  [tamanos]="tamanos"
-  (cambio)="verPagina($event)"
-  (cambioDeTamano)="filtros.controls.tamano.setValue($event)"
-/>
-} }
+  <conc-diagnostico [diagnostico]="diagnostico" />
+}
+
+@if (pagina(); as resultado) {
+  @if (resultado.content.length === 0) {
+    @if (textoDeLosFiltros(); as filtrosActivos) {
+      <conc-estado-vacio tipo="sin-resultados" mensaje="Ningún vale coincide con los filtros" [detalle]="filtrosActivos">
+        <button mat-stroked-button type="button" (click)="limpiar()">Limpiar filtros</button>
+      </conc-estado-vacio>
+    } @else {
+      <conc-estado-vacio mensaje="Este corte no tiene vales" />
+    }
+  } @else {
+    <!-- Encabezado fijo dentro de su caja; vale, estado y valor primero y «Ver detalle» siempre a la vista (F24, AP-454) -->
+    <div class="caja-tabla caja-tabla--larga">
+      <table class="tabla">
+        <caption class="solo-lector">Vales del corte ({{ resultado.totalElements }})</caption>
+        <thead>
+          <tr>
+            <th scope="col">Vale</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="numero">Valor</th>
+            <th scope="col">Lote</th>
+            <th scope="col">Autorización</th>
+            <th scope="col">Liquidación</th>
+            @if (columnas().has('marca')) {
+              <th scope="col">Marca</th>
+            }
+            <th scope="col" class="numero">Comisión</th>
+            @if (columnas().has('documento')) {
+              <th scope="col">Documento del ERP</th>
+            }
+            <th scope="col" class="fija-al-final"><span class="solo-lector">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (voucher of resultado.content; track $index) {
+            <tr>
+              <td class="mono">{{ voucher.voucher ?? '—' }}</td>
+              <td><conc-estado dominio="voucher" [codigo]="voucher.estado" /></td>
+              <td class="numero importe">{{ voucher.valorBruto | importe }}</td>
+              <td class="mono">{{ voucher.lote ?? '—' }}</td>
+              <td class="mono">{{ voucher.autorizacion ?? '—' }}</td>
+              <td class="mono">{{ voucher.liquidacion ?? '—' }}</td>
+              @if (columnas().has('marca')) {
+                <td>{{ voucher.marca ?? '—' }}</td>
+              }
+              <td class="numero importe">{{ voucher.comision | importe }}</td>
+              @if (columnas().has('documento')) {
+                <td class="mono">{{ voucher.numeroDiarioAx ?? '—' }}</td>
+              }
+              <td class="acciones fija-al-final">
+                <a
+                  mat-button
+                  [routerLink]="['/cortes', corteId(), 'vales', voucher.transaccionId]"
+                  [state]="{ volverA: direccion() }"
+                  [attr.data-transaccion]="voucher.transaccionId"
+                  [attr.aria-label]="'Ver detalle del vale ' + (voucher.voucher ?? 'sin número')"
+                  >Ver detalle</a
+                >
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <!-- Las filas por página, solo aquí, junto al rango que cambian (F26, AP-454) -->
+    <conc-paginacion
+      [pagina]="resultado"
+      nombre="vales"
+      [tamanos]="tamanos"
+      (cambio)="verPagina($event)"
+      (cambioDeTamano)="filtros.controls.tamano.setValue($event)"
+    />
+  }
+}

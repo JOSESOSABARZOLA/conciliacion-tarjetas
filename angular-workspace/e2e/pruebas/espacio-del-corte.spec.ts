@@ -38,7 +38,8 @@ test.describe('Espacio del corte (rediseño, incremento 4a)', () => {
 
     await expect(pestanas.getByRole('tab')).toHaveText([
       /^\s*General\s*$/,
-      /^\s*Estado de cuenta , 0 liquidaciones por decidir$/,
+      // Ninguna por decidir y una por revisar: solo su propio indicador, sin sumarse (F1 de la crítica 2)
+      /^\s*Estado de cuenta , 1 por revisar$/,
       /^\s*Cruces , 2 por confirmar$/,
       /^\s*Errores , 4 abiertos$/,
       /^\s*Vales\s*$/,

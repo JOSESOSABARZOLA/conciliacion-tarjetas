@@ -5,23 +5,54 @@ import {
   SegmentoDeComposicion,
   TonoDeSegmento,
 } from '../../shared/barra-de-composicion/barra-de-composicion';
+import { Alerta } from '../../shared/alerta/alerta';
 import { CifraDelControl, Control } from '../../shared/control/control';
+import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { formatearImporte } from '../../shared/formato/formatos';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { NOMBRE_DEL_TIPO } from './etapas-del-corte';
 
 type Clave = keyof MontosDeCorrida;
 
+/** El nombre de un término: el del estado del vale que cuenta (EST-02), del catálogo, como en la lista de vales (F12). */
+const delVale = (codigo: string): string => estadoLegible('voucher', codigo).etiqueta;
+
+/** No son vales: líneas del archivo que se guardan, pero no suman (VF-08). */
+const EXCLUIDOS = 'Registros excluidos';
+
 /** Los términos de la ecuación de control, en el orden en que se muestran, con el color de su segmento. */
 const TERMINOS: readonly (readonly [Clave, string, TonoDeSegmento])[] = [
-  ['conciliadas', 'Conciliadas', 'exito'],
-  ['pendientesLegitimas', 'Pendientes legítimas', 'neutro'],
-  ['esperandoBanco', 'Esperando al banco', 'informacion'],
-  ['propuestasDebiles', 'Cruces débiles por confirmar', 'advertencia'],
-  ['erroresAbiertos', 'Errores abiertos', 'peligro'],
-  ['sobrantes', 'Sobrantes', 'advertencia'],
-  ['excluidos', 'Excluidas', 'neutro'],
-  ['rechazadas', 'Rechazadas por el liquidador', 'neutro'],
+  ['conciliadas', delVale('CONCILIADA'), 'exito'],
+  ['pendientesLegitimas', delVale('PENDIENTE_LEGITIMA'), 'neutro'],
+  ['esperandoBanco', delVale('NORMALIZADA'), 'informacion'],
+  ['propuestasDebiles', delVale('PROPUESTA_DEBIL'), 'advertencia'],
+  ['erroresAbiertos', delVale('NO_CUADRADA'), 'peligro'],
+  ['sobrantes', delVale('SOBRANTE'), 'advertencia'],
+  ['excluidos', EXCLUIDOS, 'neutro'],
+  ['rechazadas', delVale('RECHAZADA'), 'neutro'],
+];
+
+/**
+ * Qué quiere decir cada término que no se explica solo, en una frase (F24). De su fuente: el glosario (DEC-001), el
+ * contrato (`esperandoBanco`, AP-293) y VF-08 (excluidos). Ninguna regla nueva.
+ */
+const DEFINICIONES: readonly { termino: string; que: string }[] = [
+  {
+    termino: delVale('PENDIENTE_LEGITIMA'),
+    que: 'No cruza por una razón conocida, por ejemplo el corte de fin de mes. No es un error.',
+  },
+  {
+    termino: delVale('NORMALIZADA'),
+    que: 'El banco aún no pagó su liquidación: no se cruza con las cuentas por cobrar hasta que se confirme el pago.',
+  },
+  {
+    termino: delVale('PROPUESTA_DEBIL'),
+    que: 'Un cruce débil: coincide solo por algunas llaves, y una persona debe confirmarlo.',
+  },
+  {
+    termino: EXCLUIDOS,
+    que: 'Líneas del archivo que no son vales, como las cabeceras y los totales: se guardan, pero no suman.',
+  },
 ];
 
 function vales(conteo: number): string {
@@ -42,7 +73,7 @@ function enUnaFrase(nombres: string[]): string {
  */
 @Component({
   selector: 'conc-balance-de-la-corrida',
-  imports: [BarraDeComposicion, Control, FechaHoraPipe],
+  imports: [Alerta, BarraDeComposicion, Control, FechaHoraPipe],
   templateUrl: './balance-de-la-corrida.html',
   styleUrl: './balance-de-la-corrida.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,6 +82,9 @@ export class BalanceDeLaCorrida {
   readonly corrida = input.required<Corrida>();
   /** Si el corte aún tiene pendientes para cerrar: que la ecuación cuadre no lo deja listo (F5). */
   readonly quedanPendientes = input(false);
+  /** Con el corte cerrado, estas cifras son las de la corrida y no una foto del cierre: se dice (F9). */
+  readonly cerrado = input(false);
+  protected readonly definiciones = DEFINICIONES;
 
   /** El balance de una preparación es el de la etapa 1; el de las demás, el de la conciliación (AP-293). */
   protected readonly titulo = computed(() =>

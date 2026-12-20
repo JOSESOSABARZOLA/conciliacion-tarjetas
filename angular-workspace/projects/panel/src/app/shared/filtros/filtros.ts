@@ -42,21 +42,10 @@ import { hasta, PUNTOS_DE_CORTE } from '../medidas/medidas';
           Filtros{{ activos().length > 0 ? ' (' + activos().length + ')' : '' }}
         </button>
       }
-      <div
-        class="campos"
-        [id]="idDeLosCampos"
-        [hidden]="estrecha() && !abiertos()"
-      >
+      <div class="campos" [id]="idDeLosCampos" [hidden]="estrecha() && !abiertos()">
         <ng-content />
         @if (activos().length > 0) {
-          <button
-            mat-button
-            type="button"
-            class="limpiar"
-            (click)="limpiar.emit()"
-          >
-            Limpiar filtros
-          </button>
+          <button mat-button type="button" class="limpiar" (click)="limpiar.emit()">Limpiar filtros</button>
         }
       </div>
       @if (quitables() && activos().length > 0) {
@@ -78,7 +67,6 @@ import { hasta, PUNTOS_DE_CORTE } from '../medidas/medidas';
           }
         </ul>
       }
-      <!-- prettier-ignore -->
       <p class="resumen" [class.solo-lector]="quitables()" role="status">{{ resumen() }}</p>
     </section>
   `,

@@ -55,7 +55,9 @@ const CATALOGO: Record<DominioDeEstado, Record<string, EstadoLegible>> = {
     CERRADO: e('Cerrado', 'neutro', 'candado'),
   },
   voucher: {
-    NORMALIZADA: e('Leído, sin cruzar', 'informacion', 'reloj'),
+    // Un vale que sigue normalizado espera al banco (EST-02, AP-293): el mismo nombre que su término en la composición
+    // y en la lista del cierre (F12 de la segunda crítica del UX-07)
+    NORMALIZADA: e('Esperando al banco', 'informacion', 'reloj'),
     PROPUESTA_DEBIL: e('Por confirmar', 'advertencia', 'interrogacion'),
     NO_CUADRADA: e('Con error', 'peligro', 'exclamacion'),
     PENDIENTE_LEGITIMA: e('Pendiente legítimo', 'informacion', 'reloj'),

@@ -178,7 +178,7 @@ describe('Corte', () => {
     const historial = elemento.querySelector('[aria-labelledby="titulo-historial"] .corridas') as HTMLElement;
     expect(historial.textContent).toContain('Conciliación');
     expect(historial.textContent).toContain('Cuadra · 73,68 % de cruce');
-    expect(elemento.textContent).toContain('Sin calcular');
+    expect(elemento.textContent).toContain('Aún no se calcula');
     // Sin la tabla de liquidaciones: están en el estado de cuenta (I2-D12)
     expect(elemento.querySelector('[aria-labelledby="titulo-liquidaciones"]')).toBeNull();
     // La descarga pasa por la API para explicar su error (UXQ-06); va en «Salidas del corte», con su nombre (F20)
@@ -209,14 +209,14 @@ describe('Corte', () => {
     expect(ecuacion.querySelector('.destacada')).toBeNull();
     expect(balance.querySelector('tfoot')?.textContent).toContain('USD 9.876,54');
     const conciliadas = Array.from(balance.querySelectorAll('tbody tr')).find((fila) =>
-      fila.textContent?.includes('Conciliadas'),
+      fila.textContent?.includes('Conciliado'),
     );
     expect(conciliadas?.textContent).toContain('14');
     expect(conciliadas?.textContent).toContain('USD 7.376,54');
     expect(balance.querySelectorAll('tbody tr').length).toBe(2);
     expect(balance.querySelectorAll('.segmento').length).toBe(2);
     expect(balance.textContent).toContain(
-      'Sin vales en: pendientes legítimas, esperando al banco, cruces débiles por confirmar, sobrantes, excluidas y rechazadas por el liquidador.',
+      'En cero: pendiente legítimo, esperando al banco, por confirmar, sobrante, registros excluidos y rechazado por el liquidador.',
     );
   });
 
@@ -348,7 +348,7 @@ describe('Corte', () => {
     ]);
     expect(pasos[0].querySelector('a')?.textContent).toBe('5 por resolver · USD 2.500,00');
     expect(pasos[0].querySelector('a')?.getAttribute('href')).toBe('/errores/7');
-    expect(pasos[2].textContent).toContain('Sin calcular');
+    expect(pasos[2].textContent).toContain('Aún no se calcula');
   });
 
   it('CP-026-01-5 mientras la corrida está en curso, su avance ocupa el lugar del botón: paso, n de m, porcentaje y lo que falta', async () => {
@@ -590,9 +590,10 @@ describe('Corte', () => {
     const { elemento } = await abrir(porRevisar);
 
     const etapas = Array.from(elemento.querySelectorAll('[aria-labelledby="titulo-etapas"] .pasos li'));
-    expect(etapas[1].querySelector('.detalle')?.textContent?.trim()).toBe('Decidido · 1 por revisar');
+    expect(etapas[1].querySelector('.detalle')?.textContent?.trim()).toBe('Lista para conciliar · 1 por revisar');
     const notas = Array.from(elemento.querySelectorAll('.etapas .paso-actual [role="note"]')).map((nota) => nota.textContent);
-    expect(notas[0]).toContain('1 liquidación tiene varias acreditaciones posibles: no frenan la conciliación');
+    expect(notas[0]).toContain('1 liquidación por revisar');
+    expect(notas[0]).toContain('Tiene varias acreditaciones posibles. No frena la conciliación');
     expect(notas[1]).toContain('4 vales esperan al banco');
   });
 
@@ -605,7 +606,9 @@ describe('Corte', () => {
 
     const decision = elemento.querySelector('.paso-actual conc-alerta.decision') as HTMLElement;
     expect(decision.querySelector('.alerta')?.classList).toContain('alerta--advertencia');
-    expect(decision.textContent).toContain('2 liquidaciones tienen varias acreditaciones posibles');
+    // Las mismas palabras que la pestaña y la etapa 2 (F1 de la crítica 2)
+    expect(decision.querySelector('.titulo')?.textContent?.trim()).toBe('2 liquidaciones por revisar');
+    expect(decision.textContent).toContain('Tienen varias acreditaciones posibles. No frenan la conciliación');
     const enlace = decision.querySelector('a') as HTMLAnchorElement;
     expect(enlace.textContent?.trim()).toBe('Decidir en el estado de cuenta');
     expect(enlace.getAttribute('href')).toBe('/cortes/7/estado-cuenta');
@@ -629,6 +632,47 @@ describe('Corte', () => {
     expect(pasoDelCierre(elemento, 'Vales esperando al banco').classList).toContain('listo');
   });
 
+  it('CP-RNF070-171 con el corte cerrado, la composición avisa que sus cifras son de la corrida y no del cierre; los términos se definen a un clic (F9, F24 de la crítica 2)', async () => {
+    const { fixture, http, elemento } = await abrir({ ...CORTE, estado: 'CERRADO', estadoCorte: 'CERRADO' });
+    http.expectOne('/api/v1/corridas/12').flush(CORRIDA_12);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const balance = elemento.querySelector('conc-balance-de-la-corrida') as HTMLElement;
+    const aviso = balance.querySelector('conc-alerta.de-la-corrida-no-del-cierre') as HTMLElement;
+    expect(aviso.querySelector('.titulo')?.textContent?.trim()).toBe('Cifras de la corrida, no del cierre');
+    expect(aviso.textContent).toContain('Estas cifras son las de la corrida 12');
+    expect(balance.textContent).not.toContain('se ve al día en las pestañas del corte');
+
+    const definiciones = balance.querySelector('details.definiciones') as HTMLDetailsElement;
+    expect(definiciones.querySelector('summary')?.textContent?.trim()).toBe('Qué significa cada categoría');
+    expect(Array.from(definiciones.querySelectorAll('dt')).map((termino) => termino.textContent?.trim())).toEqual([
+      'Pendiente legítimo',
+      'Esperando al banco',
+      'Por confirmar',
+      'Registros excluidos',
+    ]);
+  });
+
+  it('CP-RNF070-172 antes de conciliar, las exportaciones y la transitoria no encabezan la lista: dicen cuándo se sabrá, sin códigos internos (F2, F18, F19 de la crítica 2)', async () => {
+    const { elemento } = await abrir(POR_CONCILIAR);
+
+    const exportaciones = pasoDelCierre(elemento, 'Exportaciones contabilizadas');
+    expect(exportaciones.classList).toContain('se-sabe');
+    expect(exportaciones.querySelector('.detalle')?.textContent).toBe('Se sabe al conciliar');
+    const transitoria = pasoDelCierre(elemento, 'Cuenta transitoria en cero');
+    expect(transitoria.classList).toContain('se-sabe');
+    expect(transitoria.querySelector('.detalle')?.textContent).toBe('Aún no se calcula');
+    expect(elemento.textContent).not.toContain('RB-5');
+    TestBed.resetTestingModule();
+
+    // Conciliado, la transitoria sin calcular sigue pendiente: el cierre la exige
+    const conciliado = await abrir();
+    const despues = pasoDelCierre(conciliado.elemento, 'Cuenta transitoria en cero');
+    expect(despues.classList).not.toContain('se-sabe');
+    expect(despues.querySelector('.solo-lector')?.textContent).toBe('Pendiente:');
+  });
+
   it('CP-RNF070-159 con el corte cerrado la lista se llama «Condiciones del cierre»; la transitoria y las exportaciones dicen qué son (F16, F19, AP-454)', async () => {
     const { elemento } = await abrir({
       ...CORTE,
@@ -648,7 +692,7 @@ describe('Corte', () => {
       'Los archivos entregados al ERP, con su documento registrado.',
     );
     expect(pasoDelCierre(elemento, 'Cuenta transitoria en cero').querySelector('.ayuda')?.textContent).toBe(
-      'Su saldo debe quedar en cero al cerrar el corte (RB-5).',
+      'La cuenta puente de la liquidación: recibe los vales liquidados y las partidas del banco, y debe quedar en cero al cerrar el corte.',
     );
     TestBed.resetTestingModule();
 

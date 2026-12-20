@@ -32,3 +32,38 @@
 .ayuda {
   margin: var(--conc-espacio-3) 0 0;
 }
+
+// Corte cerrado: el aviso de que las cifras son de la corrida va antes de la ecuación (F9)
+.de-la-corrida-no-del-cierre {
+  display: block;
+  margin-bottom: var(--conc-espacio-5);
+}
+
+// Las definiciones de los términos, plegadas: la composición se lee sin ellas y están a un clic (F24)
+.definiciones {
+  margin-top: var(--conc-espacio-4);
+  font: var(--conc-tipo-ayuda);
+
+  summary {
+    width: fit-content;
+    cursor: pointer;
+    font-weight: var(--conc-peso-semi);
+    color: var(--conc-marca-intenso);
+  }
+
+  dl {
+    display: grid;
+    gap: var(--conc-espacio-2);
+    margin: var(--conc-espacio-3) 0 0;
+  }
+
+  dt {
+    font-weight: var(--conc-peso-semi);
+    color: var(--conc-texto);
+  }
+
+  dd {
+    margin: 0;
+    color: var(--conc-texto-secundario);
+  }
+}

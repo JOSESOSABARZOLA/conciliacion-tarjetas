@@ -36,14 +36,25 @@
           <p class="explicacion">{{ paso.explicacion }}</p>
           @if (etapas.liquidacionesPorRevisar > 0) {
             <!-- Pide una decisión: en advertencia y con el camino a donde se toma (F11, AP-454) -->
-            <conc-alerta class="decision" papel="advertencia" variante="linea">
+            <!-- Las mismas palabras que la pestaña y la etapa 2: «por revisar» (F1 de la segunda crítica) -->
+            <conc-alerta
+              class="decision"
+              papel="advertencia"
+              variante="linea"
+              [titulo]="
+                etapas.liquidacionesPorRevisar === 1
+                  ? '1 liquidación por revisar'
+                  : etapas.liquidacionesPorRevisar + ' liquidaciones por revisar'
+              "
+            >
               <p>
                 {{
                   etapas.liquidacionesPorRevisar === 1
-                    ? '1 liquidación tiene varias acreditaciones posibles'
-                    : etapas.liquidacionesPorRevisar + ' liquidaciones tienen varias acreditaciones posibles'
-                }}: no frenan la conciliación, pero sus vales esperan al banco hasta que una persona decida, en el
-                estado de cuenta, cuál es el pago.
+                    ? 'Tiene varias acreditaciones posibles. No frena'
+                    : 'Tienen varias acreditaciones posibles. No frenan'
+                }}
+                la conciliación, pero sus vales esperan al banco hasta que una persona decida, en el estado de cuenta,
+                cuál es el pago.
               </p>
               @if (paso.accion !== 'ESTADO_DE_CUENTA') {
                 <a accion mat-button [routerLink]="['/cortes', datos.corteId, 'estado-cuenta']">{{
@@ -142,7 +153,13 @@
                   }}</a>
                 } @else {
                   <p class="motivo">
-                    {{ hayPendientes() ? 'Lo que queda no se resuelve desde el panel.' : 'Todo lo de la lista está listo.' }}
+                    {{
+                      hayPendientes()
+                        ? 'Lo que queda no se resuelve desde el panel.'
+                        : hayPorSaber()
+                          ? 'Lo que falta aún no se sabe.'
+                          : 'Todo lo de la lista está listo.'
+                    }}
                   </p>
                 }
               }
@@ -185,6 +202,7 @@
         aria-labelledby="titulo-balance"
         [corrida]="corrida"
         [quedanPendientes]="datos.estado !== 'CERRADO' && hayPendientes()"
+        [cerrado]="datos.estado === 'CERRADO'"
       />
     } @else if (!ultimaCompletada()) {
       <!-- Antes de preparar no hay cifras: ni tarjetas en cero ni composición vacía (Corte-etapa1-v2, AP-325). -->

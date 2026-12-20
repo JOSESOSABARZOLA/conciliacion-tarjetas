@@ -24,6 +24,8 @@ interface Pestana {
   queCuenta: string;
   /** El papel del contador cuando hay algo pendiente: el del estado que cuenta, en el catálogo (F12, AP-454). */
   papel: RolDeEstado;
+  /** Un segundo indicador con su propio texto, sin sumarlo al contador: «1 por revisar» (F1 de la crítica 2). */
+  aparte: { cuantos: number; texto: string } | null;
 }
 
 /** Quién ve la pestaña del ERP: quien opera y el auditor, que solo consulta (AP-417, AP-425). */
@@ -67,6 +69,10 @@ const PANTALLA_SIN_PESTANAS = hasta(PUNTOS_DE_CORTE.escritorio);
           <span class="solo-lector">, </span>
           <span [class]="pestana.contador > 0 ? 'contador contador--' + pestana.papel : 'contador'">{{ pestana.contador }}</span>
           <span class="solo-lector"> {{ pestana.queCuenta }}</span>
+        }
+        @if (pestana.aparte; as aparte) {
+          <span class="solo-lector">, </span>
+          <span class="contador contador--advertencia">{{ aparte.cuantos }} {{ aparte.texto }}</span>
         }
       </ng-template>
       @if (estrecha()) {
@@ -216,38 +222,49 @@ export class EspacioDelCorte {
 
   protected readonly pestanas = computed<Pestana[]>(() => {
     const corte = this.actual();
+    // Sin contador hasta que la etapa que produce el dato esté hecha: un «0» antes de saberse parece «nada pendiente»
+    // (F3 de la crítica 2, como «Se sabe al conciliar» en la lista del cierre)
+    const siSeSabe = (cuantos: number | null | undefined, hecha: boolean | undefined): number | null =>
+      cuantos === null || cuantos === undefined || (cuantos === 0 && !hecha) ? null : cuantos;
+    const porDecidir = siSeSabe(corte?.etapas?.liquidacionesPorDecidir, corte?.etapas?.preparada);
+    const porRevisar = corte?.etapas?.liquidacionesPorRevisar ?? 0;
+    const sinContador = { contador: null, queCuenta: '', papel: 'neutro', aparte: null } as const;
     const todas: (Pestana | null)[] = [
       // «General» y no «Resumen», que es la pantalla del menú y de las migas (F13, AP-456)
-      { texto: 'General', ruta: '.', exacta: true, contador: null, queCuenta: '', papel: 'neutro' },
+      { texto: 'General', ruta: '.', exacta: true, ...sinContador },
       {
         texto: 'Estado de cuenta',
         ruta: 'estado-cuenta',
         exacta: false,
-        contador: corte?.etapas?.liquidacionesPorDecidir ?? null,
+        // Las de varias acreditaciones van aparte (F1): con alguna por revisar y ninguna por decidir, solo ese indicador
+        contador: porDecidir === 0 && porRevisar > 0 ? null : porDecidir,
         queCuenta: 'liquidaciones por decidir',
         papel: estadoLegible('semaforo-estado-cuenta', 'AMARILLO').rol,
+        aparte: porRevisar > 0 ? { cuantos: porRevisar, texto: 'por revisar' } : null,
       },
       {
         texto: 'Cruces',
         ruta: 'cruces',
         exacta: false,
-        contador: corte?.checklistCierre?.debilesPendientes ?? null,
+        contador: siSeSabe(corte?.checklistCierre?.debilesPendientes, corte?.etapas?.conciliada),
         queCuenta: 'por confirmar',
         papel: estadoLegible('cruce', 'PROPUESTO').rol,
+        aparte: null,
       },
       {
         texto: 'Errores',
         ruta: 'errores',
         exacta: false,
-        contador: corte?.checklistCierre?.erroresAbiertos ?? null,
+        contador: siSeSabe(corte?.checklistCierre?.erroresAbiertos, corte?.etapas?.conciliada),
         queCuenta: 'abiertos',
         papel: estadoLegible('error', 'ABIERTO').rol,
+        aparte: null,
       },
-      { texto: 'Vales', ruta: 'vales', exacta: false, contador: null, queCuenta: '', papel: 'neutro' },
+      { texto: 'Vales', ruta: 'vales', exacta: false, ...sinContador },
       this.sesion.tieneRol(VEN_EL_ERP)
-        ? { texto: 'Archivo para el ERP', ruta: 'erp', exacta: false, contador: null, queCuenta: '', papel: 'neutro' }
+        ? { texto: 'Archivo para el ERP', ruta: 'erp', exacta: false, ...sinContador }
         : null,
-      { texto: 'Exportables', ruta: 'exportables', exacta: false, contador: null, queCuenta: '', papel: 'neutro' },
+      { texto: 'Exportables', ruta: 'exportables', exacta: false, ...sinContador },
     ];
     return todas.filter((pestana): pestana is Pestana => pestana !== null);
   });
