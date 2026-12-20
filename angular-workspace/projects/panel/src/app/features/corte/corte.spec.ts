@@ -448,8 +448,9 @@ describe('Corte', () => {
     expect(aviso.textContent).toContain('Nada se contabilizó');
     // Con el nombre de la pantalla del menú, no el interno (F14, AP-454)
     const ir = aviso.querySelector('a') as HTMLAnchorElement;
-    expect(ir.textContent?.trim()).toBe('Ir a Archivos recibidos');
-    expect(ir.getAttribute('href')).toBe('/ingesta');
+    expect(ir.textContent?.trim()).toBe('Ir a Archivos recibidos, con los de este liquidador');
+    // Filtrada por el liquidador del corte (F15 de la crítica 2)
+    expect(ir.getAttribute('href')).toBe('/ingesta?liquidador=1');
     expect(aviso.textContent).not.toContain('ingesta');
     expect(elemento.querySelector('.aviso-de-fallo')).toBeNull();
   });
@@ -505,6 +506,21 @@ describe('Corte', () => {
     boton(elemento.querySelector('.salidas') as HTMLElement, 'Reporte para el banco').click();
     await fixture.whenStable();
     expect(descargar).toHaveBeenCalledWith('/api/v1/cortes/7/reporte-banco.xlsx', 'reporte-banco.xlsx');
+  });
+
+  it('CP-RNF070-181 el reporte para el banco dice para qué es, unido al botón, y quien no opera no ve ni el botón ni el texto (F17)', async () => {
+    const { elemento } = await abrir();
+    const salidas = elemento.querySelector('.salidas') as HTMLElement;
+    const paraQue = salidas.querySelector('#para-que-del-reporte') as HTMLElement;
+    expect(paraQue.textContent).toContain('para enviarlo al liquidador');
+    expect(paraQue.textContent).toContain('vales rechazados con la causa');
+    expect(boton(salidas, 'Reporte para el banco').getAttribute('aria-describedby')).toBe('para-que-del-reporte');
+
+    TestBed.resetTestingModule();
+    TestBed.overrideProvider(Sesion, { useValue: { tieneRol: () => false } });
+    const otro = await abrir();
+    expect(otro.elemento.querySelector('#para-que-del-reporte')).toBeNull();
+    expect(otro.elemento.textContent).not.toContain('Reporte para el banco');
   });
 
   it('CP-052-01-9 con el corte conciliado y sin cruces por decidir, quien opera descarga los rechazados del banco y los pendientes del ERP', async () => {

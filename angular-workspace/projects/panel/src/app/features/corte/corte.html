@@ -78,7 +78,11 @@
                     : 'Revise los archivos recibidos.'
                 }}
               </p>
-              <a accion mat-button routerLink="/ingesta">Ir a Archivos recibidos</a>
+              <!-- Con el nombre de la pantalla del menú (F14, AP-454) y filtrada por el liquidador del corte: la lista no
+                   filtra por corte ni el fallo dice de qué archivo es (F15 de la crítica 2) -->
+              <a accion mat-button routerLink="/ingesta" [queryParams]="{ liquidador: datos.bancoId }"
+                >Ir a Archivos recibidos<span class="solo-lector">, con los de este liquidador</span></a
+              >
             </conc-alerta>
           }
           @if (errorDelPaso(); as fallo) {
@@ -266,6 +270,14 @@
             </p>
           }
         }
+        @if (puedeOperar()) {
+          <!-- Para qué es, antes de descargarlo: el panel no sabe si tendrá filas (F17 de la crítica 2; OPA-083) -->
+          <p id="para-que-del-reporte" class="ayuda">
+            El reporte para el banco es para enviarlo al liquidador: sus vales rechazados con la causa, las filas
+            observadas o apartadas de sus archivos, sus archivos rechazados y las liquidaciones cuya acreditación no
+            cuadra o no llegó.
+          </p>
+        }
         <div class="descargas">
           @if (ultimaCompletada(); as completada) {
             <button
@@ -285,6 +297,7 @@
               type="button"
               [disabled]="preparando() === 'reporte'"
               [disabledInteractive]="true"
+              aria-describedby="para-que-del-reporte"
               (click)="descargar('reporte', rutaDelReporteParaElBanco(datos.corteId), 'reporte-banco.xlsx')"
             >
               <conc-icono nombre="descargar" />
