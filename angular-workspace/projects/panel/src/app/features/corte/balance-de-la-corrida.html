@@ -1,12 +1,19 @@
 @if (corrida().resultados; as resultados) {
   <header class="cabecera">
-    <h2 id="titulo-balance" class="titulo-seccion">{{ titulo() }}</h2>
+    <!-- Enfocable: recibe el foco al elegir otra corrida en el historial (F14) -->
+    <h2 id="titulo-balance" class="titulo-seccion" tabindex="-1">{{ titulo() }}</h2>
     <p class="de-la-corrida">
       {{ deLaCorrida() }}
       @if (corrida().finalizadaAt; as fin) {
         · terminada el <span class="fecha">{{ fin | fechaHora }}</span>
       }
     </p>
+    @if (anterior()) {
+      <p class="anterior">
+        No es la última corrida terminada.
+        <a [routerLink]="[]" [queryParams]="{ corrida: null }" queryParamsHandling="merge">Ver la última</a>
+      </p>
+    }
     @if (!cerrado()) {
       <p class="texto-secundario">
         Dónde quedó cada vale al terminar esa corrida. Lo resuelto después no cambia estas cifras: se ve al día en las

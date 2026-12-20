@@ -89,7 +89,7 @@ function explicacion(indice: number, { liquidacionesPorDecidir }: CorteDetalle['
     case 2:
       return 'Cruza con el reporte de cuentas por cobrar del ERP los vales que el banco ya pagó. Los cruces exactos se concilian solos; los débiles esperan a que una persona los confirme.';
     default:
-      return 'Lo pendiente va primero y, si se resuelve en el panel, lleva a su pantalla.';
+      return 'Lo pendiente va primero, en el orden en que se resuelve: el banco, los errores y los cruces.';
   }
 }
 

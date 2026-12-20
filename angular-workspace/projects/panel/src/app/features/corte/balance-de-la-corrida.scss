@@ -10,6 +10,13 @@
   }
 }
 
+// Una corrida anterior, elegida en el historial: se dice, con la vuelta a la última (F14)
+.cabecera .anterior {
+  margin-top: var(--conc-espacio-1);
+  font: var(--conc-tipo-ayuda);
+  color: var(--conc-texto-secundario);
+}
+
 // La corrida de la que salen las cifras, con su hora, antes de la explicación (F4)
 .de-la-corrida {
   font-weight: var(--conc-peso-dato);

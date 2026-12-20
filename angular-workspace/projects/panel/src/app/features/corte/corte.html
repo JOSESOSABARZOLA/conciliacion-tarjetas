@@ -6,14 +6,7 @@
   <!-- Lo que se anuncia del avance: el paso, la cola y el final, no cada número (F23, AP-454) -->
   <p class="solo-lector" role="status">{{ anuncio() }}</p>
   @let opera = puedeOperar() && datos.estado === 'ABIERTO';
-  <!-- El liquidador como título y el periodo como contexto: el título no se parte con tres botones al lado (Corte-v2). -->
-  <conc-encabezado
-    [titulo]="liquidador(datos.bancoId)"
-    [contexto]="periodo(datos)"
-  >
-    <conc-estado conc-estados dominio="corte" [codigo]="datos.estado" />
-    <!-- Sin acciones: la de la etapa va en el paso actual (AP-325) y las descargas, en «Salidas del corte» (F20, AP-454). -->
-  </conc-encabezado>
+  <!-- El encabezado del corte lo pone el espacio del corte, encima de las pestañas (F23 de la crítica 2) -->
 
   @if (datos.archivosRechazados.length > 0 && datos.estado !== 'CERRADO') {
     <conc-archivos-rechazados
@@ -56,7 +49,7 @@
                 la conciliación, pero sus vales esperan al banco hasta que una persona decida, en el estado de cuenta,
                 cuál es el pago.
               </p>
-              @if (paso.accion !== 'ESTADO_DE_CUENTA') {
+              @if (!principalAlEstadoDeCuenta()) {
                 <a accion mat-button [routerLink]="['/cortes', datos.corteId, 'estado-cuenta']">{{
                   opera ? 'Decidir en el estado de cuenta' : 'Ver el estado de cuenta'
                 }}</a>
@@ -189,6 +182,8 @@
         [corrida]="corrida"
         [quedanPendientes]="datos.estado !== 'CERRADO' && hayPendientes()"
         [cerrado]="datos.estado === 'CERRADO'"
+        [corteId]="datos.corteId"
+        [anterior]="corridaElegida() !== null"
       />
     } @else if (!ultimaCompletada()) {
       <!-- Antes de preparar no hay cifras: ni tarjetas en cero ni composición vacía (Corte-etapa1-v2, AP-325). -->
@@ -231,6 +226,20 @@
                   · {{ resultado(corrida) }}
                 }
               </p>
+              <!-- Cada corrida terminada abre su composición en esta pantalla (F14 de la crítica 2) -->
+              @if (corrida.estado === 'COMPLETADA') {
+                @if (corrida.id === balance()?.id) {
+                  <p class="ayuda en-la-composicion">Su composición está a la vista</p>
+                } @else {
+                  <a
+                    class="ver-composicion"
+                    [routerLink]="[]"
+                    [queryParams]="{ corrida: corrida.id === ultimaCompletada()?.id ? null : corrida.id }"
+                    queryParamsHandling="merge"
+                    >Ver su composición<span class="solo-lector">, corrida {{ corrida.id }}</span></a
+                  >
+                }
+              }
             </li>
           }
         </ol>

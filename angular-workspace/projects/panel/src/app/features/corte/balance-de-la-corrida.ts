@@ -5,6 +5,7 @@ import {
   SegmentoDeComposicion,
   TonoDeSegmento,
 } from '../../shared/barra-de-composicion/barra-de-composicion';
+import { RouterLink } from '@angular/router';
 import { Alerta } from '../../shared/alerta/alerta';
 import { CifraDelControl, Control } from '../../shared/control/control';
 import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
@@ -20,16 +21,19 @@ const delVale = (codigo: string): string => estadoLegible('voucher', codigo).eti
 /** No son vales: líneas del archivo que se guardan, pero no suman (VF-08). */
 const EXCLUIDOS = 'Registros excluidos';
 
-/** Los términos de la ecuación de control, en el orden en que se muestran, con el color de su segmento. */
-const TERMINOS: readonly (readonly [Clave, string, TonoDeSegmento])[] = [
-  ['conciliadas', delVale('CONCILIADA'), 'exito'],
-  ['pendientesLegitimas', delVale('PENDIENTE_LEGITIMA'), 'neutro'],
-  ['esperandoBanco', delVale('NORMALIZADA'), 'informacion'],
-  ['propuestasDebiles', delVale('PROPUESTA_DEBIL'), 'advertencia'],
-  ['erroresAbiertos', delVale('NO_CUADRADA'), 'peligro'],
-  ['sobrantes', delVale('SOBRANTE'), 'advertencia'],
-  ['excluidos', EXCLUIDOS, 'neutro'],
-  ['rechazadas', delVale('RECHAZADA'), 'neutro'],
+/**
+ * Los términos de la ecuación de control, en el orden en que se muestran, con el color de su segmento y el estado del
+ * vale que cuentan (EST-02), para llevar a sus vales; los excluidos no son vales y no llevan a ninguna lista.
+ */
+const TERMINOS: readonly (readonly [Clave, string, TonoDeSegmento, string | null])[] = [
+  ['conciliadas', delVale('CONCILIADA'), 'exito', 'CONCILIADA'],
+  ['pendientesLegitimas', delVale('PENDIENTE_LEGITIMA'), 'neutro', 'PENDIENTE_LEGITIMA'],
+  ['esperandoBanco', delVale('NORMALIZADA'), 'informacion', 'NORMALIZADA'],
+  ['propuestasDebiles', delVale('PROPUESTA_DEBIL'), 'advertencia', 'PROPUESTA_DEBIL'],
+  ['erroresAbiertos', delVale('NO_CUADRADA'), 'peligro', 'NO_CUADRADA'],
+  ['sobrantes', delVale('SOBRANTE'), 'advertencia', 'SOBRANTE'],
+  ['excluidos', EXCLUIDOS, 'neutro', null],
+  ['rechazadas', delVale('RECHAZADA'), 'neutro', 'RECHAZADA'],
 ];
 
 /**
@@ -73,7 +77,7 @@ function enUnaFrase(nombres: string[]): string {
  */
 @Component({
   selector: 'conc-balance-de-la-corrida',
-  imports: [Alerta, BarraDeComposicion, Control, FechaHoraPipe],
+  imports: [Alerta, BarraDeComposicion, Control, FechaHoraPipe, RouterLink],
   templateUrl: './balance-de-la-corrida.html',
   styleUrl: './balance-de-la-corrida.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -82,6 +86,10 @@ export class BalanceDeLaCorrida {
   readonly corrida = input.required<Corrida>();
   /** Si el corte aún tiene pendientes para cerrar: que la ecuación cuadre no lo deja listo (F5). */
   readonly quedanPendientes = input(false);
+  /** El corte, para que cada término lleve a sus vales en la pestaña Vales (F11). Sin él, los términos no enlazan. */
+  readonly corteId = input<number | null>(null);
+  /** Si es una corrida anterior, elegida en el historial: se dice, con la vuelta a la última (F14). */
+  readonly anterior = input(false);
   /** Con el corte cerrado, estas cifras son las de la corrida y no una foto del cierre: se dice (F9). */
   readonly cerrado = input(false);
   protected readonly definiciones = DEFINICIONES;
@@ -122,7 +130,18 @@ export class BalanceDeLaCorrida {
     if (resultados === null || montos === null) {
       return [];
     }
-    return TERMINOS.map(([clave, texto, tono]) => ({ texto, conteo: resultados[clave], monto: montos[clave], tono }));
+    const corteId = this.corteId();
+    // Lleva a los vales que hoy están en ese estado: la cifra es la de la corrida y la lista, la de ahora
+    return TERMINOS.map(([clave, texto, tono, estado]) => ({
+      texto,
+      conteo: resultados[clave],
+      monto: montos[clave],
+      tono,
+      enlace:
+        corteId === null || estado === null
+          ? null
+          : { ruta: ['/cortes', corteId, 'vales'], parametros: { estado }, queLleva: 'ver los vales que hoy están así' },
+    }));
   });
   protected readonly conVales = computed(() => this.terminos().filter((termino) => termino.conteo > 0));
   protected readonly sinVales = computed(() =>

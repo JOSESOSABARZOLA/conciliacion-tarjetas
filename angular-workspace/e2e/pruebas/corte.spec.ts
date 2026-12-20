@@ -32,10 +32,19 @@ test.describe('Corte (rediseño, plan §7)', () => {
     await expect(composicion.getByRole('note')).toHaveText('Cuadrar no es estar listo para cerrar: el corte aún tiene pendientes.');
 
     // Los vales, en su pestaña (UXD-20)
-    await page.getByRole('tablist', { name: 'Pantallas del corte' }).getByRole('tab', { name: 'Vales' }).click();
+    await page.getByRole('navigation', { name: 'Pantallas del corte' }).getByRole('link', { name: 'Vales', exact: true }).click();
     await expect(page).toHaveURL(/\/cortes\/7\/vales$/);
     await expect(page.getByRole('table', { name: 'Vales del corte (7)' }).locator('tbody tr')).toHaveCount(7);
     expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF070-180 una categoría de la composición lleva a sus vales, filtrados por su estado (F11 de la crítica 2)', async ({ page }) => {
+    await conApiSintetica(page, apiDelCorte7());
+    await page.goto('/cortes/7');
+
+    await page.locator('conc-balance-de-la-corrida').getByRole('link', { name: /^Conciliado\s*,/ }).click();
+    await expect(page).toHaveURL(/\/cortes\/7\/vales\?estado=CONCILIADA$/);
+    await expect(page.getByRole('button', { name: /^Estado: Conciliado, quitar este filtro$/ })).toBeVisible();
   });
 
   test('CP-RNF070-8 las etapas dicen su estado en texto y el cierre no cuenta condiciones', async ({ page }) => {
@@ -64,8 +73,8 @@ test.describe('Corte (rediseño, plan §7)', () => {
     [1, 'Preparar el corte'],
     [2, 'Ir al estado de cuenta'],
     [3, 'Conciliar con las cuentas por cobrar'],
-    // El cierre lleva al primer pendiente de su lista (F3, AP-454)
-    [4, 'Resolver los errores abiertos'],
+    // El cierre lleva al primer pendiente de su lista (F3, AP-454), que es el banco (F7 de la crítica 2)
+    [4, 'Ir al estado de cuenta'],
     ['cerrado', null],
   ];
   for (const [etapa, accion] of PRINCIPAL) {

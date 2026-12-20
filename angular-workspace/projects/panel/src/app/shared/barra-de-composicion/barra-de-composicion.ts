@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Params, RouterLink } from '@angular/router';
 import { ImportePipe } from '../formato/importe-pipe';
 
 /** El color de un segmento: los de las barras, que llegan a 3:1 sobre blanco (plan del rediseño §3.3). */
@@ -11,6 +12,8 @@ export interface SegmentoDeComposicion {
   /** Importe como texto del backend. */
   monto: string;
   tono: TonoDeSegmento;
+  /** A dónde lleva su nombre: la lista de sus vales, si la hay (F11 de la crítica 2 del UX-07). */
+  enlace?: { ruta: readonly (string | number)[]; parametros: Params; queLleva: string } | null;
 }
 
 /**
@@ -21,7 +24,7 @@ export interface SegmentoDeComposicion {
 @Component({
   selector: 'conc-barra-de-composicion',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ImportePipe],
+  imports: [ImportePipe, RouterLink],
   template: `
     <div class="barra" aria-hidden="true">
       @for (segmento of conVales(); track segmento.texto) {
@@ -42,7 +45,14 @@ export interface SegmentoDeComposicion {
           <tr>
             <th scope="row">
               <span [class]="'muestra segmento--' + segmento.tono" aria-hidden="true"></span>
-              {{ segmento.texto }}
+              <!-- El nombre empieza el nombre accesible del enlace (2.5.3); lo que añade, solo para el lector -->
+              @if (segmento.enlace; as enlace) {
+                <a [routerLink]="enlace.ruta" [queryParams]="enlace.parametros"
+                  >{{ segmento.texto }}<span class="solo-lector">, {{ enlace.queLleva }}</span></a
+                >
+              } @else {
+                {{ segmento.texto }}
+              }
               <span class="conteo-estrecho">{{ vales(segmento.conteo) }}</span>
             </th>
             <td class="numero conteo">{{ segmento.conteo }}</td>

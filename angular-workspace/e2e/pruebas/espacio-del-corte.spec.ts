@@ -34,23 +34,25 @@ test.describe('Espacio del corte (rediseño, incremento 4a)', () => {
   test('CP-RNF070-107 las pestañas del corte llevan los contadores del servidor y la abierta está elegida (NAV-2)', async ({ page }) => {
     const { sinRespuesta } = await conApiSintetica(page, apiDelCorte7());
     await page.goto('/cortes/7');
-    const pestanas = page.getByRole('tablist', { name: 'Pantallas del corte' });
+    // Enlaces de navegación en varias filas en todos los anchos (AP-459)
+    const pestanas = page.getByRole('navigation', { name: 'Pantallas del corte' });
 
-    await expect(pestanas.getByRole('tab')).toHaveText([
+    await expect(pestanas.getByRole('link')).toHaveText([
       /^\s*General\s*$/,
       // Ninguna por decidir y una por revisar: solo su propio indicador, sin sumarse (F1 de la crítica 2)
       /^\s*Estado de cuenta , 1 por revisar$/,
       /^\s*Cruces , 2 por confirmar$/,
       /^\s*Errores , 4 abiertos$/,
+      /^\s*Sobrantes , 0 sin exportar$/,
       /^\s*Vales\s*$/,
       /^\s*Archivo para el ERP\s*$/,
       /^\s*Exportables\s*$/,
     ]);
-    await expect(pestanas.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true');
+    await expect(pestanas.getByRole('link', { name: 'General', exact: true })).toHaveAttribute('aria-current', 'page');
     // En «General» la línea del corte no se repite: lo dice su título (F9, AP-454); en las demás pestañas, sí
     await expect(page.locator('.contexto-del-corte')).toHaveCount(0);
     await expect(page.locator('h1')).toContainText('Liquidador A');
-    await pestanas.getByRole('tab', { name: 'Vales' }).click();
+    await pestanas.getByRole('link', { name: 'Vales', exact: true }).click();
     await expect(page.locator('.contexto-del-corte')).toContainText('Liquidador A');
     expect(sinRespuesta).toEqual([]);
   });
@@ -58,7 +60,7 @@ test.describe('Espacio del corte (rediseño, incremento 4a)', () => {
   test('CP-RNF070-108 el auditor abre la pestaña del ERP en consulta: ve los archivos y no puede generar (AP-417)', async ({ page }) => {
     await conApiSintetica(page, { ...apiDeLaExportacion7(), 'GET /me': AUDITOR });
     await page.goto('/cortes/7');
-    await page.getByRole('tablist', { name: 'Pantallas del corte' }).getByRole('tab', { name: 'Archivo para el ERP' }).click();
+    await page.getByRole('navigation', { name: 'Pantallas del corte' }).getByRole('link', { name: 'Archivo para el ERP' }).click();
 
     await expect(page).toHaveURL(/\/cortes\/7\/erp$/);
     await expect(page.getByText('Consulta: las acciones sobre el archivo para el ERP las hace quien opera.')).toBeVisible();
@@ -74,7 +76,7 @@ test.describe('Espacio del corte (rediseño, incremento 4a)', () => {
       await page.goto('/cortes/7');
       const pantallas = page.getByRole('navigation', { name: 'Pantallas del corte' });
       const enlaces = pantallas.getByRole('link');
-      await expect(enlaces).toHaveCount(7);
+      await expect(enlaces).toHaveCount(8);
       await expect(pantallas.getByRole('tab')).toHaveCount(0);
       await expect(pantallas.getByRole('link', { name: 'General', exact: true })).toHaveAttribute('aria-current', 'page');
       await expect(pantallas.getByRole('link', { name: 'Errores , 4 abiertos' })).toBeVisible();

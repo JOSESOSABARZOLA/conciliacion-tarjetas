@@ -70,10 +70,9 @@ test.describe('Marco del panel (rediseño, plan §5)', () => {
     const menu = page.getByRole('navigation', { name: 'Principal' });
     await expect(menu.getByRole('link', { name: /Último corte abierto/ })).toHaveAttribute('href', '/cortes/7');
     await expect(menu.getByRole('link', { name: 'Errores', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('tablist', { name: 'Pantallas del corte' }).getByRole('tab', { name: /^Estado de cuenta/ })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    await expect(
+      page.getByRole('navigation', { name: 'Pantallas del corte' }).getByRole('link', { name: /^Estado de cuenta/ }),
+    ).toHaveAttribute('aria-current', 'page');
     expect(sinRespuesta).toEqual([]);
   });
 });

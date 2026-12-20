@@ -49,7 +49,7 @@ export const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica;
   },
   {
     nombre: 'sobrantes',
-    ruta: '/sobrantes?corteId=7',
+    ruta: '/cortes/7/sobrantes',
     api: () => apiDeLosSobrantes(),
     antes: (page) => page.getByRole('checkbox', { name: 'Elegir el sobrante 61' }).check(),
   },

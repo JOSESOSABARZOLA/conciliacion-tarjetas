@@ -211,6 +211,14 @@
   .ayuda {
     margin-top: 2px;
   }
+
+  // La puerta a su composición (F14): un enlace de texto, como los de la franja de etapas
+  .ver-composicion {
+    display: inline-block;
+    margin-top: var(--conc-espacio-1);
+    font: var(--conc-tipo-ayuda);
+    font-weight: var(--conc-peso-semi);
+  }
 }
 
 .lista-del-cierre {

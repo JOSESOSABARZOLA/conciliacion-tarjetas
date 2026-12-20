@@ -33,14 +33,7 @@ import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
-import { Encabezado } from '../../shared/encabezado/encabezado';
-import {
-  AVISO_SIN_FECHAS_DE_LOS_VALES,
-  fechasDeLosVales,
-  formatearImporte,
-  formatearPorcentaje,
-  nombreDelCorte,
-} from '../../shared/formato/formatos';
+import { formatearImporte, formatearPorcentaje } from '../../shared/formato/formatos';
 import { enColaEnPalabras } from '../../shared/formato/cola';
 import { Paso, Pasos } from '../../shared/pasos/pasos';
 import { BalanceDeLaCorrida } from './balance-de-la-corrida';
@@ -89,7 +82,6 @@ function orden(paso: PasoDelCierre): number {
     Alerta,
     ArchivosRechazados,
     BalanceDeLaCorrida,
-    Encabezado,
     Icono,
     Pasos,
     TarjetaDeDiagnostico,
@@ -107,6 +99,8 @@ function orden(paso: PasoDelCierre): number {
 })
 export class Corte implements OnInit {
   readonly corteId = input.required<string>();
+  /** La corrida cuya composición se ve, de la dirección (`?corrida=N`); sin ella, la última terminada (F14). */
+  readonly corrida = input<string | undefined>(undefined);
 
   private readonly cortes = inject(CortesApi);
   private readonly corridas = inject(CorridasApi);
@@ -183,6 +177,17 @@ export class Corte implements OnInit {
   protected readonly ultimaCompletada = computed(() =>
     (this.corte()?.corridas ?? []).find((corrida) => corrida.estado === 'COMPLETADA'),
   );
+  /**
+   * La corrida terminada que se eligió en el historial para ver su composición, si es de este corte; si no, ninguna y
+   * se ve la última (F14 de la crítica 2). La dirección es un dato no confiable (DEC-014).
+   */
+  protected readonly corridaElegida = computed(() => {
+    const id = Number(this.corrida());
+    const elegida = (this.corte()?.corridas ?? []).find((corrida) => corrida.id === id && corrida.estado === 'COMPLETADA');
+    return elegida && elegida.id !== this.ultimaCompletada()?.id ? elegida : null;
+  });
+  /** Cuenta los pedidos del balance: solo vale la respuesta del último, si se eligen varias corridas seguidas. */
+  private pedidoDelBalance = 0;
   protected readonly rutaDelResumen = (corridaId: number): string => this.corridas.rutaDelResumen(corridaId);
   /** El reporte para el liquidador del corte (OPA-083; AP-276): solo para quien opera (D-T2). */
   protected readonly rutaDelReporteParaElBanco = (corteId: number): string =>
@@ -232,7 +237,19 @@ export class Corte implements OnInit {
       transitoriaCero,
       valesEsperandoBanco,
     } = lista;
+    // En el orden en que se resuelven (F7 de la crítica 2): el banco primero, porque lo que espera su pago aún no se
+    // cruza; después los errores y los cruces débiles, y al final lo que sale del corte
     return [
+      {
+        // D-P4: el corte no se cierra con vales esperando al banco (provisional, Q-113)
+        texto: 'Vales esperando al banco',
+        listo: valesEsperandoBanco === 0,
+        detalle: valesEsperandoBanco === 0 ? 'Ninguno' : `${valesEsperandoBanco} esperan su pago`,
+        ruta: ['/cortes', corteId, 'estado-cuenta'],
+        accion: 'Ir al estado de cuenta',
+        seSabe: valesEsperandoBanco === 0 && !preparada ? 'Se sabe al preparar' : null,
+        ayuda: null,
+      },
       {
         texto: 'Errores abiertos',
         listo: erroresAbiertos === 0,
@@ -262,20 +279,9 @@ export class Corte implements OnInit {
         texto: 'Sobrantes sin exportar',
         listo: sobrantesSinExportar === 0,
         detalle: sobrantesSinExportar === 0 ? 'Ninguno' : `${sobrantesSinExportar} por exportar`,
-        ruta: ['/sobrantes'],
-        parametros: { corteId },
+        ruta: ['/cortes', corteId, 'sobrantes'],
         accion: 'Exportar los sobrantes',
         seSabe: alConciliar(sobrantesSinExportar),
-        ayuda: null,
-      },
-      {
-        // D-P4: el corte no se cierra con vales esperando al banco (provisional, Q-113)
-        texto: 'Vales esperando al banco',
-        listo: valesEsperandoBanco === 0,
-        detalle: valesEsperandoBanco === 0 ? 'Ninguno' : `${valesEsperandoBanco} esperan su pago`,
-        ruta: ['/cortes', corteId, 'estado-cuenta'],
-        accion: 'Ir al estado de cuenta',
-        seSabe: valesEsperandoBanco === 0 && !preparada ? 'Se sabe al preparar' : null,
         ayuda: null,
       },
       {
@@ -328,6 +334,15 @@ export class Corte implements OnInit {
   protected readonly primerPendiente = computed(
     () => this.pasosDelCierre().find((paso) => !paso.listo && !paso.seSabe && paso.ruta !== null) ?? null,
   );
+  /**
+   * Si la acción principal del paso ya lleva al estado de cuenta: entonces la alerta de las liquidaciones por revisar
+   * no repite el enlace (F7 de la crítica 2).
+   */
+  protected readonly principalAlEstadoDeCuenta = computed(
+    () =>
+      this.pasoActual()?.accion === 'ESTADO_DE_CUENTA' ||
+      (this.cierreEnElPaso() && this.primerPendiente()?.ruta?.includes('estado-cuenta') === true),
+  );
   /** En la etapa 4 la lista para cerrar es el paso actual; antes y con el corte cerrado, va en la columna lateral. */
   protected readonly cierreEnElPaso = computed(() => this.pasoActual()?.accion === 'LO_QUE_FALTA');
   /**
@@ -359,6 +374,18 @@ export class Corte implements OnInit {
   });
 
   constructor() {
+    // Al elegir otra corrida en el historial, su composición; el foco va a su título, porque lo elegido cambia en
+    // otro lugar de la pantalla (F14)
+    let primera = true;
+    effect(() => {
+      this.corrida();
+      const corte = untracked(() => this.corte());
+      if (primera || !corte) {
+        primera = false;
+        return;
+      }
+      void this.leerElBalance(corte).then(() => this.enfocar('#titulo-balance'));
+    });
     // El avance lo consulta `ProgresoService`; al terminar la corrida, el corte se vuelve a pedir
     effect(() => {
       const seguimiento = this.seguimiento();
@@ -391,20 +418,6 @@ export class Corte implements OnInit {
       this.error.set(diagnosticoDe(error));
     }
     await this.cargar();
-  }
-
-  /**
-   * «Corte del 12 al 26-nov-2026»: las fechas de sus vales en corto, tal como constan en los archivos, y no la semana
-   * calculada del corte (AP-442). Sin preparar no hay vales guardados: se dice cuándo se ven (AP-444).
-   */
-  protected periodo(corte: CorteDetalle): string {
-    return fechasDeLosVales(corte) === null
-      ? `${nombreDelCorte(corte)} · ${AVISO_SIN_FECHAS_DE_LOS_VALES}`
-      : nombreDelCorte(corte);
-  }
-
-  protected liquidador(bancoId: number): string {
-    return this.bancos().find((banco) => banco.id === bancoId)?.nombre ?? `Liquidador ${bancoId}`;
   }
 
   protected tipo(corrida: CorridaResumen): string {
@@ -526,15 +539,20 @@ export class Corte implements OnInit {
     }
   }
 
-  /** El balance es el de la última corrida completada; sin ninguna, no se muestra. */
+  /** El balance es el de la corrida elegida o, sin ella, el de la última completada; sin ninguna, no se muestra. */
   private async leerElBalance(corte: CorteDetalle): Promise<void> {
-    const completada = corte.corridas.find((corrida) => corrida.estado === 'COMPLETADA');
+    const pedido = ++this.pedidoDelBalance;
+    const completada =
+      untracked(() => this.corridaElegida()) ?? corte.corridas.find((corrida) => corrida.estado === 'COMPLETADA');
     if (!completada) {
       this.balance.set(null);
       return;
     }
     try {
-      this.balance.set(await firstValueFrom(this.corridas.corrida(completada.id)));
+      const corrida = await firstValueFrom(this.corridas.corrida(completada.id));
+      if (pedido === this.pedidoDelBalance) {
+        this.balance.set(corrida);
+      }
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     }
