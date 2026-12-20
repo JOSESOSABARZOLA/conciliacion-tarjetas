@@ -3,6 +3,8 @@
 }
 
 @if (corte(); as datos) {
+  <!-- Lo que se anuncia del avance: el paso, la cola y el final, no cada número (F23, AP-454) -->
+  <p class="solo-lector" role="status">{{ anuncio() }}</p>
   @let opera = puedeOperar() && datos.estado === 'ABIERTO';
   <!-- El liquidador como título y el periodo como contexto: el título no se parte con tres botones al lado (Corte-v2). -->
   <conc-encabezado
@@ -29,7 +31,8 @@
     @if (pasoActual(); as paso) {
       <div class="paso-actual" [class.cierre]="cierreEnElPaso()">
         <div class="que-hace">
-          <h3 class="titulo-del-paso" [attr.id]="cierreEnElPaso() ? 'titulo-cierre' : null">{{ paso.tituloDelPaso }}</h3>
+          <!-- Enfocable: recibe el foco al lanzar la etapa, cuando el botón desaparece (F8) -->
+          <h3 class="titulo-del-paso" tabindex="-1" [attr.id]="cierreEnElPaso() ? 'titulo-cierre' : null">{{ paso.tituloDelPaso }}</h3>
           <p class="explicacion">{{ paso.explicacion }}</p>
           @if (etapas.liquidacionesPorRevisar > 0) {
             <!-- Pide una decisión: en advertencia y con el camino a donde se toma (F11, AP-454) -->
@@ -59,10 +62,32 @@
               </span>
             </p>
           }
+          @if (avanceFallido(); as fallido) {
+            <!-- El fallo, en el paso que falló y con su salida; se anuncia arriba al ocurrir (F18, AP-454) -->
+            <conc-alerta class="fallo" papel="peligro" variante="linea" [titulo]="nombreDeLaUltima().fallo">
+              <p>
+                En el paso «{{ fallido.pasoEtiqueta }}»: {{ (fallido.error | importesLegibles) ?? 'sin motivo registrado' }}.
+                Nada se contabilizó.
+                {{
+                  reintentoDelFallo() && opera
+                    ? 'Revise los archivos recibidos y vuelva a intentarlo.'
+                    : 'Revise los archivos recibidos.'
+                }}
+              </p>
+              <a accion mat-button routerLink="/ingesta">Ir a Archivos recibidos</a>
+            </conc-alerta>
+          }
+          @if (errorDelPaso(); as fallo) {
+            <!-- Si no se pudo lanzar, el porqué va junto a la acción, con el foco (F17, AP-454) -->
+            <div id="error-del-paso" class="error-del-paso" tabindex="-1">
+              <conc-diagnostico [diagnostico]="fallo.diagnostico" />
+            </div>
+          }
         </div>
         @if (avanceEnCurso(); as avance) {
           <!-- Con una corrida en curso, su avance ocupa el lugar del botón: no se lanza otra. -->
-          <div class="accion avance" role="group" aria-live="polite" aria-labelledby="titulo-avance">
+          <!-- Sin aria-live: los números cambian cada 2 s; lo que importa lo dice la región de arriba (F23) -->
+          <div class="accion avance" role="group" aria-labelledby="titulo-avance">
             <p id="titulo-avance" class="titulo-del-avance">{{ nombreDeLaUltima().enCurso }}</p>
             @if (avance.enCola) {
               <!-- Espera su turno: sin barra al 0 % ni tiempo estimado hasta que entre (AP-391). -->
@@ -93,7 +118,7 @@
                   <p class="motivo">{{ motivo }}</p>
                 } @else {
                   <button mat-flat-button type="button" [disabled]="lanzando()" (click)="lanzar(datos, 'PREPARAR')">
-                    Preparar el corte
+                    {{ reintentoDelFallo() === 'PREPARAR' ? 'Volver a intentar' : 'Preparar el corte' }}
                   </button>
                 }
               }
@@ -105,7 +130,7 @@
                   <p class="motivo">{{ motivo }}</p>
                 } @else {
                   <button mat-flat-button type="button" [disabled]="lanzando()" (click)="lanzar(datos, 'CONCILIAR')">
-                    Conciliar con las cuentas por cobrar
+                    {{ reintentoDelFallo() === 'CONCILIAR' ? 'Volver a intentar' : 'Conciliar con las cuentas por cobrar' }}
                   </button>
                 }
               }
@@ -135,18 +160,6 @@
       </p>
     }
   </section>
-
-  @if (avanceFallido(); as avance) {
-    <section class="seccion aviso-de-fallo" role="alert">
-      <h2 class="titulo-seccion no-cuadra">
-        <conc-icono nombre="cruz" />
-        {{ nombreDeLaUltima().fallo }}
-      </h2>
-      <p>En el paso «{{ avance.pasoEtiqueta }}»: {{ (avance.error | importesLegibles) ?? 'sin motivo registrado' }}.</p>
-      <p>Nada se contabilizó. Revise los archivos recibidos o vuelva a lanzar la etapa.</p>
-      <a mat-stroked-button routerLink="/ingesta">Ir a Archivos recibidos</a>
-    </section>
-  }
 
   @if (cifras(); as tarjetas) {
     <section class="cifras-de-la-pantalla" aria-label="Cifras del corte">

@@ -5,7 +5,19 @@ import { ArchivosRechazados } from '../../shared/archivos-rechazados/archivos-re
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
-import { Component, computed, effect, inject, input, OnInit, signal, untracked } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  OnInit,
+  signal,
+  untracked,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { NgTemplateOutlet } from '@angular/common';
@@ -146,6 +158,40 @@ export class Corte implements OnInit {
     return avance?.estado === 'FALLIDA' ? avance : null;
   });
   protected readonly sinConexion = signal(false);
+  private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly inyector = inject(Injector);
+  /** El error de lanzar una etapa, junto a su acción y no sobre el título (F17 de la crítica del UX-07, AP-454). */
+  protected readonly errorDelPaso = signal<{ etapa: EtapaDeCorrida; diagnostico: Diagnostico } | null>(null);
+  /** Lo que se anunció al terminar la corrida que se seguía: «Conciliación terminada» o su fallo. */
+  private readonly alTerminar = signal('');
+  /**
+   * Lo que oye el lector de pantalla del avance: el paso en curso, la cola y el final, y no cada número que cambia cada
+   * 2 s. Un texto igual no se vuelve a anunciar (F23 de la crítica del UX-07, AP-454).
+   */
+  protected readonly anuncio = computed(() => {
+    const avance = this.avanceEnCurso();
+    if (avance) {
+      return avance.enCola
+        ? `${this.nombreDeLaUltima().enCurso}: espera su turno.`
+        : `${this.nombreDeLaUltima().enCurso}: ${avance.pasoEtiqueta}.`;
+    }
+    return this.alTerminar();
+  });
+  /**
+   * La etapa que se vuelve a lanzar desde el aviso de fallo: la de la corrida que falló, si es la del paso actual. Un
+   * reproceso no se lanza desde aquí (F18).
+   */
+  protected readonly reintentoDelFallo = computed<EtapaDeCorrida | null>(() => {
+    const tipo = this.corte()?.corridas[0]?.tipo;
+    const accion = this.pasoActual()?.accion;
+    if (!this.avanceFallido()) {
+      return null;
+    }
+    if (tipo === 'PREPARACION' && accion === 'PREPARAR') {
+      return 'PREPARAR';
+    }
+    return tipo === 'CONCILIACION' && accion === 'CONCILIAR' ? 'CONCILIAR' : null;
+  });
   /** Sube cuando termina una corrida, para que el detalle voucher a voucher se vuelva a pedir. */
   protected readonly version = signal(0);
   protected readonly ultimaCompletada = computed(() =>
@@ -366,10 +412,12 @@ export class Corte implements OnInit {
       this.sinConexion.set(seguimiento.sinConexion());
       untracked(() => {
         if (final) {
+          const nombres = this.nombreDeLaUltima();
+          this.alTerminar.set(final.estado === 'FALLIDA' ? `${nombres.fallo}.` : `${nombres.terminada}.`);
           this.seguimiento.set(null);
           this.progreso.set(null);
           this.version.update((version) => version + 1);
-          void this.cargar();
+          void this.cargar().then(() => this.enfocarElPaso(true));
         } else if (avance) {
           this.progreso.set(avance);
         }
@@ -563,14 +611,38 @@ export class Corte implements OnInit {
 
   protected async lanzar(corte: CorteDetalle, etapa: EtapaDeCorrida): Promise<void> {
     this.lanzando.set(true);
-    this.error.set(null);
+    this.errorDelPaso.set(null);
+    this.alTerminar.set('');
     try {
       await firstValueFrom(this.corridas.lanzar(corte.bancoId, corte.corteId, etapa));
       await this.cargar();
+      // El botón desaparece al lanzar: el foco va al título del paso, que se queda (F8)
+      this.enfocarElPaso(false);
     } catch (error) {
-      this.error.set(diagnosticoDe(error));
+      // El error, junto a la acción que falló y con el foco en él (F17)
+      this.errorDelPaso.set({ etapa, diagnostico: diagnosticoDe(error) });
+      this.enfocar('#error-del-paso');
     } finally {
       this.lanzando.set(false);
     }
+  }
+
+  /**
+   * El foco al título del paso actual tras lanzar una etapa o al terminar su corrida. Al terminar, solo si se perdió (el
+   * avance que tenía el foco desapareció): no se le quita a quien está en otro sitio.
+   */
+  private enfocarElPaso(soloSiSePerdio: boolean): void {
+    const activo = document.activeElement;
+    const perdido = !activo || activo === document.body || !activo.isConnected;
+    if (soloSiSePerdio && !perdido) {
+      return;
+    }
+    this.enfocar('.paso-actual .titulo-del-paso');
+  }
+
+  private enfocar(selector: string): void {
+    afterNextRender(() => this.anfitrion.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.inyector,
+    });
   }
 }

@@ -109,8 +109,11 @@ export function pendienteDelBanco(liquidacionesPorDecidir: number): string {
 }
 
 /** Cómo se nombra cada tipo de corrida en la pantalla (AP-293: la preparación es la etapa 1). */
-export const NOMBRE_DEL_TIPO: Record<CorridaResumen['tipo'], { historial: string; enCurso: string; fallo: string }> = {
-  PREPARACION: { historial: 'Preparación', enCurso: 'Preparación en curso', fallo: 'La última preparación falló' },
-  CONCILIACION: { historial: 'Conciliación', enCurso: 'Conciliación en curso', fallo: 'La última conciliación falló' },
-  REPROCESO_ERRORES: { historial: 'Reproceso', enCurso: 'Reproceso en curso', fallo: 'El último reproceso falló' },
+export const NOMBRE_DEL_TIPO: Record<
+  CorridaResumen['tipo'],
+  { historial: string; enCurso: string; fallo: string; terminada: string }
+> = {
+  PREPARACION: { historial: 'Preparación', enCurso: 'Preparación en curso', fallo: 'La última preparación falló', terminada: 'Preparación terminada' },
+  CONCILIACION: { historial: 'Conciliación', enCurso: 'Conciliación en curso', fallo: 'La última conciliación falló', terminada: 'Conciliación terminada' },
+  REPROCESO_ERRORES: { historial: 'Reproceso', enCurso: 'Reproceso en curso', fallo: 'El último reproceso falló', terminada: 'Reproceso terminado' },
 };

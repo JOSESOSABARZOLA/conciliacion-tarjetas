@@ -104,7 +104,14 @@
   }
 }
 
-.decision {
+// Lo que pide atención en el paso: la decisión pendiente, el fallo de la corrida y el error al lanzar (F11, F17, F18)
+.decision,
+.fallo,
+.error-del-paso {
+  display: block;
+}
+
+.error-del-paso conc-diagnostico {
   display: block;
 }
 
@@ -153,16 +160,6 @@
   color: var(--conc-texto-secundario);
 }
 
-.aviso-de-fallo {
-  border-color: var(--conc-peligro);
-  background: var(--conc-peligro-suave);
-
-  h2 {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-}
 
 // La composición y, al lado, la lista para cerrar y las corridas, en pantallas anchas (AP-240, AP-313).
 .resumen-del-corte {

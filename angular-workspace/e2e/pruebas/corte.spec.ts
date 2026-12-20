@@ -111,6 +111,9 @@ test.describe('Corte (rediseño, plan §7)', () => {
     const avance = page.locator('.paso-actual [aria-labelledby="titulo-avance"]');
     await expect(avance).toContainText('En cola: posición 3. Corren 7 corridas; la suya empieza en cuanto termine una.');
     await expect(avance.locator('mat-progress-bar')).toHaveCount(0);
+    // El lector de pantalla oye que espera su turno, una vez, y no cada sondeo (F23, AP-454)
+    await expect(avance).not.toHaveAttribute('aria-live');
+    await expect(page.getByRole('status').filter({ hasText: 'espera su turno' })).toHaveText('Conciliación en curso: espera su turno.');
     await expect(page.locator('[mat-flat-button]')).toHaveCount(0);
     expect(sinRespuesta).toEqual([]);
   });

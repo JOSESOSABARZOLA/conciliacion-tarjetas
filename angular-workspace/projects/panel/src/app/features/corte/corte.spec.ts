@@ -359,7 +359,8 @@ describe('Corte', () => {
     fixture.detectChanges();
 
     const avance = elemento.querySelector('.paso-actual [aria-labelledby="titulo-avance"]') as HTMLElement;
-    expect(avance.getAttribute('aria-live')).toBe('polite');
+    // Sin región viva propia: los números cambian cada 2 s (F23)
+    expect(avance.hasAttribute('aria-live')).toBe(false);
     expect(avance.textContent).toContain('Cruzar con las cuentas por cobrar: 120 de 400 · 30 %');
     expect(avance.textContent).toContain('faltan unos 14 s');
     // Salir no detiene la corrida, y se dice (F25, AP-454)
@@ -381,7 +382,8 @@ describe('Corte', () => {
     fixture.detectChanges();
 
     const avance = elemento.querySelector('.paso-actual [aria-labelledby="titulo-avance"]') as HTMLElement;
-    expect(avance.getAttribute('aria-live')).toBe('polite');
+    // Sin región viva propia: los números cambian cada 2 s (F23)
+    expect(avance.hasAttribute('aria-live')).toBe(false);
     expect(avance.textContent).toContain('En cola: posición 2. Corren 7 corridas; la suya empieza en cuanto termine una.');
     expect(avance.querySelector('mat-progress-bar')).toBeNull();
     expect(avance.textContent).not.toContain('faltan');
@@ -401,6 +403,19 @@ describe('Corte', () => {
     http.expectOne('/api/v1/cortes/7').flush(CORTE);
   });
 
+  it('CP-RNF070-160 el lector de pantalla oye el paso de la corrida y su final, no cada número que cambia cada 2 s (F23, AP-454)', async () => {
+    const { fixture, http, elemento } = await abrir(EN_CURSO);
+    http.expectOne('/api/v1/corridas/13/progreso').flush(progreso({}));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const avance = elemento.querySelector('.paso-actual [aria-labelledby="titulo-avance"]') as HTMLElement;
+    expect(avance.hasAttribute('aria-live')).toBe(false);
+    const estado = elemento.querySelector('p.solo-lector[role="status"]') as HTMLElement;
+    expect(estado.textContent).toBe('Conciliación en curso: Cruzar con las cuentas por cobrar.');
+    expect(estado.textContent).not.toContain('120');
+  });
+
   it('CP-026-01-7 si la última corrida falló, dice en qué paso y por qué, y que nada se contabilizó', async () => {
     const fallido: CorteDetalle = {
       ...CORTE,
@@ -414,7 +429,10 @@ describe('Corte', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const aviso = elemento.querySelector('section[role="alert"]') as HTMLElement;
+    // El fallo va en el paso actual, en peligro, con su salida (F18, AP-454)
+    const aviso = elemento.querySelector('.paso-actual conc-alerta.fallo') as HTMLElement;
+    expect(aviso.querySelector('.alerta')?.classList).toContain('alerta--peligro');
+    expect(aviso.textContent).toContain('La última conciliación falló');
     expect(aviso.textContent).toContain('En el paso «Cruzar con las cuentas por cobrar»: Falló un paso del job');
     expect(aviso.textContent).toContain('Nada se contabilizó');
     // Con el nombre de la pantalla del menú, no el interno (F14, AP-454)
@@ -422,6 +440,53 @@ describe('Corte', () => {
     expect(ir.textContent?.trim()).toBe('Ir a Archivos recibidos');
     expect(ir.getAttribute('href')).toBe('/ingesta');
     expect(aviso.textContent).not.toContain('ingesta');
+    expect(elemento.querySelector('.aviso-de-fallo')).toBeNull();
+  });
+
+  it('CP-RNF070-161 si la conciliación falló, la acción del paso es «Volver a intentar» y vuelve a lanzar la misma etapa (F18, AP-454)', async () => {
+    const fallido: CorteDetalle = {
+      ...POR_CONCILIAR,
+      corridas: [{ ...EN_CURSO.corridas[0], estado: 'FALLIDA', finalizadaAt: '2026-12-01T10:06:00-05:00' }],
+    };
+    const { fixture, http, elemento } = await abrir(fallido);
+    http.expectOne('/api/v1/corridas/13/progreso').flush(progreso({ estado: 'FALLIDA', etaSegundos: null, error: 'Sin conexión' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const principales = Array.from(elemento.querySelectorAll<HTMLButtonElement>('[mat-flat-button]'));
+    expect(principales.map((boton) => boton.textContent?.trim())).toEqual(['Volver a intentar']);
+    expect(elemento.querySelector('.paso-actual conc-alerta.fallo')?.textContent).toContain('vuelva a intentarlo');
+    principales[0].click();
+    const lanzar = http.expectOne('/api/v1/corridas');
+    expect(lanzar.request.body).toEqual({ bancoId: 1, corteId: 7, etapa: 'CONCILIAR' });
+    lanzar.flush({ corridaId: 14, estado: 'EN_EJECUCION' });
+    await fixture.whenStable();
+    http.expectOne('/api/v1/cortes/7').flush(POR_CONCILIAR);
+  });
+
+  it('CP-RNF070-162 al lanzar la etapa, el foco pasa al título del paso, que se queda; si no se pudo lanzar, al porqué, junto a la acción (F8, F17, AP-454)', async () => {
+    const { fixture, http, elemento } = await abrir(POR_CONCILIAR);
+    boton(elemento, 'Conciliar con las cuentas por cobrar').click();
+    http.expectOne('/api/v1/corridas').flush({ corridaId: 13, estado: 'EN_EJECUCION' });
+    await fixture.whenStable();
+    http.expectOne('/api/v1/cortes/7').flush(POR_CONCILIAR);
+    await fixture.whenStable();
+    await new Promise((resolver) => setTimeout(resolver));
+    TestBed.tick();
+    expect(document.activeElement).toBe(elemento.querySelector('.paso-actual .titulo-del-paso'));
+
+    boton(elemento, 'Conciliar con las cuentas por cobrar').click();
+    http
+      .expectOne('/api/v1/corridas')
+      .flush({ title: 'Hay una corrida en curso' }, { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+    await new Promise((resolver) => setTimeout(resolver));
+    TestBed.tick();
+    const error = elemento.querySelector('.paso-actual #error-del-paso') as HTMLElement;
+    expect(error.querySelector('conc-diagnostico')).not.toBeNull();
+    expect(document.activeElement).toBe(error);
+    // No va sobre el título de la pantalla
+    expect(elemento.firstElementChild?.tagName).not.toBe('CONC-DIAGNOSTICO');
   });
 
   it('CP-052-01-5 quien opera ve «Reporte para el banco», que descarga el reporte del corte para su liquidador', async () => {
