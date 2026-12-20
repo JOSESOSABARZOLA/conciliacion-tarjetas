@@ -76,7 +76,6 @@ typography:
     fontFamily: "system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: "1.25rem"
     fontWeight: 600
-    lineHeight: "1.75rem"
     fontFeature: "tnum"
   importe:
     fontFamily: "system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
@@ -290,11 +289,11 @@ Una paleta de oficina: un azul de marca, una tinta marina para el texto, grises 
 - **Título de diálogo** (600, 1.25rem/1.75rem): diálogos y, en 700, las cifras de la ecuación de control.
 - **Sección** (600, 1.125rem/1.5rem; UX-08, incremento 0): el `h2` de cada sección.
 - **Subtítulo** (600, 1rem/1.5rem): el veredicto «cuadra» o «no cuadra» y los títulos menores. Hoy es también el `h2`, hasta el incremento 0.
-- **Dato** (600, 1.25rem/1.75rem, dígitos tabulares; UX-08, incremento 2): las cifras de la ecuación de control y los totales de una tabla.
+- **Dato** (600, 1.25rem, dígitos tabulares, interlínea POR_DEFINIR en el plan del incremento 0; UX-08, incremento 2): las cifras de la ecuación de control y los totales de una tabla.
 - **Cuerpo** (400, 0.875rem/1.25rem): todo el texto de trabajo, las celdas y los campos.
 - **Ayuda** (400, 0.8125rem/1.125rem): etiquetas de datos, detalles bajo una cifra y títulos de tabla.
 - **Leyenda** (400, 0.75rem/1rem; 600 en encabezados de tabla y etiquetas de estado): el mínimo del panel es 12 px.
-- **Importe** (letra del sistema, 0.8125rem, dígitos tabulares; UX-08, incremento 2): importes en las tablas. Hoy, monoespaciada.
+- **Importe** (letra del sistema, 0.8125rem, dígitos tabulares): importes en las tablas. El token se define en el incremento 0 y los importes cambian de letra en el 2 (UX-08); hoy, monoespaciada.
 - **Código** (monoespaciada, 0.8125rem): lotes, vales, autorizaciones, asientos, documentos y huellas.
 
 ### Named Rules
