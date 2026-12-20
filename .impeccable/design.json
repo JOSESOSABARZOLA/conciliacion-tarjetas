@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-19T23:02:31+00:00",
+  "generatedAt": "2026-12-20T00:00:00+00:00",
   "title": "Design System: Conciliación de tarjetas",
   "extensions": {
     "colorMeta": {
@@ -166,7 +166,7 @@
     "typographyMeta": {
       "titulo": {
         "displayName": "Título",
-        "purpose": "Uno solo por pantalla; también el valor de las tarjetas de cifra."
+        "purpose": "Uno solo por pantalla, el h1."
       },
       "titulo-dialogo": {
         "displayName": "Título de diálogo",
@@ -174,7 +174,7 @@
       },
       "subtitulo": {
         "displayName": "Subtítulo",
-        "purpose": "Título de sección y veredicto."
+        "purpose": "Veredicto y títulos menores; hoy también el h2, hasta el incremento 0 del UX-08."
       },
       "cuerpo": {
         "displayName": "Cuerpo",
@@ -190,7 +190,19 @@
       },
       "importe": {
         "displayName": "Importe",
-        "purpose": "Importes, lotes, vouchers, autorizaciones, documentos y huellas."
+        "purpose": "Importes, en la letra del sistema con dígitos tabulares (D1 = B; UX-08, incremento 2)."
+      },
+      "codigo": {
+        "displayName": "Código",
+        "purpose": "Lotes, vales, autorizaciones, asientos, documentos y huellas, en monoespaciada."
+      },
+      "seccion": {
+        "displayName": "Sección",
+        "purpose": "El h2 de cada sección (UX-08, incremento 0)."
+      },
+      "dato": {
+        "displayName": "Dato",
+        "purpose": "Cifras de la ecuación de control y totales de tabla (UX-08, incremento 2)."
       }
     },
     "shadows": [
@@ -203,6 +215,11 @@
         "name": "sombra-panel",
         "value": "-8px 0 24px rgb(5 36 63 / 16%)",
         "purpose": "Panel lateral que se abre encima."
+      },
+      {
+        "name": "sombra-dialogo",
+        "value": "0 8px 24px rgb(5 36 63 / 16%)",
+        "purpose": "Diálogo y hoja inferior, lo único encima de todo (UX-08, incremento 2)."
       },
       {
         "name": "velo",
@@ -219,7 +236,7 @@
       {
         "name": "duracion-media",
         "value": "200ms",
-        "purpose": "Paneles y apariciones; 0 con prefers-reduced-motion."
+        "purpose": "Paneles, diálogos y hoja inferior al entrar (el diálogo sube 8 px, el panel se desliza 24 px); 0 con prefers-reduced-motion."
       },
       {
         "name": "curva",
@@ -292,14 +309,6 @@
       "css": ".ds-estado { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 10px 0 6px; border-radius: 999px; font: 600 0.75rem/1rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; white-space: nowrap; } .ds-estado--exito { color: var(--conc-exito, #166534); background: var(--conc-exito-contenedor, #dcfce7); } .ds-estado--advertencia { color: var(--conc-advertencia, #92400e); background: var(--conc-advertencia-contenedor, #fef3c7); } .ds-estado--peligro { color: var(--conc-peligro, #991b1b); background: var(--conc-peligro-contenedor, #fee2e2); }"
     },
     {
-      "name": "Tarjeta de cifra",
-      "kind": "card",
-      "refersTo": "tarjeta-de-cifra",
-      "description": "Una cifra con su etiqueta, su detalle y, si pide atención, filete y motivo.",
-      "html": "<div class=\"ds-cifra ds-cifra--advertencia\"><div class=\"ds-cifra-cab\"><p class=\"ds-cifra-etq\">Cruces por confirmar</p><span class=\"ds-cifra-motivo\">Pide decisión</span></div><p class=\"ds-cifra-valor\">12</p><p class=\"ds-cifra-det\">de 1.240 vales del corte</p></div>",
-      "css": ".ds-cifra { box-sizing: border-box; width: 16rem; padding: 16px 20px; background: #fff; border: 1px solid var(--conc-borde, #e3e6eb); border-radius: 12px; font-family: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: var(--conc-texto, #05243f); } .ds-cifra--advertencia { border-top: 3px solid var(--conc-barra-advertencia, #b45309); } .ds-cifra-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .ds-cifra-etq { margin: 0; font: 500 0.8125rem/1.125rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: var(--conc-texto-secundario, #5a6576); } .ds-cifra-motivo { min-height: 24px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 999px; font: 600 0.75rem/1rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: var(--conc-advertencia, #92400e); background: var(--conc-advertencia-contenedor, #fef3c7); } .ds-cifra-valor { margin: 6px 0 0; font: 700 1.75rem/2.25rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; } .ds-cifra-det { margin: 2px 0 0; font: 400 0.8125rem/1.125rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: var(--conc-texto-secundario, #5a6576); font-variant-numeric: tabular-nums; }"
-    },
-    {
       "name": "Menú lateral",
       "kind": "nav",
       "refersTo": "menu",
@@ -313,6 +322,14 @@
       "description": "Las cuatro etapas del corte; la en curso, con fondo tenue y filete inferior.",
       "html": "<ol class=\"ds-pasos\"><li class=\"hecho\"><span class=\"m\">1</span><span>Preparar</span></li><li class=\"en-curso\"><span class=\"m\">2</span><span>Decidir con el banco</span></li><li><span class=\"m\">3</span><span>Conciliar con las cuentas por cobrar</span></li><li><span class=\"m\">4</span><span>Cerrar</span></li></ol>",
       "css": ".ds-pasos { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); margin: 0; padding: 0; list-style: none; background: #fff; border: 1px solid var(--conc-borde, #e3e6eb); border-radius: 12px; overflow: hidden; font: 600 0.875rem/1.25rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: var(--conc-texto, #05243f); } .ds-pasos li { display: flex; gap: 12px; align-items: flex-start; padding: 16px; } .ds-pasos li + li { border-left: 1px solid var(--conc-separador, #edf0f3); } .ds-pasos .m { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; font: 700 0.8125rem/1 system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: var(--conc-neutro, #475569); background: var(--conc-neutro-contenedor, #eef1f5); } .ds-pasos .hecho .m { color: #fff; background: var(--conc-barra-exito, #16a34a); } .ds-pasos .en-curso { background: var(--conc-marca-tenue, #f2f8fe); box-shadow: inset 0 -3px 0 var(--conc-marca, #276cf0); } .ds-pasos .en-curso .m { color: #fff; background: var(--conc-marca, #276cf0); }"
+    },
+    {
+      "name": "Diálogo",
+      "kind": "dialog",
+      "refersTo": "dialogo-mediano",
+      "description": "Encabezado, contenido con desplazamiento propio y acciones al pie; la principal al final. Tres anchos: 32, 40 y 60rem.",
+      "html": "<section class=\"ds-dialogo\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"ds-dlg-t\"><header class=\"ds-dialogo-cab\"><h2 id=\"ds-dlg-t\">Reprocesar los pendientes</h2></header><div class=\"ds-dialogo-cuerpo\"><p>Se vuelven a buscar los errores abiertos de este corte.</p></div><footer class=\"ds-dialogo-pie\"><button class=\"ds-boton-secundario\">Cancelar</button><button class=\"ds-boton-principal\">Reprocesar</button></footer></section>",
+      "css": ".ds-dialogo { box-sizing: border-box; width: min(40rem, 100%); max-height: calc(100vh - 64px); display: flex; flex-direction: column; background: #fff; border-radius: 12px; box-shadow: 0 8px 24px rgb(5 36 63 / 16%); font: 400 0.875rem/1.25rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: var(--conc-texto, #05243f); } .ds-dialogo-cab { padding: 20px 24px 16px; border-bottom: 1px solid var(--conc-borde, #e3e6eb); } .ds-dialogo-cab h2 { margin: 0; font: 600 1.25rem/1.75rem system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; } .ds-dialogo-cuerpo { padding: 16px 24px; overflow: auto; } .ds-dialogo-pie { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 24px; border-top: 1px solid var(--conc-borde, #e3e6eb); }"
     }
   ],
   "narrative": {
@@ -322,9 +339,11 @@
       "Plano por defecto: borde de 1 px para separar, sombra solo para lo que queda encima.",
       "Un menú lateral en Azul VERIS y un contenido blanco sobre Papel gris.",
       "Cinco papeles de estado, cada uno con texto oscuro sobre su contenedor claro.",
-      "Letra del sistema, sin fuentes de Internet, en seis pasos.",
+      "Letra del sistema, sin fuentes de Internet, con una escala corta de pasos.",
       "Cifras tabulares, alineadas a la derecha, con su veredicto a la vista.",
-      "WCAG 2.2 AA: contraste comprobado por token y foco visible de 2 px."
+      "WCAG 2.2 AA: contraste comprobado por token y foco visible de 2 px.",
+      "Un solo acento de advertencia o peligro por pantalla (UX-08, incremento 0).",
+      "Ventanas contextuales con tres anchos de diálogo, panel lateral y, en el estrecho, hoja inferior."
     ],
     "rules": [
       {
