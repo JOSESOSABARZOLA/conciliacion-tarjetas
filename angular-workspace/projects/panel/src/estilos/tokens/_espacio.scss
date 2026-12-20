@@ -29,4 +29,6 @@
   --conc-ancho-lectura: 960px;
   --conc-ancho-panel-min: 320px;
   --conc-ancho-panel-max: 420px;
+  // Solo el rastro del error y la liquidación con su movimiento (UXM-18, AP-462).
+  --conc-ancho-panel-amplio: 560px;
 }

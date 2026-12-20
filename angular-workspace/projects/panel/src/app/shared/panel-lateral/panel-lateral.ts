@@ -44,6 +44,7 @@ let siguienteId = 0;
         #panel
         class="panel"
         [class.panel--encima]="encima()"
+        [class.panel--amplio]="amplio()"
         [attr.role]="encima() ? 'dialog' : 'region'"
         [attr.aria-modal]="encima() ? 'true' : null"
         [attr.aria-labelledby]="idDelTitulo"
@@ -63,6 +64,7 @@ let siguienteId = 0;
           </button>
         </header>
         <div class="cuerpo"><ng-content /></div>
+        <footer class="pie"><ng-content select="[panel-acciones]" /></footer>
       </aside>
     }
   `,
@@ -73,14 +75,15 @@ let siguienteId = 0;
     .panel {
       align-self: start;
       position: sticky;
-      top: calc(var(--conc-alto-barra) + 16px);
-      max-height: calc(100dvh - var(--conc-alto-barra) - 32px);
+      top: calc(var(--conc-alto-barra) + var(--conc-espacio-4));
+      max-height: calc(100dvh - var(--conc-alto-barra) - var(--conc-espacio-8));
       overflow-y: auto;
       box-sizing: border-box;
       background: var(--conc-superficie);
       border: 1px solid var(--conc-borde);
       border-radius: var(--conc-radio-tarjeta);
       outline: none;
+      animation: entrar-al-lado var(--conc-duracion-media) var(--conc-curva);
     }
     .panel--encima {
       position: fixed;
@@ -88,11 +91,28 @@ let siguienteId = 0;
       right: 0;
       bottom: 0;
       z-index: var(--conc-capa-panel);
-      width: min(440px, 100vw);
+      width: min(var(--conc-ancho-panel-max), 100vw);
       max-height: none;
       border-radius: 0;
       border-width: 0 0 0 1px;
       box-shadow: var(--conc-sombra-panel);
+      animation-name: deslizar-desde-la-derecha;
+    }
+    .panel--encima.panel--amplio {
+      width: min(var(--conc-ancho-panel-amplio), 100vw);
+    }
+    /* Al entrar, 200 ms con la curva única: encima se desliza 24 px; al lado aparece. Sin movimiento si el sistema lo
+       pide: la duración media vale 0 ms (DESIGN.md, Movimiento). */
+    @keyframes deslizar-desde-la-derecha {
+      from {
+        transform: translateX(var(--conc-espacio-6));
+        opacity: 0;
+      }
+    }
+    @keyframes entrar-al-lado {
+      from {
+        opacity: 0;
+      }
     }
     .velo {
       position: fixed;
@@ -122,6 +142,21 @@ let siguienteId = 0;
     .cuerpo {
       padding: var(--conc-espacio-4) var(--conc-espacio-5) var(--conc-espacio-5);
     }
+    /* Las acciones del objeto, al pie y siempre a la vista (DESIGN.md, Paneles laterales). Sin acciones, no ocupa sitio. */
+    .pie {
+      position: sticky;
+      bottom: 0;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: var(--conc-espacio-2);
+      padding: var(--conc-espacio-3) var(--conc-espacio-5);
+      background: var(--conc-superficie);
+      border-top: var(--conc-borde-ancho) solid var(--conc-separador);
+    }
+    .pie:empty {
+      display: none;
+    }
   `,
 })
 export class PanelLateral {
@@ -129,6 +164,8 @@ export class PanelLateral {
   readonly sobretitulo = input<string | null>(null);
   readonly abierto = input(false);
   readonly textoDeCerrar = input('Cerrar el detalle');
+  /** 560 px en lugar de 320–420: solo el rastro del error y la liquidación con su movimiento (UXM-18; M-01, AP-472). */
+  readonly amplio = input(false);
   readonly cerrar = output<void>();
 
   protected readonly idDelTitulo = `panel-lateral-${++siguienteId}`;

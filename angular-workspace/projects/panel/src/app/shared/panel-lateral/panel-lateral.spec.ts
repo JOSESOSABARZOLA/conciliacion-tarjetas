@@ -18,6 +18,20 @@ class Anfitrion {
   readonly abierto = signal(false);
 }
 
+@Component({
+  imports: [PanelLateral],
+  template: `
+    <conc-panel-lateral titulo="Rastro del error" [abierto]="true" [amplio]="true">
+      <p>Qué pasó</p>
+      <button panel-acciones type="button">Tomar el error</button>
+    </conc-panel-lateral>
+    <conc-panel-lateral titulo="Evento 31" [abierto]="true">
+      <p>Sin acciones</p>
+    </conc-panel-lateral>
+  `,
+})
+class AnfitrionAmplio {}
+
 async function anfitrion(encima: boolean) {
   TestBed.configureTestingModule({
     providers: [{ provide: BreakpointObserver, useValue: { observe: () => of({ matches: encima, breakpoints: {} }) } }],
@@ -81,5 +95,19 @@ describe('PanelLateral (rediseño, plan §6)', () => {
     await fixture.whenStable();
     expect(document.activeElement).toBe(titulo);
     expect(titulo.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('CP-RNF070-188 el amplio lleva su clase y las acciones del objeto van al pie; sin acciones, no hay pie (M-01)', async () => {
+    TestBed.configureTestingModule({
+      providers: [{ provide: BreakpointObserver, useValue: { observe: () => of({ matches: true, breakpoints: {} }) } }],
+    });
+    const fixture = TestBed.createComponent(AnfitrionAmplio);
+    await fixture.whenStable();
+    const [amplio, normal] = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('aside'));
+    expect(amplio.classList).toContain('panel--amplio');
+    expect(normal.classList).not.toContain('panel--amplio');
+    expect(amplio.querySelector('footer.pie button')?.textContent).toBe('Tomar el error');
+    expect(amplio.querySelector('.cuerpo button')).toBeNull();
+    expect(normal.querySelector('footer.pie')?.childElementCount).toBe(0);
   });
 });

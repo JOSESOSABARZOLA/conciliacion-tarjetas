@@ -120,7 +120,7 @@
 }
 
 @if (pagina(); as resultadoDePagina) {
-  <div class="lista-con-panel" [class.con-panel-abierto]="rastroAbierto() !== null">
+  <div class="lista-con-panel con-panel-amplio" [class.con-panel-abierto]="rastroAbierto() !== null">
     <!-- Sin errores y sin filtros, la lista no se muestra: el estado de arriba ya lo dice (plan de la iteración 2, 1.2). -->
     @if (resultadoDePagina.content.length > 0 || hayFiltros()) {
     <section class="seccion lista" aria-labelledby="titulo-lista">
@@ -323,6 +323,7 @@
     [abierto]="rastroAbierto() !== null"
     [titulo]="'Rastro del error: ' + (rastroAbierto()?.error.etiqueta ?? '')"
     textoDeCerrar="Cerrar el rastro"
+    [amplio]="true"
     (cerrar)="cerrarRastro()"
   >
     @if (rastroAbierto(); as rastro) {

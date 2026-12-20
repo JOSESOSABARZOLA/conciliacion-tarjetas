@@ -296,7 +296,12 @@
 
   @include pc.desde(pc.$escritorio) {
     &.con-panel-abierto {
-      grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+      grid-template-columns: minmax(0, 1fr) minmax(var(--conc-ancho-panel-min), var(--conc-ancho-panel-max));
+    }
+
+    // El panel amplio (M-01): el rastro del error y la liquidación con su movimiento.
+    &.con-panel-abierto.con-panel-amplio {
+      grid-template-columns: minmax(0, 1fr) var(--conc-ancho-panel-amplio);
     }
   }
 }
