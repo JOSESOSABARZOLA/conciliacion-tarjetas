@@ -156,7 +156,7 @@
       </conc-estado-vacio>
     } @else {
       <div class="caja-tabla">
-        <table class="tabla">
+        <table class="tabla tabla--financiera" [class.tabla--con-casilla]="puedeOperar()">
           <caption class="solo-lector">
             Página {{ resultadoDePagina.page + 1 }} de {{ resultadoDePagina.totalPages }} ·
             {{ resultadoDePagina.totalElements }} errores
@@ -183,9 +183,9 @@
               <th scope="col">Vale</th>
               <th scope="col">Lote</th>
               <th scope="col">Autorización</th>
-              <th scope="col" class="numero">Valor del liquidador</th>
-              <th scope="col" class="numero">Valor en el ERP</th>
-              <th scope="col" class="numero">Diferencia (liquidador − ERP)</th>
+              <th scope="col" class="numero">Valor del liquidador (USD)</th>
+              <th scope="col" class="numero">Valor en el ERP (USD)</th>
+              <th scope="col" class="numero">Diferencia (liquidador − ERP, USD)</th>
               <th scope="col">Motivo</th>
               <th scope="col">Diagnóstico</th>
               <th scope="col">Estado</th>
@@ -220,9 +220,9 @@
                 <td class="mono">{{ fila.voucher ?? '—' }}</td>
                 <td class="mono">{{ fila.lote ?? '—' }}</td>
                 <td class="mono">{{ fila.autorizacion ?? '—' }}</td>
-                <td class="numero importe">{{ fila.valorBanco | importe }}</td>
-                <td class="numero importe">{{ fila.valorAx | importe }}</td>
-                <td class="numero importe">{{ fila.diferencia | importe }}</td>
+                <td class="numero"><conc-importe [valor]="fila.valorBanco" [moneda]="false" /></td>
+                <td class="numero"><conc-importe [valor]="fila.valorAx" [moneda]="false" /></td>
+                <td class="numero"><conc-importe [valor]="fila.diferencia" [moneda]="false" modo="diferencia" /></td>
                 <td class="texto-corto">{{ fila.diagnostico.porQue | importesLegibles }}</td>
                 <td class="texto-largo">
                   <div class="diagnostico">

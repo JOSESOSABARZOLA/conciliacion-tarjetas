@@ -6,6 +6,7 @@ export type NombreDeIcono =
   | 'interrogacion'
   | 'reloj'
   | 'mas'
+  | 'menos'
   | 'flecha'
   | 'candado'
   | 'cruz'
@@ -78,6 +79,10 @@ export type NombreDeIcono =
         @case ('mas') {
           <circle cx="12" cy="12" r="9" />
           <path d="M12 8v8M8 12h8" />
+        }
+        @case ('menos') {
+          <circle cx="12" cy="12" r="9" />
+          <path d="M8 12h8" />
         }
         @case ('flecha') {
           <path d="M4 12h13M12 6l6 6-6 6" />

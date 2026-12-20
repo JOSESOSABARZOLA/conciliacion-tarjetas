@@ -3,7 +3,6 @@ import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { lineaDeFiltros } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
-import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, OnInit, signal, untracked } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -52,6 +51,7 @@ import { GrupoDeLista, TarjetasDeGrupo } from '../../shared/tarjetas-de-grupo/ta
 import { CorteActual } from '../corte/corte-actual';
 import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
 import { Proceso } from '../../shared/proceso/proceso';
+import { Importe } from '../../shared/importe/importe';
 
 const TAMANO_DE_PAGINA = 50;
 
@@ -92,6 +92,7 @@ const NO_DISPONIBLES = [
 @Component({
   selector: 'conc-errores',
   imports: [
+    Importe,
     Proceso,
     ImportesLegiblesPipe,
     Alerta,
@@ -106,7 +107,6 @@ const NO_DISPONIBLES = [
     Cargando,
     EstadoVacio,
     EtiquetaDeEstado,
-    ImportePipe,
     RouterLink,
     MatButtonModule,
     MatCheckboxModule,

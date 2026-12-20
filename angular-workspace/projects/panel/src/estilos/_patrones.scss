@@ -159,6 +159,81 @@
   }
 }
 
+// M-07 (UXC-34, AP-472): la tabla financiera, un modificador de .tabla (DESIGN.md, Tablas financieras). La primera
+// columna, el identificador, queda fija al desplazarse a lo ancho; si la primera es la casilla, quedan fijas las dos.
+// Los importes van con conc-importe y la moneda, en el encabezado.
+.tabla--financiera {
+  > thead > tr > :first-child,
+  > tbody > tr > :first-child,
+  > tfoot > tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: var(--conc-capa-fija);
+    background: var(--conc-superficie);
+  }
+
+  > thead > tr > :first-child {
+    z-index: calc(var(--conc-capa-fija) + 1);
+    background: var(--conc-cabecera-tabla);
+  }
+
+  &.tabla--con-casilla {
+    > thead > tr > :first-child,
+    > tbody > tr > :first-child {
+      width: var(--conc-ancho-columna-casilla);
+      min-width: var(--conc-ancho-columna-casilla);
+      max-width: var(--conc-ancho-columna-casilla);
+    }
+
+    > thead > tr > :nth-child(2),
+    > tbody > tr > :nth-child(2) {
+      position: sticky;
+      left: var(--conc-ancho-columna-casilla);
+      z-index: var(--conc-capa-fija);
+      background: var(--conc-superficie);
+      // La sombra marca el borde de lo fijo frente a lo que se desplaza.
+      box-shadow: inset -1px 0 0 var(--conc-separador);
+    }
+
+    > thead > tr > :nth-child(2) {
+      z-index: calc(var(--conc-capa-fija) + 1);
+      background: var(--conc-cabecera-tabla);
+    }
+  }
+
+  &:not(.tabla--con-casilla) > tbody > tr > :first-child {
+    box-shadow: inset -1px 0 0 var(--conc-separador);
+  }
+
+  // Lo fijo sigue el fondo de su fila: bajo el cursor y elegida.
+  > tbody > tr:hover > * {
+    background: var(--conc-fila-hover);
+  }
+
+  > tbody > tr.elegida > * {
+    background: var(--conc-marca-suave);
+  }
+
+  // La fila elegida conserva su borde a la izquierda (UXM-02) junto al de lo fijo.
+  > tbody > tr.elegida > :first-child {
+    box-shadow:
+      inset var(--conc-acento-ancho) 0 0 var(--conc-borde-fila-elegida),
+      inset -1px 0 0 var(--conc-separador);
+  }
+
+  &.tabla--con-casilla > tbody > tr.elegida > :first-child {
+    box-shadow: inset var(--conc-acento-ancho) 0 0 var(--conc-borde-fila-elegida);
+  }
+}
+
+// La densidad compacta: filas de 32 px.
+.tabla--compacta {
+  th,
+  td {
+    padding: var(--conc-relleno-celda-compacta);
+  }
+}
+
 // Una regla o un aviso de la pantalla bajo el encabezado, con su icono (rediseño, plan §7).
 .regla {
   display: flex;
