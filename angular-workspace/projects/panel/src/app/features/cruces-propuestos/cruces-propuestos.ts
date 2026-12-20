@@ -123,7 +123,7 @@ const LISTA_EN_LA_DIRECCION = {
       display: flex;
       align-items: flex-start;
       gap: var(--conc-espacio-2);
-      margin: -8px 0 var(--conc-espacio-5);
+      margin: calc(-1 * var(--conc-espacio-2)) 0 var(--conc-espacio-5);
       font-size: var(--conc-tamano-ayuda);
       line-height: var(--conc-interlinea-ayuda);
       color: var(--conc-texto-secundario);

@@ -133,7 +133,7 @@ const ICONO_DEL_PAPEL: Record<PapelDeAlerta, NombreDeIcono> = {
     }
     .cerrar {
       flex: none;
-      margin: -8px -8px -8px 0;
+      margin: calc(-1 * var(--conc-espacio-2)) calc(-1 * var(--conc-espacio-2)) calc(-1 * var(--conc-espacio-2)) 0;
       color: inherit;
     }
   `,

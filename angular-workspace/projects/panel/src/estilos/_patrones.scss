@@ -3,7 +3,7 @@
 // Los patrones comunes del panel: títulos, secciones, tablas, filtros, datos y composiciones (UX-02 06 §2).
 // Viven aquí y no en cada componente: el presupuesto de estilo por componente es de 4 kB (angular.json).
 
-// Títulos (D7): uno solo por pantalla, 28/36 en negrita; las secciones, 16/24 en seminegrita.
+// Títulos (D7): uno solo por pantalla, 28/36 en negrita; las secciones, 18/24 en seminegrita (UXM-06).
 .encabezado {
   margin: 0;
   font: var(--conc-tipo-titulo);
@@ -13,7 +13,7 @@
 
 .titulo-seccion {
   margin: 0;
-  font: var(--conc-tipo-subtitulo);
+  font: var(--conc-tipo-seccion);
   color: var(--conc-texto);
 }
 
@@ -54,7 +54,7 @@
 
 .seccion > .caja-tabla {
   max-width: none;
-  margin: 0 -24px;
+  margin: 0 calc(-1 * var(--conc-espacio-6));
   padding: 0;
 
   .tabla caption {
@@ -89,8 +89,9 @@
 }
 
 .error {
-  color: var(--mat-sys-error);
-  font: var(--mat-sys-body-large);
+  color: var(--conc-peligro);
+  font-size: var(--conc-tamano-subtitulo);
+  line-height: var(--conc-interlinea-subtitulo);
 }
 
 .resultado {
@@ -138,6 +139,12 @@
 
   tbody tr:hover {
     background: var(--conc-fila-hover);
+  }
+
+  // La fila elegida no depende solo del tono: lleva además un borde a la izquierda (UXM-02). Con `border-collapse:
+  // separate`, el borde de la fila no se pinta: va en su primera celda, sin mover el contenido.
+  tbody tr.elegida > :first-child {
+    box-shadow: inset var(--conc-acento-ancho) 0 0 var(--conc-borde-fila-elegida);
   }
 
   tbody tr:last-child > * {
