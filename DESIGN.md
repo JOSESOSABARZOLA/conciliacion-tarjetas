@@ -8,6 +8,7 @@ colors:
   azul-veris-suave: "#e6eefd"
   azul-veris-tenue: "#f2f8fe"
   azul-llave: "#d6e8f8"
+  borde-fila-elegida: "#276cf0"
   borde-zona: "#b3d4f0"
   sobre-marca: "#ffffff"
   texto-secundario: "#5a6576"
@@ -76,6 +77,7 @@ typography:
     fontFamily: "system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: "1.25rem"
     fontWeight: 600
+    lineHeight: "1.75rem"
     fontFeature: "tnum"
   importe:
     fontFamily: "system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
@@ -252,7 +254,7 @@ El panel es un tablero de control para cerrar cortes. Cada pantalla dice qué fa
 - Cinco papeles de estado, cada uno con texto oscuro sobre su contenedor claro.
 - Letra del sistema, sin fuentes de Internet, con una escala corta de pasos.
 - Cifras tabulares, alineadas a la derecha, con su veredicto a la vista.
-- Un solo acento de advertencia o peligro por pantalla (UX-08, incremento 0).
+- Un solo acento de advertencia o peligro por pantalla (UX-08, incrementos 4 y 5).
 - Ventanas contextuales: tres anchos de diálogo, panel lateral y, en el estrecho, hoja inferior.
 - WCAG 2.2 AA: contraste comprobado por token y foco visible de 2 px.
 
@@ -270,16 +272,15 @@ Una paleta de oficina: un azul de marca, una tinta marina para el texto, grises 
   - supera 4,8:1 sobre todos los fondos del panel (UXQ-01, AP-431).
 - **Azul VERIS suave** (#e6eefd): la fila o el elemento elegido, la pestaña del corte elegida y el fondo del avatar.
   - La fila elegida lleva además un **borde de fila elegida**, para que la selección no dependa solo del tono (UXM-02; UX-08, incremento 0).
-  - El valor de ese borde está pendiente de la decisión P2 del plan del incremento 0; la propuesta es el Azul VERIS, con 4,01:1 sobre el azul suave.
+  - El borde es el Azul VERIS (`--conc-borde-fila-elegida`), de 3 px a la izquierda de la fila: 4,0:1 sobre el azul suave y 4,4:1 sobre el tenue (P2, AP-471).
 - **Azul VERIS tenue** (#f2f8fe) y **Borde de zona** (#b3d4f0): la zona para soltar archivos, la opción elegida y el fondo de la etapa en curso.
 - **Azul llave** (#d6e8f8): resalta las llaves de cruce.
 
 ### Neutral
 - **Tinta marina** (#05243f): el texto principal, los avisos breves y el texto del elemento activo del menú. Da 15,8:1 sobre blanco. Es también el tono de la sombra y del velo.
 - **Texto secundario** (#5a6576): etiquetas, ayudas, encabezados de tabla y detalles.
-- **Tercer paso de texto** (UXM-01; UX-08, incremento 0): leyendas, unidades y «de N». Necesita ≥4,5:1 sobre todos sus fondos. Está **pendiente de la decisión P1** del plan del incremento 0:
-  - la propuesta es no crear un gris nuevo y hacer el tercer paso con el tamaño Leyenda en texto secundario;
-  - un gris que cumple en todos los fondos (#626b7a) apenas se distingue del secundario (1,1:1).
+- **Tercer paso de texto** (UXM-01): leyendas, unidades y «de N». **No tiene color propio:** es el tamaño Leyenda en texto secundario (P1, AP-471).
+  - Un gris que cumpliera 4,5:1 en todos los fondos (#626b7a) apenas se distinguiría del secundario (1,1:1).
 - **Papel gris** (#f5f6f8): el fondo de la página, solo detrás del contenido.
 - **Superficie** (#ffffff): secciones, tablas, diálogos, paneles, menús y la barra superior.
 - **Bordes:** **Borde** (#e3e6eb) para el contorno de las secciones, **Borde de control** (#d5dae1) para el de los controles y **Separador** (#edf0f3) para la línea entre filas.
@@ -330,7 +331,7 @@ Una paleta de oficina: un azul de marca, una tinta marina para el texto, grises 
 - **Título de diálogo** (600, 1.25rem/1.75rem): el título de los diálogos, de los paneles y de la hoja inferior.
 - **Sección** (600, 1.125rem/1.5rem; UX-08, incremento 0): el `h2` de cada sección.
 - **Subtítulo** (600, 1rem/1.5rem): el veredicto «cuadra» o «no cuadra» y los títulos menores. Hasta el incremento 0, es también el `h2`.
-- **Dato** (600, 1.25rem, dígitos tabulares; UX-08, incremento 2): las cifras de la ecuación de control y los totales de una tabla. La interlínea está pendiente de la decisión P5; la propuesta es 1.75rem.
+- **Dato** (600, 1.25rem, dígitos tabulares; UX-08, incremento 2): las cifras de la ecuación de control y los totales de una tabla. La interlínea es 1.75rem, la del título de diálogo, que tiene el mismo tamaño (P5, AP-471).
 - **Cuerpo** (400, 0.875rem/1.25rem): todo el texto de trabajo, las celdas y los campos.
 - **Ayuda** (400, 0.8125rem/1.125rem): etiquetas de datos, detalles bajo una cifra y títulos de tabla.
 - **Leyenda** (400, 0.75rem/1rem; 600 en los encabezados de tabla y las etiquetas de estado): el mínimo del panel es 12 px.
