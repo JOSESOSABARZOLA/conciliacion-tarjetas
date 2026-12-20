@@ -1,8 +1,17 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { of } from 'rxjs';
 import { AccionDeFila, AccionesDeFila } from './acciones-de-fila';
 
-async function con(acciones: AccionDeFila[]) {
-  await TestBed.configureTestingModule({ imports: [AccionesDeFila] }).compileComponents();
+async function con(acciones: AccionDeFila[], estrecha = false) {
+  await TestBed.configureTestingModule({
+    imports: [AccionesDeFila],
+    providers: [
+      { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+      { provide: BreakpointObserver, useValue: { observe: () => of({ matches: estrecha, breakpoints: {} }), isMatched: () => estrecha } },
+    ],
+  }).compileComponents();
   const fixture = TestBed.createComponent(AccionesDeFila);
   fixture.componentRef.setInput('acciones', acciones);
   fixture.componentRef.setInput('fila', 'el archivo 21');
@@ -32,5 +41,31 @@ describe('AccionesDeFila (CUI-09)', () => {
     const botones = elemento.querySelectorAll('button');
     expect(botones).toHaveLength(1);
     expect(botones[0].getAttribute('aria-label')).toBe('Acciones de el archivo 21');
+  });
+
+  it('CP-RNF070-193 por debajo de 720 px, «Acciones» abre una hoja inferior con su título; elegir cierra y ejecuta (M-06)', async () => {
+    const tres = vi.fn();
+    const elemento = await con(
+      [
+        { texto: 'Uno', ejecutar: vi.fn() },
+        { texto: 'Dos', ejecutar: vi.fn(), deshabilitada: true },
+        { texto: 'Tres', ejecutar: tres, destructiva: true },
+      ],
+      true,
+    );
+    const disparador = elemento.querySelector('button') as HTMLButtonElement;
+    expect(disparador.getAttribute('aria-haspopup')).toBe('dialog');
+    disparador.click();
+    await new Promise((resolver) => setTimeout(resolver));
+
+    const hoja = document.querySelector('conc-hoja-de-acciones') as HTMLElement;
+    expect(hoja.querySelector('h2')?.textContent).toBe('Acciones de el archivo 21');
+    const botones = Array.from(hoja.querySelectorAll('button'));
+    expect(botones.map((boton) => boton.textContent?.trim())).toEqual(['Uno', 'Dos', 'Tres']);
+    expect(botones[1].disabled).toBe(true);
+    expect(botones[2].classList).toContain('destructiva');
+
+    botones[2].click();
+    await vi.waitFor(() => expect(tres).toHaveBeenCalledTimes(1));
   });
 });

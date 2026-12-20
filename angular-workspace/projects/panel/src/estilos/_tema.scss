@@ -113,6 +113,17 @@ html {
       container-shape: 8px,
     )
   );
+  // La hoja inferior de «Acciones» en pantalla estrecha (M-06): esquinas de arriba como las del menú y texto del cuerpo.
+  @include mat.bottom-sheet-overrides(
+    (
+      container-shape: 8px,
+      container-text-color: var(--conc-texto),
+      container-text-font: var(--conc-fuente),
+      container-text-size: var(--conc-tamano-cuerpo),
+      container-text-line-height: var(--conc-interlinea-cuerpo),
+      container-text-tracking: 0,
+    )
+  );
   @include mat.snack-bar-overrides(
     (
       container-color: #05243f,
