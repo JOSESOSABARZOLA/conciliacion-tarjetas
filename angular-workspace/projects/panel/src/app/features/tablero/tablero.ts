@@ -8,7 +8,6 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CortesConocidos } from '../../core/marco/cortes-conocidos';
 import { AVISO_SIN_FECHAS_DE_LOS_VALES, fechasDeLosVales, nombreDelCorte } from '../../shared/formato/formatos';
@@ -78,7 +77,6 @@ const NOMBRE_DEL_PENDIENTE: Record<string, string> = {
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
-    MatProgressBarModule,
     EtiquetaDeEstado,
     EstadoVacio,
     Cargando,

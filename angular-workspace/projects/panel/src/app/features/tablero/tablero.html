@@ -10,19 +10,15 @@
   </ng-container>
 </conc-encabezado>
 
-@if (cargando()) {
-  <mat-progress-bar mode="indeterminate" aria-label="Cargando el tablero" />
-}
-
 @if (fallo()) {
   <conc-diagnostico [diagnostico]="diagnosticoDelFallo()" [reintentable]="true" (reintentar)="cargar()" />
 }
 
-@if (!tablero() && cargando()) {
+<!-- Al cargar y al cambiar de semana, el esqueleto ocupa el sitio de los datos: nunca se ven los de otra semana bajo la
+     semana nueva (M-05, AP-472). -->
+@if (cargando()) {
   <conc-cargando forma="tabla" texto="Cargando el resumen" />
-}
-
-@if (tablero(); as datos) {
+} @else if (tablero(); as datos) {
   <section class="seccion" aria-labelledby="titulo-pendiente">
     <h2 id="titulo-pendiente" class="titulo-seccion">Qué requiere acción</h2>
     @if (datos.trabajoPendiente.length === 0) {

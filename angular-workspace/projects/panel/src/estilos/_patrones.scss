@@ -281,14 +281,6 @@
   background: var(--conc-marca-suave);
 }
 
-// Una rejilla de tarjetas de cifra.
-.cifras-de-la-pantalla {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  gap: var(--conc-espacio-4);
-  margin: 0 0 var(--conc-espacio-6);
-}
-
 // Una lista con su panel lateral (conc-panel-lateral): al lado en pantalla ancha, encima en la estrecha.
 .lista-con-panel {
   display: grid;
