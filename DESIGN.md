@@ -368,7 +368,7 @@ Firmes y contenidos: controles de 40 px con radio de 8 px y una sola acción des
 - **Estrecho:** por debajo de 720 px, el menú se abre con un botón y las migas se acortan.
 
 ### Pestañas del corte
-Navegación entre las pantallas de un corte, con enlaces y `aria-current`, no con `mat-tab-nav-bar` ni `tablist` (AP-459). En orden: General, Estado de cuenta, Cruces, Errores, Sobrantes, Vales, Archivo para el ERP (cuando el corte lo tiene) y Exportables (AP-456, AP-458). La elegida va en Azul VERIS suave; van en una fila si caben y en dos si no, en todos los anchos. El contador acompaña a la pestaña que tiene algo pendiente.
+Navegación entre las pantallas de un corte, con enlaces y `aria-current`, no con `mat-tab-nav-bar` ni `tablist` (AP-459). En orden: General, Estado de cuenta, Cruces, Errores, Sobrantes, Vales, Archivo para el ERP (solo para los roles que ven el ERP) y Exportables (AP-456, AP-458). La elegida va en Azul VERIS suave; van en una fila si caben y en dos si no, en todos los anchos. El contador acompaña a la pestaña que tiene algo pendiente.
 
 ### Ventanas
 Primero la página: confirmar un cruce, preparar un corte, filtrar o desplegar un cálculo se hacen sin ventana. Una ventana aparece solo para proteger una decisión, comparar sin perder el contexto o rellenar un formulario (AP-462).
