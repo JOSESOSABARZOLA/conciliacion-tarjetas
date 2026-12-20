@@ -1,4 +1,4 @@
-// La tipografía del panel: la del sistema, sin fuentes de Internet (DEC-062), en seis pasos (UX-02 01 §3 y §4).
+// La tipografía del panel: la del sistema, sin fuentes de Internet (DEC-062), en sus pasos (UX-02 01 §3 y §4; UX-08).
 :root {
   --conc-fuente: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --conc-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
@@ -9,6 +9,23 @@
   --conc-tipo-subtitulo: 600 1rem/1.5rem var(--conc-fuente);
   --conc-tipo-titulo-dialogo: 600 1.25rem/1.75rem var(--conc-fuente);
   --conc-tipo-titulo: 700 1.75rem/2.25rem var(--conc-fuente);
+
+  // UX-08 (AP-464, AP-471): la sección (h2), el dato de la ecuación y los totales, los importes en la letra del sistema
+  // (D1 = B; las cifras llevan además `font-variant-numeric: tabular-nums`) y los códigos en monoespaciada. El tercer
+  // nivel de texto no tiene color propio: es la leyenda en texto secundario (P1).
+  --conc-tipo-seccion: 600 1.125rem/1.5rem var(--conc-fuente);
+  --conc-tipo-dato: 600 1.25rem/1.75rem var(--conc-fuente);
+  --conc-tipo-importe: 400 0.8125rem/1.125rem var(--conc-fuente);
+  --conc-tipo-codigo: 400 0.8125rem/1.125rem var(--conc-mono);
+
+  // Los tamaños de cada paso, para las reglas que solo cambian el tamaño (UXM-08): nunca un tamaño escrito a mano.
+  --conc-tamano-leyenda: 0.75rem;
+  --conc-tamano-ayuda: 0.8125rem;
+  --conc-tamano-cuerpo: 0.875rem;
+  --conc-tamano-subtitulo: 1rem;
+  --conc-tamano-seccion: 1.125rem;
+  --conc-tamano-dato: 1.25rem;
+  --conc-tamano-titulo: 1.75rem;
 
   --conc-peso-dato: 500;
   --conc-peso-semi: 600;

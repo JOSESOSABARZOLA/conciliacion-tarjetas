@@ -7,6 +7,8 @@
   --conc-marca-oscuro: #05243f;
   --conc-marca-suave: #e6eefd;
   --conc-llave: #d6e8f8;
+  // La fila elegida lleva además este borde, para no depender solo del tono: 4,0:1 sobre el azul suave (UXM-02, P2).
+  --conc-borde-fila-elegida: var(--conc-marca);
   // La zona para soltar un archivo y la opción elegida, en el azul más tenue del prototipo (AP-313).
   --conc-marca-tenue: #f2f8fe;
   --conc-borde-zona: #b3d4f0;
