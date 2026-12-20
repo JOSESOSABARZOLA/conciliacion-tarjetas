@@ -1,8 +1,11 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatTabsModule } from '@angular/material/tabs';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { filter } from 'rxjs';
+import { filter, map } from 'rxjs';
+import { hasta, PUNTOS_DE_CORTE } from '../../shared/medidas/medidas';
 import { CortesConocidos } from '../../core/marco/cortes-conocidos';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
@@ -30,10 +33,13 @@ const VEN_EL_ERP = [...OPERAN, 'AUDITOR'];
  * (`etapas.liquidacionesPorDecidir`, `checklistCierre.debilesPendientes` y `checklistCierre.erroresAbiertos`): sin el
  * campo, no hay contador. Cada pantalla conserva su título (h1); esta línea no es un título.
  */
+/** Donde las siete pestañas, con sus contadores, ya no caben en una fila junto al menú lateral. */
+const PANTALLA_SIN_PESTANAS = hasta(PUNTOS_DE_CORTE.escritorio);
+
 @Component({
   selector: 'conc-espacio-del-corte',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatTabsModule, RouterLink, RouterLinkActive, RouterOutlet, EtiquetaDeEstado],
+  imports: [MatTabsModule, NgTemplateOutlet, RouterLink, RouterLinkActive, RouterOutlet, EtiquetaDeEstado],
   template: `
     <div class="espacio-del-corte">
       @if (!enGeneral()) {
@@ -52,29 +58,54 @@ const VEN_EL_ERP = [...OPERAN, 'AUDITOR'];
           }
         </p>
       }
-      <!-- Material 22 exige el panel asociado: las pestañas son una lista de pestañas con aria-selected (UXC-19) -->
-      <nav mat-tab-nav-bar [tabPanel]="panel" class="pestanas" aria-label="Pantallas del corte">
-        @for (pestana of pestanas(); track pestana.ruta) {
-          <a
-            mat-tab-link
-            [routerLink]="pestana.ruta"
-            routerLinkActive
-            #activa="routerLinkActive"
-            [routerLinkActiveOptions]="{ exact: pestana.exacta }"
-            [active]="activa.isActive"
-          >
-            {{ pestana.texto }}
-            @if (pestana.contador !== null) {
-              <span class="solo-lector">, </span>
-              <span class="contador" [class.contador--pendiente]="pestana.contador > 0">{{ pestana.contador }}</span>
-              <span class="solo-lector"> {{ pestana.queCuenta }}</span>
-            }
-          </a>
+      <ng-template #contenido let-pestana>
+        {{ pestana.texto }}
+        @if (pestana.contador !== null) {
+          <span class="solo-lector">, </span>
+          <span class="contador" [class.contador--pendiente]="pestana.contador > 0">{{ pestana.contador }}</span>
+          <span class="solo-lector"> {{ pestana.queCuenta }}</span>
         }
-      </nav>
-      <mat-tab-nav-panel #panel>
-        <router-outlet />
-      </mat-tab-nav-panel>
+      </ng-template>
+      @if (estrecha()) {
+        <!-- Por debajo de 1280 px las siete pestañas no caben: van en varias filas, todas a la vista con sus contadores,
+             en lugar de desplazarse con flechas y ocultar la elegida (F22 de la crítica del UX-07, AP-454) -->
+        <nav class="pestanas-estrechas" aria-label="Pantallas del corte">
+          <ul>
+            @for (pestana of pestanas(); track pestana.ruta) {
+              <li>
+                <a
+                  [routerLink]="pestana.ruta"
+                  routerLinkActive="elegida"
+                  ariaCurrentWhenActive="page"
+                  [routerLinkActiveOptions]="{ exact: pestana.exacta }"
+                  ><ng-container *ngTemplateOutlet="contenido; context: { $implicit: pestana }"
+                /></a>
+              </li>
+            }
+          </ul>
+        </nav>
+        <div class="panel-del-corte">
+          <router-outlet />
+        </div>
+      } @else {
+        <!-- Material 22 exige el panel asociado: las pestañas son una lista de pestañas con aria-selected (UXC-19) -->
+        <nav mat-tab-nav-bar [tabPanel]="panel" class="pestanas" aria-label="Pantallas del corte">
+          @for (pestana of pestanas(); track pestana.ruta) {
+            <a
+              mat-tab-link
+              [routerLink]="pestana.ruta"
+              routerLinkActive
+              #activa="routerLinkActive"
+              [routerLinkActiveOptions]="{ exact: pestana.exacta }"
+              [active]="activa.isActive"
+              ><ng-container *ngTemplateOutlet="contenido; context: { $implicit: pestana }"
+            /></a>
+          }
+        </nav>
+        <mat-tab-nav-panel #panel>
+          <router-outlet />
+        </mat-tab-nav-panel>
+      }
     </div>
   `,
   styles: `
@@ -93,6 +124,38 @@ const VEN_EL_ERP = [...OPERAN, 'AUDITOR'];
     .pestanas {
       margin-bottom: var(--conc-espacio-5);
       border-bottom: var(--conc-borde-ancho) solid var(--conc-borde);
+    }
+    .pestanas-estrechas {
+      margin-bottom: var(--conc-espacio-5);
+      padding-bottom: var(--conc-espacio-2);
+      border-bottom: var(--conc-borde-ancho) solid var(--conc-borde);
+    }
+    .pestanas-estrechas ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--conc-espacio-1);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .pestanas-estrechas a {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--conc-alto-control);
+      padding: 0 var(--conc-espacio-3);
+      border-radius: var(--conc-radio-control);
+      font: var(--conc-tipo-cuerpo);
+      font-weight: var(--conc-peso-dato);
+      color: var(--conc-texto);
+      text-decoration: none;
+    }
+    .pestanas-estrechas a:hover {
+      background: var(--conc-fila-hover);
+    }
+    /* La elegida, como el elemento elegido del sistema: Azul VERIS suave, texto en Tinta marina y seminegrita */
+    .pestanas-estrechas a.elegida {
+      font-weight: var(--conc-peso-semi);
+      background: var(--conc-marca-suave);
     }
     .contador {
       display: inline-block;
@@ -119,6 +182,12 @@ export class EspacioDelCorte {
   private readonly corteActual = inject(CorteActual);
   private readonly cortesConocidos = inject(CortesConocidos);
   private readonly sesion = inject(Sesion);
+  private readonly medios = inject(BreakpointObserver);
+  /** Por debajo de 1280 px las pestañas van en varias filas (F22). */
+  protected readonly estrecha = toSignal(
+    this.medios.observe(PANTALLA_SIN_PESTANAS).pipe(map((estado) => estado.matches)),
+    { initialValue: this.medios.isMatched(PANTALLA_SIN_PESTANAS) },
+  );
   protected readonly totalDeEtapas = ETAPAS_DEL_CORTE.length;
   private readonly router = inject(Router);
   /** La pestaña «General» (`/cortes/:id`), donde la línea de contexto repetiría el título. */

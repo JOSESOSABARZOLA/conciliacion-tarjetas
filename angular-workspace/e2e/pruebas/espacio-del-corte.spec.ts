@@ -65,4 +65,49 @@ test.describe('Espacio del corte (rediseño, incremento 4a)', () => {
     await expect(page.getByRole('link', { name: 'Descargar' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Archivos de este corte' })).toBeVisible();
   });
+
+  test('CP-RNF070-164 por debajo de 1280 px las pestañas van en varias filas: todas a la vista, con sus contadores y la abierta marcada (F22, AP-454)', async ({ page }) => {
+    const { sinRespuesta } = await conApiSintetica(page, apiDelCorte7());
+    for (const ancho of [1024, 400, 320]) {
+      await page.setViewportSize({ width: ancho, height: 800 });
+      await page.goto('/cortes/7');
+      const pantallas = page.getByRole('navigation', { name: 'Pantallas del corte' });
+      const enlaces = pantallas.getByRole('link');
+      await expect(enlaces).toHaveCount(7);
+      await expect(pantallas.getByRole('tab')).toHaveCount(0);
+      await expect(pantallas.getByRole('link', { name: 'General', exact: true })).toHaveAttribute('aria-current', 'page');
+      await expect(pantallas.getByRole('link', { name: 'Errores , 4 abiertos' })).toBeVisible();
+      await expect(pantallas.getByRole('link', { name: 'Cruces , 2 por confirmar' })).toBeVisible();
+      for (const enlace of await enlaces.all()) {
+        const caja = await enlace.boundingBox();
+        expect(caja && caja.x >= 0 && caja.x + caja.width <= ancho).toBe(true);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
+    }
+    expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF070-165 la tabla de vales deja vale, estado y valor primero, «Ver detalle» a la vista y el encabezado fijo en su caja (F24, AP-454)', async ({ page }) => {
+    const { sinRespuesta } = await conApiSintetica(page, apiDelCorte7());
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await page.goto('/cortes/7/vales');
+    const tabla = page.getByRole('table', { name: /Vales del corte/ });
+    await expect(tabla.locator('thead th').nth(0)).toHaveText('Vale');
+    await expect(tabla.locator('thead th').nth(1)).toHaveText('Estado');
+    await expect(tabla.locator('thead th').nth(2)).toHaveText('Valor');
+
+    const caja = page.locator('.caja-tabla--larga');
+    const bordeDerecho = await caja.evaluate((nodo) => nodo.getBoundingClientRect().right);
+    expect(await caja.evaluate((nodo) => nodo.scrollWidth > nodo.clientWidth)).toBe(true);
+    const detalle = tabla.getByRole('link', { name: /^Ver detalle del vale/ }).first();
+    const antes = await detalle.boundingBox();
+    expect(antes && antes.x + antes.width <= bordeDerecho).toBe(true);
+
+    // Desplazada la caja hacia abajo, el encabezado sigue arriba de ella
+    await caja.evaluate((nodo) => nodo.scrollTo({ top: nodo.scrollHeight }));
+    const arriba = await caja.evaluate((nodo) => nodo.getBoundingClientRect().top);
+    const encabezado = await tabla.locator('thead th').first().boundingBox();
+    expect(encabezado && Math.abs(encabezado.y - arriba) <= 2).toBe(true);
+    expect(sinRespuesta).toEqual([]);
+  });
 });

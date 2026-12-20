@@ -22,7 +22,8 @@ test.describe('Corte (rediseño, plan §7)', () => {
     const composicion = page.locator('conc-balance-de-la-corrida');
     // De qué corrida son las cifras: la última completada es un reproceso (F4, AP-454)
     await expect(composicion.locator('.de-la-corrida')).toContainText('Corrida 15 · Reproceso · terminada el');
-    await expect(composicion.locator('tfoot')).toContainText('Total declarado19USD 4.910,44');
+    // Celda por celda y solo lo visible: el conteo bajo el nombre es el de pantalla estrecha (F21)
+    await expect(composicion.locator('tfoot tr > *')).toHaveText(['Total declarado', '19', 'USD 4.910,44'], { useInnerText: true });
     await expect(composicion.locator('tbody tr')).toHaveCount(5);
     // La ecuación de control con la diferencia en su celda; cuadrar no es estar listo para cerrar (F5, AP-454)
     const ecuacion = composicion.getByRole('region', { name: 'Ecuación de control' });

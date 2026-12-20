@@ -63,6 +63,26 @@ function voucherPorEnfocar(estado: unknown): number | null {
     Icono,
   ],
   styles: `
+    @use 'puntos-de-corte' as pc;
+
+    /* «Ver detalle» fijo al borde derecho de la caja cuando la tabla se desplaza a lo ancho (F24), con fondo propio y
+       una línea que lo separa, sin sombra (plano por defecto). Por debajo de 720 px no: ocuparía media tabla, y vale y
+       estado, que van primero, ya están a la vista. */
+    @include pc.desde(pc.$medio) {
+      .fija-al-final {
+        position: sticky;
+        right: 0;
+        border-left: var(--conc-borde-ancho) solid var(--conc-separador);
+        background: var(--conc-superficie);
+      }
+      thead .fija-al-final {
+        z-index: calc(var(--conc-capa-fija) + 1);
+        background: var(--conc-cabecera-tabla);
+      }
+      tbody tr:hover .fija-al-final {
+        background: var(--conc-fila-hover);
+      }
+    }
     .cabecera {
       display: flex;
       flex-wrap: wrap;

@@ -33,7 +33,7 @@ export interface SegmentoDeComposicion {
       <thead>
         <tr>
           <th scope="col">Categoría</th>
-          <th scope="col" class="numero">Vales</th>
+          <th scope="col" class="numero conteo">Vales</th>
           <th scope="col" class="numero">Importe</th>
         </tr>
       </thead>
@@ -43,24 +43,46 @@ export interface SegmentoDeComposicion {
             <th scope="row">
               <span [class]="'muestra segmento--' + segmento.tono" aria-hidden="true"></span>
               {{ segmento.texto }}
+              <span class="conteo-estrecho">{{ vales(segmento.conteo) }}</span>
             </th>
-            <td class="numero">{{ segmento.conteo }}</td>
+            <td class="numero conteo">{{ segmento.conteo }}</td>
             <td class="numero">{{ segmento.monto | importe }}</td>
           </tr>
         }
       </tbody>
       <tfoot>
         <tr>
-          <th scope="row">{{ textoDelTotal() }}</th>
-          <td class="numero">{{ total().conteo }}</td>
+          <th scope="row">
+            {{ textoDelTotal() }}
+            <span class="conteo-estrecho">{{ vales(total().conteo) }}</span>
+          </th>
+          <td class="numero conteo">{{ total().conteo }}</td>
           <td class="numero">{{ total().monto | importe }}</td>
         </tr>
       </tfoot>
     </table>
   `,
   styles: `
+    @use 'puntos-de-corte' as pc;
+
     :host {
       display: block;
+    }
+    /* Por debajo de 720 px, tres columnas no caben en 320 px: los vales van bajo el nombre de la categoría y la tabla
+       queda en dos columnas (F21 de la crítica del UX-07, AP-454). Lo oculto con display: none tampoco se lee. */
+    .conteo-estrecho {
+      display: none;
+      font: var(--conc-tipo-ayuda);
+      color: var(--conc-texto-secundario);
+    }
+    @include pc.hasta(pc.$medio) {
+      .conteo {
+        display: none;
+      }
+      .conteo-estrecho {
+        display: block;
+        padding-left: calc(10px + var(--conc-espacio-2));
+      }
     }
     .barra {
       display: flex;
@@ -112,6 +134,8 @@ export class BarraDeComposicion {
   /** El total del backend: no es la suma de los segmentos que hace el panel. */
   readonly total = input.required<{ conteo: number; monto: string }>();
   readonly textoDelTotal = input('Total');
+
+  protected readonly vales = (conteo: number): string => (conteo === 1 ? '1 vale' : `${conteo} vales`);
 
   /** En la barra solo los términos con vales; en la tabla, todos los que la pantalla pase. */
   protected readonly conVales = computed(() => this.segmentos().filter((segmento) => segmento.conteo > 0));

@@ -80,44 +80,45 @@
       <conc-estado-vacio mensaje="Este corte no tiene vales" />
     }
   } @else {
-    <div class="caja-tabla">
+    <!-- Encabezado fijo dentro de su caja; vale, estado y valor primero y «Ver detalle» siempre a la vista (F24, AP-454) -->
+    <div class="caja-tabla caja-tabla--larga">
       <table class="tabla">
         <caption class="solo-lector">Vales del corte ({{ resultado.totalElements }})</caption>
         <thead>
           <tr>
             <th scope="col">Vale</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="numero">Valor</th>
             <th scope="col">Lote</th>
             <th scope="col">Autorización</th>
             <th scope="col">Liquidación</th>
             @if (columnas().has('marca')) {
               <th scope="col">Marca</th>
             }
-            <th scope="col" class="numero">Valor</th>
             <th scope="col" class="numero">Comisión</th>
-            <th scope="col">Estado</th>
             @if (columnas().has('documento')) {
               <th scope="col">Documento del ERP</th>
             }
-            <th scope="col"><span class="solo-lector">Acciones</span></th>
+            <th scope="col" class="fija-al-final"><span class="solo-lector">Acciones</span></th>
           </tr>
         </thead>
         <tbody>
           @for (voucher of resultado.content; track $index) {
             <tr>
               <td class="mono">{{ voucher.voucher ?? '—' }}</td>
+              <td><conc-estado dominio="voucher" [codigo]="voucher.estado" /></td>
+              <td class="numero importe">{{ voucher.valorBruto | importe }}</td>
               <td class="mono">{{ voucher.lote ?? '—' }}</td>
               <td class="mono">{{ voucher.autorizacion ?? '—' }}</td>
               <td class="mono">{{ voucher.liquidacion ?? '—' }}</td>
               @if (columnas().has('marca')) {
                 <td>{{ voucher.marca ?? '—' }}</td>
               }
-              <td class="numero importe">{{ voucher.valorBruto | importe }}</td>
               <td class="numero importe">{{ voucher.comision | importe }}</td>
-              <td><conc-estado dominio="voucher" [codigo]="voucher.estado" /></td>
               @if (columnas().has('documento')) {
                 <td class="mono">{{ voucher.numeroDiarioAx ?? '—' }}</td>
               }
-              <td class="acciones">
+              <td class="acciones fija-al-final">
                 <a
                   mat-button
                   [routerLink]="['/cortes', corteId(), 'vales', voucher.transaccionId]"
