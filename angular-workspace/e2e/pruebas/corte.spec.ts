@@ -3,16 +3,14 @@ import { apiDelCorte7, apiDelCorte7EnCola, apiDelCorte7EnLaEtapa, EtapaDelCorte7
 import { conApiSintetica } from '../soporte/api-sintetica';
 
 test.describe('Corte (rediseño, plan §7)', () => {
-  test('CP-RNF075-3 las tarjetas y la composición muestran las cifras del backend tal como llegan', async ({ page }) => {
+  test('CP-RNF075-3 las etapas y la composición muestran las cifras del backend tal como llegan', async ({ page }) => {
     const { sinRespuesta } = await conApiSintetica(page, apiDelCorte7());
     await page.goto('/cortes/7');
 
-    const cifras = page.getByRole('region', { name: 'Cifras del corte' });
-    // Vales y cruce; los errores y los débiles se dicen una vez, en la lista para cerrar (F1, AP-454)
-    await expect(cifras.locator('conc-tarjeta-de-cifra .valor')).toHaveText(['19', '26,32 %']);
-    await expect(cifras.locator('conc-tarjeta-de-cifra').first()).toContainText('USD 4.910,44 declarados');
-    // El porcentaje con su referencia, de la misma corrida (F15, AP-454)
-    await expect(cifras.locator('conc-tarjeta-de-cifra').last()).toContainText('5 de 19 vales conciliados');
+    // Sin tarjetas de cifra (F8 de la crítica 2): el cruce va en su etapa; los vales y lo declarado, en la ecuación
+    await expect(page.locator('conc-tarjeta-de-cifra')).toHaveCount(0);
+    const etapas = page.getByRole('region', { name: 'Etapas del corte' }).locator('conc-pasos li');
+    await expect(etapas.nth(2)).toContainText('Conciliado · 26,32 %');
     // En la etapa 4 la lista para cerrar es el paso actual (F3, AP-454)
     const cierre = page.getByRole('list', { name: 'Cerrar el corte' });
     await expect(cierre).toContainText('4 por resolver');
@@ -29,6 +27,8 @@ test.describe('Corte (rediseño, plan §7)', () => {
     const ecuacion = composicion.getByRole('region', { name: 'Ecuación de control' });
     await expect(ecuacion).toContainText('Cuadra al centavo');
     await expect(ecuacion).toContainText('Diferencia contra lo declarado');
+    await expect(ecuacion).toContainText('USD 4.910,44');
+    await expect(ecuacion).toContainText('19 vales');
     await expect(composicion.getByRole('note')).toHaveText('Cuadrar no es estar listo para cerrar: el corte aún tiene pendientes.');
 
     // Los vales, en su pestaña (UXD-20)
@@ -54,7 +54,7 @@ test.describe('Corte (rediseño, plan §7)', () => {
     await page.setViewportSize({ width: 400, height: 800 });
     await conApiSintetica(page, apiDelCorte7());
     await page.goto('/cortes/7');
-    await expect(page.locator('conc-tarjeta-de-cifra')).toHaveCount(2);
+    await expect(page.locator('conc-balance-de-la-corrida conc-barra-de-composicion')).toBeVisible();
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   });

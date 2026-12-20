@@ -178,22 +178,8 @@
     }
   </section>
 
-  @if (cifras(); as tarjetas) {
-    <section class="cifras-de-la-pantalla" aria-label="Cifras del corte">
-      @for (tarjeta of tarjetas; track tarjeta.etiqueta) {
-        <conc-tarjeta-de-cifra
-          [etiqueta]="tarjeta.etiqueta"
-          [cifra]="tarjeta.cifra"
-          [detalle]="tarjeta.detalle"
-          [enlace]="tarjeta.enlace"
-          [pideAccion]="tarjeta.pideAccion"
-          [motivo]="tarjeta.motivo"
-          [resuelta]="tarjeta.resuelta"
-        />
-      }
-    </section>
-  }
-
+  <!-- Sin tarjetas de cifra: los vales y lo declarado están en la ecuación, y el cruce en la etapa 3 y en las corridas
+       (F8 y F28 de la crítica 2 del UX-07) -->
   <div class="resumen-del-corte">
     @if (balance(); as corrida) {
       <conc-balance-de-la-corrida
@@ -209,7 +195,7 @@
       <section class="seccion" aria-label="Cifras del corte">
         <conc-estado-vacio
           mensaje="Aún no hay cifras de este corte"
-          detalle="Los vales, el cruce y la composición aparecen al preparar el corte."
+          detalle="La composición de los vales aparece al preparar el corte."
         />
       </section>
     }

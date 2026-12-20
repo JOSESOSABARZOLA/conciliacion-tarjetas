@@ -43,7 +43,6 @@ import {
 } from '../../shared/formato/formatos';
 import { enColaEnPalabras } from '../../shared/formato/cola';
 import { Paso, Pasos } from '../../shared/pasos/pasos';
-import { EnlaceDeTarjeta, PideAccion, TarjetaDeCifra } from '../../shared/tarjeta-de-cifra/tarjeta-de-cifra';
 import { BalanceDeLaCorrida } from './balance-de-la-corrida';
 import { ETAPAS_DEL_CORTE, estadosDeLasEtapas, NOMBRE_DEL_TIPO, pasoActual, pendienteDelBanco } from './etapas-del-corte';
 import { ProgresoService, Seguimiento } from '../../core/progreso/progreso';
@@ -78,18 +77,6 @@ function orden(paso: PasoDelCierre): number {
   return paso.seSabe ? 1 : paso.listo ? 2 : 0;
 }
 
-/** Una tarjeta de cifra del corte: las cifras son las de la última corrida completada, formateadas, sin cuentas. */
-interface CifraDelCorte {
-  etiqueta: string;
-  cifra: string;
-  detalle: string | null;
-  enlace: EnlaceDeTarjeta | null;
-  pideAccion: PideAccion;
-  motivo: string | null;
-  /** Nada pendiente: lleva el icono de éxito. */
-  resuelta: boolean;
-}
-
 /**
  * SCR-006: un corte con sus tres etapas (preparar, banco, conciliar con el ERP; AP-293) y el cierre, lo que falta para
  * cerrarlo, su historial de corridas, el avance de la que está en curso y el detalle vale a vale (HU-024, HU-026). Una
@@ -105,7 +92,6 @@ interface CifraDelCorte {
     Encabezado,
     Icono,
     Pasos,
-    TarjetaDeCifra,
     TarjetaDeDiagnostico,
     Cargando,
     EstadoVacio,
@@ -370,43 +356,6 @@ export class Corte implements OnInit {
   protected readonly pasoActual = computed(() => {
     const corte = this.corte();
     return corte ? pasoActual(corte) : null;
-  });
-  /**
-   * Las cifras del corte que no están en otro lugar: los vales con su importe declarado y el cruce, de la última corrida
-   * completada; no hay tarjetas sin ella. Los errores abiertos y los cruces débiles por confirmar ya no tienen tarjeta:
-   * los dicen la lista para cerrar y los contadores de las pestañas, contados ahora (F1 de la crítica del UX-07, AP-454).
-   */
-  protected readonly cifras = computed<CifraDelCorte[] | null>(() => {
-    const corrida = this.balance();
-    if (!this.corte() || !corrida?.resultados || !corrida.montos) {
-      return null;
-    }
-    const { resultados } = corrida;
-    return [
-      {
-        etiqueta: 'Vales del corte',
-        cifra: String(resultados.totalRegistros),
-        detalle: `${formatearImporte(resultados.totalMonto)} declarados`,
-        enlace: null,
-        pideAccion: 'no',
-        motivo: null,
-        resuelta: false,
-      },
-      {
-        etiqueta: 'Cruce con cuentas por cobrar',
-        // Una preparación no cruza: el porcentaje llega con la conciliación (Corte-etapa3-v2, AP-325)
-        cifra: corrida.tipo === 'PREPARACION' ? '—' : formatearPorcentaje(corrida.pctCruce),
-        // Con las cifras de la misma corrida, para que el porcentaje tenga referencia (F15)
-        detalle:
-          corrida.tipo === 'PREPARACION'
-            ? 'Se calcula al conciliar'
-            : `${resultados.conciliadas} de ${resultados.totalRegistros} ${resultados.totalRegistros === 1 ? 'vale conciliado' : 'vales conciliados'}`,
-        enlace: null,
-        pideAccion: 'no',
-        motivo: null,
-        resuelta: false,
-      },
-    ];
   });
 
   constructor() {

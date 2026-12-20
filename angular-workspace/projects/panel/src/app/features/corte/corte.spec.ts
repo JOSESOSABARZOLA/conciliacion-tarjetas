@@ -220,21 +220,33 @@ describe('Corte', () => {
     );
   });
 
-  it('CP-RNF075-2 las tarjetas del corte muestran las cifras de la última corrida tal como llegan, con el porcentaje en formato local', async () => {
+  it('CP-RNF075-2 las cifras de la última corrida se muestran tal como llegan, con el porcentaje en formato local', async () => {
     const { fixture, http, elemento } = await abrir();
 
     http.expectOne('/api/v1/corridas/12').flush(CORRIDA_12);
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const tarjetas = Array.from(elemento.querySelectorAll('conc-tarjeta-de-cifra')).map((tarjeta) => [
-      tarjeta.querySelector('.valor')?.textContent?.trim(),
-      tarjeta.querySelector('.detalle')?.textContent?.trim(),
+    const etapas = Array.from(elemento.querySelectorAll('[aria-labelledby="titulo-etapas"] .pasos li'));
+    expect(etapas[2].querySelector('.detalle')?.textContent?.trim()).toBe('Conciliado · 73,68 %');
+    const declarado = elemento.querySelector('conc-balance-de-la-corrida conc-control .cifra') as HTMLElement;
+    expect(Array.from(declarado.children).map((parte) => parte.textContent?.trim())).toEqual([
+      'Declarado por el liquidador',
+      'USD 9.876,54',
+      '19 vales',
     ]);
-    expect(tarjetas).toEqual([
-      ['19', 'USD 9.876,54 declarados'],
-      ['73,68 %', '14 de 19 vales conciliados'],
-    ]);
+  });
+
+  it('CP-RNF070-173 «General» no tiene tarjetas de cifra: cada cifra se dice una vez, donde se usa (F8 y F28 de la crítica 2)', async () => {
+    const { fixture, http, elemento } = await abrir();
+    http.expectOne('/api/v1/corridas/12').flush(CORRIDA_12);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('conc-tarjeta-de-cifra')).toBeNull();
+    expect(elemento.querySelector('.cifras-de-la-pantalla')).toBeNull();
+    // El total declarado, una vez en la pantalla; el porcentaje de cruce, en la etapa 3 y en su corrida del historial
+    expect(elemento.textContent?.match(/USD 9\.876,54/g)).toHaveLength(2);
   });
 
   it('CP-RNF070-152 sin tarjetas de errores ni de cruces débiles: cada pendiente se dice una vez, en la lista para cerrar (F1, AP-454)', async () => {
@@ -246,8 +258,6 @@ describe('Corte', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const etiquetas = Array.from(elemento.querySelectorAll('conc-tarjeta-de-cifra .etiqueta')).map((e) => e.textContent);
-    expect(etiquetas).toEqual(['Vales del corte', 'Cruce con cuentas por cobrar']);
     const cierre = elemento.querySelector('[aria-labelledby="titulo-cierre"]') as HTMLElement;
     expect(cierre.textContent).toContain('5 por resolver');
     // Sin el importe del backend, la lista no muestra «—»: dice solo cuántos (F1)
@@ -794,9 +804,9 @@ describe('Corte', () => {
     const principales = Array.from(elemento.querySelectorAll('[mat-flat-button]'));
     expect(principales.map((enlace) => enlace.textContent?.trim())).toEqual(['Ir al estado de cuenta']);
     expect(principales[0].getAttribute('href')).toBe('/cortes/7/estado-cuenta');
-    const cruce = elemento.querySelectorAll('conc-tarjeta-de-cifra')[1];
-    expect(cruce.querySelector('.valor')?.textContent?.trim()).toBe('—');
-    expect(cruce.querySelector('.detalle')?.textContent?.trim()).toBe('Se calcula al conciliar');
+    // Sin una tarjeta «Cruce: —» antes de conciliar (F28 de la crítica 2): el cruce llega con su etapa
+    expect(elemento.querySelector('conc-tarjeta-de-cifra')).toBeNull();
+    expect(etapas[2].querySelector('.detalle')?.textContent?.trim()).toBe('Se habilita al decidir con el banco');
     const historial = elemento.querySelector('[aria-labelledby="titulo-historial"] .corridas') as HTMLElement;
     expect(historial.textContent).toContain('Preparación');
     const cierre = Array.from(elemento.querySelectorAll('[aria-labelledby="titulo-cierre"] li'));
