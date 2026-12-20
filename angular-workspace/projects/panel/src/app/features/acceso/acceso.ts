@@ -70,8 +70,8 @@ import { SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
     }
     .aplicacion {
       margin: 0;
-      font-size: 0.875rem;
-      line-height: 1.25rem;
+      font-size: var(--conc-tamano-cuerpo);
+      line-height: var(--conc-interlinea-cuerpo);
       font-weight: 500;
     }
     .mensaje {
@@ -82,12 +82,12 @@ import { SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
     }
     .mensaje p {
       margin: 0;
-      font-size: 0.875rem;
-      line-height: 1.25rem;
+      font-size: var(--conc-tamano-cuerpo);
+      line-height: var(--conc-interlinea-cuerpo);
     }
     .mensaje .lema {
-      font-size: 1.75rem;
-      line-height: 2.25rem;
+      font-size: var(--conc-tamano-titulo);
+      line-height: var(--conc-interlinea-titulo);
       font-weight: 700;
       letter-spacing: -0.02em;
     }
@@ -124,8 +124,8 @@ import { SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
     }
     h1 {
       margin: 0;
-      font-size: 1.75rem;
-      line-height: 2.25rem;
+      font-size: var(--conc-tamano-titulo);
+      line-height: var(--conc-interlinea-titulo);
       font-weight: 700;
       letter-spacing: -0.015em;
     }
@@ -149,8 +149,8 @@ import { SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
       border-radius: var(--conc-radio-control);
       background: var(--conc-advertencia-contenedor);
       color: var(--conc-advertencia);
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
     }
     .nota conc-icono {
       flex: none;
@@ -161,8 +161,8 @@ import { SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
         padding: 32px 24px;
       }
       .mensaje .lema {
-        font-size: 1.25rem;
-        line-height: 1.75rem;
+        font-size: var(--conc-tamano-dato);
+        line-height: var(--conc-interlinea-dato);
       }
     }
   `,

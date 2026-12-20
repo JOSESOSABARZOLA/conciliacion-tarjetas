@@ -70,8 +70,8 @@ const VERBOS: Record<string, string> = {
     }
     .subtitulo {
       margin: 0;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
     }
     .periodo {
       font-weight: 500;
@@ -95,19 +95,19 @@ const VERBOS: Record<string, string> = {
       margin: 0;
     }
     .cabecera-en-curso .titulo-seccion {
-      font-size: 0.875rem;
-      line-height: 1.25rem;
+      font-size: var(--conc-tamano-cuerpo);
+      line-height: var(--conc-interlinea-cuerpo);
     }
     .numero-de-corrida {
       display: block;
       margin-top: 2px;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
     }
     .avance {
       margin: 0;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
     }
     .sin-conexion {
       margin: 0;
@@ -118,8 +118,8 @@ const VERBOS: Record<string, string> = {
       margin-bottom: var(--conc-espacio-4);
     }
     .motivo {
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
       color: var(--conc-texto-secundario);
     }
     .nota {

@@ -51,16 +51,16 @@
 }
 
 .aplicacion {
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: var(--conc-tamano-leyenda);
+  line-height: var(--conc-interlinea-leyenda);
   font-weight: 600;
   color: var(--conc-sobre-marca);
 }
 
 .grupo {
   margin: 20px 12px 6px;
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: var(--conc-tamano-leyenda);
+  line-height: var(--conc-interlinea-leyenda);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -144,21 +144,21 @@
   border-radius: 50%;
   background: var(--conc-marca-suave);
   color: var(--conc-marca-intenso);
-  font-size: 0.8125rem;
+  font-size: var(--conc-tamano-ayuda);
   font-weight: 700;
 }
 
 .usuario {
   display: flex;
   flex-direction: column;
-  line-height: 1.125rem;
+  line-height: var(--conc-interlinea-ayuda);
 
   .nombre {
     font-weight: 600;
   }
 
   .rol {
-    font-size: 0.75rem;
+    font-size: var(--conc-tamano-leyenda);
     color: var(--conc-texto-secundario);
   }
 }
@@ -213,7 +213,7 @@
 }
 
 .detalle-del-enlace {
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: var(--conc-tamano-leyenda);
+  line-height: var(--conc-interlinea-leyenda);
   font-weight: 400;
 }

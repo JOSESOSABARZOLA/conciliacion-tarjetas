@@ -18,8 +18,8 @@
 
 .etiqueta-de-etapa {
   margin: 0;
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: var(--conc-tamano-leyenda);
+  line-height: var(--conc-interlinea-leyenda);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -31,8 +31,8 @@
   align-items: center;
   gap: 8px;
   margin: 4px 0 0;
-  font-size: 1.25rem;
-  line-height: 1.75rem;
+  font-size: var(--conc-tamano-dato);
+  line-height: var(--conc-interlinea-dato);
   font-weight: 700;
 
   .lista & {
@@ -56,8 +56,8 @@
   padding: 4px 10px;
   border: 1px solid var(--conc-borde);
   border-radius: var(--conc-radio-pildora);
-  font-size: 0.8125rem;
-  line-height: 1.125rem;
+  font-size: var(--conc-tamano-ayuda);
+  line-height: var(--conc-interlinea-ayuda);
 
   &.cuadran {
     border-color: var(--conc-exito);
@@ -74,8 +74,8 @@
 
 .etapa-banco .nota-de-etapa {
   margin-top: 12px;
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: var(--conc-tamano-leyenda);
+  line-height: var(--conc-interlinea-leyenda);
   color: var(--conc-texto-secundario);
 }
 

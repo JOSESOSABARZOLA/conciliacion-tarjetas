@@ -115,8 +115,8 @@ const LISTA_EN_LA_DIRECCION = {
       border-radius: var(--conc-radio-pildora);
       background: var(--conc-advertencia-contenedor);
       color: var(--conc-advertencia);
-      font-size: 0.75rem;
-      line-height: 1.25rem;
+      font-size: var(--conc-tamano-leyenda);
+      line-height: var(--conc-interlinea-cuerpo);
       font-weight: 600;
     }
     .regla {
@@ -124,8 +124,8 @@ const LISTA_EN_LA_DIRECCION = {
       align-items: flex-start;
       gap: 8px;
       margin: -8px 0 20px;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
       color: var(--conc-texto-secundario);
     }
     .regla conc-icono {
@@ -164,13 +164,13 @@ const LISTA_EN_LA_DIRECCION = {
     }
     .cabecera h2 {
       margin: 0;
-      font-size: 1rem;
-      line-height: 1.5rem;
+      font-size: var(--conc-tamano-subtitulo);
+      line-height: var(--conc-interlinea-subtitulo);
       font-weight: 600;
     }
     .regla-del-cruce {
       margin-left: auto;
-      font-size: 0.8125rem;
+      font-size: var(--conc-tamano-ayuda);
       color: var(--conc-texto-secundario);
     }
     .por-que {
@@ -202,7 +202,7 @@ const LISTA_EN_LA_DIRECCION = {
       transform: rotate(90deg);
     }
     .lote-del-cruce {
-      font-size: 0.8125rem;
+      font-size: var(--conc-tamano-ayuda);
       color: var(--conc-texto-secundario);
     }
     .difiere {
@@ -225,8 +225,8 @@ const LISTA_EN_LA_DIRECCION = {
     }
     .otras h3 {
       margin: 0 0 8px;
-      font-size: 0.875rem;
-      line-height: 1.25rem;
+      font-size: var(--conc-tamano-cuerpo);
+      line-height: var(--conc-interlinea-cuerpo);
       font-weight: 600;
     }
     .otras p {

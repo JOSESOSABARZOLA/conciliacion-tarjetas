@@ -56,8 +56,8 @@ export interface Miga {
       margin: 0 0 12px;
       padding: 0;
       list-style: none;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
       color: var(--conc-texto-secundario);
     }
     .migas li + li::before {
@@ -72,8 +72,8 @@ export interface Miga {
     .migas .volver {
       display: inline-block;
       margin: 0 0 12px;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
     }
     .migas a:hover {
       color: var(--conc-marca-intenso);

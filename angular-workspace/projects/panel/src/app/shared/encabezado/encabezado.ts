@@ -47,13 +47,13 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     .sobretitulo,
     .contexto {
       margin: 0;
-      font-size: 0.875rem;
-      line-height: 1.25rem;
+      font-size: var(--conc-tamano-cuerpo);
+      line-height: var(--conc-interlinea-cuerpo);
       color: var(--conc-texto-secundario);
     }
     .sobretitulo {
       margin-bottom: 4px;
-      font-size: 0.8125rem;
+      font-size: var(--conc-tamano-ayuda);
       font-weight: 500;
     }
     .contexto {

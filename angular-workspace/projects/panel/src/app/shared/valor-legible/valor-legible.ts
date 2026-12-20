@@ -64,7 +64,7 @@ type Forma =
     }
     dt {
       font-family: var(--conc-mono);
-      font-size: 0.75rem;
+      font-size: var(--conc-tamano-leyenda);
       color: var(--conc-texto-secundario);
     }
     dt::after {

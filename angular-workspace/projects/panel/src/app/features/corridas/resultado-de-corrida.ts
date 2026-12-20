@@ -28,8 +28,8 @@ import { formatearImporte } from '../../shared/formato/formatos';
     }
     .sello {
       margin: 4px 0 12px;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
     }
     conc-control {
       display: block;
@@ -51,8 +51,8 @@ import { formatearImporte } from '../../shared/formato/formatos';
     }
     h3 {
       margin: 20px 0 8px;
-      font-size: 0.875rem;
-      line-height: 1.25rem;
+      font-size: var(--conc-tamano-cuerpo);
+      line-height: var(--conc-interlinea-cuerpo);
       font-weight: 600;
     }
     .avisos {

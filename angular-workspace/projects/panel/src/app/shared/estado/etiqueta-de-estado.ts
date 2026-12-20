@@ -24,13 +24,13 @@ import { DominioDeEstado, estadoLegible } from './catalogo-de-estados';
       min-height: 24px;
       padding: 0 10px 0 6px;
       border-radius: var(--conc-radio-pildora);
-      font-size: 0.75rem;
-      line-height: 1rem;
+      font-size: var(--conc-tamano-leyenda);
+      line-height: var(--conc-interlinea-leyenda);
       font-weight: 600;
       white-space: nowrap;
     }
     .estado conc-icono {
-      font-size: 0.875rem;
+      font-size: var(--conc-tamano-cuerpo);
     }
     .estado--exito {
       color: var(--conc-exito);

@@ -114,8 +114,8 @@ let siguienteId = 0;
     }
     .sobretitulo {
       margin: 0 0 2px;
-      font-size: 0.75rem;
-      line-height: 1rem;
+      font-size: var(--conc-tamano-leyenda);
+      line-height: var(--conc-interlinea-leyenda);
       font-weight: 600;
       color: var(--conc-texto-secundario);
     }

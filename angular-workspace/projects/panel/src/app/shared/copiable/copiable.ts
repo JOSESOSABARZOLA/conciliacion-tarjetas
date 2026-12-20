@@ -39,7 +39,7 @@ import { Icono } from '../icono/icono';
     }
     .valor {
       font-family: var(--conc-mono);
-      font-size: 0.8125rem;
+      font-size: var(--conc-tamano-ayuda);
       font-variant-numeric: tabular-nums;
       white-space: nowrap; // Abreviado, cabe entero: no se parte letra a letra en una tabla estrecha
     }
@@ -50,7 +50,7 @@ import { Icono } from '../icono/icono';
       width: 32px;
       height: 32px;
       padding: 6px;
-      font-size: 0.875rem;
+      font-size: var(--conc-tamano-cuerpo);
     }
   `,
 })

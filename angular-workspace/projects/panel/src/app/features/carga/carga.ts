@@ -123,8 +123,8 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       gap: 10px;
       margin: 0 0 10px;
       padding: 0;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
       font-weight: 600;
       color: var(--conc-texto);
     }
@@ -137,7 +137,7 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       border-radius: 50%;
       background: var(--conc-marca-suave);
       color: var(--conc-marca-intenso);
-      font-size: 0.75rem;
+      font-size: var(--conc-tamano-leyenda);
       font-weight: 700;
     }
     .tipos {
@@ -280,12 +280,12 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       margin: 0;
     }
     .dato-reciente .mono {
-      font-size: 0.75rem;
+      font-size: var(--conc-tamano-leyenda);
       overflow-wrap: anywhere;
     }
     .dato-reciente .ayuda {
-      font-size: 0.75rem;
-      line-height: 1rem;
+      font-size: var(--conc-tamano-leyenda);
+      line-height: var(--conc-interlinea-leyenda);
     }
     .rol--exito {
       color: var(--conc-barra-exito);

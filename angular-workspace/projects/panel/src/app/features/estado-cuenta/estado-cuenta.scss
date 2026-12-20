@@ -6,8 +6,8 @@
   align-items: flex-start;
   gap: 8px;
   margin: -8px 0 24px;
-  font-size: 0.8125rem;
-  line-height: 1.125rem;
+  font-size: var(--conc-tamano-ayuda);
+  line-height: var(--conc-interlinea-ayuda);
   color: var(--conc-texto-secundario);
 
   conc-icono {
@@ -63,8 +63,8 @@
 
 .falta-confirmar {
   margin: 4px 0 0;
-  font-size: 0.8125rem;
-  line-height: 1.125rem;
+  font-size: var(--conc-tamano-ayuda);
+  line-height: var(--conc-interlinea-ayuda);
   color: var(--conc-texto-secundario);
 }
 
@@ -153,8 +153,8 @@ tr.elegida {
   }
 
   dt {
-    font-size: 0.8125rem;
-    line-height: 1.25rem;
+    font-size: var(--conc-tamano-ayuda);
+    line-height: var(--conc-interlinea-cuerpo);
     color: var(--conc-texto-secundario);
   }
 
@@ -182,8 +182,8 @@ tfoot td {
 // Los resultados en 0, en una línea bajo los que tienen casos (plan de la iteración 2, 1.12).
 .sin-casos {
   margin: 8px 0 0;
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: var(--conc-tamano-leyenda);
+  line-height: var(--conc-interlinea-leyenda);
   color: var(--conc-texto-secundario);
 }
 
@@ -196,15 +196,15 @@ tfoot td {
   // El documento no se parte por sus guiones
   white-space: nowrap;
   font-family: var(--conc-mono);
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: var(--conc-tamano-leyenda);
+  line-height: var(--conc-interlinea-leyenda);
   color: var(--conc-texto-secundario);
 }
 
 .nota-de-la-tabla {
   margin: 12px 0 0;
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: var(--conc-tamano-leyenda);
+  line-height: var(--conc-interlinea-leyenda);
   color: var(--conc-texto-secundario);
 }
 
@@ -247,12 +247,12 @@ tfoot td {
     padding: 2px 10px;
     border-radius: var(--conc-radio-pildora);
     background: var(--conc-cabecera-tabla);
-    font-size: 0.8125rem;
+    font-size: var(--conc-tamano-ayuda);
     font-variant-numeric: tabular-nums;
   }
 
   .texto-secundario {
-    font-size: 0.8125rem;
+    font-size: var(--conc-tamano-ayuda);
   }
 
   .buscar-creditos {

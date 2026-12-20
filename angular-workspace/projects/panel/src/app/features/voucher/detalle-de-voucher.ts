@@ -110,8 +110,8 @@ function listaDeOrigen(estado: unknown): string | null {
       min-width: 0;
     }
     .franja dt {
-      font-size: 0.75rem;
-      line-height: 1rem;
+      font-size: var(--conc-tamano-leyenda);
+      line-height: var(--conc-interlinea-leyenda);
       font-weight: 500;
       color: var(--conc-texto-secundario);
     }
@@ -122,8 +122,8 @@ function listaDeOrigen(estado: unknown): string | null {
     }
     .franja .valor dd {
       font-family: inherit;
-      font-size: 1.25rem;
-      line-height: 1.75rem;
+      font-size: var(--conc-tamano-dato);
+      line-height: var(--conc-interlinea-dato);
       font-weight: 700;
     }
     .cuerpo {

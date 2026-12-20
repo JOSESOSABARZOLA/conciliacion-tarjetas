@@ -72,8 +72,8 @@ export interface MetadatosDePagina {
       justify-content: space-between;
       gap: 8px 16px;
       margin-top: 12px;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
       color: var(--conc-texto-secundario);
     }
     .rango {
