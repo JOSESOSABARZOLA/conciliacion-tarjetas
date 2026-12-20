@@ -84,10 +84,10 @@ export interface PagoElegido {
     }
     .concepto {
       display: block;
-      color: var(--mat-sys-on-surface-variant);
+      color: var(--conc-texto-secundario);
     }
     .error {
-      color: var(--mat-sys-error);
+      color: var(--conc-peligro);
     }
   `,
 })

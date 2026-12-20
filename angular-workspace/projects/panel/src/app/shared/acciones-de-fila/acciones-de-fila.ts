@@ -58,7 +58,7 @@ export interface AccionDeFila {
       gap: 0.25rem;
     }
     .destructiva {
-      color: var(--mat-sys-error);
+      color: var(--conc-peligro);
     }
   `,
 })

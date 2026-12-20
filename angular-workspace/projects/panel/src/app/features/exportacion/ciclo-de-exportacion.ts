@@ -57,7 +57,8 @@ const PARA_EL_LECTOR: Record<Avance, string> = {
       margin: 0;
       padding: 0;
       list-style: none;
-      font: var(--mat-sys-label-large);
+      font: var(--conc-tipo-cuerpo);
+      font-weight: var(--conc-peso-dato);
     }
     li {
       display: inline-flex;
@@ -69,20 +70,20 @@ const PARA_EL_LECTOR: Record<Avance, string> = {
       width: 1.5rem;
       height: 2px;
       margin-left: 0.25rem;
-      background: var(--mat-sys-outline-variant);
+      background: var(--conc-borde-control);
     }
     .hecho conc-icono {
       color: var(--conc-marca);
     }
     .pendiente,
     .anulado {
-      color: var(--mat-sys-on-surface-variant);
+      color: var(--conc-texto-secundario);
     }
     .anulado {
       text-decoration: line-through;
     }
     .fallido {
-      color: var(--mat-sys-error);
+      color: var(--conc-peligro);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

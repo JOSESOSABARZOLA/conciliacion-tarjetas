@@ -87,7 +87,7 @@ export interface DiferenciaAceptada {
       margin-bottom: 1rem;
     }
     .error-de-campo {
-      color: var(--mat-sys-error);
+      color: var(--conc-peligro);
     }
   `,
 })
