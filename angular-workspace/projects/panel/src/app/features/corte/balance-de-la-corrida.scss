@@ -10,6 +10,12 @@
   }
 }
 
+// La corrida de la que salen las cifras, con su hora, antes de la explicación (F4)
+.de-la-corrida {
+  font-weight: var(--conc-peso-dato);
+  font-variant-numeric: tabular-nums;
+}
+
 // La ecuación de control encabeza la composición y se separa de la barra con una línea, no con otra tarjeta.
 .ecuacion {
   margin-bottom: var(--conc-espacio-5);

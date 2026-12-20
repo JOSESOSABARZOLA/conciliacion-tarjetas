@@ -1,5 +1,6 @@
 import { Cargando } from '../../shared/cargando/cargando';
 import { Icono } from '../../shared/icono/icono';
+import { Alerta } from '../../shared/alerta/alerta';
 import { ArchivosRechazados } from '../../shared/archivos-rechazados/archivos-rechazados';
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
@@ -32,19 +33,12 @@ import { enColaEnPalabras } from '../../shared/formato/cola';
 import { Paso, Pasos } from '../../shared/pasos/pasos';
 import { EnlaceDeTarjeta, PideAccion, TarjetaDeCifra } from '../../shared/tarjeta-de-cifra/tarjeta-de-cifra';
 import { BalanceDeLaCorrida } from './balance-de-la-corrida';
-import { ETAPAS_DEL_CORTE, estadosDeLasEtapas, pasoActual, pendienteDelBanco } from './etapas-del-corte';
+import { ETAPAS_DEL_CORTE, estadosDeLasEtapas, NOMBRE_DEL_TIPO, pasoActual, pendienteDelBanco } from './etapas-del-corte';
 import { ProgresoService, Seguimiento } from '../../core/progreso/progreso';
 import { CorteActual } from './corte-actual';
 import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
 
 /** Cada cuánto se pregunta el avance: 2 s, y 10 s con la pestaña oculta (DOC-015 §5.6.2). */
-
-/** Cómo se nombra cada tipo de corrida en la pantalla (AP-293: la preparación es la etapa 1). */
-const NOMBRE_DEL_TIPO: Record<CorridaResumen['tipo'], { historial: string; enCurso: string; fallo: string }> = {
-  PREPARACION: { historial: 'Preparación', enCurso: 'Preparación en curso', fallo: 'La última preparación falló' },
-  CONCILIACION: { historial: 'Conciliación', enCurso: 'Conciliación en curso', fallo: 'La última conciliación falló' },
-  REPROCESO_ERRORES: { historial: 'Reproceso', enCurso: 'Reproceso en curso', fallo: 'El último reproceso falló' },
-};
 
 /**
  * Un paso de la lista para cerrar el corte, leído de `checklistCierre`, con la pantalla donde se resuelve y el nombre
@@ -58,6 +52,18 @@ interface PasoDelCierre {
   parametros?: Record<string, number>;
   /** El botón principal de la etapa 4 cuando es el primer pendiente con pantalla (F3, AP-454). */
   accion: string | null;
+  /**
+   * Cuándo se sabe, si aún no se puede saber: un cero antes de conciliar no es un logro, así que no lleva visto ni cuenta
+   * como pendiente (F2 de la crítica del UX-07, AP-454).
+   */
+  seSabe: string | null;
+  /** Qué significa la condición, si el nombre no basta (F16). */
+  ayuda: string | null;
+}
+
+/** Primero lo pendiente, luego lo que aún no se sabe y al final lo listo. */
+function orden(paso: PasoDelCierre): number {
+  return paso.seSabe ? 1 : paso.listo ? 2 : 0;
 }
 
 /** Una tarjeta de cifra del corte: las cifras son las de la última corrida completada, formateadas, sin cuentas. */
@@ -73,7 +79,7 @@ interface CifraDelCorte {
 }
 
 /**
- * SCR-006: un corte con sus tres etapas (preparar, banco, conciliar con AX; AP-293) y el cierre, lo que falta para
+ * SCR-006: un corte con sus tres etapas (preparar, banco, conciliar con el ERP; AP-293) y el cierre, lo que falta para
  * cerrarlo, su historial de corridas, el avance de la que está en curso y el detalle vale a vale (HU-024, HU-026). Una
  * sola acción principal, la del paso actual, en el panel bajo la franja de etapas (AP-325): el encabezado solo navega.
  */
@@ -81,6 +87,7 @@ interface CifraDelCorte {
   selector: 'conc-corte',
   imports: [
     ImportesLegiblesPipe,
+    Alerta,
     ArchivosRechazados,
     BalanceDeLaCorrida,
     Encabezado,
@@ -181,6 +188,9 @@ export class Corte implements OnInit {
       return [];
     }
     const corteId = this.corte()?.corteId ?? 0;
+    const { preparada, conciliada } = this.corte()?.etapas ?? { preparada: false, conciliada: false };
+    const alConciliar = (cuantos: number): string | null => (cuantos === 0 && !conciliada ? 'Se sabe al conciliar' : null);
+    const transitoria = this.corte()?.transitoria ?? null;
     const {
       erroresAbiertos,
       montoErroresAbiertos,
@@ -203,6 +213,8 @@ export class Corte implements OnInit {
               : `${erroresAbiertos} por resolver`,
         ruta: ['/errores', corteId],
         accion: 'Resolver los errores abiertos',
+        seSabe: alConciliar(erroresAbiertos),
+        ayuda: null,
       },
       {
         texto: 'Cruces débiles por confirmar',
@@ -210,6 +222,8 @@ export class Corte implements OnInit {
         detalle: debilesPendientes === 0 ? 'Ninguno' : `${debilesPendientes} por confirmar`,
         ruta: ['/cortes', corteId, 'cruces'],
         accion: 'Confirmar los cruces débiles',
+        seSabe: alConciliar(debilesPendientes),
+        ayuda: null,
       },
       {
         texto: 'Sobrantes sin exportar',
@@ -218,6 +232,8 @@ export class Corte implements OnInit {
         ruta: ['/sobrantes'],
         parametros: { corteId },
         accion: 'Exportar los sobrantes',
+        seSabe: alConciliar(sobrantesSinExportar),
+        ayuda: null,
       },
       {
         // D-P4: el corte no se cierra con vales esperando al banco (provisional, Q-113)
@@ -226,6 +242,8 @@ export class Corte implements OnInit {
         detalle: valesEsperandoBanco === 0 ? 'Ninguno' : `${valesEsperandoBanco} esperan su pago`,
         ruta: ['/cortes', corteId, 'estado-cuenta'],
         accion: 'Ir al estado de cuenta',
+        seSabe: valesEsperandoBanco === 0 && !preparada ? 'Se sabe al preparar' : null,
+        ayuda: null,
       },
       {
         texto: 'Exportaciones contabilizadas',
@@ -235,24 +253,39 @@ export class Corte implements OnInit {
         // conciliar aún no hay nada que exportar
         ruta: this.corte()?.etapas.conciliada ? ['/cortes', corteId, 'erp'] : null,
         accion: 'Ir al archivo para el ERP',
+        seSabe: null,
+        ayuda: 'Los archivos entregados al ERP, con su documento registrado.',
       },
       {
         texto: 'Cuenta transitoria en cero',
         listo: transitoriaCero === true,
-        detalle: transitoriaCero === null ? 'Sin calcular' : transitoriaCero ? 'Sí' : 'No',
+        // Con su saldo, si el servidor lo da y no está en cero (F16)
+        detalle:
+          transitoriaCero === null
+            ? 'Sin calcular'
+            : transitoriaCero
+              ? 'Sí'
+              : transitoria
+                ? `No · ${formatearImporte(transitoria)}`
+                : 'No',
         ruta: null,
         accion: null,
+        seSabe: null,
+        ayuda: 'Su saldo debe quedar en cero al cerrar el corte (RB-5).',
       },
-    ].sort((uno, otro) => Number(uno.listo) - Number(otro.listo));
+    ]
+      // Lo que aún no se sabe no está listo, aunque su cuenta sea cero (F2)
+      .map((paso) => (paso.seSabe ? { ...paso, listo: false } : paso))
+      .sort((uno, otro) => orden(uno) - orden(otro));
   });
   /** Si queda algo por cumplir: la ecuación puede cuadrar con el corte aún sin estar listo para cerrar (F5). */
-  protected readonly hayPendientes = computed(() => this.pasosDelCierre().some((paso) => !paso.listo));
+  protected readonly hayPendientes = computed(() => this.pasosDelCierre().some((paso) => !paso.listo && !paso.seSabe));
   /**
    * La acción principal de la etapa 4: lleva al primer pendiente que se resuelve en una pantalla, en el orden de la
    * lista. Sin ninguno, no hay botón (F3 de la crítica del UX-07, AP-454).
    */
   protected readonly primerPendiente = computed(
-    () => this.pasosDelCierre().find((paso) => !paso.listo && paso.ruta !== null) ?? null,
+    () => this.pasosDelCierre().find((paso) => !paso.listo && !paso.seSabe && paso.ruta !== null) ?? null,
   );
   /** En la etapa 4 la lista para cerrar es el paso actual; antes y con el corte cerrado, va en la columna lateral. */
   protected readonly cierreEnElPaso = computed(() => this.pasoActual()?.accion === 'LO_QUE_FALTA');
@@ -308,7 +341,11 @@ export class Corte implements OnInit {
         etiqueta: 'Cruce con cuentas por cobrar',
         // Una preparación no cruza: el porcentaje llega con la conciliación (Corte-etapa3-v2, AP-325)
         cifra: corrida.tipo === 'PREPARACION' ? '—' : formatearPorcentaje(corrida.pctCruce),
-        detalle: corrida.tipo === 'PREPARACION' ? 'Se calcula al conciliar' : 'De la última conciliación',
+        // Con las cifras de la misma corrida, para que el porcentaje tenga referencia (F15)
+        detalle:
+          corrida.tipo === 'PREPARACION'
+            ? 'Se calcula al conciliar'
+            : `${resultados.conciliadas} de ${resultados.totalRegistros} ${resultados.totalRegistros === 1 ? 'vale conciliado' : 'vales conciliados'}`,
         enlace: null,
         pideAccion: 'no',
         motivo: null,

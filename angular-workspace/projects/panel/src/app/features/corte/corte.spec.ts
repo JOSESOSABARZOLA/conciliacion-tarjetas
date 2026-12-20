@@ -233,7 +233,7 @@ describe('Corte', () => {
     ]);
     expect(tarjetas).toEqual([
       ['19', 'USD 9.876,54 declarados'],
-      ['73,68 %', 'De la última conciliación'],
+      ['73,68 %', '14 de 19 vales conciliados'],
     ]);
   });
 
@@ -298,8 +298,12 @@ describe('Corte', () => {
     const errores = pasoDelCierre(elemento, 'Errores abiertos');
     expect(errores.querySelector('a')?.textContent).toBe('8 por resolver · USD 466,92');
     expect(errores.querySelector('a')?.getAttribute('href')).toBe('/errores/7');
-    // La composición sigue siendo la del final de la corrida, y lo dice
-    expect(elemento.querySelector('conc-balance-de-la-corrida')?.textContent).toContain('al terminar la última conciliación');
+    // La composición sigue siendo la del final de la corrida, y dice cuál y cuándo terminó (F4, AP-454)
+    const composicion = elemento.querySelector('conc-balance-de-la-corrida') as HTMLElement;
+    expect(composicion.querySelector('.de-la-corrida')?.textContent?.replace(/\s+/g, ' ').trim()).toMatch(
+      /^Corrida 12 · Conciliación · terminada el \d{2}-dic-2026 \d{2}:\d{2}$/,
+    );
+    expect(composicion.textContent).toContain('Lo resuelto después no cambia estas cifras');
   });
 
   it('CP-RNF070-67 los débiles de la lista para cerrar son los de ahora: confirmados después de la corrida, ya no piden nada y no muestran el importe de la corrida (AP-327)', async () => {
@@ -358,6 +362,8 @@ describe('Corte', () => {
     expect(avance.getAttribute('aria-live')).toBe('polite');
     expect(avance.textContent).toContain('Cruzar con las cuentas por cobrar: 120 de 400 · 30 %');
     expect(avance.textContent).toContain('faltan unos 14 s');
+    // Salir no detiene la corrida, y se dice (F25, AP-454)
+    expect(avance.querySelector('.ayuda')?.textContent).toBe('Puede salir de esta pantalla: la corrida no se detiene.');
     expect(avance.querySelector('mat-progress-bar')?.getAttribute('aria-valuenow')).toBe('30');
     // No se puede lanzar otra: no hay botón principal
     expect(elemento.querySelectorAll('[mat-flat-button]')).toHaveLength(0);
@@ -411,6 +417,11 @@ describe('Corte', () => {
     const aviso = elemento.querySelector('section[role="alert"]') as HTMLElement;
     expect(aviso.textContent).toContain('En el paso «Cruzar con las cuentas por cobrar»: Falló un paso del job');
     expect(aviso.textContent).toContain('Nada se contabilizó');
+    // Con el nombre de la pantalla del menú, no el interno (F14, AP-454)
+    const ir = aviso.querySelector('a') as HTMLAnchorElement;
+    expect(ir.textContent?.trim()).toBe('Ir a Archivos recibidos');
+    expect(ir.getAttribute('href')).toBe('/ingesta');
+    expect(aviso.textContent).not.toContain('ingesta');
   });
 
   it('CP-052-01-5 quien opera ve «Reporte para el banco», que descarga el reporte del corte para su liquidador', async () => {
@@ -420,7 +431,7 @@ describe('Corte', () => {
     expect(descargar).toHaveBeenCalledWith('/api/v1/cortes/7/reporte-banco.xlsx', 'reporte-banco.xlsx');
   });
 
-  it('CP-052-01-9 con el corte conciliado y sin cruces por decidir, quien opera descarga los rechazados del banco y los pendientes de AX', async () => {
+  it('CP-052-01-9 con el corte conciliado y sin cruces por decidir, quien opera descarga los rechazados del banco y los pendientes del ERP', async () => {
     const { elemento, fixture, descargar } = await abrir({
       ...CORTE,
       checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 0 },
@@ -429,7 +440,7 @@ describe('Corte', () => {
     const seccion = elemento.querySelector('.salidas') as HTMLElement;
     boton(seccion, 'Rechazados del banco').click();
     await fixture.whenStable();
-    boton(seccion, 'Pendientes de AX').click();
+    boton(seccion, 'Pendientes del ERP').click();
     await fixture.whenStable();
     expect(descargar.mock.calls).toEqual([
       ['/api/v1/cortes/7/rechazados-banco.xlsx', 'rechazados-banco.xlsx'],
@@ -463,7 +474,7 @@ describe('Corte', () => {
     const seccion = elemento.querySelector('.salidas') as HTMLElement;
     expect(seccion.textContent?.replace(/\s+/g, ' ')).toContain('confirmen o rechacen los 7 cruces propuestos');
     expect(boton(seccion, 'Rechazados del banco')).toBeUndefined();
-    expect(boton(seccion, 'Pendientes de AX')).toBeUndefined();
+    expect(boton(seccion, 'Pendientes del ERP')).toBeUndefined();
     expect(pasoDelCierre(elemento, 'Cruces débiles por confirmar').querySelector('a')?.getAttribute('href')).toBe(
       '/cortes/7/cruces',
     );
@@ -474,7 +485,7 @@ describe('Corte', () => {
 
     const seccion = elemento.querySelector('.salidas') as HTMLElement;
     expect(boton(seccion, 'Rechazados del banco')).toBeUndefined();
-    expect(seccion.textContent).not.toContain('pendientes de AX');
+    expect(seccion.textContent).not.toContain('pendientes del ERP');
   });
 
   it('CP-019-01-3 con el banco decidido, el único botón principal concilia; el encabezado solo navega y no hay «Volver a preparar»', async () => {
@@ -518,6 +529,74 @@ describe('Corte', () => {
     const notas = Array.from(elemento.querySelectorAll('.etapas .paso-actual [role="note"]')).map((nota) => nota.textContent);
     expect(notas[0]).toContain('1 liquidación tiene varias acreditaciones posibles: no frenan la conciliación');
     expect(notas[1]).toContain('4 vales esperan al banco');
+  });
+
+  it('CP-RNF070-157 la liquidación que pide una decisión va en advertencia, con el camino al estado de cuenta (F11, AP-454)', async () => {
+    const porRevisar: CorteDetalle = {
+      ...POR_CONCILIAR,
+      etapas: { ...POR_CONCILIAR.etapas, liquidacionesPorRevisar: 2 },
+    };
+    const { elemento } = await abrir(porRevisar);
+
+    const decision = elemento.querySelector('.paso-actual conc-alerta.decision') as HTMLElement;
+    expect(decision.querySelector('.alerta')?.classList).toContain('alerta--advertencia');
+    expect(decision.textContent).toContain('2 liquidaciones tienen varias acreditaciones posibles');
+    const enlace = decision.querySelector('a') as HTMLAnchorElement;
+    expect(enlace.textContent?.trim()).toBe('Decidir en el estado de cuenta');
+    expect(enlace.getAttribute('href')).toBe('/cortes/7/estado-cuenta');
+  });
+
+  it('CP-RNF070-158 antes de conciliar, un cero no lleva visto: dice «Se sabe al conciliar» en neutro y no cuenta como pendiente (F2, AP-454)', async () => {
+    const { elemento } = await abrir({
+      ...POR_CONCILIAR,
+      checklistCierre: { ...CORTE.checklistCierre, erroresAbiertos: 0, montoErroresAbiertos: '0.00' },
+    });
+
+    for (const texto of ['Errores abiertos', 'Cruces débiles por confirmar', 'Sobrantes sin exportar']) {
+      const paso = pasoDelCierre(elemento, texto);
+      expect(paso.classList).toContain('se-sabe');
+      expect(paso.classList).not.toContain('listo');
+      expect(paso.querySelector('.detalle')?.textContent).toBe('Se sabe al conciliar');
+      expect(paso.querySelector('.solo-lector')?.textContent).toBe('Aún no se sabe:');
+      expect(paso.querySelector('a')).toBeNull();
+    }
+    // Lo que sí se sabe sigue igual: los vales esperando al banco ya se saben al preparar
+    expect(pasoDelCierre(elemento, 'Vales esperando al banco').classList).toContain('listo');
+  });
+
+  it('CP-RNF070-159 con el corte cerrado la lista se llama «Condiciones del cierre»; la transitoria y las exportaciones dicen qué son (F16, F19, AP-454)', async () => {
+    const { elemento } = await abrir({
+      ...CORTE,
+      estado: 'CERRADO',
+      estadoCorte: 'CERRADO',
+      checklistCierre: {
+        ...CORTE.checklistCierre,
+        erroresAbiertos: 0,
+        montoErroresAbiertos: '0.00',
+        exportacionesContabilizadas: true,
+        transitoriaCero: true,
+      },
+    });
+
+    expect(elemento.querySelector('#titulo-cierre')?.textContent?.trim()).toBe('Condiciones del cierre');
+    expect(pasoDelCierre(elemento, 'Exportaciones contabilizadas').querySelector('.ayuda')?.textContent).toBe(
+      'Los archivos entregados al ERP, con su documento registrado.',
+    );
+    expect(pasoDelCierre(elemento, 'Cuenta transitoria en cero').querySelector('.ayuda')?.textContent).toBe(
+      'Su saldo debe quedar en cero al cerrar el corte (RB-5).',
+    );
+    TestBed.resetTestingModule();
+
+    // Si no está en cero, dice su saldo tal como lo da el servidor
+    const abierto = await abrir({
+      ...CORTE,
+      transitoria: '125.40',
+      checklistCierre: { ...CORTE.checklistCierre, transitoriaCero: false },
+    });
+    expect(pasoDelCierre(abierto.elemento, 'Cuenta transitoria en cero').querySelector('.detalle')?.textContent).toBe(
+      'No · USD 125,40',
+    );
+    expect(abierto.elemento.querySelector('#titulo-cierre')?.textContent?.trim()).toBe('Cerrar el corte');
   });
 
   it('CP-003-03-8 un corte con archivos rechazados avisa en rojo de que está incompleto antes de preparar, sin quitar el botón (AP-407)', async () => {

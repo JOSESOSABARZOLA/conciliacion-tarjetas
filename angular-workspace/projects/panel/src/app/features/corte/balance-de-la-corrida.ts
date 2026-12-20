@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { Corrida, MontosDeCorrida } from '../../core/api/contrato';
+import { Corrida, CorridaResumen, MontosDeCorrida } from '../../core/api/contrato';
 import {
   BarraDeComposicion,
   SegmentoDeComposicion,
@@ -7,6 +7,8 @@ import {
 } from '../../shared/barra-de-composicion/barra-de-composicion';
 import { CifraDelControl, Control } from '../../shared/control/control';
 import { formatearImporte } from '../../shared/formato/formatos';
+import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
+import { NOMBRE_DEL_TIPO } from './etapas-del-corte';
 
 type Clave = keyof MontosDeCorrida;
 
@@ -40,7 +42,7 @@ function enUnaFrase(nombres: string[]): string {
  */
 @Component({
   selector: 'conc-balance-de-la-corrida',
-  imports: [BarraDeComposicion, Control],
+  imports: [BarraDeComposicion, Control, FechaHoraPipe],
   templateUrl: './balance-de-la-corrida.html',
   styleUrl: './balance-de-la-corrida.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,11 +56,14 @@ export class BalanceDeLaCorrida {
   protected readonly titulo = computed(() =>
     this.corrida().tipo === 'PREPARACION' ? 'Composición tras la preparación' : 'Composición del corte',
   );
-  protected readonly subtitulo = computed(() =>
-    this.corrida().tipo === 'PREPARACION'
-      ? 'Dónde quedó cada vale al terminar la preparación; lo resuelto después se ve arriba, al día'
-      : 'Dónde quedó cada vale al terminar la última conciliación; lo resuelto después se ve arriba, al día',
-  );
+  /**
+   * De qué corrida son las cifras: la composición es la de la última completada, que puede ser un reproceso, y no cambia
+   * con lo que se resuelve después (F4 de la crítica del UX-07, AP-454).
+   */
+  protected readonly deLaCorrida = computed(() => {
+    const { id, tipo } = this.corrida();
+    return `Corrida ${id} · ${NOMBRE_DEL_TIPO[tipo as CorridaResumen['tipo']]?.historial ?? tipo}`;
+  });
 
   /** Lo declarado y la diferencia, como los da el backend; la diferencia se destaca si no cuadra. */
   protected readonly cifras = computed<CifraDelControl[]>(() => {

@@ -1,4 +1,4 @@
-import { CorteDetalle } from '../../core/api/contrato';
+import { CorridaResumen, CorteDetalle } from '../../core/api/contrato';
 import { EstadoDePaso } from '../../shared/pasos/pasos';
 
 /**
@@ -107,3 +107,10 @@ export function pendienteDelBanco(liquidacionesPorDecidir: number): string {
       return `Faltan por decidir ${liquidacionesPorDecidir} liquidaciones frente al estado de cuenta.`;
   }
 }
+
+/** Cómo se nombra cada tipo de corrida en la pantalla (AP-293: la preparación es la etapa 1). */
+export const NOMBRE_DEL_TIPO: Record<CorridaResumen['tipo'], { historial: string; enCurso: string; fallo: string }> = {
+  PREPARACION: { historial: 'Preparación', enCurso: 'Preparación en curso', fallo: 'La última preparación falló' },
+  CONCILIACION: { historial: 'Conciliación', enCurso: 'Conciliación en curso', fallo: 'La última conciliación falló' },
+  REPROCESO_ERRORES: { historial: 'Reproceso', enCurso: 'Reproceso en curso', fallo: 'El último reproceso falló' },
+};

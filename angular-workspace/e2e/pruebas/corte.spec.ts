@@ -11,6 +11,8 @@ test.describe('Corte (rediseño, plan §7)', () => {
     // Vales y cruce; los errores y los débiles se dicen una vez, en la lista para cerrar (F1, AP-454)
     await expect(cifras.locator('conc-tarjeta-de-cifra .valor')).toHaveText(['19', '26,32 %']);
     await expect(cifras.locator('conc-tarjeta-de-cifra').first()).toContainText('USD 4.910,44 declarados');
+    // El porcentaje con su referencia, de la misma corrida (F15, AP-454)
+    await expect(cifras.locator('conc-tarjeta-de-cifra').last()).toContainText('5 de 19 vales conciliados');
     // En la etapa 4 la lista para cerrar es el paso actual (F3, AP-454)
     const cierre = page.getByRole('list', { name: 'Cerrar el corte' });
     await expect(cierre).toContainText('4 por resolver');
@@ -18,6 +20,8 @@ test.describe('Corte (rediseño, plan §7)', () => {
     await expect(cierre).toContainText('2 por confirmar');
 
     const composicion = page.locator('conc-balance-de-la-corrida');
+    // De qué corrida son las cifras: la última completada es un reproceso (F4, AP-454)
+    await expect(composicion.locator('.de-la-corrida')).toContainText('Corrida 15 · Reproceso · terminada el');
     await expect(composicion.locator('tfoot')).toContainText('Total declarado19USD 4.910,44');
     await expect(composicion.locator('tbody tr')).toHaveCount(5);
     // La ecuación de control con la diferencia en su celda; cuadrar no es estar listo para cerrar (F5, AP-454)

@@ -25,7 +25,7 @@ const VEN_EL_ERP = [...OPERAN, 'AUDITOR'];
 
 /**
  * UXS-06: el espacio del corte (NAV-1, NAV-2; UX-03 PL-C). Una línea con el liquidador, las fechas, el estado y la etapa,
- * las pestañas de sus pantallas con sus contadores y la pestaña abierta. En «Resumen» la línea no se muestra: su título,
+ * las pestañas de sus pantallas con sus contadores y la pestaña abierta. En «General» la línea no se muestra: su título,
  * su estado y la franja de etapas ya lo dicen (F9 de la crítica del UX-07, AP-454). Los contadores son campos del servidor
  * (`etapas.liquidacionesPorDecidir`, `checklistCierre.debilesPendientes` y `checklistCierre.erroresAbiertos`): sin el
  * campo, no hay contador. Cada pantalla conserva su título (h1); esta línea no es un título.
@@ -36,7 +36,7 @@ const VEN_EL_ERP = [...OPERAN, 'AUDITOR'];
   imports: [MatTabsModule, RouterLink, RouterLinkActive, RouterOutlet, EtiquetaDeEstado],
   template: `
     <div class="espacio-del-corte">
-      @if (!enElResumen()) {
+      @if (!enGeneral()) {
         <p class="contexto-del-corte">
           @if (conocido(); as corte) {
             <strong>{{ corte.liquidador }}</strong>
@@ -121,8 +121,8 @@ export class EspacioDelCorte {
   private readonly sesion = inject(Sesion);
   protected readonly totalDeEtapas = ETAPAS_DEL_CORTE.length;
   private readonly router = inject(Router);
-  /** La pestaña «Resumen» (`/cortes/:id`), donde la línea de contexto repetiría el título. */
-  protected readonly enElResumen = signal(esElResumen(this.router.url));
+  /** La pestaña «General» (`/cortes/:id`), donde la línea de contexto repetiría el título. */
+  protected readonly enGeneral = signal(esGeneral(this.router.url));
 
   protected readonly actual = this.corteActual.corte;
   protected readonly conocido = computed(() => this.cortesConocidos.delCorte(this.corteId()));
@@ -139,7 +139,8 @@ export class EspacioDelCorte {
   protected readonly pestanas = computed<Pestana[]>(() => {
     const corte = this.actual();
     const todas: (Pestana | null)[] = [
-      { texto: 'Resumen', ruta: '.', exacta: true, contador: null, queCuenta: '' },
+      // «General» y no «Resumen», que es la pantalla del menú y de las migas (F13, AP-456)
+      { texto: 'General', ruta: '.', exacta: true, contador: null, queCuenta: '' },
       {
         texto: 'Estado de cuenta',
         ruta: 'estado-cuenta',
@@ -176,12 +177,12 @@ export class EspacioDelCorte {
           void this.corteActual.recargar().catch(() => undefined);
         }
         caminoAnterior = camino;
-        this.enElResumen.set(esElResumen(camino));
+        this.enGeneral.set(esGeneral(camino));
       });
   }
 }
 
-/** `/cortes/7` y no `/cortes/7/errores`: la pestaña «Resumen» del corte. */
-function esElResumen(url: string): boolean {
+/** `/cortes/7` y no `/cortes/7/errores`: la pestaña «General» del corte. */
+function esGeneral(url: string): boolean {
   return /^\/cortes\/[^/]+\/?$/.test(url.split(/[?#]/)[0]);
 }

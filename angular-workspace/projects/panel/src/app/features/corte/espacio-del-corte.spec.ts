@@ -72,7 +72,7 @@ describe('EspacioDelCorte (UXS-06; NAV-1, NAV-2)', () => {
     const elemento = harness.fixture.nativeElement as HTMLElement;
 
     expect(pestanas(elemento)).toEqual([
-      'Resumen',
+      'General',
       'Estado de cuenta , 3 liquidaciones por decidir',
       'Cruces , 0 por confirmar',
       'Errores , 14 abiertos',
@@ -86,7 +86,7 @@ describe('EspacioDelCorte (UXS-06; NAV-1, NAV-2)', () => {
     expect(elemento.querySelector('.contexto-del-corte')?.textContent).toContain('Etapa 2 de 4');
   });
 
-  it('CP-RNF070-153 en «Resumen» no se repite la línea del corte: su título y la franja ya lo dicen; en las demás pestañas, sí (F9, AP-454)', async () => {
+  it('CP-RNF070-153 en «General» no se repite la línea del corte: su título y la franja ya lo dicen; en las demás pestañas, sí (F9, AP-454)', async () => {
     const { harness } = await abrir('ANALISTA', '/cortes/7');
     const elemento = harness.fixture.nativeElement as HTMLElement;
     expect(elemento.querySelector('.contexto-del-corte')).toBeNull();

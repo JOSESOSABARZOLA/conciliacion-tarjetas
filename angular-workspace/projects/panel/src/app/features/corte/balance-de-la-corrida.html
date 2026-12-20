@@ -1,7 +1,16 @@
 @if (corrida().resultados; as resultados) {
   <header class="cabecera">
     <h2 id="titulo-balance" class="titulo-seccion">{{ titulo() }}</h2>
-    <p class="texto-secundario">{{ subtitulo() }}</p>
+    <p class="de-la-corrida">
+      {{ deLaCorrida() }}
+      @if (corrida().finalizadaAt; as fin) {
+        · terminada el <span class="fecha">{{ fin | fechaHora }}</span>
+      }
+    </p>
+    <p class="texto-secundario">
+      Dónde quedó cada vale al terminar esa corrida. Lo resuelto después no cambia estas cifras: se ve al día en las
+      pestañas del corte.
+    </p>
   </header>
   <!-- La ecuación primero, con la diferencia en su celda; cuadrar no es estar listo para cerrar (F5, AP-454) -->
   <div class="ecuacion">

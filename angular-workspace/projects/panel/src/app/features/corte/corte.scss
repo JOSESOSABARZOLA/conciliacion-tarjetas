@@ -98,6 +98,14 @@
   p {
     margin: 0 0 6px;
   }
+
+  .ayuda {
+    margin: var(--conc-espacio-2) 0 0;
+  }
+}
+
+.decision {
+  display: block;
 }
 
 .titulo-del-avance {
@@ -240,8 +248,20 @@
     text-align: end;
   }
 
-  li.listo .detalle {
+  li.listo .detalle,
+  li.se-sabe .detalle {
     font-weight: 400;
     color: var(--conc-texto-secundario);
+  }
+
+  // Antes de conciliar un cero no es un logro: ni visto ni color de estado (F2)
+  li.se-sabe conc-icono {
+    color: var(--conc-texto-secundario);
+  }
+
+  // Bajo el nombre de la condición, en su propia fila (F16)
+  .ayuda {
+    grid-column: 2 / -1;
+    margin-top: calc(-1 * var(--conc-espacio-2));
   }
 }

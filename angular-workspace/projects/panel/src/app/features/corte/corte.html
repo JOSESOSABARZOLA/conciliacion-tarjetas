@@ -32,17 +32,22 @@
           <h3 class="titulo-del-paso" [attr.id]="cierreEnElPaso() ? 'titulo-cierre' : null">{{ paso.tituloDelPaso }}</h3>
           <p class="explicacion">{{ paso.explicacion }}</p>
           @if (etapas.liquidacionesPorRevisar > 0) {
-            <p class="nota" role="note">
-              <conc-icono nombre="alerta" />
-              <span>
+            <!-- Pide una decisión: en advertencia y con el camino a donde se toma (F11, AP-454) -->
+            <conc-alerta class="decision" papel="advertencia" variante="linea">
+              <p>
                 {{
                   etapas.liquidacionesPorRevisar === 1
                     ? '1 liquidación tiene varias acreditaciones posibles'
                     : etapas.liquidacionesPorRevisar + ' liquidaciones tienen varias acreditaciones posibles'
                 }}: no frenan la conciliación, pero sus vales esperan al banco hasta que una persona decida, en el
                 estado de cuenta, cuál es el pago.
-              </span>
-            </p>
+              </p>
+              @if (paso.accion !== 'ESTADO_DE_CUENTA') {
+                <a accion mat-button [routerLink]="['/cortes', datos.corteId, 'estado-cuenta']">{{
+                  opera ? 'Decidir en el estado de cuenta' : 'Ver el estado de cuenta'
+                }}</a>
+              }
+            </conc-alerta>
           }
           <!-- En la etapa 4 los vales que esperan al banco ya los dice la lista (F1) -->
           @if (etapas.valesEsperandoBanco > 0 && !cierreEnElPaso()) {
@@ -75,6 +80,9 @@
             }
             @if (sinConexion()) {
               <p class="error" role="alert">Sin conexión con el servidor; la corrida sigue en ejecución.</p>
+            } @else {
+              <!-- La corrida es del servidor: salir no la detiene (F25) -->
+              <p class="ayuda">Puede salir de esta pantalla: la corrida no se detiene.</p>
             }
           </div>
         } @else if (opera) {
@@ -135,8 +143,8 @@
         {{ nombreDeLaUltima().fallo }}
       </h2>
       <p>En el paso «{{ avance.pasoEtiqueta }}»: {{ (avance.error | importesLegibles) ?? 'sin motivo registrado' }}.</p>
-      <p>Nada se contabilizó. Revise los archivos en la ingesta o vuelva a lanzar la etapa.</p>
-      <a mat-stroked-button routerLink="/ingesta">Volver a la ingesta</a>
+      <p>Nada se contabilizó. Revise los archivos recibidos o vuelva a lanzar la etapa.</p>
+      <a mat-stroked-button routerLink="/ingesta">Ir a Archivos recibidos</a>
     </section>
   }
 
@@ -177,7 +185,10 @@
     <div class="lateral">
     @if (!cierreEnElPaso()) {
       <section class="seccion" aria-labelledby="titulo-cierre">
-        <h2 id="titulo-cierre" class="titulo-seccion">Para cerrar el corte</h2>
+        <!-- Con el corte cerrado ya no es lo que falta, sino lo que se cumplió (F19) -->
+        <h2 id="titulo-cierre" class="titulo-seccion">
+          {{ datos.estado === 'CERRADO' ? 'Condiciones del cierre' : 'Para cerrar el corte' }}
+        </h2>
         <ng-container *ngTemplateOutlet="listaDelCierre" />
       </section>
     }
@@ -216,7 +227,7 @@
         @if (hayArchivosDeRechazados()) {
           @if (crucesPorDecidir() > 0) {
             <p class="ayuda">
-              Los rechazados del banco y los pendientes de AX se generan cuando se
+              Los rechazados del banco y los pendientes del ERP se generan cuando se
               {{
                 crucesPorDecidir() === 1
                   ? 'confirme o rechace el cruce propuesto que falta'
@@ -225,7 +236,7 @@
             </p>
           } @else {
             <p class="ayuda">
-              Los rechazados del banco y los pendientes de AX traen cada vale o cuenta por cobrar con su causa.
+              Los rechazados del banco y los pendientes del ERP traen cada vale o cuenta por cobrar con su causa.
             </p>
           }
         }
@@ -273,7 +284,7 @@
               (click)="descargar('pendientes', rutaDeLosPendientesDeAx(datos.corteId), 'pendientes-ax.xlsx')"
             >
               <conc-icono nombre="descargar" />
-              {{ preparando() === 'pendientes' ? 'Preparando…' : 'Pendientes de AX' }}
+              {{ preparando() === 'pendientes' ? 'Preparando…' : 'Pendientes del ERP' }}
             </button>
           }
         </div>
@@ -296,14 +307,20 @@
 <ng-template #listaDelCierre>
   <ol class="lista-del-cierre" aria-labelledby="titulo-cierre">
     @for (paso of pasosDelCierre(); track paso.texto) {
-      <li [class.listo]="paso.listo">
-        <conc-icono [nombre]="paso.listo ? 'verificacion' : 'reloj'" />
-        <span class="solo-lector">{{ paso.listo ? 'Listo:' : 'Pendiente:' }}</span>
+      <!-- Tres estados con icono y texto: pendiente, aún no se sabe (sin visto: F2) y listo -->
+      <li [class.listo]="paso.listo" [class.se-sabe]="paso.seSabe">
+        <conc-icono [nombre]="paso.seSabe ? 'punto' : paso.listo ? 'verificacion' : 'reloj'" />
+        <span class="solo-lector">{{ paso.seSabe ? 'Aún no se sabe:' : paso.listo ? 'Listo:' : 'Pendiente:' }}</span>
         <span class="texto">{{ paso.texto }}</span>
-        @if (paso.ruta && !paso.listo) {
+        @if (paso.seSabe) {
+          <span class="detalle">{{ paso.seSabe }}</span>
+        } @else if (paso.ruta && !paso.listo) {
           <a class="detalle" [routerLink]="paso.ruta" [queryParams]="paso.parametros">{{ paso.detalle }}</a>
         } @else {
           <span class="detalle">{{ paso.detalle }}</span>
+        }
+        @if (paso.ayuda) {
+          <span class="ayuda">{{ paso.ayuda }}</span>
         }
       </li>
     }
