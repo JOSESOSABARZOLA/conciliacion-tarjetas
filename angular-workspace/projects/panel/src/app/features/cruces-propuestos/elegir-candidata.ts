@@ -1,9 +1,10 @@
 import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { CandidataDeCruce, CrucePropuesto } from '../../core/api/contrato';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
+import { Dialogo } from '../../shared/dialogo/dialogo';
 
 /** Lo que recibe el diálogo: el cruce y sus candidatas. */
 export interface DatosDeLaEleccion {
@@ -17,10 +18,9 @@ export interface DatosDeLaEleccion {
  */
 @Component({
   selector: 'conc-elegir-candidata',
-  imports: [MatDialogModule, MatButtonModule, FechaPipe, ImportePipe],
+  imports: [Dialogo, MatButtonModule, FechaPipe, ImportePipe],
   template: `
-    <h2 mat-dialog-title>Elegir la cuenta por cobrar</h2>
-    <mat-dialog-content>
+    <conc-dialogo #marco titulo="Elegir la cuenta por cobrar">
       <p>
         Vale {{ datos.cruce.vale.voucher ?? '—' }} del lote {{ datos.cruce.vale.lote ?? '—' }}, del
         {{ datos.cruce.vale.fecha | fecha }}, por {{ datos.cruce.vale.valor | importe }}, con la autorización
@@ -63,11 +63,11 @@ export interface DatosDeLaEleccion {
           }
         </tbody>
       </table>
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-button type="button" mat-dialog-close>Cancelar</button>
-      <button mat-flat-button type="button" (click)="cruzar()">Cruzar con la elegida</button>
-    </mat-dialog-actions>
+      <ng-container ngProjectAs="[dialogo-acciones]">
+        <button mat-button type="button" (click)="marco.pedirCierre()">Cancelar</button>
+        <button mat-flat-button type="button" (click)="cruzar()">Cruzar con la elegida</button>
+      </ng-container>
+    </conc-dialogo>
   `,
 })
 export class ElegirCandidata {

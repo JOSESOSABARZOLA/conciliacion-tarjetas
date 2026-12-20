@@ -48,7 +48,7 @@ import { columnasConDatos } from '../../shared/tablas/columnas-con-datos';
 import { MetadatosDePagina, Paginacion } from '../../shared/paginacion/paginacion';
 import { ConfirmarEnBloque, QueConfirmar, ResultadoDelBloque } from './confirmar-en-bloque';
 import { EtapaBanco } from './etapa-banco';
-import { ANCHO_DE_DIALOGO } from '../../shared/medidas/medidas';
+import { abrirDialogo } from '../../shared/dialogo/abrir-dialogo';
 
 /** Un color del semáforo, con lo que se ve en el filtro y cuántas liquidaciones tiene en el resumen. */
 interface ColorDelSemaforo {
@@ -563,15 +563,11 @@ export class EstadoCuenta implements OnInit {
   }
 
   private async confirmarEnBloque(que: QueConfirmar): Promise<void> {
-    const resultado = await firstValueFrom(
-      this.dialogo
-        .open<ConfirmarEnBloque, QueConfirmar, ResultadoDelBloque>(ConfirmarEnBloque, {
-          width: ANCHO_DE_DIALOGO.mediano,
-          data: que,
-          autoFocus: 'first-tabbable',
-          restoreFocus: true,
-        })
-        .afterClosed(),
+    const resultado = await abrirDialogo<ConfirmarEnBloque, QueConfirmar, ResultadoDelBloque>(
+      this.dialogo,
+      ConfirmarEnBloque,
+      'mediano',
+      que,
     );
     if (!resultado) {
       return;
@@ -708,10 +704,12 @@ export class EstadoCuenta implements OnInit {
   }
 
   protected async elegirElPago(linea: LiquidacionContraEstadoDeCuenta): Promise<void> {
-    const elegido = await firstValueFrom(
-      this.dialogo
-        .open<ElegirElPago, LiquidacionContraEstadoDeCuenta, PagoElegido>(ElegirElPago, { width: ANCHO_DE_DIALOGO.mediano, data: linea })
-        .afterClosed(),
+    // Modal amplio: la liquidación frente a sus créditos candidatos (UXM-20).
+    const elegido = await abrirDialogo<ElegirElPago, LiquidacionContraEstadoDeCuenta, PagoElegido>(
+      this.dialogo,
+      ElegirElPago,
+      'grande',
+      linea,
     );
     if (!elegido) {
       return;

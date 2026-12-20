@@ -1,13 +1,13 @@
 import { Component, inject, signal } from '@angular/core';
+import { Dialogo } from '../dialogo/dialogo';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { firstValueFrom } from 'rxjs';
-import { Diagnostico, TarjetaDeDiagnostico } from '../diagnostico/diagnostico';
-import { ANCHO_DE_DIALOGO } from '../medidas/medidas';
+import { Diagnostico } from '../diagnostico/diagnostico';
+import { abrirDialogo } from '../dialogo/abrir-dialogo';
 
 /** El largo máximo del motivo, el mismo de los diálogos de hoy. */
 const LARGO_DEL_MOTIVO = 500;
@@ -45,18 +45,16 @@ export interface DatosDeJustificacion {
 @Component({
   selector: 'conc-dialogo-con-justificacion',
   imports: [
+    Dialogo,
     ReactiveFormsModule,
-    MatDialogModule,
     MatButtonModule,
     MatCheckboxModule,
     MatFormFieldModule,
     MatInputModule,
-    TarjetaDeDiagnostico,
   ],
   template: `
-    <h2 mat-dialog-title>{{ datos.titulo }}</h2>
-    <form [formGroup]="formulario" (ngSubmit)="confirmar()">
-      <mat-dialog-content>
+    <form class="dialogo-formulario" [formGroup]="formulario" (ngSubmit)="confirmar()">
+      <conc-dialogo #marco [titulo]="datos.titulo" [ocupado]="guardando()" [error]="error()">
         @if (datos.objeto?.length) {
           <ul class="objeto">
             @for (linea of datos.objeto; track $index) {
@@ -79,22 +77,19 @@ export interface DatosDeJustificacion {
             <p class="falta-la-casilla" role="alert">{{ casilla.siFalta }}</p>
           }
         }
-        @if (error(); as diagnostico) {
-          <conc-diagnostico [diagnostico]="diagnostico" />
-        }
-      </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" [disabled]="guardando()" (click)="cancelar()">Cancelar</button>
-        <button
-          mat-flat-button
-          type="submit"
-          [class.boton-peligro]="datos.destructiva"
-          [disabled]="guardando()"
-          [disabledInteractive]="true"
-        >
-          {{ guardando() ? 'Guardando…' : datos.accion }}
-        </button>
-      </mat-dialog-actions>
+        <ng-container ngProjectAs="[dialogo-acciones]">
+          <button mat-button type="button" [disabled]="guardando()" (click)="marco.pedirCierre()">Cancelar</button>
+          <button
+            mat-flat-button
+            type="submit"
+            [class.boton-peligro]="datos.destructiva"
+            [disabled]="guardando()"
+            [disabledInteractive]="true"
+          >
+            {{ guardando() ? 'Guardando…' : datos.accion }}
+          </button>
+        </ng-container>
+      </conc-dialogo>
     </form>
   `,
   styles: `
@@ -128,10 +123,6 @@ export class DialogoConJustificacion {
   protected readonly guardando = signal(false);
   protected readonly error = signal<Diagnostico | null>(null);
 
-  protected cancelar(): void {
-    this.dialogo.close();
-  }
-
   protected async confirmar(): Promise<void> {
     if (this.guardando()) {
       return;
@@ -147,7 +138,6 @@ export class DialogoConJustificacion {
       return;
     }
     this.guardando.set(true);
-    this.dialogo.disableClose = true;
     this.error.set(null);
     try {
       await this.datos.guardar(texto);
@@ -156,7 +146,6 @@ export class DialogoConJustificacion {
       this.error.set(esDiagnostico(error) ? error : { quePaso: 'No se pudo guardar.', porQue: null, queHacer: 'Vuelva a intentarlo.', detalles: [] });
     } finally {
       this.guardando.set(false);
-      this.dialogo.disableClose = false;
     }
   }
 }
@@ -167,10 +156,11 @@ function esDiagnostico(valor: unknown): valor is Diagnostico {
 
 /** Abre el diálogo y espera: el motivo si se hizo la acción; `null` si se canceló. */
 export async function justificar(dialogo: MatDialog, datos: DatosDeJustificacion): Promise<string | null> {
-  const respuesta: unknown = await firstValueFrom(
-    dialogo
-      .open<DialogoConJustificacion, DatosDeJustificacion, string>(DialogoConJustificacion, { data: datos, width: ANCHO_DE_DIALOGO.mediano })
-      .afterClosed(),
+  const respuesta: unknown = await abrirDialogo<DialogoConJustificacion, DatosDeJustificacion, string>(
+    dialogo,
+    DialogoConJustificacion,
+    'mediano',
+    datos,
   );
   return typeof respuesta === 'string' ? respuesta : null;
 }

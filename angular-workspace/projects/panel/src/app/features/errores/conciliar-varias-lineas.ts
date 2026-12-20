@@ -8,13 +8,13 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
-  MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { ErrorDeConciliacion } from '../../core/api/contrato';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
+import { Dialogo } from '../../shared/dialogo/dialogo';
 
 /**
  * Conciliar el vale de una partida en varias líneas con todas sus líneas de AX, con la justificación obligatoria
@@ -23,17 +23,16 @@ import { ImportePipe } from '../../shared/formato/importe-pipe';
 @Component({
   selector: 'conc-conciliar-varias-lineas',
   imports: [
+    Dialogo,
     ReactiveFormsModule,
-    MatDialogModule,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
     ImportePipe,
   ],
   template: `
-    <h2 mat-dialog-title>Conciliar con sus líneas de AX</h2>
-    <form [formGroup]="formulario" (ngSubmit)="confirmar()">
-      <mat-dialog-content>
+    <form class="dialogo-formulario" [formGroup]="formulario" (ngSubmit)="confirmar()">
+      <conc-dialogo #marco titulo="Conciliar con sus líneas de AX">
         <p>
           El vale {{ error.voucher ?? error.id }} de
           {{ error.valorBanco | importe }} se concilia con todas las cuentas por
@@ -57,11 +56,11 @@ import { ImportePipe } from '../../shared/formato/importe-pipe';
             <mat-error>Escriba por qué son el mismo cobro.</mat-error>
           }
         </mat-form-field>
-      </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancelar</button>
-        <button mat-flat-button type="submit">Conciliar</button>
-      </mat-dialog-actions>
+        <ng-container ngProjectAs="[dialogo-acciones]">
+          <button mat-button type="button" (click)="marco.pedirCierre()">Cancelar</button>
+          <button mat-flat-button type="submit">Conciliar</button>
+        </ng-container>
+      </conc-dialogo>
     </form>
   `,
 })

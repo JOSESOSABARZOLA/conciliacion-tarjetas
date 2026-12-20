@@ -92,9 +92,20 @@ html {
 
 // Diálogos con el radio de las tarjetas, menús con el de los controles y avisos breves en azul marino (UX-02 02 §4).
 html {
+  // Las ventanas modales (N-01, AP-472): sombra de diálogo, texto del contenido en el cuerpo y en Tinta marina, y los
+  // rellenos del contenido y de las acciones. El encabezado lo dibuja `conc-dialogo`.
   @include mat.dialog-overrides(
     (
       container-shape: 12px,
+      container-elevation-shadow: var(--conc-sombra-dialogo),
+      supporting-text-color: var(--conc-texto),
+      supporting-text-font: var(--conc-fuente),
+      supporting-text-size: var(--conc-tamano-cuerpo),
+      supporting-text-line-height: var(--conc-interlinea-cuerpo),
+      supporting-text-tracking: 0,
+      content-padding: var(--conc-espacio-5) var(--conc-espacio-6),
+      with-actions-content-padding: var(--conc-espacio-5) var(--conc-espacio-6),
+      actions-padding: var(--conc-espacio-4) var(--conc-espacio-6),
     )
   );
   @include mat.menu-overrides(
@@ -106,6 +117,15 @@ html {
     (
       container-color: #05243f,
       supporting-text-color: #ffffff,
+    )
+  );
+}
+
+// El modal amplio por debajo de 720 px ocupa la pantalla entera, sin radio (`abrirDialogo`).
+.dialogo-pantalla-entera {
+  @include mat.dialog-overrides(
+    (
+      container-shape: 0,
     )
   );
 }

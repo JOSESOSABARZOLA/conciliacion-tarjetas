@@ -35,7 +35,8 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { aFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
 import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { Copiable } from '../../shared/copiable/copiable';
-import { ANCHO_DE_DIALOGO, hasta, PUNTOS_DE_CORTE } from '../../shared/medidas/medidas';
+import { abrirDialogo } from '../../shared/dialogo/abrir-dialogo';
+import { hasta, PUNTOS_DE_CORTE } from '../../shared/medidas/medidas';
 import { CifraDelControl, Control } from '../../shared/control/control';
 import { Cargando } from '../../shared/cargando/cargando';
 import { justificar } from '../../shared/dialogo-con-justificacion/dialogo-con-justificacion';
@@ -387,11 +388,7 @@ export class Exportacion implements OnInit {
   }
 
   protected async registrarDocumento(exportacion: ExportacionDeLaApi): Promise<void> {
-    const documento = await firstValueFrom(
-      this.dialogo
-        .open<RegistrarDocumento, void, DocumentoDelErp>(RegistrarDocumento, { width: ANCHO_DE_DIALOGO.mediano })
-        .afterClosed(),
-    );
+    const documento = await abrirDialogo<RegistrarDocumento, void, DocumentoDelErp>(this.dialogo, RegistrarDocumento, 'mediano');
     if (!documento) {
       return;
     }

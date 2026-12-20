@@ -1,12 +1,13 @@
 import { Component, inject } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 import { ErrorDeConciliacion, ImporteAlErp } from '../../core/api/contrato';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
+import { Dialogo } from '../../shared/dialogo/dialogo';
 
 /** Lo que decidió la analista al aceptar una diferencia de valor. */
 export interface DiferenciaAceptada {
@@ -21,8 +22,8 @@ export interface DiferenciaAceptada {
 @Component({
   selector: 'conc-aceptar-diferencia',
   imports: [
+    Dialogo,
     ReactiveFormsModule,
-    MatDialogModule,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
@@ -30,9 +31,8 @@ export interface DiferenciaAceptada {
     ImportePipe,
   ],
   template: `
-    <h2 mat-dialog-title>Aceptar la diferencia de valor</h2>
-    <form [formGroup]="formulario" (ngSubmit)="confirmar()">
-      <mat-dialog-content>
+    <form class="dialogo-formulario" [formGroup]="formulario" (ngSubmit)="confirmar()">
+      <conc-dialogo #marco titulo="Aceptar la diferencia de valor">
         <dl class="cifras">
           <div>
             <dt>Vale {{ error.voucher ?? error.id }}</dt>
@@ -68,11 +68,11 @@ export interface DiferenciaAceptada {
             <mat-error>Escriba por qué se acepta la diferencia.</mat-error>
           }
         </mat-form-field>
-      </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancelar</button>
-        <button mat-flat-button type="submit">Aceptar la diferencia</button>
-      </mat-dialog-actions>
+        <ng-container ngProjectAs="[dialogo-acciones]">
+          <button mat-button type="button" (click)="marco.pedirCierre()">Cancelar</button>
+          <button mat-flat-button type="submit">Aceptar la diferencia</button>
+        </ng-container>
+      </conc-dialogo>
     </form>
   `,
   styles: `

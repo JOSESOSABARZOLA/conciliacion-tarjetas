@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { EMPTY, Subject } from 'rxjs';
 import { DatosDeJustificacion, DialogoConJustificacion } from './dialogo-con-justificacion';
 
 async function abrir(datos: DatosDeJustificacion) {
   const cerrar = vi.fn();
-  const referencia = { close: cerrar, disableClose: false };
+  const teclas = new Subject<KeyboardEvent>();
+  const referencia = { id: 'conc-dialogo-prueba', close: cerrar, keydownEvents: () => teclas, backdropClick: () => EMPTY };
   TestBed.configureTestingModule({
     providers: [
       { provide: MAT_DIALOG_DATA, useValue: datos },
@@ -24,7 +26,7 @@ async function abrir(datos: DatosDeJustificacion) {
     elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
     await fixture.whenStable();
   };
-  return { fixture, elemento, cerrar, referencia, escribir, enviar };
+  return { fixture, elemento, cerrar, teclas, escribir, enviar };
 }
 
 const RECHAZAR: DatosDeJustificacion = {
@@ -59,7 +61,7 @@ describe('DialogoConJustificacion (UXC-10; UXR-10)', () => {
   it('CP-RNF070-92 con la acción de la pantalla: «Guardando…», sin cerrar con Escape, y si falla lo explica sin perder el motivo', async () => {
     let fallar!: (error: unknown) => void;
     const guardar = vi.fn(() => new Promise<void>((_, rechazar) => (fallar = rechazar)));
-    const { fixture, elemento, cerrar, referencia, escribir, enviar } = await abrir({ ...RECHAZAR, guardar });
+    const { fixture, elemento, cerrar, teclas, escribir, enviar } = await abrir({ ...RECHAZAR, guardar });
     await escribir('Otra liquidación');
     await enviar();
 
@@ -67,7 +69,8 @@ describe('DialogoConJustificacion (UXC-10; UXR-10)', () => {
     expect(guardar).toHaveBeenCalledWith('Otra liquidación');
     expect(accion.textContent?.trim()).toBe('Guardando…');
     expect(accion.getAttribute('aria-disabled')).toBe('true');
-    expect(referencia.disableClose).toBe(true);
+    teclas.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(cerrar).not.toHaveBeenCalled();
 
     fallar({ quePaso: 'El cruce ya cambió.', porQue: null, queHacer: 'Vuelva a cargar la pantalla.', detalles: [] });
     await new Promise((listo) => setTimeout(listo, 0));
@@ -75,7 +78,6 @@ describe('DialogoConJustificacion (UXC-10; UXR-10)', () => {
     expect(cerrar).not.toHaveBeenCalled();
     expect(elemento.querySelector('conc-diagnostico')?.textContent).toContain('El cruce ya cambió.');
     expect((elemento.querySelector('textarea') as HTMLTextAreaElement).value).toBe('Otra liquidación');
-    expect(referencia.disableClose).toBe(false);
   });
 
   it('CP-RNF070-129 si la acción pide una casilla, no se hace sin marcarla, y explica por qué', async () => {

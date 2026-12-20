@@ -1,11 +1,12 @@
 import { Component, inject } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { aFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
+import { Dialogo } from '../../shared/dialogo/dialogo';
 
 /** Lo que devuelve el diálogo: el documento con que el ERP contabilizó el archivo. */
 export interface DocumentoDelErp {
@@ -19,17 +20,16 @@ export interface DocumentoDelErp {
   // El selector de fecha en dd/mm/aaaa (plan de la iteración 2, 1.4), solo donde se usa.
   providers: [proveerFechas()],
   imports: [
+    Dialogo,
     MatDatepickerModule,
     ReactiveFormsModule,
-    MatDialogModule,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
   ],
   template: `
-    <h2 mat-dialog-title>Registrar el documento del ERP</h2>
-    <form [formGroup]="formulario" (ngSubmit)="confirmar()">
-      <mat-dialog-content>
+    <form class="dialogo-formulario" [formGroup]="formulario" (ngSubmit)="confirmar()">
+      <conc-dialogo #marco titulo="Registrar el documento del ERP">
         <p>El archivo queda contabilizado y ya no se puede anular. Sus vales quedan contabilizados con este documento.</p>
         <mat-form-field appearance="outline" class="campo">
           <mat-label>Número de documento</mat-label>
@@ -47,11 +47,11 @@ export interface DocumentoDelErp {
             <mat-error>Elija la fecha de importación.</mat-error>
           }
         </mat-form-field>
-      </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancelar</button>
-        <button mat-flat-button type="submit">Registrar</button>
-      </mat-dialog-actions>
+        <ng-container ngProjectAs="[dialogo-acciones]">
+          <button mat-button type="button" (click)="marco.pedirCierre()">Cancelar</button>
+          <button mat-flat-button type="submit">Registrar</button>
+        </ng-container>
+      </conc-dialogo>
     </form>
   `,
 })

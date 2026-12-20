@@ -41,7 +41,7 @@ import { PanelLateral } from '../../shared/panel-lateral/panel-lateral';
 import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { Paginacion } from '../../shared/paginacion/paginacion';
 import { enColaEnPalabras } from '../../shared/formato/cola';
-import { ANCHO_DE_DIALOGO } from '../../shared/medidas/medidas';
+import { abrirDialogo } from '../../shared/dialogo/abrir-dialogo';
 import { ProgresoService, Seguimiento } from '../../core/progreso/progreso';
 import { Alerta } from '../../shared/alerta/alerta';
 import { BarraDeSeleccion } from '../../shared/barra-de-seleccion/barra-de-seleccion';
@@ -346,11 +346,7 @@ export class Errores implements OnInit {
   /** DLG-08: el vale se declara sobrante y se registra con su texto contable (RB-23; AP-225). */
   protected async derivarASobrante(): Promise<void> {
     const ids = [...this.seleccion()];
-    const confirmado = await firstValueFrom(
-      this.dialogo
-        .open<ConfirmarDerivacion, number, boolean>(ConfirmarDerivacion, { data: ids.length, width: ANCHO_DE_DIALOGO.mediano })
-        .afterClosed(),
-    );
+    const confirmado = await abrirDialogo<ConfirmarDerivacion, number, boolean>(this.dialogo, ConfirmarDerivacion, 'pequeno', ids.length);
     if (confirmado) {
       await this.aplicar(ids, 'DERIVAR_SOBRANTE');
     }
@@ -361,10 +357,11 @@ export class Errores implements OnInit {
    * Uno a uno y con su justificación.
    */
   protected async conciliarVariasLineas(fila: ErrorDeConciliacion): Promise<void> {
-    const justificacion = await firstValueFrom(
-      this.dialogo
-        .open<ConciliarVariasLineas, ErrorDeConciliacion, string>(ConciliarVariasLineas, { data: fila, width: ANCHO_DE_DIALOGO.mediano })
-        .afterClosed(),
+    const justificacion = await abrirDialogo<ConciliarVariasLineas, ErrorDeConciliacion, string>(
+      this.dialogo,
+      ConciliarVariasLineas,
+      'mediano',
+      fila,
     );
     if (justificacion) {
       await this.aplicar([fila.id], 'CONCILIAR_VARIAS_LINEAS', justificacion, null, true);
@@ -375,13 +372,11 @@ export class Errores implements OnInit {
    * Una diferencia de valor, desde su fila: la analista elige qué importe va al ERP y lo justifica (AP-367). Uno a uno.
    */
   protected async aceptarDiferencia(fila: ErrorDeConciliacion): Promise<void> {
-    const decision = await firstValueFrom(
-      this.dialogo
-        .open<AceptarDiferencia, ErrorDeConciliacion, DiferenciaAceptada>(AceptarDiferencia, {
-          data: fila,
-          width: ANCHO_DE_DIALOGO.mediano,
-        })
-        .afterClosed(),
+    const decision = await abrirDialogo<AceptarDiferencia, ErrorDeConciliacion, DiferenciaAceptada>(
+      this.dialogo,
+      AceptarDiferencia,
+      'mediano',
+      fila,
     );
     if (decision) {
       await this.aplicar([fila.id], 'ACEPTAR_AJUSTE', decision.justificacion, decision.importeAlErp, true);
@@ -416,13 +411,11 @@ export class Errores implements OnInit {
   }
 
   protected async reprocesar(): Promise<void> {
-    const confirmado = await firstValueFrom(
-      this.dialogo
-        .open<ConfirmarReproceso, number, boolean>(ConfirmarReproceso, {
-          data: this.resumen()?.pendientes ?? 0,
-          width: ANCHO_DE_DIALOGO.mediano,
-        })
-        .afterClosed(),
+    const confirmado = await abrirDialogo<ConfirmarReproceso, number, boolean>(
+      this.dialogo,
+      ConfirmarReproceso,
+      'pequeno',
+      this.resumen()?.pendientes ?? 0,
     );
     if (!confirmado) {
       return;

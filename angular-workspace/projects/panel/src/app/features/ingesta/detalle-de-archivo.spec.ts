@@ -36,7 +36,7 @@ async function abrir(puedeAnular: boolean, archivo: ArchivoRecibido = ENTREGA, m
   }));
   await TestBed.configureTestingModule({
     imports: [DetalleDeArchivo],
-    providers: [provideHttpClient(), provideHttpClientTesting(), { provide: MatDialog, useValue: { open: abrirDialogo } }],
+    providers: [provideHttpClient(), provideHttpClientTesting(), { provide: MatDialog, useValue: { open: abrirDialogo, openDialogs: [] } }],
   }).compileComponents();
   const fixture = TestBed.createComponent(DetalleDeArchivo);
   fixture.componentRef.setInput('datos', { archivo, liquidador: 'Diners Club', tipo: 'Liquidación del liquidador', puedeAnular } as DatosDelDetalle);

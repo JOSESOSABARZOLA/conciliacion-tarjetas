@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, Injector, Signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { ANCHO_DE_DIALOGO } from '../../shared/medidas/medidas';
+import { configuracionDeDialogo } from '../../shared/dialogo/abrir-dialogo';
+import { Dialogo } from '../../shared/dialogo/dialogo';
 
 /** Lo que eligió la persona, o por qué se cerró el aviso sin que eligiera. */
 export type RespuestaDelAviso = 'seguir' | 'cerrar' | 'renovada' | 'vencida';
@@ -23,20 +24,19 @@ export interface DatosDelAviso {
 @Component({
   selector: 'conc-dialogo-de-aviso-de-sesion',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatDialogModule, MatButtonModule],
+  imports: [Dialogo, MatDialogModule, MatButtonModule],
   template: `
-    <h2 mat-dialog-title>Su sesión está por cerrarse</h2>
-    <mat-dialog-content>
+    <conc-dialogo #marco titulo="Su sesión está por cerrarse">
       <p [id]="DESCRIPCION">
         Por seguridad, la sesión se cierra tras 30 minutos sin actividad. Se cerrará en {{ alAbrir }} si no sigue
         trabajando.
       </p>
       <p class="reloj">Tiempo restante: <strong>{{ reloj() }}</strong></p>
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-button type="button" [mat-dialog-close]="'cerrar'">Cerrar sesión</button>
-      <button mat-flat-button type="button" class="seguir" [mat-dialog-close]="'seguir'">Seguir trabajando</button>
-    </mat-dialog-actions>
+      <ng-container ngProjectAs="[dialogo-acciones]">
+        <button mat-button type="button" [mat-dialog-close]="'cerrar'">Cerrar sesión</button>
+        <button mat-flat-button type="button" class="seguir" cdkFocusInitial [mat-dialog-close]="'seguir'">Seguir trabajando</button>
+      </ng-container>
+    </conc-dialogo>
   `,
   styles: `
     .reloj strong {
@@ -70,11 +70,10 @@ export function enReloj(ms: number): string {
 
 /** Abre el aviso: lo llama el servicio del aviso de sesión al cargar este archivo bajo demanda. */
 export function abrirAvisoDeSesion(injector: Injector, datos: DatosDelAviso): MatDialogRef<DialogoDeAvisoDeSesion, RespuestaDelAviso> {
+  // Es el único modal que puede aparecer sobre otro: avisa de algo del sistema, no de una acción de la persona.
   return injector.get(MatDialog).open<DialogoDeAvisoDeSesion, DatosDelAviso, RespuestaDelAviso>(DialogoDeAvisoDeSesion, {
-    data: datos,
+    ...configuracionDeDialogo('pequeno', datos),
     role: 'alertdialog',
     ariaDescribedBy: DESCRIPCION_DEL_AVISO,
-    width: ANCHO_DE_DIALOGO.pequeno,
-    autoFocus: '.seguir',
   });
 }

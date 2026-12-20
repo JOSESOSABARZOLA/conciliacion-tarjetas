@@ -24,7 +24,7 @@ async function cargaEnviada(respuestaDelDialogo: unknown = null) {
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: Avisos, useValue: { exito } },
-      { provide: MatDialog, useValue: { open: abrir } },
+      { provide: MatDialog, useValue: { open: abrir, openDialogs: [] } },
     ],
   }).compileComponents();
   const fixture = TestBed.createComponent(Carga);

@@ -1,11 +1,11 @@
 import { Component, inject } from '@angular/core';
+import { Dialogo } from '../dialogo/dialogo';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { firstValueFrom } from 'rxjs';
-import { ANCHO_DE_DIALOGO } from '../medidas/medidas';
+import { abrirDialogo } from '../dialogo/abrir-dialogo';
 
 /** Un dato de lo que se confirma, ya formateado: la etiqueta y su valor. */
 export interface DatoDelResumen {
@@ -33,11 +33,10 @@ export interface Confirmada {
 /** CUI-29: confirmar una acción importante o irreversible. Material atrapa el foco y lo devuelve al cerrar. */
 @Component({
   selector: 'conc-confirmacion',
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [Dialogo, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule],
   template: `
-    <h2 mat-dialog-title>{{ datos.titulo }}</h2>
-    <form [formGroup]="formulario" (ngSubmit)="confirmar()">
-      <mat-dialog-content>
+    <form class="dialogo-formulario" [formGroup]="formulario" (ngSubmit)="confirmar()">
+      <conc-dialogo #marco [titulo]="datos.titulo">
         @if (datos.resumen?.length) {
           <dl class="resumen">
             @for (dato of datos.resumen; track dato.etiqueta) {
@@ -56,11 +55,11 @@ export interface Confirmada {
             }
           </mat-form-field>
         }
-      </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancelar</button>
-        <button mat-flat-button type="submit" [class.boton-peligro]="datos.destructiva">{{ datos.accion }}</button>
-      </mat-dialog-actions>
+        <ng-container ngProjectAs="[dialogo-acciones]">
+          <button mat-button type="button" (click)="marco.pedirCierre()">Cancelar</button>
+          <button mat-flat-button type="submit" [class.boton-peligro]="datos.destructiva">{{ datos.accion }}</button>
+        </ng-container>
+      </conc-dialogo>
     </form>
   `,
   styles: `
@@ -104,8 +103,6 @@ export class Confirmacion {
  * cierra con un texto vacío.
  */
 export async function confirmar(dialogo: MatDialog, datos: DatosDeConfirmacion): Promise<Confirmada | null> {
-  const respuesta: unknown = await firstValueFrom(
-    dialogo.open<Confirmacion, DatosDeConfirmacion, Confirmada>(Confirmacion, { data: datos, width: ANCHO_DE_DIALOGO.pequeno }).afterClosed(),
-  );
+  const respuesta: unknown = await abrirDialogo<Confirmacion, DatosDeConfirmacion, Confirmada>(dialogo, Confirmacion, 'pequeno', datos);
   return typeof respuesta === 'object' && respuesta !== null ? (respuesta as Confirmada) : null;
 }

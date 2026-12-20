@@ -281,6 +281,12 @@
   background: var(--conc-marca-suave);
 }
 
+// El formulario de una ventana modal (`conc-dialogo`): sin caja propia, para que el encabezado, el contenido y las
+// acciones sean las tres partes de la ventana y el contenido se desplace por dentro.
+.dialogo-formulario {
+  display: contents;
+}
+
 // Una lista con su panel lateral (conc-panel-lateral): al lado en pantalla ancha, encima en la estrecha.
 .lista-con-panel {
   display: grid;

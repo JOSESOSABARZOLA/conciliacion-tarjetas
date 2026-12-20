@@ -37,7 +37,7 @@ import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { DatosDeLaEleccion, ElegirCandidata } from './elegir-candidata';
 import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { Paginacion } from '../../shared/paginacion/paginacion';
-import { ANCHO_DE_DIALOGO } from '../../shared/medidas/medidas';
+import { abrirDialogo } from '../../shared/dialogo/abrir-dialogo';
 
 const TAMANO_DE_PAGINA = 50;
 
@@ -494,11 +494,10 @@ export class CrucesPropuestos implements OnInit {
       this.error.set(diagnosticoDe(error));
       return;
     }
-    const elegida = await firstValueFrom(
-      this.dialogo
-        .open<ElegirCandidata, DatosDeLaEleccion, number>(ElegirCandidata, { data: { cruce, candidatas }, width: ANCHO_DE_DIALOGO.grande })
-        .afterClosed(),
-    );
+    const elegida = await abrirDialogo<ElegirCandidata, DatosDeLaEleccion, number>(this.dialogo, ElegirCandidata, 'grande', {
+      cruce,
+      candidatas,
+    });
     if (typeof elegida !== 'number') {
       return;
     }

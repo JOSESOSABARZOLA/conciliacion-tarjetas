@@ -4,10 +4,11 @@ import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { LiquidacionContraEstadoDeCuenta } from '../../core/api/contrato';
+import { Dialogo } from '../../shared/dialogo/dialogo';
 
 /** Lo elegido: los créditos que son el pago y, si lo hay, por qué se acepta la diferencia. */
 export interface PagoElegido {
@@ -23,19 +24,18 @@ export interface PagoElegido {
 @Component({
   selector: 'conc-elegir-el-pago',
   imports: [
+    Dialogo,
     FechaPipe,
     ImportePipe,
     ReactiveFormsModule,
-    MatDialogModule,
     MatButtonModule,
     MatCheckboxModule,
     MatFormFieldModule,
     MatInputModule,
   ],
   template: `
-    <h2 mat-dialog-title>Elegir el pago</h2>
-    <form [formGroup]="formulario" (ngSubmit)="elegir()">
-      <mat-dialog-content>
+    <form class="dialogo-formulario" [formGroup]="formulario" (ngSubmit)="elegir()">
+      <conc-dialogo #marco titulo="Elegir el pago">
         <dl class="datos">
           <dt>Liquidación</dt>
           <dd>{{ linea.numeroLiquidacion ?? linea.liquidacionId }}</dd>
@@ -66,11 +66,11 @@ export interface PagoElegido {
           <textarea matInput formControlName="justificacion" rows="3" maxlength="500"></textarea>
           <mat-hint>Tolerancia cero: una diferencia, aunque sea de un centavo, se acepta con su justificación.</mat-hint>
         </mat-form-field>
-      </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancelar</button>
-        <button mat-flat-button type="submit">Elegir como pago</button>
-      </mat-dialog-actions>
+        <ng-container ngProjectAs="[dialogo-acciones]">
+          <button mat-button type="button" (click)="marco.pedirCierre()">Cancelar</button>
+          <button mat-flat-button type="submit">Elegir como pago</button>
+        </ng-container>
+      </conc-dialogo>
     </form>
   `,
   styles: `
