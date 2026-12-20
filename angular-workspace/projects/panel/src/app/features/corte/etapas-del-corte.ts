@@ -1,7 +1,10 @@
 import { CorteDetalle } from '../../core/api/contrato';
 import { EstadoDePaso } from '../../shared/pasos/pasos';
 
-/** Lo que hace el botón principal del paso actual (AP-325). El cierre no tiene botón: aún no está definido. */
+/**
+ * Lo que hace el botón principal del paso actual (AP-325). El cierre en sí no está definido: en la etapa 4 el botón lleva
+ * al primer pendiente de la lista (F3, AP-454).
+ */
 export type AccionDeLaEtapa = 'PREPARAR' | 'ESTADO_DE_CUENTA' | 'CONCILIAR' | 'LO_QUE_FALTA';
 
 /** Una de las cuatro etapas del corte: las tres corridas de AP-293 y el cierre. */
@@ -86,7 +89,7 @@ function explicacion(indice: number, { liquidacionesPorDecidir }: CorteDetalle['
     case 2:
       return 'Cruza con el reporte de cuentas por cobrar del ERP los vales que el banco ya pagó. Los cruces exactos se concilian solos; los débiles esperan a que una persona los confirme.';
     default:
-      return 'Resuelva lo pendiente de «Para cerrar el corte».';
+      return 'Lo pendiente va primero y, si se resuelve en el panel, lleva a su pantalla.';
   }
 }
 

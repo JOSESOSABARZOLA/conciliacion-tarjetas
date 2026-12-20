@@ -11,7 +11,8 @@ test.describe('Corte (rediseño, plan §7)', () => {
     // Vales y cruce; los errores y los débiles se dicen una vez, en la lista para cerrar (F1, AP-454)
     await expect(cifras.locator('conc-tarjeta-de-cifra .valor')).toHaveText(['19', '26,32 %']);
     await expect(cifras.locator('conc-tarjeta-de-cifra').first()).toContainText('USD 4.910,44 declarados');
-    const cierre = page.getByRole('region', { name: 'Para cerrar el corte' });
+    // En la etapa 4 la lista para cerrar es el paso actual (F3, AP-454)
+    const cierre = page.getByRole('list', { name: 'Cerrar el corte' });
     await expect(cierre).toContainText('4 por resolver');
     // Los débiles son los de ahora (checklistCierre), sin el importe de la corrida (AP-327)
     await expect(cierre).toContainText('2 por confirmar');
@@ -19,7 +20,11 @@ test.describe('Corte (rediseño, plan §7)', () => {
     const composicion = page.locator('conc-balance-de-la-corrida');
     await expect(composicion.locator('tfoot')).toContainText('Total declarado19USD 4.910,44');
     await expect(composicion.locator('tbody tr')).toHaveCount(5);
-    await expect(composicion).toContainText('La ecuación de control cuadra');
+    // La ecuación de control con la diferencia en su celda; cuadrar no es estar listo para cerrar (F5, AP-454)
+    const ecuacion = composicion.getByRole('region', { name: 'Ecuación de control' });
+    await expect(ecuacion).toContainText('Cuadra al centavo');
+    await expect(ecuacion).toContainText('Diferencia contra lo declarado');
+    await expect(composicion.getByRole('note')).toHaveText('Cuadrar no es estar listo para cerrar: el corte aún tiene pendientes.');
 
     // Los vales, en su pestaña (UXD-20)
     await page.getByRole('tablist', { name: 'Pantallas del corte' }).getByRole('tab', { name: 'Vales' }).click();
@@ -37,7 +42,7 @@ test.describe('Corte (rediseño, plan §7)', () => {
     await expect(etapas.nth(0)).toContainText('Lista: 1. Preparar');
     await expect(etapas.nth(3)).toContainText('Paso actual: 4. Cerrar el corte');
     await expect(etapas.nth(3)).toHaveAttribute('aria-current', 'step');
-    await expect(page.getByRole('region', { name: 'Para cerrar el corte' })).not.toContainText(' de 6');
+    await expect(page.getByRole('list', { name: 'Cerrar el corte' })).not.toContainText(' de 6');
   });
 
   test('CP-RNF070-9 a 400 px el corte no se desplaza a lo ancho: las tablas se desplazan dentro de su caja', async ({ page }) => {
@@ -54,7 +59,8 @@ test.describe('Corte (rediseño, plan §7)', () => {
     [1, 'Preparar el corte'],
     [2, 'Ir al estado de cuenta'],
     [3, 'Conciliar con las cuentas por cobrar'],
-    [4, 'Ver lo que falta'],
+    // El cierre lleva al primer pendiente de su lista (F3, AP-454)
+    [4, 'Resolver los errores abiertos'],
     ['cerrado', null],
   ];
   for (const [etapa, accion] of PRINCIPAL) {

@@ -1,13 +1,21 @@
 @if (corrida().resultados; as resultados) {
-  <div class="cabecera">
-    <div>
-      <h2 id="titulo-balance" class="titulo-seccion">{{ titulo() }}</h2>
-      <p class="texto-secundario">{{ subtitulo() }}</p>
-    </div>
-    <p class="veredicto" [class.cuadra]="resultados.ecuacionOk" [class.no-cuadra]="!resultados.ecuacionOk">
-      <conc-icono [nombre]="resultados.ecuacionOk ? 'verificacion' : 'exclamacion'" />
-      {{ resultados.ecuacionOk ? 'La ecuación de control cuadra' : 'La ecuación de control no cuadra' }}
-    </p>
+  <header class="cabecera">
+    <h2 id="titulo-balance" class="titulo-seccion">{{ titulo() }}</h2>
+    <p class="texto-secundario">{{ subtitulo() }}</p>
+  </header>
+  <!-- La ecuación primero, con la diferencia en su celda; cuadrar no es estar listo para cerrar (F5, AP-454) -->
+  <div class="ecuacion">
+    <conc-control
+      titulo="Ecuación de control"
+      [encabezado]="3"
+      [incrustado]="true"
+      [cifras]="cifras()"
+      [cuadra]="resultados.ecuacionOk"
+      [veredicto]="resultados.ecuacionOk ? 'Cuadra al centavo' : 'No cuadra'"
+    />
+    @if (resultados.ecuacionOk && quedanPendientes()) {
+      <p class="aun-no" role="note">Cuadrar no es estar listo para cerrar: el corte aún tiene pendientes.</p>
+    }
   </div>
   <conc-barra-de-composicion
     [titulo]="titulo()"
@@ -15,11 +23,7 @@
     [total]="{ conteo: resultados.totalRegistros, monto: resultados.totalMonto }"
     textoDelTotal="Total declarado"
   />
-  <p class="ayuda">
-    @if (sinVales()) {
-      Sin vales en: {{ sinVales() }}.
-    }
-    Diferencia contra lo declarado: <span class="numero">{{ resultados.diferencia.conteo }}</span> vales ·
-    <span class="numero">{{ resultados.diferencia.monto | importe }}</span>.
-  </p>
+  @if (sinVales()) {
+    <p class="ayuda">Sin vales en: {{ sinVales() }}.</p>
+  }
 }

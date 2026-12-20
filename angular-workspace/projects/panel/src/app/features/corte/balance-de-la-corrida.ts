@@ -5,8 +5,8 @@ import {
   SegmentoDeComposicion,
   TonoDeSegmento,
 } from '../../shared/barra-de-composicion/barra-de-composicion';
-import { ImportePipe } from '../../shared/formato/importe-pipe';
-import { Icono } from '../../shared/icono/icono';
+import { CifraDelControl, Control } from '../../shared/control/control';
+import { formatearImporte } from '../../shared/formato/formatos';
 
 type Clave = keyof MontosDeCorrida;
 
@@ -22,25 +22,33 @@ const TERMINOS: readonly (readonly [Clave, string, TonoDeSegmento])[] = [
   ['rechazadas', 'Rechazadas por el liquidador', 'neutro'],
 ];
 
+function vales(conteo: number): string {
+  return conteo === 1 ? '1 vale' : `${conteo} vales`;
+}
+
 /** «a, b y c»: los nombres de los términos sin vales, para decirlos en una frase. */
 function enUnaFrase(nombres: string[]): string {
   return nombres.length < 2 ? nombres.join('') : `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`;
 }
 
 /**
- * La composición del corte tras una corrida terminada (AP-240; rediseño, plan §7): cada término de la ecuación con su
- * número de vales y su importe, tal como los da el backend, en `conc-barra-de-composicion`. Solo se listan los términos
- * con vales; los demás se nombran en una frase. Nada se suma: el total y la diferencia son los del backend.
+ * La composición del corte tras una corrida terminada (AP-240; rediseño, plan §7). Arriba, la ecuación de control
+ * (UXC-25): lo declarado y la diferencia en su celda, con el veredicto del backend, también cuando cuadra (F5 de la
+ * crítica del UX-07, AP-454). Debajo, cada término con su número de vales y su importe en `conc-barra-de-composicion`.
+ * Solo se listan los términos con vales; los demás se nombran en una frase. Nada se suma: el total y la diferencia son
+ * los del backend.
  */
 @Component({
   selector: 'conc-balance-de-la-corrida',
-  imports: [BarraDeComposicion, ImportePipe, Icono],
+  imports: [BarraDeComposicion, Control],
   templateUrl: './balance-de-la-corrida.html',
   styleUrl: './balance-de-la-corrida.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BalanceDeLaCorrida {
   readonly corrida = input.required<Corrida>();
+  /** Si el corte aún tiene pendientes para cerrar: que la ecuación cuadre no lo deja listo (F5). */
+  readonly quedanPendientes = input(false);
 
   /** El balance de una preparación es el de la etapa 1; el de las demás, el de la conciliación (AP-293). */
   protected readonly titulo = computed(() =>
@@ -51,6 +59,24 @@ export class BalanceDeLaCorrida {
       ? 'Dónde quedó cada vale al terminar la preparación; lo resuelto después se ve arriba, al día'
       : 'Dónde quedó cada vale al terminar la última conciliación; lo resuelto después se ve arriba, al día',
   );
+
+  /** Lo declarado y la diferencia, como los da el backend; la diferencia se destaca si no cuadra. */
+  protected readonly cifras = computed<CifraDelControl[]>(() => {
+    const resultados = this.corrida().resultados;
+    if (resultados === null) {
+      return [];
+    }
+    const { totalRegistros, totalMonto, diferencia, ecuacionOk } = resultados;
+    return [
+      { etiqueta: 'Declarado por el liquidador', valor: formatearImporte(totalMonto), detalle: vales(totalRegistros) },
+      {
+        etiqueta: 'Diferencia contra lo declarado',
+        valor: formatearImporte(diferencia.monto),
+        detalle: vales(diferencia.conteo),
+        destacada: !ecuacionOk,
+      },
+    ];
+  });
 
   private readonly terminos = computed<SegmentoDeComposicion[]>(() => {
     const { resultados, montos } = this.corrida();

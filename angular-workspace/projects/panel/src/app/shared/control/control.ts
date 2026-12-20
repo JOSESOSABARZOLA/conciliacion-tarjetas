@@ -19,6 +19,7 @@ export interface CifraDelControl {
   selector: 'conc-control',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Icono],
+  host: { '[class.incrustado]': 'incrustado()' },
   template: `
     <section class="control" [attr.aria-label]="titulo()">
       <header class="cabecera-del-control">
@@ -51,6 +52,12 @@ export interface CifraDelControl {
       border: var(--conc-borde-ancho) solid var(--conc-borde);
       border-radius: var(--conc-radio-tarjeta);
       background: var(--conc-superficie);
+    }
+    /* Dentro de una sección con su propio marco: sin otro marco encima (sin tarjetas anidadas) */
+    :host(.incrustado) .control {
+      padding: 0;
+      border: 0;
+      background: none;
     }
     .cabecera-del-control {
       display: flex;
@@ -103,4 +110,6 @@ export class Control {
   readonly veredicto = input.required<string>();
   /** El nivel de su título: 3 si va dentro de otra sección con su propio título. */
   readonly encabezado = input<2 | 3>(2);
+  /** Sin marco propio, para ir dentro de una sección que ya lo tiene (F5 del UX-07, AP-454). */
+  readonly incrustado = input(false);
 }

@@ -27,9 +27,9 @@
     <h2 id="titulo-etapas" class="solo-lector">Etapas del corte</h2>
     <conc-pasos [pasos]="pasosDelCorte()" />
     @if (pasoActual(); as paso) {
-      <div class="paso-actual">
+      <div class="paso-actual" [class.cierre]="cierreEnElPaso()">
         <div class="que-hace">
-          <h3 class="titulo-del-paso">{{ paso.tituloDelPaso }}</h3>
+          <h3 class="titulo-del-paso" [attr.id]="cierreEnElPaso() ? 'titulo-cierre' : null">{{ paso.tituloDelPaso }}</h3>
           <p class="explicacion">{{ paso.explicacion }}</p>
           @if (etapas.liquidacionesPorRevisar > 0) {
             <p class="nota" role="note">
@@ -44,7 +44,8 @@
               </span>
             </p>
           }
-          @if (etapas.valesEsperandoBanco > 0) {
+          <!-- En la etapa 4 los vales que esperan al banco ya los dice la lista (F1) -->
+          @if (etapas.valesEsperandoBanco > 0 && !cierreEnElPaso()) {
             <p class="nota" role="note">
               <conc-icono nombre="reloj" />
               <span>
@@ -101,17 +102,22 @@
                 }
               }
               @case ('LO_QUE_FALTA') {
-                <!-- El cierre en sí no está definido: solo lleva a lo que falta (AP-325). -->
-                <a
-                  mat-flat-button
-                  [routerLink]="['/cortes', datos.corteId]"
-                  fragment="titulo-cierre"
-                  (click)="mostrar('titulo-cierre')"
-                  >Ver lo que falta</a
-                >
+                <!-- El cierre en sí no está definido: lleva al primer pendiente con pantalla (AP-325; F3, AP-454). -->
+                @if (primerPendiente(); as pendiente) {
+                  <a mat-flat-button [routerLink]="pendiente.ruta" [queryParams]="pendiente.parametros">{{
+                    pendiente.accion
+                  }}</a>
+                } @else {
+                  <p class="motivo">
+                    {{ hayPendientes() ? 'Lo que queda no se resuelve desde el panel.' : 'Todo lo de la lista está listo.' }}
+                  </p>
+                }
               }
             }
           </div>
+        }
+        @if (cierreEnElPaso()) {
+          <ng-container *ngTemplateOutlet="listaDelCierre" />
         }
       </div>
     } @else {
@@ -152,7 +158,13 @@
 
   <div class="resumen-del-corte">
     @if (balance(); as corrida) {
-      <conc-balance-de-la-corrida class="seccion" role="region" aria-labelledby="titulo-balance" [corrida]="corrida" />
+      <conc-balance-de-la-corrida
+        class="seccion"
+        role="region"
+        aria-labelledby="titulo-balance"
+        [corrida]="corrida"
+        [quedanPendientes]="datos.estado !== 'CERRADO' && hayPendientes()"
+      />
     } @else if (!ultimaCompletada()) {
       <!-- Antes de preparar no hay cifras: ni tarjetas en cero ni composición vacía (Corte-etapa1-v2, AP-325). -->
       <section class="seccion" aria-label="Cifras del corte">
@@ -163,23 +175,12 @@
       </section>
     }
     <div class="lateral">
-    <section class="seccion" aria-labelledby="titulo-cierre">
-      <h2 id="titulo-cierre" class="titulo-seccion" tabindex="-1">Para cerrar el corte</h2>
-      <ol class="pasos">
-        @for (paso of pasosDelCierre(); track paso.texto) {
-          <li [class.listo]="paso.listo">
-            <conc-icono [nombre]="paso.listo ? 'verificacion' : 'reloj'" />
-            <span class="solo-lector">{{ paso.listo ? 'Listo:' : 'Pendiente:' }}</span>
-            <span class="texto">{{ paso.texto }}</span>
-            @if (paso.ruta && !paso.listo) {
-              <a class="detalle" [routerLink]="paso.ruta" [queryParams]="paso.parametros">{{ paso.detalle }}</a>
-            } @else {
-              <span class="detalle">{{ paso.detalle }}</span>
-            }
-          </li>
-        }
-      </ol>
-    </section>
+    @if (!cierreEnElPaso()) {
+      <section class="seccion" aria-labelledby="titulo-cierre">
+        <h2 id="titulo-cierre" class="titulo-seccion">Para cerrar el corte</h2>
+        <ng-container *ngTemplateOutlet="listaDelCierre" />
+      </section>
+    }
 
     <!-- Las corridas del corte en una tarjeta compacta, al lado, como en el prototipo (AP-313). -->
     <section class="seccion" aria-labelledby="titulo-historial">
@@ -290,3 +291,21 @@
 } @else if (!error()) {
   <conc-cargando [lineas]="6" texto="Cargando el corte" />
 }
+
+<!-- La lista para cerrar: en el paso actual de la etapa 4 o, antes y con el corte cerrado, en la columna lateral (F3). -->
+<ng-template #listaDelCierre>
+  <ol class="lista-del-cierre" aria-labelledby="titulo-cierre">
+    @for (paso of pasosDelCierre(); track paso.texto) {
+      <li [class.listo]="paso.listo">
+        <conc-icono [nombre]="paso.listo ? 'verificacion' : 'reloj'" />
+        <span class="solo-lector">{{ paso.listo ? 'Listo:' : 'Pendiente:' }}</span>
+        <span class="texto">{{ paso.texto }}</span>
+        @if (paso.ruta && !paso.listo) {
+          <a class="detalle" [routerLink]="paso.ruta" [queryParams]="paso.parametros">{{ paso.detalle }}</a>
+        } @else {
+          <span class="detalle">{{ paso.detalle }}</span>
+        }
+      </li>
+    }
+  </ol>
+</ng-template>

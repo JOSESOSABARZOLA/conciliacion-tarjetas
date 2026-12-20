@@ -7,6 +7,7 @@ import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { Component, computed, effect, inject, input, OnInit, signal, untracked } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { BancosApi } from '../../core/api/bancos-api';
@@ -28,7 +29,7 @@ import {
   nombreDelCorte,
 } from '../../shared/formato/formatos';
 import { enColaEnPalabras } from '../../shared/formato/cola';
-import { mostrarLaSeccion, Paso, Pasos } from '../../shared/pasos/pasos';
+import { Paso, Pasos } from '../../shared/pasos/pasos';
 import { EnlaceDeTarjeta, PideAccion, TarjetaDeCifra } from '../../shared/tarjeta-de-cifra/tarjeta-de-cifra';
 import { BalanceDeLaCorrida } from './balance-de-la-corrida';
 import { ETAPAS_DEL_CORTE, estadosDeLasEtapas, pasoActual, pendienteDelBanco } from './etapas-del-corte';
@@ -46,8 +47,8 @@ const NOMBRE_DEL_TIPO: Record<CorridaResumen['tipo'], { historial: string; enCur
 };
 
 /**
- * Un paso de la lista para cerrar el corte, leído de `checklistCierre`, con la pantalla donde se resuelve. Los
- * pendientes van primero (plan de la iteración 2, 1.13).
+ * Un paso de la lista para cerrar el corte, leído de `checklistCierre`, con la pantalla donde se resuelve y el nombre
+ * de la acción que lleva a ella. Los pendientes van primero (plan de la iteración 2, 1.13).
  */
 interface PasoDelCierre {
   texto: string;
@@ -55,6 +56,8 @@ interface PasoDelCierre {
   detalle: string;
   ruta: readonly (string | number)[] | null;
   parametros?: Record<string, number>;
+  /** El botón principal de la etapa 4 cuando es el primer pendiente con pantalla (F3, AP-454). */
+  accion: string | null;
 }
 
 /** Una tarjeta de cifra del corte: las cifras son las de la última corrida completada, formateadas, sin cuentas. */
@@ -89,6 +92,7 @@ interface CifraDelCorte {
     EstadoVacio,
     EtiquetaDeEstado,
     FechaHoraPipe,
+    NgTemplateOutlet,
     RouterLink,
     MatButtonModule,
     MatProgressBarModule,
@@ -198,12 +202,14 @@ export class Corte implements OnInit {
               ? `${erroresAbiertos} por resolver · ${formatearImporte(montoErroresAbiertos)}`
               : `${erroresAbiertos} por resolver`,
         ruta: ['/errores', corteId],
+        accion: 'Resolver los errores abiertos',
       },
       {
         texto: 'Cruces débiles por confirmar',
         listo: debilesPendientes === 0,
         detalle: debilesPendientes === 0 ? 'Ninguno' : `${debilesPendientes} por confirmar`,
         ruta: ['/cortes', corteId, 'cruces'],
+        accion: 'Confirmar los cruces débiles',
       },
       {
         texto: 'Sobrantes sin exportar',
@@ -211,6 +217,7 @@ export class Corte implements OnInit {
         detalle: sobrantesSinExportar === 0 ? 'Ninguno' : `${sobrantesSinExportar} por exportar`,
         ruta: ['/sobrantes'],
         parametros: { corteId },
+        accion: 'Exportar los sobrantes',
       },
       {
         // D-P4: el corte no se cierra con vales esperando al banco (provisional, Q-113)
@@ -218,21 +225,37 @@ export class Corte implements OnInit {
         listo: valesEsperandoBanco === 0,
         detalle: valesEsperandoBanco === 0 ? 'Ninguno' : `${valesEsperandoBanco} esperan su pago`,
         ruta: ['/cortes', corteId, 'estado-cuenta'],
+        accion: 'Ir al estado de cuenta',
       },
       {
         texto: 'Exportaciones contabilizadas',
         listo: exportacionesContabilizadas,
         detalle: exportacionesContabilizadas ? 'Sí' : 'Aún no',
-        ruta: null,
+        // Se contabilizan al registrar el documento del ERP de cada archivo entregado, en su pestaña (EST-07); antes de
+        // conciliar aún no hay nada que exportar
+        ruta: this.corte()?.etapas.conciliada ? ['/cortes', corteId, 'erp'] : null,
+        accion: 'Ir al archivo para el ERP',
       },
       {
         texto: 'Cuenta transitoria en cero',
         listo: transitoriaCero === true,
         detalle: transitoriaCero === null ? 'Sin calcular' : transitoriaCero ? 'Sí' : 'No',
         ruta: null,
+        accion: null,
       },
     ].sort((uno, otro) => Number(uno.listo) - Number(otro.listo));
   });
+  /** Si queda algo por cumplir: la ecuación puede cuadrar con el corte aún sin estar listo para cerrar (F5). */
+  protected readonly hayPendientes = computed(() => this.pasosDelCierre().some((paso) => !paso.listo));
+  /**
+   * La acción principal de la etapa 4: lleva al primer pendiente que se resuelve en una pantalla, en el orden de la
+   * lista. Sin ninguno, no hay botón (F3 de la crítica del UX-07, AP-454).
+   */
+  protected readonly primerPendiente = computed(
+    () => this.pasosDelCierre().find((paso) => !paso.listo && paso.ruta !== null) ?? null,
+  );
+  /** En la etapa 4 la lista para cerrar es el paso actual; antes y con el corte cerrado, va en la columna lateral. */
+  protected readonly cierreEnElPaso = computed(() => this.pasoActual()?.accion === 'LO_QUE_FALTA');
   /**
    * Las tres etapas (AP-293) y el cierre como cuarto paso (AP-325): las listas con su resultado y un enlace para
    * consultarlo, la actual y las bloqueadas con la condición que las habilita. El cierre no dice cuántas condiciones
@@ -260,7 +283,6 @@ export class Corte implements OnInit {
     const corte = this.corte();
     return corte ? pasoActual(corte) : null;
   });
-  protected readonly mostrar = mostrarLaSeccion;
   /**
    * Las cifras del corte que no están en otro lugar: los vales con su importe declarado y el cruce, de la última corrida
    * completada; no hay tarjetas sin ella. Los errores abiertos y los cruces débiles por confirmar ya no tienen tarjeta:
