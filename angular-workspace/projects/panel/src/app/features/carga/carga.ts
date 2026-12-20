@@ -28,7 +28,7 @@ import { ArchivosApi, AvanceDeCarga, ResultadoDeCarga } from '../../core/api/arc
 import { Avisos } from '../../core/avisos/avisos';
 import { SalidaConfirmable } from '../../core/marco/salida-confirmable';
 import { confirmar } from '../../shared/confirmacion/confirmacion';
-import { ProgresoDeCarga } from '../../shared/progreso-de-carga/progreso-de-carga';
+import { AvanceDeLaCarga } from './avance-de-la-carga';
 import { BancosApi } from '../../core/api/bancos-api';
 import { ArchivoCargado, ArchivoNoProcesado, ArchivoRechazado, ArchivoRecibido, Banco, TipoDeArchivo } from '../../core/api/contrato';
 import { EstadoLegible, estadoLegible } from '../../shared/estado/catalogo-de-estados';
@@ -85,7 +85,7 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
     RouterLink,
     Encabezado,
     Icono,
-    ProgresoDeCarga,
+    AvanceDeLaCarga,
   ],
   templateUrl: './carga.html',
   styles: `

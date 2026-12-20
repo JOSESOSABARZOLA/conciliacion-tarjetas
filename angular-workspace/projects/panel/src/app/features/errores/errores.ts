@@ -11,7 +11,6 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -52,6 +51,7 @@ import { FilaNoHecha, ResultadoDeLote } from '../../shared/resultado-de-lote/res
 import { GrupoDeLista, TarjetasDeGrupo } from '../../shared/tarjetas-de-grupo/tarjetas-de-grupo';
 import { CorteActual } from '../corte/corte-actual';
 import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
+import { Proceso } from '../../shared/proceso/proceso';
 
 const TAMANO_DE_PAGINA = 50;
 
@@ -92,6 +92,7 @@ const NO_DISPONIBLES = [
 @Component({
   selector: 'conc-errores',
   imports: [
+    Proceso,
     ImportesLegiblesPipe,
     Alerta,
     BarraDeSeleccion,
@@ -112,8 +113,7 @@ const NO_DISPONIBLES = [
     MatFormFieldModule,
     MatSelectModule,
     ReactiveFormsModule,
-    MatProgressBarModule,
-  ],
+    ],
   templateUrl: './errores.html',
   styleUrl: './errores.scss',
 })

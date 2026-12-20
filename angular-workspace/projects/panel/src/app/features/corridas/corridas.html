@@ -52,20 +52,21 @@
       </h2>
       <span class="texto-secundario numero-de-corrida">Corrida {{ actual.corridaId }}</span>
     </div>
-    @if (actual.avance; as avance) {
-      @if (avance.enCola) {
-        <p class="avance">{{ textoDeLaCola(avance) }}</p>
-        <mat-progress-bar mode="indeterminate" aria-label="Corrida en curso" />
-      } @else {
-        <p class="avance">{{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} %</p>
-        <mat-progress-bar mode="determinate" [value]="avance.porcentaje" aria-label="Corrida en curso" />
+    @let avance = actual.avance;
+    <conc-proceso etiqueta="Corrida en curso" [porcentaje]="avance && !avance.enCola ? avance.porcentaje : null">
+      @if (avance) {
+        <p proceso-cabecera class="avance">
+          @if (avance.enCola) {
+            {{ textoDeLaCola(avance) }}
+          } @else {
+            {{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} %
+          }
+        </p>
       }
-    } @else {
-      <mat-progress-bar mode="indeterminate" aria-label="Corrida en curso" />
-    }
-    @if (sinConexion()) {
-      <p class="sin-conexion" role="alert">Sin conexión con el servidor; la corrida sigue en ejecución.</p>
-    }
+      @if (sinConexion()) {
+        <p class="sin-conexion" role="alert">Sin conexión con el servidor; la corrida sigue en ejecución.</p>
+      }
+    </conc-proceso>
   </section>
 }
 

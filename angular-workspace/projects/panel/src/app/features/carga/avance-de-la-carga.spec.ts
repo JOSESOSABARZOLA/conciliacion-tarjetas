@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { FaseDeCarga, ProgresoDeCarga } from './progreso-de-carga';
+import { AvanceDeLaCarga, FaseDeCarga } from './avance-de-la-carga';
 
 const NOMBRE = 'reporte-erp-sintetico.xlsx';
 /** 3,2 MB de 7,6 MB, en bytes. */
@@ -7,7 +7,7 @@ const CARGADOS = 3_355_443;
 const TOTAL = 7_969_178;
 
 function progreso(fase: FaseDeCarga, cargados = 0, total: number | null = null, espera?: string) {
-  const fixture = TestBed.createComponent(ProgresoDeCarga);
+  const fixture = TestBed.createComponent(AvanceDeLaCarga);
   fixture.componentRef.setInput('nombre', NOMBRE);
   fixture.componentRef.setInput('fase', fase);
   fixture.componentRef.setInput('cargados', cargados);
@@ -26,7 +26,7 @@ function progreso(fase: FaseDeCarga, cargados = 0, total: number | null = null, 
   };
 }
 
-describe('ProgresoDeCarga', () => {
+describe('AvanceDeLaCarga, sobre conc-proceso', () => {
   it('CP-RNF070-57 al subir, la barra va determinada con el porcentaje, los MB en es-EC y su etiqueta', () => {
     const { barras, anuncio, texto } = progreso('subiendo', CARGADOS, TOTAL);
     expect(texto()).toContain('Subiendo… 42 %');

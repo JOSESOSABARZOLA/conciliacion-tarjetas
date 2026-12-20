@@ -19,7 +19,6 @@ import {
   untracked,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -41,6 +40,7 @@ import { ETAPAS_DEL_CORTE, estadosDeLasEtapas, NOMBRE_DEL_TIPO, pasoActual, pend
 import { ProgresoService, Seguimiento } from '../../core/progreso/progreso';
 import { CorteActual } from './corte-actual';
 import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
+import { Proceso } from '../../shared/proceso/proceso';
 
 /** Cada cuánto se pregunta el avance: 2 s, y 10 s con la pestaña oculta (DOC-015 §5.6.2). */
 
@@ -78,6 +78,7 @@ function orden(paso: PasoDelCierre): number {
 @Component({
   selector: 'conc-corte',
   imports: [
+    Proceso,
     ImportesLegiblesPipe,
     Alerta,
     ArchivosRechazados,
@@ -92,8 +93,7 @@ function orden(paso: PasoDelCierre): number {
     NgTemplateOutlet,
     RouterLink,
     MatButtonModule,
-    MatProgressBarModule,
-  ],
+    ],
   templateUrl: './corte.html',
   styleUrl: './corte.scss',
 })

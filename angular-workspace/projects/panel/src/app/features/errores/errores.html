@@ -33,24 +33,26 @@
     <h2 id="titulo-reproceso" class="titulo-seccion">
       Reprocesando {{ actual.cuantos }} {{ actual.cuantos === 1 ? 'error' : 'errores' }}
     </h2>
-    @if (actual.avance; as avance) {
-      @if (avance.enCola) {
-        <!-- Espera su turno: sin barra al 0 % hasta que entre (AP-391). -->
-        <p>{{ textoDeLaCola(avance) }}</p>
-      } @else {
-        <p>{{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} %</p>
-        <mat-progress-bar
-          mode="determinate"
-          [value]="avance.porcentaje"
-          [attr.aria-label]="'Avance del paso ' + avance.pasoEtiqueta"
-        />
+    @let avance = actual.avance;
+    <!-- Espera su turno: sin barra al 0 % hasta que entre (AP-391). -->
+    <conc-proceso
+      [etiqueta]="avance ? 'Avance del paso ' + avance.pasoEtiqueta : 'Reproceso en curso'"
+      [porcentaje]="avance ? avance.porcentaje : null"
+      [barra]="!avance?.enCola"
+    >
+      @if (avance) {
+        <p proceso-cabecera class="linea-del-reproceso">
+          @if (avance.enCola) {
+            {{ textoDeLaCola(avance) }}
+          } @else {
+            {{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} %
+          }
+        </p>
       }
-    } @else {
-      <mat-progress-bar mode="indeterminate" aria-label="Reproceso en curso" />
-    }
-    @if (actual.sinConexion) {
-      <p class="no-cuadra" role="alert">Sin conexión con el servidor; el reproceso sigue en ejecución.</p>
-    }
+      @if (actual.sinConexion) {
+        <p class="no-cuadra" role="alert">Sin conexión con el servidor; el reproceso sigue en ejecución.</p>
+      }
+    </conc-proceso>
   </section>
 }
 

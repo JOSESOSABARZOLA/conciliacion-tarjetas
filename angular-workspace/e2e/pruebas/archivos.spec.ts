@@ -74,7 +74,7 @@ test.describe('Carga y archivos recibidos (rediseño, plan §7)', () => {
       .setInputFiles({ name: 'liquidacion-sintetica.zip', mimeType: 'application/zip', buffer: Buffer.alloc(2048, 1) });
     await page.getByRole('button', { name: 'Cargar y validar' }).click();
 
-    const progreso = page.locator('conc-progreso-de-carga');
+    const progreso = page.locator('conc-avance-de-la-carga');
     await expect(page.getByRole('progressbar', { name: 'Avance de la carga de liquidacion-sintetica.zip' })).toBeVisible();
     await expect(progreso).toContainText('liquidacion-sintetica.zip');
     await expect(page.getByRole('button', { name: 'Cargando…' })).toBeDisabled();

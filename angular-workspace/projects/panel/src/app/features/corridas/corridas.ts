@@ -5,7 +5,6 @@ import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { Component, computed, effect, inject, input, OnInit, signal, untracked } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { Icono } from '../../shared/icono/icono';
@@ -26,6 +25,7 @@ import { Alerta } from '../../shared/alerta/alerta';
 import { enColaEnPalabras } from '../../shared/formato/cola';
 import { AVISO_SIN_FECHAS_DE_LOS_VALES, fechasDeLosVales } from '../../shared/formato/formatos';
 import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
+import { Proceso } from '../../shared/proceso/proceso';
 
 const VERBOS: Record<string, string> = {
   PREPARACION: 'Preparando',
@@ -40,6 +40,7 @@ const VERBOS: Record<string, string> = {
 @Component({
   selector: 'conc-corridas',
   imports: [
+    Proceso,
     ImportesLegiblesPipe,
     Alerta,
     TarjetaDeDiagnostico,
@@ -48,7 +49,6 @@ const VERBOS: Record<string, string> = {
     EtiquetaDeEstado,
     FechaPipe,
     MatButtonModule,
-    MatProgressBarModule,
     ResultadoDeCorrida,
     ChipsDeFiltro,
     Encabezado,

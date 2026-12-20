@@ -97,26 +97,27 @@
           <!-- Sin aria-live: los números cambian cada 2 s; lo que importa lo dice la región de arriba (F23) -->
           <div class="accion avance" role="group" aria-labelledby="titulo-avance">
             <p id="titulo-avance" class="titulo-del-avance">{{ nombreDeLaUltima().enCurso }}</p>
-            @if (avance.enCola) {
-              <!-- Espera su turno: sin barra al 0 % ni tiempo estimado hasta que entre (AP-391). -->
-              <p class="texto-del-avance">{{ textoDeLaCola(avance) }}</p>
-            } @else {
-              <p class="texto-del-avance">
-                {{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} % ·
-                {{ faltan(avance.etaSegundos) }}
+            <!-- Espera su turno: sin barra al 0 % ni tiempo estimado hasta que entre (AP-391). -->
+            <conc-proceso
+              [etiqueta]="'Avance del paso ' + avance.pasoEtiqueta"
+              [porcentaje]="avance.porcentaje"
+              [barra]="!avance.enCola"
+            >
+              <p proceso-cabecera class="texto-del-avance">
+                @if (avance.enCola) {
+                  {{ textoDeLaCola(avance) }}
+                } @else {
+                  {{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} % ·
+                  {{ faltan(avance.etaSegundos) }}
+                }
               </p>
-              <mat-progress-bar
-                mode="determinate"
-                [value]="avance.porcentaje"
-                [attr.aria-label]="'Avance del paso ' + avance.pasoEtiqueta"
-              />
-            }
-            @if (sinConexion()) {
-              <p class="error" role="alert">Sin conexión con el servidor; la corrida sigue en ejecución.</p>
-            } @else {
-              <!-- La corrida es del servidor: salir no la detiene (F25) -->
-              <p class="ayuda">Puede salir de esta pantalla: la corrida no se detiene.</p>
-            }
+              @if (sinConexion()) {
+                <p class="error" role="alert">Sin conexión con el servidor; la corrida sigue en ejecución.</p>
+              } @else {
+                <!-- La corrida es del servidor: salir no la detiene (F25) -->
+                <p class="ayuda">Puede salir de esta pantalla: la corrida no se detiene.</p>
+              }
+            </conc-proceso>
           </div>
         } @else if (opera) {
           <div class="accion">

@@ -97,11 +97,11 @@
   width: 24rem;
 
   p {
-    margin: 0 0 var(--conc-espacio-1);
+    margin: 0;
   }
 
-  .ayuda {
-    margin: var(--conc-espacio-2) 0 0;
+  .titulo-del-avance {
+    margin-bottom: var(--conc-espacio-1);
   }
 }
 

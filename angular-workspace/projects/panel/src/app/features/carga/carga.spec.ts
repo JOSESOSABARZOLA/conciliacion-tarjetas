@@ -192,7 +192,7 @@ describe('Carga', () => {
     const { fixture, elemento, peticion, avanzar, exito } = await cargaEnviada();
     avanzar(420);
 
-    expect(elemento.querySelector('conc-progreso-de-carga')?.textContent).toContain('Subiendo… 42 %');
+    expect(elemento.querySelector('conc-avance-de-la-carga')?.textContent).toContain('Subiendo… 42 %');
     expect(elemento.querySelector('.elegido')).toBeNull();
     // El botón conserva el foco mientras sube (UXK-12): deshabilitado para el lector de pantalla, no para el foco
     expect(boton(elemento, 'Cargando…')?.getAttribute('aria-disabled')).toBe('true');
@@ -205,7 +205,7 @@ describe('Carga', () => {
 
     expect(peticion.cancelled).toBe(true);
     expect(exito).toHaveBeenCalledWith('Carga cancelada: el archivo no se procesó.');
-    expect(elemento.querySelector('conc-progreso-de-carga')).toBeNull();
+    expect(elemento.querySelector('conc-avance-de-la-carga')).toBeNull();
     expect(elemento.querySelector('.elegido')?.textContent).toContain('liquidacion-sintetica.zip');
     expect(boton(elemento, 'Cargar y validar')?.disabled).toBe(false);
     expect(Array.from(elemento.querySelectorAll<HTMLInputElement>('input[type="radio"]')).some((r) => r.disabled)).toBe(false);
@@ -219,15 +219,15 @@ describe('Carga', () => {
     expect(elemento.querySelector('.pie')?.textContent).toContain(
       'Ya no se puede cancelar: el servidor recibió el archivo y lo está validando.',
     );
-    expect(elemento.querySelector('conc-progreso-de-carga')?.textContent).toContain('Validando el archivo en el servidor…');
-    expect(elemento.querySelector('conc-progreso-de-carga')?.textContent).toContain('No cierre esta pantalla.');
+    expect(elemento.querySelector('conc-avance-de-la-carga')?.textContent).toContain('Validando el archivo en el servidor…');
+    expect(elemento.querySelector('conc-avance-de-la-carga')?.textContent).toContain('No cierre esta pantalla.');
 
     peticion.flush({ id: 9, estado: 'VALIDADO', totalRegistros: 120, totalMonto: '1520.30', rechazados: [] }, { status: 201, statusText: 'Created' });
     http.expectOne(recientes).flush(SIN_RECIENTES);
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(elemento.querySelector('conc-progreso-de-carga')).toBeNull();
+    expect(elemento.querySelector('conc-avance-de-la-carga')).toBeNull();
     expect(elemento.querySelector('.alerta--exito')?.textContent).toContain('Archivo recibido y validado');
     expect(boton(elemento, 'Cargar y validar')?.disabled).toBe(false);
   });
@@ -291,7 +291,7 @@ describe('Carga', () => {
   it('CP-RNF070-63 si se responde que no al salir, la pantalla se queda con su carga', async () => {
     const { componente, elemento } = await cargaEnviada(null);
     expect(await componente.puedeSalir()).toBe(false);
-    expect(elemento.querySelector('conc-progreso-de-carga')).not.toBeNull();
+    expect(elemento.querySelector('conc-avance-de-la-carga')).not.toBeNull();
   });
 });
 
