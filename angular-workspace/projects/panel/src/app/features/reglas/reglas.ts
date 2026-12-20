@@ -71,17 +71,17 @@ const TITULO_DEL_ARCHIVO: Record<string, string> = {
   styles: `
     .liquidadores {
       display: block;
-      margin-bottom: 16px;
+      margin-bottom: var(--conc-espacio-4);
     }
     h3 {
-      margin: 20px 0 8px;
+      margin: var(--conc-espacio-5) 0 var(--conc-espacio-2);
       font-size: var(--conc-tamano-cuerpo);
       line-height: var(--conc-interlinea-cuerpo);
       font-weight: 600;
     }
     details {
       border-top: 1px solid var(--conc-separador);
-      padding: 8px 0;
+      padding: var(--conc-espacio-2) 0;
     }
     summary {
       cursor: pointer;
@@ -97,13 +97,13 @@ const TITULO_DEL_ARCHIVO: Record<string, string> = {
       list-style: none;
     }
     .cambios > li {
-      padding: 12px 0;
+      padding: var(--conc-espacio-3) 0;
       border-top: 1px solid var(--conc-separador);
     }
     .cambios dl {
       display: grid;
       grid-template-columns: minmax(5rem, auto) 1fr;
-      gap: 4px 12px;
+      gap: var(--conc-espacio-1) var(--conc-espacio-3);
       margin: 0;
     }
     .cambios dt {
@@ -115,8 +115,8 @@ const TITULO_DEL_ARCHIVO: Record<string, string> = {
       overflow-wrap: anywhere;
     }
     .contenido-del-archivo {
-      margin: 8px 0 0;
-      padding: 12px;
+      margin: var(--conc-espacio-2) 0 0;
+      padding: var(--conc-espacio-3);
       border-radius: var(--conc-radio-control);
       background: var(--conc-fondo);
     }

@@ -22,13 +22,13 @@
   background: var(--conc-superficie);
   border: 1px solid var(--conc-borde);
   border-radius: var(--conc-radio-tarjeta);
-  padding: 20px 24px;
-  margin: 0 0 24px;
+  padding: var(--conc-espacio-5) var(--conc-espacio-6);
+  margin: 0 0 var(--conc-espacio-6);
   min-width: 0;
 
   > .titulo-seccion,
   > header {
-    margin-bottom: 12px;
+    margin-bottom: var(--conc-espacio-3);
   }
 }
 
@@ -58,23 +58,23 @@
   padding: 0;
 
   .tabla caption {
-    padding-inline: 24px;
+    padding-inline: var(--conc-espacio-6);
   }
 
   .tabla th:first-child,
   .tabla td:first-child {
-    padding-left: 24px;
+    padding-left: var(--conc-espacio-6);
   }
 
   .tabla th:last-child,
   .tabla td:last-child {
-    padding-right: 24px;
+    padding-right: var(--conc-espacio-6);
   }
 }
 
 .tarjeta {
   max-width: 28rem;
-  margin: 2rem auto;
+  margin: var(--conc-espacio-8) auto;
 }
 
 .campo {
@@ -85,7 +85,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
+  gap: var(--conc-espacio-4);
 }
 
 .error {
@@ -94,7 +94,7 @@
 }
 
 .resultado {
-  margin-top: 1.5rem;
+  margin-top: var(--conc-espacio-6);
 }
 
 // CUI-09: la tabla base. Encabezado fijo al desplazarse, importes a la derecha (.numero), filas de unos 40 px (D8) que
@@ -103,11 +103,11 @@
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  margin: 1rem 0;
+  margin: var(--conc-espacio-4) 0;
 
   // Un título de tabla visible es secundario: el de la sección es el h2.
   caption {
-    padding-bottom: 8px;
+    padding-bottom: var(--conc-espacio-2);
     text-align: left;
     font: var(--conc-tipo-ayuda);
     font-weight: var(--conc-peso-semi);
@@ -116,7 +116,7 @@
 
   th,
   td {
-    padding: 9px 12px;
+    padding: var(--conc-relleno-celda);
     border-bottom: 1px solid var(--conc-separador);
     text-align: left;
     vertical-align: middle;
@@ -126,8 +126,8 @@
     position: sticky;
     top: 0;
     z-index: var(--conc-capa-fija);
-    padding-top: 10px;
-    padding-bottom: 10px;
+    padding-top: var(--conc-relleno-cabecera-vertical);
+    padding-bottom: var(--conc-relleno-cabecera-vertical);
     font-size: var(--conc-tamano-leyenda);
     line-height: var(--conc-interlinea-leyenda);
     font-weight: 600;
@@ -156,8 +156,8 @@
 .regla {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  margin: 0 0 16px;
+  gap: var(--conc-espacio-2);
+  margin: 0 0 var(--conc-espacio-4);
   color: var(--conc-texto-secundario);
 
   conc-icono {
@@ -170,8 +170,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: var(--conc-espacio-3);
+  margin-bottom: var(--conc-espacio-4);
 
   mat-form-field {
     width: 12rem;
@@ -190,7 +190,7 @@
 .datos {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 0.25rem 1rem;
+  gap: var(--conc-espacio-1) var(--conc-espacio-4);
 
   dt {
     font-size: var(--conc-tamano-ayuda);
@@ -209,7 +209,7 @@
     row-gap: 0;
 
     dd + dt {
-      margin-top: 0.5rem;
+      margin-top: var(--conc-espacio-2);
     }
   }
 }
@@ -230,7 +230,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--conc-espacio-2);
 }
 
 // En una celda, las acciones siguen siendo celda: con display flex, la fila pierde su alto y su borde.
@@ -239,7 +239,7 @@
   white-space: nowrap;
 
   > * + * {
-    margin-left: 8px;
+    margin-left: var(--conc-espacio-2);
   }
 }
 
@@ -247,7 +247,7 @@
 .con-detalle {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
+  gap: var(--conc-espacio-4);
 
   @include pc.desde(pc.$escritorio) {
     &:has(> .detalle) {
@@ -256,7 +256,7 @@
   }
 
   .detalle {
-    padding: 1rem;
+    padding: var(--conc-espacio-4);
     background: var(--conc-superficie);
     border: 1px solid var(--conc-borde);
     border-radius: var(--conc-radio-tarjeta);
@@ -278,15 +278,15 @@
 .cifras-de-la-pantalla {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  gap: 16px;
-  margin: 0 0 24px;
+  gap: var(--conc-espacio-4);
+  margin: 0 0 var(--conc-espacio-6);
 }
 
 // Una lista con su panel lateral (conc-panel-lateral): al lado en pantalla ancha, encima en la estrecha.
 .lista-con-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--conc-espacio-4);
   align-items: start;
 
   @include pc.desde(pc.$escritorio) {

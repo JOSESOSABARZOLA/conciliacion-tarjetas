@@ -67,8 +67,8 @@ export interface Confirmada {
     .resumen {
       display: grid;
       grid-template-columns: max-content 1fr;
-      gap: 0.25rem 1rem;
-      margin: 0 0 1rem;
+      gap: var(--conc-espacio-1) var(--conc-espacio-4);
+      margin: 0 0 var(--conc-espacio-4);
     }
     .resumen dt {
       font-weight: 600;

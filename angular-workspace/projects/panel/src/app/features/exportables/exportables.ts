@@ -54,7 +54,7 @@ const TAMANO = 50;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: var(--conc-espacio-2);
     }
   `,
 })

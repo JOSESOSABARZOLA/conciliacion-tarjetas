@@ -1,12 +1,12 @@
 .por-exportar {
-  margin: 4px 0 16px;
+  margin: var(--conc-espacio-1) 0 var(--conc-espacio-4);
   padding: 0;
   list-style: none;
 }
 
 .campos {
   display: grid;
-  gap: 8px;
+  gap: var(--conc-espacio-2);
   justify-items: start;
 
   mat-form-field {
@@ -25,21 +25,21 @@
 // Cada condición con su icono y su texto: el color nunca va solo.
 .condiciones {
   display: grid;
-  gap: 8px;
-  margin: 4px 0 0;
+  gap: var(--conc-espacio-2);
+  margin: var(--conc-espacio-1) 0 0;
   padding: 0;
   list-style: none;
 
   li {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
-    padding: 10px 12px;
+    gap: var(--conc-espacio-2);
+    padding: var(--conc-espacio-2) var(--conc-espacio-3);
     border-radius: var(--conc-radio-control);
   }
 
   a {
-    margin-left: 4px;
+    margin-left: var(--conc-espacio-1);
   }
 
   .cumple {
@@ -64,14 +64,14 @@
 }
 
 .subtitulo {
-  margin: 0 0 12px;
+  margin: 0 0 var(--conc-espacio-3);
   font-size: var(--conc-tamano-ayuda);
   line-height: var(--conc-interlinea-ayuda);
 }
 
 conc-control {
   display: block;
-  margin: 0 0 12px;
+  margin: 0 0 var(--conc-espacio-3);
 }
 
 // Cada archivo para el ERP como un comprobante con su ciclo (AP-240).
@@ -79,8 +79,8 @@ conc-control {
   display: grid;
   // Comprobantes de al menos 320 px: caben tres en 1240 px y uno a 400 px (plan de la iteración 2, 1.14)
   grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
-  gap: 16px;
-  margin: 4px 0 0;
+  gap: var(--conc-espacio-4);
+  margin: var(--conc-espacio-1) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -88,8 +88,8 @@ conc-control {
 .comprobante {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
+  gap: var(--conc-espacio-3);
+  padding: var(--conc-espacio-4);
   border: 1px solid var(--conc-borde);
   border-radius: var(--conc-radio-control);
   background: var(--conc-fondo);
@@ -103,7 +103,7 @@ conc-control {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--conc-espacio-3);
 }
 
 .nombre {

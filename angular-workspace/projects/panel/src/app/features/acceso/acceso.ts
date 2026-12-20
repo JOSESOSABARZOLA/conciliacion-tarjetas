@@ -46,20 +46,20 @@ import { SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 48px;
-      padding: 48px;
+      gap: var(--conc-espacio-12);
+      padding: var(--conc-espacio-12);
       background: var(--conc-marca);
       color: var(--conc-sobre-marca);
     }
     .marca {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: var(--conc-espacio-3);
     }
     .placa {
       align-self: flex-start;
       display: inline-flex;
-      padding: 10px 16px;
+      padding: var(--conc-espacio-2) var(--conc-espacio-4);
       border-radius: var(--conc-radio-tarjeta);
       background: var(--conc-superficie);
     }
@@ -77,7 +77,7 @@ import { SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
     .mensaje {
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: var(--conc-espacio-4);
       max-width: 460px;
     }
     .mensaje p {
@@ -94,7 +94,7 @@ import { SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
     .promesas {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: var(--conc-espacio-3);
       margin: 0;
       padding: 0;
       list-style: none;
@@ -102,25 +102,25 @@ import { SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
     .promesas li {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: var(--conc-espacio-2);
     }
     .formulario-de-acceso {
       flex: 1 1 420px;
       display: grid;
       place-items: center;
-      padding: 48px 24px;
+      padding: var(--conc-espacio-12) var(--conc-espacio-6);
     }
     .caja {
       display: flex;
       flex-direction: column;
-      gap: 24px;
+      gap: var(--conc-espacio-6);
       width: 100%;
       max-width: 400px;
     }
     .titulo {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: var(--conc-espacio-1);
     }
     h1 {
       margin: 0;
@@ -135,7 +135,7 @@ import { SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
     form {
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: var(--conc-espacio-4);
     }
     .campo,
     .entrar {
@@ -143,9 +143,9 @@ import { SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
     }
     .nota {
       display: flex;
-      gap: 10px;
+      gap: var(--conc-espacio-2);
       margin: 0;
-      padding: 12px 14px;
+      padding: var(--conc-espacio-3) var(--conc-espacio-3);
       border-radius: var(--conc-radio-control);
       background: var(--conc-advertencia-contenedor);
       color: var(--conc-advertencia);
@@ -157,8 +157,8 @@ import { SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
     }
     @include pc.hasta(pc.$medio) {
       .presentacion {
-        gap: 24px;
-        padding: 32px 24px;
+        gap: var(--conc-espacio-6);
+        padding: var(--conc-espacio-8) var(--conc-espacio-6);
       }
       .mensaje .lema {
         font-size: var(--conc-tamano-dato);

@@ -75,7 +75,7 @@ export type ResultadoDelBloque = { hecho: ConfirmacionEnBloque } | { error: unkn
     .datos {
       display: grid;
       grid-template-columns: auto auto;
-      gap: 4px 24px;
+      gap: var(--conc-espacio-1) var(--conc-espacio-6);
       justify-content: start;
     }
     .datos dd {
@@ -85,7 +85,7 @@ export type ResultadoDelBloque = { hecho: ConfirmacionEnBloque } | { error: unkn
     .elegidas {
       max-height: 14rem;
       overflow: auto;
-      padding-left: 20px;
+      padding-left: var(--conc-espacio-5);
     }
     .error {
       color: var(--conc-peligro);

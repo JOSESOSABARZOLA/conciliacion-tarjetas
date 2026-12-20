@@ -95,7 +95,7 @@ function esObjeto(valor: unknown): valor is Record<string, unknown> {
   templateUrl: './auditoria.html',
   styles: `
     .filtros {
-      margin-bottom: 8px;
+      margin-bottom: var(--conc-espacio-2);
     }
     .filtros .eventos {
       width: 18rem;
@@ -106,7 +106,7 @@ function esObjeto(valor: unknown): valor is Record<string, unknown> {
     .ficha {
       display: grid;
       grid-template-columns: max-content 1fr;
-      gap: 4px 12px;
+      gap: var(--conc-espacio-1) var(--conc-espacio-3);
       margin: 0;
     }
     .ficha dt {
@@ -119,10 +119,10 @@ function esObjeto(valor: unknown): valor is Record<string, unknown> {
     }
     conc-comparador {
       display: block;
-      margin-top: 20px;
+      margin-top: var(--conc-espacio-5);
     }
     .sin-cambio {
-      margin: 20px 0 0;
+      margin: var(--conc-espacio-5) 0 0;
     }
   `,
 })

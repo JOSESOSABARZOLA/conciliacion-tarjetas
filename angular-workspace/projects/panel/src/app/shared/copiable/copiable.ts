@@ -34,7 +34,7 @@ import { Icono } from '../icono/icono';
     :host {
       display: inline-flex;
       align-items: center;
-      gap: 2px;
+      gap: var(--conc-espacio-1);
       max-width: 100%;
     }
     .valor {
@@ -49,7 +49,7 @@ import { Icono } from '../icono/icono';
       --mat-icon-button-state-layer-size: 32px;
       width: 32px;
       height: 32px;
-      padding: 6px;
+      padding: var(--conc-espacio-1);
       font-size: var(--conc-tamano-cuerpo);
     }
   `,

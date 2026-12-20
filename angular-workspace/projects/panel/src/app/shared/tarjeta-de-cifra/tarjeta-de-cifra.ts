@@ -50,7 +50,7 @@ export interface EnlaceDeTarjeta {
     .cifra {
       height: 100%;
       box-sizing: border-box;
-      padding: 16px 20px;
+      padding: var(--conc-espacio-4) var(--conc-espacio-5);
       background: var(--conc-superficie);
       border: 1px solid var(--conc-borde);
       border-radius: var(--conc-radio-tarjeta);
@@ -66,7 +66,7 @@ export interface EnlaceDeTarjeta {
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: var(--conc-espacio-2);
     }
     .etiqueta {
       margin: 0;
@@ -78,9 +78,9 @@ export interface EnlaceDeTarjeta {
     .motivo {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: var(--conc-espacio-1);
       min-height: 24px;
-      padding: 0 10px 0 6px;
+      padding: 0 var(--conc-espacio-2) 0 var(--conc-espacio-1);
       border-radius: var(--conc-radio-pildora);
       font-size: var(--conc-tamano-leyenda);
       line-height: var(--conc-interlinea-leyenda);
@@ -97,8 +97,8 @@ export interface EnlaceDeTarjeta {
     .valor {
       display: flex;
       align-items: center;
-      gap: 8px;
-      margin: 6px 0 0;
+      gap: var(--conc-espacio-2);
+      margin: var(--conc-espacio-1) 0 0;
       font-size: var(--conc-tamano-titulo);
       line-height: var(--conc-interlinea-titulo);
       font-weight: 700;
@@ -111,7 +111,7 @@ export interface EnlaceDeTarjeta {
       color: var(--conc-exito);
     }
     .detalle {
-      margin: 2px 0 0;
+      margin: var(--conc-espacio-1) 0 0;
       font-size: var(--conc-tamano-ayuda);
       line-height: var(--conc-interlinea-ayuda);
       color: var(--conc-texto-secundario);
@@ -119,7 +119,7 @@ export interface EnlaceDeTarjeta {
     }
     .enlace {
       display: inline-block;
-      margin-top: 8px;
+      margin-top: var(--conc-espacio-2);
       font-weight: 600;
     }
   `,

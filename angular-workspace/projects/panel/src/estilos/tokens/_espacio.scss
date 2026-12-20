@@ -9,6 +9,13 @@
   --conc-espacio-6: 24px;
   --conc-espacio-8: 32px;
   --conc-espacio-10: 40px;
+  --conc-espacio-12: 48px;
+
+  // Rellenos de componente que no caen en la escala porque derivan de una medida aprobada (UXM-09, P3):
+  // la celda y la cabecera de tabla, del alto de fila de 40 px; la etiqueta de estado, de DESIGN.md.
+  --conc-relleno-celda: 9px 12px;
+  --conc-relleno-cabecera-vertical: 10px;
+  --conc-relleno-etiqueta: 0 10px 0 6px;
 
   // Controles y filas de 40 px (D8).
   --conc-alto-control: 40px;

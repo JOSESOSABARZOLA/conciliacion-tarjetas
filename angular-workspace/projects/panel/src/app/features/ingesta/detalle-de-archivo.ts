@@ -46,7 +46,7 @@ export interface DatosDelDetalle {
     .ficha {
       display: grid;
       grid-template-columns: max-content 1fr;
-      gap: 4px 12px;
+      gap: var(--conc-espacio-1) var(--conc-espacio-3);
       margin: 0;
     }
     .ficha dt {
@@ -62,18 +62,18 @@ export interface DatosDelDetalle {
     }
     section,
     .anulacion {
-      margin-top: 20px;
-      padding-top: 16px;
+      margin-top: var(--conc-espacio-5);
+      padding-top: var(--conc-espacio-4);
       border-top: 1px solid var(--conc-separador);
     }
     h3 {
-      margin: 0 0 8px;
+      margin: 0 0 var(--conc-espacio-2);
       font-size: var(--conc-tamano-cuerpo);
       line-height: var(--conc-interlinea-cuerpo);
       font-weight: 600;
     }
     .descarga {
-      margin-top: 16px;
+      margin-top: var(--conc-espacio-4);
     }
     .anulacion p {
       margin: 0 0 var(--conc-espacio-3);

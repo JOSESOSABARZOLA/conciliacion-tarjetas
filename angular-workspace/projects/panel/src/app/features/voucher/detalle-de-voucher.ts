@@ -95,9 +95,9 @@ function listaDeOrigen(estado: unknown): string | null {
     .franja {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-      gap: 12px 24px;
-      margin: 0 0 24px;
-      padding: 16px 20px;
+      gap: var(--conc-espacio-3) var(--conc-espacio-6);
+      margin: 0 0 var(--conc-espacio-6);
+      padding: var(--conc-espacio-4) var(--conc-espacio-5);
       align-items: end;
       background: var(--conc-superficie);
       border: 1px solid var(--conc-borde);
@@ -106,7 +106,7 @@ function listaDeOrigen(estado: unknown): string | null {
     .franja div {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: var(--conc-espacio-1);
       min-width: 0;
     }
     .franja dt {
@@ -129,7 +129,7 @@ function listaDeOrigen(estado: unknown): string | null {
     .cuerpo {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      gap: 0 24px;
+      gap: 0 var(--conc-espacio-6);
       align-items: start;
     }
     @include pc.desde(pc.$amplio) {
@@ -149,15 +149,15 @@ function listaDeOrigen(estado: unknown): string | null {
     }
     .calculos,
     .linea-de-tiempo {
-      margin: 8px 0 0;
+      margin: var(--conc-espacio-2) 0 0;
       padding: 0;
       list-style: none;
     }
     .calculos li {
       display: flex;
       justify-content: space-between;
-      gap: 12px;
-      padding: 10px 0;
+      gap: var(--conc-espacio-3);
+      padding: var(--conc-espacio-2) 0;
       border-top: 1px solid var(--conc-separador);
     }
     .calculos li:first-child {
@@ -172,11 +172,11 @@ function listaDeOrigen(estado: unknown): string | null {
       white-space: nowrap;
     }
     .linea-de-tiempo {
-      margin-bottom: 16px;
+      margin-bottom: var(--conc-espacio-4);
     }
     .linea-de-tiempo li {
       position: relative;
-      padding: 0 0 12px 20px;
+      padding: 0 0 var(--conc-espacio-3) var(--conc-espacio-5);
     }
     .linea-de-tiempo li::before {
       content: '';
@@ -194,7 +194,7 @@ function listaDeOrigen(estado: unknown): string | null {
     .seccion dl {
       display: grid;
       grid-template-columns: max-content 1fr;
-      gap: 4px 16px;
+      gap: var(--conc-espacio-1) var(--conc-espacio-4);
       // En pantalla estrecha, cada dato bajo su nombre, como las demás listas de datos (UXQ-03, AP-431; WCAG 1.4.10)
       @include pc.hasta(pc.$medio) {
         grid-template-columns: minmax(0, 1fr);
@@ -203,7 +203,7 @@ function listaDeOrigen(estado: unknown): string | null {
     }
     .seccion dd + dt {
       @include pc.hasta(pc.$medio) {
-        margin-top: 8px;
+        margin-top: var(--conc-espacio-2);
       }
     }
     .seccion dt {
@@ -216,9 +216,9 @@ function listaDeOrigen(estado: unknown): string | null {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
-      margin-top: 12px;
-      padding: 8px 12px;
+      gap: var(--conc-espacio-2);
+      margin-top: var(--conc-espacio-3);
+      padding: var(--conc-espacio-2) var(--conc-espacio-3);
       border-radius: var(--conc-radio-control);
       background: var(--conc-advertencia-contenedor);
       color: var(--conc-advertencia);

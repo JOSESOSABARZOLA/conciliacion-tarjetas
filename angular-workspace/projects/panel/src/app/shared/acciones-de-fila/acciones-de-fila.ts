@@ -55,7 +55,7 @@ export interface AccionDeFila {
     :host {
       display: inline-flex;
       flex-wrap: wrap;
-      gap: 0.25rem;
+      gap: var(--conc-espacio-1);
     }
     .destructiva {
       color: var(--conc-peligro);

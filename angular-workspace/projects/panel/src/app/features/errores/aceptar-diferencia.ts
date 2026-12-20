@@ -79,12 +79,12 @@ export interface DiferenciaAceptada {
     .cifras > div {
       display: flex;
       justify-content: space-between;
-      gap: 1rem;
+      gap: var(--conc-espacio-4);
     }
     .opciones {
       display: flex;
       flex-direction: column;
-      margin-bottom: 1rem;
+      margin-bottom: var(--conc-espacio-4);
     }
     .error-de-campo {
       color: var(--conc-peligro);

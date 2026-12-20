@@ -90,15 +90,15 @@ function voucherPorEnfocar(estado: unknown): number | null {
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px 16px;
-      margin-bottom: 16px;
+      gap: var(--conc-espacio-3) var(--conc-espacio-4);
+      margin-bottom: var(--conc-espacio-4);
     }
     .busqueda {
       width: 18rem;
       max-width: 100%;
     }
     .busqueda conc-icono {
-      margin: 0 4px 0 12px;
+      margin: 0 var(--conc-espacio-1) 0 var(--conc-espacio-3);
       color: var(--conc-texto-secundario);
     }
     .filtros {
@@ -107,7 +107,7 @@ function voucherPorEnfocar(estado: unknown): number | null {
     .paginas {
       justify-content: flex-end;
       align-items: center;
-      margin-top: 12px;
+      margin-top: var(--conc-espacio-3);
     }
   `,
   templateUrl: './transacciones-del-corte.html',

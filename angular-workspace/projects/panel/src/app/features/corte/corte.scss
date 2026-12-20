@@ -12,9 +12,9 @@
   // Arriba: el título del paso y su acción (o la corrida en curso) empiezan a la misma altura
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px 24px;
+  gap: var(--conc-espacio-4) var(--conc-espacio-6);
   margin: 0;
-  padding: 20px 24px;
+  padding: var(--conc-espacio-5) var(--conc-espacio-6);
   border-top: 1px solid var(--conc-borde);
 }
 
@@ -22,7 +22,7 @@
   display: flex;
   flex: 1 1 26rem;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--conc-espacio-1);
   min-width: 0;
 
   p {
@@ -90,14 +90,14 @@
   min-width: 0;
   max-width: 100%;
   --mat-button-filled-container-height: 44px;
-  --mat-button-filled-horizontal-padding: 20px;
+  --mat-button-filled-horizontal-padding: var(--conc-espacio-5);
 }
 
 .avance {
   width: 24rem;
 
   p {
-    margin: 0 0 6px;
+    margin: 0 0 var(--conc-espacio-1);
   }
 
   .ayuda {
@@ -123,27 +123,27 @@
 .cerrado {
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
+  gap: var(--conc-espacio-2);
   font-weight: 600;
   color: var(--conc-exito);
 }
 
 // El título al que lleva «Ver la corrida», sin quedar bajo la barra fija.
 [tabindex='-1'] {
-  scroll-margin-top: calc(var(--conc-alto-barra) + 32px);
+  scroll-margin-top: calc(var(--conc-alto-barra) + var(--conc-espacio-8));
 }
 
 .aviso-de-rechazados {
   display: block;
-  margin-bottom: 16px;
+  margin-bottom: var(--conc-espacio-4);
 }
 
 .nota {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--conc-espacio-2);
   margin: 0;
-  padding: 10px 12px;
+  padding: var(--conc-espacio-2) var(--conc-espacio-3);
   border-radius: var(--conc-radio-control);
   background: var(--conc-informacion-contenedor);
   color: var(--conc-informacion);
@@ -166,7 +166,7 @@
 .resumen-del-corte {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0 24px;
+  gap: 0 var(--conc-espacio-6);
   // Cada columna con su alto: la lateral no se estira al alto del balance (plan de la iteración 2, 1.13)
   align-items: start;
 
@@ -185,7 +185,7 @@
   list-style: none;
 
   li {
-    padding: 10px 0;
+    padding: var(--conc-espacio-2) 0;
     border-top: 1px solid var(--conc-separador);
   }
 
@@ -202,7 +202,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 8px;
+    gap: var(--conc-espacio-1) var(--conc-espacio-2);
   }
 
   .nombre-de-corrida {
@@ -210,7 +210,7 @@
   }
 
   .ayuda {
-    margin-top: 2px;
+    margin-top: var(--conc-espacio-1);
   }
 
   // La puerta a su composición (F14): un enlace de texto, como los de la franja de etapas
@@ -231,9 +231,9 @@
     display: grid;
     grid-template-columns: 20px 1fr auto;
     align-items: center;
-    gap: 10px;
+    gap: var(--conc-espacio-2);
     min-height: 40px;
-    padding: 8px 0;
+    padding: var(--conc-espacio-2) 0;
     border-top: 1px solid var(--conc-separador);
   }
 

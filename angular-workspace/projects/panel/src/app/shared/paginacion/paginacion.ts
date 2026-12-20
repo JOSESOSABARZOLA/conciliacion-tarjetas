@@ -70,8 +70,8 @@ export interface MetadatosDePagina {
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px 16px;
-      margin-top: 12px;
+      gap: var(--conc-espacio-2) var(--conc-espacio-4);
+      margin-top: var(--conc-espacio-3);
       font-size: var(--conc-tamano-ayuda);
       line-height: var(--conc-interlinea-ayuda);
       color: var(--conc-texto-secundario);
@@ -84,7 +84,7 @@ export interface MetadatosDePagina {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: var(--conc-espacio-2);
     }
     .tamano {
       display: inline-flex;
@@ -101,7 +101,7 @@ export interface MetadatosDePagina {
       background: var(--conc-superficie);
     }
     .numero-de-pagina {
-      margin-right: 4px;
+      margin-right: var(--conc-espacio-1);
       font-variant-numeric: tabular-nums;
     }
   `,

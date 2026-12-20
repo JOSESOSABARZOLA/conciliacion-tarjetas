@@ -24,10 +24,10 @@ import { formatearImporte } from '../../shared/formato/formatos';
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px 12px;
+      gap: var(--conc-espacio-2) var(--conc-espacio-3);
     }
     .sello {
-      margin: 4px 0 12px;
+      margin: var(--conc-espacio-1) 0 var(--conc-espacio-3);
       font-size: var(--conc-tamano-ayuda);
       line-height: var(--conc-interlinea-ayuda);
     }
@@ -38,7 +38,7 @@ import { formatearImporte } from '../../shared/formato/formatos';
     .cuerpo {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      gap: 16px 32px;
+      gap: var(--conc-espacio-4) var(--conc-espacio-8);
       align-items: start;
     }
     @include pc.desde(pc.$amplio) {
@@ -50,19 +50,19 @@ import { formatearImporte } from '../../shared/formato/formatos';
       margin: 0;
     }
     h3 {
-      margin: 20px 0 8px;
+      margin: var(--conc-espacio-5) 0 var(--conc-espacio-2);
       font-size: var(--conc-tamano-cuerpo);
       line-height: var(--conc-interlinea-cuerpo);
       font-weight: 600;
     }
     .avisos {
       margin: 0;
-      padding-left: 20px;
+      padding-left: var(--conc-espacio-5);
       color: var(--conc-advertencia);
     }
     .insumos {
       margin: 0;
-      padding-left: 20px;
+      padding-left: var(--conc-espacio-5);
     }
     .insumos .huella {
       display: block;

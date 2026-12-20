@@ -98,7 +98,7 @@ const LISTA_EN_LA_DIRECCION = {
     }
     conc-resultado-de-lote {
       display: block;
-      margin-bottom: 16px;
+      margin-bottom: var(--conc-espacio-4);
     }
   `,
 })

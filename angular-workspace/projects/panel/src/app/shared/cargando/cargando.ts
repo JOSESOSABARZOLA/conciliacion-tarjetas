@@ -38,8 +38,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
     .cargando {
       display: flex;
       flex-direction: column;
-      gap: 0.6rem;
-      padding: 1rem 0;
+      gap: var(--conc-espacio-2);
+      padding: var(--conc-espacio-4) 0;
     }
     .linea {
       height: 1rem;

@@ -149,7 +149,7 @@ const VEN_EL_ERP = [...OPERAN, 'AUDITOR'];
       display: inline-block;
       min-width: 1.25rem;
       margin-left: var(--conc-espacio-2);
-      padding: 0 6px;
+      padding: 0 var(--conc-espacio-1);
       border-radius: var(--conc-radio-pildora);
       font: var(--conc-tipo-leyenda);
       font-weight: var(--conc-peso-semi);

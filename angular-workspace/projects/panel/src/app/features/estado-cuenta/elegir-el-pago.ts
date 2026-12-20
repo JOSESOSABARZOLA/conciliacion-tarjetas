@@ -77,10 +77,10 @@ export interface PagoElegido {
     .creditos {
       display: flex;
       flex-direction: column;
-      gap: 0.25rem;
+      gap: var(--conc-espacio-1);
       border: none;
       padding: 0;
-      margin: 0 0 1rem;
+      margin: 0 0 var(--conc-espacio-4);
     }
     .concepto {
       display: block;

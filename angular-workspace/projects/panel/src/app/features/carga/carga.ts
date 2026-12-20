@@ -93,8 +93,8 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       display: flex;
       flex-wrap: wrap;
       align-items: flex-start;
-      gap: 16px;
-      margin-bottom: 24px;
+      gap: var(--conc-espacio-4);
+      margin-bottom: var(--conc-espacio-6);
     }
     .seccion {
       margin: 0;
@@ -114,14 +114,14 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
     .formulario-de-carga {
       display: flex;
       flex-direction: column;
-      gap: 24px;
-      padding: 24px;
+      gap: var(--conc-espacio-6);
+      padding: var(--conc-espacio-6);
     }
     .leyenda {
       display: flex;
       align-items: center;
-      gap: 10px;
-      margin: 0 0 10px;
+      gap: var(--conc-espacio-2);
+      margin: 0 0 var(--conc-espacio-2);
       padding: 0;
       font-size: var(--conc-tamano-ayuda);
       line-height: var(--conc-interlinea-ayuda);
@@ -149,13 +149,13 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
     .opciones {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 10px;
+      gap: var(--conc-espacio-2);
     }
     .opcion {
       display: flex;
       align-items: flex-start;
-      gap: 12px;
-      padding: 14px 16px;
+      gap: var(--conc-espacio-3);
+      padding: var(--conc-espacio-3) var(--conc-espacio-4);
       border: 1px solid var(--conc-borde-control);
       border-radius: var(--conc-radio-control);
       background: var(--conc-superficie);
@@ -179,7 +179,7 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
     .texto-de-opcion {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: var(--conc-espacio-1);
     }
     .nombre {
       font-weight: 600;
@@ -192,8 +192,8 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
-      padding: 32px 24px;
+      gap: var(--conc-espacio-2);
+      padding: var(--conc-espacio-8) var(--conc-espacio-6);
       border: 2px dashed var(--conc-borde-zona);
       border-radius: var(--conc-radio-tarjeta);
       background: var(--conc-marca-tenue);
@@ -224,9 +224,9 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
     .elegido {
       display: flex;
       align-items: center;
-      gap: 12px;
-      margin-top: 10px;
-      padding: 4px 4px 4px 14px;
+      gap: var(--conc-espacio-3);
+      margin-top: var(--conc-espacio-2);
+      padding: var(--conc-espacio-1) var(--conc-espacio-1) var(--conc-espacio-1) var(--conc-espacio-3);
       border: 1px solid var(--conc-borde);
       border-radius: var(--conc-radio-control);
     }
@@ -243,16 +243,16 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       flex-wrap: wrap;
       align-items: center;
       justify-content: flex-end;
-      gap: 8px 12px;
-      padding-top: 16px;
+      gap: var(--conc-espacio-2) var(--conc-espacio-3);
+      padding-top: var(--conc-espacio-4);
       border-top: 1px solid var(--conc-separador);
     }
     .recientes {
       flex: 1 1 300px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      padding: 20px;
+      gap: var(--conc-espacio-3);
+      padding: var(--conc-espacio-5);
     }
     .recientes .titulo-seccion {
       margin: 0;
@@ -266,8 +266,8 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
     }
     .recientes li {
       display: flex;
-      gap: 10px;
-      padding: 10px 0;
+      gap: var(--conc-espacio-2);
+      padding: var(--conc-espacio-2) 0;
       border-top: 1px solid var(--conc-separador);
     }
     .recientes li conc-icono {
@@ -308,7 +308,7 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
     .lista-de-resultados {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: var(--conc-espacio-2);
       margin: 0;
       padding: 0;
       list-style: none;
@@ -317,7 +317,7 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px 10px;
+      gap: var(--conc-espacio-1) var(--conc-espacio-2);
     }
   `,
 })

@@ -52,8 +52,8 @@ export interface Miga {
     .migas ol {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
-      margin: 0 0 12px;
+      gap: var(--conc-espacio-1);
+      margin: 0 0 var(--conc-espacio-3);
       padding: 0;
       list-style: none;
       font-size: var(--conc-tamano-ayuda);
@@ -63,7 +63,7 @@ export interface Miga {
     .migas li + li::before {
       /* El separador es decorativo: el lector de pantalla no lo lee */
       content: '/' / '';
-      margin-right: 6px;
+      margin-right: var(--conc-espacio-1);
       color: var(--conc-borde-control);
     }
     .migas a {
@@ -71,7 +71,7 @@ export interface Miga {
     }
     .migas .volver {
       display: inline-block;
-      margin: 0 0 12px;
+      margin: 0 0 var(--conc-espacio-3);
       font-size: var(--conc-tamano-ayuda);
       line-height: var(--conc-interlinea-ayuda);
     }

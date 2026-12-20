@@ -111,7 +111,7 @@ const LISTA_EN_LA_DIRECCION = {
 
     .contador {
       margin: 0;
-      padding: 2px 10px;
+      padding: var(--conc-espacio-1) var(--conc-espacio-2);
       border-radius: var(--conc-radio-pildora);
       background: var(--conc-advertencia-contenedor);
       color: var(--conc-advertencia);
@@ -122,8 +122,8 @@ const LISTA_EN_LA_DIRECCION = {
     .regla {
       display: flex;
       align-items: flex-start;
-      gap: 8px;
-      margin: -8px 0 20px;
+      gap: var(--conc-espacio-2);
+      margin: -8px 0 var(--conc-espacio-5);
       font-size: var(--conc-tamano-ayuda);
       line-height: var(--conc-interlinea-ayuda);
       color: var(--conc-texto-secundario);
@@ -133,21 +133,21 @@ const LISTA_EN_LA_DIRECCION = {
       margin-top: 1px;
     }
     .cuantos {
-      margin: 0 0 8px;
+      margin: 0 0 var(--conc-espacio-2);
     }
     .elegir-todos {
-      margin-bottom: 8px;
+      margin-bottom: var(--conc-espacio-2);
     }
     .cruces {
       display: grid;
-      gap: 16px;
+      gap: var(--conc-espacio-4);
       margin: 0;
       padding: 0;
       list-style: none;
     }
     .cruce {
       min-width: 0;
-      padding: 16px 20px;
+      padding: var(--conc-espacio-4) var(--conc-espacio-5);
       background: var(--conc-superficie);
       border: 1px solid var(--conc-borde);
       border-radius: var(--conc-radio-tarjeta);
@@ -160,7 +160,7 @@ const LISTA_EN_LA_DIRECCION = {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px 12px;
+      gap: var(--conc-espacio-2) var(--conc-espacio-3);
     }
     .cabecera h2 {
       margin: 0;
@@ -176,9 +176,9 @@ const LISTA_EN_LA_DIRECCION = {
     .por-que {
       display: flex;
       align-items: flex-start;
-      gap: 8px;
-      margin: 12px 0;
-      padding: 8px 12px;
+      gap: var(--conc-espacio-2);
+      margin: var(--conc-espacio-3) 0;
+      padding: var(--conc-espacio-2) var(--conc-espacio-3);
       border-radius: var(--conc-radio-control);
       background: var(--conc-advertencia-contenedor);
       color: var(--conc-advertencia);
@@ -190,8 +190,8 @@ const LISTA_EN_LA_DIRECCION = {
     .desplegar {
       height: auto;
       min-height: 40px;
-      margin: 0 0 8px;
-      padding-block: 8px;
+      margin: 0 0 var(--conc-espacio-2);
+      padding-block: var(--conc-espacio-2);
       justify-content: flex-start;
       text-align: start;
     }
@@ -212,25 +212,25 @@ const LISTA_EN_LA_DIRECCION = {
     }
     conc-resultado-de-lote {
       display: block;
-      margin-bottom: 16px;
+      margin-bottom: var(--conc-espacio-4);
     }
     .error-del-cruce {
-      margin-top: 12px;
+      margin-top: var(--conc-espacio-3);
     }
     .importe-del-titulo {
       font-variant-numeric: tabular-nums;
     }
     .otras {
-      margin-top: 16px;
+      margin-top: var(--conc-espacio-4);
     }
     .otras h3 {
-      margin: 0 0 8px;
+      margin: 0 0 var(--conc-espacio-2);
       font-size: var(--conc-tamano-cuerpo);
       line-height: var(--conc-interlinea-cuerpo);
       font-weight: 600;
     }
     .otras p {
-      margin: 8px 0 0;
+      margin: var(--conc-espacio-2) 0 0;
     }
     .no-coincide {
       font-weight: 600;
@@ -240,8 +240,8 @@ const LISTA_EN_LA_DIRECCION = {
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px 16px;
-      margin-top: 12px;
+      gap: var(--conc-espacio-2) var(--conc-espacio-4);
+      margin-top: var(--conc-espacio-3);
     }
     .pie .acciones {
       margin-left: auto;

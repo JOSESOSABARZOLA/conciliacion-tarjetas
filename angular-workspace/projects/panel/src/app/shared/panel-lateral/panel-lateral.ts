@@ -107,20 +107,20 @@ let siguienteId = 0;
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
-      gap: 8px;
-      padding: 16px 16px 12px 20px;
+      gap: var(--conc-espacio-2);
+      padding: var(--conc-espacio-4) var(--conc-espacio-4) var(--conc-espacio-3) var(--conc-espacio-5);
       background: var(--conc-superficie);
       border-bottom: 1px solid var(--conc-separador);
     }
     .sobretitulo {
-      margin: 0 0 2px;
+      margin: 0 0 var(--conc-espacio-1);
       font-size: var(--conc-tamano-leyenda);
       line-height: var(--conc-interlinea-leyenda);
       font-weight: 600;
       color: var(--conc-texto-secundario);
     }
     .cuerpo {
-      padding: 16px 20px 20px;
+      padding: var(--conc-espacio-4) var(--conc-espacio-5) var(--conc-espacio-5);
     }
   `,
 })

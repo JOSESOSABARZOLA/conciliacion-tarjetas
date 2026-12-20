@@ -53,7 +53,7 @@ const PARA_EL_LECTOR: Record<Avance, string> = {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.5rem;
+      gap: var(--conc-espacio-2);
       margin: 0;
       padding: 0;
       list-style: none;
@@ -63,13 +63,13 @@ const PARA_EL_LECTOR: Record<Avance, string> = {
     li {
       display: inline-flex;
       align-items: center;
-      gap: 0.375rem;
+      gap: var(--conc-espacio-1);
     }
     li:not(:last-child)::after {
       content: '';
       width: 1.5rem;
       height: 2px;
-      margin-left: 0.25rem;
+      margin-left: var(--conc-espacio-1);
       background: var(--conc-borde-control);
     }
     .hecho conc-icono {

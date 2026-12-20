@@ -51,13 +51,13 @@ const DECIMALES = new Intl.NumberFormat('es-EC', { minimumFractionDigits: 1, max
   styles: `
     :host {
       display: block;
-      margin-top: 10px;
+      margin-top: var(--conc-espacio-2);
     }
     .progreso {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      padding: 12px 14px;
+      gap: var(--conc-espacio-2);
+      padding: var(--conc-espacio-3) var(--conc-espacio-3);
       border: 1px solid var(--conc-borde);
       border-radius: var(--conc-radio-control);
       background: var(--conc-superficie);
@@ -65,7 +65,7 @@ const DECIMALES = new Intl.NumberFormat('es-EC', { minimumFractionDigits: 1, max
     .cabecera {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: var(--conc-espacio-3);
     }
     .nombre {
       flex: 1;

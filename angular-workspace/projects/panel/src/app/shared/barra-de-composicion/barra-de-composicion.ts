@@ -98,9 +98,9 @@ export interface SegmentoDeComposicion {
     }
     .barra {
       display: flex;
-      gap: 2px;
+      gap: var(--conc-espacio-1);
       height: 14px;
-      margin-bottom: 12px;
+      margin-bottom: var(--conc-espacio-3);
       border-radius: var(--conc-radio-pildora);
       overflow: hidden;
       background: var(--conc-separador);

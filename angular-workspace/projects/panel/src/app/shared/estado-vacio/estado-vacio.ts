@@ -36,8 +36,8 @@ export const ICONO_DEL_VACIO: Readonly<Record<TipoDeVacio, NombreDeIcono>> = {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 8px;
-      padding: 32px 16px;
+      gap: var(--conc-espacio-2);
+      padding: var(--conc-espacio-8) var(--conc-espacio-4);
       text-align: center;
     }
     .ico {

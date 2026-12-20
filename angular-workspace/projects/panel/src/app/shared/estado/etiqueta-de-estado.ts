@@ -20,9 +20,9 @@ import { DominioDeEstado, estadoLegible } from './catalogo-de-estados';
     .estado {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: var(--conc-espacio-1);
       min-height: 24px;
-      padding: 0 10px 0 6px;
+      padding: var(--conc-relleno-etiqueta);
       border-radius: var(--conc-radio-pildora);
       font-size: var(--conc-tamano-leyenda);
       line-height: var(--conc-interlinea-leyenda);

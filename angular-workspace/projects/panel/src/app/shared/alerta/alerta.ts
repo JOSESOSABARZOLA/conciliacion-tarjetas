@@ -76,7 +76,7 @@ const ICONO_DEL_PAPEL: Record<PapelDeAlerta, NombreDeIcono> = {
     .alerta--franja {
       align-items: center;
       gap: var(--conc-espacio-2);
-      padding: 6px var(--conc-espacio-8);
+      padding: var(--conc-espacio-1) var(--conc-espacio-8);
       border-left: 0;
       border-radius: 0;
       font: var(--conc-tipo-leyenda);

@@ -59,14 +59,14 @@ const VERBOS: Record<string, string> = {
   styles: `
     conc-chips-de-filtro {
       display: block;
-      margin-bottom: 16px;
+      margin-bottom: var(--conc-espacio-4);
     }
     .cabecera-cortes {
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
-      gap: 4px 16px;
+      gap: var(--conc-espacio-1) var(--conc-espacio-4);
     }
     .subtitulo {
       margin: 0;
@@ -82,14 +82,14 @@ const VERBOS: Record<string, string> = {
     .en-curso {
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      padding: 16px 20px;
+      gap: var(--conc-espacio-3);
+      padding: var(--conc-espacio-4) var(--conc-espacio-5);
     }
     .cabecera-en-curso {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px 12px;
+      gap: var(--conc-espacio-2) var(--conc-espacio-3);
     }
     .cabecera-en-curso .numero-de-corrida {
       margin: 0;
@@ -100,7 +100,7 @@ const VERBOS: Record<string, string> = {
     }
     .numero-de-corrida {
       display: block;
-      margin-top: 2px;
+      margin-top: var(--conc-espacio-1);
       font-size: var(--conc-tamano-ayuda);
       line-height: var(--conc-interlinea-ayuda);
     }
@@ -125,9 +125,9 @@ const VERBOS: Record<string, string> = {
     .nota {
       display: flex;
       align-items: flex-start;
-      gap: 8px;
-      margin: 0 0 16px;
-      padding: 10px 12px;
+      gap: var(--conc-espacio-2);
+      margin: 0 0 var(--conc-espacio-4);
+      padding: var(--conc-espacio-2) var(--conc-espacio-3);
       border-radius: var(--conc-radio-control);
       background: var(--conc-informacion-contenedor);
       color: var(--conc-informacion);

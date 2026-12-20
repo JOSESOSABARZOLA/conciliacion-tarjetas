@@ -21,21 +21,21 @@
   --mat-sidenav-container-divider-color: transparent;
   --mat-sidenav-container-shape: 0;
   width: var(--conc-ancho-menu);
-  padding: 20px 12px 24px;
+  padding: var(--conc-espacio-5) var(--conc-espacio-3) var(--conc-espacio-6);
 }
 
 .marca {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
-  padding: 0 8px 16px;
+  gap: var(--conc-espacio-2);
+  padding: 0 var(--conc-espacio-2) var(--conc-espacio-4);
 }
 
 // El logotipo sobre una placa blanca, para que conserve sus colores sobre el azul.
 .placa {
   display: inline-flex;
-  padding: 6px 12px;
+  padding: var(--conc-espacio-1) var(--conc-espacio-3);
   border-radius: var(--conc-radio-control);
   background: var(--conc-sobre-marca);
 
@@ -58,7 +58,7 @@
 }
 
 .grupo {
-  margin: 20px 12px 6px;
+  margin: var(--conc-espacio-5) var(--conc-espacio-3) var(--conc-espacio-1);
   font-size: var(--conc-tamano-leyenda);
   line-height: var(--conc-interlinea-leyenda);
   font-weight: 600;
@@ -70,7 +70,7 @@
 .menu ul {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--conc-espacio-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -79,9 +79,9 @@
 .menu a {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--conc-espacio-2);
   min-height: 40px;
-  padding: 0 12px;
+  padding: 0 var(--conc-espacio-3);
   border-radius: var(--conc-radio-control);
   color: var(--conc-sobre-marca);
   text-decoration: none;
@@ -121,9 +121,9 @@
   z-index: var(--conc-capa-barra);
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--conc-espacio-3);
   min-height: var(--conc-alto-barra);
-  padding: 0 32px;
+  padding: 0 var(--conc-espacio-8);
   background: var(--conc-superficie);
   border-bottom: 1px solid var(--conc-borde);
 }
@@ -172,7 +172,7 @@
   width: 100%;
   max-width: var(--conc-ancho-pagina);
   margin: 0 auto;
-  padding: 24px 32px 48px;
+  padding: var(--conc-espacio-6) var(--conc-espacio-8) var(--conc-espacio-12);
 }
 
 .contenido.con-panel {
@@ -194,14 +194,14 @@
 
 @include pc.hasta(pc.$medio) {
   .barra {
-    padding: 0 12px;
+    padding: 0 var(--conc-espacio-3);
   }
   .avatar,
   .usuario {
     display: none;
   }
   .contenido {
-    padding: 16px 16px 32px;
+    padding: var(--conc-espacio-4) var(--conc-espacio-4) var(--conc-espacio-8);
   }
 }
 

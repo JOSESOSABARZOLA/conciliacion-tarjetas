@@ -4,8 +4,8 @@
 .regla {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  margin: -8px 0 24px;
+  gap: var(--conc-espacio-2);
+  margin: -8px 0 var(--conc-espacio-6);
   font-size: var(--conc-tamano-ayuda);
   line-height: var(--conc-interlinea-ayuda);
   color: var(--conc-texto-secundario);
@@ -17,13 +17,13 @@
 }
 
 .revisar > p {
-  margin: 8px 0 0;
+  margin: var(--conc-espacio-2) 0 0;
 }
 
 // Cada liquidación por revisar, con sus créditos y sus acciones debajo (AP-296).
 .pago-por-decidir {
-  margin-top: 16px;
-  padding: 16px;
+  margin-top: var(--conc-espacio-4);
+  padding: var(--conc-espacio-4);
   border: 1px solid var(--conc-borde);
   border-radius: var(--conc-radio-control);
 
@@ -33,14 +33,14 @@
 
   caption {
     caption-side: top;
-    padding: 0 0 8px;
+    padding: 0 0 var(--conc-espacio-2);
     text-align: left;
     font-weight: 600;
     color: var(--conc-texto);
   }
 
   .acciones {
-    margin-top: 12px;
+    margin-top: var(--conc-espacio-3);
   }
 }
 
@@ -58,11 +58,11 @@
 
 .principal {
   min-width: 0;
-  padding: 20px 24px;
+  padding: var(--conc-espacio-5) var(--conc-espacio-6);
 }
 
 .falta-confirmar {
-  margin: 4px 0 0;
+  margin: var(--conc-espacio-1) 0 0;
   font-size: var(--conc-tamano-ayuda);
   line-height: var(--conc-interlinea-ayuda);
   color: var(--conc-texto-secundario);
@@ -72,8 +72,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin: 8px 0 16px;
+  gap: var(--conc-espacio-3);
+  margin: var(--conc-espacio-2) 0 var(--conc-espacio-4);
 }
 
 // La selección para confirmar en bloque: aparece al elegir y se anuncia al lector (aria-live).
@@ -81,9 +81,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--conc-espacio-2);
   min-height: 0;
-  margin: 8px 0;
+  margin: var(--conc-espacio-2) 0;
 
   &:empty {
     margin: 0;
@@ -103,7 +103,7 @@ tr.elegida {
 }
 
 .desglose {
-  padding: 20px 24px;
+  padding: var(--conc-espacio-5) var(--conc-espacio-6);
   border-top: 1px solid var(--conc-borde);
   background: var(--conc-cabecera-tabla);
   border-radius: 0 0 var(--conc-radio-tarjeta) var(--conc-radio-tarjeta);
@@ -115,7 +115,7 @@ tr.elegida {
   }
 
   .titulo-seccion {
-    margin-bottom: 8px;
+    margin-bottom: var(--conc-espacio-2);
   }
 }
 
@@ -124,7 +124,7 @@ tr.elegida {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
+  gap: var(--conc-espacio-2) var(--conc-espacio-4);
 
   h2,
   p {
@@ -133,7 +133,7 @@ tr.elegida {
 }
 
 .cabecera-de-seccion {
-  margin-bottom: 12px;
+  margin-bottom: var(--conc-espacio-3);
 }
 
 // Cuántas liquidaciones hay de cada resultado, como las da el backend.
@@ -143,8 +143,8 @@ tr.elegida {
   div {
     display: flex;
     justify-content: space-between;
-    gap: 12px;
-    padding: 6px 0;
+    gap: var(--conc-espacio-3);
+    padding: var(--conc-espacio-1) 0;
     border-top: 1px solid var(--conc-separador);
   }
 
@@ -166,7 +166,7 @@ tr.elegida {
 
 conc-tarjetas-de-grupo {
   display: block;
-  margin-bottom: 16px;
+  margin-bottom: var(--conc-espacio-4);
 }
 
 tfoot th,
@@ -181,7 +181,7 @@ tfoot td {
 
 // Los resultados en 0, en una línea bajo los que tienen casos (plan de la iteración 2, 1.12).
 .sin-casos {
-  margin: 8px 0 0;
+  margin: var(--conc-espacio-2) 0 0;
   font-size: var(--conc-tamano-leyenda);
   line-height: var(--conc-interlinea-leyenda);
   color: var(--conc-texto-secundario);
@@ -202,7 +202,7 @@ tfoot td {
 }
 
 .nota-de-la-tabla {
-  margin: 12px 0 0;
+  margin: var(--conc-espacio-3) 0 0;
   font-size: var(--conc-tamano-leyenda);
   line-height: var(--conc-interlinea-leyenda);
   color: var(--conc-texto-secundario);
@@ -214,7 +214,7 @@ tfoot td {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 16px;
+    gap: var(--conc-espacio-2) var(--conc-espacio-4);
     cursor: pointer;
     list-style: none;
 
@@ -239,12 +239,12 @@ tfoot td {
     }
 
     summary {
-      margin-bottom: 16px;
+      margin-bottom: var(--conc-espacio-4);
     }
   }
 
   .cuantos-creditos {
-    padding: 2px 10px;
+    padding: var(--conc-espacio-1) var(--conc-espacio-2);
     border-radius: var(--conc-radio-pildora);
     background: var(--conc-cabecera-tabla);
     font-size: var(--conc-tamano-ayuda);
@@ -257,11 +257,11 @@ tfoot td {
 
   .buscar-creditos {
     width: min(380px, 100%);
-    margin-bottom: 12px;
+    margin-bottom: var(--conc-espacio-3);
   }
 
   .mostrar-mas {
-    margin-top: 12px;
+    margin-top: var(--conc-espacio-3);
   }
 
   @media (prefers-reduced-motion: reduce) {
