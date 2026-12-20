@@ -86,6 +86,16 @@ describe('EspacioDelCorte (UXS-06; NAV-1, NAV-2)', () => {
     expect(elemento.querySelector('.contexto-del-corte')?.textContent).toContain('Etapa 2 de 4');
   });
 
+  it('CP-RNF070-153 en «Resumen» no se repite la línea del corte: su título y la franja ya lo dicen; en las demás pestañas, sí (F9, AP-454)', async () => {
+    const { harness } = await abrir('ANALISTA', '/cortes/7');
+    const elemento = harness.fixture.nativeElement as HTMLElement;
+    expect(elemento.querySelector('.contexto-del-corte')).toBeNull();
+
+    await harness.navigateByUrl('/cortes/7/errores');
+    harness.detectChanges();
+    expect(elemento.querySelector('.contexto-del-corte')?.textContent).toContain('Etapa 2 de 4');
+  });
+
   it('CP-RNF070-105 el auditor ve la pestaña del ERP; un rol que no opera ni audita, no (AP-417, AP-425)', async () => {
     const auditor = await abrir('AUDITOR');
     expect(pestanas(auditor.harness.fixture.nativeElement as HTMLElement)).toContain('Archivo para el ERP');

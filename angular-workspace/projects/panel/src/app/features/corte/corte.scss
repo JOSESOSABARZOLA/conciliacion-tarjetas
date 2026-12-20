@@ -29,16 +29,11 @@
   }
 }
 
-.sobretitulo,
 .explicacion,
 .texto-del-avance {
   font-size: 0.8125rem;
   line-height: 1.125rem;
   color: var(--conc-texto-secundario);
-}
-
-.sobretitulo {
-  font-weight: 500;
 }
 
 .titulo-del-paso {
@@ -52,19 +47,23 @@
   max-width: 40rem;
 }
 
-// Los dos archivos con lo que no se concilió (AP-401): descargas, no la acción principal de la pantalla.
-.no-conciliado {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 24px;
+// Las descargas del corte, una bajo otra en la columna lateral: no son la acción principal de la pantalla (F20).
+.salidas {
+  .ayuda {
+    margin: 0 0 var(--conc-espacio-3);
+  }
+
+  conc-diagnostico {
+    display: block;
+    margin-top: var(--conc-espacio-3);
+  }
 }
 
 .descargas {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--conc-espacio-2);
 }
 
 // El único botón principal de la pantalla, de 44 px.

@@ -10,43 +10,8 @@
     [contexto]="periodo(datos)"
   >
     <conc-estado conc-estados dominio="corte" [codigo]="datos.estado" />
-    <!-- Solo navegación (AP-325): la acción de la etapa va en el panel del paso actual, debajo de la franja. -->
-    <ng-container conc-acciones>
-      @if (ultimaCompletada() || puedeOperar()) {
-        <button mat-icon-button type="button" aria-label="Más acciones" title="Más acciones" [matMenuTriggerFor]="mas">
-          <conc-icono nombre="mas-opciones" />
-        </button>
-        <mat-menu #mas="matMenu" xPosition="before">
-          @if (ultimaCompletada(); as completada) {
-            <button
-              mat-menu-item
-              type="button"
-              (click)="descargar('resumen', rutaDelResumen(completada.id), 'resumen-de-la-corrida.xlsx')"
-            >
-              <conc-icono nombre="descargar" />
-              <span>Descargar resumen</span>
-            </button>
-          }
-          @if (puedeOperar()) {
-            <button
-              mat-menu-item
-              type="button"
-              (click)="descargar('reporte', rutaDelReporteParaElBanco(datos.corteId), 'reporte-banco.xlsx')"
-            >
-              <conc-icono nombre="descargar" />
-              <span>Reporte para el banco</span>
-            </button>
-          }
-        </mat-menu>
-      }
-    </ng-container>
+    <!-- Sin acciones: la de la etapa va en el paso actual (AP-325) y las descargas, en «Salidas del corte» (F20, AP-454). -->
   </conc-encabezado>
-  <!-- Las descargas del menú explican su error aquí, bajo el encabezado (UXQ-06; UXA-21) -->
-  @if (errorDeDescarga(); as fallo) {
-    @if (fallo.clave === 'resumen' || fallo.clave === 'reporte') {
-      <conc-diagnostico [diagnostico]="fallo.diagnostico" />
-    }
-  }
 
   @if (datos.archivosRechazados.length > 0 && datos.estado !== 'CERRADO') {
     <conc-archivos-rechazados
@@ -64,7 +29,6 @@
     @if (pasoActual(); as paso) {
       <div class="paso-actual">
         <div class="que-hace">
-          <p class="sobretitulo">Paso {{ paso.numero }} de {{ totalDeEtapas }}</p>
           <h3 class="titulo-del-paso">{{ paso.tituloDelPaso }}</h3>
           <p class="explicacion">{{ paso.explicacion }}</p>
           @if (etapas.liquidacionesPorRevisar > 0) {
@@ -158,62 +122,6 @@
     }
   </section>
 
-  @if (hayArchivosDeRechazados()) {
-    <!-- Lo que no se concilió, para revisarlo en Excel (OPA-088, OPA-089; AP-401). -->
-    <section class="seccion no-conciliado" aria-labelledby="titulo-no-conciliado">
-      <div class="que-hace">
-        <h2 id="titulo-no-conciliado" class="titulo-seccion">Lo que no se concilió</h2>
-        @if (crucesPorDecidir() > 0) {
-          <p class="explicacion">
-            Los archivos de rechazados se generan cuando se
-            {{
-              crucesPorDecidir() === 1
-                ? 'confirme o rechace el cruce propuesto que falta'
-                : 'confirmen o rechacen los ' + crucesPorDecidir() + ' cruces propuestos que faltan'
-            }}.
-          </p>
-        } @else {
-          <p class="explicacion">
-            Los vales rechazados del banco y las cuentas por cobrar que siguen pendientes en AX, cada uno con su causa.
-          </p>
-        }
-      </div>
-      <div class="descargas">
-        @if (crucesPorDecidir() > 0) {
-          <a mat-stroked-button [routerLink]="['/cortes', datos.corteId, 'cruces']">
-            Revisar los cruces propuestos
-          </a>
-        } @else {
-          <button
-            mat-stroked-button
-            type="button"
-            [disabled]="preparando() === 'rechazados'"
-            [disabledInteractive]="true"
-            (click)="descargar('rechazados', rutaDeLosRechazadosDelBanco(datos.corteId), 'rechazados-banco.xlsx')"
-          >
-            <conc-icono nombre="descargar" />
-            {{ preparando() === 'rechazados' ? 'Preparando…' : 'Rechazados del banco' }}
-          </button>
-          <button
-            mat-stroked-button
-            type="button"
-            [disabled]="preparando() === 'pendientes'"
-            [disabledInteractive]="true"
-            (click)="descargar('pendientes', rutaDeLosPendientesDeAx(datos.corteId), 'pendientes-ax.xlsx')"
-          >
-            <conc-icono nombre="descargar" />
-            {{ preparando() === 'pendientes' ? 'Preparando…' : 'Pendientes de AX' }}
-          </button>
-        }
-      </div>
-      @if (errorDeDescarga(); as fallo) {
-        @if (fallo.clave === 'rechazados' || fallo.clave === 'pendientes') {
-          <conc-diagnostico [diagnostico]="fallo.diagnostico" />
-        }
-      }
-    </section>
-  }
-
   @if (avanceFallido(); as avance) {
     <section class="seccion aviso-de-fallo" role="alert">
       <h2 class="titulo-seccion no-cuadra">
@@ -299,6 +207,81 @@
         </ol>
       }
     </section>
+
+    @if (haySalidas()) {
+      <!-- Todas las descargas del corte en un solo lugar, con su nombre (F1, F10 y F20 de la crítica del UX-07, AP-454). -->
+      <section class="seccion salidas" aria-labelledby="titulo-salidas">
+        <h2 id="titulo-salidas" class="titulo-seccion">Salidas del corte</h2>
+        @if (hayArchivosDeRechazados()) {
+          @if (crucesPorDecidir() > 0) {
+            <p class="ayuda">
+              Los rechazados del banco y los pendientes de AX se generan cuando se
+              {{
+                crucesPorDecidir() === 1
+                  ? 'confirme o rechace el cruce propuesto que falta'
+                  : 'confirmen o rechacen los ' + crucesPorDecidir() + ' cruces propuestos que faltan'
+              }}.
+            </p>
+          } @else {
+            <p class="ayuda">
+              Los rechazados del banco y los pendientes de AX traen cada vale o cuenta por cobrar con su causa.
+            </p>
+          }
+        }
+        <div class="descargas">
+          @if (ultimaCompletada(); as completada) {
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="preparando() === 'resumen'"
+              [disabledInteractive]="true"
+              (click)="descargar('resumen', rutaDelResumen(completada.id), 'resumen-de-la-corrida.xlsx')"
+            >
+              <conc-icono nombre="descargar" />
+              {{ preparando() === 'resumen' ? 'Preparando…' : 'Resumen de la corrida ' + completada.id }}
+            </button>
+          }
+          @if (puedeOperar()) {
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="preparando() === 'reporte'"
+              [disabledInteractive]="true"
+              (click)="descargar('reporte', rutaDelReporteParaElBanco(datos.corteId), 'reporte-banco.xlsx')"
+            >
+              <conc-icono nombre="descargar" />
+              {{ preparando() === 'reporte' ? 'Preparando…' : 'Reporte para el banco' }}
+            </button>
+          }
+          @if (hayArchivosDeRechazados() && crucesPorDecidir() === 0) {
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="preparando() === 'rechazados'"
+              [disabledInteractive]="true"
+              (click)="descargar('rechazados', rutaDeLosRechazadosDelBanco(datos.corteId), 'rechazados-banco.xlsx')"
+            >
+              <conc-icono nombre="descargar" />
+              {{ preparando() === 'rechazados' ? 'Preparando…' : 'Rechazados del banco' }}
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="preparando() === 'pendientes'"
+              [disabledInteractive]="true"
+              (click)="descargar('pendientes', rutaDeLosPendientesDeAx(datos.corteId), 'pendientes-ax.xlsx')"
+            >
+              <conc-icono nombre="descargar" />
+              {{ preparando() === 'pendientes' ? 'Preparando…' : 'Pendientes de AX' }}
+            </button>
+          }
+        </div>
+        <!-- Si una descarga falla, se explica aquí, junto a ella (UXQ-06; UXA-21) -->
+        @if (errorDeDescarga(); as fallo) {
+          <conc-diagnostico [diagnostico]="fallo.diagnostico" />
+        }
+      </section>
+    }
     </div>
   </div>
 

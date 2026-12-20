@@ -8,12 +8,13 @@ test.describe('Corte (rediseño, plan §7)', () => {
     await page.goto('/cortes/7');
 
     const cifras = page.getByRole('region', { name: 'Cifras del corte' });
-    // Vales, cruce, errores abiertos y cruces débiles por confirmar; los 7 que esperan al banco, en la composición (I2-D12)
-    await expect(cifras.locator('conc-tarjeta-de-cifra .valor')).toHaveText(['19', '26,32 %', '4', '2']);
-    // Los débiles son los de ahora (checklistCierre), sin el importe de la corrida (AP-327)
-    await expect(cifras.locator('conc-tarjeta-de-cifra').last()).toContainText('Pendiente');
-    await expect(cifras.locator('conc-tarjeta-de-cifra').last()).not.toContainText('USD');
+    // Vales y cruce; los errores y los débiles se dicen una vez, en la lista para cerrar (F1, AP-454)
+    await expect(cifras.locator('conc-tarjeta-de-cifra .valor')).toHaveText(['19', '26,32 %']);
     await expect(cifras.locator('conc-tarjeta-de-cifra').first()).toContainText('USD 4.910,44 declarados');
+    const cierre = page.getByRole('region', { name: 'Para cerrar el corte' });
+    await expect(cierre).toContainText('4 por resolver');
+    // Los débiles son los de ahora (checklistCierre), sin el importe de la corrida (AP-327)
+    await expect(cierre).toContainText('2 por confirmar');
 
     const composicion = page.locator('conc-balance-de-la-corrida');
     await expect(composicion.locator('tfoot')).toContainText('Total declarado19USD 4.910,44');
@@ -43,7 +44,7 @@ test.describe('Corte (rediseño, plan §7)', () => {
     await page.setViewportSize({ width: 400, height: 800 });
     await conApiSintetica(page, apiDelCorte7());
     await page.goto('/cortes/7');
-    await expect(page.locator('conc-tarjeta-de-cifra')).toHaveCount(4);
+    await expect(page.locator('conc-tarjeta-de-cifra')).toHaveCount(2);
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   });

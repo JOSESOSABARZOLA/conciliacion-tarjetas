@@ -46,6 +46,10 @@ test.describe('Espacio del corte (rediseño, incremento 4a)', () => {
       /^\s*Exportables\s*$/,
     ]);
     await expect(pestanas.getByRole('tab', { name: 'Resumen' })).toHaveAttribute('aria-selected', 'true');
+    // En «Resumen» la línea del corte no se repite: lo dice su título (F9, AP-454); en las demás pestañas, sí
+    await expect(page.locator('.contexto-del-corte')).toHaveCount(0);
+    await expect(page.locator('h1')).toContainText('Liquidador A');
+    await pestanas.getByRole('tab', { name: 'Vales' }).click();
     await expect(page.locator('.contexto-del-corte')).toContainText('Liquidador A');
     expect(sinRespuesta).toEqual([]);
   });

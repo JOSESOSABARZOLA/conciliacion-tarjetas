@@ -6,7 +6,6 @@ import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { Component, computed, effect, inject, input, OnInit, signal, untracked } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -92,7 +91,6 @@ interface CifraDelCorte {
     FechaHoraPipe,
     RouterLink,
     MatButtonModule,
-    MatMenuModule,
     MatProgressBarModule,
   ],
   templateUrl: './corte.html',
@@ -159,6 +157,10 @@ export class Corte implements OnInit {
   );
   /** Antes hay que decidir los cruces propuestos: lo que se rechace va en esos archivos. */
   protected readonly crucesPorDecidir = computed(() => this.corte()?.checklistCierre.debilesPendientes ?? 0);
+  /** «Salidas del corte»: el resumen de la última corrida, el reporte para el banco y los rechazados (F20, AP-454). */
+  protected readonly haySalidas = computed(
+    () => this.ultimaCompletada() !== undefined || this.puedeOperar() || this.hayArchivosDeRechazados(),
+  );
   protected readonly rutaDeLosRechazadosDelBanco = (corteId: number): string =>
     this.exportables.rutaDeLosRechazadosDelBanco(corteId);
   protected readonly rutaDeLosPendientesDeAx = (corteId: number): string =>
@@ -177,6 +179,7 @@ export class Corte implements OnInit {
     const corteId = this.corte()?.corteId ?? 0;
     const {
       erroresAbiertos,
+      montoErroresAbiertos,
       debilesPendientes,
       sobrantesSinExportar,
       exportacionesContabilizadas,
@@ -187,7 +190,13 @@ export class Corte implements OnInit {
       {
         texto: 'Errores abiertos',
         listo: erroresAbiertos === 0,
-        detalle: erroresAbiertos === 0 ? 'Ninguno' : `${erroresAbiertos} por resolver`,
+        // Con su importe del backend, si llega: la lista es el único lugar del resumen que dice los errores (F1, AP-454)
+        detalle:
+          erroresAbiertos === 0
+            ? 'Ninguno'
+            : montoErroresAbiertos
+              ? `${erroresAbiertos} por resolver · ${formatearImporte(montoErroresAbiertos)}`
+              : `${erroresAbiertos} por resolver`,
         ruta: ['/errores', corteId],
       },
       {
@@ -251,26 +260,18 @@ export class Corte implements OnInit {
     const corte = this.corte();
     return corte ? pasoActual(corte) : null;
   });
-  protected readonly totalDeEtapas = ETAPAS_DEL_CORTE.length;
   protected readonly mostrar = mostrarLaSeccion;
   /**
-   * Las cuatro cifras del corte, de la última corrida completada: no hay tarjetas sin ella. Como `Corte-v2`, la cuarta
-   * son los cruces débiles por confirmar; los vales esperando al banco siguen en la composición (I2-D12, AP-316). Los
-   * débiles se cuentan ahora, con `checklistCierre`, no en la corrida: confirmar uno lo baja sin otra corrida, y por eso
-   * la tarjeta no lleva importe, que sería el de la corrida (AP-327). Los errores abiertos también se cuentan ahora, con
-   * su importe del backend: resolver uno en la bandeja lo baja sin otra corrida (AP-375).
+   * Las cifras del corte que no están en otro lugar: los vales con su importe declarado y el cruce, de la última corrida
+   * completada; no hay tarjetas sin ella. Los errores abiertos y los cruces débiles por confirmar ya no tienen tarjeta:
+   * los dicen la lista para cerrar y los contadores de las pestañas, contados ahora (F1 de la crítica del UX-07, AP-454).
    */
   protected readonly cifras = computed<CifraDelCorte[] | null>(() => {
     const corrida = this.balance();
-    const corte = this.corte();
-    if (!corte || !corrida?.resultados || !corrida.montos) {
+    if (!this.corte() || !corrida?.resultados || !corrida.montos) {
       return null;
     }
     const { resultados } = corrida;
-    const { erroresAbiertos, montoErroresAbiertos } = corte.checklistCierre;
-    const conErrores = erroresAbiertos > 0;
-    const debiles = corte.checklistCierre.debilesPendientes;
-    const conDebiles = debiles > 0;
     return [
       {
         etiqueta: 'Vales del corte',
@@ -290,24 +291,6 @@ export class Corte implements OnInit {
         pideAccion: 'no',
         motivo: null,
         resuelta: false,
-      },
-      {
-        etiqueta: 'Errores abiertos',
-        cifra: String(erroresAbiertos),
-        detalle: conErrores ? formatearImporte(montoErroresAbiertos) : 'Ningún vale con error',
-        enlace: conErrores ? { texto: 'Revisar los errores', ruta: ['/errores', corte.corteId] } : null,
-        pideAccion: conErrores ? 'advertencia' : 'no',
-        motivo: conErrores ? 'Por resolver' : null,
-        resuelta: !conErrores,
-      },
-      {
-        etiqueta: 'Cruces débiles por confirmar',
-        cifra: String(debiles),
-        detalle: conDebiles ? null : 'Ninguno por confirmar',
-        enlace: conDebiles ? { texto: 'Confirmar', ruta: ['/cortes', corte.corteId, 'cruces'] } : null,
-        pideAccion: conDebiles ? 'advertencia' : 'no',
-        motivo: conDebiles ? 'Pendiente' : null,
-        resuelta: !conDebiles,
       },
     ];
   });

@@ -1,6 +1,6 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Banco, Corrida, CorteDetalle, Progreso } from '../../core/api/contrato';
 import { DescargaArchivoService } from '../../core/descargas/descarga-archivo';
@@ -181,9 +181,9 @@ describe('Corte', () => {
     expect(elemento.textContent).toContain('Sin calcular');
     // Sin la tabla de liquidaciones: están en el estado de cuenta (I2-D12)
     expect(elemento.querySelector('[aria-labelledby="titulo-liquidaciones"]')).toBeNull();
-    // La descarga pasa por la API para explicar su error (UXQ-06)
-    const resumen = await enMasAcciones(fixture, 'Descargar resumen');
-    resumen?.click();
+    // La descarga pasa por la API para explicar su error (UXQ-06); va en «Salidas del corte», con su nombre (F20)
+    boton(elemento.querySelector('.salidas') as HTMLElement, 'Resumen de la corrida 12').click();
+    await fixture.whenStable();
     expect(descargar).toHaveBeenCalledWith('/api/v1/corridas/12/resumen.xlsx', 'resumen-de-la-corrida.xlsx');
   });
 
@@ -223,15 +223,31 @@ describe('Corte', () => {
     expect(tarjetas).toEqual([
       ['19', 'USD 9.876,54 declarados'],
       ['73,68 %', 'De la última conciliación'],
-      ['5', 'USD 2.500,00'],
-      ['0', 'Ninguno por confirmar'],
     ]);
-    const revisar = elemento.querySelectorAll('conc-tarjeta-de-cifra')[2].querySelector('a');
-    expect(revisar?.getAttribute('href')).toBe('/errores/7');
-    expect(elemento.querySelectorAll('conc-tarjeta-de-cifra')[3].querySelector('a')).toBeNull();
   });
 
-  it('CP-RNF070-45 la cuarta tarjeta son los cruces débiles por confirmar; sin errores abiertos, la tarjeta lo celebra', async () => {
+  it('CP-RNF070-152 sin tarjetas de errores ni de cruces débiles: cada pendiente se dice una vez, en la lista para cerrar (F1, AP-454)', async () => {
+    const { fixture, http, elemento } = await abrir({
+      ...CORTE,
+      checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 2 },
+    });
+    http.expectOne('/api/v1/corridas/12').flush(CORRIDA_12);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const etiquetas = Array.from(elemento.querySelectorAll('conc-tarjeta-de-cifra .etiqueta')).map((e) => e.textContent);
+    expect(etiquetas).toEqual(['Vales del corte', 'Cruce con cuentas por cobrar']);
+    const cierre = elemento.querySelector('[aria-labelledby="titulo-cierre"]') as HTMLElement;
+    expect(cierre.textContent).toContain('5 por resolver');
+    // Sin el importe del backend, la lista no muestra «—»: dice solo cuántos (F1)
+    expect(cierre.textContent).not.toContain('· —');
+    expect(cierre.textContent).toContain('2 por confirmar');
+    // Sin la sección «Lo que no se concilió»: con cruces por decidir no ofrecía nada que la lista no ofrezca (F10)
+    expect(elemento.querySelector('.no-conciliado')).toBeNull();
+    expect(elemento.textContent).not.toContain('Lo que no se concilió');
+  });
+
+  it('CP-RNF070-45 los cruces débiles por confirmar se dicen en la lista para cerrar, con su enlace; sin errores abiertos, la lista los da por listos', async () => {
     const { fixture, http, elemento } = await abrir({
       ...CORTE,
       checklistCierre: { ...CORTE.checklistCierre, erroresAbiertos: 0, montoErroresAbiertos: '0.00', debilesPendientes: 2 },
@@ -245,19 +261,16 @@ describe('Corte', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const [, , errores, debiles] = Array.from(elemento.querySelectorAll('conc-tarjeta-de-cifra'));
-    expect(errores.querySelector('.etiqueta')?.textContent).toBe('Errores abiertos');
-    expect(errores.querySelector('.resuelta')).not.toBeNull();
-    expect(errores.querySelector('.detalle')?.textContent).toBe('Ningún vale con error');
+    const errores = pasoDelCierre(elemento, 'Errores abiertos');
+    expect(errores.classList).toContain('listo');
+    expect(errores.querySelector('.detalle')?.textContent).toBe('Ninguno');
     expect(errores.querySelector('a')).toBeNull();
-    expect(debiles.querySelector('.etiqueta')?.textContent).toBe('Cruces débiles por confirmar');
-    expect(debiles.querySelector('.valor')?.textContent?.trim()).toBe('2');
-    expect(debiles.querySelector('.motivo')?.textContent?.trim()).toBe('Pendiente');
+    const debiles = pasoDelCierre(elemento, 'Cruces débiles por confirmar');
+    expect(debiles.querySelector('a')?.textContent).toBe('2 por confirmar');
     expect(debiles.querySelector('a')?.getAttribute('href')).toBe('/cortes/7/cruces');
-    expect(elemento.textContent).not.toContain('Esperando al banco');
   });
 
-  it('CP-RNF070-68 los errores de la tarjeta son los de ahora, con su importe del backend: resueltos en la bandeja después de la corrida, bajan sin otra corrida (AP-375)', async () => {
+  it('CP-RNF070-68 los errores de la lista para cerrar son los de ahora, con su importe del backend: resueltos en la bandeja después de la corrida, bajan sin otra corrida (AP-375)', async () => {
     const { fixture, http, elemento } = await abrir({
       ...CORTE,
       checklistCierre: { ...CORTE.checklistCierre, erroresAbiertos: 8, montoErroresAbiertos: '466.92' },
@@ -271,16 +284,14 @@ describe('Corte', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const errores = elemento.querySelectorAll('conc-tarjeta-de-cifra')[2];
-    expect(errores.querySelector('.valor')?.textContent?.trim()).toBe('8');
-    expect(errores.querySelector('.detalle')?.textContent).toBe('USD 466,92');
-    expect(errores.querySelector('.motivo')?.textContent?.trim()).toBe('Por resolver');
+    const errores = pasoDelCierre(elemento, 'Errores abiertos');
+    expect(errores.querySelector('a')?.textContent).toBe('8 por resolver · USD 466,92');
     expect(errores.querySelector('a')?.getAttribute('href')).toBe('/errores/7');
     // La composición sigue siendo la del final de la corrida, y lo dice
     expect(elemento.querySelector('conc-balance-de-la-corrida')?.textContent).toContain('al terminar la última conciliación');
   });
 
-  it('CP-RNF070-67 los débiles de la tarjeta son los de ahora: confirmados después de la corrida, ya no piden nada y no muestran el importe de la corrida (AP-327)', async () => {
+  it('CP-RNF070-67 los débiles de la lista para cerrar son los de ahora: confirmados después de la corrida, ya no piden nada y no muestran el importe de la corrida (AP-327)', async () => {
     const { fixture, http, elemento } = await abrir({ ...CORTE, checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 0 } });
 
     http.expectOne('/api/v1/corridas/12').flush({
@@ -291,13 +302,11 @@ describe('Corte', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const debiles = elemento.querySelectorAll('conc-tarjeta-de-cifra')[3];
-    expect(debiles.querySelector('.valor')?.textContent?.trim()).toBe('0');
-    expect(debiles.querySelector('.detalle')?.textContent).toBe('Ninguno por confirmar');
-    expect(debiles.querySelector('.resuelta')).not.toBeNull();
-    expect(debiles.querySelector('.motivo')).toBeNull();
+    const debiles = pasoDelCierre(elemento, 'Cruces débiles por confirmar');
+    expect(debiles.classList).toContain('listo');
+    expect(debiles.querySelector('.detalle')?.textContent).toBe('Ninguno');
     expect(debiles.querySelector('a')).toBeNull();
-    expect(debiles.textContent).not.toContain('USD 143,72');
+    expect(elemento.querySelector('[aria-labelledby="titulo-cierre"]')?.textContent).not.toContain('USD 143,72');
   });
 
   it('la lista para cerrar marca lo que está listo y lleva a donde se resuelve lo pendiente, sin contar los pasos (D6)', async () => {
@@ -322,7 +331,7 @@ describe('Corte', () => {
       'Listo:',
       'Listo:',
     ]);
-    expect(pasos[0].querySelector('a')?.textContent).toContain('5 por resolver');
+    expect(pasos[0].querySelector('a')?.textContent).toBe('5 por resolver · USD 2.500,00');
     expect(pasos[0].querySelector('a')?.getAttribute('href')).toBe('/errores/7');
     expect(pasos[2].textContent).toContain('Sin calcular');
   });
@@ -394,9 +403,9 @@ describe('Corte', () => {
   });
 
   it('CP-052-01-5 quien opera ve «Reporte para el banco», que descarga el reporte del corte para su liquidador', async () => {
-    const { fixture, descargar } = await abrir();
-    const opcion = await enMasAcciones(fixture, 'Reporte para el banco');
-    opcion?.click();
+    const { fixture, elemento, descargar } = await abrir();
+    boton(elemento.querySelector('.salidas') as HTMLElement, 'Reporte para el banco').click();
+    await fixture.whenStable();
     expect(descargar).toHaveBeenCalledWith('/api/v1/cortes/7/reporte-banco.xlsx', 'reporte-banco.xlsx');
   });
 
@@ -406,7 +415,7 @@ describe('Corte', () => {
       checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 0 },
     });
 
-    const seccion = elemento.querySelector('.no-conciliado') as HTMLElement;
+    const seccion = elemento.querySelector('.salidas') as HTMLElement;
     boton(seccion, 'Rechazados del banco').click();
     await fixture.whenStable();
     boton(seccion, 'Pendientes de AX').click();
@@ -429,7 +438,7 @@ describe('Corte', () => {
       }),
     );
 
-    const seccion = elemento.querySelector('.no-conciliado') as HTMLElement;
+    const seccion = elemento.querySelector('.salidas') as HTMLElement;
     boton(seccion, 'Rechazados del banco').click();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -437,20 +446,24 @@ describe('Corte', () => {
     expect(boton(seccion, 'Rechazados del banco').disabled).toBe(false);
   });
 
-  it('CP-052-01-10 con cruces propuestos por decidir, dice cuántos faltan y lleva a ellos en lugar de ofrecer los archivos', async () => {
+  it('CP-052-01-10 con cruces propuestos por decidir, dice cuántos faltan en lugar de ofrecer los archivos; los cruces se abren desde la lista para cerrar', async () => {
     const { elemento } = await abrir({ ...CORTE, checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 7 } });
 
-    const seccion = elemento.querySelector('.no-conciliado') as HTMLElement;
+    const seccion = elemento.querySelector('.salidas') as HTMLElement;
     expect(seccion.textContent?.replace(/\s+/g, ' ')).toContain('confirmen o rechacen los 7 cruces propuestos');
-    expect(Array.from(seccion.querySelectorAll('a')).map((enlace) => enlace.getAttribute('href'))).toEqual([
+    expect(boton(seccion, 'Rechazados del banco')).toBeUndefined();
+    expect(boton(seccion, 'Pendientes de AX')).toBeUndefined();
+    expect(pasoDelCierre(elemento, 'Cruces débiles por confirmar').querySelector('a')?.getAttribute('href')).toBe(
       '/cortes/7/cruces',
-    ]);
+    );
   });
 
   it('CP-052-01-11 sin la conciliación terminada no hay archivos de rechazados', async () => {
     const { elemento } = await abrir(POR_CONCILIAR);
 
-    expect(elemento.querySelector('.no-conciliado')).toBeNull();
+    const seccion = elemento.querySelector('.salidas') as HTMLElement;
+    expect(boton(seccion, 'Rechazados del banco')).toBeUndefined();
+    expect(seccion.textContent).not.toContain('pendientes de AX');
   });
 
   it('CP-019-01-3 con el banco decidido, el único botón principal concilia; el encabezado solo navega y no hay «Volver a preparar»', async () => {
@@ -459,7 +472,8 @@ describe('Corte', () => {
     const principales = Array.from(elemento.querySelectorAll<HTMLButtonElement>('[mat-flat-button]'));
     expect(principales.map((boton) => boton.textContent?.trim())).toEqual(['Conciliar con las cuentas por cobrar']);
     expect(principales[0].closest('.paso-actual')).not.toBeNull();
-    expect(elemento.querySelector('.paso-actual .sobretitulo')?.textContent).toBe('Paso 3 de 4');
+    // Sin «Paso 3 de 4»: la franja ya dice cuál es el actual (F9, AP-454)
+    expect(elemento.querySelector('.paso-actual')?.textContent).not.toContain('de 4');
     // El encabezado: solo la navegación, como botones de texto
     const encabezado = elemento.querySelector('conc-encabezado') as HTMLElement;
     expect(encabezado.querySelectorAll('[mat-flat-button], [mat-stroked-button]')).toHaveLength(0);
@@ -468,7 +482,8 @@ describe('Corte', () => {
     // Preparar otra vez no es una acción del panel: el paso 1 vuelve a ser el actual cuando llega otro archivo validado
     expect(boton(elemento, 'Preparar')).toBeUndefined();
     expect(elemento.textContent).not.toContain('Volver a preparar');
-    expect(await enMasAcciones(fixture, 'Preparar el corte')).toBeUndefined();
+    // El encabezado ya no tiene menú de acciones (F20, AP-454)
+    expect(encabezado.querySelector('button[aria-label="Más acciones"]')).toBeNull();
     // Sin las líneas sueltas de motivos bajo la franja
     expect(elemento.querySelector('#motivo-preparar, #motivo-conciliar')).toBeNull();
     principales[0].click();
@@ -617,7 +632,7 @@ describe('Corte', () => {
     const etapas = Array.from(elemento.querySelectorAll('[aria-labelledby="titulo-etapas"] .pasos li'));
     expect(etapas[2].querySelector('.detalle')?.textContent).toBe('Conciliado · 73,68 %');
     expect(etapas[3].getAttribute('aria-current')).toBe('step');
-    expect(elemento.querySelector('.paso-actual .sobretitulo')?.textContent).toBe('Paso 4 de 4');
+    expect(elemento.querySelector('.paso-actual')?.textContent).not.toContain('Paso 4 de 4');
     const principales = Array.from(elemento.querySelectorAll<HTMLAnchorElement>('[mat-flat-button]'));
     expect(principales.map((enlace) => enlace.textContent?.trim())).toEqual(['Ver lo que falta']);
     expect(principales[0].getAttribute('href')).toBe('/cortes/7#titulo-cierre');
@@ -677,15 +692,11 @@ describe('Corte', () => {
   });
 });
 
-/** Abre «Más acciones» del encabezado y devuelve la opción con ese texto: el menú se pinta fuera del componente. */
-async function enMasAcciones(fixture: ComponentFixture<unknown>, texto: string): Promise<HTMLElement | undefined> {
-  const elemento = fixture.nativeElement as HTMLElement;
-  (elemento.querySelector('button[aria-label="Más acciones"]') as HTMLButtonElement).click();
-  fixture.detectChanges();
-  await fixture.whenStable();
-  return Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-menu-panel [mat-menu-item], .mat-mdc-menu-panel .mat-mdc-menu-item')).find(
-    (opcion) => opcion.textContent?.includes(texto),
-  );
+/** Un paso de «Para cerrar el corte» por su texto. */
+function pasoDelCierre(elemento: HTMLElement, texto: string): HTMLElement {
+  return Array.from(elemento.querySelectorAll<HTMLElement>('[aria-labelledby="titulo-cierre"] .pasos li')).find(
+    (paso) => paso.querySelector('.texto')?.textContent === texto,
+  ) as HTMLElement;
 }
 
 function boton(raiz: ParentNode, texto: string): HTMLButtonElement {

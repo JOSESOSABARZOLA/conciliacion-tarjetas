@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatTabsModule } from '@angular/material/tabs';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -25,7 +25,8 @@ const VEN_EL_ERP = [...OPERAN, 'AUDITOR'];
 
 /**
  * UXS-06: el espacio del corte (NAV-1, NAV-2; UX-03 PL-C). Una línea con el liquidador, las fechas, el estado y la etapa,
- * las pestañas de sus pantallas con sus contadores y la pestaña abierta. Los contadores son campos del servidor
+ * las pestañas de sus pantallas con sus contadores y la pestaña abierta. En «Resumen» la línea no se muestra: su título,
+ * su estado y la franja de etapas ya lo dicen (F9 de la crítica del UX-07, AP-454). Los contadores son campos del servidor
  * (`etapas.liquidacionesPorDecidir`, `checklistCierre.debilesPendientes` y `checklistCierre.erroresAbiertos`): sin el
  * campo, no hay contador. Cada pantalla conserva su título (h1); esta línea no es un título.
  */
@@ -35,20 +36,22 @@ const VEN_EL_ERP = [...OPERAN, 'AUDITOR'];
   imports: [MatTabsModule, RouterLink, RouterLinkActive, RouterOutlet, EtiquetaDeEstado],
   template: `
     <div class="espacio-del-corte">
-      <p class="contexto-del-corte">
-        @if (conocido(); as corte) {
-          <strong>{{ corte.liquidador }}</strong>
-          <span>{{ periodo() }}</span>
-        } @else {
-          <strong>Corte {{ corteId() }}</strong>
-        }
-        @if (actual(); as corte) {
-          <conc-estado dominio="corte" [codigo]="corte.estado" />
-          @if (etapa(); as paso) {
-            <span>Etapa {{ paso.numero }} de {{ totalDeEtapas }}: {{ paso.titulo }}</span>
+      @if (!enElResumen()) {
+        <p class="contexto-del-corte">
+          @if (conocido(); as corte) {
+            <strong>{{ corte.liquidador }}</strong>
+            <span>{{ periodo() }}</span>
+          } @else {
+            <strong>Corte {{ corteId() }}</strong>
           }
-        }
-      </p>
+          @if (actual(); as corte) {
+            <conc-estado dominio="corte" [codigo]="corte.estado" />
+            @if (etapa(); as paso) {
+              <span>Etapa {{ paso.numero }} de {{ totalDeEtapas }}: {{ paso.titulo }}</span>
+            }
+          }
+        </p>
+      }
       <!-- Material 22 exige el panel asociado: las pestañas son una lista de pestañas con aria-selected (UXC-19) -->
       <nav mat-tab-nav-bar [tabPanel]="panel" class="pestanas" aria-label="Pantallas del corte">
         @for (pestana of pestanas(); track pestana.ruta) {
@@ -117,6 +120,9 @@ export class EspacioDelCorte {
   private readonly cortesConocidos = inject(CortesConocidos);
   private readonly sesion = inject(Sesion);
   protected readonly totalDeEtapas = ETAPAS_DEL_CORTE.length;
+  private readonly router = inject(Router);
+  /** La pestaña «Resumen» (`/cortes/:id`), donde la línea de contexto repetiría el título. */
+  protected readonly enElResumen = signal(esElResumen(this.router.url));
 
   protected readonly actual = this.corteActual.corte;
   protected readonly conocido = computed(() => this.cortesConocidos.delCorte(this.corteId()));
@@ -159,8 +165,8 @@ export class EspacioDelCorte {
     });
     // Al cambiar de pestaña (no al cambiar solo los filtros), el corte se vuelve a pedir: los contadores dicen lo de ahora
     let caminoAnterior: string | null = null;
-    inject(Router)
-      .events.pipe(
+    this.router.events
+      .pipe(
         filter((evento) => evento instanceof NavigationEnd),
         takeUntilDestroyed(),
       )
@@ -170,6 +176,12 @@ export class EspacioDelCorte {
           void this.corteActual.recargar().catch(() => undefined);
         }
         caminoAnterior = camino;
+        this.enElResumen.set(esElResumen(camino));
       });
   }
+}
+
+/** `/cortes/7` y no `/cortes/7/errores`: la pestaña «Resumen» del corte. */
+function esElResumen(url: string): boolean {
+  return /^\/cortes\/[^/]+\/?$/.test(url.split(/[?#]/)[0]);
 }
