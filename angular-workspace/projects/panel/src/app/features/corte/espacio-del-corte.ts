@@ -9,6 +9,7 @@ import { hasta, PUNTOS_DE_CORTE } from '../../shared/medidas/medidas';
 import { CortesConocidos } from '../../core/marco/cortes-conocidos';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
+import { estadoLegible, RolDeEstado } from '../../shared/estado/catalogo-de-estados';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { nombreDelCorte } from '../../shared/formato/formatos';
 import { CorteActual } from './corte-actual';
@@ -21,6 +22,8 @@ interface Pestana {
   exacta: boolean;
   contador: number | null;
   queCuenta: string;
+  /** El papel del contador cuando hay algo pendiente: el del estado que cuenta, en el catálogo (F12, AP-454). */
+  papel: RolDeEstado;
 }
 
 /** Quién ve la pestaña del ERP: quien opera y el auditor, que solo consulta (AP-417, AP-425). */
@@ -62,7 +65,7 @@ const PANTALLA_SIN_PESTANAS = hasta(PUNTOS_DE_CORTE.escritorio);
         {{ pestana.texto }}
         @if (pestana.contador !== null) {
           <span class="solo-lector">, </span>
-          <span class="contador" [class.contador--pendiente]="pestana.contador > 0">{{ pestana.contador }}</span>
+          <span [class]="pestana.contador > 0 ? 'contador contador--' + pestana.papel : 'contador'">{{ pestana.contador }}</span>
           <span class="solo-lector"> {{ pestana.queCuenta }}</span>
         }
       </ng-template>
@@ -170,7 +173,13 @@ const PANTALLA_SIN_PESTANAS = hasta(PUNTOS_DE_CORTE.escritorio);
       color: var(--conc-neutro);
       background: var(--conc-neutro-contenedor);
     }
-    .contador--pendiente {
+    /* Cada contador en el papel de lo que cuenta: decidir y confirmar piden una decisión (advertencia); un error
+       abierto, una corrección (peligro). Con cero, neutro (F12) */
+    .contador--advertencia {
+      color: var(--conc-advertencia);
+      background: var(--conc-advertencia-contenedor);
+    }
+    .contador--peligro {
       color: var(--conc-peligro);
       background: var(--conc-peligro-contenedor);
     }
@@ -209,21 +218,36 @@ export class EspacioDelCorte {
     const corte = this.actual();
     const todas: (Pestana | null)[] = [
       // «General» y no «Resumen», que es la pantalla del menú y de las migas (F13, AP-456)
-      { texto: 'General', ruta: '.', exacta: true, contador: null, queCuenta: '' },
+      { texto: 'General', ruta: '.', exacta: true, contador: null, queCuenta: '', papel: 'neutro' },
       {
         texto: 'Estado de cuenta',
         ruta: 'estado-cuenta',
         exacta: false,
         contador: corte?.etapas?.liquidacionesPorDecidir ?? null,
         queCuenta: 'liquidaciones por decidir',
+        papel: estadoLegible('semaforo-estado-cuenta', 'AMARILLO').rol,
       },
-      { texto: 'Cruces', ruta: 'cruces', exacta: false, contador: corte?.checklistCierre?.debilesPendientes ?? null, queCuenta: 'por confirmar' },
-      { texto: 'Errores', ruta: 'errores', exacta: false, contador: corte?.checklistCierre?.erroresAbiertos ?? null, queCuenta: 'abiertos' },
-      { texto: 'Vales', ruta: 'vales', exacta: false, contador: null, queCuenta: '' },
+      {
+        texto: 'Cruces',
+        ruta: 'cruces',
+        exacta: false,
+        contador: corte?.checklistCierre?.debilesPendientes ?? null,
+        queCuenta: 'por confirmar',
+        papel: estadoLegible('cruce', 'PROPUESTO').rol,
+      },
+      {
+        texto: 'Errores',
+        ruta: 'errores',
+        exacta: false,
+        contador: corte?.checklistCierre?.erroresAbiertos ?? null,
+        queCuenta: 'abiertos',
+        papel: estadoLegible('error', 'ABIERTO').rol,
+      },
+      { texto: 'Vales', ruta: 'vales', exacta: false, contador: null, queCuenta: '', papel: 'neutro' },
       this.sesion.tieneRol(VEN_EL_ERP)
-        ? { texto: 'Archivo para el ERP', ruta: 'erp', exacta: false, contador: null, queCuenta: '' }
+        ? { texto: 'Archivo para el ERP', ruta: 'erp', exacta: false, contador: null, queCuenta: '', papel: 'neutro' }
         : null,
-      { texto: 'Exportables', ruta: 'exportables', exacta: false, contador: null, queCuenta: '' },
+      { texto: 'Exportables', ruta: 'exportables', exacta: false, contador: null, queCuenta: '', papel: 'neutro' },
     ];
     return todas.filter((pestana): pestana is Pestana => pestana !== null);
   });

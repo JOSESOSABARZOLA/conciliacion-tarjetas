@@ -26,6 +26,7 @@ import { CortesApi } from '../../core/api/cortes-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { DescargaArchivoService } from '../../core/descargas/descarga-archivo';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
+import { Filtros } from '../../shared/filtros/filtros';
 import { Icono } from '../../shared/icono/icono';
 import { ESTADOS_DEL_VOUCHER } from './estados-del-voucher';
 import { aLaDireccion, EstadoDeLaLista, leerDeLaDireccion, OpcionesDeLaLista } from './lista-en-la-direccion';
@@ -50,6 +51,7 @@ function voucherPorEnfocar(estado: unknown): number | null {
   selector: 'conc-transacciones-del-corte',
   imports: [
     Paginacion,
+    Filtros,
     TarjetaDeDiagnostico,
     EstadoVacio,
     EtiquetaDeEstado,
@@ -215,8 +217,37 @@ export class TransaccionesDelCorte {
     }
   }
 
+  /** Los filtros aplicados de verdad (lo que se pidió al servidor), con su texto para el chip (F7). */
+  protected readonly aplicados = computed(() => {
+    const { estados, marca, texto } = this.elegidos();
+    const aplicados: { clave: 'estado' | 'texto' | 'marca'; texto: string }[] = estados.map((codigo) => ({
+      clave: 'estado' as const,
+      texto: `Estado: ${ESTADOS_DEL_VOUCHER.find((estado) => estado.codigo === codigo)?.nombre ?? codigo}`,
+    }));
+    if (texto) {
+      aplicados.push({ clave: 'texto', texto: `Búsqueda: «${texto}»` });
+    }
+    if (marca) {
+      aplicados.push({ clave: 'marca', texto: `Marca: ${marca}` });
+    }
+    return aplicados;
+  });
+  protected readonly textosAplicados = computed(() => this.aplicados().map((aplicado) => aplicado.texto));
+
+  /** «Limpiar filtros» quita los filtros y deja el orden y las filas por página que eligió la persona. */
   protected limpiar(): void {
-    this.filtros.reset();
+    this.filtros.patchValue({ estados: [], marca: null, texto: '' });
+  }
+
+  protected quitar(indice: number): void {
+    const aplicado = this.aplicados()[indice];
+    if (aplicado?.clave === 'estado') {
+      this.elegirEstado('');
+    } else if (aplicado?.clave === 'texto') {
+      this.filtros.controls.texto.setValue('');
+    } else if (aplicado?.clave === 'marca') {
+      this.filtros.controls.marca.setValue(null);
+    }
   }
 
   /** Los filtros activos en una línea, para el vacío «sin resultados»; sin filtros, nulo (plan de la iteración 2, 1.2). */

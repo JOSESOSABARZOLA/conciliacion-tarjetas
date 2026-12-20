@@ -245,5 +245,52 @@ describe('TransaccionesDelCorte', () => {
     const fila = elemento.querySelector('tbody tr') as HTMLTableRowElement;
     expect(fila.cells.length).toBe(cabeceras.length);
   });
-});
 
+  it('CP-RNF070-167 los filtros aplicados se ven como chips que se quitan uno a uno, «Limpiar filtros» deja el orden y las filas por página solo están en la paginación (F7, F26, AP-454)', async () => {
+    const { fixture, http, estable, elemento } = await abrir();
+    http.expectOne(delCorte).flush({ ...UNA_PAGINA, totalElements: 120, totalPages: 3 });
+    await estable();
+    const filtros = (fixture.componentInstance as unknown as { filtros: FormGroup }).filtros;
+    const chips = () => Array.from(elemento.querySelectorAll<HTMLButtonElement>('conc-filtros .aplicado'));
+
+    // Las filas por página no son un filtro: solo en la paginación
+    expect(Array.from(elemento.querySelectorAll('mat-label')).map((etiqueta) => etiqueta.textContent)).not.toContain('Por página');
+    const tamano = elemento.querySelector('conc-paginacion select') as HTMLSelectElement;
+    expect(Array.from(tamano.options).map((opcion) => opcion.value)).toEqual(['50', '100', '200']);
+
+    filtros.patchValue({ estados: ['CONCILIADA'], marca: 'DINERS', texto: '4512', orden: 'lote,asc' });
+    await new Promise((resolver) => setTimeout(resolver, 350));
+    http.expectOne(delCorte).flush({ ...UNA_PAGINA, totalElements: 120, totalPages: 3 });
+    await estable();
+    expect(chips().map((chip) => chip.textContent?.trim())).toEqual([
+      expect.stringMatching(/^Estado: .+$/),
+      'Búsqueda: «4512»',
+      'Marca: DINERS',
+    ]);
+    expect(chips()[2].getAttribute('aria-label')).toBe('Marca: DINERS, quitar este filtro');
+
+    chips()[2].click();
+    await new Promise((resolver) => setTimeout(resolver, 350));
+    const sinMarca = http.expectOne(delCorte);
+    expect(sinMarca.request.params.get('marca')).toBeNull();
+    expect(sinMarca.request.params.get('estado')).toBe('CONCILIADA');
+    sinMarca.flush({ ...UNA_PAGINA, totalElements: 120, totalPages: 3 });
+    await estable();
+    expect(chips()).toHaveLength(2);
+
+    (elemento.querySelector('conc-filtros .limpiar') as HTMLButtonElement).click();
+    await new Promise((resolver) => setTimeout(resolver, 350));
+    const limpia = http.expectOne(delCorte);
+    expect(limpia.request.params.get('estado')).toBeNull();
+    expect(limpia.request.params.get('q')).toBeNull();
+    expect(limpia.request.params.get('sort')).toBe('lote,asc');
+    limpia.flush({ ...UNA_PAGINA, totalElements: 120, totalPages: 3 });
+    await estable();
+    expect(chips()).toHaveLength(0);
+
+    tamano.value = '100';
+    tamano.dispatchEvent(new Event('change'));
+    await new Promise((resolver) => setTimeout(resolver, 350));
+    expect(http.expectOne(delCorte).request.params.get('size')).toBe('100');
+  });
+});

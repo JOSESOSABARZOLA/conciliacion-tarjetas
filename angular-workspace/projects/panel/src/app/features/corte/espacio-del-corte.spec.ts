@@ -82,8 +82,21 @@ describe('EspacioDelCorte (UXS-06; NAV-1, NAV-2)', () => {
     ]);
     const errores = Array.from(elemento.querySelectorAll('nav a')).find((a) => a.textContent?.includes('Errores')) as HTMLElement;
     expect(errores.getAttribute('href')).toBe('/cortes/7/errores');
-    expect(errores.querySelector('.contador--pendiente')?.textContent).toBe('14');
+    expect(errores.querySelector('.contador--peligro')?.textContent).toBe('14');
     expect(elemento.querySelector('.contexto-del-corte')?.textContent).toContain('Etapa 2 de 4');
+  });
+
+  it('CP-RNF070-166 cada contador lleva el papel de lo que cuenta, según el catálogo de estados: decidir en advertencia, errores en peligro y cero en neutro (F12, AP-454)', async () => {
+    const { harness } = await abrir('ANALISTA');
+    const elemento = harness.fixture.nativeElement as HTMLElement;
+    const contador = (texto: string) =>
+      Array.from(elemento.querySelectorAll('nav a'))
+        .find((a) => a.textContent?.includes(texto))
+        ?.querySelector('.contador')?.className;
+
+    expect(contador('Estado de cuenta')).toBe('contador contador--advertencia');
+    expect(contador('Cruces')).toBe('contador');
+    expect(contador('Errores')).toBe('contador contador--peligro');
   });
 
   it('CP-RNF070-153 en «General» no se repite la línea del corte: su título y la franja ya lo dicen; en las demás pestañas, sí (F9, AP-454)', async () => {

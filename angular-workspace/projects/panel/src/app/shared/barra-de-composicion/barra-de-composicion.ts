@@ -66,6 +66,8 @@ export interface SegmentoDeComposicion {
     @use 'puntos-de-corte' as pc;
 
     :host {
+      /* El lado de la muestra de color: el conteo de pantalla estrecha se alinea con el texto que la sigue */
+      --muestra: 10px;
       display: block;
     }
     /* Por debajo de 720 px, tres columnas no caben en 320 px: los vales van bajo el nombre de la categoría y la tabla
@@ -81,7 +83,7 @@ export interface SegmentoDeComposicion {
       }
       .conteo-estrecho {
         display: block;
-        padding-left: calc(10px + var(--conc-espacio-2));
+        padding-left: calc(var(--muestra) + var(--conc-espacio-2));
       }
     }
     .barra {
@@ -99,9 +101,9 @@ export interface SegmentoDeComposicion {
     }
     .muestra {
       display: inline-block;
-      width: 10px;
-      height: 10px;
-      margin-right: 8px;
+      width: var(--muestra);
+      height: var(--muestra);
+      margin-right: var(--conc-espacio-2);
       border-radius: var(--conc-radio-pequeno);
       vertical-align: 0;
     }

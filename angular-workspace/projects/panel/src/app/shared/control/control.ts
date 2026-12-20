@@ -62,7 +62,8 @@ export interface CifraDelControl {
     .cabecera-del-control {
       display: flex;
       flex-wrap: wrap;
-      align-items: baseline;
+      /* Al centro y no a la línea base: la del veredicto sería la del icono, que va primero, y lo subiría */
+      align-items: center;
       justify-content: space-between;
       gap: var(--conc-espacio-2) var(--conc-espacio-4);
       margin-bottom: var(--conc-espacio-4);
