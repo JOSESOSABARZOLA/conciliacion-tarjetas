@@ -72,8 +72,9 @@
   gap: var(--conc-espacio-2);
   margin-top: var(--conc-espacio-4);
 
-  // Un texto largo que no cabe en una línea parte en dos con aire, sin salirse de los 40 px del botón (F21, AP-476)
-  > .mat-mdc-button-base {
+  // Un texto largo que no cabe en una línea parte en dos con aire, sin salirse de los 40 px del botón (F21, AP-476).
+  // Con una clase propia: nunca CSS sobre las clases internas de Material (DESIGN.md, Components)
+  > .boton-que-parte {
     height: auto;
     min-height: var(--conc-alto-control);
     padding-block: var(--conc-espacio-2);

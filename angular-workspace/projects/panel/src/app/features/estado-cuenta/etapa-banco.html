@@ -26,7 +26,7 @@
     <p>Ninguna liquidación espera una decisión: ya se puede conciliar con las cuentas por cobrar lo que pagó el banco.</p>
     <!-- En su grupo de acciones, separado del párrafo como en las otras salidas de la etapa (F21 de la fase 04, AP-476) -->
     <div class="acciones-de-etapa">
-      <a mat-flat-button [routerLink]="['/cortes', corteId()]">Ir a conciliar con las cuentas por cobrar</a>
+      <a mat-flat-button class="boton-que-parte" [routerLink]="['/cortes', corteId()]">Ir a conciliar con las cuentas por cobrar</a>
     </div>
   } @else if (porDecidir === 0) {
     <p>
