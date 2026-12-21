@@ -82,7 +82,8 @@ export class HojaDeAcciones {
 
 /**
  * Las acciones de una fila, al final (CUI-09; UI_DESIGN_GUIDELINES §5): hasta dos, como botones; más, en «Acciones» con
- * el nombre de la fila para el lector de pantalla: un menú desde 720 px y una hoja inferior por debajo (M-06).
+ * el nombre de la fila para el lector de pantalla: un menú desde 720 px y una hoja inferior por debajo (M-06). En los dos
+ * casos, la acción elegida se ejecuta al cerrarse, con el foco ya en «Acciones».
  */
 @Component({
   selector: 'conc-acciones-de-fila',
@@ -106,7 +107,13 @@ export class HojaDeAcciones {
         <conc-icono nombre="mas-opciones" /> Acciones
       </button>
     } @else {
-      <button mat-button type="button" [matMenuTriggerFor]="menu" [attr.aria-label]="'Acciones de ' + fila()">
+      <button
+        mat-button
+        type="button"
+        [matMenuTriggerFor]="menu"
+        [attr.aria-label]="'Acciones de ' + fila()"
+        (menuClosed)="alCerrarElMenu()"
+      >
         <conc-icono nombre="mas-opciones" /> Acciones
       </button>
       <mat-menu #menu="matMenu">
@@ -116,7 +123,7 @@ export class HojaDeAcciones {
             type="button"
             [disabled]="accion.deshabilitada"
             [class.destructiva]="accion.destructiva"
-            (click)="accion.ejecutar()"
+            (click)="elegida = accion"
           >
             {{ accion.texto }}
           </button>
@@ -141,12 +148,25 @@ export class AccionesDeFila {
   readonly fila = input('la fila');
 
   private readonly hoja = inject(MatBottomSheet);
+  /** La opción elegida en el menú: se ejecuta al cerrarse, cuando el foco ya volvió a «Acciones». */
+  protected elegida: AccionDeFila | null = null;
   protected readonly enHoja = toSignal(
     inject(BreakpointObserver)
       .observe(ACCIONES_EN_HOJA)
       .pipe(map((estado) => estado.matches)),
     { initialValue: false },
   );
+
+  /**
+   * Como la hoja, el menú ejecuta la acción al cerrarse (F2 de la fase 04, AP-476): el disparador emite `menuClosed` con
+   * el foco ya de vuelta en él, así que una ventana que abra la acción lo guarda como origen y lo devuelve al cerrarse. Si
+   * se ejecutara en el clic, el origen sería la opción del menú, que desaparece, y el foco caería al principio.
+   */
+  protected alCerrarElMenu(): void {
+    const accion = this.elegida;
+    this.elegida = null;
+    accion?.ejecutar();
+  }
 
   protected abrirHoja(): void {
     this.hoja.open<HojaDeAcciones, DatosDeLaHoja>(HojaDeAcciones, {

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { apiDeLaExportacion7 } from '../datos/exportacion-de-ejemplo';
+import { apiDeLaExportacion7, EXPORTACIONES_DEL_CORTE_7 } from '../datos/exportacion-de-ejemplo';
 import { conApiSintetica } from '../soporte/api-sintetica';
 
 test.describe('Archivo para el ERP (rediseño, plan §7)', () => {
@@ -57,4 +57,21 @@ test.describe('Archivo para el ERP (rediseño, plan §7)', () => {
     await expect(page.locator('.comprobante')).toHaveCount(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   });
+
+  test('CP-RNF070-200 al cerrar una ventana abierta desde el menú «Acciones», el foco vuelve a «Acciones» (F2, AP-476)', async ({ page }) => {
+    const depositada = { ...EXPORTACIONES_DEL_CORTE_7[0], estado: 'DEPOSITADA' };
+    const { sinRespuesta } = await conApiSintetica(page, { ...apiDeLaExportacion7(), 'GET /exportaciones': [depositada] });
+    await page.goto('/exportacion/7');
+
+    const acciones = page.getByRole('button', { name: `Acciones de ${depositada.nombre}` });
+    await acciones.click();
+    await page.getByRole('menuitem', { name: 'Registrar documento' }).click();
+    const ventana = page.getByRole('dialog', { name: /Registrar el documento/ });
+    await expect(ventana).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(ventana).toHaveCount(0);
+    await expect(acciones).toBeFocused();
+    expect(sinRespuesta).toEqual([]);
+  });
 });
+

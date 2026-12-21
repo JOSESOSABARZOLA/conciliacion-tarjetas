@@ -85,14 +85,19 @@ let siguienteId = 0;
       outline: none;
       animation: entrar-al-lado var(--conc-duracion-media) var(--conc-curva);
     }
+    /* Encima, el panel ocupa el alto de la ventana y se desplaza por dentro (F1 de la fase 04, AP-476). Con «start», un
+       hijo de la rejilla en posición fija se encoge a su contenido aunque tenga «top» y «bottom»: el final quedaba fuera
+       de la vista y la rueda movía la página de detrás. */
     .panel--encima {
       position: fixed;
       top: 0;
       right: 0;
       bottom: 0;
       z-index: var(--conc-capa-panel);
+      align-self: stretch;
       width: min(var(--conc-ancho-panel-max), 100vw);
       max-height: none;
+      overscroll-behavior: contain;
       border-radius: 0;
       border-width: 0 0 0 1px;
       box-shadow: var(--conc-sombra-panel);

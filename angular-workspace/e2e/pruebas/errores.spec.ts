@@ -117,4 +117,28 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await expect(rastro).toContainText('vale por USD 197,23');
     await expect(page.locator('main')).not.toContainText('197.23');
   });
+
+  test('CP-RNF070-199 por debajo de 1280 px el rastro encima ocupa el alto de la ventana y se desplaza hasta su final (F1, AP-476)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await conApiSintetica(page, apiDeLosErrores7());
+    await page.goto('/errores/7');
+
+    await page.getByRole('button', { name: 'Ver rastro del error del vale 916583' }).click();
+    const rastro = page.getByRole('dialog', { name: 'Rastro del error: Valor distinto en AX' });
+    await expect(rastro).toBeVisible();
+    const caja = await rastro.boundingBox();
+    expect(caja?.y).toBe(0);
+    expect(caja?.height).toBe(700);
+    // El contenido es más alto que la ventana: el panel se desplaza por dentro, no la página de detrás
+    expect(await rastro.evaluate((panel) => panel.scrollHeight > panel.clientHeight)).toBe(true);
+    // El último elemento del contenido, el más profundo: el de abajo del todo
+    const ultimo = rastro.locator('.cuerpo *').last();
+    await expect(ultimo).not.toBeInViewport();
+    await rastro.hover();
+    await page.mouse.wheel(0, 5000);
+    await expect(ultimo).toBeInViewport();
+  });
 });
+

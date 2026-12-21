@@ -1,4 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { of } from 'rxjs';
@@ -41,6 +42,28 @@ describe('AccionesDeFila (CUI-09)', () => {
     const botones = elemento.querySelectorAll('button');
     expect(botones).toHaveLength(1);
     expect(botones[0].getAttribute('aria-label')).toBe('Acciones de el archivo 21');
+  });
+
+  it('CP-RNF070-198 en el menú, la acción elegida se ejecuta al cerrarse, con el foco ya en «Acciones» (F2, AP-476)', async () => {
+    document.body.innerHTML = '';
+    let focoAlEjecutar: Element | null = null;
+    const tres = vi.fn(() => (focoAlEjecutar = document.activeElement));
+    const elemento = await con([
+      { texto: 'Uno', ejecutar: vi.fn() },
+      { texto: 'Dos', ejecutar: vi.fn() },
+      { texto: 'Tres', ejecutar: tres },
+    ]);
+    document.body.appendChild(elemento);
+    const disparador = elemento.querySelector('button') as HTMLButtonElement;
+    disparador.click();
+    await TestBed.inject(ApplicationRef).whenStable();
+    const opcion = Array.from(document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-item')).find(
+      (b) => b.textContent?.trim() === 'Tres',
+    );
+    opcion?.click();
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(tres).toHaveBeenCalledTimes(1);
+    expect(focoAlEjecutar).toBe(disparador);
   });
 
   it('CP-RNF070-193 por debajo de 720 px, «Acciones» abre una hoja inferior con su título; elegir cierra y ejecuta (M-06)', async () => {
