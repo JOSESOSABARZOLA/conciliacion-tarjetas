@@ -36,13 +36,15 @@
   white-space: nowrap;
 }
 
+// Un importe en la letra del sistema con dígitos tabulares, no en monoespaciada (D1 = B; --conc-tipo-importe). Con
+// propiedades sueltas y no con el atajo `font`, que quitaría la seminegrita de un total o de un <strong>.
 .importe {
-  font-family: var(--conc-mono);
+  font-family: var(--conc-fuente);
   font-size: var(--conc-tamano-ayuda);
   font-variant-numeric: tabular-nums;
 }
 
-// Lote, voucher, autorización, documentos y huellas.
+// Lote, voucher, autorización, documentos y huellas: la monoespaciada, solo para códigos (D1 = B; --conc-tipo-codigo).
 .mono {
   font-family: var(--conc-mono);
   font-size: var(--conc-tamano-ayuda);

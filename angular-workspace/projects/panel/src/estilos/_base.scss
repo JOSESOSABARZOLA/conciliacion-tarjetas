@@ -7,15 +7,15 @@ body {
   font: var(--conc-tipo-cuerpo);
 }
 
-// Foco visible de 2 px en el azul de la marca (en blanco dentro del menú, ver el marco).
+// Foco visible de 2 px en el azul de la marca, separado 2 px (en blanco dentro del menú, ver el marco).
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--conc-marca);
-  outline-offset: 2px;
+  outline: var(--conc-foco-ancho) solid var(--conc-marca);
+  outline-offset: var(--conc-foco-separacion);
 }
 
 // Los enlaces, en el azul intenso: van también sobre el fondo gris, la fila elegida y las alertas, donde el de la marca

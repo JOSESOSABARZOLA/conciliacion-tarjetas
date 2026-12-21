@@ -228,6 +228,11 @@
   td {
     padding: var(--conc-relleno-celda-compacta);
   }
+
+  // El alto de una celda es su mínimo: la fila no baja de 32 px y crece si el texto lo pide.
+  tbody td {
+    height: var(--conc-alto-fila-compacta);
+  }
 }
 
 // Una regla o un aviso de la pantalla bajo el encabezado, con su icono (rediseño, plan §7).
@@ -325,7 +330,7 @@
 .con-detalle {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--conc-espacio-4);
+  gap: var(--conc-hueco-columnas);
 
   @include pc.desde(pc.$escritorio) {
     &:has(> .detalle) {
@@ -362,7 +367,7 @@
 .lista-con-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--conc-espacio-4);
+  gap: var(--conc-hueco-columnas);
   align-items: start;
 
   @include pc.desde(pc.$escritorio) {

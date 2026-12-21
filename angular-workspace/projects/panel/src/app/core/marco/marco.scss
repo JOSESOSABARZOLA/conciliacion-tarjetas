@@ -94,8 +94,8 @@
 }
 
 .menu a:focus-visible {
-  outline: 2px solid var(--conc-sobre-marca);
-  outline-offset: 2px;
+  outline: var(--conc-foco-ancho) solid var(--conc-sobre-marca);
+  outline-offset: var(--conc-foco-separacion);
 }
 
 .menu a.activo {
@@ -123,7 +123,8 @@
   align-items: center;
   gap: var(--conc-espacio-3);
   min-height: var(--conc-alto-barra);
-  padding: 0 var(--conc-espacio-8);
+  // Alineada con el contenido: el mismo margen de página.
+  padding: 0 var(--conc-margen-pagina);
   background: var(--conc-superficie);
   border-bottom: 1px solid var(--conc-borde);
 }
@@ -172,7 +173,7 @@
   width: 100%;
   max-width: var(--conc-ancho-pagina);
   margin: 0 auto;
-  padding: var(--conc-espacio-6) var(--conc-espacio-8) var(--conc-espacio-12);
+  padding: var(--conc-espacio-6) var(--conc-margen-pagina) var(--conc-espacio-12);
 }
 
 .contenido.con-panel {
@@ -201,7 +202,7 @@
     display: none;
   }
   .contenido {
-    padding: var(--conc-espacio-4) var(--conc-espacio-4) var(--conc-espacio-8);
+    padding: var(--conc-espacio-4) var(--conc-margen-pagina) var(--conc-espacio-8);
   }
 }
 
