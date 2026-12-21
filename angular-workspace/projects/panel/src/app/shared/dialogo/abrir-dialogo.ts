@@ -13,12 +13,18 @@ function esEstrecha(): boolean {
   return typeof matchMedia === 'function' && matchMedia(hasta(PUNTOS_DE_CORTE.medio)).matches;
 }
 
+/** Si el sistema pide menos movimiento: la ventana aparece sin subir. */
+function menosMovimiento(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 /**
  * La configuración común de una ventana modal (DESIGN.md, «Ventanas contextuales»; N-01, AP-472):
  * - el ancho de su tamaño, con un máximo del 90 % de la pantalla. Material limita por omisión a 560 px, que recortaba
  *   el mediano (40rem) y el grande (60rem);
  * - por debajo de 720 px, al ancho con 12 px de margen; el grande, a pantalla entera y sin radio;
  * - el alto, como mucho el de la pantalla menos 32 px por lado;
+ * - entra subiendo 8 px en 200 ms (el desplazamiento lo pone el tema); sin movimiento si el sistema lo pide;
  * - el título enlazado por `aria-labelledby`: `conc-dialogo` lo pone con el id de la ventana;
  * - `disableClose`: Esc y el velo los atiende `conc-dialogo`, que no cierra mientras guarda ni pierde lo escrito.
  */
@@ -31,12 +37,13 @@ export function configuracionDeDialogo<D>(tamano: TamanoDeDialogo, datos?: D, es
     disableClose: true,
     autoFocus: 'dialog',
     restoreFocus: true,
+    enterAnimationDuration: menosMovimiento() ? '0ms' : '200ms',
   };
   if (estrecha && tamano === 'grande') {
     return { ...comun, width: '100vw', maxWidth: '100vw', height: '100dvh', maxHeight: '100dvh', panelClass: 'dialogo-pantalla-entera' };
   }
   if (estrecha) {
-    return { ...comun, width: 'calc(100vw - 24px)', maxWidth: 'calc(100vw - 24px)', maxHeight: 'calc(100dvh - 24px)' };
+    return { ...comun, width: 'calc(100vw - 24px)', maxWidth: 'calc(100vw - 24px)', maxHeight: 'calc(100dvh - 64px)' };
   }
   return { ...comun, width: ANCHO_DE_DIALOGO[tamano], maxWidth: '90vw', maxHeight: 'calc(100dvh - 64px)' };
 }

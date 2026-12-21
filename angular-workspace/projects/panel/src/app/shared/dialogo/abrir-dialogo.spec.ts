@@ -10,6 +10,7 @@ describe('abrirDialogo y su configuración (N-01, AP-472)', () => {
     expect(mediana.ariaLabelledBy).toBe(`${mediana.id}-titulo`);
     expect(mediana.disableClose).toBe(true);
     expect(mediana.data).toEqual({ dato: 1 });
+    expect(mediana.enterAnimationDuration).toBe('200ms');
     expect(configuracionDeDialogo('pequeno', undefined, false).width).toBe('32rem');
     expect(configuracionDeDialogo('grande', undefined, false).width).toBe('60rem');
     // Cada ventana con su id: dos títulos nunca comparten el suyo
@@ -20,6 +21,7 @@ describe('abrirDialogo y su configuración (N-01, AP-472)', () => {
     const estrecha = configuracionDeDialogo('mediano', undefined, true);
     expect(estrecha.width).toBe('calc(100vw - 24px)');
     expect(estrecha.maxWidth).toBe('calc(100vw - 24px)');
+    expect(estrecha.maxHeight).toBe('calc(100dvh - 64px)');
     const amplia = configuracionDeDialogo('grande', undefined, true);
     expect(amplia.width).toBe('100vw');
     expect(amplia.height).toBe('100dvh');

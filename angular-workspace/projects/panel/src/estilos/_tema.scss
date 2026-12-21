@@ -113,10 +113,10 @@ html {
       container-shape: 8px,
     )
   );
-  // La hoja inferior de «Acciones» en pantalla estrecha (M-06): esquinas de arriba como las del menú y texto del cuerpo.
+  // La hoja inferior de «Acciones» en pantalla estrecha (M-06): esquinas de arriba con el radio de tarjeta y texto del cuerpo.
   @include mat.bottom-sheet-overrides(
     (
-      container-shape: 8px,
+      container-shape: 12px,
       container-text-color: var(--conc-texto),
       container-text-font: var(--conc-fuente),
       container-text-size: var(--conc-tamano-cuerpo),
@@ -130,6 +130,23 @@ html {
       supporting-text-color: #ffffff,
     )
   );
+}
+
+// UXC-38: el velo de las ventanas modales y la hoja inferior, en Tinta marina (UXM-17).
+.cdk-overlay-dark-backdrop {
+  background: var(--conc-velo);
+}
+
+// UXC-38: la ventana entra subiendo 8 px en lugar de crecer desde el 80 %. La duración la pone `abrirDialogo` (200 ms,
+// o 0 si el sistema pide menos movimiento); al abrirse, Material deja la transformación en `none`.
+.mat-mdc-dialog-container .mat-mdc-dialog-surface {
+  transform: translateY(var(--conc-espacio-2));
+}
+
+// UXC-39: la hoja inferior de acciones, con la sombra de las ventanas y hasta el 70 % del alto.
+.hoja-de-acciones .mat-bottom-sheet-container {
+  max-height: 70dvh;
+  box-shadow: var(--conc-sombra-dialogo);
 }
 
 // El modal amplio por debajo de 720 px ocupa la pantalla entera, sin radio (`abrirDialogo`).

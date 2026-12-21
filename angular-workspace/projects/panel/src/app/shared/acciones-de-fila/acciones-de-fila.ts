@@ -152,6 +152,7 @@ export class AccionesDeFila {
     this.hoja.open<HojaDeAcciones, DatosDeLaHoja>(HojaDeAcciones, {
       data: { acciones: this.acciones(), fila: this.fila() },
       ariaLabel: `Acciones de ${this.fila()}`,
+      panelClass: 'hoja-de-acciones',
       restoreFocus: true,
     });
   }
