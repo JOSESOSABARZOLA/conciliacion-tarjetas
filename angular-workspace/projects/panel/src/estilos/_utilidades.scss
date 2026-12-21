@@ -51,8 +51,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+// La huella, en la monoespaciada y a 12 px, el mínimo del panel (DESIGN.md, Tipografía; F35 de la fase 04, AP-476):
+// en `em` quedaba en 11,2 px dentro de un texto de 14.
 .huella {
   font-family: var(--conc-mono);
-  font-size: 0.8em;
+  font-size: var(--conc-tamano-leyenda);
   overflow-wrap: anywhere;
 }

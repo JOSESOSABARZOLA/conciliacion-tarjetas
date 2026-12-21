@@ -12,4 +12,13 @@ describe('AvisoProvisional (DEC-059; UXA-24)', () => {
     );
     expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).toBeNull();
   });
+
+  it('CP-RNF070-220 la franja va en Advertencia, como la fija del marco en DESIGN.md (F22, AP-476)', async () => {
+    const fixture = TestBed.createComponent(AvisoProvisional);
+    await fixture.whenStable();
+    const franja = (fixture.nativeElement as HTMLElement).querySelector('.alerta') as HTMLElement;
+    expect(franja.classList).toContain('alerta--advertencia');
+    expect(franja.classList).toContain('alerta--franja');
+  });
 });
+

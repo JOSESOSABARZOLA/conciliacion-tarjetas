@@ -1,14 +1,15 @@
-// La decisión pendiente, lo primero (AP-372): ámbar mientras falte decidir, verde con la etapa 2 lista.
+// La decisión pendiente, lo primero (AP-372): ámbar mientras falte decidir, verde con la etapa 2 lista. El acento de
+// estado mide lo que todos (DESIGN.md, acento de 3 px) y toma el color de sus barras (F36 de la fase 04, AP-476).
 .etapa-banco {
   padding: var(--conc-espacio-5) var(--conc-espacio-6);
-  border-left: 4px solid var(--conc-borde);
+  border-left: var(--conc-acento-ancho) solid var(--conc-borde);
 
   &.pendiente {
-    border-left-color: var(--conc-advertencia);
+    border-left-color: var(--conc-barra-advertencia);
   }
 
   &.lista {
-    border-left-color: var(--conc-exito);
+    border-left-color: var(--conc-barra-exito);
   }
 
   p {
@@ -70,6 +71,20 @@
   flex-wrap: wrap;
   gap: var(--conc-espacio-2);
   margin-top: var(--conc-espacio-4);
+
+  // Un texto largo que no cabe en una línea parte en dos con aire, sin salirse de los 40 px del botón (F21, AP-476)
+  > .mat-mdc-button-base {
+    height: auto;
+    min-height: var(--conc-alto-control);
+    padding-block: var(--conc-espacio-2);
+    line-height: var(--conc-interlinea-ayuda);
+    text-align: center;
+  }
+
+  // Lo que sigue a las acciones se separa de ellas como ellas del párrafo de arriba
+  + p {
+    margin-top: var(--conc-espacio-4);
+  }
 }
 
 .etapa-banco .nota-de-etapa {

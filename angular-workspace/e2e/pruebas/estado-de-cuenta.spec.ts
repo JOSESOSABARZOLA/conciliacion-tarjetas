@@ -71,4 +71,25 @@ test.describe('Estado de cuenta (rediseño, plan §7)', () => {
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   });
+
+  test('CP-RNF070-218 con la etapa 2 lista, «Ir a conciliar» va en su grupo, separado del párrafo, y el acento mide 3 px (F21 y F36, AP-476)', async ({
+    page,
+  }) => {
+    for (const ancho of [1440, 390]) {
+      await page.setViewportSize({ width: ancho, height: 900 });
+      await conApiSintetica(page, apiDelEstadoDeCuenta7());
+      await page.goto('/cortes/7/estado-cuenta');
+      const etapa = page.locator('.etapa-banco');
+      const ir = etapa.locator('.acciones-de-etapa').getByRole('link', { name: 'Ir a conciliar con las cuentas por cobrar' });
+      await expect(ir).toBeVisible();
+      const parrafo = await etapa.locator('p').first().boundingBox();
+      const boton = await ir.boundingBox();
+      expect(boton && parrafo && boton.y - (parrafo.y + parrafo.height), `a ${ancho} px`).toBeGreaterThanOrEqual(8);
+      // El texto, si parte en dos líneas, cabe en el botón: crece con él
+      expect(
+        await ir.evaluate((enlace) => (enlace.querySelector('.mdc-button__label') as HTMLElement).offsetHeight <= enlace.clientHeight),
+      ).toBe(true);
+      expect(await etapa.evaluate((seccion) => getComputedStyle(seccion).borderLeftWidth)).toBe('3px');
+    }
+  });
 });

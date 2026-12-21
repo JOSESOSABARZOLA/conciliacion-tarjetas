@@ -66,4 +66,12 @@ test.describe('Resumen y Archivos recibidos (rediseño, incremento 3)', () => {
     expect(cuerpo).toEqual({ motivo: 'Semana equivocada' });
     await expect(page).not.toHaveURL(/archivo=31/);
   });
+
+  test('CP-RNF070-219 la huella del archivo va en la monoespaciada a 12 px, el mínimo del panel (F35, AP-476)', async ({ page }) => {
+    await conApiSintetica(page, apiDeLosArchivos());
+    await page.goto('/ingesta?archivo=31');
+    const huella = page.locator('conc-panel-lateral dd.huella');
+    await expect(huella).toBeVisible();
+    expect(await huella.evaluate((dato) => getComputedStyle(dato).fontSize)).toBe('12px');
+  });
 });
