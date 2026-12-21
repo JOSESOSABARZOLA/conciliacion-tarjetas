@@ -336,7 +336,7 @@ Una paleta de oficina: un azul de marca, una tinta marina para el texto, grises 
 - **Ayuda** (400, 0.8125rem/1.125rem): etiquetas de datos, detalles bajo una cifra y títulos de tabla.
 - **Leyenda** (400, 0.75rem/1rem; 600 en los encabezados de tabla y las etiquetas de estado): el mínimo del panel es 12 px.
 - **Importe** (letra del sistema, 0.8125rem, dígitos tabulares): los importes en las tablas.
-  - El token se define en el incremento 0 y los importes cambian de letra en el 2 (UX-08). Hasta entonces, van en monoespaciada.
+  - Hecho en la fase 3 del UX-08 (AP-474): `.importe` lleva la letra, el tamaño y los dígitos de `--conc-tipo-importe`, propiedad por propiedad, para que un total conserve su seminegrita. `.mono` hace lo mismo con `--conc-tipo-codigo`.
 - **Código** (monoespaciada, 0.8125rem): lotes, vales, autorizaciones, asientos, documentos y huellas.
 
 ### Named Rules
@@ -358,7 +358,7 @@ Una paleta de oficina: un azul de marca, una tinta marina para el texto, grises 
   - encima de un subtítulo, siempre más espacio que debajo.
 - **Densidad de tablas** (UXM-11; UX-08: `.tabla--compacta` está hecha desde el incremento 2; que la persona la elija sigue pendiente):
   - cómoda, con filas de 40 px, la de hoy;
-  - compacta, con filas de 32 px, para las listas largas (vales, errores, auditoría).
+  - compacta, con filas de 32 px como mínimo (`--conc-alto-fila-compacta`; AP-474), para las listas largas (vales, errores, auditoría).
 
   Los objetivos táctiles siguen en 24 px como mínimo (2.5.8). La elección dura lo que la pestaña del navegador.
 
@@ -368,9 +368,11 @@ Una paleta de oficina: un azul de marca, una tinta marina para el texto, grises 
   - a su derecha, una barra superior fija de 64 px;
   - debajo, el contenido, que es lo único que se desplaza. El foco nunca queda bajo la barra (2.4.11).
 - **Anchos máximos del contenido:** 1240 px por defecto, 1320 px con panel lateral, 1600 px para tablas de datos y 960 px para lectura y formularios.
-- **Márgenes de la página:**
-  - desde 720 px, 24 px arriba, 32 px a los lados y 48 px abajo;
+- **Márgenes de la página** (`--conc-margen-pagina`, a los lados del contenido y de la barra superior; AP-474):
+  - desde 1024 px, 24 px arriba, 32 px a los lados y 48 px abajo;
+  - de 720 a 1023 px, igual pero con 24 px a los lados;
   - por debajo de 720 px, 16 px con 32 px abajo, y la barra superior pasa a 12 px de relleno.
+- **Hueco entre columnas** (`--conc-hueco-columnas`; AP-474, AP-475): entre una lista y su panel o su detalle, 24 px desde 1024 px y 16 px por debajo.
 - **Plantillas** (UX-03):
 
 | Plantilla | Uso |
@@ -415,12 +417,12 @@ El panel es plano, y la regla es firme. Las superficies se separan con un borde 
 
 - **Radios:**
   - 4 px para lo pequeño y los campos;
-  - 8 px para controles, botones, menús y alertas;
+  - 8 px para controles, botones, menús, el calendario y alertas;
   - 12 px para secciones, diálogos y la parte de arriba de la hoja inferior;
   - píldora para las etiquetas de estado, los contadores y el avatar.
 - **Bordes:** de 1 px.
 - **Acentos de estado:** de 3 px. Van a la izquierda en las alertas y abajo, por dentro, en la etapa en curso.
-- **Marcador del elemento activo del menú:** además del tono, lleva un marcador de forma (UXM-12; UX-08, incremento 1).
+- **Marcador del elemento activo del menú:** además del tono, lleva un filete de 3 px en Azul VERIS a la izquierda, por dentro (UXM-12; 4,68:1 sobre el blanco, medido por `npm run estilos`).
 - **Círculos:** los marcadores de etapa (28 px) y el avatar.
 
 ## Components
@@ -449,10 +451,10 @@ Firmes y contenidos: controles de 40 px con radio de 8 px y una sola acción des
   - **Elementos:**
     - miden 40 px, con radio de 8 px y texto blanco en 500;
     - bajo el cursor pasan al Azul VERIS intenso;
-    - el activo es blanco con texto en Tinta marina y en 600, con `aria-current="page"` y un marcador de forma (UXM-12; UX-08, incremento 1).
-  - **Corte reciente:** la entrada del último corte se llama **«Corte reciente»**, con su liquidador y sus fechas (D5, AP-464; UX-08, incremento 1). Hoy se llama «Último corte abierto».
+    - el activo es blanco con texto en Tinta marina y en 600, con `aria-current="page"` y un filete de 3 px en Azul VERIS a la izquierda (UXM-12).
+  - **Corte reciente:** la entrada del último corte se llama **«Corte reciente»**, con su liquidador y sus fechas (D5, AP-464).
 - **Barra superior:** blanca, de 64 px y fija, con borde inferior, migas de pan y avatar con las iniciales.
-- **Migas:** dicen dónde está la persona. Dentro de un corte: Cortes › Liquidador · periodo › Pestaña.
+- **Migas:** dicen dónde está la persona. Dentro de un corte: Cortes › Liquidador · periodo › Pestaña. El separador «›» es decorativo: el lector de pantalla no lo lee.
 - **Estrecho:** por debajo de 720 px, el menú se abre con un botón (`mat-sidenav` en modo encima) y las migas se acortan.
 - **Contexto que no se pierde** (UXM-13; UX-08, incremento 1):
   - las listas guardan sus filtros, su orden y su página en la URL;
@@ -526,7 +528,7 @@ El encabezado va en la Cabecera de tabla, con texto secundario de 12 px en semin
 - **Validación:**
   - se valida al salir del campo y al enviar, nunca mientras se escribe;
   - el error va junto al campo, con icono y texto que dice qué falta y cómo corregirlo («Escriba el motivo: es obligatorio.»);
-  - al enviar con errores, un resumen arriba («Revise 2 campos») con enlaces a cada campo, y el foco va al resumen o al primer campo con error;
+  - al enviar con errores, el foco va al primer campo con error (`conc-dialogo`; D-F3-1, AP-474). Los formularios del panel son cortos y no llevan resumen de errores;
   - el botón principal no se deshabilita sin decir por qué.
 - **Error del servidor:** va en tres partes encima de las acciones (`conc-diagnostico`). **Lo escrito no se pierde.**
 - **Filtros** (`conc-filtros`):
@@ -605,7 +607,7 @@ El encabezado va en la Cabecera de tabla, con texto secundario de 12 px en semin
   - **Nunca es la única señal:** la pantalla también cambia (la fila se actualiza, el contador baja).
   - **Accesibilidad:** se anuncia como `polite` y no roba el foco. Ofrece «Cerrar»; «Deshacer» solo si el backend lo ofrece.
   - **Color:** fondo Tinta marina con texto blanco.
-- **Sin avisos emergentes por cambios de estado** (UXM-15; UX-08, incremento 2): los procesos que la persona no está mirando no interrumpen. Cambian su línea de estado y el contador del menú o de la pestaña.
+- **Sin avisos emergentes por cambios de estado** (UXM-15; comprobado en la fase 3 del UX-08, AP-474): los procesos que la persona no está mirando no interrumpen. Cambian su línea de estado y el contador del menú o de la pestaña.
 
 ### Ventanas contextuales: reglas comunes
 **Primero la página.** Confirmar un cruce, preparar un corte, filtrar o desplegar un cálculo se hacen sin ventana. Una ventana aparece solo para una de tres cosas (AP-462):
