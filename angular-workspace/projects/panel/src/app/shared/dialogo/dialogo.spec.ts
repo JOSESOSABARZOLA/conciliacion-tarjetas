@@ -1,4 +1,7 @@
 import { Component, signal } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { TestBed } from '@angular/core/testing';
 import { MatDialogRef } from '@angular/material/dialog';
 import { Subject } from 'rxjs';
@@ -25,6 +28,34 @@ class Anfitrion {
   readonly ocupado = signal(false);
   readonly conCampo = signal(true);
   readonly error = signal<Diagnostico | null>(null);
+}
+
+@Component({
+  imports: [Dialogo, ReactiveFormsModule, MatFormFieldModule, MatInputModule],
+  template: `
+    <form class="dialogo-formulario" [formGroup]="formulario" (ngSubmit)="enviado = formulario.valid">
+      <conc-dialogo titulo="Registrar el documento del ERP">
+        <mat-form-field>
+          <mat-label>Referencia</mat-label>
+          <input matInput class="referencia" formControlName="referencia" />
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Número de documento (obligatorio)</mat-label>
+          <input matInput class="numero" formControlName="numero" />
+        </mat-form-field>
+        <ng-container ngProjectAs="[dialogo-acciones]">
+          <button type="submit" class="registrar">Registrar</button>
+        </ng-container>
+      </conc-dialogo>
+    </form>
+  `,
+})
+class AnfitrionConFormulario {
+  enviado = false;
+  readonly formulario = new FormGroup({
+    referencia: new FormControl(''),
+    numero: new FormControl('', { nonNullable: true, validators: Validators.required }),
+  });
 }
 
 async function abrir(conCampo = true) {
@@ -106,5 +137,35 @@ describe('conc-dialogo (UXC-38; N-01, AP-472)', () => {
 
     const sinCampo = await abrir(false);
     expect(document.activeElement).toBe(sinCampo.elemento.querySelector('.cancelar'));
+  });
+
+  it('CP-RNF070-197 al enviar con errores, el foco va al primer campo no válido; si es válido, no lo mueve (D-F3-1)', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: MatDialogRef,
+          useValue: { id: 'conc-dialogo-8', close: vi.fn(), keydownEvents: () => new Subject(), backdropClick: () => new Subject() },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(AnfitrionConFormulario);
+    document.body.appendChild(fixture.nativeElement);
+    await fixture.whenStable();
+    const elemento = fixture.nativeElement as HTMLElement;
+    const registrar = elemento.querySelector('.registrar') as HTMLButtonElement;
+
+    registrar.focus();
+    registrar.click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.enviado).toBe(false);
+    expect(document.activeElement).toBe(elemento.querySelector('.numero'));
+
+    fixture.componentInstance.formulario.controls.numero.setValue('DOC-SINT-1');
+    registrar.focus();
+    registrar.click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.enviado).toBe(true);
+    expect(document.activeElement).toBe(registrar);
+    fixture.destroy();
   });
 });

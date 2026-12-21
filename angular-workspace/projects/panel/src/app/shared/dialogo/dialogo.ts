@@ -23,6 +23,17 @@ const CAMPOS = ['input:not([type="hidden"]):not([disabled])', 'textarea:not([dis
 /** Los campos de texto cuyo contenido no se debe perder al cerrar. */
 const TEXTOS = ['textarea', 'input:not([type])', 'input[type="text"]', 'input[type="search"]', 'input[type="number"]'];
 
+/**
+ * Los campos no válidos tras enviar. Material no marca `aria-invalid` en un obligatorio vacío (lo dice `aria-required`):
+ * su `mat-form-field` sí queda en estado de error.
+ */
+const NO_VALIDOS = [
+  '.mat-form-field-invalid input',
+  '.mat-form-field-invalid textarea',
+  '.mat-form-field-invalid mat-select',
+  '[aria-invalid="true"]',
+];
+
 /** Los mismos selectores, solo dentro del contenido de la ventana. */
 function enElContenido(selectores: readonly string[]): string {
   return selectores.map((selector) => `.contenido ${selector}`).join(', ');
@@ -163,7 +174,10 @@ export class Dialogo {
       .backdropClick()
       .pipe(takeUntilDestroyed(destruido))
       .subscribe(() => this.pedirCierre());
-    afterNextRender(() => this.enfocarAlAbrir());
+    afterNextRender(() => {
+      this.enfocarAlAbrir();
+      this.vigilarElEnvio(destruido);
+    });
   }
 
   /** Cerrar sin efecto: lo usan cerrar, Esc, el velo y el «Cancelar» de la ventana. */
@@ -204,6 +218,25 @@ export class Dialogo {
     return Array.from(this.ventana().querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(enElContenido(TEXTOS))).some(
       (campo) => campo.value.trim() !== '',
     );
+  }
+
+  /**
+   * Al enviar con errores, el foco va al primer campo marcado como no válido (DESIGN.md, Validación; D-F3-1, AP-474):
+   * los formularios de las ventanas son cortos y no llevan resumen de errores. Si el envío es válido, no hace nada.
+   */
+  private vigilarElEnvio(destruido: DestroyRef): void {
+    const formulario = this.ventana().closest('form');
+    if (!formulario) {
+      return;
+    }
+    const alEnviar = (): void => {
+      afterNextRender(
+        () => this.ventana().querySelector<HTMLElement>(enElContenido(NO_VALIDOS))?.focus(),
+        { injector: this.injector },
+      );
+    };
+    formulario.addEventListener('submit', alEnviar);
+    destruido.onDestroy(() => formulario.removeEventListener('submit', alEnviar));
   }
 
   /** El foco inicial: el marcado, el campo elegido o el primero, y si no hay campos, la acción segura. */

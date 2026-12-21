@@ -113,6 +113,13 @@ html {
       container-shape: 8px,
     )
   );
+  // El calendario de los campos de fecha, con el radio de los menús (DESIGN.md, Shapes; F3-3, AP-474). El día elegido
+  // va en Azul VERIS y el texto en Tinta marina por el tema; la elevación, la de Material.
+  @include mat.datepicker-overrides(
+    (
+      calendar-container-shape: 8px,
+    )
+  );
   // La hoja inferior de «Acciones» en pantalla estrecha (M-06): esquinas de arriba con el radio de tarjeta y texto del cuerpo.
   @include mat.bottom-sheet-overrides(
     (
