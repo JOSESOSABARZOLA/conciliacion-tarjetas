@@ -1,6 +1,10 @@
+<div class="lista-con-panel" [class.con-panel-abierto]="valeAbierto() !== null">
+<section class="seccion" aria-labelledby="titulo-vouchers">
 <!-- El título y la exportación arriba; la búsqueda, el estado y el orden en una fila (Corte-v2, iteración 2). -->
 <div class="cabecera">
-  <ng-content select="[conc-titulo]" />
+  <h2 id="titulo-vouchers" class="titulo-seccion">Vales del corte</h2>
+  <div class="herramientas">
+  <conc-densidad />
   <button
     mat-stroked-button
     type="button"
@@ -11,6 +15,7 @@
     <conc-icono nombre="descargar" />
     {{ exportando() ? 'Preparando…' : 'Exportar a Excel' }}
   </button>
+  </div>
 </div>
 @if (errorDeExportacion(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />
@@ -83,20 +88,20 @@
   } @else {
     <!-- Encabezado fijo dentro de su caja; vale, estado y valor primero y «Ver detalle» siempre a la vista (F24, AP-454) -->
     <div class="caja-tabla caja-tabla--larga">
-      <table class="tabla">
+      <table class="tabla tabla--financiera" [class.tabla--compacta]="densidad.compacta()">
         <caption class="solo-lector">Vales del corte ({{ resultado.totalElements }})</caption>
         <thead>
           <tr>
             <th scope="col">Vale</th>
             <th scope="col">Estado</th>
-            <th scope="col" class="numero">Valor</th>
+            <th scope="col" class="numero">Valor (USD)</th>
             <th scope="col">Lote</th>
             <th scope="col">Autorización</th>
             <th scope="col">Liquidación</th>
             @if (columnas().has('marca')) {
               <th scope="col">Marca</th>
             }
-            <th scope="col" class="numero">Comisión</th>
+            <th scope="col" class="numero">Comisión (USD)</th>
             @if (columnas().has('documento')) {
               <th scope="col">Documento del ERP</th>
             }
@@ -105,17 +110,27 @@
         </thead>
         <tbody>
           @for (voucher of resultado.content; track $index) {
-            <tr>
-              <td class="mono">{{ voucher.voucher ?? '—' }}</td>
+            <tr [class.elegida]="valeAbierto()?.transaccionId === voucher.transaccionId">
+              <!-- El vale abre su vista rápida junto a la lista (UXM-23); «Ver detalle» va a su página -->
+              <th scope="row">
+                <button
+                  type="button"
+                  class="abre-detalle mono"
+                  [attr.aria-label]="(voucher.voucher ?? 'Sin número') + ': ver el vale junto a la lista'"
+                  (click)="verVale(voucher)"
+                >
+                  {{ voucher.voucher ?? 'Sin número' }}
+                </button>
+              </th>
               <td><conc-estado dominio="voucher" [codigo]="voucher.estado" /></td>
-              <td class="numero importe">{{ voucher.valorBruto | importe }}</td>
+              <td class="numero"><conc-importe [valor]="voucher.valorBruto" [moneda]="false" /></td>
               <td class="mono">{{ voucher.lote ?? '—' }}</td>
               <td class="mono">{{ voucher.autorizacion ?? '—' }}</td>
               <td class="mono">{{ voucher.liquidacion ?? '—' }}</td>
               @if (columnas().has('marca')) {
                 <td>{{ voucher.marca ?? '—' }}</td>
               }
-              <td class="numero importe">{{ voucher.comision | importe }}</td>
+              <td class="numero"><conc-importe [valor]="voucher.comision" [moneda]="false" /></td>
               @if (columnas().has('documento')) {
                 <td class="mono">{{ voucher.numeroDiarioAx ?? '—' }}</td>
               }
@@ -144,3 +159,31 @@
     />
   }
 }
+</section>
+
+<conc-panel-lateral
+  [abierto]="valeAbierto() !== null"
+  sobretitulo="Vale"
+  [titulo]="valeAbierto()?.voucher ?? 'Sin número'"
+  textoDeCerrar="Cerrar el vale"
+  (cerrar)="cerrarVale()"
+>
+  @if (errorDelVale(); as fallo) {
+    <conc-diagnostico [diagnostico]="fallo" [reintentable]="true" (reintentar)="reintentarVale()" />
+  } @else if (detalleDelVale(); as detalle) {
+    <conc-vista-rapida-del-vale [detalle]="detalle" />
+  } @else {
+    <conc-cargando forma="detalle" [lineas]="6" texto="Cargando el vale" />
+  }
+  @if (valeAbierto(); as vale) {
+    <div ngProjectAs="[panel-acciones]" class="acciones-del-vale">
+      <a mat-stroked-button [routerLink]="['/cortes', corteId(), 'vales', vale.transaccionId]" [state]="{ volverA: direccion() }"
+        >Abrir el detalle completo</a
+      >
+      @if (detalleDelVale()?.cruce?.estado === 'PROPUESTO') {
+        <a mat-flat-button [routerLink]="['/cortes', corteId(), 'cruces']">Confirmar o rechazar el cruce</a>
+      }
+    </div>
+  }
+</conc-panel-lateral>
+</div>

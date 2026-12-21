@@ -109,6 +109,8 @@ const CATALOGO: Record<DominioDeEstado, Record<string, EstadoLegible>> = {
   cruce: {
     PROPUESTO: e('Por confirmar', 'advertencia', 'interrogacion'),
     CONFIRMADO: e('Confirmado por una persona', 'exito', 'verificacion'),
+    // Del panel, no del contrato: un cruce exacto que no confirmó nadie (UXI-10)
+    CONFIRMADO_POR_EL_MOTOR: e('Confirmado por el motor', 'exito', 'verificacion'),
     RECHAZADO: e('Rechazado', 'neutro', 'cruz'),
   },
   descarga: {

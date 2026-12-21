@@ -17,11 +17,7 @@ import { TransaccionesDelCorte } from './transacciones-del-corte';
   imports: [Encabezado, TransaccionesDelCorte],
   template: `
     <conc-encabezado [titulo]="titulo()" [contexto]="contexto()" />
-    <section class="seccion" aria-labelledby="titulo-vouchers">
-      <conc-transacciones-del-corte [corteId]="corte()" [marcas]="marcas()">
-        <h2 conc-titulo id="titulo-vouchers" class="titulo-seccion">Vales del corte</h2>
-      </conc-transacciones-del-corte>
-    </section>
+    <conc-transacciones-del-corte [corteId]="corte()" [marcas]="marcas()" />
   `,
 })
 export class ValesDelCorte implements OnInit {

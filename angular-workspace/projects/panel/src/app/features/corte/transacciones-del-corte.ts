@@ -1,6 +1,9 @@
 import { EstadoVacio, lineaDeFiltros } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
-import { ImportePipe } from '../../shared/formato/importe-pipe';
+import { Cargando } from '../../shared/cargando/cargando';
+import { Densidad, DensidadDeTablas } from '../../shared/densidad/densidad';
+import { Importe } from '../../shared/importe/importe';
+import { PanelLateral } from '../../shared/panel-lateral/panel-lateral';
 import { Location } from '@angular/common';
 import {
   afterNextRender,
@@ -21,8 +24,9 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { debounceTime, firstValueFrom } from 'rxjs';
-import { FiltrosDeTransacciones, Pagina, TransaccionDelCorte } from '../../core/api/contrato';
+import { DetalleDeVoucher, FiltrosDeTransacciones, Pagina, TransaccionDelCorte } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
+import { TransaccionesApi } from '../../core/api/transacciones-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { DescargaArchivoService } from '../../core/descargas/descarga-archivo';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
@@ -32,6 +36,7 @@ import { ESTADOS_DEL_VOUCHER } from './estados-del-voucher';
 import { aLaDireccion, EstadoDeLaLista, leerDeLaDireccion, OpcionesDeLaLista } from './lista-en-la-direccion';
 import { Paginacion } from '../../shared/paginacion/paginacion';
 import { columnasConDatos } from '../../shared/tablas/columnas-con-datos';
+import { VistaRapidaDelVale } from '../voucher/vista-rapida-del-vale';
 
 /** Espera tras la última tecla de la búsqueda, para no pedir una página por letra. */
 const ESPERA_DE_BUSQUEDA_MS = 300;
@@ -55,7 +60,11 @@ function voucherPorEnfocar(estado: unknown): number | null {
     TarjetaDeDiagnostico,
     EstadoVacio,
     EtiquetaDeEstado,
-    ImportePipe,
+    Importe,
+    Cargando,
+    Densidad,
+    PanelLateral,
+    VistaRapidaDelVale,
     ReactiveFormsModule,
     MatButtonModule,
     MatFormFieldModule,
@@ -65,26 +74,6 @@ function voucherPorEnfocar(estado: unknown): number | null {
     Icono,
   ],
   styles: `
-    @use 'puntos-de-corte' as pc;
-
-    /* «Ver detalle» fijo al borde derecho de la caja cuando la tabla se desplaza a lo ancho (F24), con fondo propio y
-       una línea que lo separa, sin sombra (plano por defecto). Por debajo de 720 px no: ocuparía media tabla, y vale y
-       estado, que van primero, ya están a la vista. */
-    @include pc.desde(pc.$medio) {
-      .fija-al-final {
-        position: sticky;
-        right: 0;
-        border-left: var(--conc-borde-ancho) solid var(--conc-separador);
-        background: var(--conc-superficie);
-      }
-      thead .fija-al-final {
-        z-index: calc(var(--conc-capa-fija) + 1);
-        background: var(--conc-cabecera-tabla);
-      }
-      tbody tr:hover .fija-al-final {
-        background: var(--conc-fila-hover);
-      }
-    }
     .cabecera {
       display: flex;
       flex-wrap: wrap;
@@ -92,6 +81,16 @@ function voucherPorEnfocar(estado: unknown): number | null {
       justify-content: space-between;
       gap: var(--conc-espacio-3) var(--conc-espacio-4);
       margin-bottom: var(--conc-espacio-4);
+    }
+    .herramientas,
+    .acciones-del-vale {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--conc-espacio-2);
+    }
+    .acciones-del-vale {
+      justify-content: flex-end;
     }
     .busqueda {
       width: 18rem;
@@ -104,11 +103,6 @@ function voucherPorEnfocar(estado: unknown): number | null {
     .filtros {
       align-items: flex-start;
     }
-    .paginas {
-      justify-content: flex-end;
-      align-items: center;
-      margin-top: var(--conc-espacio-3);
-    }
   `,
   templateUrl: './transacciones-del-corte.html',
 })
@@ -119,6 +113,8 @@ export class TransaccionesDelCorte {
   readonly version = input(0);
 
   private readonly cortes = inject(CortesApi);
+  private readonly transacciones = inject(TransaccionesApi);
+  protected readonly densidad = inject(DensidadDeTablas);
   private readonly router = inject(Router);
   private readonly ruta = inject(ActivatedRoute);
   private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -167,6 +163,10 @@ export class TransaccionesDelCorte {
   protected readonly errorDeExportacion = signal<Diagnostico | null>(null);
   /** La dirección de la lista tal como está, que «Ver detalle» guarda para «Volver al corte» (AP-305). */
   protected readonly direccion = signal(this.router.url);
+  /** El vale de la vista rápida, junto a la lista (UXM-23), y lo que da el servidor de él. */
+  protected readonly valeAbierto = signal<TransaccionDelCorte | null>(null);
+  protected readonly detalleDelVale = signal<DetalleDeVoucher | null>(null);
+  protected readonly errorDelVale = signal<Diagnostico | null>(null);
   private porEnfocar = voucherPorEnfocar(inject(Location).getState());
   private corteMostrado: number | null = null;
 
@@ -210,11 +210,45 @@ export class TransaccionesDelCorte {
       }
       this.pagina.set(pagina);
       this.error.set(null);
+      // La vista rápida es de un vale de la lista: si ya no está en ella, se cierra
+      const abierto = this.valeAbierto()?.transaccionId;
+      if (abierto !== undefined && !pagina.content.some((vale) => vale.transaccionId === abierto)) {
+        this.cerrarVale();
+      }
       this.enfocarElVoucherVisto();
       await this.guardarEnLaDireccion({ ...valores, pagina: numero });
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     }
+  }
+
+  protected async verVale(vale: TransaccionDelCorte): Promise<void> {
+    this.valeAbierto.set(vale);
+    this.detalleDelVale.set(null);
+    this.errorDelVale.set(null);
+    // Si mientras tanto se abrió otro o se cerró, su respuesta ya no se muestra
+    const vigente = () => this.valeAbierto()?.transaccionId === vale.transaccionId;
+    try {
+      const detalle = await firstValueFrom(this.transacciones.detalle(vale.transaccionId));
+      if (vigente()) {
+        this.detalleDelVale.set(detalle);
+      }
+    } catch (error) {
+      if (vigente()) {
+        this.errorDelVale.set(diagnosticoDe(error));
+      }
+    }
+  }
+
+  protected reintentarVale(): void {
+    const vale = this.valeAbierto();
+    if (vale) {
+      void this.verVale(vale);
+    }
+  }
+
+  protected cerrarVale(): void {
+    this.valeAbierto.set(null);
   }
 
   /** Los filtros aplicados de verdad (lo que se pidió al servidor), con su texto para el chip (F7). */

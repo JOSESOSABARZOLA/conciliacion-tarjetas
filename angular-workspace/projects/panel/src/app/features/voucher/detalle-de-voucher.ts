@@ -9,14 +9,14 @@ import { CalculoDelVale, CruceDelVale, DetalleDeVoucher as Detalle } from '../..
 import { TransaccionesApi } from '../../core/api/transacciones-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Cargando } from '../../shared/cargando/cargando';
-import { Comparador, FilaDeComparacion } from '../../shared/comparador/comparador';
-import { formatearFecha, formatearImporte } from '../../shared/formato/formatos';
+import { Comparador } from '../../shared/comparador/comparador';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { Icono } from '../../shared/icono/icono';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
+import { comparacionDelVale, estadoDelCruce } from './cruce-del-vale';
 
 /** Cómo se dice en pantalla cada concepto de un cálculo. */
 const CONCEPTOS: Record<CalculoDelVale['concepto'], string> = {
@@ -46,22 +46,6 @@ const DATOS: Record<string, string> = {
   marca: 'marca',
   liquidador: 'liquidador',
 };
-
-/** Los datos que se comparan entre el vale y su cuenta por cobrar, en el orden en que los da el backend (AP-306). */
-const COMPARABLES = ['lote', 'voucher', 'autorizacion', 'fecha', 'valor'] as const;
-type DatoComparable = (typeof COMPARABLES)[number];
-
-const NOMBRES_COMPARABLES: Record<DatoComparable, string> = {
-  lote: 'Lote',
-  voucher: 'Número de vale',
-  autorizacion: 'Autorización',
-  fecha: 'Fecha',
-  valor: 'Valor',
-};
-
-function esComparable(dato: string): dato is DatoComparable {
-  return (COMPARABLES as readonly string[]).includes(dato);
-}
 
 /** La lista del corte de donde se vino, si se llegó con «Ver detalle» (AP-305). */
 function listaDeOrigen(estado: unknown): string | null {
@@ -271,39 +255,8 @@ export class DetalleDeVoucher implements OnInit {
     }
   }
 
-  /**
-   * La comparación del vale con su cuenta por cobrar (UXC-26): lo que no coincide va primero (lo ordena el comparador);
-   * después, las llaves de la regla en el orden del pack y los demás datos. Si coinciden lo dice el backend, que compara
-   * los datos normalizados: el panel no compara. El asiento solo existe en el ERP.
-   */
-  protected readonly comparacion = computed<FilaDeComparacion[]>(() => {
-    const detalle = this.detalle();
-    const cruce = detalle?.cruce;
-    if (!detalle || !cruce) {
-      return [];
-    }
-    const { vale } = detalle;
-    const cuenta = cruce.cuentaPorCobrar;
-    const valores: Record<DatoComparable, [string | null, string | null]> = {
-      lote: [vale.lote, cuenta.lote],
-      voucher: [vale.voucher, cuenta.voucher],
-      autorizacion: [vale.autorizacion, cuenta.autorizacion],
-      fecha: [formatearFecha(vale.fecha), formatearFecha(cuenta.fecha)],
-      valor: [formatearImporte(vale.valor), formatearImporte(cuenta.valor)],
-    };
-    const llaves = cruce.llaves.filter(esComparable);
-    const resto = COMPARABLES.filter((dato) => !llaves.includes(dato));
-    return [
-      ...[...llaves, ...resto].map((dato) => ({
-        dato: NOMBRES_COMPARABLES[dato],
-        a: valores[dato][0],
-        b: valores[dato][1],
-        llave: llaves.includes(dato),
-        coincide: !cruce.noCoinciden.includes(dato),
-      })),
-      { dato: 'Asiento', a: null, b: cuenta.asiento, coincide: null, nota: 'Solo en el ERP' },
-    ];
-  });
+  protected readonly comparacion = computed(() => comparacionDelVale(this.detalle()));
+  protected readonly estadoDelCruce = estadoDelCruce;
 
   protected concepto(calculo: CalculoDelVale): string {
     return CONCEPTOS[calculo.concepto] ?? calculo.concepto;

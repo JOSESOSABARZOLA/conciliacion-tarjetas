@@ -97,7 +97,7 @@ test.describe('Espacio del corte (rediseño, incremento 4a)', () => {
     const tabla = page.getByRole('table', { name: /Vales del corte/ });
     await expect(tabla.locator('thead th').nth(0)).toHaveText('Vale');
     await expect(tabla.locator('thead th').nth(1)).toHaveText('Estado');
-    await expect(tabla.locator('thead th').nth(2)).toHaveText('Valor');
+    await expect(tabla.locator('thead th').nth(2)).toHaveText('Valor (USD)');
 
     const caja = page.locator('.caja-tabla--larga');
     const bordeDerecho = await caja.evaluate((nodo) => nodo.getBoundingClientRect().right);

@@ -317,6 +317,21 @@ mat-error {
   tbody td {
     height: var(--conc-alto-fila-compacta);
   }
+
+  // En una tabla financiera, el alto de la fila también lo ponen sus controles: bajan a 32 px con ella, y su zona táctil
+  // no pisa la de la fila de al lado (24 px como mínimo: 2.5.8).
+  &.tabla--financiera {
+    --mat-button-text-container-height: var(--conc-alto-fila-compacta);
+    --mat-button-text-touch-target-size: var(--conc-alto-fila-compacta);
+    --mat-icon-button-state-layer-size: var(--conc-alto-fila-compacta);
+    --mat-icon-button-touch-target-size: var(--conc-alto-fila-compacta);
+    --mat-checkbox-state-layer-size: var(--conc-alto-fila-compacta);
+    --mat-checkbox-touch-target-size: var(--conc-alto-fila-compacta);
+
+    > tbody > tr > :is(td, th):not([colspan]) {
+      height: var(--conc-alto-fila-compacta);
+    }
+  }
 }
 
 // Una regla o un aviso de la pantalla bajo el encabezado, con su icono (rediseño, plan §7).
