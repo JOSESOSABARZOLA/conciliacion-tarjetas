@@ -140,5 +140,33 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await page.mouse.wheel(0, 5000);
     await expect(ultimo).toBeInViewport();
   });
+
+  test('CP-RNF070-212 la tabla financiera de Errores lleva filas de 40 px y el diagnóstico en una línea, sin partir celdas (F5, AP-476)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { sinRespuesta } = await conApiSintetica(page, apiDeLosErrores7());
+    await page.goto('/errores/7');
+
+    const filas = page.locator('section.lista table tbody tr');
+    await expect(filas.first()).toBeVisible();
+    for (const alto of await filas.evaluateAll((todas) => todas.map((fila) => fila.getBoundingClientRect().height))) {
+      // 40 px y la línea del separador
+      expect(alto).toBeLessThanOrEqual(41);
+    }
+    const diagnostico = filas.first().locator('.recortado').nth(1);
+    const medidas = await diagnostico.evaluate((bloque) => ({
+      alto: bloque.getBoundingClientRect().height,
+      puntos: getComputedStyle(bloque).textOverflow,
+    }));
+    // Una sola línea del cuerpo (20 px), no dos ni tres
+    expect(medidas.alto).toBeLessThan(28);
+    expect(medidas.puntos).toBe('ellipsis');
+    // «Ver rastro» y «Ver vale», uno al lado del otro y no apilados
+    const rastro = await filas.first().getByRole('button', { name: /Ver rastro/ }).boundingBox();
+    const vale = await filas.first().getByRole('link', { name: /Ver vale/ }).boundingBox();
+    expect(Math.abs((rastro?.y ?? 0) - (vale?.y ?? 100))).toBeLessThan(2);
+    expect(sinRespuesta).toEqual([]);
+  });
 });
 

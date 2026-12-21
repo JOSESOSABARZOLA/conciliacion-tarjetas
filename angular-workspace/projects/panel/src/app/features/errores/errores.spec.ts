@@ -194,13 +194,16 @@ describe('Errores', () => {
     expect(pendientes).not.toMatch(/Q-\d+/);
   });
 
-  it('CP-RNF070-182 el diagnóstico se recorta dentro de su celda, que sigue siendo una celda de la tabla (polish de la crítica 2)', async () => {
+  it('CP-RNF070-182 el diagnóstico se recorta dentro de su celda, que sigue siendo una celda de la tabla; en una línea, con qué hacer detrás (F5, AP-476)', async () => {
     const { elemento } = await abrir(true);
     const fila = elemento.querySelectorAll('table')[0].querySelector('tbody tr') as HTMLElement;
-    const recorte = fila.querySelector('.diagnostico') as HTMLElement;
-    expect(recorte.tagName).toBe('DIV');
-    expect(recorte.parentElement?.tagName).toBe('TD');
-    expect(recorte.textContent).toContain('No hay cuenta por cobrar con esas llaves');
+    const recortes = fila.querySelectorAll<HTMLElement>('.recortado');
+    expect(recortes.length).toBe(2);
+    const diagnostico = recortes[1];
+    expect(diagnostico.tagName).toBe('DIV');
+    expect(diagnostico.parentElement?.tagName).toBe('TD');
+    expect(diagnostico.textContent).toContain('No hay cuenta por cobrar con esas llaves');
+    expect(diagnostico.querySelector('br')).toBeNull();
   });
 
   it('CP-021-01-14 al ver los errores de un motivo, el encabezado dice su nombre y no su código (AP-271)', async () => {

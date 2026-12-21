@@ -27,15 +27,9 @@
   }
 }
 
-// El diagnóstico en dos líneas; completo en el rastro (UXS-08). El recorte va en un bloque dentro de la celda: en la
-// celda misma, `display: -webkit-box` la saca de la tabla y deja ver media tercera línea en su relleno
-.diagnostico {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  min-width: 16rem;
+// El motivo, más corto que el diagnóstico: su recorte, más estrecho (F5, AP-476)
+.motivo {
+  --conc-ancho-recortado: 14rem;
 }
 
 .no-disponible {
@@ -56,11 +50,6 @@
   }
 }
 
-
-
-.texto-corto {
-  min-width: 10rem;
-}
 
 
 .motivo-de-la-accion {

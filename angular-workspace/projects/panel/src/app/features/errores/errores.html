@@ -251,20 +251,20 @@
                 <td class="numero"><conc-importe [valor]="fila.valorBanco" [moneda]="false" /></td>
                 <td class="numero"><conc-importe [valor]="fila.valorAx" [moneda]="false" /></td>
                 <td class="numero"><conc-importe [valor]="fila.diferencia" [moneda]="false" modo="diferencia" /></td>
-                <td class="texto-corto">{{ fila.diagnostico.porQue | importesLegibles }}</td>
-                <td class="texto-largo">
-                  <div class="diagnostico">
+                <td><div class="recortado motivo">{{ fila.diagnostico.porQue | importesLegibles }}</div></td>
+                <!-- En una línea; completo en «Ver rastro» (DESIGN.md, Tablas financieras, regla 7; F5, AP-476) -->
+                <td>
+                  <div class="recortado">
                     {{ fila.diagnostico.quePaso | importesLegibles }}
                     @if (fila.diagnostico.queHacer; as queHacer) {
-                      <br />
-                      <strong>Qué hacer:</strong> {{ queHacer | importesLegibles }}
+                      · <strong>Qué hacer:</strong> {{ queHacer | importesLegibles }}
                     }
                   </div>
                 </td>
                 <td><conc-estado dominio="error" [codigo]="fila.estado" /></td>
                 <td>{{ fila.asignadoA?.nombre ?? '—' }}</td>
                 <td>{{ fila.corridaResolucionId === null ? '—' : 'Corrida ' + fila.corridaResolucionId }}</td>
-                <td>
+                <td class="acciones">
                   <button
                     mat-button
                     type="button"

@@ -235,6 +235,23 @@ mat-error {
   &.tabla--con-casilla > tbody > tr.elegida > :first-child {
     box-shadow: inset var(--conc-acento-ancho) 0 0 var(--conc-borde-fila-elegida);
   }
+
+  // Reglas 8 y 9 (F5, AP-476): filas de 40 px y celdas que no se parten. Sin relleno vertical: el alto lo pone la fila,
+  // y la casilla y los botones, de 40 px, la llenan sin crecerla; el texto va centrado.
+  > tbody > tr > td:not([colspan]) {
+    height: var(--conc-alto-fila);
+    padding-top: 0;
+    padding-bottom: 0;
+    white-space: nowrap;
+  }
+
+  // Regla 7: un texto largo, en una línea con puntos suspensivos; completo en el panel lateral. Va en un bloque dentro
+  // de la celda, que es lo que recorta: la celda de una tabla no respeta su ancho máximo.
+  .recortado {
+    max-width: var(--conc-ancho-recortado, 22rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 // La densidad compacta: filas de 32 px.

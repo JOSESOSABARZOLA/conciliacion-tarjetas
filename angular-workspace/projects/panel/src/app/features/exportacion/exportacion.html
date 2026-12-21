@@ -106,9 +106,11 @@
   <section class="seccion" aria-labelledby="titulo-vista-previa">
     <h2 id="titulo-vista-previa" class="titulo-seccion">Vista previa</h2>
     <p class="texto-secundario subtitulo">No se guarda nada hasta generar el archivo.</p>
+    <!-- Dentro de la sección, sin otro marco encima (sin tarjetas anidadas; F34, AP-476) -->
     <conc-control
       titulo="Control contable"
       [encabezado]="3"
+      [incrustado]="true"
       [cifras]="cifrasDelControl()"
       [cuadra]="vista.control.cuadra"
       [veredicto]="vista.control.cuadra ? 'Cuadra al centavo' : 'No cuadra'"

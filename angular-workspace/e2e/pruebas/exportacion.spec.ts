@@ -32,6 +32,8 @@ test.describe('Archivo para el ERP (rediseño, plan §7)', () => {
     // Reescrita en el incremento 6 (AP-428): el control común (UXC-25) con las cuatro cifras del contrato y su veredicto
     const control = vista.getByRole('region', { name: 'Control contable' });
     await expect(control).toContainText('Cuadra al centavo');
+    // CP-RNF070-211: dentro de la sección, sin otro marco (F34, AP-476)
+    await expect(vista.locator('conc-control')).toHaveClass(/incrustado/);
     await expect(control.locator('.cifras .valor')).toHaveText(['USD 4.910,44', 'USD 668,47', 'USD 4.241,97', 'USD 0,00']);
     await expect(vista.locator('tbody tr')).toHaveCount(3);
     await expect(page.getByRole('region', { name: 'Antes de generar' })).toContainText('Cumple: CORRIDA_CUADRA');
