@@ -572,7 +572,7 @@ El encabezado va en la Cabecera de tabla, con texto secundario de 12 px en semin
   - dice qué pasa (icono y estado), desde cuándo (la hora del servidor), qué sigue y, si falló, qué hacer, con «Volver a intentar»;
   - el avance se anuncia por `role="status"` solo al cambiar de fase y cada 25 %;
   - la espera de una corrida en cola se muestra con el texto que trae el servidor.
-- **Cargando:** `conc-cargando` dibuja líneas de esqueleto con la forma del contenido (`tabla`, `tarjetas` o `detalle`). No hay rueditas sueltas en el centro de la pantalla.
+- **Cargando:** `conc-cargando` dibuja líneas de esqueleto con la forma del contenido (`tabla` o `detalle`; sin `tarjetas` desde D2, AP-473). No hay rueditas sueltas en el centro de la pantalla.
 - **Vacío** (`conc-estado-vacio`): tiene cuatro tipos, `vacio`, `exito`, `sin-resultados` y `sin-periodo`, cada uno con su icono, un texto que dice por qué está vacío y una acción si la hay.
 
 ### Mensajes, alertas y notificaciones
