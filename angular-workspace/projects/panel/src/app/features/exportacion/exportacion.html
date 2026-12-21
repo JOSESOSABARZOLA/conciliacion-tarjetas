@@ -118,7 +118,7 @@
     @for (plantilla of vista.preview; track plantilla.plantilla) {
       @if (plantilla.lineas.length > 0) {
         <div class="caja-tabla">
-          <table class="tabla">
+          <table class="tabla tabla--financiera">
             <caption>
               Primeras {{ plantilla.lineas.length }} líneas de {{ plantilla.plantilla }}, tal como irán al archivo
             </caption>
@@ -159,7 +159,11 @@
             <h3 class="nombre mono">{{ exportacion.nombre }}</h3>
             <conc-estado dominio="exportacion" [codigo]="exportacion.estado" />
           </div>
-          <conc-ciclo-de-exportacion [estado]="exportacion.estado" />
+          <conc-ciclo-de-exportacion
+            [estado]="exportacion.estado"
+            [generadaAt]="exportacion.generadaAt"
+            [contabilizadoAt]="exportacion.contabilizadoAt"
+          />
           @if (exportacion.errorDetalle) {
             <p class="no-cuadra">{{ exportacion.errorDetalle }}</p>
           }
@@ -192,7 +196,23 @@
                   {{ descargando() === exportacion.id ? 'Preparando…' : 'Descargar' }}
                 </button>
               }
-              <conc-acciones-de-fila [acciones]="acciones(exportacion)" [fila]="exportacion.nombre" />
+              <!-- El paso que sigue, a la vista; el rechazo y «Anular», separados en «Más acciones» (UXI-26) -->
+              @let acciones = accionesDe(exportacion);
+              @if (acciones.principal; as principal) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="enviando()"
+                  [disabledInteractive]="true"
+                  [attr.aria-label]="principal.texto + ': ' + exportacion.nombre"
+                  (click)="principal.ejecutar()"
+                >
+                  {{ principal.texto }}
+                </button>
+              }
+              @if (acciones.demas.length > 0) {
+                <conc-acciones-de-fila [acciones]="acciones.demas" [fila]="exportacion.nombre" [soloMenu]="true" />
+              }
             }
           </div>
           @if (errorDeDescarga(); as fallo) {

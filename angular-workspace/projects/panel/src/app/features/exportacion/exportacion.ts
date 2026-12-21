@@ -50,6 +50,26 @@ const SE_ENTREGA: EstadoDeExportacion[] = ['GENERADA'];
 const SE_CONTABILIZA_O_RECHAZA: EstadoDeExportacion[] = ['DEPOSITADA'];
 const SE_ANULA: EstadoDeExportacion[] = ['GENERADA', 'DEPOSITADA', 'FALLIDA'];
 
+/**
+ * Las reglas del archivo por su nombre, y no por su código (UXC-36; UXI-11). Son las que comprueba el servidor antes de
+ * generar; una que no esté aquí sale con su código, de reserva.
+ */
+const NOMBRES_DE_LAS_REGLAS: Record<string, string> = {
+  PLANTILLA: 'la plantilla es la de cuentas por cobrar',
+  CORTE_ABIERTO: 'el corte está abierto',
+  SIN_CORRIDA_EN_CURSO: 'ninguna corrida en curso en el corte',
+  CORRIDA_COMPLETADA: 'el corte está conciliado desde su última preparación',
+  BANCO_LISTO: 'el estado de cuenta está decidido',
+  CORRIDA_CUADRA: 'la última corrida cuadra al centavo',
+  ERRORES_ABIERTOS: 'sin errores abiertos, o se exporta solo lo conciliado',
+  HAY_QUE_EXPORTAR: 'hay vales conciliados por exportar',
+  ARCHIVO_VALIDO: 'el archivo cumple su formato',
+};
+
+function nombreDeLaRegla(codigo: string): string {
+  return NOMBRES_DE_LAS_REGLAS[codigo] ?? codigo;
+}
+
 /** Una condición de «Antes de generar», con lo que bloquea primero (UXS-12). */
 export interface CondicionAntesDeGenerar {
   clase: 'no-cumple' | 'aviso' | 'cumple' | 'informacion';
@@ -195,8 +215,8 @@ export class Exportacion implements OnInit {
         condiciones.push({
           clase: validacion.ok ? 'cumple' : 'no-cumple',
           icono: validacion.ok ? 'verificacion' : 'cruz',
-          etiqueta: `${validacion.ok ? 'Cumple' : 'No cumple'}: ${validacion.regla}`,
-          texto: validacion.ok ? '' : `— ${validacion.detalle}`,
+          etiqueta: validacion.ok ? 'Cumple:' : 'No cumple:',
+          texto: nombreDeLaRegla(validacion.regla) + (validacion.ok ? '' : ` — ${validacion.detalle}`),
         });
       }
     } else {
@@ -223,7 +243,7 @@ export class Exportacion implements OnInit {
       { etiqueta: 'Total del liquidador', valor: formatearImporte(control.banco) },
       { etiqueta: 'Cuentas por cobrar del archivo', valor: formatearImporte(control.cxc) },
       { etiqueta: 'Resto (vales que no se exportan ahora)', valor: formatearImporte(control.erroresMasSobrantes) },
-      { etiqueta: 'Diferencias aceptadas con el importe de AX', valor: formatearImporte(control.diferenciasAceptadas) },
+      { etiqueta: 'Diferencias aceptadas con el importe del ERP', valor: formatearImporte(control.diferenciasAceptadas) },
     ];
   });
 
@@ -255,31 +275,28 @@ export class Exportacion implements OnInit {
     await this.cargar();
   }
 
-  /** Las transiciones que admite el estado del archivo (EST-07), como acciones de su fila (CUI-09). */
-  protected acciones(exportacion: ExportacionDeLaApi): AccionDeFila[] {
+  /**
+   * Las transiciones que admite el estado del archivo (EST-07): el paso que sigue, a la vista, y las demás en «Más
+   * acciones» (UXI-26; DESIGN.md, Tablas financieras, regla 6).
+   */
+  protected accionesDe(exportacion: ExportacionDeLaApi): { principal: AccionDeFila | null; demas: AccionDeFila[] } {
     if (!this.actua()) {
-      return [];
+      return { principal: null, demas: [] };
     }
-    const acciones: AccionDeFila[] = [];
-    const ocupado = this.enviando();
+    const deshabilitada = this.enviando();
+    let principal: AccionDeFila | null = null;
+    const demas: AccionDeFila[] = [];
     if (this.seEntrega(exportacion)) {
-      acciones.push({ texto: 'Marcar entregado', deshabilitada: ocupado, ejecutar: () => void this.entregar(exportacion) });
+      principal = { texto: 'Marcar entregado', deshabilitada, ejecutar: () => void this.entregar(exportacion) };
     }
     if (this.seContabilizaORechaza(exportacion)) {
-      acciones.push(
-        { texto: 'Registrar documento', deshabilitada: ocupado, ejecutar: () => void this.registrarDocumento(exportacion) },
-        { texto: 'Registrar rechazo', deshabilitada: ocupado, ejecutar: () => void this.registrarRechazo(exportacion) },
-      );
+      principal = { texto: 'Registrar documento', deshabilitada, ejecutar: () => void this.registrarDocumento(exportacion) };
+      demas.push({ texto: 'Registrar rechazo', deshabilitada, ejecutar: () => void this.registrarRechazo(exportacion) });
     }
     if (this.seAnula(exportacion)) {
-      acciones.push({
-        texto: 'Anular',
-        destructiva: true,
-        deshabilitada: ocupado,
-        ejecutar: () => void this.anular(exportacion),
-      });
+      demas.push({ texto: 'Anular', destructiva: true, deshabilitada, ejecutar: () => void this.anular(exportacion) });
     }
-    return acciones;
+    return { principal, demas };
   }
 
   protected seEntrega(exportacion: ExportacionDeLaApi): boolean {

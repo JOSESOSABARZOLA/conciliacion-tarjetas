@@ -36,7 +36,10 @@ test.describe('Archivo para el ERP (rediseño, plan §7)', () => {
     await expect(vista.locator('conc-control')).toHaveClass(/incrustado/);
     await expect(control.locator('.cifras .valor')).toHaveText(['USD 4.910,44', 'USD 668,47', 'USD 4.241,97', 'USD 0,00']);
     await expect(vista.locator('tbody tr')).toHaveCount(3);
-    await expect(page.getByRole('region', { name: 'Antes de generar' })).toContainText('Cumple: CORRIDA_CUADRA');
+    await expect(page.getByRole('region', { name: 'Antes de generar' })).toContainText('Cumple: la última corrida cuadra al centavo');
+    // CP-RNF070-242: las reglas por su nombre; una que el panel no conoce, con su código de reserva (UXI-11)
+    await expect(page.getByRole('region', { name: 'Antes de generar' })).not.toContainText('CORRIDA_CUADRA');
+    await expect(page.getByRole('region', { name: 'Antes de generar' })).toContainText('Cumple: LINEAS_COMPLETAS');
     expect(sinRespuesta).toEqual([]);
   });
 
@@ -49,7 +52,7 @@ test.describe('Archivo para el ERP (rediseño, plan §7)', () => {
     await expect(page.getByRole('region', { name: 'Antes de generar' })).toBeVisible();
     await expect(page.locator('.comprobante')).toHaveCount(3);
     await expect(page.getByRole('button', { name: 'Generar el archivo' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^Acciones/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Más acciones/ })).toHaveCount(0);
   });
 
   test('CP-RNF070-23 a 400 px la pantalla no se desplaza a lo ancho', async ({ page }) => {
@@ -60,15 +63,15 @@ test.describe('Archivo para el ERP (rediseño, plan §7)', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   });
 
-  test('CP-RNF070-200 al cerrar una ventana abierta desde el menú «Acciones», el foco vuelve a «Acciones» (F2, AP-476)', async ({ page }) => {
+  test('CP-RNF070-200 al cerrar una ventana abierta desde el menú «Más acciones», el foco vuelve a él (F2, AP-476)', async ({ page }) => {
     const depositada = { ...EXPORTACIONES_DEL_CORTE_7[0], estado: 'DEPOSITADA' };
     const { sinRespuesta } = await conApiSintetica(page, { ...apiDeLaExportacion7(), 'GET /exportaciones': [depositada] });
     await page.goto('/exportacion/7');
 
-    const acciones = page.getByRole('button', { name: `Acciones de ${depositada.nombre}` });
+    const acciones = page.getByRole('button', { name: `Más acciones de ${depositada.nombre}` });
     await acciones.click();
-    await page.getByRole('menuitem', { name: 'Registrar documento' }).click();
-    const ventana = page.getByRole('dialog', { name: /Registrar el documento/ });
+    await page.getByRole('menuitem', { name: 'Registrar rechazo' }).click();
+    const ventana = page.getByRole('dialog', { name: /Registrar el rechazo/ });
     await expect(ventana).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(ventana).toHaveCount(0);

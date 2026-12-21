@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { Icono, NombreDeIcono } from '../../shared/icono/icono';
 
 type Avance = 'hecho' | 'pendiente' | 'fallido' | 'anulado';
@@ -32,28 +33,29 @@ const PARA_EL_LECTOR: Record<Avance, string> = {
 
 /**
  * Por dónde va un archivo para el ERP en su ciclo (EST-07, AP-240). Un rechazo del ERP llega después de entregarlo;
- * un archivo anulado deja de contar, así que su ciclo se muestra apagado.
+ * un archivo anulado deja de contar, así que su ciclo se muestra apagado. En vertical, un paso por línea (UXI-26).
  */
 @Component({
   selector: 'conc-ciclo-de-exportacion',
-  imports: [Icono],
+  imports: [FechaHoraPipe, Icono],
   template: `
     <ol class="ciclo" aria-label="Ciclo del archivo">
       @for (paso of pasos(); track paso.etiqueta) {
         <li [class]="paso.avance" [attr.aria-current]="paso.ultimo ? 'step' : null">
-          <conc-icono [nombre]="icono[paso.avance]" />
-          <span class="solo-lector">{{ paraElLector[paso.avance] }}</span>
-          {{ paso.etiqueta }}
+          <span class="marcador"><conc-icono [nombre]="icono[paso.avance]" /></span>
+          <span>
+            <span class="solo-lector">{{ paraElLector[paso.avance] }}</span>
+            {{ paso.etiqueta }}
+            @if (cuando(paso); as fecha) {
+              <span class="cuando">{{ fecha | fechaHora }}</span>
+            }
+          </span>
         </li>
       }
     </ol>
   `,
   styles: `
     .ciclo {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--conc-espacio-2);
       margin: 0;
       padding: 0;
       list-style: none;
@@ -61,19 +63,41 @@ const PARA_EL_LECTOR: Record<Avance, string> = {
       font-weight: var(--conc-peso-dato);
     }
     li {
-      display: inline-flex;
+      position: relative;
+      display: flex;
       align-items: center;
-      gap: var(--conc-espacio-1);
+      gap: var(--conc-espacio-2);
     }
-    li:not(:last-child)::after {
+    li:not(:last-child) {
+      padding-bottom: var(--conc-espacio-3);
+    }
+    /* La línea que une un paso con el siguiente, de marcador a marcador */
+    li:not(:last-child)::before {
       content: '';
-      width: 1.5rem;
-      height: 2px;
-      margin-left: var(--conc-espacio-1);
+      position: absolute;
+      top: var(--conc-espacio-6);
+      bottom: 0;
+      left: calc(var(--conc-espacio-3) - var(--conc-borde-ancho));
+      width: calc(2 * var(--conc-borde-ancho));
       background: var(--conc-borde-control);
     }
-    .hecho conc-icono {
+    .marcador {
+      display: grid;
+      flex: none;
+      place-items: center;
+      width: var(--conc-espacio-6);
+      height: var(--conc-espacio-6);
+    }
+    .hecho .marcador {
       color: var(--conc-marca);
+    }
+    .cuando {
+      margin-left: var(--conc-espacio-1);
+      font: var(--conc-tipo-ayuda);
+      color: var(--conc-texto-secundario);
+    }
+    [aria-current] {
+      font-weight: var(--conc-peso-semi);
     }
     .pendiente,
     .anulado {
@@ -90,9 +114,19 @@ const PARA_EL_LECTOR: Record<Avance, string> = {
 })
 export class CicloDeExportacion {
   readonly estado = input.required<string>();
+  /** Cuándo se generó y cuándo lo contabilizó el ERP; de la entrega, el contrato no trae la fecha. */
+  readonly generadaAt = input<string | null>(null);
+  readonly contabilizadoAt = input<string | null>(null);
 
   protected readonly icono = ICONO;
   protected readonly paraElLector = PARA_EL_LECTOR;
+
+  protected cuando(paso: PasoDelCiclo): string | null {
+    if (paso.etiqueta === 'Generado') {
+      return this.generadaAt();
+    }
+    return paso.etiqueta === 'Contabilizado' && paso.avance === 'hecho' ? this.contabilizadoAt() : null;
+  }
 
   protected readonly pasos = computed<PasoDelCiclo[]>(() => {
     const estado = this.estado();

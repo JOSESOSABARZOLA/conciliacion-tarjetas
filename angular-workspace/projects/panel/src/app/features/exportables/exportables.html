@@ -42,7 +42,7 @@
       />
     } @else {
       <div class="caja-tabla">
-        <table class="tabla">
+        <table class="tabla tabla--financiera">
           <caption class="solo-lector">
             Exportables del liquidador, del más reciente al más antiguo ({{ resultado.totalElements }})
           </caption>
@@ -54,20 +54,20 @@
               <th scope="col" class="numero">Filas</th>
               <th scope="col">Por</th>
               <th scope="col">Huella SHA-256</th>
-              <th scope="col"><span class="solo-lector">Acciones</span></th>
+              <th scope="col" class="fija-al-final">Acciones</th>
             </tr>
           </thead>
           <tbody>
             @for (exportable of resultado.content; track exportable.id) {
               <tr>
-                <td class="fecha">{{ exportable.generadoAt | fechaHora }}</td>
+                <th scope="row">{{ exportable.generadoAt | fechaHora }}</th>
                 <td>{{ nombreDelTipo(exportable.tipo) }}</td>
                 <td>{{ periodoLegible(exportable.periodo) }}</td>
                 <td class="numero">{{ exportable.totalFilas }}</td>
                 <td>{{ exportable.generadoPor }}</td>
                 <!-- Abreviada, con el valor entero para el lector de pantalla y «Copiar» (UXS-13) -->
                 <td class="huella"><conc-copiable [valor]="exportable.hash" nombre="la huella completa" /></td>
-                <td>
+                <td class="acciones fija-al-final">
                   <button
                     mat-button
                     type="button"

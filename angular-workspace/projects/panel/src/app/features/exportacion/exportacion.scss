@@ -77,8 +77,9 @@ conc-control {
 // Cada archivo para el ERP como un comprobante con su ciclo (AP-240).
 .comprobantes {
   display: grid;
-  // Comprobantes de al menos 320 px: caben tres en 1240 px y uno a 400 px (plan de la iteración 2, 1.14)
-  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  // De al menos 400 px, para que la descarga, el paso que sigue y «Más acciones» quepan en una línea (UXI-26); uno por
+  // línea en pantalla estrecha
+  grid-template-columns: repeat(auto-fill, minmax(min(400px, 100%), 1fr));
   gap: var(--conc-espacio-4);
   margin: var(--conc-espacio-1) 0 0;
   padding: 0;
