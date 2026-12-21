@@ -14,10 +14,11 @@ import java.util.regex.Pattern;
 
 /**
  * Escribe y relee el archivo al ERP de una plantilla del pack (CMP-EXP; FLN-10). Sin campos vacíos, con los importes
- * exactos, con dos decimales y sin separadores de miles, y en el orden fijo de la plantilla (DIN-21). Una línea por
- * registro y, si el formato lo pide, una cabecera con los nombres de las columnas (AP-260, B-04). Una columna cuya
- * fuente es la constante vacía ({@code ''}) va vacía a propósito, como las que el formato heredado no usa; cualquier
- * otra vacía impide generar el archivo. El contrato con Business Central sigue siendo provisional (G-16; Q-116).
+ * exactos, con los decimales que pide el formato y sin separadores de miles, y en el orden fijo de la plantilla
+ * (DIN-21). Una línea por registro y, si el formato lo pide, una cabecera con los nombres de las columnas (AP-260,
+ * B-04). Una columna cuya fuente es la constante vacía ({@code ''}) va vacía a propósito, como las que el formato
+ * heredado no usa; cualquier otra vacía impide generar el archivo. El contrato con Business Central sigue siendo
+ * provisional (G-16; Q-116).
  */
 public final class ArchivoContable {
 
@@ -180,7 +181,11 @@ public final class ArchivoContable {
     }
 
     private static String importe(BigDecimal valor, FormatoCsv formato) {
-        return Money.exacto(valor).toString().replace(".", formato.decimal());
+        String texto = Money.exacto(valor).toString();
+        if (formato.decimalesMinimos() < Money.ESCALA && texto.endsWith("0")) {
+            texto = texto.substring(0, texto.length() - 1);
+        }
+        return texto.replace(".", formato.decimal());
     }
 
     private static DateTimeFormatter formateador(String formato) {

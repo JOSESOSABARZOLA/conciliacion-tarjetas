@@ -14,7 +14,11 @@ import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionService.Ar
 import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionService.Descarga;
 import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionService.Solicitud;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
+import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
+import com.veris.conciliacion.core.exporterp.ArchivoContable;
+import com.veris.conciliacion.core.expresiones.Valor;
+import com.veris.conciliacion.core.pack.BankPack;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -24,6 +28,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -83,6 +88,9 @@ class ExportacionServiceTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private BankPackQueryService packs;
 
     @TempDir
     private Path salida;
@@ -155,7 +163,7 @@ class ExportacionServiceTest {
         assertThat(lineas).hasSize(CONCILIADOS + 1);
         assertThat(lineas.getFirst())
                 .isEqualTo("Cuenta|Factura |Fecha|Número de Transacción|Valor|Cod Impuesto|Retención"
-                        + "|Fecha de retención|Aut Electrónica|Autorización|Electrónico|Tipo Impuesto|Lote|Vale"
+                        + "|Fecha de retención|Aut Electrónica|Autorización|Electrónico|Tipo Impuesto|Lote|Voucher"
                         + "|Asiento");
         List<String> vales = lineas.subList(1, lineas.size());
         assertThat(vales).allSatisfy(linea -> {
@@ -167,7 +175,9 @@ class ExportacionServiceTest {
                         .isEqualTo(!COLUMNAS_POBLADAS.contains(i));
             }
             assertThat(columnas[2]).as("la fecha contable, DD/MM/AAAA").isEqualTo("03/12/2026");
-            assertThat(columnas[4]).as("importe con punto y 2 decimales").matches("[0-9]+\\.[0-9]{2}");
+            assertThat(columnas[4])
+                    .as("importe con punto y uno o dos decimales, sin un cero final en el segundo (AP-491)")
+                    .matches("[0-9]+\\.[0-9][1-9]?");
         });
         assertThat(vales)
                 .as("las llaves van como están en BC, con sus ceros a la izquierda (AP-188)")
@@ -176,6 +186,38 @@ class ExportacionServiceTest {
                         "SELECT count(*) FROM auditoria WHERE accion = 'CSV_DESCARGADO' AND registro_id = ?",
                         archivo.id()))
                 .isOne();
+    }
+
+    @Test
+    @DisplayName("CP-043-01-7 El pack de Diners escribe el archivo con la forma exacta del que entregó VERIS: sus 15"
+            + " nombres, y el valor sin el cero del segundo decimal (AP-491)")
+    void formaDelArchivoDeVeris() {
+        BankPack diners = packs.packDe("diners").orElseThrow().pack();
+
+        ArchivoContable.Serializado archivo = ArchivoContable.serializar(
+                diners.plantillasContables().getFirst(),
+                diners.formatoCsv().orElseThrow(),
+                List.of(campos("100.00"), campos("25.50"), campos("25.04")),
+                "valor_total");
+
+        assertThat(archivo.contenido())
+                .isEqualTo("Cuenta|Factura |Fecha|Número de Transacción|Valor|Cod Impuesto|Retención"
+                        + "|Fecha de retención|Aut Electrónica|Autorización|Electrónico|Tipo Impuesto|Lote|Voucher"
+                        + "|Asiento\n"
+                        + "RUC-SINT-01||03/12/2026||100.0||||||||777|4521|ASIENTO-SINT-1\n"
+                        + "RUC-SINT-01||03/12/2026||25.5||||||||777|4521|ASIENTO-SINT-1\n"
+                        + "RUC-SINT-01||03/12/2026||25.04||||||||777|4521|ASIENTO-SINT-1\n");
+    }
+
+    /** Una línea inventada, con los campos que usa la plantilla. */
+    private static Map<String, Valor> campos(String valor) {
+        return Map.of(
+                "cuenta_liquidador_ruc", Valor.texto("RUC-SINT-01"),
+                "fecha_contable", Valor.fecha(FECHA_CONTABLE),
+                "valor_total", Valor.numero(new BigDecimal(valor)),
+                "lote", Valor.texto("777"),
+                "voucher", Valor.texto("4521"),
+                "asiento", Valor.texto("ASIENTO-SINT-1"));
     }
 
     @Test
