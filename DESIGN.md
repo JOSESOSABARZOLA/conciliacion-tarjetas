@@ -331,7 +331,7 @@ Una paleta de oficina: un azul de marca, una tinta marina para el texto, grises 
 - **Título de diálogo** (600, 1.25rem/1.75rem): el título de los diálogos, de los paneles y de la hoja inferior.
 - **Sección** (600, 1.125rem/1.5rem; UX-08, incremento 0): el `h2` de cada sección.
 - **Subtítulo** (600, 1rem/1.5rem): el veredicto «cuadra» o «no cuadra» y los títulos menores. Hasta el incremento 0, es también el `h2`.
-- **Dato** (600, 1.25rem, dígitos tabulares; UX-08, incremento 2): las cifras de la ecuación de control y los totales de una tabla. La interlínea es 1.75rem, la del título de diálogo, que tiene el mismo tamaño (P5, AP-471).
+- **Dato** (600, 1.25rem, dígitos tabulares; UX-08): las cifras de la ecuación de control y los totales de una tabla. La interlínea es 1.75rem, la del título de diálogo, que tiene el mismo tamaño (P5, AP-471).
 - **Cuerpo** (400, 0.875rem/1.25rem): todo el texto de trabajo, las celdas y los campos.
 - **Ayuda** (400, 0.8125rem/1.125rem): etiquetas de datos, detalles bajo una cifra y títulos de tabla.
 - **Leyenda** (400, 0.75rem/1rem; 600 en los encabezados de tabla y las etiquetas de estado): el mínimo del panel es 12 px.
@@ -356,7 +356,7 @@ Una paleta de oficina: un azul de marca, una tinta marina para el texto, grises 
   - entre secciones, 24 px;
   - dentro de una sección, 12 px entre grupos y 8 px dentro de un grupo;
   - encima de un subtítulo, siempre más espacio que debajo.
-- **Densidad de tablas** (UXM-11; UX-08, incremento 2):
+- **Densidad de tablas** (UXM-11; UX-08: `.tabla--compacta` está hecha desde el incremento 2; que la persona la elija sigue pendiente):
   - cómoda, con filas de 40 px, la de hoy;
   - compacta, con filas de 32 px, para las listas largas (vales, errores, auditoría).
 
@@ -392,7 +392,7 @@ Una paleta de oficina: un azul de marca, una tinta marina para el texto, grises 
 | ≥ 1280 px | El panel lateral va al lado de la lista, como región y sin velo |
 | 1024–1279 px | El panel lateral se abre encima, con velo. Las tablas anchas se desplazan dentro de su caja |
 | 720–1023 px | Los formularios largos pasan a una columna. Los diálogos conservan su ancho, con un máximo del 90 % de la pantalla |
-| < 720 px | El menú se oculta tras un botón y las migas se acortan. Los pares nombre–dato van en una columna. Los filtros se pliegan tras «Filtros (N)». Los diálogos van al ancho con 12 px de margen, el modal amplio ocupa la pantalla entera y «Más acciones» se abre como hoja inferior (UX-08, incremento 2). Las listas clave pasan a filas apiladas (UX-08, incremento 6) |
+| < 720 px | El menú se oculta tras un botón y las migas se acortan. Los pares nombre–dato van en una columna. Los filtros se pliegan tras «Filtros (N)». Los diálogos van al ancho con 12 px de margen, el modal amplio ocupa la pantalla entera y «Más acciones» se abre como hoja inferior (UX-08, AP-472). Las listas clave pasan a filas apiladas (UX-08, incremento 6) |
 
 - **Filas apiladas** (UXM-16; UX-08, incremento 6): por debajo de 720 px, errores, cruces, vales y archivos se muestran como filas apiladas, con identificador, estado, importe y una acción. Las demás tablas fijan su primera columna.
 - **Reflujo:** a 320 px de ancho, la página no se desplaza a lo ancho (1.4.10).
@@ -404,7 +404,7 @@ El panel es plano, y la regla es firme. Las superficies se separan con un borde 
 ### Shadow Vocabulary
 - **Sombra fija** (`box-shadow: 0 -2px 8px rgb(5 36 63 / 8%)`): la barra de selección o de acciones fija al pie de una lista.
 - **Sombra de panel** (`box-shadow: -8px 0 24px rgb(5 36 63 / 16%)`): el panel lateral que se abre encima.
-- **Sombra de diálogo** (`box-shadow: 0 8px 24px rgb(5 36 63 / 16%)`; UXM-17; UX-08, incremento 2): el diálogo y la hoja inferior, lo único que queda encima de todo.
+- **Sombra de diálogo** (`--conc-sombra-dialogo`, `box-shadow: 0 8px 24px rgb(5 36 63 / 16%)`; UXM-17; UX-08): el diálogo y la hoja inferior, lo único que queda encima de todo.
 - **Velo** (Tinta marina al 32 %): detrás de toda ventana modal.
 - **Menús, selectores, calendario y aviso breve:** usan la elevación propia de Angular Material.
 
@@ -466,7 +466,7 @@ Firmes y contenidos: controles de 40 px con radio de 8 px y una sola acción des
 - **En varias filas:** van en una fila si caben y en dos si no, en todos los anchos. Nunca se desplazan a lo ancho.
 - **Contador:** una píldora de 20 px con la cifra que da el servidor. Va en Peligro si hay algo pendiente y en neutro si es cero, y forma parte del nombre del enlace («Errores, 3 abiertos»).
 - **Teclado:** Tab recorre los enlaces e Intro abre. Al cambiar de pestaña, el foco va al `h1`.
-- **Banda de contexto** (`conc-banda-de-contexto`, UXC-37; UX-08, incremento 2): liquidador, periodo, etapa y estado del corte en una sola línea, encima de las pestañas.
+- **Banda de contexto** (`conc-banda-de-contexto`, UXC-37; UX-08, incremento 4, con el `h1` de cada pestaña; AP-472): liquidador, periodo, etapa y estado del corte en una sola línea, encima de las pestañas.
 
 ### Tablero (Resumen)
 Usa **solo los campos que devuelve el servidor** (`trabajoPendiente` y, por liquidador, `estadoCorte`, `semaforo`, `pctCruce`, `errores`, `debiles`, `sobrantes`, `estadoCuenta` y `numeroDiarioAx`). No añade indicadores, totales ni gráficos (UX-08, incremento 3).
@@ -482,10 +482,10 @@ Usa **solo los campos que devuelve el servidor** (`trabajoPendiente` y, por liqu
   - los ceros van en texto secundario, para que destaque lo que no es cero.
 - **Semáforo:** cómo se calcula va plegado en un `<details>`.
 - **Auditor:** ve los mismos datos, sin imperativos («Hay 3 errores abiertos», no «Resuelva 3 errores»).
-- **Sin tarjetas de cifra:** se retiran (D2, AP-464; `conc-tarjeta-de-cifra` y `.cifras-de-la-pantalla` se borran en el incremento 2).
+- **Sin tarjetas de cifra:** se retiran (D2, AP-464; `conc-tarjeta-de-cifra` y `.cifras-de-la-pantalla` se borraron en el incremento 2, AP-472).
 
 ### Tablas financieras
-Patrón común `.tabla-financiera` (UXC-34; UX-08, incremento 2). Reglas para todas las pantallas:
+Modificador común `.tabla--financiera` de `.tabla`, con la densidad `.tabla--compacta` (UXC-34; UX-08). Hecho en el incremento 2 con su primer uso, Errores; el resto de tablas pasa en el incremento 4 (AP-472). Reglas para todas las pantallas:
 1. **Importes:**
    - a la derecha, con dígitos tabulares;
    - la moneda en el encabezado de la columna;
@@ -566,7 +566,7 @@ El encabezado va en la Cabecera de tabla, con texto secundario de 12 px en semin
   - Arriba, el veredicto con icono: «cuadra» en Éxito o «no cuadra» en Peligro, en el paso Subtítulo.
   - Debajo, las cifras de la ecuación en una rejilla, en el paso Dato. La diferencia se destaca en Peligro cuando existe.
   - Se muestra siempre, también cuando cuadra.
-- **Línea de estado de proceso** (`conc-proceso`, UXC-35, UXM-14; UX-08, incremento 2):
+- **Línea de estado de proceso** (`conc-proceso`, UXC-35, UXM-14; UX-08). Desde el incremento 2, `conc-proceso` pone la barra y el anuncio comunes de la carga, la corrida y el reproceso; el texto lo pone cada pantalla y el fallo sigue en su aviso. Siguen pendientes la exportación, «desde cuándo» y «Volver a intentar» dentro de la línea (AP-472):
   - para la carga, la corrida y la exportación;
   - va bajo el título, siempre en el mismo sitio;
   - dice qué pasa (icono y estado), desde cuándo (la hora del servidor), qué sigue y, si falló, qué hacer, con «Volver a intentar»;
@@ -623,7 +623,7 @@ El encabezado va en la Cabecera de tabla, con texto secundario de 12 px en semin
 | Hoja inferior | Solo listas cortas, por debajo de 720 px | Hasta el 70 % del alto | `MatBottomSheet` y `conc-hoja-de-acciones` |
 
 Las reglas siguientes valen para todas las ventanas.
-- **Anatomía:** tres partes separadas por un borde de 1 px, con un armazón común, `conc-dialogo` (UXC-38; UX-08, incremento 2).
+- **Anatomía:** tres partes separadas por un borde de 1 px, con un armazón común, `conc-dialogo` (UXC-38; UX-08). Se abre con `abrirDialogo()`, que pone el ancho, el alto y el «nunca dos a la vez».
   1. **Encabezado:** un sobretítulo opcional con el contexto, en Ayuda y texto secundario («Vale V-000529 · Valor distinto en el ERP»); el título en `h2` con el paso «Título de diálogo», que nombra la acción o el objeto («Rechazar el cruce del vale V-000501»); y el botón de cerrar, de solo icono, con `aria-label="Cerrar"`.
   2. **Contenido:** qué se hace, sobre qué y con qué consecuencia, y después los campos. Se desplaza por dentro, y la ventana nunca pasa del alto de la pantalla menos 32 px por lado.
   3. **Acciones:** al pie, a la derecha. La secundaria primero («Cancelar») y la principal al final. El botón de peligro solo como acción final de una ventana que descarta, rechaza o anula.
@@ -650,7 +650,7 @@ Las reglas siguientes valen para todas las ventanas.
 - **Error:**
   - si falla la carga de datos, el contenido muestra `conc-diagnostico` con «Volver a intentar», y la ventana sigue abierta;
   - si falla el guardado, el error en tres partes aparece dentro de la ventana, encima de las acciones; la ventana no se cierra y **lo escrito se conserva**.
-- **Pérdida de información** (UXM-22; UX-08, incremento 2):
+- **Pérdida de información** (UXM-22; UX-08):
   - si un formulario tiene texto escrito, Esc, cerrar, el velo o «Cancelar» no lo pierden;
   - aparece un aviso **dentro de la misma ventana**, en Advertencia: «Tiene un texto escrito. Si cierra, se pierde.», con «Seguir escribiendo» (que recibe el foco) y «Descartar y cerrar»;
   - para salir de una pantalla con trabajo a medias, se usa la guarda `salida-confirmable`, como en la carga («¿Salir y cancelar la carga?»).
@@ -700,7 +700,7 @@ Las reglas siguientes valen para todas las ventanas.
 
 ### Hoja inferior (móvil)
 - **Cuándo:** solo por debajo de 720 px y solo para listas cortas: las «Más acciones» de una fila y elegir un filtro (UXM-19, AP-462). Nunca para formularios, comparaciones ni confirmaciones.
-- **Pieza:** `MatBottomSheet`, con `conc-hoja-de-acciones` (UXC-39; UX-08, incremento 2). Desde 720 px, la misma lista es un `mat-menu`.
+- **Pieza:** `MatBottomSheet`, con `conc-hoja-de-acciones`, que solo abre `conc-acciones-de-fila` (UXC-39; UX-08). Desde 720 px, la misma lista es un `mat-menu`. Elegir un filtro en la hoja sigue pendiente.
 - **Anatomía:**
   - un asa de 36 × 4 px;
   - el título en «Título de diálogo» («Más acciones de V-000517»);
