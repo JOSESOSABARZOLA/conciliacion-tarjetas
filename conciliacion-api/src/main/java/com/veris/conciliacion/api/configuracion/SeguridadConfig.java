@@ -86,6 +86,9 @@ public class SeguridadConfig {
                                 BASE + "/cortes/*/pendientes-ax.xlsx",
                                 BASE + "/cortes/*/procesados-ax.xlsx")
                         .hasAnyRole(OPERAN)
+                        // El asiento de cobro (AP-494)
+                        .requestMatchers(HttpMethod.GET, BASE + "/cortes/*/asiento-cobro.xlsx")
+                        .hasAnyRole(OPERAN)
                         // La plantilla de apoyo (AP-403)
                         .requestMatchers(HttpMethod.GET, BASE + "/cortes/*/plantilla.xlsx")
                         .hasAnyRole(OPERAN)

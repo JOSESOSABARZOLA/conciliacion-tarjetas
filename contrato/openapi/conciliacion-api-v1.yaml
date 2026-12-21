@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.37.0-borrador
-  description: '**0.37.0-borrador (AP-492, 21-dic-2026):** los dos archivos de Funciones AX que usa la analista (SCR-006). Nueva `getCortesXProcesadosAxXlsx` (OPA-091), `FuncionesAx_Procesados_<corrida>.xlsx`: las cuentas por cobrar de AX que se conciliaron con los vales del corte. Responde `409` en los mismos casos que `getCortesXPendientesAxXlsx` (OPA-089), cuyo archivo pasa a llamarse `FuncionesAx_Con_Error_<corrida>.xlsx`, con el mismo contenido. Solo suma: nada de lo anterior cambia.
+  version: 0.38.0-borrador
+  description: '**0.38.0-borrador (AP-494, 21-dic-2026):** el asiento con que se registra el cobro de un corte (SCR-006). Nueva `getCortesXAsientoCobroXlsx` (OPA-092), `Asiento_Cobro_<corrida>.xlsx`. Responde `409` en los mismos casos que `getCortesXProcesadosAxXlsx` (OPA-091) y, además, si el corte no tiene pagos confirmados o el pack del liquidador no da las cuentas. Solo suma: nada de lo anterior cambia.
+
+  **0.37.0-borrador (AP-492, 21-dic-2026):** los dos archivos de Funciones AX que usa la analista (SCR-006). Nueva `getCortesXProcesadosAxXlsx` (OPA-091), `FuncionesAx_Procesados_<corrida>.xlsx`: las cuentas por cobrar de AX que se conciliaron con los vales del corte. Responde `409` en los mismos casos que `getCortesXPendientesAxXlsx` (OPA-089), cuyo archivo pasa a llamarse `FuncionesAx_Con_Error_<corrida>.xlsx`, con el mismo contenido. Solo suma: nada de lo anterior cambia.
 
   **0.36.0-borrador (AP-442, AP-443, 19-dic-2026):** las fechas reales de los vales, solo para mostrar. `getCortesX`, `getCortes` y las tarjetas de `getDashboard` suman `valesDesde` y `valesHasta`: la fecha del vale más antiguo y la del más reciente del corte, tal como constan en los archivos, sin los anulados. `LiquidacionContraEstadoDeCuenta` suma lo mismo para los vales de cada liquidación. No se calcula ninguna fecha: el periodo del corte sigue siendo `fechaDesde` a `fechaHasta`, la semana de miércoles a martes con que se cruzan el estado de cuenta y los reportes, y `fechaCorte` no cambia. Solo suma: nada de lo anterior cambia.
 
@@ -6538,6 +6540,91 @@ paths:
               $ref: '#/components/headers/XRequestId'
         '409':
           description: 'Conflicto de estado: `CORRIDA_EN_CURSO` (el corte tiene una corrida en curso), `TRANSICION_INVALIDA` (la última corrida del corte no es una conciliación terminada bien, o hay cruces propuestos por confirmar o rechazar; `detail` dice cuál)'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+  /cortes/{id}/asiento-cobro.xlsx:
+    get:
+      operationId: getCortesXAsientoCobroXlsx
+      tags:
+      - Exportables
+      summary: Asiento de cobro del corte
+      x-id: OPA-092
+      x-estado: propuesto
+      x-fuente: AP-494 (líder técnico, 21-dic-2026)
+      x-roles: AN, CO, AD
+      x-pantallas: SCR-006
+      x-historias: HU-052
+      description: '`Asiento_Cobro_<corrida>.xlsx`, con las columnas de la plantilla de la analista. Al débito, una línea por crédito del estado de cuenta con su cruce confirmado (`Monto`, y `Documento` como referencia de pago) y una con la comisión de los vales que pagó el banco, el total de la hoja `Estado de cuenta` del libro de cuadre (AP-495). Al crédito, una con los vales conciliados con las cuentas por cobrar y otra, con el texto terminado en `Err`, con los que pagó el banco y no se conciliaron; los rechazados por el liquidador quedan fuera. La última línea va sin importe. El texto lleva la fecha del vale más reciente de los que pagó el banco, y `FECHA`, el día en que se genera. Las cuentas, los departamentos y los textos fijos son del pack del liquidador. Las retenciones de IVA y de renta no tienen línea y se ven en el resumen. Debajo van las sumas y su diferencia; si no es cero, el archivo sale igual y dice `NO CUADRA`. Hoja `Resumen` con lo que compone cada importe. Se genera al momento, no se guarda y la descarga queda en la auditoría. Solo lo descargan los roles que operan'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '400':
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '403':
+          description: 'El rol no tiene permiso: `ROL_SIN_PERMISO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '404':
+          description: 'Recurso inexistente: `RECURSO_NO_ENCONTRADO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '409':
+          description: 'Conflicto de estado: `CORRIDA_EN_CURSO` (el corte tiene una corrida en curso), `TRANSICION_INVALIDA` (la última corrida del corte no es una conciliación terminada bien, hay cruces propuestos por confirmar o rechazar, o el pack no da las cuentas del asiento; `detail` dice cuál), `BANCO_PENDIENTE` (el corte no tiene pagos confirmados en el estado de cuenta)'
           content:
             application/problem+json:
               schema:

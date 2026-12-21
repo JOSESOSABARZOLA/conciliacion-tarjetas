@@ -13,6 +13,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.veris.conciliacion.core.calculation.CatalogoDeCausales;
 import com.veris.conciliacion.core.expresiones.Valor;
 import com.veris.conciliacion.core.matching.NivelDeCruce;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
@@ -339,6 +340,39 @@ class BankPackLoaderTest {
                     .as("sin cabecera en el pack, el archivo no la lleva")
                     .isFalse();
         });
+    }
+
+    @Test
+    @DisplayName("El asiento de cobro del pack lleva la fecha del vale en sus textos; sin él, o con algo por confirmar,"
+            + " el pack no lo da (AP-494)")
+    void asientoDeCobro() {
+        String linea = "{ tipo_cuenta: \"T\", cuenta: \"C-1\", departamento: \"D\" }";
+        String asiento =
+                "  asiento_cobro:\n    texto: \"COBRO AL {fecha}\"\n    texto_error: \"COBRO AL {fecha} Err\"\n"
+                        + "    tipo_contrapartida: \"T\"\n    lineas:\n      banco: " + linea + "\n"
+                        + "      comision: { tipo_cuenta: \"T\", cuenta: \"C-2\", departamento: \"D\", columna_j: \"0000\" }\n"
+                        + "      conciliados: " + linea + "\n      sin_conciliar: " + linea + "\n      sin_importe: "
+                        + linea
+                        + "\n  detalle_persistente: true";
+
+        assertThat(cargar(liquidadorBase()).habilitados().get(BANCO).asientoDeCobro())
+                .isEmpty();
+        ContenidoPack completo =
+                cambiar(liquidadorBase(), "contabilizacion.yaml", "  detalle_persistente: true", asiento);
+        assertThat(cargar(completo).habilitados().get(BANCO).asientoDeCobro()).hasValueSatisfying(dado -> {
+            assertThat(dado.textoAl(LocalDate.of(2026, 11, 3))).isEqualTo("COBRO AL 03-11-2026");
+            assertThat(dado.textoDeErrorAl(LocalDate.of(2026, 11, 3))).isEqualTo("COBRO AL 03-11-2026 Err");
+            assertThat(dado.comision().cuenta()).isEqualTo("C-2");
+            assertThat(dado.comision().columnaJ()).contains("0000");
+            assertThat(dado.banco().columnaJ()).isEmpty();
+        });
+        ContenidoPack porConfirmar = cambiar(
+                liquidadorBase(),
+                "contabilizacion.yaml",
+                "  detalle_persistente: true",
+                asiento.replace("\"C-2\"", "POR_CONFIRMAR"));
+        assertThat(cargar(porConfirmar).habilitados().get(BANCO).asientoDeCobro())
+                .isEmpty();
     }
 
     @Test

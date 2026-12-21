@@ -63,4 +63,17 @@ contabilizacion:
     cuenta_destino: POR_CONFIRMAR
     texto_transaccion:
       template: "SOBRANTE {numero_liquidacion} {lote} {referencia} {fecha_vale} {autorizacion}"
+  # El asiento con que la analista registra el cobro (OPA-092). Cuentas, departamentos y textos: los de la plantilla que
+  # entregó el líder técnico (AP-494). `columna_j` y `columna_k` no tienen título en ella
+  asiento_cobro:
+    texto: "COBRO TC DINERS - VISA MASTERCARD DIS AL {fecha}"
+    texto_error: "COBRO TC DINERS - VISA MASTERCARD DISC AL {fecha} Err"
+    tipo_contrapartida: "Contabilidad"
+    lineas:
+      banco: { tipo_cuenta: "BANCO", cuenta: "PICHINCHA", departamento: "PMQ01", tipo_transaccion: "N/CR_TC" }
+      # El total «Suma de EUT8VL» de la hoja «Estado de cuenta» del libro de cuadre (AP-495)
+      comision: { tipo_cuenta: "Contabilidad", cuenta: "52020112", departamento: "VD027", columna_j: "0000", columna_k: "000" }
+      conciliados: { tipo_cuenta: "Contabilidad", cuenta: "11010220", departamento: "PMQ01" }
+      sin_conciliar: { tipo_cuenta: "Contabilidad", cuenta: "11010220", departamento: "PMQ01" }
+      sin_importe: { tipo_cuenta: "Contabilidad", cuenta: "11021004", departamento: "PMQ01" }
   detalle_persistente: true

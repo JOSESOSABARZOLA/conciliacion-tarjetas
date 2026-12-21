@@ -480,7 +480,7 @@ public class ArchivosDeRechazadosService {
     }
 
     /** La conciliación que se descarga: la última del corte, terminada bien y sin cruces propuestos por decidir. */
-    private long corridaLista(long corteId) {
+    long corridaLista(long corteId) {
         if (corridas.hayEnEjecucion(corteId)) {
             throw new ExportacionNoValida(
                     Motivo.CORRIDA_EN_CURSO, "El corte tiene una corrida en curso: espere a que termine");

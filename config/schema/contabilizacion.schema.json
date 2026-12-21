@@ -111,12 +111,48 @@
             }
           }
         },
+        "asiento_cobro": {
+          "description": "El asiento de cobro de un corte: textos, cuentas y departamentos fijos de cada línea (OPA-092; AP-494)",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["texto", "texto_error", "tipo_contrapartida", "lineas"],
+          "properties": {
+            "texto": { "$ref": "#/$defs/texto" },
+            "texto_error": { "$ref": "#/$defs/texto" },
+            "tipo_contrapartida": { "$ref": "#/$defs/texto" },
+            "lineas": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["banco", "comision", "conciliados", "sin_conciliar", "sin_importe"],
+              "properties": {
+                "banco": { "$ref": "#/$defs/linea_de_cobro" },
+                "comision": { "$ref": "#/$defs/linea_de_cobro" },
+                "conciliados": { "$ref": "#/$defs/linea_de_cobro" },
+                "sin_conciliar": { "$ref": "#/$defs/linea_de_cobro" },
+                "sin_importe": { "$ref": "#/$defs/linea_de_cobro" }
+              }
+            }
+          }
+        },
         "detalle_persistente": { "type": "boolean" }
       }
     }
   },
   "$defs": {
     "texto": { "type": "string", "minLength": 1 },
+    "linea_de_cobro": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tipo_cuenta", "cuenta", "departamento"],
+      "properties": {
+        "tipo_cuenta": { "$ref": "#/$defs/texto" },
+        "cuenta": { "$ref": "#/$defs/texto" },
+        "departamento": { "$ref": "#/$defs/texto" },
+        "columna_j": { "$ref": "#/$defs/texto" },
+        "columna_k": { "$ref": "#/$defs/texto" },
+        "tipo_transaccion": { "$ref": "#/$defs/texto" }
+      }
+    },
     "identificador": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }
   }
 }

@@ -235,6 +235,11 @@ El modelo de lectura es `DetalleDeVoucherRepository`, en el área de vouchers. N
 - **Lo que sí se concilió con las cuentas por cobrar** (AP-492), con el botón «Funciones AX: procesados», para los mismos roles, en los mismos casos y con los mismos textos del original: `GET /api/v1/cortes/{id}/procesados-ax.xlsx` (OPA-091, `FuncionesAx_Procesados_<corrida>.xlsx`).
   - **Qué lleva:** una fila por cuenta por cobrar con un cruce confirmado con un vale del corte, en el orden del archivo de AX, con las 17 columnas de la pestaña «Funciones AX» del robot. `notaCredito` lleva los 5 dígitos de la liquidación, como texto; `estadoConciliacion`, `FIN`; `novedadesConciliacion`, el lote y el vale del banco y la regla del cruce.
   - **El `Resumen`** lleva la cantidad y la suma por regla, y un control: los vales conciliados del corte son los del archivo. Si no cuadra, lo dice igual que los anteriores.
+- **Asiento de cobro** (AP-494), con el botón «Asiento de cobro», para los mismos roles y en los mismos casos: `GET /api/v1/cortes/{id}/asiento-cobro.xlsx` (OPA-092, `Asiento_Cobro_<corrida>.xlsx`), con la plantilla de la analista. Responde además `409` `BANCO_PENDIENTE` si el corte no tiene pagos confirmados en el estado de cuenta.
+  - **Débito:** una línea por pago confirmado (`Monto`, y `Documento` como referencia de pago) y una con la comisión, el total «Suma de EUT8VL» de la hoja `Estado de cuenta` del libro de cuadre (AP-495). **Crédito:** los vales conciliados y, con el texto terminado en `Err`, los que pagó el banco y no se conciliaron. Los rechazados por el liquidador quedan fuera, así que `Err` puede sumar menos que `Rechazados_Banco`. La última línea va sin importe.
+  - **Fechas:** el texto lleva la del vale más reciente de los que pagó el banco; `FECHA`, el día en que se genera.
+  - **Cuentas, departamentos y textos:** `asiento_cobro` en `contabilizacion.yaml` del pack.
+  - **Si el débito y el crédito no suman lo mismo**, por ejemplo por un pago aceptado con diferencia o porque el corte trae retenciones de IVA o de renta, que no tienen línea, el archivo sale igual, dice `NO CUADRA` y el registro lleva una línea `ALERTA`. La hoja `Resumen` muestra lo que compone cada importe.
 
 ### Estado de cuenta: tolerancia cero y semáforo (HU-041; AP-226, AP-277)
 

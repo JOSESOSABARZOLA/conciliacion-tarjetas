@@ -44,6 +44,11 @@ export class ExportablesApi {
     return `${API}/cortes/${corteId}/procesados-ax.xlsx`;
   }
 
+  /** El asiento con que se registra el cobro del corte (OPA-092; AP-494). Igual que los anteriores. */
+  rutaDelAsientoDeCobro(corteId: number): string {
+    return `${API}/cortes/${corteId}/asiento-cobro.xlsx`;
+  }
+
   /** El Excel archivado, tal cual, sin volver a generarlo (OPA-079). */
   rutaDelArchivado(id: number): string {
     return `${API}/exportables/${id}/archivo`;
