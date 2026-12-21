@@ -33,7 +33,7 @@ const TRAMO_DE_ANUNCIO = 25;
     }
     <ng-content />
     @if (fase()) {
-      <p class="solo-lector" aria-live="polite">{{ anuncio() }}</p>
+      <p class="solo-lector" role="status" aria-live="polite">{{ anuncio() }}</p>
     }
   `,
   styles: `

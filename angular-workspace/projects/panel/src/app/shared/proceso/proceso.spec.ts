@@ -39,6 +39,7 @@ describe('conc-proceso (UXC-35; N-03, AP-472)', () => {
   it('CP-RNF070-190 con fase, anuncia por tramos de 25 % y no en cada cambio', () => {
     const { fixture, vivo } = proceso({ porcentaje: 10, fase: 'Subiendo reporte.xlsx' });
     expect(vivo()?.textContent).toBe('Subiendo reporte.xlsx: 0 %.');
+    expect(vivo()?.getAttribute('role')).toBe('status');
     fixture.componentRef.setInput('porcentaje', 49);
     fixture.detectChanges();
     expect(vivo()?.textContent).toBe('Subiendo reporte.xlsx: 25 %.');
