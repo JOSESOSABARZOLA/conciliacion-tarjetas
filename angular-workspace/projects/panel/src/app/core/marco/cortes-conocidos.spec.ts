@@ -6,6 +6,22 @@ import { nombreDelCorte } from '../../shared/formato/formatos';
 import { CortesConocidos } from './cortes-conocidos';
 
 describe('CortesConocidos (iteración 2, plan 1.6)', () => {
+  it('CP-RNF070-39 pide cada corte una sola vez y lo da con el nombre de su liquidador', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const cortes = TestBed.inject(CortesConocidos);
+    const http = TestBed.inject(HttpTestingController);
+
+    cortes.pedir('7');
+    cortes.pedir('7');
+    expect(cortes.delCorte(7)).toBeUndefined();
+    http.expectOne('/api/v1/cortes/7').flush({ corteId: 7, bancoId: 2, fechaDesde: '2026-11-04', fechaHasta: '2026-11-10', valesDesde: '2026-11-05', valesHasta: '2026-11-09' });
+    http.expectOne('/api/v1/bancos').flush([{ id: 2, nombre: 'Diners Club' }]);
+    http.verify();
+
+    expect(cortes.delCorte(7)).toEqual({ liquidador: 'Diners Club', valesDesde: '2026-11-05', valesHasta: '2026-11-09' });
+    expect(cortes.delCorte(null)).toBeUndefined();
+  });
+
   it('CP-RNF075-16 sin preparar, el contexto dice «Corte por preparar»; al recargarlo preparado, toma las fechas de sus vales (AP-444)', () => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     const cortes = TestBed.inject(CortesConocidos);
