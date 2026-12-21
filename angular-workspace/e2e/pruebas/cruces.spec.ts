@@ -12,7 +12,9 @@ test.describe('Cruces por confirmar (rediseño, plan §7)', () => {
     const cruce = page.getByRole('article', { name: 'Vale 596700 · USD 243,41' });
     await expect(cruce).toBeVisible();
     // Cerrado dice en qué no coincide; abierto, el comparador común con lo que no coincide primero (UXS-09)
-    const desplegar = cruce.getByRole('button', { name: /No coincide: autorización/ });
+    const desplegar = cruce.getByRole('button', { name: /por qué espera y la comparación/ });
+    await expect(cruce.locator('.distinto')).toContainText('Autorización:');
+    await expect(cruce.locator('.distinto')).toContainText('675728 en el ERP, no coincide');
     await expect(desplegar).toHaveAttribute('aria-expanded', 'false');
     await desplegar.click();
     await expect(desplegar).toHaveAttribute('aria-expanded', 'true');
@@ -32,7 +34,7 @@ test.describe('Cruces por confirmar (rediseño, plan §7)', () => {
     await page.goto('/cortes/7/cruces-propuestos');
 
     const cruce = page.getByRole('article', { name: 'Vale 596700 · USD 243,41' });
-    await cruce.getByRole('button', { name: /Ver la comparación/ }).click();
+    await cruce.getByRole('button', { name: 'Ver por qué espera y la comparación' }).click();
     const otras = cruce.getByRole('region', { name: 'Otras cuentas por cobrar con el mismo lote y número de vale (1)' });
     await expect(otras).toBeVisible();
     const fila = otras.getByRole('row').nth(1);

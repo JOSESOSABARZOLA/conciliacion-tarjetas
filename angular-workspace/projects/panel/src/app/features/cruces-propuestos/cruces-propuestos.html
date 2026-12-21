@@ -6,15 +6,16 @@
     <p conc-estados class="contador" role="status">{{ porRevisar() }} por revisar</p>
   }
 </conc-encabezado>
-<p class="regla" role="note">
-  <conc-icono nombre="alerta" />
-  <span>
+<!-- La explicación, plegada: quien entra cada día ya la conoce (UXI-24; F31, AP-489) -->
+<details class="explicacion">
+  <summary><conc-icono nombre="siguiente" />Cuándo propone el motor un cruce y qué pasa al confirmarlo</summary>
+  <p>
     El motor propone un cruce en tres casos: cuando la cuenta por cobrar coincide con el vale en el lote, el número, el
     valor y la fecha, pero no en la autorización; cuando coincide en todo menos en la fecha; y cuando varias cuentas por
     cobrar tienen el lote, el número y la autorización del vale y solo una tiene su importe. Ninguno queda conciliado hasta que una persona lo confirma. El vale
     y la cuenta por cobrar no se modifican: solo se guarda la decisión.
-  </span>
-</p>
+  </p>
+</details>
 
 <conc-tarjetas-de-grupo
   etiqueta="Estado de los cruces"
@@ -87,13 +88,24 @@
               </h2>
               <span class="lote-del-cruce">Lote <span class="mono">{{ cruce.vale.lote ?? '—' }}</span></span>
               <conc-estado dominio="cruce" [codigo]="cruce.estado" />
-              <span class="regla-del-cruce">Regla <span class="mono">{{ cruce.regla }}</span></span>
             </header>
-            <p class="por-que">
-              <conc-icono nombre="interrogacion" />
-              <span><strong>Por qué espera a una persona:</strong> {{ porQue(cruce) }}</span>
-            </p>
-            <!-- Cerrado: el vale y en qué no coincide; abierto, la comparación (UXS-09) -->
+            <!-- Lo que hay que mirar, con los dos valores en una línea; sin nada distinto, por qué espera (UXI-24; F31,
+                 AP-489) -->
+            @for (distinto of queDifiere(cruce); track distinto.dato) {
+              <p class="distinto">
+                <conc-icono nombre="alerta" />
+                <span>
+                  <strong>{{ distinto.dato }}:</strong> {{ distinto.a ?? '—' }} en el vale ·
+                  <span class="valor-distinto">{{ distinto.b ?? '—' }} en el ERP, no coincide</span>
+                </span>
+              </p>
+            } @empty {
+              <p class="distinto">
+                <conc-icono nombre="interrogacion" />
+                <span>{{ cruce.porImporte ? 'Hay otra cuenta por cobrar con otro importe' : 'El vale no trae autorización' }}</span>
+              </p>
+            }
+            <!-- Cerrado: el vale y en qué no coincide; abierto, por qué espera, la comparación y la regla (UXS-09) -->
             <button
               mat-button
               type="button"
@@ -103,10 +115,11 @@
               (click)="desplegar(cruce)"
             >
               <conc-icono nombre="siguiente" />
-              {{ enQueNoCoincide(cruce) }} · {{ abierto ? 'Ocultar la comparación' : 'Ver la comparación' }}
+              {{ abierto ? 'Ocultar por qué espera y la comparación' : 'Ver por qué espera y la comparación' }}
             </button>
             <div [id]="'comparacion-' + cruce.matchId" [hidden]="!abierto">
             @if (abierto) {
+            <p class="por-que"><strong>Por qué espera a una persona:</strong> {{ porQue(cruce) }}.</p>
             <conc-comparador
               titulo="El vale frente a la cuenta por cobrar del ERP, dato por dato"
               ladoA="Vale del liquidador"
@@ -161,6 +174,7 @@
                 }
               </section>
             }
+            <p class="regla-del-cruce">Regla del pack: <span class="mono">{{ cruce.regla }}</span></p>
             }
             </div>
             @if (errorDelCruce(); as fallo) {

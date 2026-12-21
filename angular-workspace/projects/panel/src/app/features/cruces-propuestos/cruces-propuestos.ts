@@ -119,18 +119,23 @@ const LISTA_EN_LA_DIRECCION = {
       line-height: var(--conc-interlinea-cuerpo);
       font-weight: 600;
     }
-    .regla {
-      display: flex;
-      align-items: flex-start;
-      gap: var(--conc-espacio-2);
+    .explicacion {
       margin: calc(-1 * var(--conc-espacio-2)) 0 var(--conc-espacio-5);
-      font-size: var(--conc-tamano-ayuda);
-      line-height: var(--conc-interlinea-ayuda);
+      font: var(--conc-tipo-ayuda);
       color: var(--conc-texto-secundario);
     }
-    .regla conc-icono {
-      flex: none;
-      margin-top: 1px;
+    .explicacion summary {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--conc-espacio-1);
+      cursor: pointer;
+    }
+    .explicacion[open] summary conc-icono {
+      transform: rotate(90deg);
+    }
+    .explicacion p {
+      max-width: 75ch;
+      margin: var(--conc-espacio-2) 0 0;
     }
     .cuantos {
       margin: 0 0 var(--conc-espacio-2);
@@ -169,23 +174,29 @@ const LISTA_EN_LA_DIRECCION = {
       font-weight: 600;
     }
     .regla-del-cruce {
-      margin-left: auto;
-      font-size: var(--conc-tamano-ayuda);
+      margin: var(--conc-espacio-3) 0 0;
+      font: var(--conc-tipo-ayuda);
       color: var(--conc-texto-secundario);
     }
-    .por-que {
+    .distinto {
       display: flex;
       align-items: flex-start;
       gap: var(--conc-espacio-2);
-      margin: var(--conc-espacio-3) 0;
-      padding: var(--conc-espacio-2) var(--conc-espacio-3);
-      border-radius: var(--conc-radio-control);
-      background: var(--conc-advertencia-contenedor);
-      color: var(--conc-advertencia);
+      margin: var(--conc-espacio-2) 0 0;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
     }
-    .por-que conc-icono {
+    .distinto conc-icono {
       flex: none;
       margin-top: 1px;
+      color: var(--conc-advertencia);
+    }
+    .valor-distinto {
+      font-weight: var(--conc-peso-semi);
+      color: var(--conc-peligro);
+    }
+    .por-que {
+      margin: 0 0 var(--conc-espacio-2);
     }
     .desplegar {
       height: auto;
@@ -348,9 +359,9 @@ export class CrucesPropuestos implements OnInit {
     this.desplegados.set(nuevos);
   }
 
-  /** En qué no coincide el vale con la cuenta por cobrar, según el servidor: lo que se ve con el cruce cerrado. */
-  protected enQueNoCoincide(cruce: CrucePropuesto): string {
-    return cruce.noCoinciden.length === 0 ? 'Coincide en todos los datos que se comparan' : `No coincide: ${datosEnPalabras(cruce.noCoinciden)}`;
+  /** Los datos que no coinciden según el servidor, con sus dos valores: lo que se ve con el cruce cerrado (UXI-24). */
+  protected queDifiere(cruce: CrucePropuesto): FilaDeComparacion[] {
+    return this.comparacion(cruce).filter((fila) => fila.coincide === false);
   }
 
   /** Por qué el cruce espera a una persona: la otra cuenta por cobrar de otro importe, la fecha o lo que no coincide. */
@@ -579,7 +590,7 @@ export class CrucesPropuestos implements OnInit {
           `asiento ${cuentaPorCobrar.asiento ?? '—'}, ${formatearFecha(cuentaPorCobrar.fecha)}, ` +
           `${formatearImporte(cuentaPorCobrar.valor)}, autorización ${cuentaPorCobrar.autorizacion ?? '—'}`,
       },
-      { etiqueta: 'Regla', valor: cruce.regla },
+      { etiqueta: 'Regla del pack', valor: cruce.regla },
       { etiqueta: 'Por qué espera a una persona', valor: this.porQue(cruce) },
     ];
   }

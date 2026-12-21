@@ -114,7 +114,12 @@ describe('CrucesPropuestos', () => {
     const { elemento, estable } = await abrir(true);
     const desplegar = elemento.querySelector('button.desplegar') as HTMLButtonElement;
     expect(desplegar.getAttribute('aria-expanded')).toBe('false');
-    expect(desplegar.textContent).toContain('No coincide: autorización');
+    // Cerrado, el dato que no coincide con sus dos valores en una línea (UXI-24; F31, AP-489)
+    const distinto = elemento.querySelector('.cruce .distinto') as HTMLElement;
+    expect(distinto.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Autorización: 998811 en el vale · 9988117 en el ERP, no coincide',
+    );
+    expect(elemento.querySelector('.por-que')).toBeNull();
     await desplegarTodos(elemento, estable);
     expect(desplegar.getAttribute('aria-expanded')).toBe('true');
 
@@ -316,6 +321,8 @@ describe('CrucesPropuestos', () => {
     const { http, estable, elemento } = await abrir(true, { ...PAGINA, content: [SIN_OTRA, porImporte], totalElements: 2 });
 
     const fila = elemento.querySelectorAll('.cruce')[1];
+    expect(fila.querySelector('.distinto')?.textContent).toContain('Hay otra cuenta por cobrar con otro importe');
+    await desplegarTodos(elemento, estable);
     expect(fila.textContent).toContain('En el ERP hay otra cuenta por cobrar con el mismo lote, número de vale y autorización, pero con otro importe; se propone la única con el importe del vale');
     expect(boton(fila, 'Elegir otra')).toBeUndefined();
     expect(casilla(fila).getAttribute('aria-disabled')).toBe('true');
@@ -337,7 +344,8 @@ describe('CrucesPropuestos', () => {
       noCoinciden: ['fecha'],
     });
     const content = [conFecha(44, '2026-11-24'), conFecha(45, '2026-11-16'), conFecha(46, null)];
-    const { elemento } = await abrir(true, { ...PAGINA, content, totalElements: 3 });
+    const { elemento, estable } = await abrir(true, { ...PAGINA, content, totalElements: 3 });
+    await desplegarTodos(elemento, estable);
 
     const porQue = [...elemento.querySelectorAll('.por-que')].map((parrafo) => parrafo.textContent);
     expect(porQue[0]).toContain('Coinciden el lote, el número de vale, la autorización y el valor, pero la fecha en el ERP es 7 días posterior a la del vale');
@@ -468,7 +476,7 @@ describe('CrucesPropuestos', () => {
     expect(resumen).toContain('Número de vale: 450021, lote 777001');
     expect(resumen).toContain('Vale: 17-nov-2026, USD 125,40, autorización 998811');
     expect(resumen).toContain('Cuenta por cobrar en el ERP: asiento AS-SINT-00003, 17-nov-2026, USD 125,40, autorización 9988117');
-    expect(resumen).toContain('Regla: vale-cxc-por-fecha');
+    expect(resumen).toContain('Regla del pack: vale-cxc-por-fecha');
     expect(resumen).toContain('Por qué espera a una persona: En el ERP tiene otra autorización');
     boton(dialogo, 'Cancelar').click();
     await estable();
