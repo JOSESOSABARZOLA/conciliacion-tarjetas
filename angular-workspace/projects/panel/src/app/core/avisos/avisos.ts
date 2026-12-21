@@ -8,6 +8,9 @@ const DURACION = 6000;
 /**
  * CUI-31: el aviso breve que confirma que una acción terminó bien. Los errores no van aquí (CUI-11). Abajo a la derecha;
  * por debajo de 720 px, abajo al centro (DESIGN.md, Aviso breve; F3-2, AP-474).
+ *
+ * Solo tras una acción de la persona, nunca por el cambio de estado de un proceso que no está mirando (UXM-15): el fin
+ * de una corrida o de un reproceso cambia su línea de estado en la pantalla, sin aviso emergente. Comprobado en F3-4.
  */
 @Injectable({ providedIn: 'root' })
 export class Avisos {
