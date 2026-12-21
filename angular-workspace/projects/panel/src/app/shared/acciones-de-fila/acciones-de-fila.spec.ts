@@ -83,12 +83,36 @@ describe('AccionesDeFila (CUI-09)', () => {
 
     const hoja = document.querySelector('conc-hoja-de-acciones') as HTMLElement;
     expect(hoja.querySelector('h2')?.textContent).toBe('Acciones de el archivo 21');
-    const botones = Array.from(hoja.querySelectorAll('button'));
+    const botones = Array.from(hoja.querySelectorAll<HTMLButtonElement>('.lista button'));
     expect(botones.map((boton) => boton.textContent?.trim())).toEqual(['Uno', 'Dos', 'Tres']);
     expect(botones[1].disabled).toBe(true);
     expect(botones[2].classList).toContain('destructiva');
 
     botones[2].click();
     await vi.waitFor(() => expect(tres).toHaveBeenCalledTimes(1));
+  });
+
+  it('CP-RNF070-214 la hoja lleva su asa, el título, «Cerrar» y el foco en la primera opción que responde (F16, AP-476)', async () => {
+    const elemento = await con(
+      [
+        { texto: 'Uno', ejecutar: vi.fn(), deshabilitada: true },
+        { texto: 'Dos', ejecutar: vi.fn() },
+        { texto: 'Tres', ejecutar: vi.fn() },
+      ],
+      true,
+    );
+    (elemento.querySelector('button') as HTMLButtonElement).click();
+    await new Promise((resolver) => setTimeout(resolver));
+
+    const hoja = document.querySelector('conc-hoja-de-acciones') as HTMLElement;
+    expect(hoja.querySelector('.asa')?.getAttribute('aria-hidden')).toBe('true');
+    expect(hoja.querySelector('.cabecera h2')?.textContent).toBe('Acciones de el archivo 21');
+    const cerrar = hoja.querySelector('button[aria-label="Cerrar"]') as HTMLButtonElement;
+    expect(cerrar).not.toBeNull();
+    const opciones = hoja.querySelectorAll<HTMLButtonElement>('.lista button');
+    await vi.waitFor(() => expect(document.activeElement).toBe(opciones[1]));
+
+    cerrar.click();
+    await vi.waitFor(() => expect(document.querySelector('conc-hoja-de-acciones')).toBeNull());
   });
 });

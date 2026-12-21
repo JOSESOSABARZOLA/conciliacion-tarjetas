@@ -150,10 +150,14 @@ html {
   transform: translateY(var(--conc-espacio-2));
 }
 
-// UXC-39: la hoja inferior de acciones, con la sombra de las ventanas y hasta el 70 % del alto.
+// UXC-39: la hoja inferior de acciones, con la sombra de las ventanas y hasta el 70 % del alto. Material solo redondea
+// la hoja desde 600 px (su `container-shape`): por debajo, el radio de tarjeta arriba lo pone esta regla (F16, AP-476),
+// con la misma excepción sobre su clase interna que ya tenía esta hoja (F19).
 .hoja-de-acciones .mat-bottom-sheet-container {
   max-height: 70dvh;
   box-shadow: var(--conc-sombra-dialogo);
+  border-top-left-radius: var(--conc-radio-tarjeta);
+  border-top-right-radius: var(--conc-radio-tarjeta);
 }
 
 // El modal amplio por debajo de 720 px ocupa la pantalla entera, sin radio (`abrirDialogo`).

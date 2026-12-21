@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatBottomSheet, MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
@@ -29,20 +29,31 @@ export const ACCIONES_EN_HOJA = hasta(PUNTOS_DE_CORTE.medio);
  * La hoja inferior de «Acciones» en pantalla estrecha (DESIGN.md, Tablas financieras, regla 6): la lista de acciones de
  * la fila, a todo el ancho y al alcance del pulgar, con su título. No es una pieza aparte: solo la abre
  * `conc-acciones-de-fila`. Elegir una acción cierra la hoja y la ejecuta; el foco vuelve al botón que la abrió.
+ *
+ * Su anatomía (DESIGN.md, Hoja inferior; F16 de la fase 04, AP-476): el asa, el título en «Título de diálogo», el botón
+ * de cerrar y las opciones en filas de 48 px, en Tinta marina y las destructivas en Peligro. El foco empieza en la
+ * primera opción que responde, no en cerrar.
  */
 @Component({
   selector: 'conc-hoja-de-acciones',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule],
+  imports: [MatButtonModule, Icono],
   template: `
-    <h2 class="titulo">Acciones de {{ datos.fila }}</h2>
+    <div class="asa" aria-hidden="true"></div>
+    <header class="cabecera">
+      <h2 class="titulo">Acciones de {{ datos.fila }}</h2>
+      <button mat-icon-button type="button" class="cerrar" aria-label="Cerrar" (click)="cerrar()">
+        <conc-icono nombre="cerrar" />
+      </button>
+    </header>
     <div class="lista" role="group" [attr.aria-label]="'Acciones de ' + datos.fila">
-      @for (accion of datos.acciones; track accion.texto) {
+      @for (accion of datos.acciones; track accion.texto; let indice = $index) {
         <button
           mat-button
           type="button"
           [disabled]="accion.deshabilitada"
           [class.destructiva]="accion.destructiva"
+          [class.primera]="indice === primera"
           (click)="elegir(accion)"
         >
           {{ accion.texto }}
@@ -51,11 +62,25 @@ export const ACCIONES_EN_HOJA = hasta(PUNTOS_DE_CORTE.medio);
     </div>
   `,
   styles: `
+    .asa {
+      width: 2.25rem;
+      height: 0.25rem;
+      margin: 0 auto var(--conc-espacio-2);
+      border-radius: var(--conc-radio-control);
+      background: var(--conc-borde);
+    }
+    .cabecera {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--conc-espacio-2);
+      margin-bottom: var(--conc-espacio-1);
+    }
     .titulo {
-      margin: 0 0 var(--conc-espacio-2);
-      font: var(--conc-tipo-ayuda);
-      font-weight: var(--conc-peso-semi);
-      color: var(--conc-texto-secundario);
+      margin: 0;
+      font: var(--conc-tipo-titulo-dialogo);
+      color: var(--conc-texto);
+      overflow-wrap: anywhere;
     }
     .lista {
       display: flex;
@@ -65,7 +90,10 @@ export const ACCIONES_EN_HOJA = hasta(PUNTOS_DE_CORTE.medio);
       justify-content: flex-start;
       min-height: 48px;
     }
-    .destructiva {
+    .lista button:not(:disabled) {
+      color: var(--conc-texto);
+    }
+    .lista button.destructiva:not(:disabled) {
       color: var(--conc-peligro);
     }
   `,
@@ -73,6 +101,18 @@ export const ACCIONES_EN_HOJA = hasta(PUNTOS_DE_CORTE.medio);
 export class HojaDeAcciones {
   protected readonly datos = inject<DatosDeLaHoja>(MAT_BOTTOM_SHEET_DATA);
   private readonly hoja = inject<MatBottomSheetRef<HojaDeAcciones>>(MatBottomSheetRef);
+  /** La primera opción que responde: recibe el foco al abrirse (DESIGN.md, Hoja inferior · Comportamiento). */
+  protected readonly primera = this.datos.acciones.findIndex((accion) => !accion.deshabilitada);
+
+  constructor() {
+    // El foco, a la primera opción que responde y no al botón de cerrar, que va antes (DESIGN.md, Hoja inferior)
+    const raiz = inject<ElementRef<HTMLElement>>(ElementRef);
+    afterNextRender(() => raiz.nativeElement.querySelector<HTMLElement>('.lista button.primera')?.focus());
+  }
+
+  protected cerrar(): void {
+    this.hoja.dismiss();
+  }
 
   protected elegir(accion: AccionDeFila): void {
     this.hoja.afterDismissed().subscribe(() => accion.ejecutar());
@@ -173,6 +213,8 @@ export class AccionesDeFila {
       data: { acciones: this.acciones(), fila: this.fila() },
       ariaLabel: `Acciones de ${this.fila()}`,
       panelClass: 'hoja-de-acciones',
+      // El foco lo pone la hoja en su primera opción que responde (no el contenedor ni «Cerrar»)
+      autoFocus: false,
       restoreFocus: true,
     });
   }

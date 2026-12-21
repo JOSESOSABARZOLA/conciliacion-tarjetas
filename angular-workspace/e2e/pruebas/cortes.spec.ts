@@ -90,4 +90,26 @@ test.describe('Cortes y corridas (rediseño, plan §7)', () => {
     await expect(page.locator('tbody tr')).toHaveCount(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   });
+
+  test('CP-RNF070-216 a 390 px, la hoja de «Acciones» lleva asa, título, «Cerrar», esquinas redondeadas y el foco en la primera opción (F16, AP-476)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { sinRespuesta } = await conApiSintetica(page, apiDeLosCortes());
+    await page.goto('/corridas');
+
+    const disparador = page.getByRole('button', { name: /^Acciones de / }).first();
+    await disparador.click();
+    const hoja = page.locator('conc-hoja-de-acciones');
+    await expect(hoja.getByRole('heading', { level: 2 })).toHaveText(/^Acciones de /);
+    await expect(hoja.locator('.asa')).toBeVisible();
+    await expect(hoja.locator('.lista button:not([disabled])').first()).toBeFocused();
+    const radio = await page.locator('.hoja-de-acciones .mat-bottom-sheet-container').evaluate((caja) => getComputedStyle(caja).borderTopLeftRadius);
+    expect(radio).toBe('12px');
+    await hoja.getByRole('button', { name: 'Cerrar' }).click();
+    await expect(hoja).toHaveCount(0);
+    await expect(disparador).toBeFocused();
+    expect(sinRespuesta).toEqual([]);
+  });
 });
+

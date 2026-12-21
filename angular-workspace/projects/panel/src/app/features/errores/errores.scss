@@ -86,3 +86,11 @@ conc-resultado-de-lote {
   pointer-events: none;
   transition: opacity var(--conc-duracion-corta) var(--conc-curva);
 }
+
+// El pie del rastro: las acciones en fila, la principal al final (F15, AP-476)
+.acciones-del-rastro {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--conc-espacio-2);
+}

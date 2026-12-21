@@ -351,13 +351,50 @@
 
   <conc-panel-lateral
     [abierto]="rastroAbierto() !== null"
-    [titulo]="'Rastro del error: ' + (rastroAbierto()?.error.etiqueta ?? '')"
+    sobretitulo="Rastro del error"
+    [titulo]="tituloDelRastro()"
     textoDeCerrar="Cerrar el rastro"
     [amplio]="true"
     (cerrar)="cerrarRastro()"
   >
     @if (rastroAbierto(); as rastro) {
       <conc-rastro-del-error [rastro]="rastro" />
+    }
+    <!-- Las acciones del error, al pie y a la vista: las mismas de su fila y «Ver vale» (DESIGN.md, Paneles laterales;
+         F15, AP-476). Un bloque con una sola raíz, para que vaya al hueco del pie -->
+    @if (rastroAbierto(); as rastro) {
+      <div ngProjectAs="[panel-acciones]" class="acciones-del-rastro">
+        <a mat-button [routerLink]="['/cortes', corteId(), 'vales', rastro.origen.transaccionId]">Ver vale</a>
+        @if (puedeOperar() && filaDelRastro(); as fila) {
+          @if (fila.accionesDisponibles.includes('MARCAR_INVESTIGACION')) {
+            <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="desdeElRastro(tomar)">
+              Tomar
+            </button>
+          }
+          @if (fila.accionesDisponibles.includes('CONCILIAR_VARIAS_LINEAS')) {
+            <button
+              mat-flat-button
+              type="button"
+              [disabled]="trabajando()"
+              [disabledInteractive]="true"
+              (click)="desdeElRastro(conciliarVariasLineas)"
+            >
+              Conciliar con sus líneas
+            </button>
+          }
+          @if (fila.accionesDisponibles.includes('ACEPTAR_AJUSTE')) {
+            <button
+              mat-flat-button
+              type="button"
+              [disabled]="trabajando()"
+              [disabledInteractive]="true"
+              (click)="desdeElRastro(aceptarDiferencia)"
+            >
+              Aceptar la diferencia
+            </button>
+          }
+        }
+      </div>
     }
   </conc-panel-lateral>
   </div>

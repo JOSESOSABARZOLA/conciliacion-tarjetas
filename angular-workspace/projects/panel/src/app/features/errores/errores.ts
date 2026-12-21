@@ -36,7 +36,7 @@ import { ConciliarVariasLineas } from './conciliar-varias-lineas';
 import { RastroDelError } from './rastro-del-error';
 import { OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
-import { PanelLateral } from '../../shared/panel-lateral/panel-lateral';
+import { PANEL_ENCIMA, PanelLateral } from '../../shared/panel-lateral/panel-lateral';
 import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { Paginacion } from '../../shared/paginacion/paginacion';
 import { enColaEnPalabras } from '../../shared/formato/cola';
@@ -167,6 +167,22 @@ export class Errores implements OnInit {
   protected readonly rastroAbierto = signal<RastroDeError | null>(null);
   protected readonly errorDelRastro = signal<number | null>(null);
   protected readonly pagina = signal<Pagina<ErrorDeConciliacion> | null>(null);
+  /** La fila del error del rastro, si está en la página: sus acciones van al pie del panel (F15, AP-476). */
+  protected readonly filaDelRastro = computed(
+    () => this.pagina()?.content.find((fila) => fila.id === this.errorDelRastro()) ?? null,
+  );
+  /**
+   * El título del rastro lleva su identificador, el vale, y su motivo; «Rastro del error» va de sobretítulo (DESIGN.md,
+   * Paneles laterales · Anatomía; F14, AP-476). El vale, del rastro o de su fila; sin él, solo el motivo.
+   */
+  protected readonly tituloDelRastro = computed(() => {
+    const rastro = this.rastroAbierto();
+    if (!rastro) {
+      return '';
+    }
+    const vale = rastro.comparacion?.vale.voucher ?? this.filaDelRastro()?.voucher ?? null;
+    return vale ? `Vale ${vale} · ${rastro.error.etiqueta}` : rastro.error.etiqueta;
+  });
   protected readonly error = signal<Diagnostico | null>(null);
   /**
    * La lista se carga aparte del resumen (F4 de la fase 04, AP-476): mientras llega, su esqueleto; si falla, su error en
@@ -265,6 +281,27 @@ export class Errores implements OnInit {
   protected cerrarRastro(): void {
     this.rastroAbierto.set(null);
     this.errorDelRastro.set(null);
+  }
+
+  /**
+   * Una acción desde el pie del rastro (F15, AP-476): la misma de la fila. Encima, el panel se cierra antes de abrir la
+   * ventana (DESIGN.md, Sin ventanas anidadas) y el foco vuelve a su fila; al lado, se queda abierto y, si la acción se
+   * hizo, muestra el rastro al día.
+   */
+  protected async desdeElRastro(accion: (fila: ErrorDeConciliacion) => Promise<void>): Promise<void> {
+    const fila = this.filaDelRastro();
+    if (!fila) {
+      return;
+    }
+    if (typeof matchMedia === 'function' && matchMedia(PANEL_ENCIMA).matches) {
+      this.cerrarRastro();
+      await new Promise<void>((listo) => afterNextRender(() => listo(), { injector: this.inyector }));
+    }
+    const antes = this.pagina();
+    await accion.call(this, fila);
+    if (this.errorDelRastro() === fila.id && this.pagina() !== antes) {
+      await this.abrirRastro(fila.id);
+    }
   }
 
   /** Si la lista tiene algún filtro: solo entonces un vacío es «sin resultados» (plan de la iteración 2, 1.2). */

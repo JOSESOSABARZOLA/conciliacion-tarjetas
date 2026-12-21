@@ -17,7 +17,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     expect(sinRespuesta).toEqual([]);
   });
 
-  test('CP-RNF070-11 en pantalla ancha el rastro se abre al lado de la lista, recibe el foco y Esc lo cierra devolviendo el foco', async ({
+  test('CP-RNF070-11 en pantalla ancha el rastro se abre al lado de la lista con el foco en «Cerrar» (AP-476) y Esc lo cierra devolviendo el foco', async ({
     page,
   }) => {
     await conApiSintetica(page, apiDeLosErrores7());
@@ -25,9 +25,10 @@ test.describe('Errores (rediseño, plan §7)', () => {
 
     const verRastro = page.getByRole('button', { name: 'Ver rastro del error del vale 916583' });
     await verRastro.click();
-    const panel = page.getByRole('region', { name: 'Rastro del error: Valor distinto en AX' });
+    const panel = page.getByRole('region', { name: 'Rastro del error Vale 916583 · Valor distinto en AX' });
     await expect(panel).toBeVisible();
-    await expect(panel).toBeFocused();
+    // Al abrirse, el foco va a su botón de cerrar, como en las ventanas (F14, AP-476)
+    await expect(panel.getByRole('button', { name: 'Cerrar el rastro' })).toBeFocused();
     await expect(panel).toContainText('LIQ-SINT-A-1117.XLS');
     await expect(page.getByRole('table', { name: /errores$/ })).toBeVisible();
 
@@ -42,7 +43,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await page.goto('/errores/7');
 
     await page.getByRole('button', { name: 'Ver rastro del error del vale 916583' }).click();
-    const dialogo = page.getByRole('dialog', { name: 'Rastro del error: Valor distinto en AX' });
+    const dialogo = page.getByRole('dialog', { name: 'Rastro del error Vale 916583 · Valor distinto en AX' });
     await expect(dialogo).toBeVisible();
     await expect(dialogo).toHaveAttribute('aria-modal', 'true');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
@@ -73,7 +74,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await page.goto('/cortes/7/errores');
 
     await page.getByRole('button', { name: 'Ver rastro del error del vale 916583' }).click();
-    const panel = page.getByRole('region', { name: 'Rastro del error: Valor distinto en AX' });
+    const panel = page.getByRole('region', { name: 'Rastro del error Vale 916583 · Valor distinto en AX' });
     await expect(panel).toBeVisible();
     // El rastro empieza donde termina la lista: están uno al lado del otro, no encima
     const lista = await page.getByRole('region', { name: 'Todos los errores' }).boundingBox();
@@ -81,7 +82,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     expect(rastro!.x).toBeGreaterThanOrEqual(lista!.x + lista!.width - 1);
     await expect(panel).not.toHaveAttribute('aria-modal', 'true');
   });
-  test('CP-RNF070-144 al llegar con el rastro abierto desde la dirección, el foco va al rastro y, al cerrarlo, al título de la pantalla (UXQ-04)', async ({
+  test('CP-RNF070-144 al llegar con el rastro abierto desde la dirección, el foco va a su «Cerrar» (AP-476) y, al cerrarlo, al título de la pantalla (UXQ-04)', async ({
     page,
   }) => {
     await conApiSintetica(page, apiDeLosErrores7());
@@ -94,9 +95,10 @@ test.describe('Errores (rediseño, plan §7)', () => {
     });
 
     const panel = page.getByRole('region', { name: /^Rastro del error/ });
-    await expect(panel).toBeFocused();
+    const cerrar = panel.getByRole('button', { name: 'Cerrar el rastro' });
+    await expect(cerrar).toBeFocused();
     await page.waitForTimeout(500);
-    await expect(panel, 'el foco no vuelve al título después').toBeFocused();
+    await expect(cerrar, 'el foco no vuelve al título después').toBeFocused();
 
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
@@ -126,7 +128,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await page.goto('/errores/7');
 
     await page.getByRole('button', { name: 'Ver rastro del error del vale 916583' }).click();
-    const rastro = page.getByRole('dialog', { name: 'Rastro del error: Valor distinto en AX' });
+    const rastro = page.getByRole('dialog', { name: 'Rastro del error Vale 916583 · Valor distinto en AX' });
     await expect(rastro).toBeVisible();
     const caja = await rastro.boundingBox();
     expect(caja?.y).toBe(0);

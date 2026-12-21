@@ -231,7 +231,8 @@ describe('Errores', () => {
     expect(dialogo.getAttribute('role')).toBe('region');
     expect(elemento.querySelectorAll('tbody tr')[0].classList).toContain('elegida');
     expect(elemento.querySelector('.lista-con-panel')?.classList).toContain('con-panel-abierto');
-    expect(dialogo.textContent).toContain('Rastro del error: Sin registro contable');
+    expect(dialogo.querySelector('.sobretitulo')?.textContent?.trim()).toBe('Rastro del error');
+    expect(dialogo.querySelector('h2')?.textContent).toMatch(/^(Vale \S+ · )?Sin registro contable$/);
     expect(dialogo.textContent).toContain('LIQ-SINT-01.XLS');
     expect(dialogo.textContent).toContain('EUNREC');
     expect(dialogo.textContent).toContain('lote, número de vale y autorización (concilia solo)');
@@ -328,7 +329,8 @@ describe('Errores', () => {
     http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
     await estable();
     const dialogo = elemento.querySelector('conc-panel-lateral aside') as HTMLElement;
-    expect(dialogo.textContent).toContain('Rastro del error: Sin registro contable');
+    expect(dialogo.querySelector('.sobretitulo')?.textContent?.trim()).toBe('Rastro del error');
+    expect(dialogo.querySelector('h2')?.textContent).toMatch(/^(Vale \S+ · )?Sin registro contable$/);
 
     const enlace = Array.from(elemento.querySelectorAll<HTMLAnchorElement>('tbody tr a')).find((candidato) =>
       candidato.textContent?.includes('Ver vale'),
@@ -636,6 +638,42 @@ describe('Errores: el rediseño (UXS-08; incremento 5a)', () => {
     expect(aviso.textContent).toContain('El reproceso falló');
     expect(aviso.textContent).toContain('En el paso «Cruzar con las cuentas por cobrar»: tiempo agotado');
     expect(boton(aviso, 'Volver a reprocesar')).toBeDefined();
+  });
+
+  it('CP-RNF070-215 el rastro lleva al pie «Ver vale» y las acciones de su fila, que hacen lo mismo que en la fila (F15, AP-476)', async () => {
+    const { http, estable, elemento } = await abrir(true);
+
+    boton(elemento.querySelectorAll('tbody tr')[0], 'Ver rastro').click();
+    await estable();
+    http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
+    await estable();
+    const pie = elemento.querySelector('conc-panel-lateral footer.pie') as HTMLElement;
+    const vale = pie.querySelector('a') as HTMLAnchorElement;
+    expect(vale.textContent?.trim()).toBe('Ver vale');
+    expect(vale.getAttribute('href')).toBe('/cortes/7/vales/51');
+    const textos = Array.from(pie.querySelectorAll('button')).map((uno) => uno.textContent?.trim());
+    expect(textos).toEqual(['Tomar']);
+
+    boton(pie, 'Tomar').click();
+    http.expectOne('/api/v1/errores/5').flush(
+      { title: 'Conflicto', quePaso: 'Otra persona ya tomó este error.' },
+      { status: 409, statusText: 'Conflicto' },
+    );
+    await new Promise((listo) => setTimeout(listo, 0));
+    await estable();
+    expect(elemento.querySelector('tbody tr.error-de-fila')?.textContent).toContain('Otra persona ya tomó este error.');
+  });
+
+  it('CP-RNF070-217 sin permiso para operar, el pie del rastro solo lleva «Ver vale»', async () => {
+    const { http, estable, elemento } = await abrir(false);
+
+    boton(elemento.querySelectorAll('tbody tr')[0], 'Ver rastro').click();
+    await estable();
+    http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
+    await estable();
+    const pie = elemento.querySelector('conc-panel-lateral footer.pie') as HTMLElement;
+    expect(pie.querySelectorAll('button').length).toBe(0);
+    expect(pie.querySelector('a')?.textContent?.trim()).toBe('Ver vale');
   });
 
   it('CP-RNF070-117 si tomar un error falla, se explica junto a su fila', async () => {

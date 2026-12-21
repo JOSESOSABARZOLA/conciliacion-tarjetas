@@ -27,7 +27,7 @@ let siguienteId = 0;
 /**
  * El detalle junto a la lista, sin perderla (rediseño, plan §6; UI_DESIGN_GUIDELINES §5, paneles laterales). En
  * pantalla ancha es una región al lado de la lista; en pantalla estrecha, un diálogo lateral que atrapa el foco. En los
- * dos casos, al abrirse recibe el foco, Esc lo cierra y al cerrarse el foco vuelve a lo que lo abrió.
+ * dos casos, al abrirse el foco va a su botón de cerrar, Esc lo cierra y al cerrarse el foco vuelve a lo que lo abrió.
  *
  * La pantalla lo pone dentro de un `.lista-con-panel` junto a su lista y decide cuándo está abierto.
  */
@@ -41,13 +41,12 @@ let siguienteId = 0;
         <div class="velo" (click)="cerrar.emit()" aria-hidden="true"></div>
       }
       <aside
-        #panel
         class="panel"
         [class.panel--encima]="encima()"
         [class.panel--amplio]="amplio()"
         [attr.role]="encima() ? 'dialog' : 'region'"
         [attr.aria-modal]="encima() ? 'true' : null"
-        [attr.aria-labelledby]="idDelTitulo"
+        [attr.aria-labelledby]="sobretitulo() ? idDelSobretitulo + ' ' + idDelTitulo : idDelTitulo"
         tabindex="-1"
         [cdkTrapFocus]="encima()"
         (keydown.escape)="cerrar.emit()"
@@ -55,11 +54,11 @@ let siguienteId = 0;
         <header class="cabecera">
           <div>
             @if (sobretitulo()) {
-              <p class="sobretitulo">{{ sobretitulo() }}</p>
+              <p class="sobretitulo" [id]="idDelSobretitulo">{{ sobretitulo() }}</p>
             }
-            <h2 class="titulo-seccion" [id]="idDelTitulo">{{ titulo() }}</h2>
+            <h2 class="titulo" [id]="idDelTitulo">{{ titulo() }}</h2>
           </div>
-          <button mat-icon-button type="button" [attr.aria-label]="textoDeCerrar()" (click)="cerrar.emit()">
+          <button #botonCerrar mat-icon-button type="button" [attr.aria-label]="textoDeCerrar()" (click)="cerrar.emit()">
             <conc-icono nombre="cerrar" />
           </button>
         </header>
@@ -128,7 +127,8 @@ let siguienteId = 0;
     .cabecera {
       position: sticky;
       top: 0;
-      z-index: var(--conc-capa-fija);
+      /* Por encima de lo fijo del cuerpo (la cabecera de sus tablas), que si no la tapa al desplazarse */
+      z-index: calc(var(--conc-capa-fija) + 1);
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
@@ -137,12 +137,18 @@ let siguienteId = 0;
       background: var(--conc-superficie);
       border-bottom: 1px solid var(--conc-separador);
     }
+    /* La misma anatomía que las ventanas (DESIGN.md, Paneles laterales; F14 de la fase 04, AP-476): el tipo de objeto en
+       Ayuda y el título, con su identificador, en «Título de diálogo» */
     .sobretitulo {
       margin: 0 0 var(--conc-espacio-1);
-      font-size: var(--conc-tamano-leyenda);
-      line-height: var(--conc-interlinea-leyenda);
-      font-weight: 600;
+      font: var(--conc-tipo-ayuda);
       color: var(--conc-texto-secundario);
+    }
+    .titulo {
+      margin: 0;
+      font: var(--conc-tipo-titulo-dialogo);
+      color: var(--conc-texto);
+      overflow-wrap: anywhere;
     }
     .cuerpo {
       padding: var(--conc-espacio-4) var(--conc-espacio-5) var(--conc-espacio-5);
@@ -151,6 +157,7 @@ let siguienteId = 0;
     .pie {
       position: sticky;
       bottom: 0;
+      z-index: calc(var(--conc-capa-fija) + 1);
       display: flex;
       flex-wrap: wrap;
       justify-content: flex-end;
@@ -174,13 +181,16 @@ export class PanelLateral {
   readonly cerrar = output<void>();
 
   protected readonly idDelTitulo = `panel-lateral-${++siguienteId}`;
+  /** Con sobretítulo, el nombre del panel lo lleva delante: «Rastro del error Vale 916583 · …». */
+  protected readonly idDelSobretitulo = `${this.idDelTitulo}-sobretitulo`;
   protected readonly encima = toSignal(
     inject(BreakpointObserver)
       .observe(PANEL_ENCIMA)
       .pipe(map((estado) => estado.matches)),
     { initialValue: false },
   );
-  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  /** El elemento y no el botón de Material, que es lo que daría la referencia sola. */
+  private readonly botonCerrar = viewChild('botonCerrar', { read: ElementRef<HTMLElement> });
   private readonly injector = inject(Injector);
   /** Lo que tenía el foco al abrirse: allí vuelve al cerrarse. */
   private origen: HTMLElement | null = null;
@@ -205,7 +215,8 @@ export class PanelLateral {
       untracked(() => {
         if (abierto) {
           this.origen ??= document.activeElement instanceof HTMLElement ? document.activeElement : null;
-          afterNextRender({ write: () => this.panel()?.nativeElement.focus() }, { injector: this.injector });
+          // Al abrirse, el foco va a «Cerrar», como en las ventanas (DESIGN.md, Ventanas · Foco; F14, AP-476)
+          afterNextRender({ write: () => this.botonCerrar()?.nativeElement.focus() }, { injector: this.injector });
         } else if (this.origen) {
           const origen = this.origen;
           this.origen = null;
