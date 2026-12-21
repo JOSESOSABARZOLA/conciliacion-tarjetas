@@ -508,10 +508,11 @@ Modificador común `.tabla--financiera` de `.tabla`, con la densidad `.tabla--co
    - van en Peligro solo si no cuadran;
    - un cero va en texto secundario, sin color.
 3. **Encabezado y primera columna fijos.** La primera columna es el identificador: vale, liquidación o archivo. Los códigos van en monoespaciada.
+   - Si la fila tiene un detalle en el panel lateral, lo abre su identificador: en Errores, el vale abre el rastro. Su nombre accesible empieza por el texto visible («916583: ver el rastro del error») (F39; AP-486).
 4. **Orden de las columnas:** primero las que deciden y después el detalle. En el estado de cuenta, «Valor a pagar», «Acreditado», «Diferencia» y «Resultado» van antes que el cálculo, que se despliega en la misma fila.
 5. **Pie de totales:** en el paso «Dato», solo si el contrato trae los totales. El panel no suma.
 6. **Acciones de fila:** una visible por fila; el resto, en «Más acciones» (`conc-acciones-de-fila`, que es un `mat-menu`, u hoja inferior en el estrecho).
-7. **Diagnóstico:** en una línea, con puntos suspensivos. El detalle va en el panel lateral.
+7. **Diagnóstico:** en una línea, con puntos suspensivos. El detalle va en el panel lateral. En Errores, el motivo y el diagnóstico van en una sola columna, «Motivo y diagnóstico», con el motivo en seminegrita (F5; AP-486).
 8. **Filas:**
    - la fila elegida lleva fondo Azul VERIS suave y borde, con la casilla marcada o `aria-selected`;
    - la fila bajo el cursor lleva el gris de siempre;
@@ -529,7 +530,8 @@ El encabezado va en la Cabecera de tabla, con texto secundario de 12 px en semin
   - 40 px de alto, texto de 0.875rem y etiqueta siempre visible (`mat-label`); nunca el marcador de posición como etiqueta;
   - «(obligatorio)» en el texto de la etiqueta, no solo un asterisco;
   - la ayuda va debajo (`mat-hint`) y el error ocupa su lugar;
-  - con el foco, la etiqueta pasa al Azul VERIS intenso.
+  - con el foco, la etiqueta pasa al Azul VERIS intenso;
+  - la etiqueta flotante se ve a 12 px, el mínimo del panel. Material la dibuja a 0,75 de `outlined-label-text-populated-size`, que por eso vale 1rem (F40; AP-486).
 - **Importes en un campo:** aceptan coma decimal y se muestran con punto de miles y dos decimales. El panel no convierte el importe a número para calcular.
 - **Formulario:**
   - una columna; dos solo en formularios largos desde 1024 px; ancho máximo de 960 px;
@@ -690,7 +692,8 @@ Las reglas siguientes valen para todas las ventanas.
 - **Comportamiento** (`conc-panel-lateral`):
   - desde 1280 px va al lado de la lista, como región, sin velo y sin atrapar el foco; la lista sigue visible y se puede usar, y el contenido pasa a 1320 px;
   - por debajo de 1280 px se abre encima, desde la derecha, con velo y la sombra de panel, y atrapa el foco;
-  - al abrirse, en los dos casos, el foco va a su botón de cerrar; al cerrarse, vuelve a lo que lo abrió (F14; AP-484).
+  - al abrirse, en los dos casos, el foco va a su botón de cerrar; al cerrarse, vuelve a lo que lo abrió (F14; AP-484);
+  - al lado de la lista, entra entero en la vista al abrirse, con su pie. Si su contenido crece después, se vuelve a encajar hasta que la persona use la rueda, el teclado o el puntero (F38 y F45; AP-486).
 - **Anatomía:** el encabezado lleva el tipo de objeto como sobretítulo y el título con su identificador y su estado («V-000501 · Por confirmar»). El contenido va en fichas de nombre–dato y tablas cortas; las acciones del objeto van al pie.
   - El sobretítulo va en Ayuda y Texto secundario, y el título en «Título de diálogo». El nombre del panel para el lector de pantalla es el sobretítulo seguido del título (F14; AP-484).
   - El encabezado y el pie quedan fijos, por encima del contenido que se desplaza, también de la cabecera fija de sus tablas.
