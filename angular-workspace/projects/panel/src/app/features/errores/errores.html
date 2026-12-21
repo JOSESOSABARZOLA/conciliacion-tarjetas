@@ -154,21 +154,28 @@
         <h2 id="titulo-lista" class="titulo-seccion" tabindex="-1">
           {{ motivo() ? 'Errores: ' + nombreDelMotivo() : 'Todos los errores' }}
         </h2>
-        @if (motivo()) {
-          <button mat-button type="button" (click)="verPagina(null, 0)">Ver todos</button>
-        }
-    </div>
-    <!-- Seis estados sin conteo: una lista y no chips (plan de la iteración 2, 1.10). -->
-    <div class="formulario filtros">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Estado</mat-label>
-        <mat-select [formControl]="estado">
-          @for (opcion of opcionesDeEstado; track opcion.valor) {
-            <mat-option [value]="opcion.valor">{{ opcion.texto }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-    </div>
+        <conc-densidad />
+      </div>
+      <!-- La pieza común de filtros (UXC-06; UXI-08): el motivo, de las tarjetas, y el estado, como chips que se quitan. Seis
+           estados sin conteo: una lista y no chips (plan de la iteración 2, 1.10) -->
+      <conc-filtros
+        etiqueta="Filtros de los errores"
+        [activos]="activos()"
+        [quitables]="true"
+        (limpiar)="limpiarFiltros()"
+        (quitar)="quitarFiltro($event)"
+      >
+        <div class="formulario filtros">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Estado</mat-label>
+            <mat-select [formControl]="estado">
+              @for (opcion of opcionesDeEstado; track opcion.valor) {
+                <mat-option [value]="opcion.valor">{{ opcion.texto }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+      </conc-filtros>
 
     @if (errorDeLaLista(); as fallo) {
       <!-- Falló al cambiar de filtro o de página: lo que se veía se queda debajo -->
@@ -184,7 +191,11 @@
       </conc-estado-vacio>
     } @else {
       <div class="caja-tabla">
-        <table class="tabla tabla--financiera" [class.tabla--con-casilla]="puedeOperar()">
+        <table
+          class="tabla tabla--financiera"
+          [class.tabla--con-casilla]="puedeOperar()"
+          [class.tabla--compacta]="densidad.compacta()"
+        >
           <caption class="solo-lector">
             Página {{ resultadoDePagina.page + 1 }} de {{ resultadoDePagina.totalPages }} ·
             {{ resultadoDePagina.totalElements }} errores
@@ -220,7 +231,7 @@
               <th scope="col">Motivo y diagnóstico</th>
               <th scope="col">Asignado a</th>
               <th scope="col">Resuelto en</th>
-              <th scope="col">Acciones</th>
+              <th scope="col" class="fija-al-final">Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -269,41 +280,26 @@
                 </td>
                 <td>{{ fila.asignadoA?.nombre ?? '—' }}</td>
                 <td>{{ fila.corridaResolucionId === null ? '—' : 'Corrida ' + fila.corridaResolucionId }}</td>
-                <td class="acciones">
-                  <a
-                    mat-button
-                    [routerLink]="['/cortes', corteId(), 'vales', fila.transaccionId]"
-                    [attr.aria-label]="'Ver vale ' + (fila.voucher ?? fila.id)"
-                    >Ver vale</a
-                  >
-                  @if (puedeOperar()) {
-                    @if (fila.accionesDisponibles.includes('MARCAR_INVESTIGACION')) {
-                      <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="tomar(fila)">Tomar</button>
-                    }
-                    @if (fila.accionesDisponibles.includes('CONCILIAR_VARIAS_LINEAS')) {
-                      <button
-                        mat-button
-                        type="button"
-                        [disabled]="trabajando()"
-                        [disabledInteractive]="true"
-                        [attr.aria-label]="'Conciliar el vale ' + (fila.voucher ?? fila.id) + ' con sus líneas de AX'"
-                        (click)="conciliarVariasLineas(fila)"
-                      >
-                        Conciliar con sus líneas
-                      </button>
-                    }
-                    @if (fila.accionesDisponibles.includes('ACEPTAR_AJUSTE')) {
-                      <button
-                        mat-button
-                        type="button"
-                        [disabled]="trabajando()"
-                        [disabledInteractive]="true"
-                        [attr.aria-label]="'Aceptar la diferencia de valor del vale ' + (fila.voucher ?? fila.id)"
-                        (click)="aceptarDiferencia(fila)"
-                      >
-                        Aceptar la diferencia
-                      </button>
-                    }
+                <!-- Una acción a la vista, la que resuelve, y las demás en «Más acciones» (UXI-08; regla 6). Sin nada que
+                     tratar, «Ver vale» -->
+                <td class="acciones fija-al-final">
+                  @let nombre = 'vale ' + (fila.voucher ?? fila.id);
+                  @if (accionesDe(fila); as acciones) {
+                    <button
+                      mat-button
+                      type="button"
+                      [disabled]="trabajando()"
+                      [disabledInteractive]="true"
+                      [attr.aria-label]="acciones.principal.texto + ': ' + nombre"
+                      (click)="acciones.principal.ejecutar()"
+                    >
+                      {{ acciones.principal.texto }}
+                    </button>
+                    <conc-acciones-de-fila [acciones]="acciones.demas" [fila]="'el ' + nombre" [soloMenu]="true" />
+                  } @else {
+                    <a mat-button [routerLink]="['/cortes', corteId(), 'vales', fila.transaccionId]" [attr.aria-label]="'Ver ' + nombre"
+                      >Ver vale</a
+                    >
                   }
                 </td>
               </tr>

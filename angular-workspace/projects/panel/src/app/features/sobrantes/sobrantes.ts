@@ -3,7 +3,7 @@ import { EstadoVacio, lineaDeFiltros } from '../../shared/estado-vacio/estado-va
 import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
-import { ImportePipe } from '../../shared/formato/importe-pipe';
+import { Importe } from '../../shared/importe/importe';
 import { Avisos } from '../../core/avisos/avisos';
 import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -60,7 +60,7 @@ const LISTA_EN_LA_DIRECCION = {
     EstadoVacio,
     EtiquetaDeEstado,
     FechaPipe,
-    ImportePipe,
+    Importe,
     RouterLink,
     BarraDeSeleccion,
     Filtros,
@@ -74,28 +74,6 @@ const LISTA_EN_LA_DIRECCION = {
   ],
   templateUrl: './sobrantes.html',
   styles: `
-    /* La primera columna queda fija al desplazar la tabla a lo ancho (UXS-11) */
-    .columna-fija {
-      position: sticky;
-      inset-inline-start: 0;
-      z-index: 1;
-      background: var(--conc-superficie);
-    }
-    /* El texto contable, en dos líneas; completo para el lector de pantalla y al pasar el puntero */
-    .texto-contable {
-      min-width: 9rem;
-      max-width: 12rem;
-    }
-    /* La verificación, estrecha, para que las acciones quepan en la caja a 1440 px */
-    .verificacion {
-      min-width: 10rem;
-    }
-    .texto-contable span {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      overflow: hidden;
-    }
     conc-resultado-de-lote {
       display: block;
       margin-bottom: var(--conc-espacio-4);

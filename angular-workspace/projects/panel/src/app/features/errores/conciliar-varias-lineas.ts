@@ -34,11 +34,11 @@ import { Icono } from '../../shared/icono/icono';
   ],
   template: `
     <form class="dialogo-formulario" [formGroup]="formulario" (ngSubmit)="confirmar()">
-      <conc-dialogo #marco titulo="Conciliar con sus líneas de AX">
+      <conc-dialogo #marco titulo="Conciliar con sus líneas del ERP">
         <p>
           El vale {{ error.voucher ?? error.id }} de
           {{ error.valorBanco | importe }} se concilia con todas las cuentas por
-          cobrar de AX con sus mismas llaves, que juntas suman
+          cobrar del ERP con sus mismas llaves, que juntas suman
           {{ error.valorAx | importe }}. Hágalo solo si son el mismo cobro
           registrado en varias líneas: revise antes su rastro.
         </p>

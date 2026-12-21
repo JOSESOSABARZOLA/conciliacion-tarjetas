@@ -311,9 +311,9 @@ describe('Errores', () => {
     await estable();
 
     const panel = elemento.querySelector('conc-panel-lateral aside') as HTMLElement;
-    expect(panel.querySelector('section h3')?.textContent).toBe('Lo que dice el banco y lo que dice AX');
+    expect(panel.querySelector('section h3')?.textContent).toBe('Lo que dice el banco y lo que dice el ERP');
     const encabezados = Array.from(panel.querySelectorAll('.comparacion thead th')).map((th) => th.textContent?.trim());
-    expect(encabezados).toEqual(['Dato', 'Banco', 'AX AS-SINT-00091']);
+    expect(encabezados).toEqual(['Dato', 'Banco', 'ERP AS-SINT-00091']);
     const filas = Array.from(panel.querySelectorAll('.comparacion tbody tr'));
     expect(filas.map((dato) => dato.querySelector('th')?.textContent)).toEqual([
       'Lote',
@@ -714,6 +714,48 @@ describe('Errores: el rediseño (UXS-08; incremento 5a)', () => {
     const error = elemento.querySelector('tbody tr.error-de-fila') as HTMLElement;
     expect(error.textContent).toContain('Otra persona ya tomó este error.');
     expect(error.previousElementSibling?.getAttribute('data-error')).toBe('5');
+  });
+
+  it('CP-RNF070-239 cada fila deja a la vista una sola acción, la que resuelve, y las demás van en «Más acciones» con «Ver vale» (UXI-08; AP-489)', async () => {
+    const { fixture, estable, elemento } = await abrir(true);
+    (fixture.componentInstance as unknown as { pagina: { set(valor: unknown): void } }).pagina.set({
+      ...PAGINA,
+      content: [{ ...ABIERTO, accionesDisponibles: ['DESCARTAR', 'MARCAR_INVESTIGACION', 'CONCILIAR_VARIAS_LINEAS', 'ACEPTAR_AJUSTE'] }],
+    });
+    await estable();
+    const celda = elemento.querySelector('tbody td.acciones') as HTMLElement;
+    const botones = Array.from(celda.querySelectorAll('button'));
+    expect(botones.length).toBe(2);
+    expect(botones[0].textContent?.trim()).toBe('Aceptar la diferencia');
+    // El nombre empieza por el texto visible (UXQ-02) y dice de qué vale es
+    expect(botones[0].getAttribute('aria-label')).toMatch(/^Aceptar la diferencia: vale /);
+    expect(botones[1].getAttribute('aria-label')).toMatch(/^Más acciones del vale /);
+
+    botones[1].click();
+    await estable();
+    const opciones = document.querySelectorAll('.mat-mdc-menu-item, conc-hoja-de-acciones .lista button');
+    expect(Array.from(opciones).map((opcion) => opcion.textContent?.trim())).toEqual(['Conciliar con sus líneas', 'Tomar', 'Ver vale']);
+  });
+
+  it('CP-RNF070-240 el motivo y el estado se ven como filtros aplicados y se quitan uno a uno (UXI-08; UXC-06)', async () => {
+    const { fixture, http, estable, elemento } = await abrir(true);
+    const errores = (otra: { url: string }) => otra.url === '/api/v1/cortes/7/errores';
+    (elemento.querySelector('conc-tarjetas-de-grupo button') as HTMLButtonElement).click();
+    http.expectOne(errores).flush(PAGINA);
+    await estable();
+    (fixture.componentInstance as unknown as { estado: FormControl<string> }).estado.setValue('ABIERTO');
+    http.expectOne(errores).flush(PAGINA);
+    await estable();
+    const chips = () => Array.from(elemento.querySelectorAll<HTMLButtonElement>('conc-filtros .aplicado'));
+    expect(chips().map((chip) => chip.textContent?.trim())).toEqual([expect.stringMatching(/^Motivo: /), expect.stringMatching(/^Estado: /)]);
+
+    chips()[0].click();
+    const sinMotivo = http.expectOne(errores);
+    expect(sinMotivo.request.params.has('motivo')).toBe(false);
+    expect(sinMotivo.request.params.get('estado')).toBe('ABIERTO');
+    sinMotivo.flush(PAGINA);
+    await estable();
+    expect(chips().length).toBe(1);
   });
 
   it('CP-RNF070-118 el motivo elegido va a la dirección (UXD-24)', async () => {

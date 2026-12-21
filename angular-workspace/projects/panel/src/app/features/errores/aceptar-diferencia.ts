@@ -41,7 +41,7 @@ export interface DiferenciaAceptada {
             <dd class="importe">{{ error.valorBanco | importe }}</dd>
           </div>
           <div>
-            <dt>Cuenta por cobrar en AX</dt>
+            <dt>Cuenta por cobrar en el ERP</dt>
             <dd class="importe">{{ error.valorAx | importe }}</dd>
           </div>
           <div>
@@ -57,7 +57,7 @@ export interface DiferenciaAceptada {
         <mat-radio-group formControlName="importeAlErp" aria-labelledby="importe-al-erp" class="opciones">
           <mat-radio-button value="VALE">El del vale, {{ error.valorBanco | importe }}: lo que pagó el banco</mat-radio-button>
           <mat-radio-button value="CXC"
-            >El de AX, {{ error.valorAx | importe }}: cierra exacta la cuenta por cobrar</mat-radio-button
+            >El del ERP, {{ error.valorAx | importe }}: cierra exacta la cuenta por cobrar</mat-radio-button
           >
         </mat-radio-group>
         @if (importeAlErp.touched && importeAlErp.invalid) {

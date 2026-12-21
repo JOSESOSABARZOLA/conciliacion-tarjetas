@@ -9,7 +9,9 @@ test.describe('Sobrantes (rediseño, plan §7)', () => {
 
     const filas = page.locator('tbody tr');
     await expect(filas).toHaveCount(3);
-    await expect(filas.nth(0)).toContainText('USD 458,93');
+    await expect(filas.nth(0)).toContainText('458,93');
+    // La moneda, en el encabezado (UXC-34)
+    await expect(page.locator('thead')).toContainText('Valor (USD)');
     await expect(filas.nth(1)).toContainText('Revisar: hay una cuenta por cobrar candidata');
     await expect(filas.nth(2)).toContainText('DIA-000377');
     expect(sinRespuesta).toEqual([]);

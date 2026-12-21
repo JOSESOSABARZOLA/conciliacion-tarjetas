@@ -53,6 +53,9 @@ import { CorteActual } from '../corte/corte-actual';
 import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
 import { Proceso } from '../../shared/proceso/proceso';
 import { Importe } from '../../shared/importe/importe';
+import { AccionDeFila, AccionesDeFila } from '../../shared/acciones-de-fila/acciones-de-fila';
+import { Densidad, DensidadDeTablas } from '../../shared/densidad/densidad';
+import { Filtros } from '../../shared/filtros/filtros';
 
 const TAMANO_DE_PAGINA = 50;
 
@@ -74,7 +77,7 @@ const RESULTADO_DE_LA_ACCION: Record<AccionDeError, string> = {
   DESCARTAR: 'Errores descartados:',
   MARCAR_INVESTIGACION: 'Errores tomados para investigar:',
   DERIVAR_SOBRANTE: 'Errores derivados a sobrante:',
-  CONCILIAR_VARIAS_LINEAS: 'Errores conciliados con sus líneas de AX:',
+  CONCILIAR_VARIAS_LINEAS: 'Errores conciliados con sus líneas del ERP:',
   ACEPTAR_AJUSTE: 'Diferencias aceptadas:',
 } as Record<AccionDeError, string>;
 
@@ -94,6 +97,9 @@ const NO_DISPONIBLES = [
   selector: 'conc-errores',
   imports: [
     MatProgressBarModule,
+    AccionesDeFila,
+    Densidad,
+    Filtros,
     Importe,
     Proceso,
     ImportesLegiblesPipe,
@@ -158,6 +164,18 @@ export class Errores implements OnInit {
   });
   /** El estado elegido; vacío es «Todos los estados», que la lista muestra (con `null`, `mat-select` quedaría en blanco). */
   protected readonly estado = new FormControl(this.enLaDireccion.estado ?? '', { nonNullable: true });
+  /** El estado aplicado, como señal, para los chips de los filtros. */
+  private readonly estadoElegido = signal(this.estado.value);
+  protected readonly densidad = inject(DensidadDeTablas);
+  /** Los filtros aplicados, en palabras, en el orden en que `quitarFiltro` los quita (UXI-08). */
+  private readonly aplicados = computed(() => {
+    const estado = this.estadoElegido();
+    return [
+      ...(this.motivo() === null ? [] : [{ clave: 'motivo' as const, texto: `Motivo: ${this.nombreDelMotivo()}` }]),
+      ...(estado ? [{ clave: 'estado' as const, texto: `Estado: ${estadoLegible('error', estado).etiqueta}` }] : []),
+    ];
+  });
+  protected readonly activos = computed(() => this.aplicados().map((aplicado) => aplicado.texto));
   /** Los estados como chips, sin conteo: el backend no lo da por estado (C6). */
   protected readonly opcionesDeEstado: OpcionDeFiltro[] = [
     { valor: '', texto: 'Todos los estados' },
@@ -321,6 +339,41 @@ export class Errores implements OnInit {
     return lineaDeFiltros(filtros);
   }
 
+  protected quitarFiltro(indice: number): void {
+    const clave = this.aplicados()[indice]?.clave;
+    if (clave === 'motivo') {
+      void this.verPagina(null, 0);
+    } else if (clave === 'estado') {
+      this.estado.setValue('');
+    }
+  }
+
+  /**
+   * La acción a la vista de una fila, la que resuelve el error, y las demás, con «Ver vale», en «Más acciones» (DESIGN.md,
+   * Tablas financieras, regla 6). Qué se puede hacer lo dice el servidor. Nulo si no hay nada que tratar.
+   */
+  protected accionesDe(fila: ErrorDeConciliacion): { principal: AccionDeFila; demas: AccionDeFila[] } | null {
+    if (!this.puedeOperar()) {
+      return null;
+    }
+    const posibles: [AccionDeError, string, (fila: ErrorDeConciliacion) => Promise<void>][] = [
+      ['ACEPTAR_AJUSTE', 'Aceptar la diferencia', (elegida) => this.aceptarDiferencia(elegida)],
+      ['CONCILIAR_VARIAS_LINEAS', 'Conciliar con sus líneas', (elegida) => this.conciliarVariasLineas(elegida)],
+      ['MARCAR_INVESTIGACION', 'Tomar', (elegida) => this.tomar(elegida)],
+    ];
+    const [principal, ...demas] = posibles
+      .filter(([accion]) => fila.accionesDisponibles.includes(accion))
+      .map(([, texto, ejecutar]) => ({ texto, deshabilitada: this.trabajando(), ejecutar: () => void ejecutar(fila) }));
+    if (!principal) {
+      return null;
+    }
+    const verVale = {
+      texto: 'Ver vale',
+      ejecutar: () => void this.router.navigate(['/cortes', this.corteId(), 'vales', fila.transaccionId]),
+    };
+    return { principal, demas: [...demas, verVale] };
+  }
+
   protected limpiarFiltros(): void {
     this.estado.setValue('', { emitEvent: false });
     void this.verPagina(null, 0);
@@ -328,6 +381,7 @@ export class Errores implements OnInit {
 
   protected async verPagina(motivo: string | null, numero: number): Promise<void> {
     this.motivo.set(motivo);
+    this.estadoElegido.set(this.estado.value);
     this.seleccion.set(new Set());
     void this.router.navigate([], {
       relativeTo: this.ruta,
