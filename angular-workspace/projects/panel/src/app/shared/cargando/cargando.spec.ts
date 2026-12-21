@@ -25,17 +25,13 @@ describe('Cargando (CUI-32; UXA-24)', () => {
     expect(elemento.querySelector('.solo-lector')?.textContent).toBe('Cargando los sobrantes…');
   });
 
-  it('CP-RNF070-99 toma la forma de lo que carga: una tabla, tarjetas o un detalle (UXC-14)', async () => {
+  it('CP-RNF070-99 toma la forma de lo que carga: una tabla o un detalle; sin tarjetas (UXC-14, D2)', async () => {
     const fixture = TestBed.createComponent(Cargando);
     fixture.componentRef.setInput('forma', 'tabla');
     await fixture.whenStable();
     const elemento = fixture.nativeElement as HTMLElement;
     expect(elemento.querySelector('.cabecera')).not.toBeNull();
     expect(elemento.querySelectorAll('.fila').length).toBe(5);
-
-    fixture.componentRef.setInput('forma', 'tarjetas');
-    await fixture.whenStable();
-    expect(elemento.querySelectorAll('.rejilla .tarjeta').length).toBe(3);
 
     fixture.componentRef.setInput('forma', 'detalle');
     await fixture.whenStable();

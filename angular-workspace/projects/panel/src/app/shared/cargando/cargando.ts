@@ -14,13 +14,6 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
             <div class="linea fila"></div>
           }
         }
-        @case ('tarjetas') {
-          <div class="rejilla">
-            @for (fila of filas(); track $index) {
-              <div class="tarjeta"></div>
-            }
-          </div>
-        }
         @case ('detalle') {
           @for (fila of filas(); track $index) {
             <div class="par"><div class="linea etiqueta"></div><div class="linea" [style.width.%]="lineasDeEsqueleto()[$index]"></div></div>
@@ -54,17 +47,6 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
       height: var(--conc-alto-fila);
       opacity: 0.7;
     }
-    .rejilla {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-      gap: var(--conc-espacio-4);
-    }
-    .tarjeta {
-      height: 6rem;
-      border-radius: var(--conc-radio-tarjeta);
-      background: var(--conc-esqueleto);
-      animation: pulso 1.4s ease-in-out infinite;
-    }
     .par {
       display: grid;
       grid-template-columns: 8rem 1fr;
@@ -88,8 +70,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 })
 export class Cargando {
   readonly lineas = input(3);
-  /** La forma de lo que carga (UXC-14): líneas de texto, una tabla, tarjetas de cifra o pares de etiqueta y valor. */
-  readonly forma = input<'lineas' | 'tabla' | 'tarjetas' | 'detalle'>('lineas');
+  /** La forma de lo que carga (UXC-14): líneas de texto, una tabla o pares de etiqueta y valor. Sin tarjetas (D2). */
+  readonly forma = input<'lineas' | 'tabla' | 'detalle'>('lineas');
   readonly texto = input('Cargando…');
 
   /** Anchos alternos, para que parezca texto y no una tabla vacía. */
