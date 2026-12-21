@@ -82,7 +82,7 @@ export class Marco {
         this.corteReciente.recordar(corteId);
       }
     });
-    // «Último corte abierto» lleva su liquidador y sus fechas (NAV-3): se piden una vez por corte
+    // «Corte reciente» lleva su liquidador y sus fechas (NAV-3): se piden una vez por corte
     effect(() => {
       const corteId = this.corteReciente.corteId();
       if (corteId && this.sesion.usuario()) {

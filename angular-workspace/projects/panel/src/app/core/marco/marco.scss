@@ -98,10 +98,13 @@
   outline-offset: var(--conc-foco-separacion);
 }
 
+// El activo no depende solo del tono: lleva además un marcador de forma, un filete de 3 px en Azul VERIS a la izquierda
+// (UXM-12; 4,4:1 sobre el blanco), como la fila elegida de una tabla.
 .menu a.activo {
   background: var(--conc-sobre-marca);
   color: var(--conc-marca-oscuro);
   font-weight: 600;
+  box-shadow: inset var(--conc-acento-ancho) 0 0 var(--conc-marca);
 }
 
 .principal {
@@ -206,7 +209,7 @@
   }
 }
 
-// «Último corte abierto» con su liquidador y sus fechas debajo (NAV-3)
+// «Corte reciente» con su liquidador y sus fechas debajo (NAV-3)
 .texto-del-enlace {
   display: flex;
   flex-direction: column;

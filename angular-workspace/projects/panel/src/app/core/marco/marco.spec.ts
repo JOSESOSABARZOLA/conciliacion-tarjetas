@@ -63,17 +63,17 @@ describe('Marco (CUI-01)', () => {
       expect(enlaces(elemento), pantalla).not.toContain(pantalla);
     }
     expect(enlace(elemento, 'Cortes').getAttribute('href')).toBe('/cortes');
-    // Sin ningún corte abierto, no hay «Último corte abierto» (NAV-3)
-    expect(enlaces(elemento)).not.toContain('Último corte abierto');
+    // Sin ningún corte abierto, no hay «Corte reciente» (NAV-3)
+    expect(enlaces(elemento)).not.toContain('Corte reciente');
   });
 
-  it('CP-RNF070-31 dentro de un corte, «Último corte abierto» lleva a él y queda activo en todas sus pestañas; el corte se recuerda', async () => {
+  it('CP-RNF070-31 dentro de un corte, «Corte reciente» lleva a él y queda activo en todas sus pestañas; el corte se recuerda', async () => {
     const { elemento } = await marcoCon('AUDITOR', '/cortes/7/errores');
     const delCorte = Array.from(elemento.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Principal"] a'))
       .filter((a) => a.getAttribute('href')?.includes('7'))
       .map((a) => [a.querySelector(':scope > span')?.textContent?.trim(), a.getAttribute('href')]);
-    expect(delCorte).toEqual([['Último corte abierto', '/cortes/7']]);
-    expect(enlace(elemento, 'Último corte abierto').getAttribute('aria-current')).toBe('page');
+    expect(delCorte).toEqual([['Corte reciente', '/cortes/7']]);
+    expect(enlace(elemento, 'Corte reciente').getAttribute('aria-current')).toBe('page');
     expect(enlace(elemento, 'Cortes').getAttribute('aria-current')).toBeNull();
     expect(sessionStorage.getItem('conc.corte-reciente')).toBe('7');
   });

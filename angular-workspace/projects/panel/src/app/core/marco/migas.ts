@@ -62,7 +62,7 @@ export interface Miga {
     }
     .migas li + li::before {
       /* El separador es decorativo: el lector de pantalla no lo lee */
-      content: '/' / '';
+      content: '›' / '';
       margin-right: var(--conc-espacio-1);
       color: var(--conc-borde-control);
     }
