@@ -163,6 +163,11 @@ async function abrir(
   return { fixture, http, estable, elemento: fixture.nativeElement as HTMLElement };
 }
 
+/** El vale de la fila, que abre su rastro (F39, AP-485). */
+function rastroDe(raiz: ParentNode): HTMLButtonElement {
+  return raiz.querySelector('button.abre-rastro') as HTMLButtonElement;
+}
+
 function boton(raiz: ParentNode, texto: string): HTMLButtonElement {
   return Array.from(raiz.querySelectorAll('button')).find((candidato) =>
     candidato.textContent?.includes(texto),
@@ -194,12 +199,13 @@ describe('Errores', () => {
     expect(pendientes).not.toMatch(/Q-\d+/);
   });
 
-  it('CP-RNF070-182 el diagnóstico se recorta dentro de su celda, que sigue siendo una celda de la tabla; en una línea, con qué hacer detrás (F5, AP-476)', async () => {
+  it('CP-RNF070-182 motivo y diagnóstico se recortan juntos dentro de su celda, que sigue siendo una celda de la tabla, en una línea (F5, AP-485)', async () => {
     const { elemento } = await abrir(true);
     const fila = elemento.querySelectorAll('table')[0].querySelector('tbody tr') as HTMLElement;
     const recortes = fila.querySelectorAll<HTMLElement>('.recortado');
-    expect(recortes.length).toBe(2);
-    const diagnostico = recortes[1];
+    expect(recortes.length).toBe(1);
+    const diagnostico = recortes[0];
+    expect(diagnostico.querySelector('.motivo')?.textContent?.trim()).toBeTruthy();
     expect(diagnostico.tagName).toBe('DIV');
     expect(diagnostico.parentElement?.tagName).toBe('TD');
     expect(diagnostico.textContent).toContain('No hay cuenta por cobrar con esas llaves');
@@ -222,7 +228,7 @@ describe('Errores', () => {
   it('CP-051-01-4 «Ver rastro» abre el rastro del error en el panel lateral, junto a la lista: de dónde viene, con qué se buscó, qué encontró y su historia', async () => {
     const { http, estable, elemento } = await abrir(false);
 
-    boton(elemento.querySelectorAll('tbody tr')[0], 'Ver rastro').click();
+    rastroDe(elemento.querySelectorAll('tbody tr')[0]).click();
     await estable();
     http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
     await estable();
@@ -279,7 +285,7 @@ describe('Errores', () => {
     expect(fila.textContent).toContain('Vale distinto en AX');
     expect(fila.textContent).toContain(quePaso);
 
-    boton(fila, 'Ver rastro').click();
+    rastroDe(fila).click();
     await estable();
     http.expectOne('/api/v1/errores/5/rastro').flush({
       ...RASTRO,
@@ -643,7 +649,7 @@ describe('Errores: el rediseño (UXS-08; incremento 5a)', () => {
   it('CP-RNF070-215 el rastro lleva al pie «Ver vale» y las acciones de su fila, que hacen lo mismo que en la fila (F15, AP-476)', async () => {
     const { http, estable, elemento } = await abrir(true);
 
-    boton(elemento.querySelectorAll('tbody tr')[0], 'Ver rastro').click();
+    rastroDe(elemento.querySelectorAll('tbody tr')[0]).click();
     await estable();
     http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
     await estable();
@@ -670,7 +676,7 @@ describe('Errores: el rediseño (UXS-08; incremento 5a)', () => {
       content: [{ ...ABIERTO, accionesDisponibles: ['MARCAR_INVESTIGACION', 'CONCILIAR_VARIAS_LINEAS', 'ACEPTAR_AJUSTE'] }],
     });
 
-    boton(elemento.querySelectorAll('tbody tr')[0], 'Ver rastro').click();
+    rastroDe(elemento.querySelectorAll('tbody tr')[0]).click();
     await estable();
     http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
     await estable();
@@ -685,7 +691,7 @@ describe('Errores: el rediseño (UXS-08; incremento 5a)', () => {
   it('CP-RNF070-217 sin permiso para operar, el pie del rastro solo lleva «Ver vale»', async () => {
     const { http, estable, elemento } = await abrir(false);
 
-    boton(elemento.querySelectorAll('tbody tr')[0], 'Ver rastro').click();
+    rastroDe(elemento.querySelectorAll('tbody tr')[0]).click();
     await estable();
     http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
     await estable();

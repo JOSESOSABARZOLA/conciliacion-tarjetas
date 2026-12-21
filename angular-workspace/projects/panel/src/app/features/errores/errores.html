@@ -208,21 +208,19 @@
                   }
                 </th>
               }
+              <!-- El vale abre el rastro y el estado va a su lado: lo que decide, sin desplazarse a lo ancho (F39 y F5;
+                   AP-485). «Ver vale» va con las acciones -->
               <th scope="col">Vale</th>
+              <th scope="col">Estado</th>
               <th scope="col">Lote</th>
               <th scope="col">Autorización</th>
               <th scope="col" class="numero">Valor del liquidador (USD)</th>
               <th scope="col" class="numero">Valor en el ERP (USD)</th>
               <th scope="col" class="numero">Diferencia (liquidador − ERP, USD)</th>
-              <th scope="col">Motivo</th>
-              <th scope="col">Diagnóstico</th>
-              <th scope="col">Estado</th>
+              <th scope="col">Motivo y diagnóstico</th>
               <th scope="col">Asignado a</th>
               <th scope="col">Resuelto en</th>
-              <th scope="col">Rastro y vale</th>
-              @if (puedeOperar()) {
-                <th scope="col">Acciones</th>
-              }
+              <th scope="col">Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -245,43 +243,40 @@
                     }
                   </td>
                 }
-                <td class="mono">{{ fila.voucher ?? '—' }}</td>
+                <td>
+                  <button
+                    type="button"
+                    class="abre-rastro mono"
+                    [attr.aria-label]="'Ver rastro del error del vale ' + (fila.voucher ?? fila.id)"
+                    (click)="verRastro(fila)"
+                  >
+                    {{ fila.voucher ?? 'Error ' + fila.id }}
+                  </button>
+                </td>
+                <td><conc-estado dominio="error" [codigo]="fila.estado" /></td>
                 <td class="mono">{{ fila.lote ?? '—' }}</td>
                 <td class="mono">{{ fila.autorizacion ?? '—' }}</td>
                 <td class="numero"><conc-importe [valor]="fila.valorBanco" [moneda]="false" /></td>
                 <td class="numero"><conc-importe [valor]="fila.valorAx" [moneda]="false" /></td>
                 <td class="numero"><conc-importe [valor]="fila.diferencia" [moneda]="false" modo="diferencia" /></td>
-                <td><div class="recortado motivo">{{ fila.diagnostico.porQue | importesLegibles }}</div></td>
-                <!-- En una línea; completo en «Ver rastro» (DESIGN.md, Tablas financieras, regla 7; F5, AP-476) -->
+                <!-- El motivo y lo que pasó, en una línea; completo, con qué hacer, en el rastro (DESIGN.md, Tablas
+                     financieras, regla 7; F5, AP-485) -->
                 <td>
-                  <div class="recortado">
+                  <div class="recortado motivo-y-diagnostico">
+                    <span class="motivo">{{ fila.diagnostico.porQue | importesLegibles }}</span> ·
                     {{ fila.diagnostico.quePaso | importesLegibles }}
-                    @if (fila.diagnostico.queHacer; as queHacer) {
-                      · <strong>Qué hacer:</strong> {{ queHacer | importesLegibles }}
-                    }
                   </div>
                 </td>
-                <td><conc-estado dominio="error" [codigo]="fila.estado" /></td>
                 <td>{{ fila.asignadoA?.nombre ?? '—' }}</td>
                 <td>{{ fila.corridaResolucionId === null ? '—' : 'Corrida ' + fila.corridaResolucionId }}</td>
                 <td class="acciones">
-                  <button
-                    mat-button
-                    type="button"
-                    [attr.aria-label]="'Ver rastro del error del vale ' + (fila.voucher ?? fila.id)"
-                    (click)="verRastro(fila)"
-                  >
-                    Ver rastro
-                  </button>
                   <a
                     mat-button
                     [routerLink]="['/cortes', corteId(), 'vales', fila.transaccionId]"
                     [attr.aria-label]="'Ver vale ' + (fila.voucher ?? fila.id)"
                     >Ver vale</a
                   >
-                </td>
-                @if (puedeOperar()) {
-                  <td class="acciones">
+                  @if (puedeOperar()) {
                     @if (fila.accionesDisponibles.includes('MARCAR_INVESTIGACION')) {
                       <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="tomar(fila)">Tomar</button>
                     }
@@ -309,8 +304,8 @@
                         Aceptar la diferencia
                       </button>
                     }
-                  </td>
-                }
+                  }
+                </td>
               </tr>
               @if (errorDeFila(); as fallo) {
                 @if (fallo.errorId === fila.id) {

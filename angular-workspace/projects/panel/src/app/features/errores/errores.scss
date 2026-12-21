@@ -27,9 +27,29 @@
   }
 }
 
-// El motivo, más corto que el diagnóstico: su recorte, más estrecho (F5, AP-476)
-.motivo {
-  --conc-ancho-recortado: 14rem;
+// El vale abre el rastro (F39, AP-485): el código en la monoespaciada, como un enlace, en la columna fija.
+.abre-rastro {
+  min-height: var(--conc-alto-fila-compacta);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--conc-marca-intenso);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--conc-marca-oscuro);
+  }
+}
+
+// Motivo y diagnóstico en una columna y una línea (F5, AP-485): el motivo, en seminegrita, delante.
+.motivo-y-diagnostico {
+  --conc-ancho-recortado: 26rem;
+
+  .motivo {
+    font-weight: var(--conc-peso-semi);
+  }
 }
 
 .no-disponible {

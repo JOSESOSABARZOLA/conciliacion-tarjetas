@@ -156,7 +156,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
       // 40 px y la línea del separador
       expect(alto).toBeLessThanOrEqual(41);
     }
-    const diagnostico = filas.first().locator('.recortado').nth(1);
+    const diagnostico = filas.first().locator('.recortado.motivo-y-diagnostico');
     const medidas = await diagnostico.evaluate((bloque) => ({
       alto: bloque.getBoundingClientRect().height,
       puntos: getComputedStyle(bloque).textOverflow,
@@ -164,10 +164,40 @@ test.describe('Errores (rediseño, plan §7)', () => {
     // Una sola línea del cuerpo (20 px), no dos ni tres
     expect(medidas.alto).toBeLessThan(28);
     expect(medidas.puntos).toBe('ellipsis');
-    // «Ver rastro» y «Ver vale», uno al lado del otro y no apilados
-    const rastro = await filas.first().getByRole('button', { name: /Ver rastro/ }).boundingBox();
-    const vale = await filas.first().getByRole('link', { name: /Ver vale/ }).boundingBox();
-    expect(Math.abs((rastro?.y ?? 0) - (vale?.y ?? 100))).toBeLessThan(2);
+    expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF070-222 a 1440 px, el vale abre el rastro sin desplazarse a lo ancho y el estado va a su lado (F39 y F5, AP-485)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { sinRespuesta } = await conApiSintetica(page, apiDeLosErrores7());
+    await page.goto('/errores/7');
+
+    const caja = await page.locator('section.lista .caja-tabla').boundingBox();
+    const primera = page.locator('section.lista table tbody tr').first();
+    const vale = primera.getByRole('button', { name: 'Ver rastro del error del vale 916583' });
+    await expect(vale).toHaveText('916583');
+    const estado = await primera.locator('conc-estado').boundingBox();
+    for (const dentro of [await vale.boundingBox(), estado]) {
+      expect(dentro && caja && dentro.x + dentro.width).toBeLessThanOrEqual((caja?.x ?? 0) + (caja?.width ?? 0));
+    }
+    await expect(page.getByRole('columnheader', { name: 'Motivo y diagnóstico' })).toBeVisible();
+    await vale.click();
+    await expect(page.getByRole('region', { name: /^Rastro del error Vale 916583/ })).toBeVisible();
+    expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF070-223 a 1440 × 900, el rastro al lado entra entero en la vista, con su pie y sus acciones (F38, AP-485)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { sinRespuesta } = await conApiSintetica(page, apiDeLosErrores7());
+    await page.goto('/errores/7');
+
+    await page.getByRole('button', { name: 'Ver rastro del error del vale 916583' }).click();
+    const rastro = page.getByRole('region', { name: /^Rastro del error/ });
+    await expect(rastro.getByRole('button', { name: 'Cerrar el rastro' })).toBeFocused();
+    await expect(rastro.locator('footer.pie')).toBeInViewport({ ratio: 1 });
+    await expect(rastro.getByRole('link', { name: 'Ver vale' })).toBeInViewport();
     expect(sinRespuesta).toEqual([]);
   });
 });

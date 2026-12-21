@@ -42,6 +42,7 @@ let siguienteId = 0;
       }
       <aside
         class="panel"
+        #panel
         [class.panel--encima]="encima()"
         [class.panel--amplio]="amplio()"
         [attr.role]="encima() ? 'dialog' : 'region'"
@@ -191,6 +192,7 @@ export class PanelLateral {
   );
   /** El elemento y no el botón de Material, que es lo que daría la referencia sola. */
   private readonly botonCerrar = viewChild('botonCerrar', { read: ElementRef<HTMLElement> });
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly injector = inject(Injector);
   /** Lo que tenía el foco al abrirse: allí vuelve al cerrarse. */
   private origen: HTMLElement | null = null;
@@ -199,6 +201,15 @@ export class PanelLateral {
    * Al cerrarse, el foco vuelve a lo que lo tenía. Si el panel se abrió al llegar, desde la dirección, y no había nada con
    * el foco (o ya no está en la pantalla), va al título, como al llegar (UXQ-04, AP-431; UXK-13).
    */
+  private alAbrir(): void {
+    // Al lado de la lista, el panel entra entero en la vista, con su pie y sus acciones (F38, AP-485): si la lista
+    // empieza a media pantalla, se desplaza lo justo. Encima ya ocupa el alto de la ventana.
+    if (!this.encima()) {
+      this.panel()?.nativeElement.scrollIntoView?.({ block: 'nearest' });
+    }
+    this.botonCerrar()?.nativeElement.focus({ preventScroll: true });
+  }
+
   private devolverElFoco(origen: HTMLElement): void {
     if (origen !== document.body && origen.isConnected) {
       origen.focus();
@@ -216,7 +227,7 @@ export class PanelLateral {
         if (abierto) {
           this.origen ??= document.activeElement instanceof HTMLElement ? document.activeElement : null;
           // Al abrirse, el foco va a «Cerrar», como en las ventanas (DESIGN.md, Ventanas · Foco; F14, AP-476)
-          afterNextRender({ write: () => this.botonCerrar()?.nativeElement.focus() }, { injector: this.injector });
+          afterNextRender({ write: () => this.alAbrir() }, { injector: this.injector });
         } else if (this.origen) {
           const origen = this.origen;
           this.origen = null;
