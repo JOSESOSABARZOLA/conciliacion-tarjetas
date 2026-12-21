@@ -523,7 +523,7 @@ describe('Corte', () => {
     expect(otro.elemento.textContent).not.toContain('Reporte para el banco');
   });
 
-  it('CP-052-01-9 con el corte conciliado y sin cruces por decidir, quien opera descarga los rechazados del banco y los pendientes del ERP', async () => {
+  it('CP-052-01-9 con el corte conciliado y sin cruces por decidir, quien opera descarga los rechazados del banco, los pendientes del ERP y los procesados del ERP (AP-492)', async () => {
     const { elemento, fixture, descargar } = await abrir({
       ...CORTE,
       checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 0 },
@@ -534,9 +534,12 @@ describe('Corte', () => {
     await fixture.whenStable();
     boton(seccion, 'Pendientes del ERP').click();
     await fixture.whenStable();
+    boton(seccion, 'Procesados del ERP').click();
+    await fixture.whenStable();
     expect(descargar.mock.calls).toEqual([
       ['/api/v1/cortes/7/rechazados-banco.xlsx', 'rechazados-banco.xlsx'],
       ['/api/v1/cortes/7/pendientes-ax.xlsx', 'pendientes-ax.xlsx'],
+      ['/api/v1/cortes/7/procesados-ax.xlsx', 'procesados-ax.xlsx'],
     ]);
   });
 
@@ -567,6 +570,7 @@ describe('Corte', () => {
     expect(seccion.textContent?.replace(/\s+/g, ' ')).toContain('confirmen o rechacen los 7 cruces propuestos');
     expect(boton(seccion, 'Rechazados del banco')).toBeUndefined();
     expect(boton(seccion, 'Pendientes del ERP')).toBeUndefined();
+    expect(boton(seccion, 'Procesados del ERP')).toBeUndefined();
     expect(pasoDelCierre(elemento, 'Cruces débiles por confirmar').querySelector('a')?.getAttribute('href')).toBe(
       '/cortes/7/cruces',
     );

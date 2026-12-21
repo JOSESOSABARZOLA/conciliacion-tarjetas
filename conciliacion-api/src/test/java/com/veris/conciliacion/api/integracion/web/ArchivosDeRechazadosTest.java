@@ -54,8 +54,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
- * Los archivos con lo que no se concilió (OPA-088, OPA-089; AP-401), de punta a punta sobre PostgreSQL 18.7 real. Datos
- * sintéticos, también los textos y las personas.
+ * Los archivos con lo que no se concilió (OPA-088, OPA-089; AP-401) y con lo que sí (OPA-091; AP-492), de punta a punta
+ * sobre PostgreSQL 18.7 real. Datos sintéticos, también los textos y las personas.
  */
 @Tag("integracion")
 @SpringBootTest(
@@ -77,6 +77,7 @@ class ArchivosDeRechazadosTest {
     private static final String ANALISTA = "ANALISTA";
     private static final String BANCO = "rechazados-banco";
     private static final String AX = "pendientes-ax";
+    private static final String PROCESADOS = "procesados-ax";
     private static final String CAUSA = "causaRechazo";
     private static final String NOVEDAD = "novedadesConciliacion";
     private static final String TEXTO = "TEXTO SINTETICO ";
@@ -215,7 +216,7 @@ class ArchivosDeRechazadosTest {
     void pendientesDeAx() throws Exception {
         Escenario escenario = conCausasDistintas();
 
-        byte[] libro = descargar(escenario, AX, "Pendientes_AX_" + ultimaCorrida(escenario) + ".xlsx");
+        byte[] libro = descargar(escenario, AX, "FuncionesAx_Con_Error_" + ultimaCorrida(escenario) + ".xlsx");
         List<Map<String, String>> filas = filas(libro);
         Map<String, List<Map<String, String>>> porCausa = porCausa(filas);
 
@@ -252,6 +253,105 @@ class ArchivosDeRechazadosTest {
 
     @Test
     @DisplayName(
+            "CP-052-01-20 Las cuentas por cobrar procesadas llevan las 17 columnas de Funciones AX, en el orden del"
+                    + " archivo de AX, con los 5 dígitos de la liquidación, FIN y el vale y la regla de su cruce (AP-492)")
+    void procesadosDeAx() throws Exception {
+        Escenario escenario = conCausasDistintas();
+
+        byte[] libro = descargar(escenario, PROCESADOS, "FuncionesAx_Procesados_" + ultimaCorrida(escenario) + ".xlsx");
+        List<Map<String, String>> filas = filas(libro);
+
+        assertThat(encabezados(libro))
+                .as("las 17 del archivo con error, sin las 3 que explican la causa")
+                .isEqualTo(COLUMNAS_DE_AX.subList(0, 17));
+        List<Map<String, Object>> cruces = jdbc.queryForList(
+                "SELECT p.asiento_erp, p.valor, t.lote, t.voucher, l.numero_liquidacion_5d FROM matches m"
+                        + " JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
+                        + " JOIN partidas_abiertas_erp p ON p.id = m.partida_erp_id"
+                        + " JOIN liquidaciones l ON l.id = t.liquidacion_id"
+                        + " WHERE t.corte_id = ? AND m.estado = 'CONFIRMADO' ORDER BY p.nro_linea",
+                escenario.corteId());
+        assertThat(filas).isNotEmpty().hasSameSizeAs(cruces);
+        for (int n = 0; n < filas.size(); n++) {
+            Map<String, String> fila = filas.get(n);
+            Map<String, Object> cruce = cruces.get(n);
+            assertThat(fila)
+                    .containsEntry("asiento", (String) cruce.get("asiento_erp"))
+                    .containsEntry("notaCredito", (String) cruce.get("numero_liquidacion_5d"))
+                    .containsEntry("estadoConciliacion", "FIN")
+                    .containsEntry("aprobadoPor", "PERSONA SINTETICA")
+                    .containsEntry("textoTransicion", TEXTO + "1 " + fila.get("numeroVoucher"))
+                    .containsEntry(
+                            NOVEDAD,
+                            "Cruzada con el vale del banco lote " + cruce.get("lote") + " vale " + cruce.get("voucher")
+                                    + ". Regla vale-cxc: igualdad exacta");
+            assertThat(new BigDecimal(fila.get("importeLiquidar")))
+                    .isEqualByComparingTo((BigDecimal) cruce.get("valor"));
+        }
+        assertThat(filas(descargar(escenario, AX, "FuncionesAx_Con_Error_")))
+                .as("ninguna cuenta está en los dos archivos")
+                .extracting(fila -> fila.get("asiento"))
+                .doesNotContainAnyElementsOf(
+                        filas.stream().map(fila -> fila.get("asiento")).toList());
+        Map<String, List<String>> resumen = resumen(libro);
+        assertThat(resumen.get("Cuentas por cobrar procesadas").get(1)).isEqualTo(String.valueOf(filas.size()));
+        assertThat(resumen.get("Regla vale-cxc: igualdad exacta").get(1)).isEqualTo(String.valueOf(filas.size()));
+        assertThat(controles(resumen)).singleElement().asString().startsWith("Cuadra.");
+        assertThat(contar(
+                        "SELECT count(*) FROM auditoria WHERE accion = 'EXPORTABLE_DESCARGADO' AND registro_id = ?"
+                                + " AND contexto->>'reporte' LIKE 'FuncionesAx_Procesados_%'",
+                        escenario.corteId()))
+                .isOne();
+    }
+
+    @Test
+    @DisplayName(
+            "CP-052-01-21 Una cuenta por cobrar cuyo cruce propuesto confirma una persona sale entre las procesadas y"
+                    + " lo dice; un vale conciliado sin su cruce hace que el control no cuadre (AP-492)")
+    void procesadaPorUnaPersona() throws Exception {
+        EscenarioDeConciliacion escenarios = escenarios();
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.cargarReporteConOtraFecha(escenario, 7);
+        escenarios.conciliar(escenario);
+        long match = jdbc.queryForObject(
+                "SELECT m.id FROM matches m JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
+                        + " WHERE t.corte_id = ? AND m.estado = 'PROPUESTO'",
+                Long.class,
+                escenario.corteId());
+        mvc.perform(post("/api/v1/matches/" + match + "/confirmar")
+                        .with(UsuariosDePrueba.sesion(usuarios, ANALISTA))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk());
+
+        byte[] libro = descargar(escenario, PROCESADOS, "FuncionesAx_Procesados_");
+        assertThat(filas(libro))
+                .extracting(fila -> fila.get(NOVEDAD))
+                .filteredOn(novedad -> novedad.endsWith("cruce propuesto que confirmó una persona"))
+                .hasSize(1);
+        Map<String, List<String>> resumen = resumen(libro);
+        assertThat(resumen.get("Regla vale-cxc: cruce propuesto que confirmó una persona")
+                        .get(1))
+                .as("aparte de los exactos de la misma regla")
+                .isEqualTo("1");
+        assertThat(resumen.get("Regla vale-cxc: igualdad exacta").get(1))
+                .isEqualTo(String.valueOf(filas(libro).size() - 1));
+        assertThat(controles(resumen)).singleElement().asString().startsWith("Cuadra.");
+
+        jdbc.update(
+                "UPDATE transacciones_canonicas SET estado = 'CONCILIADA' WHERE id = (SELECT min(t.id) FROM"
+                        + " transacciones_canonicas t WHERE t.corte_id = ? AND t.estado NOT IN"
+                        + " ('CONCILIADA','ANULADA'))",
+                escenario.corteId());
+        assertThat(controles(resumen(descargar(escenario, PROCESADOS, "FuncionesAx_Procesados_"))))
+                .singleElement()
+                .asString()
+                .startsWith("NO CUADRA.");
+    }
+
+    @Test
+    @DisplayName(
             "CP-052-01-14 Con un cruce propuesto por decidir no hay archivos; al rechazarlo, su vale sale entre los"
                     + " rechazados con el asiento que se descartó")
     void despuesDeDecidirLosPropuestos() throws Exception {
@@ -264,7 +364,7 @@ class ArchivosDeRechazadosTest {
                         + " WHERE t.corte_id = ? AND m.estado = 'PROPUESTO'",
                 escenario.corteId());
 
-        for (String archivo : List.of(BANCO, AX)) {
+        for (String archivo : List.of(BANCO, AX, PROCESADOS)) {
             mvc.perform(get(ruta(escenario.corteId(), archivo)).with(UsuariosDePrueba.sesion(usuarios, ANALISTA)))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.codigo").value("TRANSICION_INVALIDA"));
@@ -329,7 +429,7 @@ class ArchivosDeRechazadosTest {
         Escenario escenario = escenarios.preparar(salida);
         escenarios.prepararElCorte(escenario);
 
-        for (String archivo : List.of(BANCO, AX)) {
+        for (String archivo : List.of(BANCO, AX, PROCESADOS)) {
             mvc.perform(get(ruta(escenario.corteId(), archivo)).with(UsuariosDePrueba.sesion(usuarios, ANALISTA)))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.codigo").value("TRANSICION_INVALIDA"));
@@ -365,7 +465,8 @@ class ArchivosDeRechazadosTest {
         assertThat(delBanco)
                 .singleElement()
                 .satisfies(fila -> assertThat(fila.get("diferenciaDias")).startsWith("7"));
-        assertThat(porCausa(filas(descargar(escenario, AX, "Pendientes_AX_"))).get("SOLO_FECHA"))
+        assertThat(porCausa(filas(descargar(escenario, AX, "FuncionesAx_Con_Error_")))
+                        .get("SOLO_FECHA"))
                 .hasSize(1);
     }
 

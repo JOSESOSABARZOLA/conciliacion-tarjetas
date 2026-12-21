@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.36.0-borrador
-  description: '**0.36.0-borrador (AP-442, AP-443, 19-dic-2026):** las fechas reales de los vales, solo para mostrar. `getCortesX`, `getCortes` y las tarjetas de `getDashboard` suman `valesDesde` y `valesHasta`: la fecha del vale más antiguo y la del más reciente del corte, tal como constan en los archivos, sin los anulados. `LiquidacionContraEstadoDeCuenta` suma lo mismo para los vales de cada liquidación. No se calcula ninguna fecha: el periodo del corte sigue siendo `fechaDesde` a `fechaHasta`, la semana de miércoles a martes con que se cruzan el estado de cuenta y los reportes, y `fechaCorte` no cambia. Solo suma: nada de lo anterior cambia.
+  version: 0.37.0-borrador
+  description: '**0.37.0-borrador (AP-492, 21-dic-2026):** los dos archivos de Funciones AX que usa la analista (SCR-006). Nueva `getCortesXProcesadosAxXlsx` (OPA-091), `FuncionesAx_Procesados_<corrida>.xlsx`: las cuentas por cobrar de AX que se conciliaron con los vales del corte. Responde `409` en los mismos casos que `getCortesXPendientesAxXlsx` (OPA-089), cuyo archivo pasa a llamarse `FuncionesAx_Con_Error_<corrida>.xlsx`, con el mismo contenido. Solo suma: nada de lo anterior cambia.
+
+  **0.36.0-borrador (AP-442, AP-443, 19-dic-2026):** las fechas reales de los vales, solo para mostrar. `getCortesX`, `getCortes` y las tarjetas de `getDashboard` suman `valesDesde` y `valesHasta`: la fecha del vale más antiguo y la del más reciente del corte, tal como constan en los archivos, sin los anulados. `LiquidacionContraEstadoDeCuenta` suma lo mismo para los vales de cada liquidación. No se calcula ninguna fecha: el periodo del corte sigue siendo `fechaDesde` a `fechaHasta`, la semana de miércoles a martes con que se cruzan el estado de cuenta y los reportes, y `fechaCorte` no cambia. Solo suma: nada de lo anterior cambia.
 
   **0.35.1-borrador (AP-411, 17-dic-2026):** solo descripción: `bancoListo` de las etapas del corte (OPA-021) y de `ResumenEstadoDeCuenta` exige además un estado de cuenta con créditos en las fechas del corte, o alguna liquidación ya pagada. Sin él, conciliar, la plantilla y el archivo para el ERP responden `BANCO_PENDIENTE`. La interfaz no cambia.
 
@@ -6394,7 +6396,92 @@ paths:
       x-roles: AN, CO, AD
       x-pantallas: SCR-006
       x-historias: HU-052
-      description: '`Pendientes_AX_<corrida>.xlsx`: una cuenta por cobrar por fila de las que selló la corrida y no se conciliaron, con las columnas que usa la analista, la causa del vale rechazado que le corresponde o `SIN_REGISTRO_BANCO`, y sus días de antigüedad al cierre del corte. Lleva `textoTransicion`, `textoTransaccion2` y `aprobadoPor` con su contenido, que puede traer datos personales: se leen del reporte original en cada descarga y no se guardan (excepción de AP-401). Hoja `Resumen` con la cantidad y la suma por causa, y los controles: vales del banco = conciliados + rechazados + en espera; cuentas por cobrar = conciliadas + pendientes; ningún vale conciliado y rechazado a la vez. Se genera al momento, también sin registros; no se guarda y la descarga queda en la auditoría. Solo lo descargan los roles que operan'
+      description: '`FuncionesAx_Con_Error_<corrida>.xlsx`: una cuenta por cobrar por fila de las que selló la corrida y no se conciliaron, con las columnas que usa la analista, la causa del vale rechazado que le corresponde o `SIN_REGISTRO_BANCO`, y sus días de antigüedad al cierre del corte. Lleva `textoTransicion`, `textoTransaccion2` y `aprobadoPor` con su contenido, que puede traer datos personales: se leen del reporte original en cada descarga y no se guardan (excepción de AP-401). Hoja `Resumen` con la cantidad y la suma por causa, y los controles: vales del banco = conciliados + rechazados + en espera; cuentas por cobrar = conciliadas + pendientes; ningún vale conciliado y rechazado a la vez. Se genera al momento, también sin registros; no se guarda y la descarga queda en la auditoría. Solo lo descargan los roles que operan'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '400':
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '403':
+          description: 'El rol no tiene permiso: `ROL_SIN_PERMISO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '404':
+          description: 'Recurso inexistente: `RECURSO_NO_ENCONTRADO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '409':
+          description: 'Conflicto de estado: `CORRIDA_EN_CURSO` (el corte tiene una corrida en curso), `TRANSICION_INVALIDA` (la última corrida del corte no es una conciliación terminada bien, o hay cruces propuestos por confirmar o rechazar; `detail` dice cuál)'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+  /cortes/{id}/procesados-ax.xlsx:
+    get:
+      operationId: getCortesXProcesadosAxXlsx
+      tags:
+      - Exportables
+      summary: Cuentas por cobrar procesadas de AX
+      x-id: OPA-091
+      x-estado: propuesto
+      x-fuente: AP-492 (líder técnico, 21-dic-2026)
+      x-roles: AN, CO, AD
+      x-pantallas: SCR-006
+      x-historias: HU-052
+      description: '`FuncionesAx_Procesados_<corrida>.xlsx`: una fila por cuenta por cobrar de AX con un cruce confirmado con un vale del corte, en el orden del archivo de AX, con las 17 columnas de la pestaña «Funciones AX» del proceso anterior. `notaCredito` lleva los 5 dígitos de la liquidación del vale; `estadoConciliacion`, `FIN`, y `novedadesConciliacion`, el lote y el vale del banco con que se cruzó y la regla. Lleva `textoTransicion`, `textoTransaccion2` y `aprobadoPor` con su contenido, como el de las cuentas con error: se leen del reporte original en cada descarga y no se guardan. Hoja `Resumen` con la cantidad y la suma por regla, y el control: los vales conciliados del corte son los del archivo. Se genera al momento, también sin registros; no se guarda y la descarga queda en la auditoría. Solo lo descargan los roles que operan'
       parameters:
       - name: id
         in: path

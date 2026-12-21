@@ -268,7 +268,7 @@
         @if (hayArchivosDeRechazados()) {
           @if (crucesPorDecidir() > 0) {
             <p class="ayuda">
-              Los rechazados del banco y los pendientes del ERP se generan cuando se
+              Los rechazados del banco, los pendientes del ERP y los procesados del ERP se generan cuando se
               {{
                 crucesPorDecidir() === 1
                   ? 'confirme o rechace el cruce propuesto que falta'
@@ -277,7 +277,8 @@
             </p>
           } @else {
             <p class="ayuda">
-              Los rechazados del banco y los pendientes del ERP traen cada vale o cuenta por cobrar con su causa.
+              Los rechazados del banco y los pendientes del ERP traen cada vale o cuenta por cobrar con su causa. Los
+              procesados del ERP, cada cuenta por cobrar conciliada con el vale con que se cruzó.
             </p>
           }
         }
@@ -327,6 +328,16 @@
             >
               <conc-icono nombre="descargar" />
               {{ preparando() === 'pendientes' ? 'Preparando…' : 'Pendientes del ERP' }}
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="preparando() === 'procesados'"
+              [disabledInteractive]="true"
+              (click)="descargar('procesados', rutaDeLosProcesadosDeAx(datos.corteId), 'procesados-ax.xlsx')"
+            >
+              <conc-icono nombre="descargar" />
+              {{ preparando() === 'procesados' ? 'Preparando…' : 'Procesados del ERP' }}
             </button>
           }
         </div>

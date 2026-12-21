@@ -39,6 +39,11 @@ export class ExportablesApi {
     return `${API}/cortes/${corteId}/pendientes-ax.xlsx`;
   }
 
+  /** Las cuentas por cobrar de AX que se conciliaron con los vales del corte (OPA-091; AP-492). Igual que los anteriores. */
+  rutaDeLosProcesadosDeAx(corteId: number): string {
+    return `${API}/cortes/${corteId}/procesados-ax.xlsx`;
+  }
+
   /** El Excel archivado, tal cual, sin volver a generarlo (OPA-079). */
   rutaDelArchivado(id: number): string {
     return `${API}/exportables/${id}/archivo`;

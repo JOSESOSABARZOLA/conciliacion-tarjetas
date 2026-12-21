@@ -213,6 +213,8 @@ export class Corte implements OnInit {
     this.exportables.rutaDeLosRechazadosDelBanco(corteId);
   protected readonly rutaDeLosPendientesDeAx = (corteId: number): string =>
     this.exportables.rutaDeLosPendientesDeAx(corteId);
+  protected readonly rutaDeLosProcesadosDeAx = (corteId: number): string =>
+    this.exportables.rutaDeLosProcesadosDeAx(corteId);
   private readonly descargasApi = inject(DescargaArchivoService);
   /** La descarga que se está preparando y el error de la última, explicado en tres partes (UXQ-06; UXA-21; UXV-18). */
   protected readonly preparando = signal<string | null>(null);
