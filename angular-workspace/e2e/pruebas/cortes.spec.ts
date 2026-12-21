@@ -22,6 +22,23 @@ test.describe('Cortes y corridas (rediseño, plan §7)', () => {
     expect(sinRespuesta).toEqual([]);
   });
 
+  test('CP-RNF070-194 a 390 px, «Acciones» abre la hoja inferior y la acción elegida se hace al cerrarla (M-06)', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { sinRespuesta } = await conApiSintetica(page, apiDeLosCortes());
+    await page.goto('/corridas');
+
+    const disparador = page.getByRole('button', { name: /Acciones de el corte del 12 al 16-nov-2026/ });
+    await disparador.click();
+    const hoja = page.getByRole('dialog', { name: /^Acciones de el corte del 12 al 16-nov-2026/ });
+    await expect(hoja.getByRole('heading', { level: 2 })).toContainText('Acciones de el corte del 12 al 16-nov-2026');
+    await expect(page.getByRole('menuitem')).toHaveCount(0);
+    await hoja.getByRole('button', { name: 'Ver resultado' }).click();
+    await expect(hoja).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Corrida 15' })).toContainText('La ecuación de control cuadra');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    expect(sinRespuesta).toEqual([]);
+  });
+
   test('CP-RNF075-9 el resultado de la corrida muestra los términos de la ecuación tal como llegan', async ({ page }) => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLosCortes());
     await page.goto('/corridas');

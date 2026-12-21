@@ -139,6 +139,12 @@ html {
       container-shape: 0,
     )
   );
+
+  // El contenido ocupa el alto que queda y las acciones van al pie de la pantalla, no a media altura.
+  .mat-mdc-dialog-content {
+    flex: 1 1 auto;
+    max-height: none;
+  }
 }
 
 // UXC-01: el botón destructivo, el mismo botón relleno en el rojo de peligro (8,3:1 con el texto blanco). Solo como

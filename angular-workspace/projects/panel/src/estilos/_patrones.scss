@@ -161,7 +161,12 @@
 
 // M-07 (UXC-34, AP-472): la tabla financiera, un modificador de .tabla (DESIGN.md, Tablas financieras). La primera
 // columna, el identificador, queda fija al desplazarse a lo ancho; si la primera es la casilla, quedan fijas las dos.
-// Los importes van con conc-importe y la moneda, en el encabezado.
+// Los importes van con conc-importe y la moneda, en el encabezado. Lo fijo hereda el fondo de su fila, también bajo el
+// cursor y elegida; la fila lleva el de la superficie con la menor especificidad, para que .elegida y :hover manden.
+:where(.tabla--financiera) > :where(tbody, tfoot) > tr {
+  background: var(--conc-superficie);
+}
+
 .tabla--financiera {
   > thead > tr > :first-child,
   > tbody > tr > :first-child,
@@ -169,7 +174,7 @@
     position: sticky;
     left: 0;
     z-index: var(--conc-capa-fija);
-    background: var(--conc-superficie);
+    background: inherit;
   }
 
   > thead > tr > :first-child {
@@ -190,7 +195,7 @@
       position: sticky;
       left: var(--conc-ancho-columna-casilla);
       z-index: var(--conc-capa-fija);
-      background: var(--conc-superficie);
+      background: inherit;
       // La sombra marca el borde de lo fijo frente a lo que se desplaza.
       box-shadow: inset -1px 0 0 var(--conc-separador);
     }
@@ -203,15 +208,6 @@
 
   &:not(.tabla--con-casilla) > tbody > tr > :first-child {
     box-shadow: inset -1px 0 0 var(--conc-separador);
-  }
-
-  // Lo fijo sigue el fondo de su fila: bajo el cursor y elegida.
-  > tbody > tr:hover > * {
-    background: var(--conc-fila-hover);
-  }
-
-  > tbody > tr.elegida > * {
-    background: var(--conc-marca-suave);
   }
 
   // La fila elegida conserva su borde a la izquierda (UXM-02) junto al de lo fijo.
