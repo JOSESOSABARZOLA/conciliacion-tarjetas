@@ -75,5 +75,23 @@ test.describe('Archivo para el ERP (rediseño, plan §7)', () => {
     await expect(acciones).toBeFocused();
     expect(sinRespuesta).toEqual([]);
   });
+
+  test('CP-RNF070-228 la etiqueta flotante de un campo se ve a 12 px, el mínimo del panel (F40, AP-485)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { sinRespuesta } = await conApiSintetica(page, apiDeLaExportacion7());
+    await page.goto('/exportacion/7');
+    const campo = page.getByRole('textbox', { name: /Fecha contable/ });
+    await campo.fill('30/11/2026');
+    const etiqueta = page.locator('mat-form-field', { has: campo }).locator('.mdc-floating-label--float-above');
+    await expect(etiqueta).toBeVisible();
+    // El tamaño que se ve: el calculado por la escala con la que Material la encoge
+    const visto = await etiqueta.evaluate((nodo) => {
+      const estilo = getComputedStyle(nodo);
+      const escala = new DOMMatrixReadOnly(estilo.transform === 'none' ? undefined : estilo.transform).a;
+      return Number(estilo.fontSize.replace('px', '')) * escala;
+    });
+    expect(Math.round(visto * 10) / 10).toBeGreaterThanOrEqual(12);
+    expect(sinRespuesta).toEqual([]);
+  });
 });
 

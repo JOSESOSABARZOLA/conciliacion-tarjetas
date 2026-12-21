@@ -125,7 +125,11 @@
     (cerrar)="cerrarDetalle()"
   >
     @if (detalle(); as datos) {
-      <conc-detalle-de-archivo [datos]="datos" (anulado)="alAnular(datos.archivo)" />
+      <conc-detalle-de-archivo [datos]="datos" />
+    }
+    <!-- La descarga y la anulación, al pie del panel (F45, AP-485): un bloque con una sola raíz, para ir a su hueco -->
+    @if (detalle(); as datos) {
+      <conc-acciones-de-archivo ngProjectAs="[panel-acciones]" [datos]="datos" (anulado)="alAnular(datos.archivo)" />
     }
   </conc-panel-lateral>
 </div>

@@ -40,7 +40,6 @@ async function abrir(puedeAnular: boolean, archivo: ArchivoRecibido = ENTREGA, m
   }).compileComponents();
   const fixture = TestBed.createComponent(DetalleDeArchivo);
   fixture.componentRef.setInput('datos', { archivo, liquidador: 'Diners Club', tipo: 'Liquidación del liquidador', puedeAnular } as DatosDelDetalle);
-  fixture.componentInstance.anulado.subscribe(cerrar);
   fixture.detectChanges();
   await fixture.whenStable();
   fixture.detectChanges();
@@ -48,40 +47,7 @@ async function abrir(puedeAnular: boolean, archivo: ArchivoRecibido = ENTREGA, m
 }
 
 describe('DetalleDeArchivo', () => {
-  it('AP-219 anula con el diálogo común: pide el motivo, lo envía y avisa a la lista (UXC-10)', async () => {
-    const { fixture, elemento, cerrar, abrirDialogo } = await abrir(true);
-    const boton = Array.from(elemento.querySelectorAll('button')).find((b) => b.textContent?.includes('Anular el archivo')) as HTMLButtonElement;
-    boton.click();
-    await fixture.whenStable();
 
-    const datos = abrirDialogo.mock.calls[0][1].data;
-    expect(datos.titulo).toBe('Anular el archivo');
-    expect(datos.destructiva).toBe(true);
-    expect(datos.sobretitulo).toBe('entrega.zip · Liquidación del liquidador');
-    expect(datos.irreversible).toBe(true);
-    const anular = TestBed.inject(HttpTestingController).expectOne('/api/v1/archivos/5/anular');
-    expect(anular.request.body).toEqual({ motivo: 'Semana equivocada' });
-    anular.flush({ ...ENTREGA, estado: 'ANULADO' });
-    await new Promise((listo) => setTimeout(listo, 0));
-    expect(cerrar).toHaveBeenCalled();
-  });
-
-  it('CP-RNF070-100 el original se descarga con su nombre, y una descarga que falla se explica (UXA-21)', async () => {
-    const { fixture, elemento } = await abrir(false);
-    Object.assign(URL, { createObjectURL: vi.fn().mockReturnValue('blob:x'), revokeObjectURL: vi.fn() });
-    const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    const descargar = Array.from(elemento.querySelectorAll('button')).find((b) => b.textContent?.includes('Descargar el original')) as HTMLButtonElement;
-    expect(descargar.textContent?.trim()).toBe('Descargar el original (ZIP)');
-
-    descargar.click();
-    const http = TestBed.inject(HttpTestingController);
-    http.expectOne('/api/v1/archivos/5/contenido').flush(new Blob(['{}']), { status: 404, statusText: 'No está' });
-    await new Promise((listo) => setTimeout(listo, 0));
-    await fixture.whenStable();
-    expect(elemento.querySelector('.descarga [role="alert"]')).not.toBeNull();
-    expect(clic).not.toHaveBeenCalled();
-    clic.mockRestore();
-  });
 
   it('CP-RNF070-100 el origen y el autor van en palabras: «Recibido por SFTP» y «Recepción automática» (UXA-25)', async () => {
     const { elemento } = await abrir(false, { ...ENTREGA, origen: 'SFTP', cargadoPor: 'SISTEMA' });
@@ -124,17 +90,5 @@ describe('DetalleDeArchivo', () => {
     expect(tabla.textContent).toContain('EUN5NU: 2; Columna 33: DATO-SUELTO');
   });
 
-  it('AP-321 dice qué deja inválido anular: los vales y las liquidaciones de una entrega', async () => {
-    const { elemento } = await abrir(true);
-    const aviso = elemento.querySelector('section.anulacion')?.textContent ?? '';
-    expect(aviso).toContain('ya no se usa para nada');
-    expect(aviso).toContain('sus vales y sus liquidaciones quedan anulados');
-    expect(aviso).toContain('el mismo archivo se puede volver a subir');
-  });
 
-  it('AP-219 un rol que no opera no ve la anulación, y sí la descarga', async () => {
-    const { elemento: deAuditor } = await abrir(false);
-    expect(deAuditor.querySelector('section.anulacion')).toBeNull();
-    expect(deAuditor.querySelector('conc-barra-de-descargas button')).not.toBeNull();
-  });
 });

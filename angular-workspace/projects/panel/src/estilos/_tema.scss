@@ -79,6 +79,9 @@ html {
       container-vertical-padding: 8px,
       container-text-size: 0.875rem,
       outlined-label-text-size: 0.875rem,
+      // La etiqueta flotante: Material la dibuja a 0,75 de este tamaño; con 1 rem queda en 12 px, el mínimo del panel
+      // (DESIGN.md, Typography; F40, AP-485). Antes heredaba los 14 px y se veía a 10,5.
+      outlined-label-text-populated-size: 1rem,
       // La etiqueta del campo con el foco, en el azul intenso: el campo puede estar sobre el fondo gris (UXQ-01).
       outlined-focus-label-text-color: #1f5bd1,
     )

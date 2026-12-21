@@ -74,4 +74,16 @@ test.describe('Resumen y Archivos recibidos (rediseño, incremento 3)', () => {
     await expect(huella).toBeVisible();
     expect(await huella.evaluate((dato) => getComputedStyle(dato).fontSize)).toBe('12px');
   });
+
+  test('CP-RNF070-227 el panel del archivo lleva «Descargar el original» y «Anular el archivo…» al pie, a la vista (F45, AP-485)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { sinRespuesta } = await conApiSintetica(page, apiDeLosArchivos());
+    await page.goto('/ingesta?archivo=31');
+    const pie = page.locator('conc-panel-lateral footer.pie');
+    await expect(pie.getByRole('button', { name: /Descargar el original/ })).toBeInViewport();
+    await expect(pie.getByRole('button', { name: 'Anular el archivo…' })).toBeInViewport();
+    await expect(page.locator('conc-panel-lateral .cuerpo').getByRole('button', { name: /Descargar el original|Anular el archivo/ })).toHaveCount(0);
+    expect(sinRespuesta).toEqual([]);
+  });
 });
+

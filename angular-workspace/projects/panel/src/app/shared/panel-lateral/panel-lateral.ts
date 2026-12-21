@@ -4,6 +4,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -196,18 +197,44 @@ export class PanelLateral {
   private readonly injector = inject(Injector);
   /** Lo que tenía el foco al abrirse: allí vuelve al cerrarse. */
   private origen: HTMLElement | null = null;
+  /** Mientras la persona no toque nada, el panel que crece sigue entrando entero en la vista. */
+  private dejarDeSeguir: (() => void) | null = null;
 
   /**
    * Al cerrarse, el foco vuelve a lo que lo tenía. Si el panel se abrió al llegar, desde la dirección, y no había nada con
    * el foco (o ya no está en la pantalla), va al título, como al llegar (UXQ-04, AP-431; UXK-13).
    */
   private alAbrir(): void {
-    // Al lado de la lista, el panel entra entero en la vista, con su pie y sus acciones (F38, AP-485): si la lista
+    // Al lado de la lista, el panel entra entero en la vista, con su pie y sus acciones (F38 y F45, AP-485): si la lista
     // empieza a media pantalla, se desplaza lo justo. Encima ya ocupa el alto de la ventana.
-    if (!this.encima()) {
-      this.panel()?.nativeElement.scrollIntoView?.({ block: 'nearest' });
+    const panel = this.panel()?.nativeElement;
+    if (panel && !this.encima()) {
+      panel.scrollIntoView?.({ block: 'nearest' });
+      this.seguirAlCrecer(panel);
     }
     this.botonCerrar()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  /**
+   * El contenido puede llegar con el panel ya abierto (las filas del archivo, el rastro) y hacerlo crecer por debajo
+   * de la vista. Hasta que la persona use la rueda, el teclado o el puntero, se vuelve a desplazar lo justo; desde ahí,
+   * la página es suya.
+   */
+  private seguirAlCrecer(panel: HTMLElement): void {
+    this.dejarDeSeguir?.();
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observador = new ResizeObserver(() => panel.scrollIntoView?.({ block: 'nearest' }));
+    observador.observe(panel);
+    const eventos = ['wheel', 'keydown', 'pointerdown', 'touchstart'] as const;
+    const parar = (): void => {
+      observador.disconnect();
+      eventos.forEach((evento) => removeEventListener(evento, parar, true));
+      this.dejarDeSeguir = null;
+    };
+    eventos.forEach((evento) => addEventListener(evento, parar, { capture: true, passive: true }));
+    this.dejarDeSeguir = parar;
   }
 
   private devolverElFoco(origen: HTMLElement): void {
@@ -221,9 +248,13 @@ export class PanelLateral {
   }
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.dejarDeSeguir?.());
     effect(() => {
       const abierto = this.abierto();
       untracked(() => {
+        if (!abierto) {
+          this.dejarDeSeguir?.();
+        }
         if (abierto) {
           this.origen ??= document.activeElement instanceof HTMLElement ? document.activeElement : null;
           // Al abrirse, el foco va a «Cerrar», como en las ventanas (DESIGN.md, Ventanas · Foco; F14, AP-476)

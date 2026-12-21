@@ -27,6 +27,7 @@ import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diag
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { DatosDelDetalle, DetalleDeArchivo } from './detalle-de-archivo';
+import { AccionesDeArchivo } from './acciones-de-archivo';
 import { Paginacion } from '../../shared/paginacion/paginacion';
 
 const ESTADOS = ['RECIBIDO', 'VALIDADO', 'RECHAZADO', 'PROCESANDO', 'PROCESADO', 'ERROR_PROCESO', 'ANULADO'] as const;
@@ -72,6 +73,7 @@ type ListaDeArchivos = EstadoDeLista<typeof LISTA_EN_LA_DIRECCION>;
     Icono,
     PanelLateral,
     DetalleDeArchivo,
+    AccionesDeArchivo,
   ],
   templateUrl: './ingesta.html',
   styles: `
