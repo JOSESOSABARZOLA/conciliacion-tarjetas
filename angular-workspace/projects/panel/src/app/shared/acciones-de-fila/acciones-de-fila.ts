@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatBottomSheet, MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
@@ -19,7 +19,13 @@ export interface AccionDeFila {
 /** Lo que recibe la hoja inferior: las acciones y de qué fila son. */
 interface DatosDeLaHoja {
   acciones: AccionDeFila[];
-  fila: string;
+  /** «Acciones de …», ya con la contracción: lo pone `conc-acciones-de-fila`. */
+  titulo: string;
+}
+
+/** «Acciones de el corte…» no: con un nombre que empieza por «el», la contracción «del» (F41, AP-485). */
+export function accionesDe(fila: string): string {
+  return fila.startsWith('el ') ? `Acciones del ${fila.slice(3)}` : `Acciones de ${fila}`;
 }
 
 /** Por debajo de 720 px, las acciones van en una hoja inferior en lugar de un menú (M-06, AP-472). */
@@ -41,12 +47,12 @@ export const ACCIONES_EN_HOJA = hasta(PUNTOS_DE_CORTE.medio);
   template: `
     <div class="asa" aria-hidden="true"></div>
     <header class="cabecera">
-      <h2 class="titulo">Acciones de {{ datos.fila }}</h2>
+      <h2 class="titulo">{{ datos.titulo }}</h2>
       <button mat-icon-button type="button" class="cerrar" aria-label="Cerrar" (click)="cerrar()">
         <conc-icono nombre="cerrar" />
       </button>
     </header>
-    <div class="lista" role="group" [attr.aria-label]="'Acciones de ' + datos.fila">
+    <div class="lista" role="group" [attr.aria-label]="datos.titulo">
       @for (accion of datos.acciones; track accion.texto; let indice = $index) {
         <button
           mat-button
@@ -143,7 +149,7 @@ export class HojaDeAcciones {
         </button>
       }
     } @else if (enHoja()) {
-      <button mat-button type="button" aria-haspopup="dialog" [attr.aria-label]="'Acciones de ' + fila()" (click)="abrirHoja()">
+      <button mat-button type="button" aria-haspopup="dialog" [attr.aria-label]="titulo()" (click)="abrirHoja()">
         <conc-icono nombre="mas-opciones" /> Acciones
       </button>
     } @else {
@@ -151,7 +157,7 @@ export class HojaDeAcciones {
         mat-button
         type="button"
         [matMenuTriggerFor]="menu"
-        [attr.aria-label]="'Acciones de ' + fila()"
+        [attr.aria-label]="titulo()"
         (menuClosed)="alCerrarElMenu()"
       >
         <conc-icono nombre="mas-opciones" /> Acciones
@@ -186,6 +192,7 @@ export class AccionesDeFila {
   readonly acciones = input.required<AccionDeFila[]>();
   /** El nombre de la fila, para el lector de pantalla: «Acciones de cxc-diners-….csv». */
   readonly fila = input('la fila');
+  protected readonly titulo = computed(() => accionesDe(this.fila()));
 
   private readonly hoja = inject(MatBottomSheet);
   /** La opción elegida en el menú: se ejecuta al cerrarse, cuando el foco ya volvió a «Acciones». */
@@ -210,8 +217,8 @@ export class AccionesDeFila {
 
   protected abrirHoja(): void {
     this.hoja.open<HojaDeAcciones, DatosDeLaHoja>(HojaDeAcciones, {
-      data: { acciones: this.acciones(), fila: this.fila() },
-      ariaLabel: `Acciones de ${this.fila()}`,
+      data: { acciones: this.acciones(), titulo: this.titulo() },
+      ariaLabel: this.titulo(),
       panelClass: 'hoja-de-acciones',
       // El foco lo pone la hoja en su primera opción que responde (no el contenedor ni «Cerrar»)
       autoFocus: false,

@@ -2,7 +2,7 @@ import { AccionDeFila, AccionesDeFila } from '../../shared/acciones-de-fila/acci
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
-import { Component, computed, effect, inject, input, OnInit, signal, untracked } from '@angular/core';
+import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, OnInit, signal, untracked } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
@@ -149,6 +149,8 @@ export class Corridas implements OnInit {
   private readonly router = inject(Router);
   /** El avance lo consulta un solo servicio (UX-04 UXT-08): salir y volver retoma el mismo seguimiento. */
   private readonly progresoService = inject(ProgresoService);
+  private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly inyector = inject(Injector);
   private readonly seguimiento = signal<{ corridaId: number; tipo: string; datos: Seguimiento } | null>(null);
 
   /** La pantalla de un corte que se pidió en el menú sin corte: el parámetro `para` de la dirección (AP-319). */
@@ -257,7 +259,7 @@ export class Corridas implements OnInit {
     const ultima = corte.ultimaCorridaId;
     if (ultima !== null) {
       acciones.push(
-        { texto: 'Ver resultado', ejecutar: () => void this.ver(ultima, corte) },
+        { texto: 'Ver resultado', ejecutar: () => void this.ver(ultima, corte, true) },
         { texto: 'Ver errores', ejecutar: () => void this.router.navigate(['/cortes', corte.corteId, 'errores']) },
       );
       if (this.puedeOperar()) {
@@ -343,7 +345,11 @@ export class Corridas implements OnInit {
     }
   }
 
-  protected async ver(corridaId: number, corte: CorteDeBanco | null = this.corteDeLaCorrida()): Promise<void> {
+  /**
+   * Muestra la corrida bajo la tabla. Si la pidió la persona («Ver resultado»), el foco y la vista van a su título, como
+   * al llegar a una pantalla (UXK-13; F46, AP-485); al terminar una corrida sola, el foco no se mueve.
+   */
+  protected async ver(corridaId: number, corte: CorteDeBanco | null = this.corteDeLaCorrida(), llevar = false): Promise<void> {
     this.corteDeLaCorrida.set(corte);
     try {
       const corrida = await firstValueFrom(this.corridasApi.corrida(corridaId));
@@ -353,6 +359,16 @@ export class Corridas implements OnInit {
       } else {
         this.corrida.set(corrida);
         await this.cargarCortes();
+        if (llevar) {
+          afterNextRender(
+            () => {
+              const titulo = this.elemento.nativeElement.querySelector<HTMLElement>('#titulo-corrida');
+              titulo?.scrollIntoView?.({ block: 'start' });
+              titulo?.focus({ preventScroll: true });
+            },
+            { injector: this.inyector },
+          );
+        }
       }
     } catch (error) {
       this.error.set(diagnosticoDe(error));

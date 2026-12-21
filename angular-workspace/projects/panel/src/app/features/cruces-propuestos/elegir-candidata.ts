@@ -37,7 +37,9 @@ export interface DatosDeLaEleccion {
       </p>
       <p>Todas tienen su lote, su número de vale y su valor. El vale y la cuenta por cobrar no se modifican.</p>
       @if (candidatas(); as lista) {
-        <table class="tabla">
+        <!-- Con las reglas de tabla financiera, como pide su patrón (DESIGN.md, Modales amplios; F43, AP-485) -->
+        <div class="caja-tabla">
+        <table class="tabla tabla--financiera">
           <caption>Cuentas por cobrar que se pueden cruzar con el vale</caption>
           <thead>
             <tr>
@@ -62,15 +64,15 @@ export interface DatosDeLaEleccion {
                   />
                 </td>
                 <td>
-                  {{ candidata.cuentaPorCobrar.asiento ?? '—' }}
+                  <span class="mono">{{ candidata.cuentaPorCobrar.asiento ?? '—' }}</span>
                   @if (candidata.propuesta) {
-                    <span>(la propuesta)</span>
+                    <span> (la propuesta)</span>
                   }
                 </td>
                 <td>{{ candidata.cuentaPorCobrar.fecha | fecha }}</td>
-                <td>{{ candidata.cuentaPorCobrar.autorizacion ?? '—' }}</td>
+                <td class="mono">{{ candidata.cuentaPorCobrar.autorizacion ?? '—' }}</td>
                 @if (candidata.noCoinciden.length === 0) {
-                  <td>Nada</td>
+                  <td class="coincide"><conc-icono nombre="verificacion" />Coincide en todo</td>
                 } @else {
                   <td class="no-coincide"><conc-icono nombre="exclamacion" />{{ enPalabras(candidata.noCoinciden) }}</td>
                 }
@@ -78,14 +80,29 @@ export interface DatosDeLaEleccion {
             }
           </tbody>
         </table>
+        </div>
       } @else if (fallo(); as diagnostico) {
         <conc-diagnostico [diagnostico]="diagnostico" [reintentable]="true" (reintentar)="cargar()" />
       } @else {
         <conc-cargando forma="tabla" [lineas]="3" texto="Cargando las cuentas por cobrar que se pueden cruzar" />
+        <p id="por-que-no-cruzar" class="solo-lector">«Cruzar con la elegida» responde cuando lleguen las cuentas por cobrar.</p>
       }
+      <!-- Mientras cargan, «Cruzar» dice por qué no responde; si fallan, no se ofrece: la acción es «Volver a intentar»
+           (DESIGN.md, Buttons y Formularios; F44, AP-485) -->
       <ng-container ngProjectAs="[dialogo-acciones]">
         <button mat-button type="button" (click)="marco.pedirCierre()">Cancelar</button>
-        <button mat-flat-button type="button" [disabled]="candidatas() === null" (click)="cruzar()">Cruzar con la elegida</button>
+        @if (!fallo()) {
+          <button
+            mat-flat-button
+            type="button"
+            [disabled]="candidatas() === null"
+            [disabledInteractive]="true"
+            [attr.aria-describedby]="candidatas() === null ? 'por-que-no-cruzar' : null"
+            (click)="cruzar()"
+          >
+            Cruzar con la elegida
+          </button>
+        }
       </ng-container>
     </conc-dialogo>
   `,
@@ -98,8 +115,12 @@ export interface DatosDeLaEleccion {
       color: var(--conc-peligro);
       font-weight: 600;
     }
-    .no-coincide conc-icono {
+    .no-coincide conc-icono,
+    .coincide conc-icono {
       margin-right: var(--conc-espacio-1);
+    }
+    .coincide {
+      color: var(--conc-exito);
     }
   `,
 })

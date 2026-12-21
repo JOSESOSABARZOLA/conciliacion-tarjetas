@@ -64,9 +64,10 @@ export interface PagoElegido {
           }
         </fieldset>
         <mat-form-field appearance="outline" class="campo">
-          <mat-label>Justificación (si lo elegido no suma el valor a pagar)</mat-label>
+          <!-- Etiqueta corta, que no se corta a 390; la condición, en la ayuda (F49, AP-485) -->
+          <mat-label>Justificación</mat-label>
           <textarea matInput formControlName="justificacion" rows="3" maxlength="500"></textarea>
-          <mat-hint>Tolerancia cero: una diferencia, aunque sea de un centavo, se acepta con su justificación.</mat-hint>
+          <mat-hint>{{ ayudaDeLaJustificacion }}</mat-hint>
         </mat-form-field>
         <ng-container ngProjectAs="[dialogo-acciones]">
           <button mat-button type="button" (click)="marco.pedirCierre()">Cancelar</button>
@@ -91,6 +92,9 @@ export interface PagoElegido {
   `,
 })
 export class ElegirElPago {
+  protected readonly ayudaDeLaJustificacion =
+    'Obligatoria si lo elegido no suma el valor a pagar. Tolerancia cero: una diferencia, aunque sea de un centavo, ' +
+    'se acepta con su justificación.';
   private readonly dialogo = inject<MatDialogRef<ElegirElPago, PagoElegido>>(MatDialogRef);
   protected readonly linea = inject<LiquidacionContraEstadoDeCuenta>(MAT_DIALOG_DATA);
   /** La liquidación y lo que se debía pagar, en el encabezado (F8, AP-476). */

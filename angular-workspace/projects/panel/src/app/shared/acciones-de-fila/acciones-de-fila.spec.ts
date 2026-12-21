@@ -3,7 +3,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { of } from 'rxjs';
-import { AccionDeFila, AccionesDeFila } from './acciones-de-fila';
+import { AccionDeFila, AccionesDeFila, accionesDe } from './acciones-de-fila';
 
 async function con(acciones: AccionDeFila[], estrecha = false) {
   await TestBed.configureTestingModule({
@@ -41,7 +41,7 @@ describe('AccionesDeFila (CUI-09)', () => {
     ]);
     const botones = elemento.querySelectorAll('button');
     expect(botones).toHaveLength(1);
-    expect(botones[0].getAttribute('aria-label')).toBe('Acciones de el archivo 21');
+    expect(botones[0].getAttribute('aria-label')).toBe('Acciones del archivo 21');
   });
 
   it('CP-RNF070-198 en el menú, la acción elegida se ejecuta al cerrarse, con el foco ya en «Acciones» (F2, AP-476)', async () => {
@@ -82,7 +82,7 @@ describe('AccionesDeFila (CUI-09)', () => {
     await new Promise((resolver) => setTimeout(resolver));
 
     const hoja = document.querySelector('conc-hoja-de-acciones') as HTMLElement;
-    expect(hoja.querySelector('h2')?.textContent).toBe('Acciones de el archivo 21');
+    expect(hoja.querySelector('h2')?.textContent).toBe('Acciones del archivo 21');
     const botones = Array.from(hoja.querySelectorAll<HTMLButtonElement>('.lista button'));
     expect(botones.map((boton) => boton.textContent?.trim())).toEqual(['Uno', 'Dos', 'Tres']);
     expect(botones[1].disabled).toBe(true);
@@ -106,7 +106,7 @@ describe('AccionesDeFila (CUI-09)', () => {
 
     const hoja = document.querySelector('conc-hoja-de-acciones') as HTMLElement;
     expect(hoja.querySelector('.asa')?.getAttribute('aria-hidden')).toBe('true');
-    expect(hoja.querySelector('.cabecera h2')?.textContent).toBe('Acciones de el archivo 21');
+    expect(hoja.querySelector('.cabecera h2')?.textContent).toBe('Acciones del archivo 21');
     const cerrar = hoja.querySelector('button[aria-label="Cerrar"]') as HTMLButtonElement;
     expect(cerrar).not.toBeNull();
     const opciones = hoja.querySelectorAll<HTMLButtonElement>('.lista button');
@@ -115,4 +115,11 @@ describe('AccionesDeFila (CUI-09)', () => {
     cerrar.click();
     await vi.waitFor(() => expect(document.querySelector('conc-hoja-de-acciones')).toBeNull());
   });
+
+  it('CP-RNF070-224 «Acciones del corte…», con la contracción; sin artículo, «Acciones de …» (F41, AP-485)', () => {
+    expect(accionesDe('el corte del 12 al 16-nov-2026')).toBe('Acciones del corte del 12 al 16-nov-2026');
+    expect(accionesDe('cxc-sintetica.csv')).toBe('Acciones de cxc-sintetica.csv');
+    expect(accionesDe('la fila')).toBe('Acciones de la fila');
+  });
 });
+

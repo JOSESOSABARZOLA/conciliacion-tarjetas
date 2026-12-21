@@ -27,10 +27,10 @@ test.describe('Cortes y corridas (rediseño, plan §7)', () => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLosCortes());
     await page.goto('/corridas');
 
-    const disparador = page.getByRole('button', { name: /Acciones de el corte del 12 al 16-nov-2026/ });
+    const disparador = page.getByRole('button', { name: /Acciones del corte del 12 al 16-nov-2026/ });
     await disparador.click();
-    const hoja = page.getByRole('dialog', { name: /^Acciones de el corte del 12 al 16-nov-2026/ });
-    await expect(hoja.getByRole('heading', { level: 2 })).toContainText('Acciones de el corte del 12 al 16-nov-2026');
+    const hoja = page.getByRole('dialog', { name: /^Acciones del corte del 12 al 16-nov-2026/ });
+    await expect(hoja.getByRole('heading', { level: 2 })).toContainText('Acciones del corte del 12 al 16-nov-2026');
     await expect(page.getByRole('menuitem')).toHaveCount(0);
     await hoja.getByRole('button', { name: 'Ver resultado' }).click();
     await expect(hoja).toHaveCount(0);
@@ -43,7 +43,7 @@ test.describe('Cortes y corridas (rediseño, plan §7)', () => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLosCortes());
     await page.goto('/corridas');
 
-    await page.getByRole('button', { name: /Acciones de el corte del 12 al 16-nov-2026/ }).click();
+    await page.getByRole('button', { name: /Acciones del corte del 12 al 16-nov-2026/ }).click();
     await page.getByRole('menuitem', { name: 'Ver resultado' }).click();
     const resultado = page.getByRole('region', { name: 'Corrida 15' });
     await expect(resultado).toContainText('La ecuación de control cuadra');
@@ -98,10 +98,10 @@ test.describe('Cortes y corridas (rediseño, plan §7)', () => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLosCortes());
     await page.goto('/corridas');
 
-    const disparador = page.getByRole('button', { name: /^Acciones de / }).first();
+    const disparador = page.getByRole('button', { name: /^Acciones del? / }).first();
     await disparador.click();
     const hoja = page.locator('conc-hoja-de-acciones');
-    await expect(hoja.getByRole('heading', { level: 2 })).toHaveText(/^Acciones de /);
+    await expect(hoja.getByRole('heading', { level: 2 })).toHaveText(/^Acciones del? /);
     await expect(hoja.locator('.asa')).toBeVisible();
     await expect(hoja.locator('.lista button:not([disabled])').first()).toBeFocused();
     const radio = await page.locator('.hoja-de-acciones .mat-bottom-sheet-container').evaluate((caja) => getComputedStyle(caja).borderTopLeftRadius);
@@ -110,6 +110,27 @@ test.describe('Cortes y corridas (rediseño, plan §7)', () => {
     await expect(hoja).toHaveCount(0);
     await expect(disparador).toBeFocused();
     expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF070-226 «Ver resultado» lleva el foco y la vista al título de la corrida, desde el menú y desde la hoja (F46, AP-485)', async ({
+    page,
+  }) => {
+    for (const [ancho, alto] of [[1440, 900], [390, 844]]) {
+      await page.setViewportSize({ width: ancho, height: alto });
+      const { sinRespuesta } = await conApiSintetica(page, apiDeLosCortes());
+      await page.goto('/corridas');
+      await page.getByRole('button', { name: /Acciones del corte del 12 al 16-nov-2026/ }).click();
+      if (ancho < 720) {
+        await page.locator('conc-hoja-de-acciones').getByRole('button', { name: 'Ver resultado' }).click();
+      } else {
+        await page.getByRole('menuitem', { name: 'Ver resultado' }).click();
+      }
+      const titulo = page.getByRole('heading', { level: 2, name: 'Corrida 15' });
+      await expect(titulo, `a ${ancho} px`).toBeFocused();
+      await expect(titulo).toBeInViewport();
+      await expect(page.locator('conc-resultado-de-corrida > section')).not.toHaveAttribute('aria-live');
+      expect(sinRespuesta).toEqual([]);
+    }
   });
 });
 
