@@ -247,7 +247,7 @@
                   <button
                     type="button"
                     class="abre-rastro mono"
-                    [attr.aria-label]="'Ver rastro del error del vale ' + (fila.voucher ?? fila.id)"
+                    [attr.aria-label]="(fila.voucher ?? 'Error ' + fila.id) + ': ver el rastro del error'"
                     (click)="verRastro(fila)"
                   >
                     {{ fila.voucher ?? 'Error ' + fila.id }}

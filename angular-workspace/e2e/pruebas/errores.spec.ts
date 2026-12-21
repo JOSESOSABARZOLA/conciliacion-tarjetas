@@ -23,7 +23,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await conApiSintetica(page, apiDeLosErrores7());
     await page.goto('/errores/7');
 
-    const verRastro = page.getByRole('button', { name: 'Ver rastro del error del vale 916583' });
+    const verRastro = page.getByRole('button', { name: '916583: ver el rastro del error' });
     await verRastro.click();
     const panel = page.getByRole('region', { name: 'Rastro del error Vale 916583 · Valor distinto en AX' });
     await expect(panel).toBeVisible();
@@ -42,7 +42,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await conApiSintetica(page, apiDeLosErrores7());
     await page.goto('/errores/7');
 
-    await page.getByRole('button', { name: 'Ver rastro del error del vale 916583' }).click();
+    await page.getByRole('button', { name: '916583: ver el rastro del error' }).click();
     const dialogo = page.getByRole('dialog', { name: 'Rastro del error Vale 916583 · Valor distinto en AX' });
     await expect(dialogo).toBeVisible();
     await expect(dialogo).toHaveAttribute('aria-modal', 'true');
@@ -73,7 +73,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await conApiSintetica(page, apiDeLosErrores7());
     await page.goto('/cortes/7/errores');
 
-    await page.getByRole('button', { name: 'Ver rastro del error del vale 916583' }).click();
+    await page.getByRole('button', { name: '916583: ver el rastro del error' }).click();
     const panel = page.getByRole('region', { name: 'Rastro del error Vale 916583 · Valor distinto en AX' });
     await expect(panel).toBeVisible();
     // El rastro empieza donde termina la lista: están uno al lado del otro, no encima
@@ -127,7 +127,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await conApiSintetica(page, apiDeLosErrores7());
     await page.goto('/errores/7');
 
-    await page.getByRole('button', { name: 'Ver rastro del error del vale 916583' }).click();
+    await page.getByRole('button', { name: '916583: ver el rastro del error' }).click();
     const rastro = page.getByRole('dialog', { name: 'Rastro del error Vale 916583 · Valor distinto en AX' });
     await expect(rastro).toBeVisible();
     const caja = await rastro.boundingBox();
@@ -176,8 +176,10 @@ test.describe('Errores (rediseño, plan §7)', () => {
 
     const caja = await page.locator('section.lista .caja-tabla').boundingBox();
     const primera = page.locator('section.lista table tbody tr').first();
-    const vale = primera.getByRole('button', { name: 'Ver rastro del error del vale 916583' });
+    const vale = primera.getByRole('button', { name: '916583: ver el rastro del error' });
     await expect(vale).toHaveText('916583');
+    // El nombre empieza por el texto visible (UXQ-02, WCAG 2.5.3)
+    expect((await vale.getAttribute('aria-label'))?.startsWith((await vale.innerText()).trim())).toBe(true);
     const estado = await primera.locator('conc-estado').boundingBox();
     for (const dentro of [await vale.boundingBox(), estado]) {
       expect(dentro && caja && dentro.x + dentro.width).toBeLessThanOrEqual((caja?.x ?? 0) + (caja?.width ?? 0));
@@ -193,7 +195,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLosErrores7());
     await page.goto('/errores/7');
 
-    await page.getByRole('button', { name: 'Ver rastro del error del vale 916583' }).click();
+    await page.getByRole('button', { name: '916583: ver el rastro del error' }).click();
     const rastro = page.getByRole('region', { name: /^Rastro del error/ });
     await expect(rastro.getByRole('button', { name: 'Cerrar el rastro' })).toBeFocused();
     await expect(rastro.locator('footer.pie')).toBeInViewport({ ratio: 1 });
