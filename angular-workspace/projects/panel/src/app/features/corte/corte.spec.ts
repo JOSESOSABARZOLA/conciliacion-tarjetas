@@ -523,7 +523,7 @@ describe('Corte', () => {
     expect(otro.elemento.textContent).not.toContain('Reporte para el banco');
   });
 
-  it('CP-052-01-9 con el corte conciliado y sin cruces por decidir, quien opera descarga los rechazados del banco, los pendientes del ERP y los procesados del ERP (AP-492)', async () => {
+  it('CP-052-01-9 con el corte conciliado y sin cruces por decidir, quien opera descarga los rechazados del banco y los dos archivos de Funciones AX (AP-492, AP-493)', async () => {
     const { elemento, fixture, descargar } = await abrir({
       ...CORTE,
       checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 0 },
@@ -532,9 +532,9 @@ describe('Corte', () => {
     const seccion = elemento.querySelector('.salidas') as HTMLElement;
     boton(seccion, 'Rechazados del banco').click();
     await fixture.whenStable();
-    boton(seccion, 'Pendientes del ERP').click();
+    boton(seccion, 'Funciones AX: con error').click();
     await fixture.whenStable();
-    boton(seccion, 'Procesados del ERP').click();
+    boton(seccion, 'Funciones AX: procesados').click();
     await fixture.whenStable();
     expect(descargar.mock.calls).toEqual([
       ['/api/v1/cortes/7/rechazados-banco.xlsx', 'rechazados-banco.xlsx'],
@@ -569,8 +569,8 @@ describe('Corte', () => {
     const seccion = elemento.querySelector('.salidas') as HTMLElement;
     expect(seccion.textContent?.replace(/\s+/g, ' ')).toContain('confirmen o rechacen los 7 cruces propuestos');
     expect(boton(seccion, 'Rechazados del banco')).toBeUndefined();
-    expect(boton(seccion, 'Pendientes del ERP')).toBeUndefined();
-    expect(boton(seccion, 'Procesados del ERP')).toBeUndefined();
+    expect(boton(seccion, 'Funciones AX: con error')).toBeUndefined();
+    expect(boton(seccion, 'Funciones AX: procesados')).toBeUndefined();
     expect(pasoDelCierre(elemento, 'Cruces débiles por confirmar').querySelector('a')?.getAttribute('href')).toBe(
       '/cortes/7/cruces',
     );
@@ -581,7 +581,7 @@ describe('Corte', () => {
 
     const seccion = elemento.querySelector('.salidas') as HTMLElement;
     expect(boton(seccion, 'Rechazados del banco')).toBeUndefined();
-    expect(seccion.textContent).not.toContain('pendientes del ERP');
+    expect(seccion.textContent).not.toContain('Funciones AX');
   });
 
   it('CP-019-01-3 con el banco decidido, el único botón principal concilia; el encabezado solo navega y no hay «Volver a preparar»', async () => {

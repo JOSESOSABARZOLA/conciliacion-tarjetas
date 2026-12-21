@@ -268,7 +268,7 @@
         @if (hayArchivosDeRechazados()) {
           @if (crucesPorDecidir() > 0) {
             <p class="ayuda">
-              Los rechazados del banco, los pendientes del ERP y los procesados del ERP se generan cuando se
+              Los rechazados del banco y los dos archivos de Funciones AX se generan cuando se
               {{
                 crucesPorDecidir() === 1
                   ? 'confirme o rechace el cruce propuesto que falta'
@@ -277,8 +277,8 @@
             </p>
           } @else {
             <p class="ayuda">
-              Los rechazados del banco y los pendientes del ERP traen cada vale o cuenta por cobrar con su causa. Los
-              procesados del ERP, cada cuenta por cobrar conciliada con el vale con que se cruzó.
+              Los rechazados del banco traen cada vale sin conciliar con su causa. Funciones AX con error, cada cuenta por
+              cobrar sin conciliar con la suya; procesados, cada una conciliada con el vale con que se cruzó.
             </p>
           }
         }
@@ -327,7 +327,7 @@
               (click)="descargar('pendientes', rutaDeLosPendientesDeAx(datos.corteId), 'pendientes-ax.xlsx')"
             >
               <conc-icono nombre="descargar" />
-              {{ preparando() === 'pendientes' ? 'Preparando…' : 'Pendientes del ERP' }}
+              {{ preparando() === 'pendientes' ? 'Preparando…' : 'Funciones AX: con error' }}
             </button>
             <button
               mat-stroked-button
@@ -337,7 +337,7 @@
               (click)="descargar('procesados', rutaDeLosProcesadosDeAx(datos.corteId), 'procesados-ax.xlsx')"
             >
               <conc-icono nombre="descargar" />
-              {{ preparando() === 'procesados' ? 'Preparando…' : 'Procesados del ERP' }}
+              {{ preparando() === 'procesados' ? 'Preparando…' : 'Funciones AX: procesados' }}
             </button>
           }
         </div>
