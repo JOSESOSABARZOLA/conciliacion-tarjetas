@@ -290,7 +290,7 @@ Una paleta de oficina: un azul de marca, una tinta marina para el texto, grises 
 - **Pares de estado:** **Éxito** (#166534 sobre #dcfce7), **Advertencia** (#92400e sobre #fef3c7), **Peligro** (#991b1b sobre #fee2e2), **Información** (#1e40af sobre #dbeafe) y **Neutro** (#475569 sobre #eef1f5).
   - Cada texto sobre su contenedor da entre 6,4:1 y 7,2:1.
   - **Peligro suave** (#fef2f2) es un fondo de peligro aún más leve.
-- **Barras** (#16a34a, #b45309, #dc2626, #0284c7 y #64748b): la versión saturada de cada estado, para el borde de acento de las alertas y los medidores. Llegan a 3:1 sobre blanco.
+- **Barras** (#16a34a, #b45309, #dc2626, #0284c7 y #64748b): la versión saturada de cada estado, para el borde de acento de las alertas, de la etapa del banco y de las tarjetas de grupo que piden acción, y para los medidores. Llegan a 3:1 sobre blanco.
 - **Qué significa cada papel:**
 
 | Papel | Significa |
@@ -421,7 +421,10 @@ El panel es plano, y la regla es firme. Las superficies se separan con un borde 
   - 12 px para secciones, diálogos y la parte de arriba de la hoja inferior;
   - píldora para las etiquetas de estado, los contadores y el avatar.
 - **Bordes:** de 1 px.
-- **Acentos de estado:** de 3 px. Van a la izquierda en las alertas y abajo, por dentro, en la etapa en curso.
+- **Acentos de estado:** de 3 px (`--conc-acento-ancho`), en el color de barra de su estado. Van (AP-484):
+  - a la izquierda en las alertas y en la etapa del banco del estado de cuenta (Advertencia mientras falte decidir, Éxito con la etapa lista);
+  - abajo, por dentro, en la etapa en curso;
+  - arriba, por dentro, en la tarjeta de grupo que pide acción (`.pide-accion`, en Advertencia).
 - **Marcador del elemento activo del menú:** además del tono, lleva un filete de 3 px en Azul VERIS a la izquierda, por dentro (UXM-12; 4,68:1 sobre el blanco, medido por `npm run estilos`).
 - **Círculos:** los marcadores de etapa (28 px) y el avatar.
 
@@ -429,6 +432,13 @@ El panel es plano, y la regla es firme. Las superficies se separan con un borde 
 
 Firmes y contenidos: controles de 40 px con radio de 8 px y una sola acción destacada por pantalla. Nada llama la atención sin motivo.
 - Los componentes de Angular Material se ajustan solo con sus variables y sus `*-overrides()` en el tema, nunca con CSS sobre sus clases internas.
+  - **Excepción registrada** (F19; AP-484). Material 22.3 no ofrece variable para estos cuatro ajustes, así que van sobre su clase interna, cada uno con su comentario. Se revisan al actualizar Material:
+    1. `_tema.scss`, `.mat-mdc-dialog-container .mat-mdc-dialog-surface`: el diálogo entra subiendo 8 px.
+    2. `_tema.scss`, `.hoja-de-acciones .mat-bottom-sheet-container`: la hoja inferior, hasta el 70 % del alto, con sombra de diálogo y 12 px de radio arriba. Material fija su sombra y el 80 %, y solo la redondea desde 600 px.
+    3. `_tema.scss`, `.dialogo-pantalla-entera .mat-mdc-dialog-content`: en el modal a pantalla entera, el contenido ocupa el alto que queda.
+    4. `_patrones.scss`, `.tabla .mat-mdc-button-base`: las acciones de una fila no se parten en dos líneas.
+
+    Ninguna otra regla pisa una clase interna.
 - Las piezas propias llevan el prefijo `conc-`.
 
 ### Buttons
@@ -679,8 +689,11 @@ Las reglas siguientes valen para todas las ventanas.
 - **Medidas:** 320–420 px. El amplio, de 560 px, es **solo** para el rastro del error y la liquidación (UXM-18, AP-462).
 - **Comportamiento** (`conc-panel-lateral`):
   - desde 1280 px va al lado de la lista, como región, sin velo y sin atrapar el foco; la lista sigue visible y se puede usar, y el contenido pasa a 1320 px;
-  - por debajo de 1280 px se abre encima, desde la derecha, con velo y la sombra de panel, y atrapa el foco.
+  - por debajo de 1280 px se abre encima, desde la derecha, con velo y la sombra de panel, y atrapa el foco;
+  - al abrirse, en los dos casos, el foco va a su botón de cerrar; al cerrarse, vuelve a lo que lo abrió (F14; AP-484).
 - **Anatomía:** el encabezado lleva el tipo de objeto como sobretítulo y el título con su identificador y su estado («V-000501 · Por confirmar»). El contenido va en fichas de nombre–dato y tablas cortas; las acciones del objeto van al pie.
+  - El sobretítulo va en Ayuda y Texto secundario, y el título en «Título de diálogo». El nombre del panel para el lector de pantalla es el sobretítulo seguido del título (F14; AP-484).
+  - El encabezado y el pie quedan fijos, por encima del contenido que se desplaza, también de la cabecera fija de sus tablas.
 - **Navegación:** si el panel muestra el detalle de una fila, puede ofrecer «Anterior» y «Siguiente» sin cerrarse.
 - **Confirmación dentro del panel:** una acción irreversible, como «Anular el archivo…», despliega dentro del panel el motivo y el botón de peligro, con «Cancelar». No abre un modal encima.
 - **Un modal desde el panel:** por ejemplo, «Elegir otro pago». Si el panel está encima, se cierra antes; si está al lado, queda abierto debajo.
@@ -711,7 +724,7 @@ Las reglas siguientes valen para todas las ventanas.
 
   Radio de 12 px arriba, sombra de diálogo y velo. Como máximo, el 70 % del alto; si no cabe, se desplaza por dentro.
 - **Comportamiento:**
-  - el foco va a la primera opción;
+  - el foco va a la primera opción que responde, no al botón de cerrar (F16; AP-484);
   - Esc, el velo o la X la cierran, y el foco vuelve a «Más acciones»;
   - elegir una opción cierra la hoja y ejecuta la acción. Si la acción necesita confirmación, la hoja se cierra antes de abrir el modal.
 
