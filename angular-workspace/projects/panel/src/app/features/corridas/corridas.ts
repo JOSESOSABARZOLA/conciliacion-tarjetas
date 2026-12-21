@@ -311,19 +311,35 @@ export class Corridas implements OnInit {
     }
   }
 
+  /**
+   * El corte cuya preparación se está enviando: su botón dice «Preparando…» y no responde a otro clic hasta que el
+   * servidor contesta (F10 de la fase 04, AP-476). Solo mientras se envía: si se bloquea durante la corrida depende de
+   * la regla del backend (AP-391), POR_CONFIRMAR.
+   */
+  protected readonly preparando = signal<number | null>(null);
+
   protected async preparar(corte: CorteDeBanco): Promise<void> {
     const banco = this.banco.value;
-    if (banco === null || !this.puedeOperar() || corte.estado !== 'ABIERTO' || this.motivoParaNoPreparar(corte) !== null) {
+    if (
+      banco === null ||
+      !this.puedeOperar() ||
+      corte.estado !== 'ABIERTO' ||
+      this.motivoParaNoPreparar(corte) !== null ||
+      this.preparando() !== null
+    ) {
       return;
     }
     this.error.set(null);
     this.fallida.set(null);
+    this.preparando.set(corte.corteId);
     try {
       const lanzada = await firstValueFrom(this.corridasApi.lanzar(banco, corte.corteId, 'PREPARAR'));
       this.corrida.set(null);
       this.seguir(lanzada.corridaId, 'PREPARACION', corte);
     } catch (error) {
       this.error.set(diagnosticoDe(error));
+    } finally {
+      this.preparando.set(null);
     }
   }
 

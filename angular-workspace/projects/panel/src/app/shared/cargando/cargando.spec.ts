@@ -2,13 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { Cargando } from './cargando';
 
 describe('Cargando (CUI-32; UXA-24)', () => {
-  it('CP-RNF070-70 anuncia «Cargando» una vez, como región de estado ocupada, sin texto visible', async () => {
+  it('CP-RNF070-70 anuncia «Cargando» una vez, como región de estado sin aria-busy (F18, AP-476), sin texto visible', async () => {
     const fixture = TestBed.createComponent(Cargando);
     await fixture.whenStable();
     const estado = (fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
 
     expect(estado?.getAttribute('aria-live')).toBe('polite');
-    expect(estado?.getAttribute('aria-busy')).toBe('true');
+    expect(estado?.hasAttribute('aria-busy')).toBe(false);
     expect(estado?.querySelector('.solo-lector')?.textContent).toBe('Cargando…');
     expect(estado?.querySelectorAll('.linea').length).toBe(3);
   });

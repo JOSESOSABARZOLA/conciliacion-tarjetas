@@ -486,17 +486,11 @@ export class CrucesPropuestos implements OnInit {
     });
   }
 
+  /** La ventana se abre enseguida y pide las candidatas ella misma (F7, AP-476): su carga y su error van dentro. */
   protected async elegirOtra(cruce: CrucePropuesto): Promise<void> {
-    let candidatas;
-    try {
-      candidatas = (await firstValueFrom(this.api.candidatas(cruce.matchId))).candidatas;
-    } catch (error) {
-      this.error.set(diagnosticoDe(error));
-      return;
-    }
     const elegida = await abrirDialogo<ElegirCandidata, DatosDeLaEleccion, number>(this.dialogo, ElegirCandidata, 'grande', {
       cruce,
-      candidatas,
+      candidatas: () => this.api.candidatas(cruce.matchId),
     });
     if (typeof elegida !== 'number') {
       return;

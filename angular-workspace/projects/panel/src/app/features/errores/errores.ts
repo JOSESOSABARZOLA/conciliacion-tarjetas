@@ -10,6 +10,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -92,6 +93,7 @@ const NO_DISPONIBLES = [
 @Component({
   selector: 'conc-errores',
   imports: [
+    MatProgressBarModule,
     Importe,
     Proceso,
     ImportesLegiblesPipe,
@@ -166,6 +168,13 @@ export class Errores implements OnInit {
   protected readonly errorDelRastro = signal<number | null>(null);
   protected readonly pagina = signal<Pagina<ErrorDeConciliacion> | null>(null);
   protected readonly error = signal<Diagnostico | null>(null);
+  /**
+   * La lista se carga aparte del resumen (F4 de la fase 04, AP-476): mientras llega, su esqueleto; si falla, su error en
+   * su sitio, con «Volver a intentar» que recarga solo la lista; al cambiar de filtro o de página, la que se ve se queda,
+   * atenuada, con una barra arriba (DESIGN.md, Estados de carga).
+   */
+  protected readonly cargandoLaLista = signal(false);
+  protected readonly errorDeLaLista = signal<Diagnostico | null>(null);
   protected readonly puedeOperar = signal(false);
   protected readonly seleccion = signal<ReadonlySet<number>>(new Set());
   /** El resultado de la última acción, fila por fila (UXC-29). */
@@ -289,13 +298,28 @@ export class Errores implements OnInit {
       queryParamsHandling: 'merge',
       replaceUrl: false,
     });
+    this.cargandoLaLista.set(true);
+    this.errorDeLaLista.set(null);
     try {
       this.pagina.set(
         await firstValueFrom(this.cortes.errores(this.corte(), motivo, numero, TAMANO_DE_PAGINA, this.estado.value || null)),
       );
     } catch (error) {
-      this.error.set(diagnosticoDe(error));
+      this.errorDeLaLista.set(diagnosticoDe(error));
+    } finally {
+      this.cargandoLaLista.set(false);
     }
+  }
+
+  /** «Volver a intentar» de la lista: la misma página con los mismos filtros, sin recargar el resto. */
+  protected reintentarLaLista(): void {
+    void this.verPagina(this.motivo(), this.pagina()?.page ?? this.paginaPedida);
+  }
+
+  /** «Volver a intentar» de la pantalla, cuando no llegó ni el resumen. */
+  protected reintentar(): void {
+    this.error.set(null);
+    void this.recargar();
   }
 
   protected elegir(fila: ErrorDeConciliacion, elegido: boolean): void {

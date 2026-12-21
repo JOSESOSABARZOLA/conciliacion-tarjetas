@@ -182,6 +182,28 @@ describe('CrucesPropuestos', () => {
     expect(peticion.request.body).toEqual({ partidaElegidaId: 950 });
   });
 
+  it('CP-RNF070-203 «Elegir otra» abre la ventana enseguida y carga dentro; si falla, el error va en la ventana con «Volver a intentar» (F7, AP-476)', async () => {
+    const { http, estable, elemento } = await abrir(true);
+
+    boton(elemento, 'Elegir otra').click();
+    await estable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.querySelector('conc-cargando')).not.toBeNull();
+    expect(boton(dialogo, 'Cruzar con la elegida').disabled).toBe(true);
+
+    http.expectOne('/api/v1/matches/42/candidatas').flush('', { status: 503, statusText: 'Service Unavailable' });
+    await estable();
+    expect(dialogo.querySelector('conc-diagnostico')?.textContent).toContain('El servidor no pudo responder.');
+    expect(elemento.querySelector('conc-diagnostico')).toBeNull();
+
+    boton(dialogo, 'Volver a intentar').click();
+    await estable();
+    http.expectOne('/api/v1/matches/42/candidatas').flush({ candidatas: CANDIDATAS });
+    await estable();
+    expect(dialogo.querySelectorAll('input[type="radio"]').length).toBe(CANDIDATAS.length);
+    expect(boton(dialogo, 'Cruzar con la elegida').disabled).toBe(false);
+  });
+
   it('CP-020-02-8 rechazar pide el motivo y lo envía', async () => {
     const { http, estable, elemento } = await abrir(true);
 

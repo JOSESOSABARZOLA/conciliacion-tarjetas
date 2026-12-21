@@ -144,6 +144,26 @@ describe('Corridas: el avance y el fallo (incremento 4c)', () => {
     http.expectNone('/api/v1/corridas/16');
   });
 
+  it('CP-RNF070-204 mientras se envía, «Preparando…» sin responder a otro clic; en cola, sin barra, como en Errores (F10 y F11, AP-476)', async () => {
+    const { elemento, http, estable } = await abrirCortes(undefined, [CORTE_8]);
+    const preparar = elemento.querySelector('tbody button') as HTMLButtonElement;
+    preparar.click();
+    await estable();
+    expect(preparar.textContent?.trim()).toBe('Preparando…');
+    expect(preparar.getAttribute('aria-disabled')).toBe('true');
+    preparar.click();
+    const envio = http.match('/api/v1/corridas');
+    expect(envio).toHaveLength(1);
+    envio[0].flush({ corridaId: 16, estado: 'EN_EJECUCION' });
+    await estable();
+    expect(preparar.textContent?.trim()).toBe('Preparar');
+    http.expectOne('/api/v1/corridas/16/progreso').flush(avance({ enCola: true, posicionEnCola: 2, porcentaje: 0, procesados: 0 }));
+    await estable();
+
+    const enCurso = elemento.querySelector('.en-curso') as HTMLElement;
+    expect(enCurso.querySelector('mat-progress-bar')).toBeNull();
+  });
+
   it('CP-RNF070-114 si la preparación falla, su aviso lo explica y ofrece volver a prepararla (UXA-31)', async () => {
     const { elemento, http, estable } = await abrirCortes(undefined, [CORTE_8]);
     (elemento.querySelector('tbody button') as HTMLButtonElement).click();

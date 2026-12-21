@@ -76,3 +76,24 @@ conc-resultado-de-lote {
   display: block;
   margin-bottom: var(--conc-espacio-4);
 }
+
+// Recargar con la lista a la vista (DESIGN.md, Estados de carga): lo que se ve sigue ahí, atenuado y sin responder,
+// con una barra fina arriba de la sección; sin esqueleto, para que la página no salte (F4, AP-476).
+.lista {
+  position: relative;
+}
+
+.barra-de-recarga {
+  position: absolute;
+  inset: 0 0 auto;
+  border-radius: var(--conc-radio-tarjeta) var(--conc-radio-tarjeta) 0 0;
+  overflow: hidden;
+  --mat-progress-bar-active-indicator-color: var(--conc-marca);
+  --mat-progress-bar-track-color: var(--conc-marca-suave);
+}
+
+.recargando .caja-tabla {
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity var(--conc-duracion-corta) var(--conc-curva);
+}

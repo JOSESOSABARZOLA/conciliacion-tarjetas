@@ -1,11 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-/** CUI-32: la forma del contenido mientras carga, para que la página no salte; el lector de pantalla oye «Cargando». */
+/**
+ * CUI-32: la forma del contenido mientras carga, para que la página no salte; el lector de pantalla oye «Cargando». La
+ * región de estado no lleva `aria-busy`: algunos lectores no anuncian una región ocupada, y el texto no se oiría (F18 de
+ * la fase 04, AP-476). Lo ocupado es lo que se recarga, no el aviso.
+ */
 @Component({
   selector: 'conc-cargando',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="cargando" role="status" aria-live="polite" aria-busy="true">
+    <div class="cargando" role="status" aria-live="polite">
       <span class="solo-lector">{{ texto() }}</span>
       @switch (forma()) {
         @case ('tabla') {
@@ -61,8 +65,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
       }
     }
     @media (prefers-reduced-motion: reduce) {
-      .linea,
-      .tarjeta {
+      .linea {
         animation: none;
       }
     }

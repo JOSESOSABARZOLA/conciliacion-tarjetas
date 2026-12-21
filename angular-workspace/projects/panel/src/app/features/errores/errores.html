@@ -24,7 +24,8 @@
 }
 
 @if (error(); as diagnostico) {
-  <conc-diagnostico [diagnostico]="diagnostico" />
+  <!-- Sin el resumen no hay pantalla: «Volver a intentar» la recarga entera -->
+  <conc-diagnostico [diagnostico]="diagnostico" [reintentable]="!resumen()" (reintentar)="reintentar()" />
 }
 
 @if (reproceso(); as actual) {
@@ -121,11 +122,34 @@
   }
 }
 
+@if (!pagina() && resumen(); as datos) {
+  <!-- La lista todavía no llegó, o falló: su sitio, con su título, el esqueleto o el error (F4, AP-476) -->
+  @if (errorDeLaLista(); as fallo) {
+    <section class="seccion lista" aria-labelledby="titulo-lista">
+      <h2 id="titulo-lista" class="titulo-seccion" tabindex="-1">{{ motivo() ? 'Errores: ' + nombreDelMotivo() : 'Todos los errores' }}</h2>
+      <conc-diagnostico [diagnostico]="fallo" [reintentable]="true" (reintentar)="reintentarLaLista()" />
+    </section>
+  } @else if (datos.pendientes > 0 || hayFiltros()) {
+    <section class="seccion lista" aria-labelledby="titulo-lista">
+      <h2 id="titulo-lista" class="titulo-seccion" tabindex="-1">{{ motivo() ? 'Errores: ' + nombreDelMotivo() : 'Todos los errores' }}</h2>
+      <conc-cargando forma="tabla" texto="Cargando la lista de errores" />
+    </section>
+  }
+}
+
 @if (pagina(); as resultadoDePagina) {
   <div class="lista-con-panel con-panel-amplio" [class.con-panel-abierto]="rastroAbierto() !== null">
     <!-- Sin errores y sin filtros, la lista no se muestra: el estado de arriba ya lo dice (plan de la iteración 2, 1.2). -->
     @if (resultadoDePagina.content.length > 0 || hayFiltros()) {
-    <section class="seccion lista" aria-labelledby="titulo-lista">
+    <section
+      class="seccion lista"
+      aria-labelledby="titulo-lista"
+      [class.recargando]="cargandoLaLista()"
+      [attr.aria-busy]="cargandoLaLista() ? 'true' : null"
+    >
+      @if (cargandoLaLista()) {
+        <mat-progress-bar class="barra-de-recarga" mode="indeterminate" aria-label="Actualizando la lista de errores" />
+      }
       <div class="titulo">
         <h2 id="titulo-lista" class="titulo-seccion" tabindex="-1">
           {{ motivo() ? 'Errores: ' + nombreDelMotivo() : 'Todos los errores' }}
@@ -146,6 +170,10 @@
       </mat-form-field>
     </div>
 
+    @if (errorDeLaLista(); as fallo) {
+      <!-- Falló al cambiar de filtro o de página: lo que se veía se queda debajo -->
+      <conc-diagnostico [diagnostico]="fallo" [reintentable]="true" (reintentar)="reintentarLaLista()" />
+    }
     @if (resultadoDePagina.content.length === 0) {
       <conc-estado-vacio
         tipo="sin-resultados"

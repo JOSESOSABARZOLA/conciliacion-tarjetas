@@ -63,3 +63,25 @@ describe('Importes en los errores de la API (UXQ-07)', () => {
     expect(mensajeDeError(error)).toContain('suma USD 1.520,30');
   });
 });
+
+describe('Respaldo sin cuerpo del servidor (F3, AP-476)', () => {
+  it('CP-RNF070-201 sin explicación del servidor, dice qué pasó, por qué y qué hacer según el estado, sin el código; el código va a soporte', () => {
+    const caida = diagnosticoDe(new HttpErrorResponse({ status: 502, error: '<html>Bad Gateway</html>' }));
+    expect(caida).toEqual({
+      quePaso: 'El servidor no pudo responder.',
+      porQue: 'Falló algo en el servidor; lo que usted hizo no se perdió por eso.',
+      queHacer: 'Vuelva a intentarlo en unos minutos. Si sigue igual, copie el detalle para soporte.',
+      detalles: ['Estado HTTP 502'],
+    });
+    expect(diagnosticoDe(new HttpErrorResponse({ status: 403 })).quePaso).toBe('Su usuario no tiene permiso para esto.');
+    expect(diagnosticoDe(new HttpErrorResponse({ status: 404 })).quePaso).toBe('No se encontró lo que pidió.');
+    expect(diagnosticoDe(new HttpErrorResponse({ status: 409 })).quePaso).toBe('Los datos cambiaron mientras los veía.');
+    expect(diagnosticoDe(new HttpErrorResponse({ status: 422 })).quePaso).toBe('El servidor no aceptó la petición.');
+    expect(mensajeDeError(new HttpErrorResponse({ status: 500 }))).toBe('El servidor no pudo responder.');
+    for (const estado of [400, 403, 404, 409, 500, 503]) {
+      const { quePaso, porQue, queHacer } = diagnosticoDe(new HttpErrorResponse({ status: estado }));
+      expect(`${quePaso} ${porQue ?? ''} ${queHacer}`).not.toMatch(/\d{3}/);
+    }
+  });
+});
+

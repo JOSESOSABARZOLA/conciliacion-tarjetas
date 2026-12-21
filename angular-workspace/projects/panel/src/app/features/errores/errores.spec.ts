@@ -659,5 +659,48 @@ describe('Errores: el rediseño (UXS-08; incremento 5a)', () => {
     await estable();
     expect(TestBed.inject(Router).url).toContain('motivo=SIN_REGISTRO');
   });
+
+  it('CP-RNF070-202 la lista carga aparte: su esqueleto mientras llega; si falla, su error con «Volver a intentar», que pide solo la lista (F4 y F3, AP-476)', async () => {
+    await TestBed.configureTestingModule({
+      imports: [Errores],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: Sesion, useValue: { tieneRol: () => true, usuario: signal({ id: 3, nombre: 'Analista Sintética' }) } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(Errores);
+    fixture.componentRef.setInput('corteId', '7');
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    const estable = async (): Promise<void> => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const elemento = fixture.nativeElement as HTMLElement;
+    const lista = (peticion: { url: string }) => peticion.url === '/api/v1/cortes/7/errores';
+
+    http.expectOne('/api/v1/cortes/7/errores/resumen').flush(RESUMEN);
+    await estable();
+    expect(elemento.querySelector('#titulo-lista')?.textContent).toContain('Todos los errores');
+    expect(elemento.querySelector('section.lista conc-cargando')).not.toBeNull();
+
+    http.expectOne(lista).flush('<html>Bad Gateway</html>', { status: 502, statusText: 'Bad Gateway' });
+    await estable();
+    expect(elemento.querySelector('section.lista conc-cargando')).toBeNull();
+    const fallo = elemento.querySelector('section.lista conc-diagnostico') as HTMLElement;
+    expect(fallo.textContent).toContain('El servidor no pudo responder.');
+    expect(fallo.textContent).not.toContain('502.');
+
+    boton(fallo, 'Volver a intentar').click();
+    await estable();
+    http.expectNone('/api/v1/cortes/7/errores/resumen');
+    http.expectOne(lista).flush(PAGINA);
+    await estable();
+    expect(elemento.querySelector('section.lista table')).not.toBeNull();
+    expect(elemento.querySelector('conc-diagnostico')).toBeNull();
+  });
 });
 
