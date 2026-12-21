@@ -469,7 +469,7 @@ describe('Errores', () => {
     boton(dialogo, 'Conciliar').click();
     await estable();
     http.expectNone('/api/v1/errores/acciones');
-    expect(dialogo.textContent).toContain('Escriba por qué son el mismo cobro.');
+    expect(dialogo.textContent).toContain('Escriba por qué son el mismo cobro: es obligatorio.');
 
     const justificacion = dialogo.querySelector('textarea') as HTMLTextAreaElement;
     justificacion.value = 'Caja lo registró en dos líneas';
@@ -513,7 +513,7 @@ describe('Errores', () => {
     boton(dialogo, 'Aceptar la diferencia').click();
     await estable();
     http.expectNone('/api/v1/errores/acciones');
-    expect(dialogo.textContent).toContain('Elija qué importe va al ERP.');
+    expect(dialogo.textContent).toContain('Elija qué importe va al ERP: es obligatorio.');
 
     (dialogo.querySelector('mat-radio-button[value="CXC"] input') as HTMLInputElement).click();
     await estable();

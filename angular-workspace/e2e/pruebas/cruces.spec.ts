@@ -94,5 +94,29 @@ test.describe('Cruces por confirmar (rediseño, plan §7)', () => {
     const siguiente = sinElPrimero.content[0].matchId;
     await expect(page.locator(`li[data-cruce="${siguiente}"] button.desplegar`)).toBeFocused();
   });
+
+  test('CP-RNF070-210 a 390 px, las acciones de la ventana se reparten el ancho, «Cancelar» primero; la ventana es modal (F20 y F17, AP-476)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { sinRespuesta } = await conApiSintetica(page, apiDeLosCruces7());
+    await page.goto('/cortes/7/cruces-propuestos');
+
+    await page.getByRole('article', { name: 'Vale 596700 · USD 243,41' }).getByRole('button', { name: 'Rechazar' }).click();
+    const ventana = page.getByRole('dialog', { name: 'Rechazar el cruce del vale 596700' });
+    await expect(ventana).toHaveAttribute('aria-modal', 'true');
+    const acciones = ventana.locator('.acciones');
+    const cancelar = await acciones.getByRole('button', { name: 'Cancelar' }).boundingBox();
+    const rechazar = await acciones.getByRole('button', { name: 'Rechazar' }).boundingBox();
+    const pie = await acciones.boundingBox();
+    expect(cancelar && rechazar && pie).toBeTruthy();
+    if (cancelar && rechazar && pie) {
+      expect(cancelar.x).toBeLessThan(rechazar.x);
+      // Entre las dos llenan el pie, salvo sus rellenos y el hueco
+      expect(cancelar.width + rechazar.width).toBeGreaterThan(pie.width * 0.8);
+    }
+    await ventana.getByRole('button', { name: 'Cancelar' }).click();
+    expect(sinRespuesta).toEqual([]);
+  });
 });
 

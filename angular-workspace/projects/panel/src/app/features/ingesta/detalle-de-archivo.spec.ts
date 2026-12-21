@@ -57,7 +57,8 @@ describe('DetalleDeArchivo', () => {
     const datos = abrirDialogo.mock.calls[0][1].data;
     expect(datos.titulo).toBe('Anular el archivo');
     expect(datos.destructiva).toBe(true);
-    expect(datos.objeto).toEqual(['entrega.zip · Liquidación del liquidador']);
+    expect(datos.sobretitulo).toBe('entrega.zip · Liquidación del liquidador');
+    expect(datos.irreversible).toBe(true);
     const anular = TestBed.inject(HttpTestingController).expectOne('/api/v1/archivos/5/anular');
     expect(anular.request.body).toEqual({ motivo: 'Semana equivocada' });
     anular.flush({ ...ENTREGA, estado: 'ANULADO' });

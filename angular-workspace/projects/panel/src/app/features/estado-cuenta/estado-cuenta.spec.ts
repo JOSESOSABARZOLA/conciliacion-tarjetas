@@ -321,7 +321,7 @@ describe('EstadoCuenta', () => {
     expect(dialogo.textContent).toContain('No se registra ningún asiento contable');
     boton(dialogo, 'Aceptar con diferencia').click();
     await estable();
-    expect(dialogo.textContent).toContain('Escriba el motivo.');
+    expect(dialogo.textContent).toContain('Escriba el motivo: es obligatorio.');
     http.expectNone('/api/v1/cruces-bancarios/78/confirmar');
 
     const justificacion = dialogo.querySelector('textarea') as HTMLTextAreaElement;
@@ -602,7 +602,11 @@ describe('EstadoCuenta', () => {
     expect(dialogo.textContent).toContain('la fecha de pago será la del último');
     boton(dialogo, 'Elegir como pago').click();
     await estable();
-    expect(dialogo.textContent).toContain('Elija al menos un crédito.');
+    expect(dialogo.textContent).toContain('Marque al menos un crédito: el que es el pago de esta liquidación.');
+    // La liquidación en el encabezado y, al enviar sin marcar, el foco en la primera casilla (F8 y F12, AP-476)
+    expect(dialogo.querySelector('.sobretitulo')?.textContent?.trim()).toMatch(/^Liquidación \S+ · valor a pagar USD /);
+    expect(dialogo.querySelector('fieldset')?.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(dialogo.querySelector('fieldset input[type="checkbox"]'));
     http.expectNone('/api/v1/liquidaciones/32/decidir-acreditacion');
 
     dialogo.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((marca) => marca.click());
@@ -634,7 +638,7 @@ describe('EstadoCuenta', () => {
     expect(dialogo.textContent).toContain('Los 2 créditos posibles quedan descartados');
     boton(dialogo, 'Ninguno es el pago').click();
     await estable();
-    expect(dialogo.textContent).toContain('Escriba el motivo.');
+    expect(dialogo.textContent).toContain('Escriba el motivo: es obligatorio.');
     http.expectNone('/api/v1/liquidaciones/32/decidir-acreditacion');
 
     const motivo = dialogo.querySelector('textarea') as HTMLTextAreaElement;

@@ -8,6 +8,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { ErrorDeConciliacion, ImporteAlErp } from '../../core/api/contrato';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Dialogo } from '../../shared/dialogo/dialogo';
+import { Icono } from '../../shared/icono/icono';
 
 /** Lo que decidió la analista al aceptar una diferencia de valor. */
 export interface DiferenciaAceptada {
@@ -29,6 +30,7 @@ export interface DiferenciaAceptada {
     MatInputModule,
     MatRadioModule,
     ImportePipe,
+    Icono,
   ],
   template: `
     <form class="dialogo-formulario" [formGroup]="formulario" (ngSubmit)="confirmar()">
@@ -59,13 +61,13 @@ export interface DiferenciaAceptada {
           >
         </mat-radio-group>
         @if (importeAlErp.touched && importeAlErp.invalid) {
-          <p class="error-de-campo" role="alert">Elija qué importe va al ERP.</p>
+          <p class="error-de-campo" role="alert"><conc-icono nombre="exclamacion" />Elija qué importe va al ERP: es obligatorio.</p>
         }
-        <mat-form-field appearance="outline" class="campo">
-          <mat-label>Justificación</mat-label>
+        <mat-form-field appearance="outline" class="campo" hideRequiredMarker>
+          <mat-label>Justificación (obligatorio)</mat-label>
           <textarea matInput formControlName="justificacion" rows="3" maxlength="500"></textarea>
           @if (justificacion.touched && justificacion.invalid) {
-            <mat-error>Escriba por qué se acepta la diferencia.</mat-error>
+            <mat-error><conc-icono nombre="exclamacion" />Escriba por qué se acepta la diferencia: es obligatorio.</mat-error>
           }
         </mat-form-field>
         <ng-container ngProjectAs="[dialogo-acciones]">
@@ -86,8 +88,12 @@ export interface DiferenciaAceptada {
       flex-direction: column;
       margin-bottom: var(--conc-espacio-4);
     }
-    .error-de-campo {
-      color: var(--conc-peligro);
+    /* Con error, este va pegado a las opciones y el aire, debajo, antes del campo */
+    .opciones:has(+ .error-de-campo) {
+      margin-bottom: 0;
+    }
+    .opciones + .error-de-campo {
+      margin-bottom: var(--conc-espacio-4);
     }
   `,
 })

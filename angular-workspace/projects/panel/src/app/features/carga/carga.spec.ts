@@ -260,7 +260,7 @@ describe('Carga', () => {
   });
 
   it('CP-RNF070-62 salir a media carga pide confirmarlo, con lo que pasará en cada fase; sin carga, sale sin preguntar', async () => {
-    const { componente, avanzar, abrir, peticion } = await cargaEnviada({ motivo: null });
+    const { componente, avanzar, abrir, peticion } = await cargaEnviada(true);
 
     expect(await componente.puedeSalir()).toBe(true);
     expect(abrir).toHaveBeenLastCalledWith(

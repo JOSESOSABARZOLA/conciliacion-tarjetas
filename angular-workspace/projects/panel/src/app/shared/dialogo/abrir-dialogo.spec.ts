@@ -8,6 +8,9 @@ describe('abrirDialogo y su configuración (N-01, AP-472)', () => {
     expect(mediana.maxWidth).toBe('90vw');
     expect(mediana.maxHeight).toBe('calc(100dvh - 64px)');
     expect(mediana.ariaLabelledBy).toBe(`${mediana.id}-titulo`);
+    // CP-RNF070-207: modal de verdad, como el panel encima (F17, AP-476); el CDK lo deja en falso por omisión
+    expect(mediana.ariaModal).toBe(true);
+    expect(configuracionDeDialogo('grande', undefined, true).ariaModal).toBe(true);
     expect(mediana.disableClose).toBe(true);
     expect(mediana.data).toEqual({ dato: 1 });
     expect(mediana.enterAnimationDuration).toBe('200ms');

@@ -170,10 +170,11 @@ export class DetalleDeArchivo {
     const archivo = this.datos().archivo;
     const motivo = await justificar(this.dialogo, {
       titulo: 'Anular el archivo',
+      sobretitulo: `${archivo.nombreOriginal} · ${this.datos().tipo}`,
       consecuencia: this.consecuenciaDeAnular(),
-      objeto: [`${archivo.nombreOriginal} · ${this.datos().tipo}`],
       accion: 'Anular',
       destructiva: true,
+      irreversible: true,
       etiqueta: 'Motivo de la anulación',
       guardar: async (texto) => {
         try {

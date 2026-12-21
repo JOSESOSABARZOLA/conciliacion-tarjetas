@@ -507,7 +507,8 @@ export class CrucesPropuestos implements OnInit {
   protected async rechazar(cruce: CrucePropuesto): Promise<void> {
     const indice = this.indiceDe(cruce);
     const motivo = await justificar(this.dialogo, {
-      titulo: 'Rechazar el cruce propuesto',
+      titulo: cruce.vale.voucher ? `Rechazar el cruce del vale ${cruce.vale.voucher}` : 'Rechazar el cruce propuesto',
+      sobretitulo: `Vale ${cruce.vale.voucher ?? '—'} · ${formatearImporte(cruce.vale.valor)}`,
       consecuencia:
         'El vale vuelve a la bandeja de errores y este par no se vuelve a proponer. Queda quién lo rechazó y por qué.',
       objeto: this.resumen(cruce).map((dato) => `${dato.etiqueta}: ${dato.valor}`),
@@ -544,7 +545,7 @@ export class CrucesPropuestos implements OnInit {
         'Cada vale queda conciliado con su cuenta por cobrar y entra en el archivo para el ERP. Queda quién los confirmó.',
       accion: 'Confirmar',
     });
-    if (respuesta === null) {
+    if (!respuesta) {
       return;
     }
     await this.hacer(null, async () => {

@@ -9,6 +9,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { LiquidacionContraEstadoDeCuenta } from '../../core/api/contrato';
 import { Dialogo } from '../../shared/dialogo/dialogo';
+import { formatearImporte } from '../../shared/formato/formatos';
+import { Icono } from '../../shared/icono/icono';
 
 /** Lo elegido: los créditos que son el pago y, si lo hay, por qué se acepta la diferencia. */
 export interface PagoElegido {
@@ -32,21 +34,20 @@ export interface PagoElegido {
     MatCheckboxModule,
     MatFormFieldModule,
     MatInputModule,
+    Icono,
   ],
   template: `
     <form class="dialogo-formulario" [formGroup]="formulario" (ngSubmit)="elegir()">
-      <conc-dialogo #marco titulo="Elegir el pago">
-        <dl class="datos">
-          <dt>Liquidación</dt>
-          <dd>{{ linea.numeroLiquidacion ?? linea.liquidacionId }}</dd>
-          <dt>Valor a pagar</dt>
-          <dd class="importe">{{ linea.valorEsperado | importe }}</dd>
-        </dl>
+      <conc-dialogo #marco titulo="Elegir el pago" [sobretitulo]="sobretitulo">
         <p>
           Marque el crédito que es el pago de esta liquidación. Si el liquidador partió el pago en varios depósitos,
           márquelos todos: la fecha de pago será la del último.
         </p>
-        <fieldset class="creditos" [attr.aria-describedby]="sinEleccion() ? 'sin-eleccion' : null">
+        <fieldset
+          class="creditos"
+          [attr.aria-invalid]="sinEleccion() ? 'true' : null"
+          [attr.aria-describedby]="sinEleccion() ? 'sin-eleccion' : null"
+        >
           <legend>Créditos posibles</legend>
           @for (credito of linea.creditos?.movimientos ?? []; track credito.partidaId) {
             <mat-checkbox [formControl]="marcas[credito.partidaId]">
@@ -57,10 +58,11 @@ export interface PagoElegido {
               }
             </mat-checkbox>
           }
+          <!-- El error, dentro de su grupo: junto a las casillas y no junto al campo de abajo -->
+          @if (sinEleccion()) {
+            <p id="sin-eleccion" class="error-de-campo" role="alert"><conc-icono nombre="exclamacion" />Marque al menos un crédito: el que es el pago de esta liquidación.</p>
+          }
         </fieldset>
-        @if (sinEleccion()) {
-          <p id="sin-eleccion" class="error" role="alert">Elija al menos un crédito.</p>
-        }
         <mat-form-field appearance="outline" class="campo">
           <mat-label>Justificación (si lo elegido no suma el valor a pagar)</mat-label>
           <textarea matInput formControlName="justificacion" rows="3" maxlength="500"></textarea>
@@ -86,14 +88,15 @@ export interface PagoElegido {
       display: block;
       color: var(--conc-texto-secundario);
     }
-    .error {
-      color: var(--conc-peligro);
-    }
   `,
 })
 export class ElegirElPago {
   private readonly dialogo = inject<MatDialogRef<ElegirElPago, PagoElegido>>(MatDialogRef);
   protected readonly linea = inject<LiquidacionContraEstadoDeCuenta>(MAT_DIALOG_DATA);
+  /** La liquidación y lo que se debía pagar, en el encabezado (F8, AP-476). */
+  protected readonly sobretitulo =
+    `Liquidación ${this.linea.numeroLiquidacion ?? this.linea.liquidacionId} · valor a pagar ` +
+    formatearImporte(this.linea.valorEsperado);
 
   /** Una marca por cada crédito posible, por su id. */
   protected readonly marcas: Record<number, FormControl<boolean>> = Object.fromEntries(

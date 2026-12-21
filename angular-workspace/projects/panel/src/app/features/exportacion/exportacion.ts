@@ -30,7 +30,7 @@ import { ExportacionesApi } from '../../core/api/exportaciones-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { CicloDeExportacion } from './ciclo-de-exportacion';
-import { DocumentoDelErp, RegistrarDocumento } from './registrar-documento';
+import { DatosDelRegistro, DocumentoDelErp, RegistrarDocumento } from './registrar-documento';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { aFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
 import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
@@ -388,7 +388,9 @@ export class Exportacion implements OnInit {
   }
 
   protected async registrarDocumento(exportacion: ExportacionDeLaApi): Promise<void> {
-    const documento = await abrirDialogo<RegistrarDocumento, void, DocumentoDelErp>(this.dialogo, RegistrarDocumento, 'mediano');
+    const documento = await abrirDialogo<RegistrarDocumento, DatosDelRegistro, DocumentoDelErp>(this.dialogo, RegistrarDocumento, 'mediano', {
+      archivo: exportacion.nombre,
+    });
     if (!documento) {
       return;
     }
@@ -404,8 +406,8 @@ export class Exportacion implements OnInit {
   protected async registrarRechazo(exportacion: ExportacionDeLaApi): Promise<void> {
     const detalle = await justificar(this.dialogo, {
       titulo: 'Registrar el rechazo del ERP',
+      sobretitulo: exportacion.nombre,
       consecuencia: 'El archivo queda rechazado. Para volver a exportar sus vales, anúlelo después.',
-      objeto: [exportacion.nombre],
       accion: 'Registrar',
       destructiva: true,
       etiqueta: 'Qué dijo el ERP',
@@ -429,8 +431,8 @@ export class Exportacion implements OnInit {
   protected async anular(exportacion: ExportacionDeLaApi): Promise<void> {
     const motivo = await justificar(this.dialogo, {
       titulo: 'Anular el archivo',
+      sobretitulo: exportacion.nombre,
       consecuencia: 'Sus vales vuelven a conciliados y se pueden exportar en un archivo nuevo. Queda quién y por qué.',
-      objeto: [exportacion.nombre],
       accion: 'Anular',
       destructiva: true,
       casilla: {

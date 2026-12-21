@@ -25,7 +25,8 @@ function menosMovimiento(): boolean {
  * - por debajo de 720 px, al ancho con 12 px de margen; el grande, a pantalla entera y sin radio;
  * - el alto, como mucho el de la pantalla menos 32 px por lado;
  * - entra subiendo 8 px en 200 ms (el desplazamiento lo pone el tema); sin movimiento si el sistema lo pide;
- * - el título enlazado por `aria-labelledby`: `conc-dialogo` lo pone con el id de la ventana;
+ * - el título enlazado por `aria-labelledby`: `conc-dialogo` lo pone con el id de la ventana, y `aria-modal="true"`, que
+ *   el CDK deja en falso por omisión, como el panel encima (DESIGN.md, Ventanas · Semántica; F17, AP-476);
  * - `disableClose`: Esc y el velo los atiende `conc-dialogo`, que no cierra mientras guarda ni pierde lo escrito.
  */
 export function configuracionDeDialogo<D>(tamano: TamanoDeDialogo, datos?: D, estrecha = esEstrecha()): MatDialogConfig<D> {
@@ -33,6 +34,7 @@ export function configuracionDeDialogo<D>(tamano: TamanoDeDialogo, datos?: D, es
   const comun: MatDialogConfig<D> = {
     id,
     ariaLabelledBy: `${id}-titulo`,
+    ariaModal: true,
     data: datos,
     disableClose: true,
     autoFocus: 'dialog',

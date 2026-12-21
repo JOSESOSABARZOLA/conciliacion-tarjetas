@@ -65,13 +65,13 @@
       </ul>
     }
     <form class="campos" [formGroup]="formulario" (ngSubmit)="generar()">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Fecha contable</mat-label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
+        <mat-label>Fecha contable (obligatorio)</mat-label>
         <input matInput [matDatepicker]="calendarioFechaContable" formControlName="fechaContable" placeholder="dd/mm/aaaa" />
         <mat-datepicker-toggle matIconSuffix [for]="calendarioFechaContable" />
         <mat-datepicker #calendarioFechaContable />
         @if (fechaContable.touched && fechaContable.invalid) {
-          <mat-error>Elija la fecha contable</mat-error>
+          <mat-error><conc-icono nombre="exclamacion" />Elija la fecha contable: es obligatoria.</mat-error>
         }
       </mat-form-field>
       <mat-checkbox formControlName="confirmarParcial">

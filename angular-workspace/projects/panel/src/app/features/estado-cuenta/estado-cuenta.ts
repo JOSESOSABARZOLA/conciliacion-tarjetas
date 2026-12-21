@@ -612,7 +612,6 @@ export class EstadoCuenta implements OnInit {
         'La liquidación queda conciliada con el banco con esta diferencia. No se registra ningún asiento contable, y la ' +
         'diferencia sigue en el reporte para el banco.',
       objeto: [
-        `Liquidación ${linea.numeroLiquidacion ?? linea.liquidacionId}`,
         `Valor a pagar: ${formatearImporte(linea.valorEsperado)}`,
         `Monto acreditado: ${formatearImporte(linea.acreditacion?.monto)}`,
         `Diferencia: ${formatearImporte(linea.diferencia)}`,
@@ -631,7 +630,6 @@ export class EstadoCuenta implements OnInit {
     await this.conJustificacion(linea, {
       titulo: 'Rechazar el cruce',
       consecuencia: 'La acreditación no se asigna a esta liquidación y el par no se vuelve a proponer. Queda quién y por qué.',
-      objeto: [`Liquidación ${linea.numeroLiquidacion ?? linea.liquidacionId}`],
       accion: 'Rechazar',
       destructiva: true,
       hacer: async (motivo) => {
@@ -650,7 +648,7 @@ export class EstadoCuenta implements OnInit {
     datos: {
       titulo: string;
       consecuencia: string;
-      objeto: string[];
+      objeto?: string[];
       accion: string;
       destructiva: boolean;
       etiqueta?: string;
@@ -661,6 +659,8 @@ export class EstadoCuenta implements OnInit {
     const indice = this.lineasDeLaPagina().findIndex((una) => una.liquidacionId === linea.liquidacionId);
     const motivo = await justificar(this.dialogo, {
       ...datos,
+      // La liquidación, en el encabezado de la ventana (F8, AP-476)
+      sobretitulo: `Liquidación ${linea.numeroLiquidacion ?? linea.liquidacionId}`,
       guardar: async (texto) => {
         try {
           aviso = await datos.hacer(texto);
@@ -729,7 +729,6 @@ export class EstadoCuenta implements OnInit {
         `Los ${linea.creditos?.movimientos?.length ?? 0} créditos posibles quedan descartados para la liquidación ` +
         `${linea.numeroLiquidacion ?? linea.liquidacionId}, que queda sin acreditación: sus vales siguen esperando al ` +
         'banco. Queda quién y por qué.',
-      objeto: [`Liquidación ${linea.numeroLiquidacion ?? linea.liquidacionId}`],
       accion: 'Ninguno es el pago',
       destructiva: true,
       hacer: async (motivo) => {

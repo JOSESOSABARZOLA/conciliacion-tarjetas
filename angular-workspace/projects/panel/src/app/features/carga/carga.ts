@@ -622,7 +622,7 @@ export class Carga implements OnInit, SalidaConfirmable {
             accion: 'Salir',
           },
     );
-    return respuesta !== null;
+    return respuesta;
   }
 
   private mostrar(resultado: ResultadoDeCarga): void {

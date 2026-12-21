@@ -1,5 +1,6 @@
 import { afterNextRender, Component, ElementRef, inject, Injector, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatRadioModule } from '@angular/material/radio';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { firstValueFrom, Observable } from 'rxjs';
 import { CandidataDeCruce, CrucePropuesto } from '../../core/api/contrato';
@@ -7,7 +8,9 @@ import { diagnosticoDe } from '../../core/http/problema';
 import { Cargando } from '../../shared/cargando/cargando';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
-import { ImportePipe } from '../../shared/formato/importe-pipe';
+import { datosEnPalabras } from '../../shared/formato/datos-del-cruce';
+import { formatearImporte } from '../../shared/formato/formatos';
+import { Icono } from '../../shared/icono/icono';
 import { Dialogo } from '../../shared/dialogo/dialogo';
 
 /** Lo que recibe el diálogo: el cruce y cómo pedir sus candidatas, que se cargan ya con la ventana abierta. */
@@ -26,13 +29,11 @@ export interface DatosDeLaEleccion {
  */
 @Component({
   selector: 'conc-elegir-candidata',
-  imports: [Dialogo, MatButtonModule, FechaPipe, ImportePipe, Cargando, TarjetaDeDiagnostico],
+  imports: [Dialogo, MatButtonModule, MatRadioModule, FechaPipe, Cargando, TarjetaDeDiagnostico, Icono],
   template: `
-    <conc-dialogo #marco titulo="Elegir la cuenta por cobrar">
+    <conc-dialogo #marco titulo="Elegir la cuenta por cobrar" [sobretitulo]="sobretitulo">
       <p>
-        Vale {{ datos.cruce.vale.voucher ?? '—' }} del lote {{ datos.cruce.vale.lote ?? '—' }}, del
-        {{ datos.cruce.vale.fecha | fecha }}, por {{ datos.cruce.vale.valor | importe }}, con la autorización
-        {{ datos.cruce.vale.autorizacion ?? '—' }}.
+        El vale es del {{ datos.cruce.vale.fecha | fecha }} y tiene la autorización {{ datos.cruce.vale.autorizacion ?? '—' }}.
       </p>
       <p>Todas tienen su lote, su número de vale y su valor. El vale y la cuenta por cobrar no se modifican.</p>
       @if (candidatas(); as lista) {
@@ -49,14 +50,15 @@ export interface DatosDeLaEleccion {
           </thead>
           <tbody>
             @for (candidata of lista; track candidata.cuentaPorCobrar.partidaId) {
-              <tr>
+              @let id = candidata.cuentaPorCobrar.partidaId;
+              <!-- Toda la fila elige (F6, AP-476); con el teclado, el radio, que es lo que recibe el foco -->
+              <tr class="eligible" [class.elegida]="elegida() === id" (click)="elegida.set(id)">
                 <td>
-                  <input
-                    type="radio"
+                  <mat-radio-button
                     name="candidata"
-                    [attr.aria-label]="'Elegir el asiento ' + (candidata.cuentaPorCobrar.asiento ?? candidata.cuentaPorCobrar.partidaId)"
-                    [checked]="elegida() === candidata.cuentaPorCobrar.partidaId"
-                    (change)="elegida.set(candidata.cuentaPorCobrar.partidaId)"
+                    [aria-label]="'Elegir el asiento ' + (candidata.cuentaPorCobrar.asiento ?? id)"
+                    [checked]="elegida() === id"
+                    (change)="elegida.set(id)"
                   />
                 </td>
                 <td>
@@ -67,7 +69,11 @@ export interface DatosDeLaEleccion {
                 </td>
                 <td>{{ candidata.cuentaPorCobrar.fecha | fecha }}</td>
                 <td>{{ candidata.cuentaPorCobrar.autorizacion ?? '—' }}</td>
-                <td>{{ candidata.noCoinciden.length === 0 ? 'Nada' : candidata.noCoinciden.join(', ') }}</td>
+                @if (candidata.noCoinciden.length === 0) {
+                  <td>Nada</td>
+                } @else {
+                  <td class="no-coincide"><conc-icono nombre="exclamacion" />{{ enPalabras(candidata.noCoinciden) }}</td>
+                }
               </tr>
             }
           </tbody>
@@ -83,6 +89,19 @@ export interface DatosDeLaEleccion {
       </ng-container>
     </conc-dialogo>
   `,
+  styles: `
+    .eligible {
+      cursor: pointer;
+    }
+    /* Lo que no coincide, como en la tarjeta del cruce: en palabras, en Peligro y con icono (F6, AP-476) */
+    .no-coincide {
+      color: var(--conc-peligro);
+      font-weight: 600;
+    }
+    .no-coincide conc-icono {
+      margin-right: var(--conc-espacio-1);
+    }
+  `,
 })
 export class ElegirCandidata {
   private readonly dialogo = inject<MatDialogRef<ElegirCandidata, number>>(MatDialogRef);
@@ -95,6 +114,11 @@ export class ElegirCandidata {
   protected readonly elegida = signal(this.datos.cruce.cuentaPorCobrar.partidaId);
   protected readonly candidatas = signal<CandidataDeCruce[] | null>(null);
   protected readonly fallo = signal<Diagnostico | null>(null);
+  /** El vale, en el encabezado: sobre qué se elige (F8, AP-476). */
+  protected readonly sobretitulo =
+    `Vale ${this.datos.cruce.vale.voucher ?? '—'} · ${formatearImporte(this.datos.cruce.vale.valor)} · lote ` +
+    (this.datos.cruce.vale.lote ?? '—');
+  protected readonly enPalabras = datosEnPalabras;
 
   constructor() {
     void this.cargar();

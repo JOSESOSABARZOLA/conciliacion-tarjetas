@@ -1,10 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { Dialogo } from '../dialogo/dialogo';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { abrirDialogo } from '../dialogo/abrir-dialogo';
 
 /** Un dato de lo que se confirma, ya formateado: la etiqueta y su valor. */
@@ -13,7 +10,10 @@ export interface DatoDelResumen {
   valor: string;
 }
 
-/** Lo que se confirma: título con la acción, la consecuencia, el resumen si hace falta y el motivo (CUI-29). */
+/**
+ * Lo que se confirma: título con la acción, la consecuencia y el resumen si hace falta (CUI-29). Sin motivo: una acción
+ * que lo pide va por `justificar()`, con su ayuda, su «Guardando…» y su error (F23, AP-476).
+ */
 export interface DatosDeConfirmacion {
   titulo: string;
   consecuencia: string;
@@ -21,46 +21,28 @@ export interface DatosDeConfirmacion {
   /** Sobre qué se actúa, para no confirmar a ciegas (DLG-07: el resumen de la propuesta). */
   resumen?: DatoDelResumen[];
   destructiva?: boolean;
-  /** Si se pide el motivo, con qué etiqueta; se queda guardado en la auditoría de la acción. */
-  motivo?: string;
-}
-
-/** La respuesta: confirmada, con el motivo si se pidió. Cancelar devuelve nulo. */
-export interface Confirmada {
-  motivo: string | null;
 }
 
 /** CUI-29: confirmar una acción importante o irreversible. Material atrapa el foco y lo devuelve al cerrar. */
 @Component({
   selector: 'conc-confirmacion',
-  imports: [Dialogo, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [Dialogo, MatButtonModule],
   template: `
-    <form class="dialogo-formulario" [formGroup]="formulario" (ngSubmit)="confirmar()">
-      <conc-dialogo #marco [titulo]="datos.titulo">
-        @if (datos.resumen?.length) {
-          <dl class="resumen">
-            @for (dato of datos.resumen; track dato.etiqueta) {
-              <dt>{{ dato.etiqueta }}</dt>
-              <dd>{{ dato.valor }}</dd>
-            }
-          </dl>
-        }
-        <p>{{ datos.consecuencia }}</p>
-        @if (datos.motivo) {
-          <mat-form-field appearance="outline" class="campo">
-            <mat-label>{{ datos.motivo }} (obligatorio)</mat-label>
-            <textarea matInput formControlName="motivo" rows="3" maxlength="500"></textarea>
-            @if (motivo.touched && motivo.invalid) {
-              <mat-error>Escriba el motivo.</mat-error>
-            }
-          </mat-form-field>
-        }
-        <ng-container ngProjectAs="[dialogo-acciones]">
-          <button mat-button type="button" (click)="marco.pedirCierre()">Cancelar</button>
-          <button mat-flat-button type="submit" [class.boton-peligro]="datos.destructiva">{{ datos.accion }}</button>
-        </ng-container>
-      </conc-dialogo>
-    </form>
+    <conc-dialogo #marco [titulo]="datos.titulo">
+      @if (datos.resumen?.length) {
+        <dl class="resumen">
+          @for (dato of datos.resumen; track dato.etiqueta) {
+            <dt>{{ dato.etiqueta }}</dt>
+            <dd>{{ dato.valor }}</dd>
+          }
+        </dl>
+      }
+      <p>{{ datos.consecuencia }}</p>
+      <ng-container ngProjectAs="[dialogo-acciones]">
+        <button mat-button type="button" (click)="marco.pedirCierre()">Cancelar</button>
+        <button mat-flat-button type="button" [class.boton-peligro]="datos.destructiva" (click)="confirmar()">{{ datos.accion }}</button>
+      </ng-container>
+    </conc-dialogo>
   `,
   styles: `
     .resumen {
@@ -78,31 +60,15 @@ export interface Confirmada {
   `,
 })
 export class Confirmacion {
-  private readonly dialogo = inject<MatDialogRef<Confirmacion, Confirmada>>(MatDialogRef);
+  private readonly dialogo = inject<MatDialogRef<Confirmacion, true>>(MatDialogRef);
   protected readonly datos = inject<DatosDeConfirmacion>(MAT_DIALOG_DATA);
 
-  protected readonly motivo = new FormControl('', {
-    nonNullable: true,
-    validators: this.datos.motivo ? [Validators.required, Validators.maxLength(500)] : [],
-  });
-  /** Con su grupo: un formulario sin [formGroup] se enviaría de forma nativa y recargaría la página. */
-  protected readonly formulario = new FormGroup({ motivo: this.motivo });
-
   protected confirmar(): void {
-    const texto = this.motivo.value.trim();
-    if (this.datos.motivo && (this.motivo.invalid || texto === '')) {
-      this.motivo.markAsTouched();
-      return;
-    }
-    this.dialogo.close({ motivo: this.datos.motivo ? texto : null });
+    this.dialogo.close(true);
   }
 }
 
-/**
- * Abre la confirmación y espera la respuesta: nulo si se cancela, con Escape, fuera del diálogo o con «Cancelar», que
- * cierra con un texto vacío.
- */
-export async function confirmar(dialogo: MatDialog, datos: DatosDeConfirmacion): Promise<Confirmada | null> {
-  const respuesta: unknown = await abrirDialogo<Confirmacion, DatosDeConfirmacion, Confirmada>(dialogo, Confirmacion, 'pequeno', datos);
-  return typeof respuesta === 'object' && respuesta !== null ? (respuesta as Confirmada) : null;
+/** Abre la confirmación y espera la respuesta: si se confirmó. Escape, el velo, cerrar o «Cancelar» la dejan en falso. */
+export async function confirmar(dialogo: MatDialog, datos: DatosDeConfirmacion): Promise<boolean> {
+  return (await abrirDialogo<Confirmacion, DatosDeConfirmacion, true>(dialogo, Confirmacion, 'pequeno', datos)) === true;
 }

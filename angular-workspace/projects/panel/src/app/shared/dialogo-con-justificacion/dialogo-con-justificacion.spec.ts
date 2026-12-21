@@ -94,5 +94,21 @@ describe('DialogoConJustificacion (UXC-10; UXR-10)', () => {
     await enviar();
     expect(cerrar).toHaveBeenCalledWith('Archivo duplicado');
   });
+
+  it('CP-RNF070-208 lo que no se puede deshacer va en una alerta antes del campo; el sobretítulo dice sobre qué (F8 y F9, AP-476)', async () => {
+    const { elemento } = await abrir({ ...RECHAZAR, objeto: undefined, sobretitulo: 'entrega.zip · Liquidación', irreversible: true });
+
+    expect(elemento.querySelector('.sobretitulo')?.textContent?.trim()).toBe('entrega.zip · Liquidación');
+    const alerta = elemento.querySelector('conc-alerta') as HTMLElement;
+    expect(alerta.querySelector('.titulo')?.textContent?.trim()).toBe('No se puede deshacer');
+    expect(alerta.textContent).toContain('La liquidación vuelve a quedar sin acreditación.');
+    expect(alerta.compareDocumentPosition(elemento.querySelector('mat-form-field') as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('CP-RNF070-208 sin «irreversible», la consecuencia es un párrafo y no hay alerta', async () => {
+    const { elemento } = await abrir(RECHAZAR);
+    expect(elemento.querySelector('conc-alerta')).toBeNull();
+    expect(elemento.querySelector('.sobretitulo')).toBeNull();
+  });
 });
 

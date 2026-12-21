@@ -249,7 +249,7 @@ export class Sobrantes implements OnInit {
         valor: `${formatearImporte(sobrante.valor)} · ${formatearFecha(sobrante.fecha)} · ${sobrante.bancoLiquidador}`,
       })),
     });
-    if (respuesta === null) {
+    if (!respuesta) {
       return;
     }
     this.trabajando.set(true);
@@ -284,7 +284,7 @@ export class Sobrantes implements OnInit {
       titulo: 'Devolver el sobrante a errores',
       consecuencia:
         'El sobrante se anula y su vale vuelve a la bandeja de errores con un error nuevo. Queda quién y por qué.',
-      objeto: [`Sobrante ${sobrante.id}: ${formatearImporte(sobrante.valor)} · ${formatearFecha(sobrante.fecha)} · ${sobrante.bancoLiquidador}`],
+      sobretitulo: `Sobrante ${sobrante.id}: ${formatearImporte(sobrante.valor)} · ${formatearFecha(sobrante.fecha)} · ${sobrante.bancoLiquidador}`,
       accion: 'Devolver',
       destructiva: true,
       etiqueta: 'Motivo',

@@ -182,6 +182,33 @@ describe('CrucesPropuestos', () => {
     expect(peticion.request.body).toEqual({ partidaElegidaId: 950 });
   });
 
+  it('CP-RNF070-209 la ventana dice el vale arriba, lo que no coincide en palabras y en Peligro, y toda la fila elige (F6 y F8, AP-476)', async () => {
+    const { http, estable, elemento } = await abrir(true);
+
+    boton(elemento, 'Elegir otra').click();
+    await estable();
+    http.expectOne('/api/v1/matches/42/candidatas').flush({ candidatas: CANDIDATAS });
+    await estable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.querySelector('.sobretitulo')?.textContent).toMatch(/^Vale \S+ · USD [\d.,]+ · lote \S+$/);
+    const filas = dialogo.querySelectorAll<HTMLTableRowElement>('tbody tr');
+    expect(Array.from(filas).map((fila) => fila.querySelector('.no-coincide')?.textContent?.trim())).toEqual([
+      'autorización',
+      'autorización y fecha',
+    ]);
+    expect(dialogo.querySelectorAll('mat-radio-button').length).toBe(CANDIDATAS.length);
+    expect(filas[0].classList).toContain('elegida');
+
+    (filas[1].querySelector('td:last-child') as HTMLElement).click();
+    await estable();
+    expect(filas[1].classList).toContain('elegida');
+    expect(filas[0].classList).not.toContain('elegida');
+    expect((filas[1].querySelector('input[type="radio"]') as HTMLInputElement).checked).toBe(true);
+    boton(dialogo, 'Cruzar con la elegida').click();
+    await estable();
+    expect(http.expectOne('/api/v1/matches/42/confirmar').request.body).toEqual({ partidaElegidaId: 950 });
+  });
+
   it('CP-RNF070-203 «Elegir otra» abre la ventana enseguida y carga dentro; si falla, el error va en la ventana con «Volver a intentar» (F7, AP-476)', async () => {
     const { http, estable, elemento } = await abrir(true);
 
@@ -408,6 +435,9 @@ describe('CrucesPropuestos', () => {
     boton(elemento.querySelectorAll('.cruce')[0], 'Rechazar').click();
     await estable();
     const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    // El vale, en el encabezado y en el título (F8, AP-476)
+    expect(dialogo.querySelector('h2')?.textContent?.trim()).toBe('Rechazar el cruce del vale 450021');
+    expect(dialogo.querySelector('.sobretitulo')?.textContent?.trim()).toBe('Vale 450021 · USD 125,40');
     // El par, en las líneas del diálogo común con justificación (UXC-10)
     const resumen = Array.from(dialogo.querySelectorAll('.objeto li')).map((li) => li.textContent?.trim());
     expect(resumen).toContain('Número de vale: 450021, lote 777001');

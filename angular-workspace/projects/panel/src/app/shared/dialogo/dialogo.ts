@@ -25,13 +25,16 @@ const TEXTOS = ['textarea', 'input:not([type])', 'input[type="text"]', 'input[ty
 
 /**
  * Los campos no válidos tras enviar. Material no marca `aria-invalid` en un obligatorio vacío (lo dice `aria-required`):
- * su `mat-form-field` sí queda en estado de error.
+ * su `mat-form-field` sí queda en estado de error. Un grupo de casillas no válido (`fieldset` con `aria-invalid`) lleva el
+ * foco a su primera casilla, y una casilla obligatoria sin marcar, a ella (F12, AP-476).
  */
 const NO_VALIDOS = [
   '.mat-form-field-invalid input',
   '.mat-form-field-invalid textarea',
   '.mat-form-field-invalid mat-select',
-  '[aria-invalid="true"]',
+  'fieldset[aria-invalid="true"] input',
+  'mat-checkbox.ng-invalid.ng-touched input',
+  ':not(fieldset)[aria-invalid="true"]',
 ];
 
 /** Los mismos selectores, solo dentro del contenido de la ventana. */

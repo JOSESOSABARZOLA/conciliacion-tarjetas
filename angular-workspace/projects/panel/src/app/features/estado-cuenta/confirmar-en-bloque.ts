@@ -6,6 +6,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { ConfirmacionEnBloque, Dinero, LiquidacionContraEstadoDeCuenta } from '../../core/api/contrato';
 import { Dialogo } from '../../shared/dialogo/dialogo';
+import { Icono } from '../../shared/icono/icono';
 
 /**
  * Qué se confirma en bloque: todas las que cuadran, con el conteo y el monto del backend, o las elegidas, cada una con su
@@ -28,7 +29,7 @@ export type ResultadoDelBloque = { hecho: ConfirmacionEnBloque } | { error: unkn
  */
 @Component({
   selector: 'conc-confirmar-en-bloque',
-  imports: [Dialogo, ImportePipe, ReactiveFormsModule, MatButtonModule, MatCheckboxModule],
+  imports: [Dialogo, ImportePipe, ReactiveFormsModule, MatButtonModule, MatCheckboxModule, Icono],
   template: `
     <conc-dialogo #marco [titulo]="titulo" [ocupado]="confirmando()">
       <p>
@@ -61,7 +62,7 @@ export type ResultadoDelBloque = { hecho: ConfirmacionEnBloque } | { error: unkn
         Revisé el estado de cuenta y confirmo que estos pagos corresponden a sus liquidaciones.
       </mat-checkbox>
       @if (sinRevisar()) {
-        <p class="error" role="alert">Marque que revisó el estado de cuenta para confirmar.</p>
+        <p class="error-de-campo" role="alert"><conc-icono nombre="exclamacion" />Marque que revisó el estado de cuenta para confirmar.</p>
       }
       <ng-container ngProjectAs="[dialogo-acciones]">
         <button mat-button type="button" [disabled]="confirmando()" (click)="marco.pedirCierre()">Cancelar</button>

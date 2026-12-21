@@ -15,6 +15,7 @@ import { MatInputModule } from '@angular/material/input';
 import { ErrorDeConciliacion } from '../../core/api/contrato';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Dialogo } from '../../shared/dialogo/dialogo';
+import { Icono } from '../../shared/icono/icono';
 
 /**
  * Conciliar el vale de una partida en varias líneas con todas sus líneas de AX, con la justificación obligatoria
@@ -29,6 +30,7 @@ import { Dialogo } from '../../shared/dialogo/dialogo';
     MatFormFieldModule,
     MatInputModule,
     ImportePipe,
+    Icono,
   ],
   template: `
     <form class="dialogo-formulario" [formGroup]="formulario" (ngSubmit)="confirmar()">
@@ -44,8 +46,8 @@ import { Dialogo } from '../../shared/dialogo/dialogo';
           El vale queda conciliado y va al archivo del ERP con una línea por
           cada cuenta por cobrar. Queda quién lo decidió, cuándo y por qué.
         </p>
-        <mat-form-field appearance="outline" class="campo">
-          <mat-label>Justificación</mat-label>
+        <mat-form-field appearance="outline" class="campo" hideRequiredMarker>
+          <mat-label>Justificación (obligatorio)</mat-label>
           <textarea
             matInput
             formControlName="justificacion"
@@ -53,7 +55,7 @@ import { Dialogo } from '../../shared/dialogo/dialogo';
             maxlength="500"
           ></textarea>
           @if (justificacion.touched && justificacion.invalid) {
-            <mat-error>Escriba por qué son el mismo cobro.</mat-error>
+            <mat-error><conc-icono nombre="exclamacion" />Escriba por qué son el mismo cobro: es obligatorio.</mat-error>
           }
         </mat-form-field>
         <ng-container ngProjectAs="[dialogo-acciones]">

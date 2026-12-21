@@ -94,6 +94,21 @@
   line-height: var(--conc-interlinea-subtitulo);
 }
 
+// El error de un campo o de un grupo, junto a él: icono y texto en Peligro, que dice qué falta y cómo corregirlo, en el
+// paso Ayuda (DESIGN.md, Formularios · Validación; F12 y F13, AP-476). `mat-error` pone su letra; aquí, solo el icono.
+.error-de-campo {
+  margin: var(--conc-espacio-1) 0 0;
+  font: var(--conc-tipo-ayuda);
+  color: var(--conc-peligro);
+}
+
+.error-de-campo,
+mat-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--conc-espacio-1);
+}
+
 .resultado {
   margin-top: var(--conc-espacio-6);
 }
@@ -361,6 +376,20 @@
 // acciones sean las tres partes de la ventana y el contenido se desplace por dentro.
 .dialogo-formulario {
   display: contents;
+}
+
+// La alerta «No se puede deshacer» de una ventana, antes de sus campos (F9, AP-476): con el aire de un párrafo.
+conc-alerta.irreversible {
+  display: block;
+  margin-bottom: var(--conc-espacio-4);
+}
+
+// Por debajo de 720 px, las acciones de una ventana se reparten el ancho, en su orden: la secundaria primero y la
+// principal al final (DESIGN.md, Modales centrales · Móvil; F20, AP-476).
+@include pc.hasta(pc.$medio) {
+  conc-dialogo .acciones > * {
+    flex: 1 1 auto;
+  }
 }
 
 // Una lista con su panel lateral (conc-panel-lateral): al lado en pantalla ancha, encima en la estrecha.
