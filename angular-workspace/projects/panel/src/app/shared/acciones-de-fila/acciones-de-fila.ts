@@ -136,7 +136,7 @@ export class HojaDeAcciones {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatButtonModule, MatMenuModule, Icono],
   template: `
-    @if (acciones().length <= 2) {
+    @if (!soloMenu() && acciones().length <= 2) {
       @for (accion of acciones(); track accion.texto) {
         <button
           mat-button
@@ -149,19 +149,37 @@ export class HojaDeAcciones {
         </button>
       }
     } @else if (enHoja()) {
-      <button mat-button type="button" aria-haspopup="dialog" [attr.aria-label]="titulo()" (click)="abrirHoja()">
-        <conc-icono nombre="mas-opciones" /> Acciones
-      </button>
+      @if (soloMenu()) {
+        <button mat-icon-button type="button" aria-haspopup="dialog" [attr.aria-label]="titulo()" (click)="abrirHoja()">
+          <conc-icono nombre="mas-opciones" />
+        </button>
+      } @else {
+        <button mat-button type="button" aria-haspopup="dialog" [attr.aria-label]="titulo()" (click)="abrirHoja()">
+          <conc-icono nombre="mas-opciones" /> Acciones
+        </button>
+      }
     } @else {
-      <button
-        mat-button
-        type="button"
-        [matMenuTriggerFor]="menu"
-        [attr.aria-label]="titulo()"
-        (menuClosed)="alCerrarElMenu()"
-      >
-        <conc-icono nombre="mas-opciones" /> Acciones
-      </button>
+      @if (soloMenu()) {
+        <button
+          mat-icon-button
+          type="button"
+          [matMenuTriggerFor]="menu"
+          [attr.aria-label]="titulo()"
+          (menuClosed)="alCerrarElMenu()"
+        >
+          <conc-icono nombre="mas-opciones" />
+        </button>
+      } @else {
+        <button
+          mat-button
+          type="button"
+          [matMenuTriggerFor]="menu"
+          [attr.aria-label]="titulo()"
+          (menuClosed)="alCerrarElMenu()"
+        >
+          <conc-icono nombre="mas-opciones" /> Acciones
+        </button>
+      }
       <mat-menu #menu="matMenu">
         @for (accion of acciones(); track accion.texto) {
           <button
@@ -182,6 +200,8 @@ export class HojaDeAcciones {
       display: inline-flex;
       flex-wrap: wrap;
       gap: var(--conc-espacio-1);
+      /* Centrado en su celda: sobre la línea base del texto, la fila crecía 6 px (F24, AP-489) */
+      vertical-align: middle;
     }
     .destructiva {
       color: var(--conc-peligro);
@@ -192,7 +212,15 @@ export class AccionesDeFila {
   readonly acciones = input.required<AccionDeFila[]>();
   /** El nombre de la fila, para el lector de pantalla: «Acciones de cxc-diners-….csv». */
   readonly fila = input('la fila');
-  protected readonly titulo = computed(() => accionesDe(this.fila()));
+  /**
+   * Las demás acciones de una fila que ya muestra una al lado (DESIGN.md, Tablas financieras, regla 6): siempre en el
+   * menú o la hoja, aunque sea una sola, con un botón de icono que se llama «Más acciones de …».
+   */
+  readonly soloMenu = input(false);
+  protected readonly titulo = computed(() => {
+    const titulo = accionesDe(this.fila());
+    return this.soloMenu() ? `Más ${titulo.charAt(0).toLowerCase()}${titulo.slice(1)}` : titulo;
+  });
 
   private readonly hoja = inject(MatBottomSheet);
   /** La opción elegida en el menú: se ejecuta al cerrarse, cuando el foco ya volvió a «Acciones». */

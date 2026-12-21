@@ -2,18 +2,8 @@
 
 // La regla de tolerancia cero, siempre a la vista (AP-277).
 .regla {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--conc-espacio-2);
   margin: calc(-1 * var(--conc-espacio-2)) 0 var(--conc-espacio-6);
-  font-size: var(--conc-tamano-ayuda);
-  line-height: var(--conc-interlinea-ayuda);
-  color: var(--conc-texto-secundario);
-
-  conc-icono {
-    flex: none;
-    margin-top: 1px;
-  }
+  font: var(--conc-tipo-ayuda);
 }
 
 .revisar > p {
@@ -23,19 +13,14 @@
 // Cada liquidación por revisar, con sus créditos y sus acciones debajo (AP-296).
 .pago-por-decidir {
   margin-top: var(--conc-espacio-4);
-  padding: var(--conc-espacio-4);
-  border: 1px solid var(--conc-borde);
-  border-radius: var(--conc-radio-control);
+  padding-top: var(--conc-espacio-4);
+  border-top: var(--conc-borde-ancho) solid var(--conc-separador);
 
   .tabla {
     margin: 0;
   }
 
   caption {
-    caption-side: top;
-    padding: 0 0 var(--conc-espacio-2);
-    text-align: left;
-    font-weight: 600;
     color: var(--conc-texto);
   }
 
@@ -82,12 +67,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--conc-espacio-2);
-  min-height: 0;
   margin: var(--conc-espacio-2) 0;
-
-  &:empty {
-    margin: 0;
-  }
 }
 
 .cuantas-elegidas {
@@ -96,10 +76,6 @@
 
 .eleccion {
   width: 1%;
-}
-
-tr.elegida {
-  background: var(--conc-marca-tenue);
 }
 
 .desglose {
@@ -126,13 +102,6 @@ tr.elegida {
   justify-content: space-between;
   gap: var(--conc-espacio-2) var(--conc-espacio-4);
 
-  h2,
-  p {
-    margin: 0;
-  }
-}
-
-.cabecera-de-seccion {
   margin-bottom: var(--conc-espacio-3);
 }
 
@@ -169,11 +138,6 @@ conc-tarjetas-de-grupo {
   margin-bottom: var(--conc-espacio-4);
 }
 
-tfoot th,
-tfoot td {
-  font-weight: 600;
-}
-
 .nota {
   font-weight: normal;
   color: var(--conc-texto-secundario);
@@ -182,29 +146,13 @@ tfoot td {
 // Los resultados en 0, en una línea bajo los que tienen casos (plan de la iteración 2, 1.12).
 .sin-casos {
   margin: var(--conc-espacio-2) 0 0;
-  font-size: var(--conc-tamano-leyenda);
-  line-height: var(--conc-interlinea-leyenda);
-  color: var(--conc-texto-secundario);
-}
-
-// La acreditación en dos líneas: la fecha arriba, el documento debajo.
-.linea {
-  display: block;
-}
-
-.linea.documento {
-  // El documento no se parte por sus guiones
-  white-space: nowrap;
-  font-family: var(--conc-mono);
-  font-size: var(--conc-tamano-leyenda);
-  line-height: var(--conc-interlinea-leyenda);
+  font: var(--conc-tipo-leyenda);
   color: var(--conc-texto-secundario);
 }
 
 .nota-de-la-tabla {
   margin: var(--conc-espacio-3) 0 0;
-  font-size: var(--conc-tamano-leyenda);
-  line-height: var(--conc-interlinea-leyenda);
+  font: var(--conc-tipo-leyenda);
   color: var(--conc-texto-secundario);
 }
 
@@ -271,35 +219,36 @@ tfoot td {
   }
 }
 
-// Los encabezados agrupados (UXD-19): «Lo que liquidó» y «Lo que acreditó el banco», contiguos y separados por una
-// línea más marcada; las dos cifras que se comparan, en seminegrita.
-.tabla-agrupada {
-  .fila-de-grupos th {
-    position: sticky;
-    top: 0;
-    text-align: center;
-    border-bottom: var(--conc-borde-ancho) solid var(--conc-borde);
+// La liquidación en la columna fija: la flecha de su cálculo y su número, que abre el panel.
+.identificador {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--conc-espacio-1);
+}
+
+.flecha {
+  margin-left: calc(-1 * var(--conc-espacio-2));
+
+  conc-icono {
+    transition: transform var(--conc-duracion-corta) var(--conc-curva);
   }
 
-  .fila-de-grupos + tr th {
-    top: 2.25rem;
-  }
-
-  .grupo-acredito {
-    border-left: 2px solid var(--conc-borde-control);
-  }
-
-  .comparada {
-    font-weight: var(--conc-peso-semi);
-  }
-
-  .con-diferencia {
-    font-weight: var(--conc-peso-semi);
-    color: var(--conc-advertencia);
-
-    conc-icono {
-      margin-right: var(--conc-espacio-1);
-    }
+  &.abierta conc-icono {
+    transform: rotate(90deg);
   }
 }
 
+// El cálculo desplegado, sobre el fondo de la cabecera: se lee como parte de su fila.
+.fila-de-calculo,
+.fila-de-calculo:hover {
+  background: var(--conc-cabecera-tabla);
+}
+
+.con-diferencia {
+  font-weight: var(--conc-peso-semi);
+}
+
+// El total de la diferencia, del mismo tamaño que los otros totales del pie (regla 5).
+.total {
+  font: var(--conc-tipo-dato);
+}

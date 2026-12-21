@@ -1,5 +1,4 @@
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
-import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -7,10 +6,12 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { LiquidacionContraEstadoDeCuenta } from '../../core/api/contrato';
+import { LiquidacionContraEstadoDeCuenta, MovimientoDeEstadoDeCuenta } from '../../core/api/contrato';
 import { Dialogo } from '../../shared/dialogo/dialogo';
-import { formatearImporte } from '../../shared/formato/formatos';
+import { formatearFecha, formatearImporte } from '../../shared/formato/formatos';
 import { Icono } from '../../shared/icono/icono';
+import { Importe } from '../../shared/importe/importe';
+import { CalculoDeLaLiquidacion } from './calculo-de-la-liquidacion';
 
 /** Lo elegido: los créditos que son el pago y, si lo hay, por qué se acepta la diferencia. */
 export interface PagoElegido {
@@ -20,7 +21,8 @@ export interface PagoElegido {
 
 /**
  * Elegir el pago de una liquidación con varias acreditaciones posibles (OPA-085; AP-296): uno o varios de sus créditos,
- * también cuando el liquidador partió el pago en varios depósitos. La pantalla no suma lo elegido (R-10): si no suma lo
+ * también cuando el liquidador partió el pago en varios depósitos. La liquidación y su cálculo van encima de la tabla de
+ * créditos, con sus importes alineados (UXM-20; F29, AP-489). La pantalla no suma lo elegido (R-10): si no suma lo
  * que se debía pagar, el backend pide la justificación y dice la diferencia.
  */
 @Component({
@@ -28,7 +30,8 @@ export interface PagoElegido {
   imports: [
     Dialogo,
     FechaPipe,
-    ImportePipe,
+    CalculoDeLaLiquidacion,
+    Importe,
     ReactiveFormsModule,
     MatButtonModule,
     MatCheckboxModule,
@@ -43,21 +46,63 @@ export interface PagoElegido {
           Marque el crédito que es el pago de esta liquidación. Si el liquidador partió el pago en varios depósitos,
           márquelos todos: la fecha de pago será la del último.
         </p>
+        <section class="liquidacion" aria-labelledby="titulo-de-la-liquidacion">
+          <h3 id="titulo-de-la-liquidacion" class="titulo-seccion">La liquidación (USD)</h3>
+          <conc-calculo-de-la-liquidacion
+            [sumas]="linea.sumas"
+            [valorAPagar]="linea.valorEsperado"
+            [digitos]="linea.numeroLiquidacion5d"
+            forma="cuadricula"
+          />
+        </section>
         <fieldset
           class="creditos"
           [attr.aria-invalid]="sinEleccion() ? 'true' : null"
           [attr.aria-describedby]="sinEleccion() ? 'sin-eleccion' : null"
         >
-          <legend>Créditos posibles</legend>
-          @for (credito of linea.creditos?.movimientos ?? []; track credito.partidaId) {
-            <mat-checkbox [formControl]="marcas[credito.partidaId]">
-              {{ credito.fecha | fecha }} · {{ credito.documento ?? 'sin documento' }} ·
-              <span class="importe">{{ credito.monto | importe }}</span>
-              @if (credito.concepto) {
-                <span class="concepto">{{ credito.concepto }}</span>
+          <legend class="titulo-seccion">Créditos posibles</legend>
+          <div class="caja-tabla">
+            <table class="tabla tabla--financiera">
+              <caption class="solo-lector">Los créditos del estado de cuenta que pueden ser el pago de esta liquidación</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Crédito del</th>
+                  <th scope="col">Documento</th>
+                  <th scope="col" class="numero">Monto (USD)</th>
+                  <th scope="col">Concepto</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (credito of linea.creditos?.movimientos ?? []; track credito.partidaId) {
+                  <tr [class.elegida]="marcas[credito.partidaId].value">
+                    <td>
+                      <mat-checkbox [formControl]="marcas[credito.partidaId]" [aria-label]="nombreDelCredito(credito)">
+                        {{ credito.fecha | fecha }}
+                      </mat-checkbox>
+                    </td>
+                    <td class="mono">{{ credito.documento ?? 'sin documento' }}</td>
+                    <td class="numero"><conc-importe [valor]="credito.monto" [moneda]="false" /></td>
+                    <td>{{ credito.concepto ?? '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+              @if (linea.creditos; as creditos) {
+                <!-- La suma y la diferencia de todos los posibles, del servidor: la de lo elegido no la calcula el panel -->
+                <tfoot>
+                  <tr>
+                    <th scope="row" colspan="2">Suma de todos los posibles</th>
+                    <td class="numero"><conc-importe [valor]="creditos.suma" [moneda]="false" /></td>
+                    <td></td>
+                  </tr>
+                  <tr>
+                    <th scope="row" colspan="2">Diferencia (suma − valor a pagar)</th>
+                    <td class="numero"><conc-importe [valor]="creditos.diferencia" [moneda]="false" modo="diferencia" /></td>
+                    <td></td>
+                  </tr>
+                </tfoot>
               }
-            </mat-checkbox>
-          }
+            </table>
+          </div>
           <!-- El error, dentro de su grupo: junto a las casillas y no junto al campo de abajo -->
           @if (sinEleccion()) {
             <p id="sin-eleccion" class="error-de-campo" role="alert"><conc-icono nombre="exclamacion" />Marque al menos un crédito: el que es el pago de esta liquidación.</p>
@@ -77,17 +122,21 @@ export interface PagoElegido {
     </form>
   `,
   styles: `
+    /* La liquidación arriba y sus créditos debajo, a todo el ancho: el concepto se lee entero (UXM-20) */
+    .liquidacion {
+      margin-bottom: var(--conc-espacio-4);
+    }
     .creditos {
-      display: flex;
-      flex-direction: column;
-      gap: var(--conc-espacio-1);
-      border: none;
+      min-width: 0;
       padding: 0;
       margin: 0 0 var(--conc-espacio-4);
+      border: 0;
     }
-    .concepto {
-      display: block;
-      color: var(--conc-texto-secundario);
+    .creditos legend {
+      padding: 0;
+    }
+    .tabla {
+      margin: var(--conc-espacio-2) 0 0;
     }
   `,
 })
@@ -116,6 +165,11 @@ export class ElegirElPago {
     creditos: new FormGroup(this.marcas),
   });
   protected readonly sinEleccion = signal(false);
+
+  /** El nombre de la casilla empieza por lo que se ve, la fecha (UXQ-02), y sigue con el documento y el monto. */
+  protected nombreDelCredito(credito: MovimientoDeEstadoDeCuenta): string {
+    return `${formatearFecha(credito.fecha)}, ${credito.documento ?? 'sin documento'}, ${formatearImporte(credito.monto)}`;
+  }
 
   protected elegir(): void {
     const partidas = Object.entries(this.marcas)

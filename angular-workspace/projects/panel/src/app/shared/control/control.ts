@@ -1,10 +1,13 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { Icono } from '../icono/icono';
+import { Importe } from '../importe/importe';
 
 /** Una cifra del control, ya formateada, con su etiqueta y una ayuda breve. */
 export interface CifraDelControl {
   etiqueta: string;
   valor: string;
+  /** Si es una diferencia, tal como la manda el servidor: se muestra con signo, icono y palabra (F24, AP-489). */
+  diferencia?: string | null;
   detalle?: string | null;
   /** La cifra que no cuadra, si el servidor lo dice: se destaca con texto, no solo con color. */
   destacada?: boolean;
@@ -18,7 +21,7 @@ export interface CifraDelControl {
 @Component({
   selector: 'conc-control',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icono],
+  imports: [Icono, Importe],
   host: { '[class.incrustado]': 'incrustado()' },
   template: `
     <section class="control" [attr.aria-label]="titulo()">
@@ -37,7 +40,11 @@ export interface CifraDelControl {
         @for (cifra of cifras(); track cifra.etiqueta) {
           <div class="cifra" [class.destacada]="cifra.destacada">
             <dt>{{ cifra.etiqueta }}</dt>
-            <dd class="valor">{{ cifra.valor }}</dd>
+            @if (cifra.diferencia) {
+              <dd class="valor"><conc-importe [valor]="cifra.diferencia" modo="diferencia" /></dd>
+            } @else {
+              <dd class="valor">{{ cifra.valor }}</dd>
+            }
             @if (cifra.detalle) {
               <dd class="detalle">{{ cifra.detalle }}</dd>
             }

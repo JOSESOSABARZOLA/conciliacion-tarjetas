@@ -165,7 +165,7 @@ async function abrir(
 
 /** El vale de la fila, que abre su rastro (F39, AP-485). */
 function rastroDe(raiz: ParentNode): HTMLButtonElement {
-  return raiz.querySelector('button.abre-rastro') as HTMLButtonElement;
+  return raiz.querySelector('button.abre-detalle') as HTMLButtonElement;
 }
 
 function boton(raiz: ParentNode, texto: string): HTMLButtonElement {

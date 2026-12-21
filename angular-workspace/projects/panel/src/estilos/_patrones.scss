@@ -199,7 +199,7 @@ mat-error {
 
   &.tabla--con-casilla {
     > thead > tr > :first-child,
-    > tbody > tr > :first-child {
+    > tbody > tr > :first-child:not([colspan]) {
       width: var(--conc-ancho-columna-casilla);
       min-width: var(--conc-ancho-columna-casilla);
       max-width: var(--conc-ancho-columna-casilla);
@@ -238,11 +238,46 @@ mat-error {
 
   // Reglas 8 y 9 (F5, AP-476): filas de 40 px y celdas que no se parten. Sin relleno vertical: el alto lo pone la fila,
   // y la casilla y los botones, de 40 px, la llenan sin crecerla; el texto va centrado.
-  > tbody > tr > td:not([colspan]) {
+  > tbody > tr > :is(td, th):not([colspan]) {
     height: var(--conc-alto-fila);
     padding-top: 0;
     padding-bottom: 0;
     white-space: nowrap;
+  }
+
+  // El identificador de la fila es su encabezado: con la letra de la fila, no con la de la cabecera.
+  > tbody > tr > th {
+    font-weight: inherit;
+  }
+
+  // La única acción a la vista de cada fila, fija al borde derecho cuando la tabla se desplaza a lo ancho (F24 del UX-07,
+  // AP-454), con una línea que la separa. Por debajo de 720 px no: ocuparía media tabla.
+  @include pc.desde(pc.$medio) {
+    > * > tr > .fija-al-final {
+      position: sticky;
+      right: 0;
+      z-index: var(--conc-capa-fija);
+      border-left: var(--conc-borde-ancho) solid var(--conc-separador);
+      background: inherit;
+    }
+
+    > thead > tr > .fija-al-final {
+      z-index: calc(var(--conc-capa-fija) + 1);
+      background: var(--conc-cabecera-tabla);
+    }
+
+    // Con el panel al lado, la lista es estrecha y las mismas acciones están en el pie del panel: que no tapen importes.
+    .con-panel-abierto & > * > tr > .fija-al-final {
+      position: static;
+    }
+  }
+
+  // El detalle que se despliega bajo su fila (el cálculo de una liquidación): a la vista aunque la tabla esté desplazada.
+  .detalle-de-fila {
+    position: sticky;
+    left: var(--conc-espacio-4);
+    width: fit-content;
+    max-width: 100%;
   }
 
   // Regla 7: un texto largo, en una línea con puntos suspensivos; completo en el panel lateral. Va en un bloque dentro
@@ -251,6 +286,23 @@ mat-error {
     max-width: var(--conc-ancho-recortado, 22rem);
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+}
+
+// El identificador que abre el detalle de su fila en el panel lateral (DESIGN.md, Tablas financieras, regla 3; F39,
+// AP-485): el código en la monoespaciada, como un enlace, en la columna fija.
+.abre-detalle {
+  min-height: var(--conc-alto-fila-compacta);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--conc-marca-intenso);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--conc-marca-oscuro);
   }
 }
 
@@ -295,6 +347,14 @@ mat-error {
   > .acciones {
     min-height: 40px;
   }
+}
+
+// El icono de un botón de solo icono, en su centro: sobre la línea base del texto quedaba 3 px más abajo (AP-489).
+[mat-icon-button] conc-icono {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
 }
 
 // Las acciones de una fila no se parten en dos líneas.
@@ -352,6 +412,10 @@ mat-error {
 .tabla td.acciones {
   display: table-cell;
   white-space: nowrap;
+
+  > * {
+    vertical-align: middle;
+  }
 
   > * + * {
     margin-left: var(--conc-espacio-2);

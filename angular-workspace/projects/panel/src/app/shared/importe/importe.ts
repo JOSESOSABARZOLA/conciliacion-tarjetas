@@ -39,6 +39,7 @@ const MENOS = '\u2212';
       align-items: center;
       justify-content: flex-end;
       gap: var(--conc-espacio-1);
+      vertical-align: middle;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
