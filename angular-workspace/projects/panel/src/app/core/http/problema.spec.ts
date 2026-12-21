@@ -69,7 +69,7 @@ describe('Respaldo sin cuerpo del servidor (F3, AP-476)', () => {
     const caida = diagnosticoDe(new HttpErrorResponse({ status: 502, error: '<html>Bad Gateway</html>' }));
     expect(caida).toEqual({
       quePaso: 'El servidor no pudo responder.',
-      porQue: 'Falló algo en el servidor; lo que usted hizo no se perdió por eso.',
+      porQue: 'El fallo es del servidor, no de lo que usted pidió.',
       queHacer: 'Vuelva a intentarlo en unos minutos. Si sigue igual, copie el detalle para soporte.',
       detalles: ['Estado HTTP 502'],
     });

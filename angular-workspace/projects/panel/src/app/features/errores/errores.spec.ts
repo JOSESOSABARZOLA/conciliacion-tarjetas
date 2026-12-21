@@ -664,6 +664,24 @@ describe('Errores: el rediseño (UXS-08; incremento 5a)', () => {
     expect(elemento.querySelector('tbody tr.error-de-fila')?.textContent).toContain('Otra persona ya tomó este error.');
   });
 
+  it('CP-RNF070-221 con «Conciliar con sus líneas» y «Aceptar la diferencia» a la vez, el pie lleva una sola acción rellena, la última', async () => {
+    const { http, estable, elemento } = await abrir(true, undefined, RESUMEN, {
+      ...PAGINA,
+      content: [{ ...ABIERTO, accionesDisponibles: ['MARCAR_INVESTIGACION', 'CONCILIAR_VARIAS_LINEAS', 'ACEPTAR_AJUSTE'] }],
+    });
+
+    boton(elemento.querySelectorAll('tbody tr')[0], 'Ver rastro').click();
+    await estable();
+    http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
+    await estable();
+    const pie = elemento.querySelector('conc-panel-lateral footer.pie') as HTMLElement;
+    const botones = Array.from(pie.querySelectorAll('button'));
+    expect(botones.map((uno) => uno.textContent?.trim())).toEqual(['Tomar', 'Conciliar con sus líneas', 'Aceptar la diferencia']);
+    expect(botones.filter((uno) => uno.classList.contains('mat-mdc-unelevated-button')).map((uno) => uno.textContent?.trim())).toEqual([
+      'Aceptar la diferencia',
+    ]);
+  });
+
   it('CP-RNF070-217 sin permiso para operar, el pie del rastro solo lleva «Ver vale»', async () => {
     const { http, estable, elemento } = await abrir(false);
 

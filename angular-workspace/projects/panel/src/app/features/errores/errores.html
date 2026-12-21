@@ -372,8 +372,9 @@
             </button>
           }
           @if (fila.accionesDisponibles.includes('CONCILIAR_VARIAS_LINEAS')) {
+            <!-- Una sola acción rellena en el pie: si también se puede aceptar la diferencia, esta va con borde -->
             <button
-              mat-flat-button
+              [matButton]="fila.accionesDisponibles.includes('ACEPTAR_AJUSTE') ? 'outlined' : 'filled'"
               type="button"
               [disabled]="trabajando()"
               [disabledInteractive]="true"

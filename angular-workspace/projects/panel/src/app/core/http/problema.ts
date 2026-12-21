@@ -33,7 +33,8 @@ function respaldoPorEstado(estado: number): Pick<Diagnostico, 'quePaso' | 'porQu
   if (estado >= 500) {
     return {
       quePaso: 'El servidor no pudo responder.',
-      porQue: 'Falló algo en el servidor; lo que usted hizo no se perdió por eso.',
+      // Sin prometer que nada se perdió: en un envío no se sabe (pasada final de la fase 05)
+      porQue: 'El fallo es del servidor, no de lo que usted pidió.',
       queHacer: 'Vuelva a intentarlo en unos minutos. Si sigue igual, copie el detalle para soporte.',
     };
   }
