@@ -45,7 +45,7 @@ test.describe('Resumen y Archivos recibidos (rediseño, incremento 3)', () => {
     );
   });
 
-  test('CP-RNF070-103 anular un archivo pide el motivo en el diálogo común y lo envía (UXC-10; AP-321)', async ({ page }) => {
+  test('CP-RNF070-103 anular un archivo pide el motivo en el mismo panel, sin otra ventana, y lo envía (UXM-21; UXC-10; AP-321)', async ({ page }) => {
     let cuerpo: unknown = null;
     await conApiSintetica(page, apiDeLosArchivos());
     await page.route('**/api/v1/archivos/31/anular', async (ruta) => {
@@ -55,7 +55,14 @@ test.describe('Resumen y Archivos recibidos (rediseño, incremento 3)', () => {
     await page.goto('/ingesta?archivo=31');
     await page.getByRole('button', { name: 'Anular el archivo…' }).click();
 
-    const dialogo = page.getByRole('dialog', { name: 'Anular el archivo' });
+    const dialogo = page.getByRole('group', { name: 'Anular el archivo' });
+    await expect(page.locator('mat-dialog-container')).toHaveCount(0);
+    await expect(dialogo.getByRole('button', { name: 'Anular' })).toBeInViewport();
+    // Cancelar devuelve las acciones, con el foco en la que abrió la confirmación
+    await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+    const anular = page.getByRole('button', { name: 'Anular el archivo…' });
+    await expect(anular).toBeFocused();
+    await anular.click();
     await expect(dialogo).toContainText('ya no se usa para nada');
     await dialogo.getByRole('button', { name: 'Anular' }).click();
     await expect(dialogo.getByText('Escriba el motivo')).toBeVisible();

@@ -2,9 +2,6 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ArchivoRecibido } from '../../core/api/contrato';
-import { MatDialog } from '@angular/material/dialog';
-import { from } from 'rxjs';
-import { DatosDeJustificacion } from '../../shared/dialogo-con-justificacion/dialogo-con-justificacion';
 import { AccionesDeArchivo } from './acciones-de-archivo';
 import { DatosDelDetalle } from './detalle-de-archivo';
 
@@ -29,46 +26,32 @@ const ENTREGA: ArchivoRecibido = {
   corridaIds: [],
 };
 
-async function abrir(puedeAnular: boolean, archivo: ArchivoRecibido = ENTREGA, motivoDelDialogo = 'Semana equivocada') {
-  const cerrar = vi.fn();
-  // El diálogo común: se simula que la persona escribe el motivo y confirma, y la acción de la pantalla se ejecuta
-  const abrirDialogo = vi.fn((_componente: unknown, configuracion: { data: DatosDeJustificacion }) => ({
-    afterClosed: () => from(configuracion.data.guardar!(motivoDelDialogo).then(() => motivoDelDialogo)),
-  }));
+async function abrir(puedeAnular: boolean, archivo: ArchivoRecibido = ENTREGA) {
+  const pedida = vi.fn();
   await TestBed.configureTestingModule({
     imports: [AccionesDeArchivo],
-    providers: [provideHttpClient(), provideHttpClientTesting(), { provide: MatDialog, useValue: { open: abrirDialogo, openDialogs: [] } }],
+    providers: [provideHttpClient(), provideHttpClientTesting()],
   }).compileComponents();
   const fixture = TestBed.createComponent(AccionesDeArchivo);
   fixture.componentRef.setInput('datos', { archivo, liquidador: 'Diners Club', tipo: 'Liquidación del liquidador', puedeAnular } as DatosDelDetalle);
-  fixture.componentInstance.anulado.subscribe(cerrar);
+  fixture.componentInstance.anular.subscribe(pedida);
   document.body.appendChild(fixture.nativeElement);
   fixture.detectChanges();
   await fixture.whenStable();
   fixture.detectChanges();
-  return { fixture, elemento: fixture.nativeElement as HTMLElement, cerrar, abrirDialogo };
+  return { fixture, elemento: fixture.nativeElement as HTMLElement, pedida };
 }
 
 /** Las acciones del archivo, al pie del panel (F45, AP-485): las mismas pruebas que tenían en el detalle. */
 describe('AccionesDeArchivo', () => {
   afterEach(() => document.body.replaceChildren());
 
-  it('AP-219 anula con el diálogo común: pide el motivo, lo envía y avisa a la lista (UXC-10)', async () => {
-    const { fixture, elemento, cerrar, abrirDialogo } = await abrir(true);
+  it('AP-219 «Anular el archivo…» pide la confirmación, que va en el mismo panel (UXM-21), y no llama a la API', async () => {
+    const { elemento, pedida } = await abrir(true);
     const boton = Array.from(elemento.querySelectorAll('button')).find((b) => b.textContent?.includes('Anular el archivo')) as HTMLButtonElement;
     boton.click();
-    await fixture.whenStable();
-
-    const datos = abrirDialogo.mock.calls[0][1].data;
-    expect(datos.titulo).toBe('Anular el archivo');
-    expect(datos.destructiva).toBe(true);
-    expect(datos.sobretitulo).toBe('entrega.zip · Liquidación del liquidador');
-    expect(datos.irreversible).toBe(true);
-    const anular = TestBed.inject(HttpTestingController).expectOne('/api/v1/archivos/5/anular');
-    expect(anular.request.body).toEqual({ motivo: 'Semana equivocada' });
-    anular.flush({ ...ENTREGA, estado: 'ANULADO' });
-    await new Promise((listo) => setTimeout(listo, 0));
-    expect(cerrar).toHaveBeenCalled();
+    expect(pedida).toHaveBeenCalledTimes(1);
+    TestBed.inject(HttpTestingController).expectNone('/api/v1/archivos/5/anular');
   });
   it('CP-RNF070-100 el original se descarga con su nombre, y una descarga que falla se explica (UXA-21)', async () => {
     const { fixture, elemento } = await abrir(false);

@@ -5,7 +5,7 @@ import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, linkedSignal, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -28,6 +28,7 @@ import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { DatosDelDetalle, DetalleDeArchivo } from './detalle-de-archivo';
 import { AccionesDeArchivo } from './acciones-de-archivo';
+import { AnularArchivo } from './anular-archivo';
 import { Paginacion } from '../../shared/paginacion/paginacion';
 
 const ESTADOS = ['RECIBIDO', 'VALIDADO', 'RECHAZADO', 'PROCESANDO', 'PROCESADO', 'ERROR_PROCESO', 'ANULADO'] as const;
@@ -74,6 +75,7 @@ type ListaDeArchivos = EstadoDeLista<typeof LISTA_EN_LA_DIRECCION>;
     PanelLateral,
     DetalleDeArchivo,
     AccionesDeArchivo,
+    AnularArchivo,
   ],
   templateUrl: './ingesta.html',
   styles: `
@@ -124,6 +126,11 @@ export class Ingesta implements OnInit {
   protected readonly puedeOperar = signal(false);
   /** El archivo abierto en el panel lateral, o nulo si está cerrado. */
   protected readonly detalle = signal<DatosDelDetalle | null>(null);
+  private readonly archivoAbierto = computed(() => this.detalle()?.archivo.id ?? null);
+  /** Si el panel está confirmando la anulación (UXM-21). Con otro archivo, o al cerrarse, empieza de nuevo. */
+  protected readonly anulando = linkedSignal({ source: this.archivoAbierto, computation: () => false });
+  private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly inyector = inject(Injector);
 
   /** Los filtros activos, en palabras, para el resumen de `conc-filtros`. */
   protected readonly activos = computed(() => {
@@ -252,6 +259,15 @@ export class Ingesta implements OnInit {
 
   protected cerrarDetalle(): void {
     this.navegar({ archivo: null });
+  }
+
+  /** Se deja sin anular: vuelven las acciones del archivo, con el foco en la que abrió la confirmación. */
+  protected dejarDeAnular(): void {
+    this.anulando.set(false);
+    afterNextRender(
+      { write: () => this.anfitrion.nativeElement.querySelector<HTMLElement>('conc-acciones-de-archivo .anular')?.focus() },
+      { injector: this.inyector },
+    );
   }
 
   /** Se anuló desde el panel: se cierra, se avisa y la lista se vuelve a leer con el estado nuevo. */
