@@ -125,6 +125,8 @@ const pares = [
   // El borde de la fila elegida (--conc-borde-fila-elegida = --conc-marca) sobre sus dos fondos (UXM-02; 1.4.11)
   ['--conc-marca', '--conc-marca-suave', 3],
   ['--conc-marca', '--conc-marca-tenue', 3],
+  // El marcador del elemento activo del menú, sobre su fondo blanco (UXM-12; 1.4.11)
+  ['--conc-marca', '--conc-sobre-marca', 3],
 ];
 for (const [delante, detras, minimo] of pares) {
   const [a, b] = [tokens.get(delante), tokens.get(detras)];
