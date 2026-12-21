@@ -37,7 +37,6 @@ import { RastroDelError } from './rastro-del-error';
 import { OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { PANEL_ENCIMA, PanelLateral } from '../../shared/panel-lateral/panel-lateral';
-import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { Paginacion } from '../../shared/paginacion/paginacion';
 import { enColaEnPalabras } from '../../shared/formato/cola';
 import { abrirDialogo } from '../../shared/dialogo/abrir-dialogo';
@@ -147,14 +146,6 @@ export class Errores implements OnInit {
   readonly rastro = input<string>();
 
   protected readonly corte = computed(() => Number(this.corteId()));
-  private readonly cortesConocidos = inject(CortesConocidos);
-  /** El título y el contexto con el liquidador y las fechas del corte, como el prototipo (iteración 2, 1.6). */
-  protected readonly titulo = computed(() =>
-    tituloConLiquidador('Errores', this.cortesConocidos.delCorte(this.corte())),
-  );
-  protected readonly contexto = computed(() =>
-    contextoDelCorte(this.cortesConocidos.delCorte(this.corte()), 'lo que el motor no pudo conciliar, por motivo, con qué hacer en cada caso'),
-  );
   protected readonly resumen = signal<ResumenDeErrores | null>(null);
   protected readonly motivo = signal<string | null>(this.enLaDireccion.motivo);
   /** El nombre del motivo filtrado, como lo dice el catálogo, y no su código (AP-271). */

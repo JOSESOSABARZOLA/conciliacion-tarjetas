@@ -11,7 +11,7 @@ import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { AVISO_SIN_FECHAS_DE_LOS_VALES, fechasDeLosVales, nombreDelCorte } from '../../shared/formato/formatos';
 import { CorteActual } from './corte-actual';
-import { ETAPAS_DEL_CORTE, pasoActual } from './etapas-del-corte';
+import { BandaDeContexto } from './banda-de-contexto';
 
 /** Una pestaña del corte: su ruta relativa, y el contador del servidor con lo que cuenta, si lo tiene. */
 interface Pestana {
@@ -30,8 +30,8 @@ interface Pestana {
 const VEN_EL_ERP = [...OPERAN, 'AUDITOR'];
 
 /**
- * UXS-06: el espacio del corte (NAV-1, NAV-2; UX-03 PL-C). Una línea con el liquidador, las fechas, el estado y la etapa,
- * las pestañas de sus pantallas con sus contadores y la pestaña abierta. En «General» la línea no se muestra: su título,
+ * UXS-06: el espacio del corte (NAV-1, NAV-2; UX-03 PL-C). La banda de contexto con el liquidador, las fechas, el estado y
+ * la etapa (UXC-37), las pestañas de sus pantallas con sus contadores y la pestaña abierta. En «General» la línea no se muestra: su título,
  * su estado y la franja de etapas ya lo dicen (F9 de la crítica del UX-07, AP-454). Los contadores son campos del servidor
  * (`etapas.liquidacionesPorDecidir`, `checklistCierre.debilesPendientes` y `checklistCierre.erroresAbiertos`): sin el
  * campo, no hay contador. Cada pantalla conserva su título (h1); esta línea no es un título.
@@ -40,7 +40,7 @@ const VEN_EL_ERP = [...OPERAN, 'AUDITOR'];
 @Component({
   selector: 'conc-espacio-del-corte',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Encabezado, NgTemplateOutlet, RouterLink, RouterLinkActive, RouterOutlet, EtiquetaDeEstado],
+  imports: [BandaDeContexto, Encabezado, NgTemplateOutlet, RouterLink, RouterLinkActive, RouterOutlet, EtiquetaDeEstado],
   template: `
     <div class="espacio-del-corte">
       @if (enGeneral()) {
@@ -53,20 +53,7 @@ const VEN_EL_ERP = [...OPERAN, 'AUDITOR'];
           </conc-encabezado>
         }
       } @else {
-        <p class="contexto-del-corte">
-          @if (conocido(); as corte) {
-            <strong>{{ corte.liquidador }}</strong>
-            <span>{{ periodo() }}</span>
-          } @else {
-            <strong>Corte {{ corteId() }}</strong>
-          }
-          @if (actual(); as corte) {
-            <conc-estado dominio="corte" [codigo]="corte.estado" />
-            @if (etapa(); as paso) {
-              <span>Etapa {{ paso.numero }} de {{ totalDeEtapas }}: {{ paso.titulo }}</span>
-            }
-          }
-        </p>
+        <conc-banda-de-contexto [corteId]="corteId()" [conocido]="conocido()" [corte]="actual()" />
       }
       <ng-template #contenido let-pestana>
         {{ pestana.texto }}
@@ -101,18 +88,6 @@ const VEN_EL_ERP = [...OPERAN, 'AUDITOR'];
     </div>
   `,
   styles: `
-    .contexto-del-corte {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--conc-espacio-1) var(--conc-espacio-3);
-      margin: 0 0 var(--conc-espacio-2);
-      font: var(--conc-tipo-ayuda);
-      color: var(--conc-texto-secundario);
-    }
-    .contexto-del-corte strong {
-      color: var(--conc-texto);
-    }
     .pestanas {
       margin-bottom: var(--conc-espacio-5);
       padding-bottom: var(--conc-espacio-2);
@@ -176,18 +151,12 @@ export class EspacioDelCorte {
   private readonly corteActual = inject(CorteActual);
   private readonly cortesConocidos = inject(CortesConocidos);
   private readonly sesion = inject(Sesion);
-  protected readonly totalDeEtapas = ETAPAS_DEL_CORTE.length;
   private readonly router = inject(Router);
   /** La pestaña «General» (`/cortes/:id`), donde la línea de contexto repetiría el título. */
   protected readonly enGeneral = signal(esGeneral(this.router.url));
 
   protected readonly actual = this.corteActual.corte;
   protected readonly conocido = computed(() => this.cortesConocidos.delCorte(this.corteId()));
-  protected readonly periodo = computed(() => {
-    const corte = this.conocido();
-    // Las fechas de sus vales, no la semana calculada (AP-442); sin preparar, «Corte por preparar» (AP-444)
-    return corte ? nombreDelCorte(corte) : '';
-  });
   /** El liquidador del corte; mientras llega su nombre, su número, como antes en la pantalla del corte. */
   protected readonly liquidador = computed(
     () => this.conocido()?.liquidador ?? `Liquidador ${this.actual()?.bancoId ?? ''}`.trim(),
@@ -205,11 +174,6 @@ export class EspacioDelCorte {
       ? `${nombreDelCorte(corte)} · ${AVISO_SIN_FECHAS_DE_LOS_VALES}`
       : nombreDelCorte(corte);
   });
-  protected readonly etapa = computed(() => {
-    const corte = this.actual();
-    return corte ? pasoActual(corte) : null;
-  });
-
   protected readonly pestanas = computed<Pestana[]>(() => {
     const corte = this.actual();
     // Sin contador hasta que la etapa que produce el dato esté hecha: un «0» antes de saberse parece «nada pendiente»

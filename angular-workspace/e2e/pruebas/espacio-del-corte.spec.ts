@@ -3,6 +3,7 @@ import { apiDelCorte7 } from '../datos/corte-de-ejemplo';
 import { apiDeLosCortes } from '../datos/cortes-de-ejemplo';
 import { apiDeLosCruces7 } from '../datos/cruces-de-ejemplo';
 import { apiDeLosErrores7 } from '../datos/errores-de-ejemplo';
+import { apiDelEstadoDeCuenta7 } from '../datos/estado-de-cuenta-de-ejemplo';
 import { apiDeLaExportacion7 } from '../datos/exportacion-de-ejemplo';
 import { AUDITOR } from '../datos/semana-de-ejemplo';
 import { apiDelVoucher501 } from '../datos/voucher-de-ejemplo';
@@ -55,6 +56,29 @@ test.describe('Espacio del corte (rediseño, incremento 4a)', () => {
     await pestanas.getByRole('link', { name: 'Vales', exact: true }).click();
     await expect(page.locator('.contexto-del-corte')).toContainText('Liquidador A');
     expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF070-248 cada pestaña lleva un título corto; el liquidador y el periodo, una sola vez, en la banda (UXC-37, F25)', async ({ page }) => {
+    await conApiSintetica(page, {
+      ...apiDelCorte7(),
+      ...apiDelEstadoDeCuenta7(),
+      ...apiDeLosCruces7(),
+      ...apiDeLosErrores7(),
+      ...apiDeLaExportacion7(),
+    });
+    for (const [ruta, titulo] of [
+      ['estado-cuenta', 'Estado de cuenta'],
+      ['cruces', 'Cruces por confirmar'],
+      ['errores', 'Errores'],
+      ['erp', 'Archivo para el ERP'],
+    ]) {
+      await page.goto(`/cortes/7/${ruta}`);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(titulo);
+      const banda = page.getByRole('group', { name: 'Corte', exact: true });
+      await expect(banda).toContainText('Liquidador A');
+      await expect(banda).toContainText('Corte del 12 al 16-nov-2026');
+      await expect(page.locator('conc-encabezado')).not.toContainText('Corte del');
+    }
   });
 
   test('CP-RNF070-108 el auditor abre la pestaña del ERP en consulta: ve los archivos y no puede generar (AP-417)', async ({ page }) => {

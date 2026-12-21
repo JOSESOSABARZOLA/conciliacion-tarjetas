@@ -30,7 +30,7 @@ import { escribirLista, EsquemaDeLista, leerLista } from '../../shared/estado-de
 import { Filtros } from '../../shared/filtros/filtros';
 import { formatearFecha, formatearImporte } from '../../shared/formato/formatos';
 import { FilaNoHecha, ResultadoDeLote } from '../../shared/resultado-de-lote/resultado-de-lote';
-import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
+import { CortesConocidos } from '../../core/marco/cortes-conocidos';
 import { Paginacion } from '../../shared/paginacion/paginacion';
 
 const TAMANO_DE_PAGINA = 50;
@@ -96,17 +96,6 @@ export class Sobrantes implements OnInit {
 
   protected readonly corte = computed(() => (this.corteId() ? Number(this.corteId()) : null));
   private readonly cortesConocidos = inject(CortesConocidos);
-  /** Con un corte, su liquidador y sus fechas, como el prototipo (iteración 2, 1.6); sin corte, todos los sobrantes. */
-  protected readonly titulo = computed(() =>
-    tituloConLiquidador('Sobrantes', this.cortesConocidos.delCorte(this.corte())),
-  );
-  protected readonly contexto = computed(() =>
-    contextoDelCorte(
-      this.cortesConocidos.delCorte(this.corte()),
-      'vales que el liquidador pagó pero que no tienen registro en el ERP. Se derivan a otras cuentas por pagar o ' +
-        'vuelven a la bandeja de errores.',
-    ),
-  );
   /** El estado elegido; vacío es «Todos los estados», que la lista muestra (con `null`, `mat-select` quedaría en blanco). */
   protected readonly estado = new FormControl<string>(this.enLaDireccion.estado, { nonNullable: true });
   /** El estado elegido, como señal, para el resumen de los filtros activos. */

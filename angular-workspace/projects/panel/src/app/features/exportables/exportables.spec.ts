@@ -48,7 +48,9 @@ describe('Exportables', () => {
     const botones = Array.from(elemento.querySelectorAll('conc-barra-de-descargas button')).map((b) => b.textContent?.trim());
     expect(botones).toEqual(['Descargar lo conciliado (Excel)', 'Descargar los errores (Excel)']);
     const texto = elemento.textContent ?? '';
-    expect(texto).toContain('Corte del 17 al 29-nov-2026');
+    // El liquidador y el periodo del corte los dice la banda de contexto; el título es corto (UXC-37, F25)
+    expect(elemento.querySelector('h1')?.textContent?.trim()).toBe('Exportables');
+    expect(texto).not.toContain('Corte del');
     expect(texto).toContain('Errores y no cruzados');
     expect(elemento.querySelector('conc-copiable')).not.toBeNull();
 

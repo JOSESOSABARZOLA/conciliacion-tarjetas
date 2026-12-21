@@ -71,6 +71,11 @@ export function consecuenciaDeAnular(tipo: string): string {
       margin-top: var(--conc-espacio-5);
       padding-top: var(--conc-espacio-4);
       border-top: var(--conc-borde-ancho) solid var(--conc-separador);
+      /* Al entrar en la vista, los botones no quedan pegados al borde del panel */
+      scroll-margin-bottom: var(--conc-espacio-5);
+    }
+    h3 {
+      margin: 0 0 var(--conc-espacio-3);
     }
     .campo {
       width: 100%;

@@ -1,6 +1,6 @@
 <conc-encabezado
-  [titulo]="titulo()"
-  [contexto]="contexto()"
+  titulo="Cruces por confirmar"
+  contexto="Lo que el motor propone y solo se concilia cuando una persona lo confirma"
 >
   @if (porRevisar() !== null) {
     <p conc-estados class="contador" role="status">{{ porRevisar() }} por revisar</p>

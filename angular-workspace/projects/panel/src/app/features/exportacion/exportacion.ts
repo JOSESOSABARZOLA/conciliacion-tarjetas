@@ -33,7 +33,6 @@ import { CicloDeExportacion } from './ciclo-de-exportacion';
 import { DatosDelRegistro, DocumentoDelErp, RegistrarDocumento } from './registrar-documento';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { aFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
-import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { Copiable } from '../../shared/copiable/copiable';
 import { abrirDialogo } from '../../shared/dialogo/abrir-dialogo';
 import { hasta, PUNTOS_DE_CORTE } from '../../shared/medidas/medidas';
@@ -141,14 +140,6 @@ export class Exportacion implements OnInit {
   readonly corteId = input.required<string>();
 
   protected readonly corte = computed(() => Number(this.corteId()));
-  private readonly cortesConocidos = inject(CortesConocidos);
-  /** El título y el contexto con el liquidador y las fechas del corte, como el prototipo (iteración 2, 1.6). */
-  protected readonly titulo = computed(() =>
-    tituloConLiquidador('Archivo para el ERP', this.cortesConocidos.delCorte(this.corte())),
-  );
-  protected readonly contexto = computed(() =>
-    contextoDelCorte(this.cortesConocidos.delCorte(this.corte()), 'el archivo de cuentas por cobrar que se importa en el ERP, con su control contable'),
-  );
   protected readonly fechaContable = new FormControl<Date | null>(null, { validators: [Validators.required] });
   protected readonly confirmarParcial = new FormControl(false, { nonNullable: true });
   /** El formulario reactivo: sin él, el envío sería el nativo del navegador y recargaría la página. */

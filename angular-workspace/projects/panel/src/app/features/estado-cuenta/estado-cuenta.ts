@@ -46,7 +46,6 @@ import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { CalculoDeLaLiquidacion } from './calculo-de-la-liquidacion';
 import { DetalleDeLaLiquidacion } from './detalle-de-la-liquidacion';
 import { ElegirElPago, PagoElegido } from './elegir-el-pago';
-import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { columnasConDatos } from '../../shared/tablas/columnas-con-datos';
 import { MetadatosDePagina, Paginacion } from '../../shared/paginacion/paginacion';
 import { ConfirmarEnBloque, QueConfirmar, ResultadoDelBloque } from './confirmar-en-bloque';
@@ -175,14 +174,6 @@ export class EstadoCuenta implements OnInit {
   /** Las fechas de los vales de cada liquidación, tal como constan en el archivo (AP-442). */
   protected readonly fechasDeLosVales = fechasDeLosVales;
   protected readonly corte = computed(() => Number(this.corteId()));
-  private readonly cortesConocidos = inject(CortesConocidos);
-  /** El título y el contexto con el liquidador y las fechas del corte, como el prototipo (iteración 2, 1.6). */
-  protected readonly titulo = computed(() =>
-    tituloConLiquidador('Estado de cuenta', this.cortesConocidos.delCorte(this.corte())),
-  );
-  protected readonly contexto = computed(() =>
-    contextoDelCorte(this.cortesConocidos.delCorte(this.corte()), 'las liquidaciones frente a lo que acreditó el banco'),
-  );
   protected readonly vista = signal<EstadoDeCuentaDeLaApi | null>(null);
   protected readonly error = signal<Diagnostico | null>(null);
   protected readonly puedeOperar = signal(false);

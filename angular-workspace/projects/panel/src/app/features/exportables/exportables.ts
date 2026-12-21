@@ -1,4 +1,4 @@
-import { formatearPeriodo, nombreDelCorte } from '../../shared/formato/formatos';
+import { formatearPeriodo } from '../../shared/formato/formatos';
 import { Cargando } from '../../shared/cargando/cargando';
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
@@ -15,7 +15,6 @@ import { CortesApi } from '../../core/api/cortes-api';
 import { ExportablesApi } from '../../core/api/exportables-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
-import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { Paginacion } from '../../shared/paginacion/paginacion';
 
 const NOMBRE_DEL_TIPO: Record<TipoDeExportable, string> = {
@@ -79,20 +78,6 @@ export class Exportables implements OnInit {
 
   protected readonly corte = computed(() => Number(this.corteId()));
   protected readonly bancoId = signal<number | null>(null);
-  protected readonly periodo = signal<string | null>(null);
-  private readonly cortesConocidos = inject(CortesConocidos);
-  /** El título y el contexto con el liquidador y las fechas del corte, como el prototipo (iteración 2, 1.6). */
-  protected readonly titulo = computed(() =>
-    tituloConLiquidador('Exportables', this.cortesConocidos.delCorte(this.corte())),
-  );
-  protected readonly contexto = computed(() => {
-    const corte = this.cortesConocidos.delCorte(this.corte());
-    const periodo = this.periodo();
-    if (!corte && periodo) {
-      return periodo;
-    }
-    return contextoDelCorte(corte, 'los Excel del periodo, archivados con su huella');
-  });
   protected readonly historial = signal<Pagina<Exportable> | null>(null);
   protected readonly error = signal<Diagnostico | null>(null);
 
@@ -100,8 +85,6 @@ export class Exportables implements OnInit {
     try {
       const corte = await firstValueFrom(this.cortes.detalle(this.corte()));
       this.bancoId.set(corte.bancoId);
-      // Las fechas de sus vales, no la semana calculada (AP-442)
-      this.periodo.set(nombreDelCorte(corte));
     } catch (error) {
       this.error.set(diagnosticoDe(error));
       return;

@@ -35,7 +35,6 @@ import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { formatearFecha, formatearFechaHora, formatearImporte } from '../../shared/formato/formatos';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { DatosDeLaEleccion, ElegirCandidata } from './elegir-candidata';
-import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { Paginacion } from '../../shared/paginacion/paginacion';
 import { abrirDialogo } from '../../shared/dialogo/abrir-dialogo';
 
@@ -282,14 +281,6 @@ export class CrucesPropuestos implements OnInit {
   ];
 
   protected readonly corte = computed(() => Number(this.corteId()));
-  private readonly cortesConocidos = inject(CortesConocidos);
-  /** El título y el contexto con el liquidador y las fechas del corte, como el prototipo (iteración 2, 1.6). */
-  protected readonly titulo = computed(() =>
-    tituloConLiquidador('Cruces por confirmar', this.cortesConocidos.delCorte(this.corte())),
-  );
-  protected readonly contexto = computed(() =>
-    contextoDelCorte(this.cortesConocidos.delCorte(this.corte()), 'lo que el motor propone y solo se concilia cuando una persona lo confirma'),
-  );
   /**
    * Los estados en tarjetas de grupo (UXC-27), cada uno con el total que da el servidor (`totalElements`); sin cifra
    * mientras no llega o si no se pudo pedir. «Por confirmar» pide acción cuando tiene alguno.
