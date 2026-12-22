@@ -4,7 +4,7 @@ openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
   version: 0.39.0-borrador
-  description: '**0.39.0-borrador (AP-514, 22-dic-2026):** cuentas propias provisionales para preproducción (DEC-075). `postAuthLogin` (OPA-001) existe en todos los perfiles: fuera de `local` pide `password` y responde `401` `CREDENCIALES_NO_VALIDAS` o `CUENTA_BLOQUEADA`. `UsuarioActual` suma `cambiarClave`: mientras es `true`, toda la API salvo `getMe`, `getAuthModo`, `postAuthClave` y `postAuthLogout` responde `403` `CLAVE_POR_CAMBIAR`. Nuevas `getAuthModo` (OPA-093), el modo de acceso del ambiente, y `postAuthClave` (OPA-094), cambiar la propia contraseña. `getUsuarios`, `postUsuarios` y `patchUsuariosX` (OPA-070 a OPA-072) se implementan para el administrador, con `claveTemporal`; `Usuario` suma `bloqueado` y `cambiarClave`.
+  description: '**0.39.0-borrador (AP-514, AP-516, 22-dic-2026):** cuentas propias provisionales para preproducción (DEC-075). `postAuthLogin` (OPA-001) existe en todos los perfiles: fuera de `local` pide `password` y responde `401` `CREDENCIALES_NO_VALIDAS` o `CUENTA_BLOQUEADA`; el bloqueo dura `CONCILIACION_ACCESO_BLOQUEO_MINUTOS` (AP-516). `UsuarioActual` suma `cambiarClave`: mientras es `true`, toda la API salvo `getMe`, `getAuthModo`, `postAuthClave` y `postAuthLogout` responde `403` `CLAVE_POR_CAMBIAR`. Nuevas `getAuthModo` (OPA-093), el modo de acceso del ambiente, y `postAuthClave` (OPA-094), cambiar la propia contraseña. `getUsuarios`, `postUsuarios` y `patchUsuariosX` (OPA-070 a OPA-072) se implementan para el administrador, con `claveTemporal`; `Usuario` suma `bloqueado`, `bloqueadoHasta` y `cambiarClave`.
 
   **0.38.0-borrador (AP-494, 21-dic-2026):** el asiento con que se registra el cobro de un corte (SCR-006). Nueva `getCortesXAsientoCobroXlsx` (OPA-092), `Asiento_Cobro_<corrida>.xlsx`. Responde `409` en los mismos casos que `getCortesXProcesadosAxXlsx` (OPA-091) y, además, si el corte no tiene pagos confirmados o el pack del liquidador no da las cuentas. Solo suma: nada de lo anterior cambia.
 
@@ -140,7 +140,7 @@ paths:
       x-historias: HU-057
       x-propuestas: PAP-06
       x-ajustes-aprobados: AP-192 (1), AP-514
-      description: 'Con el perfil `local`, acceso de prueba (AP-192): abre la sesión del usuario activo con ese correo, sin contraseña, y `password` se ignora (DEC-020, SEC-012). En `staging` y `prod`, cuentas propias provisionales (DEC-075): correo y contraseña, guardada cifrada. Cada intento fallido de un usuario existente suma uno; al llegar al máximo (`CONCILIACION_ACCESO_INTENTOS`), la cuenta queda bloqueada hasta que el administrador le dé una contraseña temporal. Un acceso correcto pone los intentos a cero. El mecanismo definitivo depende de Q-21'
+      description: 'Con el perfil `local`, acceso de prueba (AP-192): abre la sesión del usuario activo con ese correo, sin contraseña, y `password` se ignora (DEC-020, SEC-012). En `staging` y `prod`, cuentas propias provisionales (DEC-075): correo y contraseña, guardada cifrada. Cada intento fallido de un usuario existente suma uno; al llegar al máximo (`CONCILIACION_ACCESO_INTENTOS`), la cuenta queda bloqueada durante `CONCILIACION_ACCESO_BLOQUEO_MINUTOS` minutos (15 en la instalación de preproducción, AP-516), aunque la contraseña sea correcta. Pasado ese tiempo, los intentos vuelven a cero. El administrador puede desbloquearla antes dándole una contraseña temporal. Un acceso correcto pone los intentos a cero. El mecanismo definitivo depende de Q-21'
       requestBody:
         required: true
         content:
@@ -177,7 +177,7 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '401':
-          description: 'Credenciales no válidas: `CREDENCIALES_NO_VALIDAS`, el mismo para un correo que no existe y para una contraseña equivocada. Cuenta bloqueada por intentos fallidos: `CUENTA_BLOQUEADA`. En el acceso de prueba, el correo no es de un usuario activo'
+          description: 'Credenciales no válidas: `CREDENCIALES_NO_VALIDAS`, el mismo para un correo que no existe y para una contraseña equivocada. Cuenta bloqueada por intentos fallidos, mientras dure el bloqueo: `CUENTA_BLOQUEADA`, con los minutos que faltan en `queHacer`. En el acceso de prueba, el correo no es de un usuario activo'
           content:
             application/problem+json:
               schema:
@@ -9050,7 +9050,7 @@ paths:
       x-propuestas: PAP-04, PAP-07
       x-validaciones: Correo único; SISTEMA no asignable
       x-ajustes-aprobados: AP-514
-      description: 'Solo el administrador (DEC-075). Cambia el nombre, el correo, el rol o si está activo. Con `claveTemporal`, le da una contraseña temporal: la cuenta se desbloquea, los intentos vuelven a cero y debe cambiarla en el siguiente ingreso. El administrador no puede desactivarse ni quitarse su propio rol. El usuario SISTEMA no se edita. Queda en la auditoría (`USUARIO_MODIFICADO`, `USUARIO_CLAVE_RESTABLECIDA`), sin la contraseña'
+      description: 'Solo el administrador (DEC-075). Cambia el nombre, el correo, el rol o si está activo. Con `claveTemporal`, le da una contraseña temporal: la cuenta se desbloquea aunque no haya pasado el tiempo del bloqueo, los intentos vuelven a cero y debe cambiarla en el siguiente ingreso. El administrador no puede desactivarse ni quitarse su propio rol. El usuario SISTEMA no se edita. Queda en la auditoría (`USUARIO_MODIFICADO`, `USUARIO_CLAVE_RESTABLECIDA`), sin la contraseña'
       parameters:
       - name: id
         in: path
@@ -10400,7 +10400,13 @@ components:
           type: boolean
         bloqueado:
           type: boolean
-          description: Bloqueado por intentos fallidos; se desbloquea con una contraseña temporal (DEC-075)
+          description: Bloqueado ahora por intentos fallidos (DEC-075, AP-516)
+        bloqueadoHasta:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Hasta cuándo dura el bloqueo; `null` si no está bloqueado. Una contraseña temporal lo levanta antes
         cambiarClave:
           type: boolean
           description: Debe cambiar su contraseña en el siguiente ingreso
