@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.38.0-borrador
-  description: '**0.38.0-borrador (AP-494, 21-dic-2026):** el asiento con que se registra el cobro de un corte (SCR-006). Nueva `getCortesXAsientoCobroXlsx` (OPA-092), `Asiento_Cobro_<corrida>.xlsx`. Responde `409` en los mismos casos que `getCortesXProcesadosAxXlsx` (OPA-091) y, además, si el corte no tiene pagos confirmados o el pack del liquidador no da las cuentas. Solo suma: nada de lo anterior cambia.
+  version: 0.39.0-borrador
+  description: '**0.39.0-borrador (AP-514, 22-dic-2026):** cuentas propias provisionales para preproducción (DEC-075). `postAuthLogin` (OPA-001) existe en todos los perfiles: fuera de `local` pide `password` y responde `401` `CREDENCIALES_NO_VALIDAS` o `CUENTA_BLOQUEADA`. `UsuarioActual` suma `cambiarClave`: mientras es `true`, toda la API salvo `getMe`, `getAuthModo`, `postAuthClave` y `postAuthLogout` responde `403` `CLAVE_POR_CAMBIAR`. Nuevas `getAuthModo` (OPA-093), el modo de acceso del ambiente, y `postAuthClave` (OPA-094), cambiar la propia contraseña. `getUsuarios`, `postUsuarios` y `patchUsuariosX` (OPA-070 a OPA-072) se implementan para el administrador, con `claveTemporal`; `Usuario` suma `bloqueado` y `cambiarClave`.
+
+  **0.38.0-borrador (AP-494, 21-dic-2026):** el asiento con que se registra el cobro de un corte (SCR-006). Nueva `getCortesXAsientoCobroXlsx` (OPA-092), `Asiento_Cobro_<corrida>.xlsx`. Responde `409` en los mismos casos que `getCortesXProcesadosAxXlsx` (OPA-091) y, además, si el corte no tiene pagos confirmados o el pack del liquidador no da las cuentas. Solo suma: nada de lo anterior cambia.
 
   **0.37.0-borrador (AP-492, 21-dic-2026):** los dos archivos de Funciones AX que usa la analista (SCR-006). Nueva `getCortesXProcesadosAxXlsx` (OPA-091), `FuncionesAx_Procesados_<corrida>.xlsx`: las cuentas por cobrar de AX que se conciliaron con los vales del corte. Responde `409` en los mismos casos que `getCortesXPendientesAxXlsx` (OPA-089), cuyo archivo pasa a llamarse `FuncionesAx_Con_Error_<corrida>.xlsx`, con el mismo contenido. Solo suma: nada de lo anterior cambia.
 
@@ -137,8 +139,8 @@ paths:
       x-pantallas: SCR-001
       x-historias: HU-057
       x-propuestas: PAP-06
-      x-ajustes-aprobados: AP-192 (1)
-      description: 'Acceso de prueba (AP-192): solo con el perfil `local` y datos sintéticos (DEC-020, SEC-012). Abre la sesión del usuario activo con ese correo, sin contraseña. Fuera de `local` la operación no existe y responde `404`. El mecanismo definitivo depende de Q-21'
+      x-ajustes-aprobados: AP-192 (1), AP-514
+      description: 'Con el perfil `local`, acceso de prueba (AP-192): abre la sesión del usuario activo con ese correo, sin contraseña, y `password` se ignora (DEC-020, SEC-012). En `staging` y `prod`, cuentas propias provisionales (DEC-075): correo y contraseña, guardada cifrada. Cada intento fallido de un usuario existente suma uno; al llegar al máximo (`CONCILIACION_ACCESO_INTENTOS`), la cuenta queda bloqueada hasta que el administrador le dé una contraseña temporal. Un acceso correcto pone los intentos a cero. El mecanismo definitivo depende de Q-21'
       requestBody:
         required: true
         content:
@@ -149,6 +151,9 @@ paths:
                 email:
                   type: string
                   format: email
+                password:
+                  type: string
+                  description: Obligatoria fuera del perfil `local`
               required:
               - email
               additionalProperties: false
@@ -172,16 +177,7 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '401':
-          description: 'Credenciales no válidas: `CREDENCIALES_NO_VALIDAS`. En el acceso de prueba, el correo no es de un usuario activo'
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problema'
-          headers:
-            X-Request-Id:
-              $ref: '#/components/headers/XRequestId'
-        '404':
-          description: 'Fuera del perfil `local`, la operación no existe: `RECURSO_NO_ENCONTRADO`'
+          description: 'Credenciales no válidas: `CREDENCIALES_NO_VALIDAS`, el mismo para un correo que no existe y para una contraseña equivocada. Cuenta bloqueada por intentos fallidos: `CUENTA_BLOQUEADA`. En el acceso de prueba, el correo no es de un usuario activo'
           content:
             application/problem+json:
               schema:
@@ -228,6 +224,109 @@ paths:
               $ref: '#/components/headers/XRequestId'
         '403':
           description: 'Falta el token antifalsificación o no es válido: `CSRF_INVALIDO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+  /auth/modo:
+    get:
+      operationId: getAuthModo
+      tags:
+      - Sesión y catálogos
+      summary: Modo de acceso del ambiente
+      x-id: OPA-093
+      x-estado: propuesto
+      x-fuente: DEC-075 (AP-514)
+      x-roles: Público
+      x-pantallas: SCR-001
+      x-historias: HU-057
+      description: 'Dice al panel qué pedir para entrar: `PRUEBA` con el perfil `local` (solo el correo) y `CONTRASENA` en `staging` y `prod` (correo y contraseña). Con `CONTRASENA`, también la longitud mínima de una contraseña nueva'
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModoDeAcceso'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+      security: []
+  /auth/clave:
+    post:
+      operationId: postAuthClave
+      tags:
+      - Sesión y catálogos
+      summary: Cambiar la propia contraseña
+      x-id: OPA-094
+      x-estado: propuesto
+      x-fuente: DEC-075 (AP-514)
+      x-roles: AN, CO, AU, AD
+      x-pantallas: SCR-001
+      x-historias: HU-057
+      description: 'Fuera del perfil `local`. Pide la contraseña actual y la nueva, que debe tener al menos la longitud mínima (`CONCILIACION_ACCESO_CLAVE_LONGITUD`) y ser distinta de la actual. Pone `cambiarClave` en `false` y queda en la auditoría (`CLAVE_CAMBIADA`). Exige el token antifalsificación'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CambioDeClave'
+      responses:
+        '204':
+          description: Contraseña cambiada
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '400':
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`. La contraseña nueva no cumple la política o es igual a la actual: `CLAVE_NO_VALIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión: `SESION_REQUERIDA`. La contraseña actual no es la correcta: `CREDENCIALES_NO_VALIDAS`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '403':
+          description: 'Falta el token antifalsificación: `CSRF_INVALIDO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '404':
+          description: 'Con el perfil `local` no hay contraseñas: `RECURSO_NO_ENCONTRADO`'
           content:
             application/problem+json:
               schema:
@@ -8751,6 +8850,8 @@ paths:
       x-roles: AD
       x-pantallas: SCR-020
       x-historias: HU-057, HU-058
+      x-ajustes-aprobados: AP-514
+      description: Las personas usuarias, por nombre, sin el usuario técnico SISTEMA ni ninguna contraseña (DEC-075)
       responses:
         '200':
           description: Correcto
@@ -8804,7 +8905,8 @@ paths:
       x-roles-diseno: AD
       x-propuestas: PAP-07
       x-validaciones: Correo único (409 si se repite); el rol técnico SISTEMA no puede asignarse (SEC-015)
-      description: El diseño no indica el código de éxito; se aplica el de creación (API_CONVENTIONS.md §7)
+      x-ajustes-aprobados: AP-514
+      description: 'Solo el administrador (DEC-075). Fuera del perfil `local`, `claveTemporal` es obligatoria y cumple la política; el usuario debe cambiarla en su primer ingreso. Queda en la auditoría (`USUARIO_CREADO`), sin la contraseña. El diseño no indica el código de éxito; se aplica el de creación (API_CONVENTIONS.md §7)'
       requestBody:
         required: true
         content:
@@ -8825,11 +8927,15 @@ paths:
                   - ADMIN
                 activo:
                   type: boolean
+                claveTemporal:
+                  type: string
+                  description: Obligatoria fuera del perfil `local`
               required:
               - email
               - nombre
               - rol
               - activo
+              additionalProperties: false
       responses:
         '201':
           description: Correcto
@@ -8841,7 +8947,7 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '400':
-          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`'
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`. Falta la contraseña temporal o no cumple la política: `CLAVE_NO_VALIDA`'
           content:
             application/problem+json:
               schema:
@@ -8868,7 +8974,7 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '409':
-          description: 'Conflicto: ya existe un recurso igual. Sin código propio (PAP-13)'
+          description: 'Ya existe un usuario con ese correo: `USUARIO_REPETIDO`'
           content:
             application/problem+json:
               schema:
@@ -8943,6 +9049,8 @@ paths:
       x-roles-diseno: AD
       x-propuestas: PAP-04, PAP-07
       x-validaciones: Correo único; SISTEMA no asignable
+      x-ajustes-aprobados: AP-514
+      description: 'Solo el administrador (DEC-075). Cambia el nombre, el correo, el rol o si está activo. Con `claveTemporal`, le da una contraseña temporal: la cuenta se desbloquea, los intentos vuelven a cero y debe cambiarla en el siguiente ingreso. El administrador no puede desactivarse ni quitarse su propio rol. El usuario SISTEMA no se edita. Queda en la auditoría (`USUARIO_MODIFICADO`, `USUARIO_CLAVE_RESTABLECIDA`), sin la contraseña'
       parameters:
       - name: id
         in: path
@@ -8970,6 +9078,10 @@ paths:
                   - ADMIN
                 activo:
                   type: boolean
+                claveTemporal:
+                  type: string
+                  description: Fuera del perfil `local`
+              additionalProperties: false
       responses:
         '200':
           description: Correcto
@@ -8981,7 +9093,7 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '400':
-          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`'
+          description: 'Petición mal formada o inválida: `PETICION_INVALIDA`. La contraseña temporal no cumple la política: `CLAVE_NO_VALIDA`'
           content:
             application/problem+json:
               schema:
@@ -9017,7 +9129,7 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '409':
-          description: 'Conflicto: ya existe un recurso igual. Sin código propio (PAP-13)'
+          description: 'El correo ya es de otro usuario: `USUARIO_REPETIDO`. El administrador intenta desactivarse o quitarse su rol: `USUARIO_PROPIO`'
           content:
             application/problem+json:
               schema:
@@ -9121,12 +9233,41 @@ components:
           items:
             type: integer
             format: int64
+        cambiarClave:
+          type: boolean
+          description: 'Debe cambiar su contraseña antes de seguir (DEC-075): primer ingreso o contraseña temporal. Mientras es `true`, la API responde `403` `CLAVE_POR_CAMBIAR`. Siempre `false` en el perfil `local`'
       required:
       - id
       - nombre
       - email
       - rol
       - bancosPreferidos
+      - cambiarClave
+    ModoDeAcceso:
+      description: Qué pide el panel para entrar (DEC-075)
+      type: object
+      properties:
+        modo:
+          type: string
+          enum:
+          - PRUEBA
+          - CONTRASENA
+        claveLongitudMinima:
+          type: integer
+          description: Solo con `CONTRASENA`
+      required:
+      - modo
+    CambioDeClave:
+      type: object
+      properties:
+        claveActual:
+          type: string
+        claveNueva:
+          type: string
+      required:
+      - claveActual
+      - claveNueva
+      additionalProperties: false
     CrucePropuesto:
       type: object
       description: Un cruce entre un vale y una cuenta por cobrar que espera a una persona, o que una persona ya resolvió (AP-264)
@@ -10257,12 +10398,20 @@ components:
           type: string
         activo:
           type: boolean
+        bloqueado:
+          type: boolean
+          description: Bloqueado por intentos fallidos; se desbloquea con una contraseña temporal (DEC-075)
+        cambiarClave:
+          type: boolean
+          description: Debe cambiar su contraseña en el siguiente ingreso
       required:
       - id
       - email
       - nombre
       - rol
       - activo
+      - bloqueado
+      - cambiarClave
     ResumenEstadoDeCuenta:
       type: object
       description: Cuántas liquidaciones del corte hay en cada resultado frente al estado de cuenta (AP-226)
