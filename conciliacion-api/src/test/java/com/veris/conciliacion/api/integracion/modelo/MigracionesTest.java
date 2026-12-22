@@ -157,10 +157,10 @@ class MigracionesTest {
 
     @Test
     @DisplayName(
-            "BD-T144 Las acciones de auditoría están sembradas: las del modelo, las de AP-188, la de AP-364 y las 5 de las"
-                    + " cuentas propias (DEC-075)")
+            "BD-T144 Las acciones de auditoría están sembradas: las del modelo, las de AP-188, la de AP-364 y las 6 de las"
+                    + " cuentas propias (DEC-075; AP-518)")
     void accionesDeAuditoria() {
-        assertThat(contar("SELECT count(*) FROM acciones_auditoria")).isEqualTo(50);
+        assertThat(contar("SELECT count(*) FROM acciones_auditoria")).isEqualTo(51);
     }
 
     @Test

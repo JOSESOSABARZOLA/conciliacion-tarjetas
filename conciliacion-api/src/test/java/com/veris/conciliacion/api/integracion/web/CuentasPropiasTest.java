@@ -1,6 +1,7 @@
 package com.veris.conciliacion.api.integracion.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -11,11 +12,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.veris.conciliacion.api.acceso.AdministradorInicial;
 import com.veris.conciliacion.api.acceso.GestorDeClaves;
+import com.veris.conciliacion.api.acceso.PropiedadesRecuperacionDelAdministrador;
+import com.veris.conciliacion.api.acceso.RecuperacionDelAdministrador;
 import com.veris.conciliacion.api.integracion.BaseDeDatosDePrueba;
 import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioService.NuevoUsuario;
+import com.veris.conciliacion.core.puertos.Reloj;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -94,6 +99,11 @@ class CuentasPropiasTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private Reloj reloj;
+
+    private static final String CLAVE_DE_TI = "Recuperacion-Sintetica-1";
 
     @Test
     @DisplayName("CP-057-01-1 El panel sabe que en preproducción se entra con contraseña, y con qué longitud mínima")
@@ -380,6 +390,146 @@ class CuentasPropiasTest {
                 new NuevoUsuario(correo, "Prueba " + rol, rol, true, claves.huellaDeNueva(clave, "clave")),
                 consultas.idDelSistema());
         return correo;
+    }
+
+    @Test
+    @DisplayName("CP-057-01-15 La recuperación de TI da una contraseña temporal al administrador: lo desbloquea, lo"
+            + " reactiva, debe cambiarla al entrar y la auditoría la firma el SISTEMA sin la contraseña")
+    void recuperacionDelAdministrador() throws Exception {
+        String admin = nuevo("ADMIN", CLAVE);
+        jdbc.update(
+                "UPDATE usuarios SET activo = false, intentos_fallidos = 3, bloqueado_hasta = now() + interval '1 hour'"
+                        + " WHERE email = ?",
+                admin);
+        String hasta = enUnaHora();
+
+        recuperacion(admin, CLAVE_DE_TI, hasta).run(null);
+
+        assertThat(jdbc.queryForMap(
+                        "SELECT activo, cambiar_clave, intentos_fallidos, bloqueado_hasta FROM usuarios WHERE email = ?",
+                        admin))
+                .containsEntry("activo", true)
+                .containsEntry("cambiar_clave", true)
+                .containsEntry("intentos_fallidos", 0)
+                .containsEntry("bloqueado_hasta", null);
+        assertThat(jdbc.queryForObject(
+                        "SELECT u.rol FROM auditoria a JOIN usuarios u ON u.id = a.usuario_id"
+                                + " JOIN usuarios r ON r.id = a.registro_id"
+                                + " WHERE a.accion = 'ADMINISTRADOR_RECUPERADO' AND r.email = ?",
+                        String.class,
+                        admin))
+                .isEqualTo("SISTEMA");
+        assertThat(contextoDeLaRecuperacion(admin))
+                .contains("\"hasta\": \"" + hasta + "\"")
+                .contains("\"reactivado\": \"true\"")
+                .doesNotContain(CLAVE_DE_TI)
+                .doesNotContain(admin)
+                .doesNotContain("argon2");
+        entrar(admin, CLAVE).andExpect(status().isUnauthorized());
+        entrar(admin, CLAVE_DE_TI)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cambiarClave").value(true));
+    }
+
+    @Test
+    @DisplayName(
+            "CP-057-01-16 Una solicitud de recuperación se aplica una sola vez: un reinicio con las mismas variables no"
+                    + " vuelve a cambiar la contraseña")
+    void recuperacionDeUnSoloUso() throws Exception {
+        String admin = nuevo("ADMIN", CLAVE);
+        String hasta = enUnaHora();
+        recuperacion(admin, CLAVE_DE_TI, hasta).run(null);
+        MockHttpSession sesion =
+                sesion(entrar(admin, CLAVE_DE_TI).andExpect(status().isOk()).andReturn());
+        cambiar(sesion, CLAVE_DE_TI, OTRA_CLAVE).andExpect(status().isNoContent());
+
+        recuperacion(admin, CLAVE_DE_TI, hasta).run(null);
+
+        entrar(admin, CLAVE_DE_TI).andExpect(status().isUnauthorized());
+        entrar(admin, OTRA_CLAVE)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cambiarClave").value(false));
+        assertThat(auditadas(admin, "ADMINISTRADOR_RECUPERADO")).isEqualTo(1);
+
+        recuperacion(admin, CLAVE_DE_TI, enUnaHora().replace(":00Z", ":01Z")).run(null);
+        assertThat(auditadas(admin, "ADMINISTRADOR_RECUPERADO"))
+                .as("otra solicitud, con otro hasta, sí se aplica")
+                .isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("CP-057-01-17 Una solicitud vencida no cambia nada ni impide el arranque")
+    void recuperacionVencida() throws Exception {
+        String admin = nuevo("ADMIN", CLAVE);
+        String vencida = reloj.ahora().minus(Duration.ofMinutes(1)).toString();
+
+        recuperacion(admin, CLAVE_DE_TI, vencida).run(null);
+
+        entrar(admin, CLAVE_DE_TI).andExpect(status().isUnauthorized());
+        entrar(admin, CLAVE).andExpect(status().isOk());
+        assertThat(auditadas(admin, "ADMINISTRADOR_RECUPERADO")).isZero();
+    }
+
+    @Test
+    @DisplayName("CP-057-01-18 La recuperación solo sirve para un administrador: con otro correo, no arranca")
+    void recuperacionSoloDeAdministradores() throws Exception {
+        String analista = nuevo("ANALISTA", CLAVE);
+
+        for (String correo : List.of(analista, "nadie-" + UUID.randomUUID() + "@sintetico.invalid")) {
+            assertThatThrownBy(
+                            () -> recuperacion(correo, CLAVE_DE_TI, enUnaHora()).run(null))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("no es de un administrador");
+        }
+        entrar(analista, CLAVE_DE_TI).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName(
+            "CP-057-01-19 Una solicitud incompleta, con un hasta no válido o a más de 24 horas, o con una contraseña"
+                    + " que no cumple la política, impide el arranque sin decir la contraseña")
+    void recuperacionIncorrecta() {
+        String admin = "admin-" + UUID.randomUUID() + "@sintetico.invalid";
+        String lejos = reloj.ahora().plus(Duration.ofHours(25)).toString();
+
+        assertThatThrownBy(() -> new RecuperacionDelAdministrador(
+                                new PropiedadesRecuperacionDelAdministrador(admin, CLAVE_DE_TI, null),
+                                claves,
+                                usuarios,
+                                reloj)
+                        .run(null))
+                .hasMessageContaining("las tres juntas");
+        assertThatThrownBy(() -> recuperacion(admin, CLAVE_DE_TI, "mañana").run(null))
+                .hasMessageContaining("fecha y hora con su zona");
+        assertThatThrownBy(() -> recuperacion(admin, CLAVE_DE_TI, lejos).run(null))
+                .hasMessageContaining("24 horas");
+        assertThatThrownBy(() -> recuperacion(admin, "Pz9-Breve", enUnaHora()).run(null))
+                .hasMessageContaining("no cumple la política")
+                .hasMessageNotContaining("Pz9-Breve");
+        assertThat(new PropiedadesRecuperacionDelAdministrador(admin, CLAVE_DE_TI, "x").toString())
+                .doesNotContain(CLAVE_DE_TI)
+                .doesNotContain(admin);
+    }
+
+    private RecuperacionDelAdministrador recuperacion(String correo, String clave, String hasta) {
+        return new RecuperacionDelAdministrador(
+                new PropiedadesRecuperacionDelAdministrador(correo, clave, hasta), claves, usuarios, reloj);
+    }
+
+    /** Dentro de una hora, en minutos exactos y en UTC, como lo escribiría TI. */
+    private String enUnaHora() {
+        return reloj.ahora()
+                .plus(Duration.ofHours(1))
+                .truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
+                .toString();
+    }
+
+    private String contextoDeLaRecuperacion(String correo) {
+        return jdbc.queryForObject(
+                "SELECT a.contexto::text FROM auditoria a JOIN usuarios u ON u.id = a.registro_id"
+                        + " WHERE a.accion = 'ADMINISTRADOR_RECUPERADO' AND u.email = ?",
+                String.class,
+                correo);
     }
 
     private ResultActions entrar(String correo, String clave) throws Exception {

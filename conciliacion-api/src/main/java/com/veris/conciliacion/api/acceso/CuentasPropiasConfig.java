@@ -66,4 +66,13 @@ public class CuentasPropiasConfig {
             UsuarioService usuarios) {
         return new AdministradorInicial(propiedades, claves, consultas, usuarios);
     }
+
+    @Bean
+    public RecuperacionDelAdministrador recuperacionDelAdministrador(
+            PropiedadesRecuperacionDelAdministrador propiedades,
+            GestorDeClaves claves,
+            UsuarioService usuarios,
+            Reloj reloj) {
+        return new RecuperacionDelAdministrador(propiedades, claves, usuarios, reloj);
+    }
 }

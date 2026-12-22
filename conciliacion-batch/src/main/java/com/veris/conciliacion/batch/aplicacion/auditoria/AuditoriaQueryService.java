@@ -63,6 +63,15 @@ public class AuditoriaQueryService {
         this.auditoria = auditoria;
     }
 
+    /**
+     * Si ya se registró esa acción sobre esa fila con ese valor en su contexto: lo que hace de un solo uso una
+     * solicitud de TI (AP-518).
+     */
+    @Transactional(readOnly = true)
+    public boolean yaRegistrado(String accion, String tabla, long registroId, String clave, String valor) {
+        return auditoria.existe(accion, tabla, registroId, clave, valor);
+    }
+
     @Transactional(readOnly = true)
     public PaginaDeEventos buscar(FiltrosDeAuditoria filtros, boolean ascendente, int pagina, int tamano) {
         long total = auditoria.contar(filtros.paraLaVista());

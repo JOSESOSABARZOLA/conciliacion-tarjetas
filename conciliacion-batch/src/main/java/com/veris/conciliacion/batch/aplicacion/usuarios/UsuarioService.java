@@ -1,5 +1,6 @@
 package com.veris.conciliacion.batch.aplicacion.usuarios;
 
+import com.veris.conciliacion.batch.aplicacion.auditoria.AuditoriaQueryService;
 import com.veris.conciliacion.batch.aplicacion.auditoria.AuditoriaService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService.UsuarioAdministrado;
 import com.veris.conciliacion.batch.persistencia.usuarios.Usuario;
@@ -30,14 +31,18 @@ public class UsuarioService {
 
     private static final String ADMIN = "ADMIN";
     private static final String TABLA = "usuarios";
+    private static final String ADMINISTRADOR_RECUPERADO = "ADMINISTRADOR_RECUPERADO";
 
     private final UsuarioRepository usuarios;
     private final AuditoriaService auditoria;
+    private final AuditoriaQueryService historial;
     private final Reloj reloj;
 
-    public UsuarioService(UsuarioRepository usuarios, AuditoriaService auditoria, Reloj reloj) {
+    public UsuarioService(
+            UsuarioRepository usuarios, AuditoriaService auditoria, AuditoriaQueryService historial, Reloj reloj) {
         this.usuarios = usuarios;
         this.auditoria = auditoria;
+        this.historial = historial;
         this.reloj = reloj;
     }
 
@@ -154,6 +159,41 @@ public class UsuarioService {
         return usuarios.findById(id)
                 .map(UsuarioQueryService::administrado)
                 .orElseThrow(() -> new UsuarioNoEncontrado("El usuario " + id + " no existe"));
+    }
+
+    /**
+     * Lo que hizo una solicitud de recuperación del administrador.
+     *
+     * @param aplicada {@code true} si fijó la contraseña ahora; {@code false} si esa solicitud ya se había aplicado
+     */
+    public record Recuperacion(long usuarioId, boolean aplicada) {}
+
+    /**
+     * Recupera a un administrador con la contraseña temporal que da TI (AP-518): debe cambiarla al entrar; los
+     * intentos vuelven a cero, se quita el bloqueo y, si estaba inactivo, se reactiva. La solicitud se identifica por
+     * su {@code hasta} y se aplica una sola vez. Lo firma el SISTEMA, sin la contraseña.
+     *
+     * @param solicitud el {@code hasta} de la solicitud, tal como llegó
+     * @throws UsuarioNoEncontrado si el correo no es de un administrador
+     */
+    @Transactional
+    public Recuperacion recuperarAdministrador(String email, String claveHash, String solicitud) {
+        Usuario admin = usuarios.bloquearFilaPorEmail(normalizar(email))
+                .filter(usuario -> ADMIN.equals(usuario.getRol()))
+                .orElseThrow(() -> new UsuarioNoEncontrado("El correo no es de un administrador"));
+        if (historial.yaRegistrado(ADMINISTRADOR_RECUPERADO, TABLA, admin.getId(), "hasta", solicitud)) {
+            return new Recuperacion(admin.getId(), false);
+        }
+        boolean reactivado = !admin.isActivo();
+        if (reactivado) {
+            usuarios.modificar(admin.getId(), admin.getEmail(), admin.getNombre(), ADMIN, true);
+        }
+        usuarios.fijarClave(admin.getId(), claveHash, true);
+        Map<String, String> contexto = new LinkedHashMap<>();
+        contexto.put("hasta", solicitud);
+        contexto.put("reactivado", String.valueOf(reactivado));
+        auditoria.registrarDelSistema(ADMINISTRADOR_RECUPERADO, TABLA, admin.getId(), contexto);
+        return new Recuperacion(admin.getId(), true);
     }
 
     /**
