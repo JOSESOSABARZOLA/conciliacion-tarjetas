@@ -4,7 +4,7 @@ openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
   version: 0.39.0-borrador
-  description: '**0.39.0-borrador (AP-514, AP-516, 22-dic-2026):** cuentas propias provisionales para preproducción (DEC-075). `postAuthLogin` (OPA-001) existe en todos los perfiles: fuera de `local` pide `password` y responde `401` `CREDENCIALES_NO_VALIDAS` o `CUENTA_BLOQUEADA`; el bloqueo dura `CONCILIACION_ACCESO_BLOQUEO_MINUTOS` (AP-516). `UsuarioActual` suma `cambiarClave`: mientras es `true`, toda la API salvo `getMe`, `getAuthModo`, `postAuthClave` y `postAuthLogout` responde `403` `CLAVE_POR_CAMBIAR`. Nuevas `getAuthModo` (OPA-093), el modo de acceso del ambiente, y `postAuthClave` (OPA-094), cambiar la propia contraseña. `getUsuarios`, `postUsuarios` y `patchUsuariosX` (OPA-070 a OPA-072) se implementan para el administrador, con `claveTemporal`; `Usuario` suma `bloqueado`, `bloqueadoHasta` y `cambiarClave`.
+  description: '**0.39.0-borrador (AP-514, AP-516, AP-517, 22-dic-2026):** cuentas propias provisionales para preproducción (DEC-075). `postAuthLogin` (OPA-001) existe en todos los perfiles: fuera de `local` pide `password` y responde `401` `CREDENCIALES_NO_VALIDAS` o `CUENTA_BLOQUEADA`; el bloqueo dura `CONCILIACION_ACCESO_BLOQUEO_MINUTOS` (AP-516). `UsuarioActual` suma `cambiarClave`: mientras es `true`, toda la API salvo `getMe`, `getAuthModo`, `postAuthClave` y `postAuthLogout` responde `403` `CLAVE_POR_CAMBIAR`. Nuevas `getAuthModo` (OPA-093), el modo de acceso del ambiente, y `postAuthClave` (OPA-094), cambiar la propia contraseña. `getUsuarios`, `postUsuarios` y `patchUsuariosX` (OPA-070 a OPA-072) se implementan para el administrador, con `claveTemporal`; `Usuario` suma `bloqueado`, `bloqueadoHasta` y `cambiarClave`.
 
   **0.38.0-borrador (AP-494, 21-dic-2026):** el asiento con que se registra el cobro de un corte (SCR-006). Nueva `getCortesXAsientoCobroXlsx` (OPA-092), `Asiento_Cobro_<corrida>.xlsx`. Responde `409` en los mismos casos que `getCortesXProcesadosAxXlsx` (OPA-091) y, además, si el corte no tiene pagos confirmados o el pack del liquidador no da las cuentas. Solo suma: nada de lo anterior cambia.
 
@@ -177,7 +177,7 @@ paths:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
         '401':
-          description: 'Credenciales no válidas: `CREDENCIALES_NO_VALIDAS`, el mismo para un correo que no existe y para una contraseña equivocada. Cuenta bloqueada por intentos fallidos, mientras dure el bloqueo: `CUENTA_BLOQUEADA`, con los minutos que faltan en `queHacer`. En el acceso de prueba, el correo no es de un usuario activo'
+          description: 'Credenciales no válidas: `CREDENCIALES_NO_VALIDAS`, el mismo para un correo que no existe y para una contraseña equivocada. Cuenta bloqueada por intentos fallidos, mientras dure el bloqueo: `CUENTA_BLOQUEADA`, con los minutos que faltan en `quePaso` (AP-517). En el acceso de prueba, el correo no es de un usuario activo'
           content:
             application/problem+json:
               schema:
