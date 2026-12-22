@@ -139,7 +139,7 @@ El administrador da de alta a cada persona en **Configuración → Usuarios**, c
 
 - Roles: Analista, Contadora, Auditor y Administrador (segregación de funciones, DEC-022).
 - Los usuarios no se borran: se desactivan. Firman corridas, cruces y la auditoría.
-- **Se recomiendan dos administradores activos.** Un administrador no puede desactivarse ni quitarse su propio rol; si el único olvida su contraseña, nadie puede darle una temporal (§9).
+- **Se recomiendan dos administradores activos.** Un administrador no puede desactivarse ni quitarse su propio rol. Si el único olvida su contraseña, TI lo recupera con §8.5.
 
 ## 7. Comprobación después de instalar
 
@@ -184,6 +184,22 @@ Los contenedores se reinician solos tras un reinicio del servidor (`restart: unl
 - Tras `CONCILIACION_ACCESO_INTENTOS` fallos seguidos, la cuenta se bloquea 15 minutos, aunque después se escriba la contraseña correcta. Pasado ese tiempo, vuelve a entrar.
 - Para desbloquearla antes, o si la persona olvidó su contraseña, el administrador le da una contraseña temporal en **Configuración → Usuarios**.
 - Todo queda en la auditoría: altas, cambios, contraseñas restablecidas o cambiadas y bloqueos, sin las contraseñas.
+- Si quien no puede entrar es el **único administrador**, nadie puede darle una temporal desde el panel: TI lo recupera con §8.5.
+
+### 8.5 Recuperar a un administrador (AP-518)
+
+Solo cuando ningún otro administrador puede darle una contraseña temporal desde el panel. La pide quien autorice VERIS y la hace TI, que tiene acceso al servidor.
+
+1. En el `.env`, las tres juntas:
+   - `CONCILIACION_ADMIN_RECUPERACION_EMAIL`: el correo del administrador, que ya existe;
+   - `CONCILIACION_ADMIN_RECUPERACION_CLAVE`: una contraseña temporal que cumpla la política;
+   - `CONCILIACION_ADMIN_RECUPERACION_HASTA`: hasta cuándo vale la solicitud, con su zona, por ejemplo `2026-12-23T18:00-05:00`. Como mucho, 24 horas después del arranque.
+2. Recrear el contenedor: `docker compose -f compose.preproduccion.yaml --env-file .env up -d --wait`. El servicio se interrumpe mientras arranca.
+3. En el registro aparece `Administrador recuperado (usuario N): debe cambiar su contraseña al entrar`. Sus intentos vuelven a cero, se quita el bloqueo y, si estaba inactivo, se reactiva. La auditoría lo registra como `ADMINISTRADOR_RECUPERADO`, firmado por el SISTEMA, sin la contraseña.
+4. El administrador entra con la contraseña temporal y la cambia.
+5. TI borra las tres variables del `.env` y vuelve a recrear el contenedor cuando convenga.
+
+La solicitud es de **un solo uso**: un reinicio con las mismas variables no vuelve a cambiar la contraseña, y pasado `HASTA` ya no hace nada. En los dos casos el registro avisa de que hay que retirarlas. Si faltan variables, `HASTA` no es válido o pasa de 24 horas, la contraseña no cumple la política o el correo no es de un administrador, la aplicación no arranca y el registro dice por qué; se corrige o se retiran las variables.
 
 ## 9. Problemas frecuentes
 
@@ -196,7 +212,8 @@ Los contenedores se reinician solos tras un reinicio del servidor (`restart: unl
 | `403` «token antifalsificación» | El proxy quita cookies o cabeceras | Revisar §4.1 |
 | `413` al cargar un archivo | Límite de tamaño del proxy | Subirlo a `CONCILIACION_ENTRADA_TAMANO` |
 | Backend `unhealthy` | No llega a la base o le falta memoria | Ver el registro; revisar `SPRING_DATASOURCE_URL` y `CONCILIACION_MEMORIA` |
-| El único administrador no puede entrar | Contraseña olvidada | POR_CONFIRMAR: no hay procedimiento en la aplicación; avisar al equipo. Se evita con dos administradores (§6.3) |
+| El único administrador no puede entrar | Contraseña olvidada o cuenta inactiva | Recuperarlo (§8.5). Se evita con dos administradores (§6.3) |
+| El backend no arranca por `CONCILIACION_ADMIN_RECUPERACION_*` | Solicitud incompleta, `HASTA` no válido o a más de 24 horas, contraseña que no cumple la política o correo que no es de un administrador | Corregirla o retirar las tres variables (§8.5) |
 
 ## 10. Lo que TI de VERIS debe confirmar o aportar
 
@@ -209,7 +226,7 @@ Antes de instalar:
 | 3 | HTTPS: nombre del servicio, certificado, quién configura el proxy y sus límites de tamaño y tiempo | §4 | DEC-075 punto 8 |
 | 4 | Red: interfaz y puerto por los que llega el proxy; reglas del cortafuegos | §4.1, §5 | Punto 33 |
 | 5 | Política de contraseñas: longitud mínima e intentos antes del bloqueo; duración de la sesión (hoy, 30 minutos de inactividad) | §5 | Q-82 |
-| 6 | Quién será el primer administrador (por su rol) y el canal interno para entregar contraseñas temporales | §6.2, §6.3 | DEC-075 punto 2 |
+| 6 | Quién será el primer administrador (por su rol), el canal interno para entregar contraseñas temporales y quién autoriza una recuperación | §6.2, §6.3, §8.5 | DEC-075 punto 2; AP-518 |
 | 7 | Respaldos: quién, cada cuánto y con qué retención | §8.3 | Punto 36 |
 | 8 | Si preproducción recibirá archivos reales y con qué tratamiento de los datos personales | Nota inicial | Q-58, punto 38 |
 | 9 | Si se activa la recepción automática por carpeta y qué carpeta del servidor la alimenta | §5 | DEC-059, punto 34 |

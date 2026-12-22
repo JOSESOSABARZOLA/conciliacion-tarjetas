@@ -44,6 +44,11 @@ public interface UsuarioRepository extends Repository<Usuario, Long> {
     @Query("SELECT u FROM Usuario u WHERE u.id = :id")
     Optional<Usuario> bloquearFila(@Param("id") long id);
 
+    /** Como {@link #bloquearFila}, por el correo ya normalizado: para la recuperación del administrador (AP-518). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM Usuario u WHERE u.email = :email")
+    Optional<Usuario> bloquearFilaPorEmail(@Param("email") String email);
+
     /** Da de alta una persona usuaria con su contraseña (o sin ella, en el perfil local). */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = """

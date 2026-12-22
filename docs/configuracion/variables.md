@@ -31,6 +31,8 @@ Se mantiene en el mismo cambio que [`.env.example`](../../.env.example). Ninguna
 | `CONCILIACION_ACCESO_BLOQUEO_MINUTOS` | No | **Sí** en `staging` y `prod` | Minutos que dura el bloqueo; 15 en preproducción (AP-516). El administrador lo levanta antes con una contraseña temporal |
 | `CONCILIACION_ADMIN_INICIAL_EMAIL`, `_NOMBRE` | No | No: las tres o ninguna | El primer administrador, que se crea al arrancar si no hay ningún administrador activo (DEC-075 §2.2) |
 | `CONCILIACION_ADMIN_INICIAL_CLAVE` | **Sí** | No: con las dos anteriores | Su contraseña temporal: cumple la política y debe cambiarse en el primer ingreso. Se retira después |
+| `CONCILIACION_ADMIN_RECUPERACION_EMAIL`, `_HASTA` | No | No: las tres o ninguna | Recuperación de un administrador que ya existe, cuando nadie puede darle una contraseña temporal desde el panel (AP-518). `_HASTA`: fecha y hora con zona, como mucho 24 horas después del arranque; la solicitud se aplica una sola vez. Una vencida o ya aplicada solo avisa; una incorrecta impide el arranque |
+| `CONCILIACION_ADMIN_RECUPERACION_CLAVE` | **Sí** | No: con las dos anteriores | La contraseña temporal de la recuperación: cumple la política y debe cambiarse al entrar. Se retira después |
 
 ### Solo en el compose de preproducción
 

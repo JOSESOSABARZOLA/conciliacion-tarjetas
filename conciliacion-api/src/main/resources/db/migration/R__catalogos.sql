@@ -54,7 +54,9 @@ INSERT INTO acciones_auditoria (codigo, descripcion, evento_minimo) VALUES
   ('USUARIO_CREADO','Usuario dado de alta',false), ('USUARIO_MODIFICADO','Usuario modificado',false),
   ('USUARIO_CLAVE_RESTABLECIDA','Contraseña temporal dada por el administrador',false),
   ('CLAVE_CAMBIADA','Contraseña cambiada por su usuario',false),
-  ('CUENTA_BLOQUEADA','Cuenta bloqueada por intentos fallidos',false)
+  ('CUENTA_BLOQUEADA','Cuenta bloqueada por intentos fallidos',false),
+  -- AP-518: recuperación del administrador con las variables de TI, firmada por el SISTEMA
+  ('ADMINISTRADOR_RECUPERADO','Administrador recuperado con una contraseña temporal de TI',false)
 ON CONFLICT (codigo) DO UPDATE SET descripcion = EXCLUDED.descripcion, evento_minimo = EXCLUDED.evento_minimo;
 
 INSERT INTO usuarios (email, nombre, rol) VALUES ('sistema@local', 'SISTEMA', 'SISTEMA')

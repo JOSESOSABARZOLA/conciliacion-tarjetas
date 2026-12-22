@@ -65,6 +65,22 @@ public class AuditoriaRepository {
                 .update();
     }
 
+    /** Si ya hay un evento de esa acción sobre esa fila con ese valor en su contexto. */
+    public boolean existe(String accion, String tabla, long registroId, String clave, String valor) {
+        return jdbc.sql("""
+                        SELECT EXISTS (SELECT 1 FROM auditoria
+                                       WHERE accion = :accion AND tabla = :tabla AND registro_id = :registro
+                                         AND contexto ->> :clave = :valor)
+                        """)
+                .param("accion", accion)
+                .param("tabla", tabla)
+                .param("registro", registroId)
+                .param("clave", clave)
+                .param("valor", valor)
+                .query(Boolean.class)
+                .single();
+    }
+
     /** Un evento con el nombre de quien lo hizo y la descripción de la acción. */
     public record EventoFila(
             long id,
