@@ -8,6 +8,7 @@ import { filter, map, startWith } from 'rxjs';
 import { Icono } from '../../shared/icono/icono';
 import { AvisoDeSesion } from '../sesion/aviso-de-sesion';
 import { Sesion } from '../sesion/sesion';
+import { PARAMETRO_VUELTA } from '../sesion/vuelta';
 import { CorteReciente } from './corte-reciente';
 import { CortesConocidos } from './cortes-conocidos';
 import { fechasDeLosVales } from '../../shared/formato/formatos';
@@ -72,7 +73,16 @@ export class Marco {
   protected readonly datos = computed(() => this.pantalla().datos);
   protected readonly completa = computed(() => this.pantalla().completa);
 
+  /** Con contraseñas (fuera del perfil local; DEC-075), la barra ofrece cambiarla. */
+  protected readonly conContrasena = computed(() => this.sesion.modo()?.modo === 'CONTRASENA');
+
   constructor() {
+    // El modo de acceso, solo con sesión: sin ella, el marco no pide nada al servidor
+    effect(() => {
+      if (this.sesion.usuario()) {
+        void this.sesion.cargarModo();
+      }
+    });
     inject(FocoAlNavegar).iniciar();
     // UXC-32: avisa antes de que la sesión venza por inactividad (UXQ-05; WCAG 2.2.1)
     this.avisoDeSesion.iniciar();
@@ -159,6 +169,11 @@ export class Marco {
   protected saltarAlContenido(evento: Event): void {
     evento.preventDefault();
     document.getElementById('contenido')?.focus();
+  }
+
+  /** A cambiar la propia contraseña, volviendo después a la pantalla en que se estaba (OPA-094). */
+  protected cambiarClave(): void {
+    void this.router.navigate(['/cambiar-clave'], { queryParams: { [PARAMETRO_VUELTA]: this.router.url } });
   }
 
   protected async salir(): Promise<void> {

@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { UsuarioActual } from '../api/contrato';
 import { Sesion } from './sesion';
 
-const ANALISTA: UsuarioActual = { id: 7, nombre: 'Analista sintético', email: 'analista@sintetico.invalid', rol: 'ANALISTA', bancosPreferidos: [] };
+const ANALISTA: UsuarioActual = { id: 7, nombre: 'Analista sintético', email: 'analista@sintetico.invalid', rol: 'ANALISTA', bancosPreferidos: [], cambiarClave: false };
 
 describe('Sesion', () => {
   let sesion: Sesion;

@@ -4,7 +4,7 @@ import { provideRouter, RouteReuseStrategy, TitleStrategy, withComponentInputBin
 import { routes } from './app.routes';
 import { actividadDeSesion } from './core/http/actividad-de-sesion';
 import { reintento } from './core/http/reintento';
-import { sesionVencida } from './core/http/sesion-vencida';
+import { clavePorCambiar, sesionVencida } from './core/http/sesion-vencida';
 import { TituloDeLaPagina } from './core/marco/titulo-de-la-pagina';
 import { VolverAtras } from './core/marco/volver-atras';
 
@@ -24,7 +24,8 @@ export const appConfig: ApplicationConfig = {
       withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }),
       // Primero el reintento de las consultas por fallos pasajeros (UXD-24); después, la sesión vencida (NAV-5); al final,
       // la actividad para el aviso de sesión (UXC-32), que así anota cada respuesta, también la de cada reintento
-      withInterceptors([reintento, sesionVencida, actividadDeSesion]),
+      // y la contraseña por cambiar (DEC-075)
+      withInterceptors([reintento, sesionVencida, clavePorCambiar, actividadDeSesion]),
     ),
   ],
 };

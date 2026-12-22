@@ -11,6 +11,7 @@ describe('Acceso', () => {
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
     const fixture = TestBed.createComponent(Acceso);
+    TestBed.inject(HttpTestingController).expectOne('/api/v1/auth/modo').flush({ modo: 'PRUEBA' });
     await fixture.whenStable();
     const elemento = fixture.nativeElement as HTMLElement;
     const entrada = elemento.querySelector('input') as HTMLInputElement;
@@ -32,6 +33,7 @@ describe('Acceso', () => {
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
     const fixture = TestBed.createComponent(Acceso);
+    TestBed.inject(HttpTestingController).expectOne('/api/v1/auth/modo').flush({ modo: 'PRUEBA' });
     fixture.componentRef.setInput('returnUrl', '/errores/7?rastro=3');
     fixture.componentRef.setInput('motivo', 'sesion-vencida');
     await fixture.whenStable();
@@ -44,9 +46,9 @@ describe('Acceso', () => {
     entrada.dispatchEvent(new Event('input'));
     elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
     const control = TestBed.inject(HttpTestingController);
-    control.expectOne('/api/v1/auth/login').flush({ id: 1, nombre: 'Ana', email: 'a@sintetico.invalid', rol: 'ANALISTA', bancosPreferidos: [] });
+    control.expectOne('/api/v1/auth/login').flush({ id: 1, nombre: 'Ana', email: 'a@sintetico.invalid', rol: 'ANALISTA', bancosPreferidos: [], cambiarClave: false });
     await fixture.whenStable();
-    control.expectOne('/api/v1/me').flush({ id: 1, nombre: 'Ana', email: 'a@sintetico.invalid', rol: 'ANALISTA', bancosPreferidos: [] });
+    control.expectOne('/api/v1/me').flush({ id: 1, nombre: 'Ana', email: 'a@sintetico.invalid', rol: 'ANALISTA', bancosPreferidos: [], cambiarClave: false });
     // La navegación va después de dos esperas encadenadas: se deja correr la cola
     await new Promise((listo) => setTimeout(listo, 0));
 
@@ -59,6 +61,7 @@ describe('Acceso', () => {
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
     const fixture = TestBed.createComponent(Acceso);
+    TestBed.inject(HttpTestingController).expectOne('/api/v1/auth/modo').flush({ modo: 'PRUEBA' });
     fixture.componentRef.setInput('returnUrl', 'https://ejemplo.invalid/');
     await fixture.whenStable();
     const elemento = fixture.nativeElement as HTMLElement;
@@ -70,12 +73,46 @@ describe('Acceso', () => {
     entrada.dispatchEvent(new Event('input'));
     elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
     const control = TestBed.inject(HttpTestingController);
-    control.expectOne('/api/v1/auth/login').flush({ id: 1, nombre: 'Ana', email: 'a@sintetico.invalid', rol: 'ANALISTA', bancosPreferidos: [] });
+    control.expectOne('/api/v1/auth/login').flush({ id: 1, nombre: 'Ana', email: 'a@sintetico.invalid', rol: 'ANALISTA', bancosPreferidos: [], cambiarClave: false });
     await fixture.whenStable();
-    control.expectOne('/api/v1/me').flush({ id: 1, nombre: 'Ana', email: 'a@sintetico.invalid', rol: 'ANALISTA', bancosPreferidos: [] });
+    control.expectOne('/api/v1/me').flush({ id: 1, nombre: 'Ana', email: 'a@sintetico.invalid', rol: 'ANALISTA', bancosPreferidos: [], cambiarClave: false });
     // La navegación va después de dos esperas encadenadas: se deja correr la cola
     await new Promise((listo) => setTimeout(listo, 0));
 
     expect(navegar).toHaveBeenCalledWith('/dashboard');
+  });
+
+  it('CP-057-01-11 con contraseñas pide la contraseña, la envía y, si es temporal, lleva a cambiarla (DEC-075)', async () => {
+    await TestBed.configureTestingModule({
+      imports: [Acceso],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(Acceso);
+    const control = TestBed.inject(HttpTestingController);
+    control.expectOne('/api/v1/auth/modo').flush({ modo: 'CONTRASENA', claveLongitudMinima: 12 });
+    await fixture.whenStable();
+    const elemento = fixture.nativeElement as HTMLElement;
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    expect(elemento.textContent).not.toContain('Acceso de prueba');
+    const [correo, clave] = Array.from(elemento.querySelectorAll('input'));
+    expect(clave.type).toBe('password');
+
+    // Sin contraseña no se envía
+    correo.value = 'analista@sintetico.invalid';
+    correo.dispatchEvent(new Event('input'));
+    elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    control.expectNone('/api/v1/auth/login');
+
+    clave.value = 'Temporal-Sintetica-1';
+    clave.dispatchEvent(new Event('input'));
+    elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    const login = control.expectOne('/api/v1/auth/login');
+    expect(login.request.body).toEqual({ email: 'analista@sintetico.invalid', password: 'Temporal-Sintetica-1' });
+    login.flush({ id: 1, nombre: 'Ana', email: 'a@sintetico.invalid', rol: 'ANALISTA', bancosPreferidos: [], cambiarClave: true });
+    await fixture.whenStable();
+    control.expectOne('/api/v1/me').flush({ id: 1, nombre: 'Ana', email: 'a@sintetico.invalid', rol: 'ANALISTA', bancosPreferidos: [], cambiarClave: true });
+    await new Promise((listo) => setTimeout(listo, 0));
+
+    expect(navegar).toHaveBeenCalledWith(['/cambiar-clave'], { queryParams: { returnUrl: '/dashboard' } });
   });
 });

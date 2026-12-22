@@ -3,7 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { UsuarioActual } from '../api/contrato';
+import { ModoDeAcceso, UsuarioActual } from '../api/contrato';
 import { Sesion } from '../sesion/sesion';
 import { Marco } from './marco';
 
@@ -15,6 +15,7 @@ async function marcoCon(rol: string | null, url: string | null = null) {
     rol === null ? null : ({ id: 1, nombre: 'Persona de prueba', email: 'p@sintetico.invalid', rol } as UsuarioActual),
   );
   const cerrar = vi.fn().mockResolvedValue(undefined);
+  const modo = signal<ModoDeAcceso | undefined>({ modo: 'PRUEBA' });
   await TestBed.configureTestingModule({
     imports: [Marco],
     providers: [
@@ -25,7 +26,7 @@ async function marcoCon(rol: string | null, url: string | null = null) {
       ]),
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: Sesion, useValue: { usuario, cerrar } },
+      { provide: Sesion, useValue: { usuario, cerrar, modo, cargarModo: () => Promise.resolve({ modo: 'PRUEBA' }) } },
     ],
   }).compileComponents();
   const fixture = TestBed.createComponent(Marco);

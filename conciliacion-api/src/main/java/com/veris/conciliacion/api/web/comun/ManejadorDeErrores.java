@@ -9,6 +9,9 @@ import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionNoValida;
 import com.veris.conciliacion.batch.aplicacion.ingesta.ArchivoNoAnulable;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
 import com.veris.conciliacion.batch.aplicacion.parametros.ReglasNoComparables;
+import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioNoEncontrado;
+import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioPropio;
+import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioRepetido;
 import com.veris.conciliacion.core.comun.TransicionInvalida;
 import java.util.List;
 import org.slf4j.Logger;
@@ -115,6 +118,22 @@ public class ManejadorDeErrores {
     @ExceptionHandler(ReglasNoComparables.class)
     public ResponseEntity<Problema> reglasNoComparables(ReglasNoComparables error) {
         return responder(400, "PETICION_INVALIDA", error.getMessage(), List.of());
+    }
+
+    /** Las cuentas propias (DEC-075; contrato 0.39.0-borrador). */
+    @ExceptionHandler(UsuarioRepetido.class)
+    public ResponseEntity<Problema> usuarioRepetido(UsuarioRepetido error) {
+        return responder(409, "USUARIO_REPETIDO", error.getMessage(), List.of());
+    }
+
+    @ExceptionHandler(UsuarioPropio.class)
+    public ResponseEntity<Problema> usuarioPropio(UsuarioPropio error) {
+        return responder(409, "USUARIO_PROPIO", error.getMessage(), List.of());
+    }
+
+    @ExceptionHandler(UsuarioNoEncontrado.class)
+    public ResponseEntity<Problema> usuarioNoEncontrado(UsuarioNoEncontrado error) {
+        return responder(404, "RECURSO_NO_ENCONTRADO", "El usuario no existe", List.of());
     }
 
     @ExceptionHandler(ErrorNoTratable.class)
