@@ -268,7 +268,7 @@
         @if (hayArchivosDeRechazados()) {
           @if (crucesPorDecidir() > 0) {
             <p class="ayuda">
-              Los rechazados del banco y los dos archivos de Funciones AX se generan cuando se
+              Los rechazados del banco, los dos archivos de Funciones AX y el asiento de cobro se generan cuando se
               {{
                 crucesPorDecidir() === 1
                   ? 'confirme o rechace el cruce propuesto que falta'
@@ -278,7 +278,8 @@
           } @else {
             <p class="ayuda">
               Los rechazados del banco traen cada vale sin conciliar con su causa. Funciones AX con error, cada cuenta por
-              cobrar sin conciliar con la suya; procesados, cada una conciliada con el vale con que se cruzó.
+              cobrar sin conciliar con la suya; procesados, cada una conciliada con el vale con que se cruzó. El
+              asiento de cobro, los pagos confirmados del estado de cuenta contra los vales que pagaron.
             </p>
           }
         }
@@ -338,6 +339,16 @@
             >
               <conc-icono nombre="descargar" />
               {{ preparando() === 'procesados' ? 'Preparando…' : 'Funciones AX: procesados' }}
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="preparando() === 'asiento'"
+              [disabledInteractive]="true"
+              (click)="descargar('asiento', rutaDelAsientoDeCobro(datos.corteId), 'asiento-cobro.xlsx')"
+            >
+              <conc-icono nombre="descargar" />
+              {{ preparando() === 'asiento' ? 'Preparando…' : 'Asiento de cobro' }}
             </button>
           }
         </div>

@@ -523,7 +523,7 @@ describe('Corte', () => {
     expect(otro.elemento.textContent).not.toContain('Reporte para el banco');
   });
 
-  it('CP-052-01-9 con el corte conciliado y sin cruces por decidir, quien opera descarga los rechazados del banco y los dos archivos de Funciones AX (AP-492, AP-493)', async () => {
+  it('CP-052-01-9 con el corte conciliado y sin cruces por decidir, quien opera descarga los rechazados del banco, los dos archivos de Funciones AX y el asiento de cobro (AP-492 a AP-494)', async () => {
     const { elemento, fixture, descargar } = await abrir({
       ...CORTE,
       checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 0 },
@@ -536,10 +536,13 @@ describe('Corte', () => {
     await fixture.whenStable();
     boton(seccion, 'Funciones AX: procesados').click();
     await fixture.whenStable();
+    boton(seccion, 'Asiento de cobro').click();
+    await fixture.whenStable();
     expect(descargar.mock.calls).toEqual([
       ['/api/v1/cortes/7/rechazados-banco.xlsx', 'rechazados-banco.xlsx'],
       ['/api/v1/cortes/7/pendientes-ax.xlsx', 'pendientes-ax.xlsx'],
       ['/api/v1/cortes/7/procesados-ax.xlsx', 'procesados-ax.xlsx'],
+      ['/api/v1/cortes/7/asiento-cobro.xlsx', 'asiento-cobro.xlsx'],
     ]);
   });
 
@@ -571,6 +574,7 @@ describe('Corte', () => {
     expect(boton(seccion, 'Rechazados del banco')).toBeUndefined();
     expect(boton(seccion, 'Funciones AX: con error')).toBeUndefined();
     expect(boton(seccion, 'Funciones AX: procesados')).toBeUndefined();
+    expect(boton(seccion, 'Asiento de cobro')).toBeUndefined();
     expect(pasoDelCierre(elemento, 'Cruces débiles por confirmar').querySelector('a')?.getAttribute('href')).toBe(
       '/cortes/7/cruces',
     );
@@ -582,6 +586,7 @@ describe('Corte', () => {
     const seccion = elemento.querySelector('.salidas') as HTMLElement;
     expect(boton(seccion, 'Rechazados del banco')).toBeUndefined();
     expect(seccion.textContent).not.toContain('Funciones AX');
+    expect(boton(seccion, 'Asiento de cobro')).toBeUndefined();
   });
 
   it('CP-019-01-3 con el banco decidido, el único botón principal concilia; el encabezado solo navega y no hay «Volver a preparar»', async () => {

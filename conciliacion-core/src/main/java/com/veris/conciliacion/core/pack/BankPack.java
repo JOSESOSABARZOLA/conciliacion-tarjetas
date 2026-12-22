@@ -4,6 +4,7 @@ import com.veris.conciliacion.core.calculation.CatalogoDeCausales;
 import com.veris.conciliacion.core.calculation.Formula;
 import com.veris.conciliacion.core.canonical.CamposCanonicos;
 import com.veris.conciliacion.core.canonical.Money;
+import com.veris.conciliacion.core.exporterp.AsientoDeCobro;
 import com.veris.conciliacion.core.exporterp.ColumnaContable;
 import com.veris.conciliacion.core.exporterp.FormatoCsv;
 import com.veris.conciliacion.core.exporterp.PlantillaContable;
@@ -219,6 +220,37 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
         return texto(formato.path("delimitador"))
                 .flatMap(delimitador -> texto(formato.path("decimal"))
                         .map(decimal -> new FormatoCsv(delimitador, decimal, cabecera, decimalesMinimos)));
+    }
+
+    /** Lo fijo del asiento de cobro ({@code contabilizacion.asiento_cobro}; AP-494), si el pack lo da completo. */
+    public Optional<AsientoDeCobro> asientoDeCobro() {
+        JsonNode asiento =
+                archivos().path(CONTABILIZACION).path("contabilizacion").path("asiento_cobro");
+        List<String> valores = new ArrayList<>();
+        Recorrido.textos(asiento, (ruta, valor) -> valores.add(valor));
+        if (valores.isEmpty() || !valores.stream().allMatch(LayoutDelPack::confirmado)) {
+            return Optional.empty();
+        }
+        JsonNode lineas = asiento.path("lineas");
+        return Optional.of(new AsientoDeCobro(
+                Recorrido.texto(asiento.path("texto")),
+                Recorrido.texto(asiento.path("texto_error")),
+                Recorrido.texto(asiento.path("tipo_contrapartida")),
+                lineaDeCobro(lineas.path("banco")),
+                lineaDeCobro(lineas.path("comision")),
+                lineaDeCobro(lineas.path("conciliados")),
+                lineaDeCobro(lineas.path("sin_conciliar")),
+                lineaDeCobro(lineas.path("sin_importe"))));
+    }
+
+    private static AsientoDeCobro.Linea lineaDeCobro(JsonNode linea) {
+        return new AsientoDeCobro.Linea(
+                Recorrido.texto(linea.path("tipo_cuenta")),
+                Recorrido.texto(linea.path("cuenta")),
+                Recorrido.texto(linea.path("departamento")),
+                texto(linea.path("columna_j")),
+                texto(linea.path("columna_k")),
+                texto(linea.path("tipo_transaccion")));
     }
 
     /** El día de la semana que cierra el corte ({@code calendario.corte.dia}), si el pack lo da. */
