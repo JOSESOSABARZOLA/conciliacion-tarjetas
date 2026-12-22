@@ -13,4 +13,5 @@ La documentación del código: cómo construirlo, probarlo, configurarlo y opera
 | [configuracion/variables.md](configuracion/variables.md) | Variables de entorno |
 | [packs/como-escribir-un-pack.md](packs/como-escribir-un-pack.md) | Cómo escribir un pack: archivos, convenciones y las validaciones V1 a V12 |
 | `packs/golden-files.md` | Los golden files (por escribir) |
+| [operacion/instalacion-preproduccion.md](operacion/instalacion-preproduccion.md) | Instalación en preproducción de VERIS: imagen, compose, `.env`, HTTPS, primer administrador y operación (DEC-075) |
 | `operacion/runbooks/` | Procedimientos de operación (por escribir) |
