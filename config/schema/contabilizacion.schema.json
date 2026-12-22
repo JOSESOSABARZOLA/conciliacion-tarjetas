@@ -38,6 +38,10 @@
             "cabecera": {
               "description": "Si la primera línea lleva los nombres de las columnas de la plantilla, tal cual; sin ella, no (AP-260, B-04)",
               "type": "boolean"
+            },
+            "decimales_minimos": {
+              "description": "Cuántos decimales lleva como mínimo un importe; sin él, 2. Con 1, un cero en el segundo decimal no se escribe: 100.0 y 25.04 (AP-491)",
+              "enum": [1, 2]
             }
           }
         },

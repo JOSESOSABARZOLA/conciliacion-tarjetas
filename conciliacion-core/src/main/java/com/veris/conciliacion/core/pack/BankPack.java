@@ -3,6 +3,7 @@ package com.veris.conciliacion.core.pack;
 import com.veris.conciliacion.core.calculation.CatalogoDeCausales;
 import com.veris.conciliacion.core.calculation.Formula;
 import com.veris.conciliacion.core.canonical.CamposCanonicos;
+import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.exporterp.ColumnaContable;
 import com.veris.conciliacion.core.exporterp.FormatoCsv;
 import com.veris.conciliacion.core.exporterp.PlantillaContable;
@@ -214,9 +215,10 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
         JsonNode formato =
                 archivos().path(CONTABILIZACION).path("contabilizacion").path("formato_csv");
         boolean cabecera = formato.path("cabecera").asBoolean(false);
+        int decimalesMinimos = formato.path("decimales_minimos").asInt(Money.ESCALA);
         return texto(formato.path("delimitador"))
-                .flatMap(delimitador ->
-                        texto(formato.path("decimal")).map(decimal -> new FormatoCsv(delimitador, decimal, cabecera)));
+                .flatMap(delimitador -> texto(formato.path("decimal"))
+                        .map(decimal -> new FormatoCsv(delimitador, decimal, cabecera, decimalesMinimos)));
     }
 
     /** El día de la semana que cierra el corte ({@code calendario.corte.dia}), si el pack lo da. */

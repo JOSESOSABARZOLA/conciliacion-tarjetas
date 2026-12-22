@@ -161,6 +161,26 @@ class ArchivoContableTest {
     }
 
     @Test
+    @DisplayName("CP-043-01-6 Con un decimal como mínimo, el valor va como en el archivo de VERIS: sin el cero del"
+            + " segundo decimal, y con el mismo total al releer (AP-491)")
+    void conUnDecimalComoMinimo() {
+        FormatoCsv formato = new FormatoCsv("|", ".", true, 1);
+
+        ArchivoContable.Serializado archivo = ArchivoContable.serializar(
+                CON_VACIAS,
+                formato,
+                List.of(linea("100.00", "1"), linea("25.50", "2"), linea("25.04", "3"), linea("0.10", "4")),
+                "valor_total");
+
+        assertThat(archivo.lineas())
+                .extracting(campos -> campos.get("Valor"))
+                .containsExactly("100.0", "25.5", "25.04", "0.1");
+        assertThat(archivo.totalValor()).isEqualTo(Money.de("150.64"));
+        ArchivoContable.releer(archivo.contenido(), CON_VACIAS, formato, "valor_total", 4, Money.de("150.64"));
+        assertThatThrownBy(() -> new FormatoCsv("|", ".", true, 0)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     @DisplayName("CP-043-01-4 Solo va vacía la columna declarada con la constante vacía: cualquier otra vacía sigue"
             + " sin dejar generar el archivo (DIN-21)")
     void soloLasDeclaradasVacias() {
