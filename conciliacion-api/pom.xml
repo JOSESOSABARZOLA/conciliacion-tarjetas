@@ -41,6 +41,11 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-security</artifactId>
     </dependency>
+    <!-- El cálculo de Argon2id de Argon2PasswordEncoder (DEC-076; AP-515): solo para las contraseñas -->
+    <dependency>
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bcprov-jdk18on</artifactId>
+    </dependency>
     <!-- Migraciones del modelo con Flyway al arrancar, con el rol dueño (DEC-013; TSK-021, AP-184). Versiones del BOM -->
     <dependency>
       <groupId>org.springframework.boot</groupId>

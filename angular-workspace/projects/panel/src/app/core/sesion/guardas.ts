@@ -25,6 +25,18 @@ export function conRol(roles: readonly string[]): CanActivateFn {
         ? router.createUrlTree(['/acceso'], { queryParams: { [PARAMETRO_VUELTA]: pedida } })
         : router.parseUrl('/acceso');
     }
+    if (usuario.cambiarClave) {
+      return router.parseUrl(RUTA_CAMBIO_DE_CLAVE);
+    }
     return roles.includes(usuario.rol) ? true : router.parseUrl('/sin-acceso');
   };
 }
+
+/** La pantalla para cambiar la propia contraseña (OPA-094; DEC-075). */
+export const RUTA_CAMBIO_DE_CLAVE = '/cambiar-clave';
+
+/** Con cualquier sesión, aunque deba cambiar su contraseña; sin ella, al acceso. */
+export const conSesion: CanActivateFn = async () => {
+  const usuario = await inject(Sesion).cargar();
+  return usuario ? true : inject(Router).parseUrl('/acceso');
+};

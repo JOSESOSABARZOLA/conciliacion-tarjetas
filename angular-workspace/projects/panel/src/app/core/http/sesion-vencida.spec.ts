@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Sesion } from '../sesion/sesion';
-import { sesionVencida } from './sesion-vencida';
+import { clavePorCambiar, sesionVencida } from './sesion-vencida';
 
 function preparar(urlActual: string): { http: HttpClient; control: HttpTestingController; navegar: ReturnType<typeof vi.fn>; olvidar: ReturnType<typeof vi.fn> } {
   const olvidar = vi.fn();
@@ -51,6 +51,33 @@ describe('sesionVencida (NAV-5; UXA-05)', () => {
     control.expectOne('/api/v1/me').flush(null, { status: 401, statusText: 'Sin sesión' });
     await respuesta;
 
+    expect(navegar).not.toHaveBeenCalled();
+  });
+});
+
+describe('clavePorCambiar (DEC-075)', () => {
+  function conInterceptor(): { http: HttpClient; control: HttpTestingController; navegar: ReturnType<typeof vi.fn> } {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(withInterceptors([clavePorCambiar])), provideHttpClientTesting()],
+    });
+    const navegar = vi.fn().mockResolvedValue(true);
+    TestBed.inject(Router).navigateByUrl = navegar;
+    return { http: TestBed.inject(HttpClient), control: TestBed.inject(HttpTestingController), navegar };
+  }
+
+  it('CP-057-01-9 ante un 403 CLAVE_POR_CAMBIAR lleva a cambiar la contraseña', async () => {
+    const { http, control, navegar } = conInterceptor();
+    const respuesta = firstValueFrom(http.get('/api/v1/cortes')).catch((error: unknown) => error);
+    control.expectOne('/api/v1/cortes').flush({ codigo: 'CLAVE_POR_CAMBIAR', quePaso: 'Cambie su contraseña para continuar' }, { status: 403, statusText: 'Prohibido' });
+    await respuesta;
+    expect(navegar).toHaveBeenCalledWith('/cambiar-clave');
+  });
+
+  it('CP-057-01-9 otro 403 no cambia de pantalla', async () => {
+    const { http, control, navegar } = conInterceptor();
+    const respuesta = firstValueFrom(http.get('/api/v1/usuarios')).catch((error: unknown) => error);
+    control.expectOne('/api/v1/usuarios').flush({ codigo: 'SIN_PERMISO' }, { status: 403, statusText: 'Prohibido' });
+    await respuesta;
     expect(navegar).not.toHaveBeenCalled();
   });
 });

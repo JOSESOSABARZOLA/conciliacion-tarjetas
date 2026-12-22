@@ -1,0 +1,179 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { firstValueFrom } from 'rxjs';
+import { Usuario, UsuarioCambio, UsuarioNuevo } from '../../core/api/contrato';
+import { UsuariosApi } from '../../core/api/usuarios-api';
+import { diagnosticoDe } from '../../core/http/problema';
+import { Sesion } from '../../core/sesion/sesion';
+import { Alerta } from '../../shared/alerta/alerta';
+import { Cargando } from '../../shared/cargando/cargando';
+import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
+import { Encabezado } from '../../shared/encabezado/encabezado';
+import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
+import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
+import { Icono } from '../../shared/icono/icono';
+import { AccionSobreUsuario, abrirDialogoDeUsuario, ROLES } from './dialogo-de-usuario';
+
+/**
+ * SCR-020: los usuarios del panel, solo para el administrador (DEC-075). Alta, edición, activar o desactivar, y una
+ * contraseña temporal que desbloquea y obliga a cambiarla. Los usuarios no se borran: firman corridas, cruces y la
+ * auditoría. Todo queda en la auditoría, sin la contraseña.
+ */
+@Component({
+  selector: 'conc-usuarios',
+  imports: [MatButtonModule, Encabezado, TarjetaDeDiagnostico, EstadoVacio, Cargando, Icono, FechaHoraPipe, Alerta],
+  template: `
+    <conc-encabezado titulo="Usuarios" contexto="Quién entra al panel y con qué rol">
+      <button conc-acciones mat-flat-button type="button" (click)="abrir('nuevo')">
+        <conc-icono nombre="mas" /> Nuevo usuario
+      </button>
+    </conc-encabezado>
+
+    @if (aviso(); as texto) {
+      <conc-alerta papel="exito" anunciar="estado" variante="linea">{{ texto }}</conc-alerta>
+    }
+    @if (error(); as diagnostico) {
+      <conc-diagnostico [diagnostico]="diagnostico" />
+    }
+
+    @if (cargando()) {
+      <conc-cargando forma="tabla" [lineas]="5" texto="Cargando los usuarios" />
+    } @else if (usuarios().length === 0 && !error()) {
+      <conc-estado-vacio mensaje="Todavía no hay usuarios." />
+    } @else if (usuarios().length > 0) {
+      <div class="caja-tabla">
+        <table class="tabla">
+          <caption class="solo-lector">Usuarios del panel</caption>
+          <thead>
+            <tr>
+              <th scope="col">Nombre</th>
+              <th scope="col">Correo</th>
+              <th scope="col">Rol</th>
+              <th scope="col">Estado</th>
+              <th scope="col"><span class="solo-lector">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (usuario of usuarios(); track usuario.id) {
+              <tr [class.inactivo]="!usuario.activo">
+                <th scope="row">{{ usuario.nombre }}{{ usuario.id === propio() ? ' (usted)' : '' }}</th>
+                <td>{{ usuario.email }}</td>
+                <td>{{ nombreDelRol(usuario.rol) }}</td>
+                <td>
+                  <ul class="estados">
+                    <li>{{ usuario.activo ? 'Activo' : 'Inactivo' }}</li>
+                    @if (usuario.bloqueado) {
+                      <li class="bloqueado">
+                        <conc-icono nombre="candado" /> Bloqueado hasta {{ usuario.bloqueadoHasta | fechaHora }}
+                      </li>
+                    }
+                    @if (usuario.cambiarClave) {
+                      <li>Debe cambiar la contraseña</li>
+                    }
+                  </ul>
+                </td>
+                <td class="acciones">
+                  <button mat-button type="button" (click)="abrir('editar', usuario)" [attr.aria-label]="'Editar a ' + usuario.nombre">
+                    Editar
+                  </button>
+                  @if (conContrasena()) {
+                    <button
+                      mat-button
+                      type="button"
+                      (click)="abrir('clave', usuario)"
+                      [attr.aria-label]="'Dar una contraseña temporal a ' + usuario.nombre"
+                    >
+                      Contraseña temporal
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  `,
+  styles: `
+    .estados {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .bloqueado {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--conc-espacio-1);
+      color: var(--conc-peligro);
+      font-weight: var(--conc-peso-dato);
+    }
+    .inactivo th,
+    .inactivo td:not(.acciones) {
+      color: var(--conc-texto-secundario);
+    }
+    .acciones {
+      text-align: right;
+      white-space: nowrap;
+    }
+  `,
+})
+export class Usuarios {
+  private readonly api = inject(UsuariosApi);
+  private readonly sesion = inject(Sesion);
+  private readonly dialogo = inject(MatDialog);
+
+  protected readonly usuarios = signal<Usuario[]>([]);
+  protected readonly cargando = signal(true);
+  protected readonly error = signal<Diagnostico | null>(null);
+  protected readonly aviso = signal<string | null>(null);
+  protected readonly propio = computed(() => this.sesion.usuario()?.id);
+  protected readonly conContrasena = computed(() => this.sesion.modo()?.modo === 'CONTRASENA');
+
+  constructor() {
+    void this.sesion.cargarModo();
+    void this.cargar();
+  }
+
+  protected nombreDelRol(rol: string): string {
+    return ROLES.find((uno) => uno.valor === rol)?.nombre ?? rol;
+  }
+
+  protected async abrir(accion: AccionSobreUsuario, usuario?: Usuario): Promise<void> {
+    const modo = await this.sesion.cargarModo();
+    const guardado = await abrirDialogoDeUsuario(this.dialogo, {
+      accion,
+      usuario,
+      conContrasena: modo.modo === 'CONTRASENA',
+      longitudMinima: modo.claveLongitudMinima ?? 8,
+      guardar: (cuerpo) =>
+        firstValueFrom(
+          accion === 'nuevo' || !usuario
+            ? this.api.crear(cuerpo as UsuarioNuevo)
+            : this.api.modificar(usuario.id, cuerpo as UsuarioCambio),
+        ),
+    });
+    if (guardado) {
+      this.aviso.set(
+        accion === 'nuevo'
+          ? `Se dio de alta a ${guardado.nombre}.`
+          : accion === 'clave'
+            ? `${guardado.nombre} tiene una contraseña temporal: deberá cambiarla al entrar.`
+            : `Se guardaron los cambios de ${guardado.nombre}.`,
+      );
+      await this.cargar();
+    }
+  }
+
+  private async cargar(): Promise<void> {
+    this.cargando.set(true);
+    this.error.set(null);
+    try {
+      this.usuarios.set(await firstValueFrom(this.api.lista()));
+    } catch (error) {
+      this.error.set(diagnosticoDe(error));
+    } finally {
+      this.cargando.set(false);
+    }
+  }
+}

@@ -1,18 +1,23 @@
 package com.veris.conciliacion.api.configuracion;
 
 import com.veris.conciliacion.api.web.comun.EscritorDeProblemas;
+import com.veris.conciliacion.api.web.comun.UsuarioAutenticado;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Set;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
@@ -79,6 +84,14 @@ public class SeguridadConfig {
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, BASE + "/auth/login")
                         .permitAll()
+                        // Qué pide el panel para entrar (OPA-093; DEC-075)
+                        .requestMatchers(HttpMethod.GET, BASE + "/auth/modo")
+                        .permitAll()
+                        // Los nombres, para todos (AP-231); la gestión de usuarios, solo el administrador (DEC-075)
+                        .requestMatchers(HttpMethod.GET, BASE + "/usuarios/nombres")
+                        .hasAnyRole(CONSULTAN)
+                        .requestMatchers(BASE + "/usuarios", BASE + "/usuarios/*")
+                        .hasRole("ADMIN")
                         .requestMatchers(
                                 HttpMethod.POST, BASE + "/archivos", BASE + "/corridas", BASE + "/exportaciones")
                         .hasAnyRole(OPERAN)
@@ -139,6 +152,7 @@ public class SeguridadConfig {
                         .csrfTokenRepository(csrf)
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
                 .addFilterAfter(new FiltroCookieCsrf(), CsrfFilter.class)
+                .addFilterAfter(new FiltroClavePorCambiar(problemas), AuthorizationFilter.class)
                 .exceptionHandling(errores -> errores.authenticationEntryPoint((peticion, respuesta, error) ->
                                 problemas.escribir(respuesta, 401, "SESION_REQUERIDA", "Inicie sesión para continuar"))
                         .accessDeniedHandler((peticion, respuesta, error) -> {
@@ -168,6 +182,44 @@ public class SeguridadConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable);
         return http.build();
+    }
+
+    /**
+     * Mientras el usuario de la sesión deba cambiar su contraseña (DEC-075: primer ingreso o contraseña temporal), la
+     * API solo le deja ver quién es, el modo de acceso, cambiar la contraseña y salir: el resto responde {@code 403
+     * CLAVE_POR_CAMBIAR}. Los archivos del panel se sirven igual.
+     */
+    static final class FiltroClavePorCambiar extends OncePerRequestFilter {
+
+        private static final Set<String> PERMITIDAS = Set.of(
+                "GET " + BASE + "/me",
+                "GET " + BASE + "/auth/modo",
+                "POST " + BASE + "/auth/clave",
+                "POST " + BASE + "/auth/logout");
+
+        private final EscritorDeProblemas problemas;
+
+        FiltroClavePorCambiar(EscritorDeProblemas problemas) {
+            this.problemas = problemas;
+        }
+
+        @Override
+        protected void doFilterInternal(HttpServletRequest peticion, HttpServletResponse respuesta, FilterChain cadena)
+                throws ServletException, IOException {
+            Authentication autenticacion = SecurityContextHolder.getContextHolderStrategy()
+                    .getContext()
+                    .getAuthentication();
+            String ruta = peticion.getRequestURI();
+            if (autenticacion != null
+                    && autenticacion.getPrincipal() instanceof UsuarioAutenticado usuario
+                    && usuario.cambiarClave()
+                    && ruta.startsWith(BASE + "/")
+                    && !PERMITIDAS.contains(peticion.getMethod() + " " + ruta)) {
+                problemas.escribir(respuesta, 403, "CLAVE_POR_CAMBIAR", "Cambie su contraseña para continuar");
+                return;
+            }
+            cadena.doFilter(peticion, respuesta);
+        }
     }
 
     /** Carga el token en cada petición para que la cookie {@code XSRF-TOKEN} llegue al panel antes de su primer cambio. */

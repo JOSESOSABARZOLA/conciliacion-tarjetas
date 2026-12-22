@@ -21,7 +21,9 @@
     <div class="caja">
       <div class="titulo">
         <h1 id="titulo-entrar">Entrar</h1>
-        <p class="texto-secundario">Use el correo de su usuario del panel.</p>
+        <p class="texto-secundario">
+          {{ conContrasena() ? 'Use el correo y la contraseña de su usuario del panel.' : 'Use el correo de su usuario del panel.' }}
+        </p>
       </div>
       @if (sesionVencida()) {
         <conc-alerta papel="informacion" anunciar="estado" variante="linea">
@@ -38,18 +40,34 @@
             >
           }
         </mat-form-field>
+        @if (conContrasena()) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo" hideRequiredMarker>
+            <mat-label>Contraseña (obligatoria)</mat-label>
+            <input matInput type="password" autocomplete="current-password" formControlName="clave" />
+            @if (clave.touched && clave.invalid) {
+              <mat-error><conc-icono nombre="exclamacion" />Escriba su contraseña: es obligatoria.</mat-error>
+            }
+          </mat-form-field>
+        }
         @if (error(); as diagnostico) {
           <conc-diagnostico [diagnostico]="diagnostico" />
         }
         <!-- Mientras entra, el botón conserva el foco (UXK-12) -->
-        <button mat-flat-button type="submit" class="entrar" [disabled]="enviando()" [disabledInteractive]="true">
+        <button mat-flat-button type="submit" class="entrar" [disabled]="enviando() || !modoConocido()" [disabledInteractive]="true">
           {{ enviando() ? 'Entrando…' : 'Entrar' }}
         </button>
       </form>
-      <p class="nota" role="note">
-        <conc-icono nombre="alerta" />
-        <span>Acceso de prueba: solo en el ambiente local y con datos sintéticos, sin contraseña.</span>
-      </p>
+      @if (modoConocido() && !conContrasena()) {
+        <p class="nota" role="note">
+          <conc-icono nombre="alerta" />
+          <span>Acceso de prueba: solo en el ambiente local y con datos sintéticos, sin contraseña.</span>
+        </p>
+      } @else if (conContrasena()) {
+        <p class="nota" role="note">
+          <conc-icono nombre="candado" />
+          <span>¿Olvidó su contraseña o se bloqueó su cuenta? Pida al administrador del panel una contraseña temporal.</span>
+        </p>
+      }
     </div>
   </section>
 </div>

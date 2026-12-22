@@ -49,7 +49,12 @@ INSERT INTO acciones_auditoria (codigo, descripcion, evento_minimo) VALUES
   ('ERROR_RECLASIFICADO','Error reclasificado a otro banco',false), ('ERROR_AJUSTE_ACEPTADO','Ajuste de valor aceptado',false),
   ('ERROR_EN_INVESTIGACION','Error marcado para investigación',false), ('DESCARGA_RPA_RESUELTA_MANUAL','Descarga resuelta con una carga manual',false),
   -- AP-364: la analista concilia una partida en varias líneas desde la bandeja (EXC-03)
-  ('ERROR_CONCILIADO_VARIAS_LINEAS','Error conciliado con las varias líneas de su cuenta por cobrar',true)
+  ('ERROR_CONCILIADO_VARIAS_LINEAS','Error conciliado con las varias líneas de su cuenta por cobrar',true),
+  -- DEC-075 (AP-514): las cuentas propias provisionales. El contexto nunca lleva la contraseña ni su huella
+  ('USUARIO_CREADO','Usuario dado de alta',false), ('USUARIO_MODIFICADO','Usuario modificado',false),
+  ('USUARIO_CLAVE_RESTABLECIDA','Contraseña temporal dada por el administrador',false),
+  ('CLAVE_CAMBIADA','Contraseña cambiada por su usuario',false),
+  ('CUENTA_BLOQUEADA','Cuenta bloqueada por intentos fallidos',false)
 ON CONFLICT (codigo) DO UPDATE SET descripcion = EXCLUDED.descripcion, evento_minimo = EXCLUDED.evento_minimo;
 
 INSERT INTO usuarios (email, nombre, rol) VALUES ('sistema@local', 'SISTEMA', 'SISTEMA')

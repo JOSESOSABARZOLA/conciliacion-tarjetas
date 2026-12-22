@@ -17,7 +17,7 @@ async function evaluar(url = '/carga'): Promise<boolean | UrlTree> {
   )) as boolean | UrlTree;
 }
 
-const AUDITOR: UsuarioActual = { id: 1, nombre: 'Prueba', email: 'auditor@sintetico.invalid', rol: 'AUDITOR', bancosPreferidos: [] };
+const AUDITOR: UsuarioActual = { id: 1, nombre: 'Prueba', email: 'auditor@sintetico.invalid', rol: 'AUDITOR', bancosPreferidos: [], cambiarClave: false };
 
 describe('conRol', () => {
   it('CP-058-01-4 un rol sin permiso va a «Acceso denegado»', async () => {
@@ -37,6 +37,12 @@ describe('conRol', () => {
     for (const url of ['/', '/dashboard']) {
       expect(TestBed.inject(Router).serializeUrl((await evaluar(url)) as UrlTree)).toBe('/acceso');
     }
+  });
+
+  it('CP-057-01-10 con una contraseña temporal va primero a cambiarla, aunque el rol tenga permiso', async () => {
+    conUsuario({ ...AUDITOR, rol: 'ANALISTA', cambiarClave: true });
+    const resultado = await evaluar();
+    expect(TestBed.inject(Router).serializeUrl(resultado as UrlTree)).toBe('/cambiar-clave');
   });
 
   it('un rol con permiso entra', async () => {
