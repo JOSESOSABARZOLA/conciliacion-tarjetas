@@ -108,7 +108,7 @@ interface Destino {
   templateUrl: './historico.html',
   styles: `
     .total {
-      margin: 0 0 8px;
+      margin: 0 0 var(--conc-espacio-2);
     }
     .error-de-fila td {
       padding-top: 0;

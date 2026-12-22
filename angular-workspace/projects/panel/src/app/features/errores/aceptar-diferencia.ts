@@ -1,12 +1,14 @@
 import { Component, inject } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 import { ErrorDeConciliacion, ImporteAlErp } from '../../core/api/contrato';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
+import { Dialogo } from '../../shared/dialogo/dialogo';
+import { Icono } from '../../shared/icono/icono';
 
 /** Lo que decidió la analista al aceptar una diferencia de valor. */
 export interface DiferenciaAceptada {
@@ -21,25 +23,25 @@ export interface DiferenciaAceptada {
 @Component({
   selector: 'conc-aceptar-diferencia',
   imports: [
+    Dialogo,
     ReactiveFormsModule,
-    MatDialogModule,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
     MatRadioModule,
     ImportePipe,
+    Icono,
   ],
   template: `
-    <h2 mat-dialog-title>Aceptar la diferencia de valor</h2>
-    <form [formGroup]="formulario" (ngSubmit)="confirmar()">
-      <mat-dialog-content>
+    <form class="dialogo-formulario" [formGroup]="formulario" (ngSubmit)="confirmar()">
+      <conc-dialogo #marco titulo="Aceptar la diferencia de valor">
         <dl class="cifras">
           <div>
             <dt>Vale {{ error.voucher ?? error.id }}</dt>
             <dd class="importe">{{ error.valorBanco | importe }}</dd>
           </div>
           <div>
-            <dt>Cuenta por cobrar en AX</dt>
+            <dt>Cuenta por cobrar en el ERP</dt>
             <dd class="importe">{{ error.valorAx | importe }}</dd>
           </div>
           <div>
@@ -55,39 +57,43 @@ export interface DiferenciaAceptada {
         <mat-radio-group formControlName="importeAlErp" aria-labelledby="importe-al-erp" class="opciones">
           <mat-radio-button value="VALE">El del vale, {{ error.valorBanco | importe }}: lo que pagó el banco</mat-radio-button>
           <mat-radio-button value="CXC"
-            >El de AX, {{ error.valorAx | importe }}: cierra exacta la cuenta por cobrar</mat-radio-button
+            >El del ERP, {{ error.valorAx | importe }}: cierra exacta la cuenta por cobrar</mat-radio-button
           >
         </mat-radio-group>
         @if (importeAlErp.touched && importeAlErp.invalid) {
-          <p class="error-de-campo" role="alert">Elija qué importe va al ERP.</p>
+          <p class="error-de-campo" role="alert"><conc-icono nombre="exclamacion" />Elija qué importe va al ERP: es obligatorio.</p>
         }
-        <mat-form-field appearance="outline" class="campo">
-          <mat-label>Justificación</mat-label>
+        <mat-form-field appearance="outline" class="campo" hideRequiredMarker>
+          <mat-label>Justificación (obligatorio)</mat-label>
           <textarea matInput formControlName="justificacion" rows="3" maxlength="500"></textarea>
           @if (justificacion.touched && justificacion.invalid) {
-            <mat-error>Escriba por qué se acepta la diferencia.</mat-error>
+            <mat-error><conc-icono nombre="exclamacion" />Escriba por qué se acepta la diferencia: es obligatorio.</mat-error>
           }
         </mat-form-field>
-      </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancelar</button>
-        <button mat-flat-button type="submit">Aceptar la diferencia</button>
-      </mat-dialog-actions>
+        <ng-container ngProjectAs="[dialogo-acciones]">
+          <button mat-button type="button" (click)="marco.pedirCierre()">Cancelar</button>
+          <button mat-flat-button type="submit">Aceptar la diferencia</button>
+        </ng-container>
+      </conc-dialogo>
     </form>
   `,
   styles: `
     .cifras > div {
       display: flex;
       justify-content: space-between;
-      gap: 1rem;
+      gap: var(--conc-espacio-4);
     }
     .opciones {
       display: flex;
       flex-direction: column;
-      margin-bottom: 1rem;
+      margin-bottom: var(--conc-espacio-4);
     }
-    .error-de-campo {
-      color: var(--mat-sys-error);
+    /* Con error, este va pegado a las opciones y el aire, debajo, antes del campo */
+    .opciones:has(+ .error-de-campo) {
+      margin-bottom: 0;
+    }
+    .opciones + .error-de-campo {
+      margin-bottom: var(--conc-espacio-4);
     }
   `,
 })

@@ -1,14 +1,17 @@
 @let actual = corrida();
-<section class="seccion" aria-live="polite" aria-labelledby="titulo-corrida">
+<!-- Sin aria-live: el lector no oye la sección entera; «Ver resultado» lleva el foco a su título (F46, AP-485) -->
+<section class="seccion" aria-labelledby="titulo-corrida">
   <div class="cabecera">
-    <h2 id="titulo-corrida" class="titulo-seccion">Corrida {{ actual.id }}</h2>
+    <h2 id="titulo-corrida" class="titulo-seccion" tabindex="-1">Corrida {{ actual.id }}</h2>
     <conc-estado dominio="corrida" [codigo]="actual.estado" />
   </div>
   <p class="sello texto-secundario">Pack {{ actual.packVersion }} · commit <span class="mono">{{ actual.gitCommit }}</span></p>
   @if (actual.resultados; as resultados) {
+    <!-- Dentro de la sección, sin otro marco encima (sin tarjetas anidadas; F34, AP-476) -->
     <conc-control
       titulo="Ecuación de control"
       [encabezado]="3"
+      [incrustado]="true"
       [cifras]="cifras()"
       [cuadra]="resultados.ecuacionOk"
       [veredicto]="resultados.ecuacionOk ? 'La ecuación de control cuadra' : 'La ecuación de control no cuadra'"

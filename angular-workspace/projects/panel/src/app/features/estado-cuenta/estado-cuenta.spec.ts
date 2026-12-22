@@ -184,6 +184,32 @@ async function abrir(opera: boolean, vista: EstadoDeCuenta = VISTA) {
   return { http, estable, elemento: fixture.nativeElement as HTMLElement };
 }
 
+/** Las filas de las liquidaciones, sin las de su cálculo desplegado. */
+function liquidaciones(elemento: HTMLElement): HTMLTableRowElement[] {
+  return Array.from(elemento.querySelectorAll<HTMLTableRowElement>('tr[data-liquidacion]'));
+}
+
+/** El texto de una celda por el nombre de su columna, en una línea. */
+function celda(fila: HTMLTableRowElement, columna: string): string | undefined {
+  const encabezados = Array.from(fila.closest('table')?.querySelectorAll('thead th') ?? []);
+  const indice = encabezados.findIndex((th) => th.textContent?.trim() === columna);
+  return fila.children[indice]?.textContent?.replace(/\s+/g, ' ').trim();
+}
+
+/** Elige una opción de «Más acciones» de una fila. */
+async function masAcciones(fila: HTMLElement, texto: string, estable: () => Promise<void>): Promise<void> {
+  fila.querySelector<HTMLButtonElement>('conc-acciones-de-fila button')?.click();
+  await estable();
+  const opciones = document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-item, conc-hoja-de-acciones .lista button');
+  Array.from(opciones)
+    .find((opcion) => opcion.textContent?.trim() === texto)
+    ?.click();
+  // El menú y la hoja ejecutan la acción al cerrarse
+  await estable();
+  await new Promise((listo) => setTimeout(listo, 0));
+  await estable();
+}
+
 /**
  * La tabla abre en «Por confirmar» si hay alguna (AP-372): esto vuelve a todas. Con las tarjetas de grupo (UXC-27),
  * volver a pulsar la elegida quita el filtro.
@@ -234,9 +260,7 @@ describe('EstadoCuenta', () => {
     const { elemento, estable } = await abrir(false, { ...VISTA, liquidaciones: [PROPUESTA, confirmada, sinFecha] });
     await verTodas(elemento, estable);
 
-    const celdas = Array.from(elemento.querySelectorAll('table')[0].querySelectorAll('tbody tr')).map(
-      (fila) => fila.querySelectorAll('td')[7].textContent?.trim(),
-    );
+    const celdas = liquidaciones(elemento).map((fila) => celda(fila, 'Fecha de pago'));
     expect(celdas[0]).toContain('26-nov-2026');
     expect(celdas[0]).toContain('archivo del liquidador');
     expect(celdas[1]).toContain('27-nov-2026');
@@ -272,10 +296,10 @@ describe('EstadoCuenta', () => {
     expect(document.body.textContent).toContain('2 cruces propuestos por confirmar.');
     // El botón se habilita cuando termina de leer otra vez el estado de cuenta
     await estable();
-    expect(boton(elemento, 'Rechazar').disabled).toBe(false);
+    expect(boton(liquidaciones(elemento)[0], 'Confirmar').disabled).toBe(false);
 
-    boton(elemento, 'Rechazar').click();
-    await estable();
+    // La segunda acción de la fila va en «Más acciones» (UXI-08)
+    await masAcciones(liquidaciones(elemento)[0], 'Rechazar', estable);
     const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
     const motivo = dialogo.querySelector('textarea') as HTMLTextAreaElement;
     motivo.value = 'No es su pago';
@@ -321,7 +345,7 @@ describe('EstadoCuenta', () => {
     expect(dialogo.textContent).toContain('No se registra ningún asiento contable');
     boton(dialogo, 'Aceptar con diferencia').click();
     await estable();
-    expect(dialogo.textContent).toContain('Escriba el motivo.');
+    expect(dialogo.textContent).toContain('Escriba el motivo: es obligatorio.');
     http.expectNone('/api/v1/cruces-bancarios/78/confirmar');
 
     const justificacion = dialogo.querySelector('textarea') as HTMLTextAreaElement;
@@ -348,7 +372,7 @@ describe('EstadoCuenta', () => {
     expect(control.querySelector('.veredicto')?.classList).toContain('no-cuadra');
     expect(control.textContent).toContain('USD 6.195,36');
     expect(control.textContent).toContain('USD 4.130,25');
-    expect(control.textContent).toContain('USD -2.065,11');
+    expect(control.textContent).toContain('USD −2.065,11');
     // El conteo y el monto de los créditos sin liquidación, los del resumen, en el plegable (iteración 2, 1.12)
     expect(elemento.querySelector('details.creditos summary')?.textContent).toContain('1 crédito · USD 150,00');
     expect(control.querySelector('[role="note"]')).toBeNull();
@@ -426,87 +450,151 @@ describe('EstadoCuenta', () => {
     expect(etapa.querySelector('[role="note"]')).toBeNull();
   });
 
-  it('CP-041-01-17 la tabla completa añade las sumas de los vales de cada liquidación y el pie lleva los totales del backend, también los de las sumas', async () => {
+  it('CP-041-01-17 primero lo que decide; «Ver el detalle del cálculo» despliega las sumas de cada liquidación y las del corte, todas del backend', async () => {
     const { estable, elemento } = await abrir(true);
     await verTodas(elemento, estable);
     const tabla = () => elemento.querySelectorAll('table')[0];
-    // Los encabezados agrupados (UXD-19): las columnas son las de la segunda fila y, después, las que ocupan las dos filas
-    const encabezados = () => {
-      const [grupos, columnas] = Array.from(tabla().querySelectorAll('thead tr'));
-      return [...Array.from(columnas.querySelectorAll('th')), ...Array.from(grupos.querySelectorAll('th[rowspan="2"]'))].map((th) =>
-        th.textContent?.trim(),
-      );
-    };
-    const grupos = () => Array.from(tabla().querySelectorAll('thead tr:first-child th[scope="colgroup"]')).map((th) => th.textContent?.trim());
-
-    expect(encabezados()).not.toContain('Total del vale');
-    expect(grupos()).toEqual(['Liquidación', 'Lo que liquidó', 'Lo que acreditó el banco']);
+    const encabezados = () => Array.from(tabla().querySelectorAll('thead th')).map((th) => th.textContent?.trim());
+    // Las columnas que deciden van antes que el resto (DESIGN.md, Tablas financieras, regla 4; UXI-07)
+    expect(encabezados()).toEqual([
+      // La casilla para elegir las que cuadran (AP-372)
+      '',
+      'Liquidación',
+      'Valor a pagar (USD)',
+      'Acreditado (USD)',
+      'Diferencia (USD)',
+      'Resultado',
+      'Semáforo',
+      'Acreditación',
+      'Fecha de pago',
+      'Fechas de los vales',
+      'Acciones',
+    ]);
     const pie = () => tabla().querySelector('tfoot tr') as HTMLElement;
+    const textoDelPie = () => pie().textContent?.replace(/\s+/g, ' ');
     expect(pie().textContent).toContain('Total del corte');
-    expect(pie().textContent).toContain('USD 6.195,36');
-    expect(pie().textContent).toContain('USD 4.130,25');
+    expect(pie().textContent).toContain('6.195,36');
+    expect(pie().textContent).toContain('4.130,25');
+    expect(textoDelPie()).toContain('−2.065,11 de menos');
     expect(pie().textContent).toContain('No cuadra');
-    const columnasDelPie = () =>
-      Array.from(pie().children).reduce((total, celda) => total + Number(celda.getAttribute('colspan') ?? 1), 0);
-    expect(columnasDelPie()).toBe(encabezados().length);
+    const columnasDelPie = Array.from(pie().children).reduce((total, una) => total + Number(una.getAttribute('colspan') ?? 1), 0);
+    expect(columnasDelPie).toBe(encabezados().length);
+    expect(tabla().querySelectorAll('conc-calculo-de-la-liquidacion')).toHaveLength(0);
 
     const completa = boton(elemento, 'Ver el detalle del cálculo');
     completa.click();
     await estable();
     expect(completa.getAttribute('aria-pressed')).toBe('true');
-    expect(encabezados()).toEqual([
-      // La casilla para elegir las que cuadran (AP-372)
-      '',
-      'Semáforo',
-      'Liquidación',
-      '5 dígitos',
-      'Fechas de los vales',
-      'Vales',
-      'Total del vale',
-      'Comisión',
-      'Valor a pagar del liquidador',
-      'Retención de IVA',
-      'Retención de renta',
-      'Valor a pagar',
-      'Acreditación',
-      'Monto acreditado',
-      'Diferencia',
-      'Resultado',
-      'Fecha de pago',
-      'Acciones',
+    const calculo = (raiz: Element) =>
+      Array.from(raiz.querySelectorAll('.calculo > div')).map((dato) =>
+        Array.from(dato.children)
+          .map((parte) => parte.textContent?.trim())
+          .join(' '),
+      );
+    expect(tabla().querySelectorAll('tbody .fila-de-calculo')).toHaveLength(3);
+    expect(calculo(tabla().querySelector('tbody .fila-de-calculo') as Element)).toEqual([
+      '5 dígitos 87170',
+      'Vales 4',
+      'Total del vale 2.150,00',
+      '− Comisión 82,50',
+      '= Valor a pagar del liquidador 2.067,50',
+      '− Retención de IVA 1,24',
+      '− Retención de renta 1,14',
+      '= Valor a pagar 2.065,12',
     ]);
-    const celdas = Array.from(tabla().querySelectorAll('tbody tr')[0].querySelectorAll('td')).map((td) =>
-      td.textContent?.trim(),
-    );
-    // La liquidación es el encabezado de su fila (th): las celdas empiezan en los 5 dígitos
-    expect(celdas.slice(2, 11)).toEqual([
-      '87170',
-      '19 al 23-nov-2026',
-      '4',
-      'USD 2.150,00',
-      'USD 82,50',
-      'USD 2.067,50',
-      'USD 1,24',
-      'USD 1,14',
-      'USD 2.065,12',
-    ]);
-    expect(columnasDelPie()).toBe(encabezados().length);
-    const pieCompleto = Array.from(pie().children).map((celda) => celda.textContent?.trim());
-    // Las sumas del corte que da el backend, cada una en su columna (AP-287)
-    expect(pieCompleto.slice(1, 8)).toEqual([
-      '12',
-      'USD 6.450,00',
-      'USD 247,50',
-      'USD 6.202,50',
-      'USD 3,72',
-      'USD 3,42',
-      'USD 6.195,36',
+    // Las sumas del corte que da el backend (AP-287)
+    expect(calculo(tabla().querySelector('tfoot .fila-de-calculo') as Element)).toEqual([
+      'Vales 12',
+      'Total del vale 6.450,00',
+      '− Comisión 247,50',
+      '= Valor a pagar del liquidador 6.202,50',
+      '− Retención de IVA 3,72',
+      '− Retención de renta 3,42',
+      '= Valor a pagar 6.195,36',
     ]);
 
     boton(elemento.querySelector('conc-tarjetas-de-grupo [role="group"]') as HTMLElement, 'Decidir').click();
     await estable();
     expect(pie().textContent).toContain('sin el filtro');
-    expect(pie().textContent).toContain('USD 6.195,36');
+    expect(pie().textContent).toContain('6.195,36');
+  });
+
+  it('CP-RNF070-229 la flecha de una fila despliega solo su cálculo, lo dice al lector y no cambia con «Ver el detalle del cálculo» de las demás (UXI-07)', async () => {
+    const { estable, elemento } = await abrir(true);
+    await verTodas(elemento, estable);
+    const flecha = (indice: number) => liquidaciones(elemento)[indice].querySelector('.flecha') as HTMLButtonElement;
+    expect(flecha(0).getAttribute('aria-label')).toBe('Cálculo de la liquidación 12387170');
+    expect(flecha(0).getAttribute('aria-expanded')).toBe('false');
+
+    flecha(0).click();
+    await estable();
+    expect(flecha(0).getAttribute('aria-expanded')).toBe('true');
+    const detalle = document.getElementById(flecha(0).getAttribute('aria-controls') ?? '') ?? elemento.querySelector('.fila-de-calculo');
+    expect(detalle?.previousElementSibling).toBe(liquidaciones(elemento)[0]);
+    expect(elemento.querySelectorAll('.fila-de-calculo')).toHaveLength(1);
+
+    // Con todas desplegadas, la flecha pliega solo la suya
+    boton(elemento, 'Ver el detalle del cálculo').click();
+    await estable();
+    flecha(1).click();
+    await estable();
+    expect([0, 1, 2].map((indice) => flecha(indice).getAttribute('aria-expanded'))).toEqual(['true', 'false', 'true']);
+  });
+
+  it('CP-RNF070-230 una sola acción a la vista por fila y la otra en «Más acciones», con la liquidación en su nombre (UXI-08)', async () => {
+    const { estable, elemento, http } = await abrir(true, POR_REVISAR);
+    await verTodas(elemento, estable);
+    const visibles = liquidaciones(elemento).map((fila) =>
+      Array.from(fila.querySelectorAll('td.acciones button')).map((uno) => uno.getAttribute('aria-label')),
+    );
+    expect(visibles).toEqual([
+      ['Confirmar: liquidación 12387170', 'Más acciones de la liquidación 12387170'],
+      ['Elegir el pago: liquidación 55512345', 'Más acciones de la liquidación 55512345'],
+      ['Aceptar con diferencia: liquidación 55567890', 'Más acciones de la liquidación 55567890'],
+    ]);
+    await masAcciones(liquidaciones(elemento)[2], 'No es este pago', estable);
+    expect(document.querySelector('mat-dialog-container')?.textContent).toContain('Rechazar el cruce');
+    http.expectNone('/api/v1/cruces-bancarios/78/rechazar');
+  });
+
+  it('CP-RNF070-231 el número abre la liquidación y su movimiento en el panel lateral, con el cálculo y las mismas acciones (UXM-25)', async () => {
+    const { estable, elemento } = await abrir(true, POR_REVISAR);
+    await verTodas(elemento, estable);
+    const abrirPanel = async (indice: number): Promise<HTMLElement> => {
+      (liquidaciones(elemento)[indice].querySelector('.abre-detalle') as HTMLButtonElement).click();
+      await estable();
+      return elemento.querySelector('conc-panel-lateral aside') as HTMLElement;
+    };
+    const texto = (raiz: Element) => raiz.textContent?.replace(/\s+/g, ' ');
+
+    const conOtroMonto = await abrirPanel(2);
+    expect(conOtroMonto.querySelector('h2')?.textContent).toBe('55567890 · Por confirmar');
+    expect(texto(conOtroMonto)).toContain('USD +0,01 de más');
+    expect(texto(conOtroMonto)).toContain('DOC-SINT-1');
+    expect(texto(conOtroMonto)).toContain('Total del vale2.150,00');
+    expect(Array.from(conOtroMonto.querySelectorAll('footer button')).map((uno) => uno.textContent?.trim())).toEqual([
+      'No es este pago',
+      'Aceptar con diferencia',
+    ]);
+    expect(liquidaciones(elemento)[2].classList).toContain('elegida');
+
+    const conVarias = await abrirPanel(1);
+    expect(texto(conVarias)).toContain('Créditos posibles');
+    expect(conVarias.querySelectorAll('table tbody tr')).toHaveLength(2);
+    expect(texto(conVarias)).toContain('USD 2.065,12');
+
+    (conVarias.querySelector('button[aria-label="Cerrar la liquidación"]') as HTMLButtonElement).click();
+    await estable();
+    expect(elemento.querySelector('conc-panel-lateral aside')).toBeNull();
+  });
+
+  it('CP-RNF070-232 quien solo consulta abre la liquidación, sin acciones en el panel (AP-296)', async () => {
+    const { estable, elemento } = await abrir(false, POR_REVISAR);
+    await verTodas(elemento, estable);
+    (liquidaciones(elemento)[0].querySelector('.abre-detalle') as HTMLButtonElement).click();
+    await estable();
+    expect(elemento.querySelector('conc-panel-lateral aside')?.textContent).toContain('DOC-SINT-0');
+    expect(elemento.querySelectorAll('conc-panel-lateral footer button')).toHaveLength(0);
   });
 
   it('CP-041-01-18 cualquier rol que ve el estado de cuenta descarga el libro de cuadre del corte, con su error explicado (UXA-21)', async () => {
@@ -584,8 +672,10 @@ describe('EstadoCuenta', () => {
     expect(tabla.querySelectorAll('tbody tr').length).toBe(2);
     expect(tabla.querySelector('tbody')?.textContent).toContain('DOC-SINT-202');
     expect(tabla.querySelector('tbody')?.textContent).toContain('DOC-SINT-302');
-    expect(tabla.querySelector('tfoot')?.textContent).toContain('USD 2.065,12');
-    expect(tabla.querySelector('tfoot')?.textContent).toContain('USD 0,00');
+    // La moneda va en el encabezado de la columna (DESIGN.md, Tablas financieras, regla 1)
+    expect(tabla.querySelector('thead')?.textContent).toContain('Monto (USD)');
+    expect(tabla.querySelector('tfoot')?.textContent).toContain('2.065,12');
+    expect(tabla.querySelector('tfoot')?.textContent).toContain('0,00');
     expect(boton(revisar, 'Elegir el pago')).toBeDefined();
     expect(boton(revisar, 'Ninguno es el pago')).toBeDefined();
 
@@ -602,7 +692,11 @@ describe('EstadoCuenta', () => {
     expect(dialogo.textContent).toContain('la fecha de pago será la del último');
     boton(dialogo, 'Elegir como pago').click();
     await estable();
-    expect(dialogo.textContent).toContain('Elija al menos un crédito.');
+    expect(dialogo.textContent).toContain('Marque al menos un crédito: el que es el pago de esta liquidación.');
+    // La liquidación en el encabezado y, al enviar sin marcar, el foco en la primera casilla (F8 y F12, AP-476)
+    expect(dialogo.querySelector('.sobretitulo')?.textContent?.trim()).toMatch(/^Liquidación \S+ · valor a pagar USD /);
+    expect(dialogo.querySelector('fieldset')?.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(dialogo.querySelector('fieldset input[type="checkbox"]'));
     http.expectNone('/api/v1/liquidaciones/32/decidir-acreditacion');
 
     dialogo.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((marca) => marca.click());
@@ -634,7 +728,7 @@ describe('EstadoCuenta', () => {
     expect(dialogo.textContent).toContain('Los 2 créditos posibles quedan descartados');
     boton(dialogo, 'Ninguno es el pago').click();
     await estable();
-    expect(dialogo.textContent).toContain('Escriba el motivo.');
+    expect(dialogo.textContent).toContain('Escriba el motivo: es obligatorio.');
     http.expectNone('/api/v1/liquidaciones/32/decidir-acreditacion');
 
     const motivo = dialogo.querySelector('textarea') as HTMLTextAreaElement;
@@ -672,14 +766,18 @@ describe('EstadoCuenta', () => {
     await verTodas(elemento, estable);
 
     expect(elemento.querySelector('.revisar')).toBeNull();
-    const filas = elemento.querySelectorAll('table')[0].querySelectorAll('tbody tr');
-    const celdas = (fila: Element) => Array.from(fila.querySelectorAll('td')).map((celda) => celda.textContent?.trim());
-    expect(celdas(filas[0])[3]).toContain('Pago en 2 créditos');
-    expect(celdas(filas[0])[3]).toContain('DOC-SINT-202');
-    expect(celdas(filas[0])[3]).toContain('DOC-SINT-302');
-    expect(celdas(filas[0])[4]).toContain('USD 2.065,12');
-    expect(celdas(filas[1])[3]).toContain('2 descartados');
-    expect(celdas(filas[1])[4]).not.toContain('USD');
+    const filas = liquidaciones(elemento);
+    expect(celda(filas[0], 'Acreditación')).toBe('Pago en 2 créditos');
+    expect(celda(filas[0], 'Acreditado (USD)')).toBe('2.065,12');
+    expect(celda(filas[1], 'Acreditación')).toContain('2 descartados');
+    expect(celda(filas[1], 'Acreditado (USD)')).toBe('—');
+    // Sus créditos, uno a uno, en el panel lateral (UXM-25): la fila va en una línea
+    (filas[0].querySelector('.abre-detalle') as HTMLButtonElement).click();
+    await estable();
+    const panel = elemento.querySelector('conc-panel-lateral aside') as HTMLElement;
+    expect(panel.textContent).toContain('Créditos del pago');
+    expect(panel.textContent).toContain('DOC-SINT-202');
+    expect(panel.textContent).toContain('DOC-SINT-302');
     expect(boton(filas[0], 'Elegir el pago')).toBeUndefined();
     expect(boton(filas[1], 'Elegir el pago')).toBeUndefined();
   });
@@ -700,7 +798,7 @@ describe('EstadoCuenta', () => {
     expect(boton(elemento, 'Ninguno es el pago')).toBeUndefined();
   });
 
-  it('CP-RNF070-44 los resultados en 0 van en una línea y la acreditación en dos, con el origen de la fecha para el lector', async () => {
+  it('CP-RNF070-44 los resultados en 0 van en una línea y la acreditación, con su documento, en otra, con el origen de la fecha para el lector', async () => {
     const { elemento } = await abrir(true);
 
     const resultados = Array.from(elemento.querySelectorAll('.resultados dt')).map((dt) => dt.textContent?.trim());
@@ -709,9 +807,8 @@ describe('EstadoCuenta', () => {
       'Sin casos: conciliadas con el banco, conciliadas con diferencia, por cruzar, con otro monto, sin acreditación, ' +
         'pendientes legítimos y rechazadas.',
     );
-    const acreditacion = elemento.querySelectorAll('table')[0].querySelectorAll('tbody tr')[0].querySelectorAll('.linea');
-    expect(acreditacion.length).toBe(2);
-    expect(acreditacion[1].textContent?.trim()).toBe('DOC-SINT-0');
+    // Todas las filas miden lo mismo: la fecha y el documento, en una línea (F24, AP-489)
+    expect(celda(liquidaciones(elemento)[0], 'Acreditación')).toBe('26-nov-2026 · DOC-SINT-0');
     expect(elemento.querySelector('table td .solo-lector')?.textContent).toMatch(/^ · del (estado de cuenta|archivo del liquidador)$/);
     expect(elemento.querySelector('.nota-de-la-tabla')?.textContent).toContain('La fecha de pago viene del estado de cuenta');
   });
@@ -960,17 +1057,20 @@ describe('EstadoCuenta: confirmar en bloque las que cuadran (CA-041-05)', () => 
 });
 
 describe('EstadoCuenta: el rediseño (UXS-07; incremento 4b)', () => {
-  it('CP-RNF070-109 la diferencia se destaca, con icono, solo si el servidor dice que hay una que decidir', async () => {
+  it('CP-RNF070-109 la diferencia lleva signo, icono y palabra, y se destaca solo si el servidor dice que hay una que decidir', async () => {
     const { elemento, estable } = await abrir(true);
     await verTodas(elemento, estable);
-    const filas = Array.from(elemento.querySelectorAll('table')[0].querySelectorAll('tbody tr[data-liquidacion]'));
-    const destacada = (fila: Element) => fila.querySelector('td.con-diferencia');
+    const [queCuadra, , conOtroMonto] = liquidaciones(elemento);
 
-    const decidir = filas.find((fila) => fila.textContent?.includes('Decidir')) as Element;
-    expect(destacada(decidir)).not.toBeNull();
-    expect(destacada(decidir)?.querySelector('conc-icono')).not.toBeNull();
-    const cuadra = filas.find((fila) => fila.textContent?.includes('Cuadra')) as Element;
-    expect(destacada(cuadra)).toBeNull();
+    const destacada = conOtroMonto.querySelector('td.con-diferencia');
+    expect(destacada?.querySelector('conc-icono')).not.toBeNull();
+    expect(celda(conOtroMonto, 'Diferencia (USD)')).toBe('+0,01 de más');
+    expect(queCuadra.querySelector('td.con-diferencia')).toBeNull();
+    expect(celda(queCuadra, 'Diferencia (USD)')).toBe('0,00');
+    // Y en el control del corte, dentro de su sección y sin otro marco (F24, AP-489)
+    const control = elemento.querySelector('conc-control') as HTMLElement;
+    expect(control.classList).toContain('incrustado');
+    expect(control.querySelector('.destacada .valor')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('USD −2.065,11 de menos');
   });
 
   it('CP-RNF070-110 si una acción falla, el error se explica junto a su fila y no arriba de la pantalla', async () => {

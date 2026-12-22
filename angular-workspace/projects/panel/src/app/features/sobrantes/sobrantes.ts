@@ -3,7 +3,7 @@ import { EstadoVacio, lineaDeFiltros } from '../../shared/estado-vacio/estado-va
 import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
-import { ImportePipe } from '../../shared/formato/importe-pipe';
+import { Importe } from '../../shared/importe/importe';
 import { Avisos } from '../../core/avisos/avisos';
 import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -30,7 +30,7 @@ import { escribirLista, EsquemaDeLista, leerLista } from '../../shared/estado-de
 import { Filtros } from '../../shared/filtros/filtros';
 import { formatearFecha, formatearImporte } from '../../shared/formato/formatos';
 import { FilaNoHecha, ResultadoDeLote } from '../../shared/resultado-de-lote/resultado-de-lote';
-import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
+import { CortesConocidos } from '../../core/marco/cortes-conocidos';
 import { Paginacion } from '../../shared/paginacion/paginacion';
 
 const TAMANO_DE_PAGINA = 50;
@@ -60,7 +60,7 @@ const LISTA_EN_LA_DIRECCION = {
     EstadoVacio,
     EtiquetaDeEstado,
     FechaPipe,
-    ImportePipe,
+    Importe,
     RouterLink,
     BarraDeSeleccion,
     Filtros,
@@ -74,31 +74,9 @@ const LISTA_EN_LA_DIRECCION = {
   ],
   templateUrl: './sobrantes.html',
   styles: `
-    /* La primera columna queda fija al desplazar la tabla a lo ancho (UXS-11) */
-    .columna-fija {
-      position: sticky;
-      inset-inline-start: 0;
-      z-index: 1;
-      background: var(--conc-superficie);
-    }
-    /* El texto contable, en dos líneas; completo para el lector de pantalla y al pasar el puntero */
-    .texto-contable {
-      min-width: 9rem;
-      max-width: 12rem;
-    }
-    /* La verificación, estrecha, para que las acciones quepan en la caja a 1440 px */
-    .verificacion {
-      min-width: 10rem;
-    }
-    .texto-contable span {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      overflow: hidden;
-    }
     conc-resultado-de-lote {
       display: block;
-      margin-bottom: 16px;
+      margin-bottom: var(--conc-espacio-4);
     }
   `,
 })
@@ -118,17 +96,6 @@ export class Sobrantes implements OnInit {
 
   protected readonly corte = computed(() => (this.corteId() ? Number(this.corteId()) : null));
   private readonly cortesConocidos = inject(CortesConocidos);
-  /** Con un corte, su liquidador y sus fechas, como el prototipo (iteración 2, 1.6); sin corte, todos los sobrantes. */
-  protected readonly titulo = computed(() =>
-    tituloConLiquidador('Sobrantes', this.cortesConocidos.delCorte(this.corte())),
-  );
-  protected readonly contexto = computed(() =>
-    contextoDelCorte(
-      this.cortesConocidos.delCorte(this.corte()),
-      'vales que el liquidador pagó pero que no tienen registro en el ERP. Se derivan a otras cuentas por pagar o ' +
-        'vuelven a la bandeja de errores.',
-    ),
-  );
   /** El estado elegido; vacío es «Todos los estados», que la lista muestra (con `null`, `mat-select` quedaría en blanco). */
   protected readonly estado = new FormControl<string>(this.enLaDireccion.estado, { nonNullable: true });
   /** El estado elegido, como señal, para el resumen de los filtros activos. */
@@ -249,7 +216,7 @@ export class Sobrantes implements OnInit {
         valor: `${formatearImporte(sobrante.valor)} · ${formatearFecha(sobrante.fecha)} · ${sobrante.bancoLiquidador}`,
       })),
     });
-    if (respuesta === null) {
+    if (!respuesta) {
       return;
     }
     this.trabajando.set(true);
@@ -284,7 +251,7 @@ export class Sobrantes implements OnInit {
       titulo: 'Devolver el sobrante a errores',
       consecuencia:
         'El sobrante se anula y su vale vuelve a la bandeja de errores con un error nuevo. Queda quién y por qué.',
-      objeto: [`Sobrante ${sobrante.id}: ${formatearImporte(sobrante.valor)} · ${formatearFecha(sobrante.fecha)} · ${sobrante.bancoLiquidador}`],
+      sobretitulo: `Sobrante ${sobrante.id}: ${formatearImporte(sobrante.valor)} · ${formatearFecha(sobrante.fecha)} · ${sobrante.bancoLiquidador}`,
       accion: 'Devolver',
       destructiva: true,
       etiqueta: 'Motivo',

@@ -56,6 +56,15 @@ describe('ResultadoDeCorrida (HU-024)', () => {
     expect(texto).toContain('liquidacion.xls');
   });
 
+  it('CP-RNF070-211 la ecuación va dentro de la sección de la corrida, sin otro marco encima (F34, AP-476)', async () => {
+    await TestBed.configureTestingModule({ imports: [ResultadoDeCorrida] }).compileComponents();
+    const fixture = TestBed.createComponent(ResultadoDeCorrida);
+    fixture.componentRef.setInput('corrida', CORRIDA);
+    await fixture.whenStable();
+    const control = (fixture.nativeElement as HTMLElement).querySelector('conc-control') as HTMLElement;
+    expect(control.classList).toContain('incrustado');
+  });
+
   it('avisa cuando la ecuación no cuadra', async () => {
     await TestBed.configureTestingModule({ imports: [ResultadoDeCorrida] }).compileComponents();
     const fixture = TestBed.createComponent(ResultadoDeCorrida);

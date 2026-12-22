@@ -1,42 +1,33 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { Icono } from '../icono/icono';
+import { Icono } from '../../shared/icono/icono';
+import { Proceso } from '../../shared/proceso/proceso';
 
 /** En qué va una carga que se está viendo: subiendo el archivo o esperando a que el servidor lo valide. */
 export type FaseDeCarga = 'subiendo' | 'validando';
 
-/** Cada cuánto se anuncia el avance al lector de pantalla, en puntos porcentuales. */
-const HITO_DE_ANUNCIO = 25;
 const BYTES_POR_UNIDAD = 1024;
 const UNIDADES = ['kB', 'MB', 'GB'];
 const DECIMALES = new Intl.NumberFormat('es-EC', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /**
- * La tarjeta de una carga en curso (AP-320). Mientras sube, el avance real de la transferencia; mientras el servidor
- * valida, una barra sin porcentaje, porque el servidor no informa su avance: no se inventan porcentajes ni tiempos.
- * Recibe datos simples para no depender de los clientes de la API.
+ * La tarjeta de una carga en curso (AP-320), sobre la línea de estado común `conc-proceso` (N-03, AP-472). Mientras
+ * sube, el avance real de la transferencia; mientras el servidor valida, una barra sin porcentaje, porque el servidor no
+ * informa su avance: no se inventan porcentajes ni tiempos. Recibe datos simples para no depender de los clientes de la
+ * API.
  */
 @Component({
-  selector: 'conc-progreso-de-carga',
+  selector: 'conc-avance-de-la-carga',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatProgressBarModule, Icono],
+  imports: [Proceso, Icono],
   template: `
-    <div class="progreso">
-      <div class="cabecera">
+    <conc-proceso class="progreso" [etiqueta]="'Avance de la carga de ' + nombre()" [porcentaje]="porcentaje()" [fase]="anuncioDeLaFase()">
+      <div proceso-cabecera class="cabecera">
         <conc-icono nombre="documento" />
         <span class="mono nombre">{{ nombre() }}</span>
         @if (fase() === 'subiendo') {
           <span class="estado">{{ estado() }}</span>
         }
       </div>
-      @let valor = porcentaje();
-      @if (valor !== null) {
-        <mat-progress-bar mode="determinate" [value]="valor" [attr.aria-label]="etiqueta()" />
-      } @else {
-        <!-- Sin porcentaje: animada, o quieta si el sistema pide menos movimiento -->
-        <mat-progress-bar class="con-movimiento" mode="indeterminate" [attr.aria-label]="etiqueta()" />
-        <div class="sin-movimiento barra-quieta" role="progressbar" [attr.aria-label]="etiqueta()"></div>
-      }
       @if (fase() === 'subiendo') {
         <p class="detalle">{{ tamanos() }}</p>
       } @else {
@@ -45,19 +36,15 @@ const DECIMALES = new Intl.NumberFormat('es-EC', { minimumFractionDigits: 1, max
         </p>
         <p class="detalle">{{ espera() }}</p>
       }
-      <p class="solo-lector" aria-live="polite">{{ anuncio() }}</p>
-    </div>
+    </conc-proceso>
   `,
   styles: `
     :host {
       display: block;
-      margin-top: 10px;
+      margin-top: var(--conc-espacio-2);
     }
     .progreso {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding: 12px 14px;
+      padding: var(--conc-espacio-3) var(--conc-espacio-3);
       border: 1px solid var(--conc-borde);
       border-radius: var(--conc-radio-control);
       background: var(--conc-superficie);
@@ -65,7 +52,7 @@ const DECIMALES = new Intl.NumberFormat('es-EC', { minimumFractionDigits: 1, max
     .cabecera {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: var(--conc-espacio-3);
     }
     .nombre {
       flex: 1;
@@ -76,45 +63,26 @@ const DECIMALES = new Intl.NumberFormat('es-EC', { minimumFractionDigits: 1, max
       flex-shrink: 0;
       font-variant-numeric: tabular-nums;
     }
-    mat-progress-bar {
-      --mat-progress-bar-active-indicator-color: var(--conc-marca);
-      --mat-progress-bar-track-color: var(--conc-marca-suave);
-      --mat-progress-bar-active-indicator-height: 8px;
-      --mat-progress-bar-track-height: 8px;
-      --mat-progress-bar-track-shape: 4px;
-      border-radius: var(--conc-radio-pequeno);
-    }
-    .barra-quieta {
-      height: 8px;
-      border-radius: var(--conc-radio-pequeno);
-      background: var(--conc-marca-suave);
-    }
     .detalle,
     .validando {
       margin: 0;
     }
     .detalle {
-      font-size: 0.75rem;
-      line-height: 1rem;
+      font-size: var(--conc-tamano-leyenda);
+      line-height: var(--conc-interlinea-leyenda);
       color: var(--conc-texto-secundario);
     }
     .sin-movimiento {
       display: none;
     }
     @media (prefers-reduced-motion: reduce) {
-      .con-movimiento {
-        display: none;
-      }
       span.sin-movimiento {
         display: inline;
-      }
-      div.sin-movimiento {
-        display: block;
       }
     }
   `,
 })
-export class ProgresoDeCarga {
+export class AvanceDeLaCarga {
   readonly nombre = input.required<string>();
   readonly fase = input.required<FaseDeCarga>();
   /** Bytes enviados y su total, como los da el navegador; sin total, la subida va sin porcentaje. */
@@ -140,19 +108,10 @@ export class ProgresoDeCarga {
     return total ? `${cargados} de ${formatearTamano(total)}` : cargados;
   });
 
-  protected readonly etiqueta = computed(() => `Avance de la carga de ${this.nombre()}`);
-
-  /** Lo que oye el lector de pantalla: cada cambio de fase y cada 25 %, no cada evento de la subida. */
-  protected readonly anuncio = computed(() => {
-    if (this.fase() === 'validando') {
-      return `Validando ${this.nombre()} en el servidor.`;
-    }
-    const porcentaje = this.porcentaje();
-    if (porcentaje === null) {
-      return `Subiendo ${this.nombre()}.`;
-    }
-    return `Subiendo ${this.nombre()}: ${Math.floor(porcentaje / HITO_DE_ANUNCIO) * HITO_DE_ANUNCIO} %.`;
-  });
+  /** La fase que anuncia `conc-proceso`, con su tramo de 25 % mientras sube. */
+  protected readonly anuncioDeLaFase = computed(() =>
+    this.fase() === 'validando' ? `Validando ${this.nombre()} en el servidor` : `Subiendo ${this.nombre()}`,
+  );
 }
 
 /** «3,2 MB»: el tamaño en la unidad más grande que no baje de 1, con un decimal; menos de 1 kB, en bytes. */

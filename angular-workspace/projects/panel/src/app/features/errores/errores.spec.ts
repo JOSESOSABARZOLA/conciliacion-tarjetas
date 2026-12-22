@@ -163,6 +163,11 @@ async function abrir(
   return { fixture, http, estable, elemento: fixture.nativeElement as HTMLElement };
 }
 
+/** El vale de la fila, que abre su rastro (F39, AP-485). */
+function rastroDe(raiz: ParentNode): HTMLButtonElement {
+  return raiz.querySelector('button.abre-detalle') as HTMLButtonElement;
+}
+
 function boton(raiz: ParentNode, texto: string): HTMLButtonElement {
   return Array.from(raiz.querySelectorAll('button')).find((candidato) =>
     candidato.textContent?.includes(texto),
@@ -194,6 +199,19 @@ describe('Errores', () => {
     expect(pendientes).not.toMatch(/Q-\d+/);
   });
 
+  it('CP-RNF070-182 motivo y diagnóstico se recortan juntos dentro de su celda, que sigue siendo una celda de la tabla, en una línea (F5, AP-485)', async () => {
+    const { elemento } = await abrir(true);
+    const fila = elemento.querySelectorAll('table')[0].querySelector('tbody tr') as HTMLElement;
+    const recortes = fila.querySelectorAll<HTMLElement>('.recortado');
+    expect(recortes.length).toBe(1);
+    const diagnostico = recortes[0];
+    expect(diagnostico.querySelector('.motivo')?.textContent?.trim()).toBeTruthy();
+    expect(diagnostico.tagName).toBe('DIV');
+    expect(diagnostico.parentElement?.tagName).toBe('TD');
+    expect(diagnostico.textContent).toContain('No hay cuenta por cobrar con esas llaves');
+    expect(diagnostico.querySelector('br')).toBeNull();
+  });
+
   it('CP-021-01-14 al ver los errores de un motivo, el encabezado dice su nombre y no su código (AP-271)', async () => {
     const { http, estable, elemento } = await abrir(true);
 
@@ -210,7 +228,7 @@ describe('Errores', () => {
   it('CP-051-01-4 «Ver rastro» abre el rastro del error en el panel lateral, junto a la lista: de dónde viene, con qué se buscó, qué encontró y su historia', async () => {
     const { http, estable, elemento } = await abrir(false);
 
-    boton(elemento.querySelectorAll('tbody tr')[0], 'Ver rastro').click();
+    rastroDe(elemento.querySelectorAll('tbody tr')[0]).click();
     await estable();
     http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
     await estable();
@@ -219,7 +237,8 @@ describe('Errores', () => {
     expect(dialogo.getAttribute('role')).toBe('region');
     expect(elemento.querySelectorAll('tbody tr')[0].classList).toContain('elegida');
     expect(elemento.querySelector('.lista-con-panel')?.classList).toContain('con-panel-abierto');
-    expect(dialogo.textContent).toContain('Rastro del error: Sin registro contable');
+    expect(dialogo.querySelector('.sobretitulo')?.textContent?.trim()).toBe('Rastro del error');
+    expect(dialogo.querySelector('h2')?.textContent).toMatch(/^(Vale \S+ · )?Sin registro contable$/);
     expect(dialogo.textContent).toContain('LIQ-SINT-01.XLS');
     expect(dialogo.textContent).toContain('EUNREC');
     expect(dialogo.textContent).toContain('lote, número de vale y autorización (concilia solo)');
@@ -266,7 +285,7 @@ describe('Errores', () => {
     expect(fila.textContent).toContain('Vale distinto en AX');
     expect(fila.textContent).toContain(quePaso);
 
-    boton(fila, 'Ver rastro').click();
+    rastroDe(fila).click();
     await estable();
     http.expectOne('/api/v1/errores/5/rastro').flush({
       ...RASTRO,
@@ -292,9 +311,9 @@ describe('Errores', () => {
     await estable();
 
     const panel = elemento.querySelector('conc-panel-lateral aside') as HTMLElement;
-    expect(panel.querySelector('section h3')?.textContent).toBe('Lo que dice el banco y lo que dice AX');
+    expect(panel.querySelector('section h3')?.textContent).toBe('Lo que dice el banco y lo que dice el ERP');
     const encabezados = Array.from(panel.querySelectorAll('.comparacion thead th')).map((th) => th.textContent?.trim());
-    expect(encabezados).toEqual(['Dato', 'Banco', 'AX AS-SINT-00091']);
+    expect(encabezados).toEqual(['Dato', 'Banco', 'ERP AS-SINT-00091']);
     const filas = Array.from(panel.querySelectorAll('.comparacion tbody tr'));
     expect(filas.map((dato) => dato.querySelector('th')?.textContent)).toEqual([
       'Lote',
@@ -316,7 +335,8 @@ describe('Errores', () => {
     http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
     await estable();
     const dialogo = elemento.querySelector('conc-panel-lateral aside') as HTMLElement;
-    expect(dialogo.textContent).toContain('Rastro del error: Sin registro contable');
+    expect(dialogo.querySelector('.sobretitulo')?.textContent?.trim()).toBe('Rastro del error');
+    expect(dialogo.querySelector('h2')?.textContent).toMatch(/^(Vale \S+ · )?Sin registro contable$/);
 
     const enlace = Array.from(elemento.querySelectorAll<HTMLAnchorElement>('tbody tr a')).find((candidato) =>
       candidato.textContent?.includes('Ver vale'),
@@ -460,7 +480,7 @@ describe('Errores', () => {
     boton(dialogo, 'Conciliar').click();
     await estable();
     http.expectNone('/api/v1/errores/acciones');
-    expect(dialogo.textContent).toContain('Escriba por qué son el mismo cobro.');
+    expect(dialogo.textContent).toContain('Escriba por qué son el mismo cobro: es obligatorio.');
 
     const justificacion = dialogo.querySelector('textarea') as HTMLTextAreaElement;
     justificacion.value = 'Caja lo registró en dos líneas';
@@ -504,7 +524,7 @@ describe('Errores', () => {
     boton(dialogo, 'Aceptar la diferencia').click();
     await estable();
     http.expectNone('/api/v1/errores/acciones');
-    expect(dialogo.textContent).toContain('Elija qué importe va al ERP.');
+    expect(dialogo.textContent).toContain('Elija qué importe va al ERP: es obligatorio.');
 
     (dialogo.querySelector('mat-radio-button[value="CXC"] input') as HTMLInputElement).click();
     await estable();
@@ -626,6 +646,60 @@ describe('Errores: el rediseño (UXS-08; incremento 5a)', () => {
     expect(boton(aviso, 'Volver a reprocesar')).toBeDefined();
   });
 
+  it('CP-RNF070-215 el rastro lleva al pie «Ver vale» y las acciones de su fila, que hacen lo mismo que en la fila (F15, AP-476)', async () => {
+    const { http, estable, elemento } = await abrir(true);
+
+    rastroDe(elemento.querySelectorAll('tbody tr')[0]).click();
+    await estable();
+    http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
+    await estable();
+    const pie = elemento.querySelector('conc-panel-lateral footer.pie') as HTMLElement;
+    const vale = pie.querySelector('a') as HTMLAnchorElement;
+    expect(vale.textContent?.trim()).toBe('Ver vale');
+    expect(vale.getAttribute('href')).toBe('/cortes/7/vales/51');
+    const textos = Array.from(pie.querySelectorAll('button')).map((uno) => uno.textContent?.trim());
+    expect(textos).toEqual(['Tomar']);
+
+    boton(pie, 'Tomar').click();
+    http.expectOne('/api/v1/errores/5').flush(
+      { title: 'Conflicto', quePaso: 'Otra persona ya tomó este error.' },
+      { status: 409, statusText: 'Conflicto' },
+    );
+    await new Promise((listo) => setTimeout(listo, 0));
+    await estable();
+    expect(elemento.querySelector('tbody tr.error-de-fila')?.textContent).toContain('Otra persona ya tomó este error.');
+  });
+
+  it('CP-RNF070-221 con «Conciliar con sus líneas» y «Aceptar la diferencia» a la vez, el pie lleva una sola acción rellena, la última', async () => {
+    const { http, estable, elemento } = await abrir(true, undefined, RESUMEN, {
+      ...PAGINA,
+      content: [{ ...ABIERTO, accionesDisponibles: ['MARCAR_INVESTIGACION', 'CONCILIAR_VARIAS_LINEAS', 'ACEPTAR_AJUSTE'] }],
+    });
+
+    rastroDe(elemento.querySelectorAll('tbody tr')[0]).click();
+    await estable();
+    http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
+    await estable();
+    const pie = elemento.querySelector('conc-panel-lateral footer.pie') as HTMLElement;
+    const botones = Array.from(pie.querySelectorAll('button'));
+    expect(botones.map((uno) => uno.textContent?.trim())).toEqual(['Tomar', 'Conciliar con sus líneas', 'Aceptar la diferencia']);
+    expect(botones.filter((uno) => uno.classList.contains('mat-mdc-unelevated-button')).map((uno) => uno.textContent?.trim())).toEqual([
+      'Aceptar la diferencia',
+    ]);
+  });
+
+  it('CP-RNF070-217 sin permiso para operar, el pie del rastro solo lleva «Ver vale»', async () => {
+    const { http, estable, elemento } = await abrir(false);
+
+    rastroDe(elemento.querySelectorAll('tbody tr')[0]).click();
+    await estable();
+    http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
+    await estable();
+    const pie = elemento.querySelector('conc-panel-lateral footer.pie') as HTMLElement;
+    expect(pie.querySelectorAll('button').length).toBe(0);
+    expect(pie.querySelector('a')?.textContent?.trim()).toBe('Ver vale');
+  });
+
   it('CP-RNF070-117 si tomar un error falla, se explica junto a su fila', async () => {
     const { http, estable, elemento } = await abrir(true);
     const fila = elemento.querySelector('tbody tr[data-error="5"]') as HTMLElement;
@@ -642,6 +716,48 @@ describe('Errores: el rediseño (UXS-08; incremento 5a)', () => {
     expect(error.previousElementSibling?.getAttribute('data-error')).toBe('5');
   });
 
+  it('CP-RNF070-239 cada fila deja a la vista una sola acción, la que resuelve, y las demás van en «Más acciones» con «Ver vale» (UXI-08; AP-489)', async () => {
+    const { fixture, estable, elemento } = await abrir(true);
+    (fixture.componentInstance as unknown as { pagina: { set(valor: unknown): void } }).pagina.set({
+      ...PAGINA,
+      content: [{ ...ABIERTO, accionesDisponibles: ['DESCARTAR', 'MARCAR_INVESTIGACION', 'CONCILIAR_VARIAS_LINEAS', 'ACEPTAR_AJUSTE'] }],
+    });
+    await estable();
+    const celda = elemento.querySelector('tbody td.acciones') as HTMLElement;
+    const botones = Array.from(celda.querySelectorAll('button'));
+    expect(botones.length).toBe(2);
+    expect(botones[0].textContent?.trim()).toBe('Aceptar la diferencia');
+    // El nombre empieza por el texto visible (UXQ-02) y dice de qué vale es
+    expect(botones[0].getAttribute('aria-label')).toMatch(/^Aceptar la diferencia: vale /);
+    expect(botones[1].getAttribute('aria-label')).toMatch(/^Más acciones del vale /);
+
+    botones[1].click();
+    await estable();
+    const opciones = document.querySelectorAll('.mat-mdc-menu-item, conc-hoja-de-acciones .lista button');
+    expect(Array.from(opciones).map((opcion) => opcion.textContent?.trim())).toEqual(['Conciliar con sus líneas', 'Tomar', 'Ver vale']);
+  });
+
+  it('CP-RNF070-240 el motivo y el estado se ven como filtros aplicados y se quitan uno a uno (UXI-08; UXC-06)', async () => {
+    const { fixture, http, estable, elemento } = await abrir(true);
+    const errores = (otra: { url: string }) => otra.url === '/api/v1/cortes/7/errores';
+    (elemento.querySelector('conc-tarjetas-de-grupo button') as HTMLButtonElement).click();
+    http.expectOne(errores).flush(PAGINA);
+    await estable();
+    (fixture.componentInstance as unknown as { estado: FormControl<string> }).estado.setValue('ABIERTO');
+    http.expectOne(errores).flush(PAGINA);
+    await estable();
+    const chips = () => Array.from(elemento.querySelectorAll<HTMLButtonElement>('conc-filtros .aplicado'));
+    expect(chips().map((chip) => chip.textContent?.trim())).toEqual([expect.stringMatching(/^Motivo: /), expect.stringMatching(/^Estado: /)]);
+
+    chips()[0].click();
+    const sinMotivo = http.expectOne(errores);
+    expect(sinMotivo.request.params.has('motivo')).toBe(false);
+    expect(sinMotivo.request.params.get('estado')).toBe('ABIERTO');
+    sinMotivo.flush(PAGINA);
+    await estable();
+    expect(chips().length).toBe(1);
+  });
+
   it('CP-RNF070-118 el motivo elegido va a la dirección (UXD-24)', async () => {
     const { http, estable, elemento } = await abrir(true);
     (elemento.querySelector('conc-tarjetas-de-grupo button') as HTMLButtonElement).click();
@@ -649,6 +765,49 @@ describe('Errores: el rediseño (UXS-08; incremento 5a)', () => {
     http.expectOne((otra) => otra.url === '/api/v1/cortes/7/errores' && otra.params.get('motivo') === 'SIN_REGISTRO').flush(PAGINA);
     await estable();
     expect(TestBed.inject(Router).url).toContain('motivo=SIN_REGISTRO');
+  });
+
+  it('CP-RNF070-202 la lista carga aparte: su esqueleto mientras llega; si falla, su error con «Volver a intentar», que pide solo la lista (F4 y F3, AP-476)', async () => {
+    await TestBed.configureTestingModule({
+      imports: [Errores],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: Sesion, useValue: { tieneRol: () => true, usuario: signal({ id: 3, nombre: 'Analista Sintética' }) } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(Errores);
+    fixture.componentRef.setInput('corteId', '7');
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    const estable = async (): Promise<void> => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const elemento = fixture.nativeElement as HTMLElement;
+    const lista = (peticion: { url: string }) => peticion.url === '/api/v1/cortes/7/errores';
+
+    http.expectOne('/api/v1/cortes/7/errores/resumen').flush(RESUMEN);
+    await estable();
+    expect(elemento.querySelector('#titulo-lista')?.textContent).toContain('Todos los errores');
+    expect(elemento.querySelector('section.lista conc-cargando')).not.toBeNull();
+
+    http.expectOne(lista).flush('<html>Bad Gateway</html>', { status: 502, statusText: 'Bad Gateway' });
+    await estable();
+    expect(elemento.querySelector('section.lista conc-cargando')).toBeNull();
+    const fallo = elemento.querySelector('section.lista conc-diagnostico') as HTMLElement;
+    expect(fallo.textContent).toContain('El servidor no pudo responder.');
+    expect(fallo.textContent).not.toContain('502.');
+
+    boton(fallo, 'Volver a intentar').click();
+    await estable();
+    http.expectNone('/api/v1/cortes/7/errores/resumen');
+    http.expectOne(lista).flush(PAGINA);
+    await estable();
+    expect(elemento.querySelector('section.lista table')).not.toBeNull();
+    expect(elemento.querySelector('conc-diagnostico')).toBeNull();
   });
 });
 

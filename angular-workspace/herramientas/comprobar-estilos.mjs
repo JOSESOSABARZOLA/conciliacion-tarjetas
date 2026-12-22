@@ -4,6 +4,8 @@
 //   2. Los pares de texto y fondo de los tokens cumplen 4,5:1, y las barras y el foco 3:1 (WCAG 2.2 AA, UXV-19).
 //   3. El tema de Material usa los mismos colores que los tokens.
 //   4. Ningún texto en px (UXA-11) ni punto de corte escrito a mano: los de estilos/_puntos-de-corte.scss (UXD-15).
+//   5. Ningún color ni tipo de Material en los componentes (UXM-03), ningún tamaño de letra ni interlínea escritos a mano
+//      (UXM-08) y ningún margen, relleno ni hueco fuera de los tokens de espacio (UXM-09; UX-08, AP-471).
 // Es un script de Node y no una prueba de Vitest porque las pruebas del panel no tienen los tipos de Node, y añadirlos
 // sería una dependencia nueva. Sale con 1 y la lista de lo que falla.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -45,6 +47,24 @@ for (const ruta of [...archivos(APP), ...archivos(ESTILOS)]) {
   // Los puntos de corte, con los mixins de estilos/_puntos-de-corte.scss (UXD-15)
   const anchos = estilos.match(/@media[^{]*(?:min|max)-width[^{]*/g) ?? [];
   if (anchos.length > 0) fallos.push(`Punto de corte escrito a mano en ${relative(RAIZ, ruta)}: ${anchos.join(', ')}`);
+}
+
+// 5. Material, tamaños y espacios: solo tokens (UX-08). Los tokens y el tema de Material, que los definen, quedan fuera.
+// Excepciones: el ajuste óptico de 1 px y los tamaños relativos en em (la huella en monoespaciada).
+const sinVariables = (valor) => valor.replace(/var\([^()]*(?:\([^()]*\))?[^()]*\)/g, '');
+for (const ruta of [...archivos(APP), ...archivos(ESTILOS)]) {
+  if (ruta.includes(`${join('estilos', 'tokens')}`) || ruta.endsWith('_tema.scss') || ruta.endsWith('_puntos-de-corte.scss')) continue;
+  const estilos = estilosDe(ruta);
+  const donde = relative(RAIZ, ruta);
+  const material = estilos.match(/--mat-sys-[a-z-]+/g) ?? [];
+  if (material.length > 0) fallos.push(`Token de Material en ${donde}: ${material.join(', ')}`);
+  for (const [, propiedad, valor] of estilos.matchAll(/(?:^|[\s{;])(font-size|line-height|font)\s*:\s*([^;{}]*);/g)) {
+    if (/\d(?:rem|px)\b/.test(sinVariables(valor))) fallos.push(`Tamaño de letra suelto en ${donde}: ${propiedad}: ${valor.trim()}`);
+  }
+  for (const [, propiedad, valor] of estilos.matchAll(/(?:^|[\s{;])((?:margin|padding|gap|row-gap|column-gap)(?:-[a-z]+)*)\s*:\s*([^;{}]*);/g)) {
+    const sueltos = (sinVariables(valor).match(/-?\d*\.?\d+(?:px|rem|em)\b/g) ?? []).filter((v) => !/^-?(?:0(?:px|rem)?|1px)$/.test(v));
+    if (sueltos.length > 0) fallos.push(`Espacio suelto en ${donde}: ${propiedad}: ${valor.trim()}`);
+  }
 }
 
 // 2. Contraste de los tokens
@@ -102,6 +122,11 @@ const pares = [
   ['--conc-barra-neutro', '--conc-superficie', 3],
   // El anillo de foco sobre el fondo gris (1.4.11)
   ['--conc-marca', '--conc-fondo', 3],
+  // El borde de la fila elegida (--conc-borde-fila-elegida = --conc-marca) sobre sus dos fondos (UXM-02; 1.4.11)
+  ['--conc-marca', '--conc-marca-suave', 3],
+  ['--conc-marca', '--conc-marca-tenue', 3],
+  // El marcador del elemento activo del menú, sobre su fondo blanco (UXM-12; 1.4.11)
+  ['--conc-marca', '--conc-sobre-marca', 3],
 ];
 for (const [delante, detras, minimo] of pares) {
   const [a, b] = [tokens.get(delante), tokens.get(detras)];
@@ -129,6 +154,8 @@ for (const [clave, token] of [
   ['text-label-text-color', '--conc-marca-intenso'],
   ['outlined-focus-label-text-color', '--conc-marca-intenso'],
   ['filled-container-color', '--conc-peligro'],
+  // El error de los campos, en Peligro (UXM-03)
+  ['error', '--conc-peligro'],
 ]) {
   if (delTema(clave) !== tokens.get(token)) fallos.push(`El tema (${clave}: ${delTema(clave)}) no coincide con ${token} (${tokens.get(token)})`);
 }
@@ -137,4 +164,4 @@ if (fallos.length > 0) {
   console.error(`Sistema de diseño: ${fallos.length} fallos\n- ${fallos.join('\n- ')}`);
   process.exit(1);
 }
-console.log(`Sistema de diseño: sin colores sueltos, sin textos en px ni puntos de corte a mano; ${pares.length} pares de contraste y el tema, en orden.`);
+console.log(`Sistema de diseño: sin colores sueltos ni de Material, sin tamaños, espacios, textos en px ni puntos de corte a mano; ${pares.length} pares de contraste y el tema, en orden.`);

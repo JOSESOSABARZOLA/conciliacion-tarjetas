@@ -9,11 +9,12 @@
 .paso-actual {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  // Arriba: el título del paso y su acción (o la corrida en curso) empiezan a la misma altura
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 16px 24px;
+  gap: var(--conc-espacio-4) var(--conc-espacio-6);
   margin: 0;
-  padding: 20px 24px;
+  padding: var(--conc-espacio-5) var(--conc-espacio-6);
   border-top: 1px solid var(--conc-borde);
 }
 
@@ -21,7 +22,7 @@
   display: flex;
   flex: 1 1 26rem;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--conc-espacio-1);
   min-width: 0;
 
   p {
@@ -29,22 +30,17 @@
   }
 }
 
-.sobretitulo,
 .explicacion,
 .texto-del-avance {
-  font-size: 0.8125rem;
-  line-height: 1.125rem;
+  font-size: var(--conc-tamano-ayuda);
+  line-height: var(--conc-interlinea-ayuda);
   color: var(--conc-texto-secundario);
-}
-
-.sobretitulo {
-  font-weight: 500;
 }
 
 .titulo-del-paso {
   margin: 0;
-  font-size: 1rem;
-  line-height: 1.5rem;
+  font-size: var(--conc-tamano-subtitulo);
+  line-height: var(--conc-interlinea-subtitulo);
   font-weight: 600;
 }
 
@@ -52,19 +48,41 @@
   max-width: 40rem;
 }
 
-// Los dos archivos con lo que no se concilió (AP-401): descargas, no la acción principal de la pantalla.
-.no-conciliado {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 24px;
+// Etapa 4: la lista para cerrar es el paso actual, en su propia línea bajo el título y la acción (F3, AP-454). Desde
+// 1280 px, en dos columnas que se leen de arriba abajo, en el orden del DOM: la lista tiene siempre seis condiciones.
+.cierre .lista-del-cierre {
+  flex: 1 1 100%;
+
+  @include pc.desde(pc.$escritorio) {
+    display: grid;
+    grid-template-rows: repeat(3, auto);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: column;
+    column-gap: var(--conc-espacio-8);
+
+    li:nth-child(4) {
+      border-top: 0;
+    }
+  }
+}
+
+// Las descargas del corte, una bajo otra en la columna lateral: no son la acción principal de la pantalla (F20).
+.salidas {
+  .ayuda {
+    margin: 0 0 var(--conc-espacio-3);
+  }
+
+  conc-diagnostico {
+    display: block;
+    margin-top: var(--conc-espacio-3);
+  }
 }
 
 .descargas {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--conc-espacio-2);
 }
 
 // El único botón principal de la pantalla, de 44 px.
@@ -72,15 +90,30 @@
   min-width: 0;
   max-width: 100%;
   --mat-button-filled-container-height: 44px;
-  --mat-button-filled-horizontal-padding: 20px;
+  --mat-button-filled-horizontal-padding: var(--conc-espacio-5);
 }
 
 .avance {
   width: 24rem;
 
   p {
-    margin: 0 0 6px;
+    margin: 0;
   }
+
+  .titulo-del-avance {
+    margin-bottom: var(--conc-espacio-1);
+  }
+}
+
+// Lo que pide atención en el paso: la decisión pendiente, el fallo de la corrida y el error al lanzar (F11, F17, F18)
+.decision,
+.fallo,
+.error-del-paso {
+  display: block;
+}
+
+.error-del-paso conc-diagnostico {
+  display: block;
 }
 
 .titulo-del-avance {
@@ -90,27 +123,27 @@
 .cerrado {
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
+  gap: var(--conc-espacio-2);
   font-weight: 600;
   color: var(--conc-exito);
 }
 
-// Los títulos a los que llevan «Ver la corrida» y «Ver lo que falta», sin quedar bajo la barra fija.
+// El título al que lleva «Ver la corrida», sin quedar bajo la barra fija.
 [tabindex='-1'] {
-  scroll-margin-top: calc(var(--conc-alto-barra) + 32px);
+  scroll-margin-top: calc(var(--conc-alto-barra) + var(--conc-espacio-8));
 }
 
 .aviso-de-rechazados {
   display: block;
-  margin-bottom: 16px;
+  margin-bottom: var(--conc-espacio-4);
 }
 
 .nota {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--conc-espacio-2);
   margin: 0;
-  padding: 10px 12px;
+  padding: var(--conc-espacio-2) var(--conc-espacio-3);
   border-radius: var(--conc-radio-control);
   background: var(--conc-informacion-contenedor);
   color: var(--conc-informacion);
@@ -123,27 +156,17 @@
 .motivo {
   max-width: 20rem;
   margin: 0;
-  font-size: 0.8125rem;
-  line-height: 1.125rem;
+  font-size: var(--conc-tamano-ayuda);
+  line-height: var(--conc-interlinea-ayuda);
   color: var(--conc-texto-secundario);
 }
 
-.aviso-de-fallo {
-  border-color: var(--conc-peligro);
-  background: var(--conc-peligro-suave);
-
-  h2 {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-}
 
 // La composición y, al lado, la lista para cerrar y las corridas, en pantallas anchas (AP-240, AP-313).
 .resumen-del-corte {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0 24px;
+  gap: 0 var(--conc-espacio-6);
   // Cada columna con su alto: la lateral no se estira al alto del balance (plan de la iteración 2, 1.13)
   align-items: start;
 
@@ -162,7 +185,7 @@
   list-style: none;
 
   li {
-    padding: 10px 0;
+    padding: var(--conc-espacio-2) 0;
     border-top: 1px solid var(--conc-separador);
   }
 
@@ -179,7 +202,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 8px;
+    gap: var(--conc-espacio-1) var(--conc-espacio-2);
   }
 
   .nombre-de-corrida {
@@ -187,11 +210,19 @@
   }
 
   .ayuda {
-    margin-top: 2px;
+    margin-top: var(--conc-espacio-1);
+  }
+
+  // La puerta a su composición (F14): un enlace de texto, como los de la franja de etapas
+  .ver-composicion {
+    display: inline-block;
+    margin-top: var(--conc-espacio-1);
+    font: var(--conc-tipo-ayuda);
+    font-weight: var(--conc-peso-semi);
   }
 }
 
-.pasos {
+.lista-del-cierre {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -200,9 +231,9 @@
     display: grid;
     grid-template-columns: 20px 1fr auto;
     align-items: center;
-    gap: 10px;
+    gap: var(--conc-espacio-2);
     min-height: 40px;
-    padding: 8px 0;
+    padding: var(--conc-espacio-2) 0;
     border-top: 1px solid var(--conc-separador);
   }
 
@@ -223,8 +254,20 @@
     text-align: end;
   }
 
-  li.listo .detalle {
+  li.listo .detalle,
+  li.se-sabe .detalle {
     font-weight: 400;
     color: var(--conc-texto-secundario);
+  }
+
+  // Antes de conciliar un cero no es un logro: ni visto ni color de estado (F2)
+  li.se-sabe conc-icono {
+    color: var(--conc-texto-secundario);
+  }
+
+  // Bajo el nombre de la condición, en su propia fila (F16)
+  .ayuda {
+    grid-column: 2 / -1;
+    margin-top: calc(-1 * var(--conc-espacio-2));
   }
 }

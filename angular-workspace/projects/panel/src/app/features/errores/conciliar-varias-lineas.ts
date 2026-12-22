@@ -8,13 +8,14 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
-  MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { ErrorDeConciliacion } from '../../core/api/contrato';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
+import { Dialogo } from '../../shared/dialogo/dialogo';
+import { Icono } from '../../shared/icono/icono';
 
 /**
  * Conciliar el vale de una partida en varias líneas con todas sus líneas de AX, con la justificación obligatoria
@@ -23,21 +24,21 @@ import { ImportePipe } from '../../shared/formato/importe-pipe';
 @Component({
   selector: 'conc-conciliar-varias-lineas',
   imports: [
+    Dialogo,
     ReactiveFormsModule,
-    MatDialogModule,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
     ImportePipe,
+    Icono,
   ],
   template: `
-    <h2 mat-dialog-title>Conciliar con sus líneas de AX</h2>
-    <form [formGroup]="formulario" (ngSubmit)="confirmar()">
-      <mat-dialog-content>
+    <form class="dialogo-formulario" [formGroup]="formulario" (ngSubmit)="confirmar()">
+      <conc-dialogo #marco titulo="Conciliar con sus líneas del ERP">
         <p>
           El vale {{ error.voucher ?? error.id }} de
           {{ error.valorBanco | importe }} se concilia con todas las cuentas por
-          cobrar de AX con sus mismas llaves, que juntas suman
+          cobrar del ERP con sus mismas llaves, que juntas suman
           {{ error.valorAx | importe }}. Hágalo solo si son el mismo cobro
           registrado en varias líneas: revise antes su rastro.
         </p>
@@ -45,8 +46,8 @@ import { ImportePipe } from '../../shared/formato/importe-pipe';
           El vale queda conciliado y va al archivo del ERP con una línea por
           cada cuenta por cobrar. Queda quién lo decidió, cuándo y por qué.
         </p>
-        <mat-form-field appearance="outline" class="campo">
-          <mat-label>Justificación</mat-label>
+        <mat-form-field appearance="outline" class="campo" hideRequiredMarker>
+          <mat-label>Justificación (obligatorio)</mat-label>
           <textarea
             matInput
             formControlName="justificacion"
@@ -54,14 +55,14 @@ import { ImportePipe } from '../../shared/formato/importe-pipe';
             maxlength="500"
           ></textarea>
           @if (justificacion.touched && justificacion.invalid) {
-            <mat-error>Escriba por qué son el mismo cobro.</mat-error>
+            <mat-error><conc-icono nombre="exclamacion" />Escriba por qué son el mismo cobro: es obligatorio.</mat-error>
           }
         </mat-form-field>
-      </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancelar</button>
-        <button mat-flat-button type="submit">Conciliar</button>
-      </mat-dialog-actions>
+        <ng-container ngProjectAs="[dialogo-acciones]">
+          <button mat-button type="button" (click)="marco.pedirCierre()">Cancelar</button>
+          <button mat-flat-button type="submit">Conciliar</button>
+        </ng-container>
+      </conc-dialogo>
     </form>
   `,
 })

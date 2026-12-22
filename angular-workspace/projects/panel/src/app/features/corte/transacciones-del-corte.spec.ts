@@ -8,7 +8,7 @@ import { FormGroup } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Pagina, TransaccionDelCorte } from '../../core/api/contrato';
+import { DetalleDeVoucher, Pagina, TransaccionDelCorte } from '../../core/api/contrato';
 import { TransaccionesDelCorte } from './transacciones-del-corte';
 import { DescargaArchivoService } from '../../core/descargas/descarga-archivo';
 
@@ -23,6 +23,60 @@ const VOUCHER: TransaccionDelCorte = {
   comision: '5.02',
   estado: 'CONCILIADA',
   numeroDiarioAx: null,
+};
+
+/** El vale 501 con un cruce propuesto que no coincide en la fecha. Inventado. */
+const DETALLE_501: DetalleDeVoucher = {
+  vale: {
+    transaccionId: 501,
+    corteId: 7,
+    bancoId: 1,
+    liquidacion: '000123',
+    lote: '0007',
+    voucher: '004512',
+    autorizacion: 'A1B2C3',
+    marca: 'DINERS',
+    fecha: '2026-11-12',
+    valor: '125.40',
+    estado: 'PROPUESTA_DEBIL',
+    esRechazo: false,
+  },
+  origen: {
+    transaccionId: 501,
+    archivo: { archivoId: 3, nombre: 'LIQ-SINT.XLS', recibidoAt: '2026-11-18T14:00:00Z', origen: 'CARGA_MANUAL' },
+    entrega: null,
+    fila: 4,
+    liquidacion: '000123',
+    recibido: [],
+  },
+  cambios: [],
+  cruce: {
+    matchId: 30,
+    tipo: 'DEBIL',
+    estado: 'PROPUESTO',
+    regla: 'vale-cxc-por-lote',
+    corridaId: 13,
+    cuentaPorCobrar: {
+      partidaId: 880,
+      lote: '0007',
+      voucher: '004512',
+      autorizacion: 'A1B2C3',
+      fecha: '2026-11-13',
+      valor: '125.40',
+      asiento: 'AS-SINT-00018',
+      perfil: 'TARJETAS SINTETICO',
+    },
+    diferenciaValor: '0.00',
+    confirmadoPor: null,
+    confirmadoAt: null,
+    llaves: ['lote', 'voucher'],
+    noCoinciden: ['fecha'],
+  },
+  calculos: [],
+  error: null,
+  sobrante: null,
+  documentoDelErp: null,
+  historia: [],
 };
 
 const UNA_PAGINA: Pagina<TransaccionDelCorte> = {
@@ -115,7 +169,9 @@ describe('TransaccionesDelCorte', () => {
     const filas = elemento.querySelectorAll('tbody tr');
     expect(filas.length).toBe(2);
     expect(filas[0].textContent).toContain('004512');
-    expect(filas[0].textContent).toContain('USD 125,40');
+    expect(filas[0].textContent).toContain('125,40');
+    // La moneda, en el encabezado y no en cada fila (UXC-34)
+    expect(elemento.querySelector('thead')?.textContent).toContain('Valor (USD)');
     expect(filas[0].textContent).toContain('Conciliado');
     expect(filas[1].textContent).toContain('Con error');
     expect(elemento.querySelector('caption')?.textContent).toContain('(2)');
@@ -234,6 +290,60 @@ describe('TransaccionesDelCorte', () => {
     expect(historial.getState()).toEqual(expect.objectContaining({ volverA: '/cortes/7/vales?page=1' }));
   });
 
+  it('CP-RNF070-237 el número del vale abre su vista rápida junto a la lista, con qué no coincide y «Abrir el detalle completo»; al cerrarla, el foco vuelve (UXM-23)', async () => {
+    const { http, estable, elemento } = await abrir();
+    http.expectOne(delCorte).flush(UNA_PAGINA);
+    await estable();
+    const numero = elemento.querySelector('tbody .abre-detalle') as HTMLButtonElement;
+    expect(numero.getAttribute('aria-label')).toBe('004512: ver el vale junto a la lista');
+    numero.focus();
+    numero.click();
+    await estable();
+    http.expectOne('/api/v1/transacciones/501').flush({ title: 'Error' }, { status: 500, statusText: 'Error' });
+    await estable();
+
+    const panel = () => elemento.querySelector('conc-panel-lateral aside') as HTMLElement;
+    const reintentar = Array.from(panel().querySelectorAll('button')).find((boton) =>
+      boton.textContent?.includes('Volver a intentar'),
+    ) as HTMLButtonElement;
+    reintentar.click();
+    await estable();
+    http.expectOne('/api/v1/transacciones/501').flush(DETALLE_501);
+    await estable();
+    expect(panel().querySelector('h2')?.textContent).toBe('004512');
+    expect(elemento.querySelector('tbody tr')?.classList).toContain('elegida');
+    expect(panel().querySelector('.distinto')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Fecha: 12-nov-2026 en el vale · 13-nov-2026 en el ERP, no coincide',
+    );
+    const enlaces = Array.from(panel().querySelectorAll('a'));
+    expect(enlaces.map((enlace) => [enlace.textContent?.trim(), enlace.getAttribute('href')])).toEqual([
+      ['Abrir el detalle completo', '/cortes/7/vales/501'],
+      ['Confirmar o rechazar el cruce', '/cortes/7/cruces'],
+    ]);
+
+    (panel().querySelector('button[aria-label="Cerrar el vale"]') as HTMLButtonElement).click();
+    await estable();
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(numero);
+  });
+
+  it('CP-RNF070-238 la densidad compacta se aplica a la tabla de vales y «Cómoda» la devuelve (UXM-11)', async () => {
+    sessionStorage.clear();
+    const { http, estable, elemento } = await abrir();
+    http.expectOne(delCorte).flush(UNA_PAGINA);
+    await estable();
+    const tabla = elemento.querySelector('table') as HTMLTableElement;
+    const [comoda, compacta] = Array.from(elemento.querySelectorAll<HTMLButtonElement>('conc-densidad button'));
+    expect(tabla.classList).not.toContain('tabla--compacta');
+    compacta.click();
+    await estable();
+    expect(tabla.classList).toContain('tabla--compacta');
+    comoda.click();
+    await estable();
+    expect(tabla.classList).not.toContain('tabla--compacta');
+    sessionStorage.clear();
+  });
+
   it('CP-RNF070-43 una columna sin ningún dato en la página no se muestra: sin documentos del ERP, no hay esa columna', async () => {
     const { http, estable, elemento } = await abrir();
     http.expectOne(delCorte).flush(UNA_PAGINA);
@@ -245,5 +355,52 @@ describe('TransaccionesDelCorte', () => {
     const fila = elemento.querySelector('tbody tr') as HTMLTableRowElement;
     expect(fila.cells.length).toBe(cabeceras.length);
   });
-});
 
+  it('CP-RNF070-167 los filtros aplicados se ven como chips que se quitan uno a uno, «Limpiar filtros» deja el orden y las filas por página solo están en la paginación (F7, F26, AP-454)', async () => {
+    const { fixture, http, estable, elemento } = await abrir();
+    http.expectOne(delCorte).flush({ ...UNA_PAGINA, totalElements: 120, totalPages: 3 });
+    await estable();
+    const filtros = (fixture.componentInstance as unknown as { filtros: FormGroup }).filtros;
+    const chips = () => Array.from(elemento.querySelectorAll<HTMLButtonElement>('conc-filtros .aplicado'));
+
+    // Las filas por página no son un filtro: solo en la paginación
+    expect(Array.from(elemento.querySelectorAll('mat-label')).map((etiqueta) => etiqueta.textContent)).not.toContain('Por página');
+    const tamano = elemento.querySelector('conc-paginacion select') as HTMLSelectElement;
+    expect(Array.from(tamano.options).map((opcion) => opcion.value)).toEqual(['50', '100', '200']);
+
+    filtros.patchValue({ estados: ['CONCILIADA'], marca: 'DINERS', texto: '4512', orden: 'lote,asc' });
+    await new Promise((resolver) => setTimeout(resolver, 350));
+    http.expectOne(delCorte).flush({ ...UNA_PAGINA, totalElements: 120, totalPages: 3 });
+    await estable();
+    expect(chips().map((chip) => chip.textContent?.trim())).toEqual([
+      expect.stringMatching(/^Estado: .+$/),
+      'Búsqueda: «4512»',
+      'Marca: DINERS',
+    ]);
+    expect(chips()[2].getAttribute('aria-label')).toBe('Marca: DINERS, quitar este filtro');
+
+    chips()[2].click();
+    await new Promise((resolver) => setTimeout(resolver, 350));
+    const sinMarca = http.expectOne(delCorte);
+    expect(sinMarca.request.params.get('marca')).toBeNull();
+    expect(sinMarca.request.params.get('estado')).toBe('CONCILIADA');
+    sinMarca.flush({ ...UNA_PAGINA, totalElements: 120, totalPages: 3 });
+    await estable();
+    expect(chips()).toHaveLength(2);
+
+    (elemento.querySelector('conc-filtros .limpiar') as HTMLButtonElement).click();
+    await new Promise((resolver) => setTimeout(resolver, 350));
+    const limpia = http.expectOne(delCorte);
+    expect(limpia.request.params.get('estado')).toBeNull();
+    expect(limpia.request.params.get('q')).toBeNull();
+    expect(limpia.request.params.get('sort')).toBe('lote,asc');
+    limpia.flush({ ...UNA_PAGINA, totalElements: 120, totalPages: 3 });
+    await estable();
+    expect(chips()).toHaveLength(0);
+
+    tamano.value = '100';
+    tamano.dispatchEvent(new Event('change'));
+    await new Promise((resolver) => setTimeout(resolver, 350));
+    expect(http.expectOne(delCorte).request.params.get('size')).toBe('100');
+  });
+});

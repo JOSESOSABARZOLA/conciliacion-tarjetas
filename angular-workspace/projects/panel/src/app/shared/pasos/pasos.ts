@@ -108,9 +108,9 @@ export function mostrarLaSeccion(id: string): void {
     }
     .paso {
       display: flex;
-      gap: 12px;
+      gap: var(--conc-espacio-3);
       align-items: flex-start;
-      padding: 16px;
+      padding: var(--conc-espacio-4);
     }
     .paso + .paso {
       border-top: 1px solid var(--conc-separador);
@@ -138,7 +138,7 @@ export function mostrarLaSeccion(id: string): void {
       height: 28px;
       flex: none;
       border-radius: 50%;
-      font-size: 0.8125rem;
+      font-size: var(--conc-tamano-ayuda);
       font-weight: 700;
       color: var(--conc-neutro);
       background: var(--conc-neutro-contenedor);
@@ -155,16 +155,16 @@ export function mostrarLaSeccion(id: string): void {
       min-width: 0;
     }
     .titulo {
-      margin: 2px 0 0;
+      margin: var(--conc-espacio-1) 0 0;
       font-weight: 600;
     }
     .paso--bloqueado .titulo {
       color: var(--conc-texto-secundario);
     }
     .detalle {
-      margin: 2px 0 0;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      margin: var(--conc-espacio-1) 0 0;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
       color: var(--conc-texto-secundario);
     }
     .paso--en-curso .detalle {
@@ -172,7 +172,7 @@ export function mostrarLaSeccion(id: string): void {
       color: var(--conc-marca-intenso);
     }
     .enlace {
-      font-size: 0.8125rem;
+      font-size: var(--conc-tamano-ayuda);
       font-weight: 600;
     }
   `,

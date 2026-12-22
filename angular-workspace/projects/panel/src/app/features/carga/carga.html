@@ -61,7 +61,7 @@
       </div>
       @if (avance(); as enCurso) {
         <!-- Mientras dura la carga, su avance reemplaza a la fila de los archivos (AP-320) -->
-        <conc-progreso-de-carga
+        <conc-avance-de-la-carga
           [nombre]="nombreEnCurso()"
           [fase]="enCurso.fase"
           [cargados]="subida()?.cargados ?? 0"

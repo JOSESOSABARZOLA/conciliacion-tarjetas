@@ -43,7 +43,7 @@ export interface EnlaceDelMenu {
   pantalla?: ClaveDePantalla;
   /** Las rutas en que queda activo; sin ellas, la suya y las que cuelgan de ella. */
   activaEn?: readonly RegExp[];
-  /** «Último corte abierto» (NAV-3): lleva al corte que se ve o al último que se abrió; sin ninguno, no se muestra. */
+  /** «Corte reciente» (NAV-3; D5, AP-464): lleva al corte que se ve o al último que se abrió; sin ninguno, no se muestra. */
   ultimoCorte?: true;
 }
 
@@ -77,7 +77,7 @@ export const MENU: GrupoDelMenu[] = [
       // «Cortes», no «Cortes»: ante la persona, «corrida» es «preparación» o «conciliación» (NAV-7)
       { texto: 'Cortes', ruta: CORTES, icono: 'capas', activaEn: [/^\/cortes$/] },
       {
-        texto: 'Último corte abierto',
+        texto: 'Corte reciente',
         ruta: CORTES,
         icono: 'calendario',
         ultimoCorte: true,

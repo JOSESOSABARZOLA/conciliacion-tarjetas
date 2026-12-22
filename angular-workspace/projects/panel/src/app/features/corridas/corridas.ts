@@ -2,10 +2,9 @@ import { AccionDeFila, AccionesDeFila } from '../../shared/acciones-de-fila/acci
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
-import { Component, computed, effect, inject, input, OnInit, signal, untracked } from '@angular/core';
+import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, OnInit, signal, untracked } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { Icono } from '../../shared/icono/icono';
@@ -26,6 +25,7 @@ import { Alerta } from '../../shared/alerta/alerta';
 import { enColaEnPalabras } from '../../shared/formato/cola';
 import { AVISO_SIN_FECHAS_DE_LOS_VALES, fechasDeLosVales } from '../../shared/formato/formatos';
 import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
+import { Proceso } from '../../shared/proceso/proceso';
 
 const VERBOS: Record<string, string> = {
   PREPARACION: 'Preparando',
@@ -40,6 +40,7 @@ const VERBOS: Record<string, string> = {
 @Component({
   selector: 'conc-corridas',
   imports: [
+    Proceso,
     ImportesLegiblesPipe,
     Alerta,
     TarjetaDeDiagnostico,
@@ -48,7 +49,6 @@ const VERBOS: Record<string, string> = {
     EtiquetaDeEstado,
     FechaPipe,
     MatButtonModule,
-    MatProgressBarModule,
     ResultadoDeCorrida,
     ChipsDeFiltro,
     Encabezado,
@@ -59,19 +59,19 @@ const VERBOS: Record<string, string> = {
   styles: `
     conc-chips-de-filtro {
       display: block;
-      margin-bottom: 16px;
+      margin-bottom: var(--conc-espacio-4);
     }
     .cabecera-cortes {
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
-      gap: 4px 16px;
+      gap: var(--conc-espacio-1) var(--conc-espacio-4);
     }
     .subtitulo {
       margin: 0;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
     }
     .periodo {
       font-weight: 500;
@@ -82,32 +82,32 @@ const VERBOS: Record<string, string> = {
     .en-curso {
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      padding: 16px 20px;
+      gap: var(--conc-espacio-3);
+      padding: var(--conc-espacio-4) var(--conc-espacio-5);
     }
     .cabecera-en-curso {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px 12px;
+      gap: var(--conc-espacio-2) var(--conc-espacio-3);
     }
     .cabecera-en-curso .numero-de-corrida {
       margin: 0;
     }
     .cabecera-en-curso .titulo-seccion {
-      font-size: 0.875rem;
-      line-height: 1.25rem;
+      font-size: var(--conc-tamano-cuerpo);
+      line-height: var(--conc-interlinea-cuerpo);
     }
     .numero-de-corrida {
       display: block;
-      margin-top: 2px;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      margin-top: var(--conc-espacio-1);
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
     }
     .avance {
       margin: 0;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
     }
     .sin-conexion {
       margin: 0;
@@ -118,16 +118,16 @@ const VERBOS: Record<string, string> = {
       margin-bottom: var(--conc-espacio-4);
     }
     .motivo {
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
       color: var(--conc-texto-secundario);
     }
     .nota {
       display: flex;
       align-items: flex-start;
-      gap: 8px;
-      margin: 0 0 16px;
-      padding: 10px 12px;
+      gap: var(--conc-espacio-2);
+      margin: 0 0 var(--conc-espacio-4);
+      padding: var(--conc-espacio-2) var(--conc-espacio-3);
       border-radius: var(--conc-radio-control);
       background: var(--conc-informacion-contenedor);
       color: var(--conc-informacion);
@@ -149,6 +149,8 @@ export class Corridas implements OnInit {
   private readonly router = inject(Router);
   /** El avance lo consulta un solo servicio (UX-04 UXT-08): salir y volver retoma el mismo seguimiento. */
   private readonly progresoService = inject(ProgresoService);
+  private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly inyector = inject(Injector);
   private readonly seguimiento = signal<{ corridaId: number; tipo: string; datos: Seguimiento } | null>(null);
 
   /** La pantalla de un corte que se pidió en el menú sin corte: el parámetro `para` de la dirección (AP-319). */
@@ -257,7 +259,7 @@ export class Corridas implements OnInit {
     const ultima = corte.ultimaCorridaId;
     if (ultima !== null) {
       acciones.push(
-        { texto: 'Ver resultado', ejecutar: () => void this.ver(ultima, corte) },
+        { texto: 'Ver resultado', ejecutar: () => void this.ver(ultima, corte, true) },
         { texto: 'Ver errores', ejecutar: () => void this.router.navigate(['/cortes', corte.corteId, 'errores']) },
       );
       if (this.puedeOperar()) {
@@ -311,23 +313,43 @@ export class Corridas implements OnInit {
     }
   }
 
+  /**
+   * El corte cuya preparación se está enviando: su botón dice «Preparando…» y no responde a otro clic hasta que el
+   * servidor contesta (F10 de la fase 04, AP-476). Solo mientras se envía: si se bloquea durante la corrida depende de
+   * la regla del backend (AP-391), POR_CONFIRMAR.
+   */
+  protected readonly preparando = signal<number | null>(null);
+
   protected async preparar(corte: CorteDeBanco): Promise<void> {
     const banco = this.banco.value;
-    if (banco === null || !this.puedeOperar() || corte.estado !== 'ABIERTO' || this.motivoParaNoPreparar(corte) !== null) {
+    if (
+      banco === null ||
+      !this.puedeOperar() ||
+      corte.estado !== 'ABIERTO' ||
+      this.motivoParaNoPreparar(corte) !== null ||
+      this.preparando() !== null
+    ) {
       return;
     }
     this.error.set(null);
     this.fallida.set(null);
+    this.preparando.set(corte.corteId);
     try {
       const lanzada = await firstValueFrom(this.corridasApi.lanzar(banco, corte.corteId, 'PREPARAR'));
       this.corrida.set(null);
       this.seguir(lanzada.corridaId, 'PREPARACION', corte);
     } catch (error) {
       this.error.set(diagnosticoDe(error));
+    } finally {
+      this.preparando.set(null);
     }
   }
 
-  protected async ver(corridaId: number, corte: CorteDeBanco | null = this.corteDeLaCorrida()): Promise<void> {
+  /**
+   * Muestra la corrida bajo la tabla. Si la pidió la persona («Ver resultado»), el foco y la vista van a su título, como
+   * al llegar a una pantalla (UXK-13; F46, AP-485); al terminar una corrida sola, el foco no se mueve.
+   */
+  protected async ver(corridaId: number, corte: CorteDeBanco | null = this.corteDeLaCorrida(), llevar = false): Promise<void> {
     this.corteDeLaCorrida.set(corte);
     try {
       const corrida = await firstValueFrom(this.corridasApi.corrida(corridaId));
@@ -337,6 +359,16 @@ export class Corridas implements OnInit {
       } else {
         this.corrida.set(corrida);
         await this.cargarCortes();
+        if (llevar) {
+          afterNextRender(
+            () => {
+              const titulo = this.elemento.nativeElement.querySelector<HTMLElement>('#titulo-corrida');
+              titulo?.scrollIntoView?.({ block: 'start' });
+              titulo?.focus({ preventScroll: true });
+            },
+            { injector: this.inyector },
+          );
+        }
       }
     } catch (error) {
       this.error.set(diagnosticoDe(error));

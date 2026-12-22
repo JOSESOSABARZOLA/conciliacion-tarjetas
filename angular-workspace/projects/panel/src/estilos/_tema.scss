@@ -40,7 +40,7 @@ html {
       surface-container-high: #eef0f3,
       surface-container-highest: #e4e7ec,
       outline-variant: #d0d5dd,
-      error: #d7263d,
+      error: #991b1b,
       on-error: #ffffff,
     )
   );
@@ -79,6 +79,9 @@ html {
       container-vertical-padding: 8px,
       container-text-size: 0.875rem,
       outlined-label-text-size: 0.875rem,
+      // La etiqueta flotante: Material la dibuja a 0,75 de este tamaño; con 1 rem queda en 12 px, el mínimo del panel
+      // (DESIGN.md, Typography; F40, AP-485). Antes heredaba los 14 px y se veía a 10,5.
+      outlined-label-text-populated-size: 1rem,
       // La etiqueta del campo con el foco, en el azul intenso: el campo puede estar sobre el fondo gris (UXQ-01).
       outlined-focus-label-text-color: #1f5bd1,
     )
@@ -92,14 +95,43 @@ html {
 
 // Diálogos con el radio de las tarjetas, menús con el de los controles y avisos breves en azul marino (UX-02 02 §4).
 html {
+  // Las ventanas modales (N-01, AP-472): sombra de diálogo, texto del contenido en el cuerpo y en Tinta marina, y los
+  // rellenos del contenido y de las acciones. El encabezado lo dibuja `conc-dialogo`.
   @include mat.dialog-overrides(
     (
       container-shape: 12px,
+      container-elevation-shadow: var(--conc-sombra-dialogo),
+      supporting-text-color: var(--conc-texto),
+      supporting-text-font: var(--conc-fuente),
+      supporting-text-size: var(--conc-tamano-cuerpo),
+      supporting-text-line-height: var(--conc-interlinea-cuerpo),
+      supporting-text-tracking: 0,
+      content-padding: var(--conc-espacio-5) var(--conc-espacio-6),
+      with-actions-content-padding: var(--conc-espacio-5) var(--conc-espacio-6),
+      actions-padding: var(--conc-espacio-4) var(--conc-espacio-6),
     )
   );
   @include mat.menu-overrides(
     (
       container-shape: 8px,
+    )
+  );
+  // El calendario de los campos de fecha, con el radio de los menús (DESIGN.md, Shapes; F3-3, AP-474). El día elegido
+  // va en Azul VERIS y el texto en Tinta marina por el tema; la elevación, la de Material.
+  @include mat.datepicker-overrides(
+    (
+      calendar-container-shape: 8px,
+    )
+  );
+  // La hoja inferior de «Acciones» en pantalla estrecha (M-06): esquinas de arriba con el radio de tarjeta y texto del cuerpo.
+  @include mat.bottom-sheet-overrides(
+    (
+      container-shape: 12px,
+      container-text-color: var(--conc-texto),
+      container-text-font: var(--conc-fuente),
+      container-text-size: var(--conc-tamano-cuerpo),
+      container-text-line-height: var(--conc-interlinea-cuerpo),
+      container-text-tracking: 0,
     )
   );
   @include mat.snack-bar-overrides(
@@ -108,6 +140,42 @@ html {
       supporting-text-color: #ffffff,
     )
   );
+}
+
+// UXC-38: el velo de las ventanas modales y la hoja inferior, en Tinta marina (UXM-17).
+.cdk-overlay-dark-backdrop {
+  background: var(--conc-velo);
+}
+
+// UXC-38: la ventana entra subiendo 8 px en lugar de crecer desde el 80 %. La duración la pone `abrirDialogo` (200 ms,
+// o 0 si el sistema pide menos movimiento); al abrirse, Material deja la transformación en `none`.
+.mat-mdc-dialog-container .mat-mdc-dialog-surface {
+  transform: translateY(var(--conc-espacio-2));
+}
+
+// UXC-39: la hoja inferior de acciones, con la sombra de las ventanas y hasta el 70 % del alto. Material solo redondea
+// la hoja desde 600 px (su `container-shape`): por debajo, el radio de tarjeta arriba lo pone esta regla (F16, AP-476),
+// con la misma excepción sobre su clase interna que ya tenía esta hoja (F19).
+.hoja-de-acciones .mat-bottom-sheet-container {
+  max-height: 70dvh;
+  box-shadow: var(--conc-sombra-dialogo);
+  border-top-left-radius: var(--conc-radio-tarjeta);
+  border-top-right-radius: var(--conc-radio-tarjeta);
+}
+
+// El modal amplio por debajo de 720 px ocupa la pantalla entera, sin radio (`abrirDialogo`).
+.dialogo-pantalla-entera {
+  @include mat.dialog-overrides(
+    (
+      container-shape: 0,
+    )
+  );
+
+  // El contenido ocupa el alto que queda y las acciones van al pie de la pantalla, no a media altura.
+  .mat-mdc-dialog-content {
+    flex: 1 1 auto;
+    max-height: none;
+  }
 }
 
 // UXC-01: el botón destructivo, el mismo botón relleno en el rojo de peligro (8,3:1 con el texto blanco). Solo como

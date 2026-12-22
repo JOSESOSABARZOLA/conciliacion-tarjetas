@@ -45,4 +45,30 @@ describe('Filtros (UXC-06; UXA-22)', () => {
     expect(plegar.getAttribute('aria-expanded')).toBe('true');
     expect(campos.hidden).toBe(false);
   });
+
+  it('CP-RNF070-168 con «quitables», los activos son chips que se quitan uno a uno y el foco pasa al chip que ocupa su lugar (F7, AP-454)', async () => {
+    const { fixture, elemento } = await abrir(['Estado: Abierto', 'Motivo: Sin registro']);
+    fixture.componentRef.setInput('quitables', true);
+    const quitados: number[] = [];
+    fixture.componentInstance.quitar.subscribe((indice) => {
+      quitados.push(indice);
+      fixture.componentRef.setInput('activos', ['Motivo: Sin registro']);
+    });
+    await fixture.whenStable();
+    const chips = () => Array.from(elemento.querySelectorAll<HTMLButtonElement>('.aplicado'));
+
+    expect(chips().map((chip) => chip.getAttribute('aria-label'))).toEqual([
+      'Estado: Abierto, quitar este filtro',
+      'Motivo: Sin registro, quitar este filtro',
+    ]);
+    // El resumen se sigue anunciando, solo para el lector: los chips ya lo muestran
+    expect(elemento.querySelector('[role="status"]')?.classList).toContain('solo-lector');
+
+    chips()[0].click();
+    await fixture.whenStable();
+    TestBed.tick();
+    expect(quitados).toEqual([0]);
+    expect(document.activeElement).toBe(chips()[0]);
+    expect(chips()[0].textContent?.trim()).toBe('Motivo: Sin registro');
+  });
 });

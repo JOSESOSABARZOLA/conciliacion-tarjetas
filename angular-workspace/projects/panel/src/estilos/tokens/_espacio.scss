@@ -1,5 +1,7 @@
 // Espacio, tamaños y anchos (UX-02 01 §5 y §6, 02 §2.3). Los espacios van en px: el diseño se mantiene estable cuando la
 // persona agranda la letra.
+@use '../puntos-de-corte' as pc;
+
 :root {
   --conc-espacio-1: 4px;
   --conc-espacio-2: 8px;
@@ -9,10 +11,23 @@
   --conc-espacio-6: 24px;
   --conc-espacio-8: 32px;
   --conc-espacio-10: 40px;
+  --conc-espacio-12: 48px;
+
+  // Rellenos de componente que no caen en la escala porque derivan de una medida aprobada (UXM-09, P3):
+  // la celda y la cabecera de tabla, del alto de fila de 40 px; la etiqueta de estado, de DESIGN.md.
+  --conc-relleno-celda: 9px 12px;
+  // La densidad compacta de una tabla: filas de 32 px (DESIGN.md, Tablas financieras, regla 8).
+  --conc-relleno-celda-compacta: 5px 12px;
+  // La columna de la casilla de una tabla financiera, para fijar la del identificador a su lado.
+  --conc-ancho-columna-casilla: 3.5rem;
+  --conc-relleno-cabecera-vertical: 10px;
+  --conc-relleno-etiqueta: 0 10px 0 6px;
 
   // Controles y filas de 40 px (D8).
   --conc-alto-control: 40px;
   --conc-alto-fila: 40px;
+  // La fila compacta, para las listas largas (UXM-11): `.tabla--compacta`.
+  --conc-alto-fila-compacta: 32px;
   --conc-alto-barra: 64px;
 
   --conc-ancho-menu: 232px;
@@ -22,4 +37,24 @@
   --conc-ancho-lectura: 960px;
   --conc-ancho-panel-min: 320px;
   --conc-ancho-panel-max: 420px;
+  // Solo el rastro del error y la liquidación con su movimiento (UXM-18, AP-462).
+  --conc-ancho-panel-amplio: 560px;
+
+  // El margen de la página y el hueco entre columnas cambian con el ancho (UX-02 02 §2.3; F3-1, AP-474): 32 y 24 px
+  // desde 1024 px; 24 y 16 px por debajo; 16 px de margen por debajo de 720 px.
+  --conc-margen-pagina: 32px;
+  --conc-hueco-columnas: 24px;
+}
+
+@include pc.hasta(pc.$amplio) {
+  :root {
+    --conc-margen-pagina: 24px;
+    --conc-hueco-columnas: 16px;
+  }
+}
+
+@include pc.hasta(pc.$medio) {
+  :root {
+    --conc-margen-pagina: 16px;
+  }
 }

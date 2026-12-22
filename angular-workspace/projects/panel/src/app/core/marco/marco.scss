@@ -21,21 +21,21 @@
   --mat-sidenav-container-divider-color: transparent;
   --mat-sidenav-container-shape: 0;
   width: var(--conc-ancho-menu);
-  padding: 20px 12px 24px;
+  padding: var(--conc-espacio-5) var(--conc-espacio-3) var(--conc-espacio-6);
 }
 
 .marca {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
-  padding: 0 8px 16px;
+  gap: var(--conc-espacio-2);
+  padding: 0 var(--conc-espacio-2) var(--conc-espacio-4);
 }
 
 // El logotipo sobre una placa blanca, para que conserve sus colores sobre el azul.
 .placa {
   display: inline-flex;
-  padding: 6px 12px;
+  padding: var(--conc-espacio-1) var(--conc-espacio-3);
   border-radius: var(--conc-radio-control);
   background: var(--conc-sobre-marca);
 
@@ -51,16 +51,16 @@
 }
 
 .aplicacion {
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: var(--conc-tamano-leyenda);
+  line-height: var(--conc-interlinea-leyenda);
   font-weight: 600;
   color: var(--conc-sobre-marca);
 }
 
 .grupo {
-  margin: 20px 12px 6px;
-  font-size: 0.75rem;
-  line-height: 1rem;
+  margin: var(--conc-espacio-5) var(--conc-espacio-3) var(--conc-espacio-1);
+  font-size: var(--conc-tamano-leyenda);
+  line-height: var(--conc-interlinea-leyenda);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -70,7 +70,7 @@
 .menu ul {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--conc-espacio-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -79,9 +79,9 @@
 .menu a {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--conc-espacio-2);
   min-height: 40px;
-  padding: 0 12px;
+  padding: 0 var(--conc-espacio-3);
   border-radius: var(--conc-radio-control);
   color: var(--conc-sobre-marca);
   text-decoration: none;
@@ -94,14 +94,17 @@
 }
 
 .menu a:focus-visible {
-  outline: 2px solid var(--conc-sobre-marca);
-  outline-offset: 2px;
+  outline: var(--conc-foco-ancho) solid var(--conc-sobre-marca);
+  outline-offset: var(--conc-foco-separacion);
 }
 
+// El activo no depende solo del tono: lleva además un marcador de forma, un filete de 3 px en Azul VERIS a la izquierda
+// (UXM-12; 4,68:1 sobre el blanco), como la fila elegida de una tabla.
 .menu a.activo {
   background: var(--conc-sobre-marca);
   color: var(--conc-marca-oscuro);
   font-weight: 600;
+  box-shadow: inset var(--conc-acento-ancho) 0 0 var(--conc-marca);
 }
 
 .principal {
@@ -121,9 +124,10 @@
   z-index: var(--conc-capa-barra);
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--conc-espacio-3);
   min-height: var(--conc-alto-barra);
-  padding: 0 32px;
+  // Alineada con el contenido: el mismo margen de página.
+  padding: 0 var(--conc-margen-pagina);
   background: var(--conc-superficie);
   border-bottom: 1px solid var(--conc-borde);
 }
@@ -144,21 +148,21 @@
   border-radius: 50%;
   background: var(--conc-marca-suave);
   color: var(--conc-marca-intenso);
-  font-size: 0.8125rem;
+  font-size: var(--conc-tamano-ayuda);
   font-weight: 700;
 }
 
 .usuario {
   display: flex;
   flex-direction: column;
-  line-height: 1.125rem;
+  line-height: var(--conc-interlinea-ayuda);
 
   .nombre {
     font-weight: 600;
   }
 
   .rol {
-    font-size: 0.75rem;
+    font-size: var(--conc-tamano-leyenda);
     color: var(--conc-texto-secundario);
   }
 }
@@ -172,7 +176,7 @@
   width: 100%;
   max-width: var(--conc-ancho-pagina);
   margin: 0 auto;
-  padding: 24px 32px 48px;
+  padding: var(--conc-espacio-6) var(--conc-margen-pagina) var(--conc-espacio-12);
 }
 
 .contenido.con-panel {
@@ -194,18 +198,18 @@
 
 @include pc.hasta(pc.$medio) {
   .barra {
-    padding: 0 12px;
+    padding: 0 var(--conc-espacio-3);
   }
   .avatar,
   .usuario {
     display: none;
   }
   .contenido {
-    padding: 16px 16px 32px;
+    padding: var(--conc-espacio-4) var(--conc-margen-pagina) var(--conc-espacio-8);
   }
 }
 
-// «Último corte abierto» con su liquidador y sus fechas debajo (NAV-3)
+// «Corte reciente» con su liquidador y sus fechas debajo (NAV-3)
 .texto-del-enlace {
   display: flex;
   flex-direction: column;
@@ -213,7 +217,7 @@
 }
 
 .detalle-del-enlace {
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: var(--conc-tamano-leyenda);
+  line-height: var(--conc-interlinea-leyenda);
   font-weight: 400;
 }

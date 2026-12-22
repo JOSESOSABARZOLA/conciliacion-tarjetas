@@ -91,7 +91,7 @@
         <dt>Corrida</dt>
         <dd>{{ cruce.corridaId ?? '—' }}</dd>
         <dt>Estado</dt>
-        <dd><conc-estado dominio="cruce" [codigo]="cruce.estado" /></dd>
+        <dd><conc-estado dominio="cruce" [codigo]="estadoDelCruce(cruce)" /></dd>
         <dt>Diferencia de valor</dt>
         <dd class="importe">{{ cruce.diferenciaValor | importe }}</dd>
         @if (cruce.confirmadoPor) {

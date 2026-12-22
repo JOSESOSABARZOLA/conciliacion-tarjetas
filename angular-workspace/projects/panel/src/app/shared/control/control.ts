@@ -1,10 +1,13 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { Icono } from '../icono/icono';
+import { Importe } from '../importe/importe';
 
 /** Una cifra del control, ya formateada, con su etiqueta y una ayuda breve. */
 export interface CifraDelControl {
   etiqueta: string;
   valor: string;
+  /** Si es una diferencia, tal como la manda el servidor: se muestra con signo, icono y palabra (F24, AP-489). */
+  diferencia?: string | null;
   detalle?: string | null;
   /** La cifra que no cuadra, si el servidor lo dice: se destaca con texto, no solo con color. */
   destacada?: boolean;
@@ -18,7 +21,8 @@ export interface CifraDelControl {
 @Component({
   selector: 'conc-control',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icono],
+  imports: [Icono, Importe],
+  host: { '[class.incrustado]': 'incrustado()' },
   template: `
     <section class="control" [attr.aria-label]="titulo()">
       <header class="cabecera-del-control">
@@ -36,7 +40,11 @@ export interface CifraDelControl {
         @for (cifra of cifras(); track cifra.etiqueta) {
           <div class="cifra" [class.destacada]="cifra.destacada">
             <dt>{{ cifra.etiqueta }}</dt>
-            <dd class="valor">{{ cifra.valor }}</dd>
+            @if (cifra.diferencia) {
+              <dd class="valor"><conc-importe [valor]="cifra.diferencia" modo="diferencia" /></dd>
+            } @else {
+              <dd class="valor">{{ cifra.valor }}</dd>
+            }
             @if (cifra.detalle) {
               <dd class="detalle">{{ cifra.detalle }}</dd>
             }
@@ -52,10 +60,17 @@ export interface CifraDelControl {
       border-radius: var(--conc-radio-tarjeta);
       background: var(--conc-superficie);
     }
+    /* Dentro de una sección con su propio marco: sin otro marco encima (sin tarjetas anidadas) */
+    :host(.incrustado) .control {
+      padding: 0;
+      border: 0;
+      background: none;
+    }
     .cabecera-del-control {
       display: flex;
       flex-wrap: wrap;
-      align-items: baseline;
+      /* Al centro y no a la línea base: la del veredicto sería la del icono, que va primero, y lo subiría */
+      align-items: center;
       justify-content: space-between;
       gap: var(--conc-espacio-2) var(--conc-espacio-4);
       margin-bottom: var(--conc-espacio-4);
@@ -103,4 +118,6 @@ export class Control {
   readonly veredicto = input.required<string>();
   /** El nivel de su título: 3 si va dentro de otra sección con su propio título. */
   readonly encabezado = input<2 | 3>(2);
+  /** Sin marco propio, para ir dentro de una sección que ya lo tiene (F5 del UX-07, AP-454). */
+  readonly incrustado = input(false);
 }

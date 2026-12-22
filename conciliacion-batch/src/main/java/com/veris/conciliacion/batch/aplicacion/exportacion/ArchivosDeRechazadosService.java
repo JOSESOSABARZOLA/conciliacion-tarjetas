@@ -12,6 +12,8 @@ import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.Ultim
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.UltimaDelCorte;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService.CorteDeBanco;
+import com.veris.conciliacion.batch.aplicacion.cruce.CrucePropuestoService;
+import com.veris.conciliacion.batch.aplicacion.cruce.CruceService;
 import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionNoValida.Motivo;
 import com.veris.conciliacion.batch.aplicacion.ingesta.TextosDelReporteQueryService;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
@@ -21,7 +23,8 @@ import com.veris.conciliacion.batch.excel.LibroDeSalida.Hoja;
 import com.veris.conciliacion.batch.excel.LibroDeSalida.Presentacion;
 import com.veris.conciliacion.batch.excel.LibroDeSalida.TipoDeColumna;
 import com.veris.conciliacion.batch.persistencia.exportacion.ArchivosDeRechazadosRepository;
-import com.veris.conciliacion.batch.persistencia.exportacion.ArchivosDeRechazadosRepository.CuentaSinConciliarFila;
+import com.veris.conciliacion.batch.persistencia.exportacion.ArchivosDeRechazadosRepository.CuentaConciliadaFila;
+import com.veris.conciliacion.batch.persistencia.exportacion.ArchivosDeRechazadosRepository.CuentaPorCobrarFila;
 import com.veris.conciliacion.batch.persistencia.exportacion.ArchivosDeRechazadosRepository.Recuento;
 import com.veris.conciliacion.batch.persistencia.exportacion.ArchivosDeRechazadosRepository.ValeSinConciliarFila;
 import com.veris.conciliacion.core.calculation.CatalogoDeCausales;
@@ -49,6 +52,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collector;
 import java.util.stream.Collectors;
@@ -58,10 +62,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Los dos archivos con lo que no se concilió con las cuentas por cobrar (OPA-088, OPA-089; AP-401): los vales
- * rechazados del banco y las cuentas por cobrar pendientes de AX. Se generan al momento, cuando la última corrida terminó
- * bien y nadie tiene cruces propuestos por decidir, y no se guardan; la descarga queda en la auditoría. La causa de cada
- * registro se decide después del cruce y solo informa.
+ * Los archivos con lo que no se concilió con las cuentas por cobrar (OPA-088, OPA-089; AP-401), los vales rechazados del
+ * banco y las cuentas por cobrar pendientes de AX, y el de las que sí se conciliaron (OPA-091; AP-492). Se generan al
+ * momento, cuando la última corrida terminó bien y nadie tiene cruces propuestos por decidir, y no se guardan; la descarga
+ * queda en la auditoría. La causa de cada registro se decide después del cruce y solo informa.
  */
 @Service
 public class ArchivosDeRechazadosService {
@@ -73,6 +77,7 @@ public class ArchivosDeRechazadosService {
     private static final String TABLA = "cortes";
     private static final String DESCARGADO = "EXPORTABLE_DESCARGADO";
     private static final String ERR = "ERR";
+    private static final String FIN = "FIN";
     /** Una cuenta por cobrar sin conciliar no tiene nota de crédito. */
     private static final String SIN_NOTA_DE_CREDITO = "0";
 
@@ -126,6 +131,27 @@ public class ArchivosDeRechazadosService {
             "causaRechazo", TEXTO,
             "valeBancoRelacionado", TEXTO,
             "diasAntiguedad", ENTERO);
+
+    /** Las 17 de la pestaña «Funciones AX» del proceso anterior, en su orden (AP-492). */
+    private static final Map<String, TipoDeColumna> COLUMNAS_DE_AX_PROCESADAS = columnas(
+            // Los 5 dígitos de la liquidación: como texto no pierden sus ceros a la izquierda
+            "notaCredito", TEXTO,
+            "numeroLote", TEXTO,
+            "numeroVoucher", TEXTO,
+            "asiento", TEXTO,
+            "perfilAsientoContable", TEXTO,
+            "monedaImporte", IMPORTE,
+            "fechaVencimiento", FECHA,
+            "departamento", TEXTO,
+            "textoTransicion", TEXTO,
+            "importeLiquidar", IMPORTE,
+            "textoTransaccion2", TEXTO,
+            "formaPago", TEXTO,
+            "cuenta", TEXTO,
+            "aprobadoPor", TEXTO,
+            "fecha", FECHA,
+            "novedadesConciliacion", TEXTO,
+            "estadoConciliacion", TEXTO);
 
     private static final Map<String, TipoDeColumna> COLUMNAS_DEL_RESUMEN =
             columnas("Dato", TEXTO, "Cantidad", ENTERO, "Importe", IMPORTE, "Detalle", TEXTO);
@@ -196,7 +222,7 @@ public class ArchivosDeRechazadosService {
             long corridaId,
             CorteDeBanco corte,
             Map<Long, ValeSinConciliarFila> vales,
-            Map<Long, CuentaSinConciliarFila> cuentas,
+            Map<Long, CuentaPorCobrarFila> cuentas,
             List<Clasificado> clasificados,
             Recuento enEspera,
             List<Control> controles) {}
@@ -209,6 +235,10 @@ public class ArchivosDeRechazadosService {
 
         private Grupo mas(Money otro) {
             return new Grupo(cantidad + 1, monto.mas(otro));
+        }
+
+        private Grupo mas(Grupo otro) {
+            return new Grupo(cantidad + otro.cantidad, monto.mas(otro.monto));
         }
     }
 
@@ -243,7 +273,7 @@ public class ArchivosDeRechazadosService {
                 "El pago de su liquidación no estaba confirmado en esta corrida: no son rechazados"));
         return descarga(
                 "Rechazados_Banco_" + ejecucion.corridaId(),
-                List.of(hoja("Rechazados", COLUMNAS_DEL_BANCO, filas), hojaDelResumen(resumen, ejecucion)),
+                List.of(hoja("Rechazados", COLUMNAS_DEL_BANCO, filas), hojaDelResumen(resumen, ejecucion.controles())),
                 ejecucion,
                 usuarioId);
     }
@@ -260,7 +290,7 @@ public class ArchivosDeRechazadosService {
         Optional<Map<Integer, Map<String, String>>> originales = textos.textos(
                 repositorio.cargaDeLaCorrida(ejecucion.corridaId()),
                 ejecucion.cuentas().values().stream()
-                        .map(CuentaSinConciliarFila::linea)
+                        .map(CuentaPorCobrarFila::linea)
                         .collect(Collectors.toSet()));
         Map<Long, List<Clasificado>> valesDeLaCuenta = new HashMap<>();
         for (Clasificado clasificado : ejecucion.clasificados()) {
@@ -280,7 +310,7 @@ public class ArchivosDeRechazadosService {
             porCausa.put(causa.name(), Grupo.VACIO);
         }
         porCausa.put(SIN_REGISTRO_BANCO, Grupo.VACIO);
-        for (CuentaSinConciliarFila cuenta : ejecucion.cuentas().values()) {
+        for (CuentaPorCobrarFila cuenta : ejecucion.cuentas().values()) {
             List<Clasificado> vales = valesDeLaCuenta.getOrDefault(cuenta.id(), List.of());
             String causa = vales.stream()
                     .map(Clasificado::causa)
@@ -294,29 +324,130 @@ public class ArchivosDeRechazadosService {
         }
         List<List<String>> resumen = resumen(ejecucion, "Cuentas por cobrar pendientes", porCausa);
         if (originales.isEmpty()) {
-            resumen.add(
-                    Arrays.asList(
-                            "Aviso",
-                            null,
-                            null,
-                            "No se pudo leer el reporte original: textoTransicion, textoTransaccion2 y aprobadoPor van vacías"));
+            resumen.add(avisoSinOriginal());
         }
         return descarga(
-                "Pendientes_AX_" + ejecucion.corridaId(),
-                List.of(hoja("Pendientes", COLUMNAS_DE_AX, filas), hojaDelResumen(resumen, ejecucion)),
+                "FuncionesAx_Con_Error_" + ejecucion.corridaId(),
+                List.of(hoja("Pendientes", COLUMNAS_DE_AX, filas), hojaDelResumen(resumen, ejecucion.controles())),
                 ejecucion,
                 usuarioId);
     }
 
-    private Ejecucion ejecucion(long corteId) {
-        CorteDeBanco corte = cortes.porId(corteId)
+    /**
+     * Las cuentas por cobrar que se conciliaron con los vales del corte, con el vale y la regla de su cruce (AP-492). Sale
+     * cuando salen los otros dos, y lleva los mismos textos del original.
+     *
+     * @throws ExportacionNoValida si el corte no existe o todavía no está listo
+     */
+    @Transactional
+    public Descarga procesadosDeAx(long corteId, long usuarioId) {
+        CorteDeBanco corte = corte(corteId);
+        long corridaId = corridaLista(corteId);
+        List<CuentaConciliadaFila> cuentas = repositorio.cuentasConciliadasDelCorte(corteId);
+        // Un corte que se concilió más de una vez puede tener cruces con líneas de cargas distintas
+        Map<Long, Optional<Map<Integer, Map<String, String>>>> originales = new HashMap<>();
+        cuentas.stream()
+                .collect(Collectors.groupingBy(
+                        CuentaConciliadaFila::cargaId,
+                        Collectors.mapping(conciliada -> conciliada.cuenta().linea(), Collectors.toSet())))
+                .forEach((carga, lineas) -> originales.put(carga, textos.textos(carga, lineas)));
+
+        List<List<String>> filas = new ArrayList<>();
+        Map<String, Grupo> porRegla = new TreeMap<>();
+        Map<Long, BigDecimal> vales = new HashMap<>();
+        for (CuentaConciliadaFila conciliada : cuentas) {
+            CuentaPorCobrarFila cuenta = conciliada.cuenta();
+            Map<String, String> original =
+                    originales.get(conciliada.cargaId()).orElse(Map.of()).getOrDefault(cuenta.linea(), Map.of());
+            filas.add(columnasDeAx(cuenta, conciliada.liquidacion5d(), original, novedad(conciliada), FIN));
+            porRegla.merge(
+                    reglaDelCruce(conciliada),
+                    Grupo.VACIO.mas(Money.exacto(cuenta.valor())),
+                    (uno, otro) -> uno.mas(otro));
+            vales.put(conciliada.valeId(), conciliada.valorDelVale());
+        }
+        Recuento delArchivo =
+                new Recuento(vales.size(), vales.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add));
+        Control control = Control.de(
+                "Vales conciliados del corte",
+                repositorio.valesConciliados(corteId),
+                "los de este archivo",
+                delArchivo);
+        if (!control.cumple()) {
+            LOG.error(
+                    "ALERTA: en el archivo de procesados de AX de la corrida {} no cuadra el control «{}». {}",
+                    corridaId,
+                    control.nombre(),
+                    control.detalle());
+        }
+
+        List<List<String>> resumen = datosDeLaCorrida(corte, corridaId);
+        resumen.add(fila(
+                "Cuentas por cobrar procesadas",
+                porRegla.values().stream().reduce(Grupo.VACIO, Grupo::mas),
+                "Todas las reglas"));
+        porRegla.forEach((regla, grupo) -> resumen.add(fila(regla, grupo, null)));
+        resumen.add(fila("Vales del banco", delArchivo, "Los que cruzaron con esas cuentas por cobrar"));
+        if (originales.values().stream().anyMatch(Optional::isEmpty)) {
+            resumen.add(avisoSinOriginal());
+        }
+        return descarga(
+                "FuncionesAx_Procesados_" + corridaId,
+                List.of(
+                        hoja("Procesados", COLUMNAS_DE_AX_PROCESADAS, filas),
+                        hojaDelResumen(resumen, List.of(control))),
+                corteId,
+                corridaId,
+                List.of(control),
+                usuarioId);
+    }
+
+    private static String novedad(CuentaConciliadaFila conciliada) {
+        return "Cruzada con el vale del banco lote " + conciliada.loteDelVale() + " vale " + conciliada.voucherDelVale()
+                + ". " + reglaDelCruce(conciliada);
+    }
+
+    /**
+     * La regla y cómo se cruzó, para leerlo sin conocer las del pack: con una misma regla, unos cruces son exactos y otros
+     * los confirma una persona (AP-402).
+     */
+    private static String reglaDelCruce(CuentaConciliadaFila conciliada) {
+        String como = switch (conciliada.regla()) {
+            case CruceService.REGLA_VARIAS_LINEAS -> "varias líneas de AX que juntas suman el vale";
+            case CruceService.REGLA_DIFERENCIA_IMPORTE_DEL_VALE, CruceService.REGLA_DIFERENCIA_IMPORTE_DE_AX ->
+                "una persona aceptó la diferencia de valor";
+            case CrucePropuestoService.REGLA_DE_LA_ELECCION -> "una persona eligió la cuenta por cobrar";
+            default ->
+                switch (conciliada.tipo()) {
+                    case "EXACTO" -> "igualdad exacta";
+                    case "DEBIL" -> "cruce propuesto que confirmó una persona";
+                    default -> "cruce hecho por una persona";
+                };
+        };
+        return "Regla " + conciliada.regla() + ": " + como;
+    }
+
+    private static List<String> avisoSinOriginal() {
+        return Arrays.asList(
+                "Aviso",
+                null,
+                null,
+                "No se pudo leer el reporte original: textoTransicion, textoTransaccion2 y aprobadoPor van vacías");
+    }
+
+    private CorteDeBanco corte(long corteId) {
+        return cortes.porId(corteId)
                 .orElseThrow(() -> new ExportacionNoValida(Motivo.CORTE_INEXISTENTE, "No existe el corte " + corteId));
+    }
+
+    private Ejecucion ejecucion(long corteId) {
+        CorteDeBanco corte = corte(corteId);
         long corridaId = corridaLista(corteId);
         Map<Long, ValeSinConciliarFila> vales =
                 repositorio.valesSinConciliar(corteId).stream().collect(enOrden(ValeSinConciliarFila::id));
         long carga = repositorio.cargaDeLaCorrida(corridaId);
-        Map<Long, CuentaSinConciliarFila> cuentas =
-                repositorio.cuentasSinConciliar(carga).stream().collect(enOrden(CuentaSinConciliarFila::id));
+        Map<Long, CuentaPorCobrarFila> cuentas =
+                repositorio.cuentasSinConciliar(carga).stream().collect(enOrden(CuentaPorCobrarFila::id));
         List<Clasificado> clasificados = ClasificadorDeRechazos.clasificar(
                 vales.values().stream()
                         .map(vale -> new ValeSinConciliar(
@@ -386,7 +517,7 @@ public class ArchivosDeRechazadosService {
             long corteId,
             long carga,
             List<ValeSinConciliarFila> vales,
-            Map<Long, CuentaSinConciliarFila> cuentas,
+            Map<Long, CuentaPorCobrarFila> cuentas,
             Recuento enEspera) {
         long enLosDos =
                 vales.stream().filter(ValeSinConciliarFila::conCruceConfirmado).count();
@@ -403,7 +534,7 @@ public class ArchivosDeRechazadosService {
                         repositorio.cuentasDeLaCarga(carga),
                         "conciliadas y pendientes",
                         repositorio.cuentasConciliadas(carga),
-                        recuento(cuentas.values().stream().toList(), CuentaSinConciliarFila::valor)),
+                        recuento(cuentas.values().stream().toList(), CuentaPorCobrarFila::valor)),
                 new Control(
                         "Ningún vale conciliado y rechazado a la vez",
                         enLosDos == 0,
@@ -449,7 +580,7 @@ public class ArchivosDeRechazadosService {
     }
 
     private static List<String> filaDeAx(
-            CuentaSinConciliarFila cuenta,
+            CuentaPorCobrarFila cuenta,
             String causa,
             List<Clasificado> vales,
             boolean espera,
@@ -473,8 +604,25 @@ public class ArchivosDeRechazadosService {
                             ? "Es igual, pero el cruce propuesto no se confirmó"
                             : SIGNIFICADOS.get(delVale));
         }
+        List<String> fila = new ArrayList<>(columnasDeAx(cuenta, SIN_NOTA_DE_CREDITO, original, novedad, ERR));
+        fila.add(causa);
+        fila.add(espera ? propio : relacionados.isEmpty() ? null : relacionados);
+        fila.add(
+                cuenta.fechaVencimiento() == null
+                        ? null
+                        : String.valueOf(ChronoUnit.DAYS.between(cuenta.fechaVencimiento(), corte.fechaHasta())));
+        return fila;
+    }
+
+    /** Las 17 columnas que llevan los dos archivos de cuentas por cobrar. */
+    private static List<String> columnasDeAx(
+            CuentaPorCobrarFila cuenta,
+            String notaDeCredito,
+            Map<String, String> original,
+            String novedad,
+            String estado) {
         return Arrays.asList(
-                SIN_NOTA_DE_CREDITO,
+                notaDeCredito,
                 cuenta.lote(),
                 cuenta.voucher(),
                 cuenta.asiento(),
@@ -490,12 +638,7 @@ public class ArchivosDeRechazadosService {
                 sinBlanco(original.get(TextosDelReporteQueryService.APROBADO_POR)),
                 sinBlanco(cuenta.fecha()),
                 novedad,
-                ERR,
-                causa,
-                espera ? propio : relacionados.isEmpty() ? null : relacionados,
-                cuenta.fechaVencimiento() == null
-                        ? null
-                        : String.valueOf(ChronoUnit.DAYS.between(cuenta.fechaVencimiento(), corte.fechaHasta())));
+                estado);
     }
 
     /** Lo que le pasó al vale, para leerlo sin conocer las causas. */
@@ -562,20 +705,8 @@ public class ArchivosDeRechazadosService {
     }
 
     private List<List<String>> resumen(Ejecucion ejecucion, String titulo, Map<String, Grupo> porCausa) {
-        CorteDeBanco corte = ejecucion.corte();
-        List<List<String>> filas = new ArrayList<>();
-        filas.add(Arrays.asList("Corte", null, null, corte.fechaDesde() + " a " + corte.fechaHasta()));
-        filas.add(Arrays.asList("Corrida", null, null, String.valueOf(ejecucion.corridaId())));
-        filas.add(Arrays.asList(
-                "Generado el",
-                null,
-                null,
-                reloj.ahora().atZone(Reloj.ZONA_NEGOCIO).format(FECHA_Y_HORA)));
-        Grupo total = porCausa.values().stream()
-                .reduce(
-                        Grupo.VACIO,
-                        (uno, otro) -> new Grupo(
-                                uno.cantidad() + otro.cantidad(), uno.monto().mas(otro.monto())));
+        List<List<String>> filas = datosDeLaCorrida(ejecucion.corte(), ejecucion.corridaId());
+        Grupo total = porCausa.values().stream().reduce(Grupo.VACIO, Grupo::mas);
         filas.add(fila(titulo, total, "Todas las causas"));
         porCausa.forEach((causa, grupo) -> filas.add(fila(
                 causa,
@@ -583,6 +714,19 @@ public class ArchivosDeRechazadosService {
                 SIN_REGISTRO_BANCO.equals(causa)
                         ? "Ningún vale rechazado del banco le corresponde"
                         : SIGNIFICADOS.get(CausaDeRechazo.valueOf(causa)))));
+        return filas;
+    }
+
+    /** Lo primero de todo resumen: de qué corte y de qué corrida es, y cuándo se generó. */
+    private List<List<String>> datosDeLaCorrida(CorteDeBanco corte, long corridaId) {
+        List<List<String>> filas = new ArrayList<>();
+        filas.add(Arrays.asList("Corte", null, null, corte.fechaDesde() + " a " + corte.fechaHasta()));
+        filas.add(Arrays.asList("Corrida", null, null, String.valueOf(corridaId)));
+        filas.add(Arrays.asList(
+                "Generado el",
+                null,
+                null,
+                reloj.ahora().atZone(Reloj.ZONA_NEGOCIO).format(FECHA_Y_HORA)));
         return filas;
     }
 
@@ -595,8 +739,8 @@ public class ArchivosDeRechazadosService {
         return Arrays.asList(dato, String.valueOf(recuento.cantidad()), texto(recuento.monto()), detalle);
     }
 
-    private static Hoja hojaDelResumen(List<List<String>> filas, Ejecucion ejecucion) {
-        for (Control control : ejecucion.controles()) {
+    private static Hoja hojaDelResumen(List<List<String>> filas, List<Control> controles) {
+        for (Control control : controles) {
             filas.add(Arrays.asList(
                     "Control: " + control.nombre(),
                     null,
@@ -607,6 +751,11 @@ public class ArchivosDeRechazadosService {
     }
 
     private Descarga descarga(String nombre, List<Hoja> hojas, Ejecucion ejecucion, long usuarioId) {
+        return descarga(nombre, hojas, ejecucion.corte().id(), ejecucion.corridaId(), ejecucion.controles(), usuarioId);
+    }
+
+    private Descarga descarga(
+            String nombre, List<Hoja> hojas, long corteId, long corridaId, List<Control> controles, long usuarioId) {
         ByteArrayOutputStream salida = new ByteArrayOutputStream();
         try {
             LibroDeSalida.escribir(hojas, salida);
@@ -617,16 +766,16 @@ public class ArchivosDeRechazadosService {
                 usuarioId,
                 DESCARGADO,
                 TABLA,
-                ejecucion.corte().id(),
+                corteId,
                 Map.of(
                         "reporte",
                         nombre,
                         "corrida_id",
-                        String.valueOf(ejecucion.corridaId()),
+                        String.valueOf(corridaId),
                         "filas",
                         String.valueOf(hojas.getFirst().filas().size()),
                         "controles",
-                        ejecucion.controles().stream().allMatch(Control::cumple) ? "cuadran" : "no cuadran"));
+                        controles.stream().allMatch(Control::cumple) ? "cuadran" : "no cuadran"));
         return new Descarga(nombre + ".xlsx", salida.toByteArray());
     }
 

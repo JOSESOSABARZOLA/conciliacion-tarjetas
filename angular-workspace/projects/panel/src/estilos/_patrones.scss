@@ -3,7 +3,7 @@
 // Los patrones comunes del panel: títulos, secciones, tablas, filtros, datos y composiciones (UX-02 06 §2).
 // Viven aquí y no en cada componente: el presupuesto de estilo por componente es de 4 kB (angular.json).
 
-// Títulos (D7): uno solo por pantalla, 28/36 en negrita; las secciones, 16/24 en seminegrita.
+// Títulos (D7): uno solo por pantalla, 28/36 en negrita; las secciones, 18/24 en seminegrita (UXM-06).
 .encabezado {
   margin: 0;
   font: var(--conc-tipo-titulo);
@@ -13,7 +13,7 @@
 
 .titulo-seccion {
   margin: 0;
-  font: var(--conc-tipo-subtitulo);
+  font: var(--conc-tipo-seccion);
   color: var(--conc-texto);
 }
 
@@ -22,13 +22,13 @@
   background: var(--conc-superficie);
   border: 1px solid var(--conc-borde);
   border-radius: var(--conc-radio-tarjeta);
-  padding: 20px 24px;
-  margin: 0 0 24px;
+  padding: var(--conc-espacio-5) var(--conc-espacio-6);
+  margin: 0 0 var(--conc-espacio-6);
   min-width: 0;
 
   > .titulo-seccion,
   > header {
-    margin-bottom: 12px;
+    margin-bottom: var(--conc-espacio-3);
   }
 }
 
@@ -54,27 +54,27 @@
 
 .seccion > .caja-tabla {
   max-width: none;
-  margin: 0 -24px;
+  margin: 0 calc(-1 * var(--conc-espacio-6));
   padding: 0;
 
   .tabla caption {
-    padding-inline: 24px;
+    padding-inline: var(--conc-espacio-6);
   }
 
   .tabla th:first-child,
   .tabla td:first-child {
-    padding-left: 24px;
+    padding-left: var(--conc-espacio-6);
   }
 
   .tabla th:last-child,
   .tabla td:last-child {
-    padding-right: 24px;
+    padding-right: var(--conc-espacio-6);
   }
 }
 
 .tarjeta {
   max-width: 28rem;
-  margin: 2rem auto;
+  margin: var(--conc-espacio-8) auto;
 }
 
 .campo {
@@ -85,16 +85,32 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
+  gap: var(--conc-espacio-4);
 }
 
 .error {
-  color: var(--mat-sys-error);
-  font: var(--mat-sys-body-large);
+  color: var(--conc-peligro);
+  font-size: var(--conc-tamano-subtitulo);
+  line-height: var(--conc-interlinea-subtitulo);
+}
+
+// El error de un campo o de un grupo, junto a él: icono y texto en Peligro, que dice qué falta y cómo corregirlo, en el
+// paso Ayuda (DESIGN.md, Formularios · Validación; F12 y F13, AP-476). `mat-error` pone su letra; aquí, solo el icono.
+.error-de-campo {
+  margin: var(--conc-espacio-1) 0 0;
+  font: var(--conc-tipo-ayuda);
+  color: var(--conc-peligro);
+}
+
+.error-de-campo,
+mat-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--conc-espacio-1);
 }
 
 .resultado {
-  margin-top: 1.5rem;
+  margin-top: var(--conc-espacio-6);
 }
 
 // CUI-09: la tabla base. Encabezado fijo al desplazarse, importes a la derecha (.numero), filas de unos 40 px (D8) que
@@ -103,19 +119,20 @@
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  margin: 1rem 0;
+  margin: var(--conc-espacio-4) 0;
 
   // Un título de tabla visible es secundario: el de la sección es el h2.
   caption {
-    padding-bottom: 8px;
+    padding-bottom: var(--conc-espacio-2);
     text-align: left;
-    font: 600 0.8125rem/1.125rem var(--conc-fuente);
+    font: var(--conc-tipo-ayuda);
+    font-weight: var(--conc-peso-semi);
     color: var(--conc-texto-secundario);
   }
 
   th,
   td {
-    padding: 9px 12px;
+    padding: var(--conc-relleno-celda);
     border-bottom: 1px solid var(--conc-separador);
     text-align: left;
     vertical-align: middle;
@@ -125,10 +142,10 @@
     position: sticky;
     top: 0;
     z-index: var(--conc-capa-fija);
-    padding-top: 10px;
-    padding-bottom: 10px;
-    font-size: 0.75rem;
-    line-height: 1rem;
+    padding-top: var(--conc-relleno-cabecera-vertical);
+    padding-bottom: var(--conc-relleno-cabecera-vertical);
+    font-size: var(--conc-tamano-leyenda);
+    line-height: var(--conc-interlinea-leyenda);
     font-weight: 600;
     color: var(--conc-texto-secundario);
     background: var(--conc-cabecera-tabla);
@@ -137,6 +154,12 @@
 
   tbody tr:hover {
     background: var(--conc-fila-hover);
+  }
+
+  // La fila elegida no depende solo del tono: lleva además un borde a la izquierda (UXM-02). Con `border-collapse:
+  // separate`, el borde de la fila no se pinta: va en su primera celda, sin mover el contenido.
+  tbody tr.elegida > :first-child {
+    box-shadow: inset var(--conc-acento-ancho) 0 0 var(--conc-borde-fila-elegida);
   }
 
   tbody tr:last-child > * {
@@ -151,12 +174,172 @@
   }
 }
 
+// M-07 (UXC-34, AP-472): la tabla financiera, un modificador de .tabla (DESIGN.md, Tablas financieras). La primera
+// columna, el identificador, queda fija al desplazarse a lo ancho; si la primera es la casilla, quedan fijas las dos.
+// Los importes van con conc-importe y la moneda, en el encabezado. Lo fijo hereda el fondo de su fila, también bajo el
+// cursor y elegida; la fila lleva el de la superficie con la menor especificidad, para que .elegida y :hover manden.
+:where(.tabla--financiera) > :where(tbody, tfoot) > tr {
+  background: var(--conc-superficie);
+}
+
+.tabla--financiera {
+  > thead > tr > :first-child,
+  > tbody > tr > :first-child,
+  > tfoot > tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: var(--conc-capa-fija);
+    background: inherit;
+  }
+
+  > thead > tr > :first-child {
+    z-index: calc(var(--conc-capa-fija) + 1);
+    background: var(--conc-cabecera-tabla);
+  }
+
+  &.tabla--con-casilla {
+    > thead > tr > :first-child,
+    > tbody > tr > :first-child:not([colspan]) {
+      width: var(--conc-ancho-columna-casilla);
+      min-width: var(--conc-ancho-columna-casilla);
+      max-width: var(--conc-ancho-columna-casilla);
+    }
+
+    > thead > tr > :nth-child(2),
+    > tbody > tr > :nth-child(2) {
+      position: sticky;
+      left: var(--conc-ancho-columna-casilla);
+      z-index: var(--conc-capa-fija);
+      background: inherit;
+      // La sombra marca el borde de lo fijo frente a lo que se desplaza.
+      box-shadow: inset -1px 0 0 var(--conc-separador);
+    }
+
+    > thead > tr > :nth-child(2) {
+      z-index: calc(var(--conc-capa-fija) + 1);
+      background: var(--conc-cabecera-tabla);
+    }
+  }
+
+  &:not(.tabla--con-casilla) > tbody > tr > :first-child {
+    box-shadow: inset -1px 0 0 var(--conc-separador);
+  }
+
+  // La fila elegida conserva su borde a la izquierda (UXM-02) junto al de lo fijo.
+  > tbody > tr.elegida > :first-child {
+    box-shadow:
+      inset var(--conc-acento-ancho) 0 0 var(--conc-borde-fila-elegida),
+      inset -1px 0 0 var(--conc-separador);
+  }
+
+  &.tabla--con-casilla > tbody > tr.elegida > :first-child {
+    box-shadow: inset var(--conc-acento-ancho) 0 0 var(--conc-borde-fila-elegida);
+  }
+
+  // Reglas 8 y 9 (F5, AP-476): filas de 40 px y celdas que no se parten. Sin relleno vertical: el alto lo pone la fila,
+  // y la casilla y los botones, de 40 px, la llenan sin crecerla; el texto va centrado.
+  > tbody > tr > :is(td, th):not([colspan]) {
+    height: var(--conc-alto-fila);
+    padding-top: 0;
+    padding-bottom: 0;
+    white-space: nowrap;
+  }
+
+  // El identificador de la fila es su encabezado: con la letra de la fila, no con la de la cabecera.
+  > tbody > tr > th {
+    font-weight: inherit;
+  }
+
+  // La única acción a la vista de cada fila, fija al borde derecho cuando la tabla se desplaza a lo ancho (F24 del UX-07,
+  // AP-454), con una línea que la separa. Por debajo de 720 px no: ocuparía media tabla.
+  @include pc.desde(pc.$medio) {
+    > * > tr > .fija-al-final {
+      position: sticky;
+      right: 0;
+      z-index: var(--conc-capa-fija);
+      border-left: var(--conc-borde-ancho) solid var(--conc-separador);
+      background: inherit;
+    }
+
+    > thead > tr > .fija-al-final {
+      z-index: calc(var(--conc-capa-fija) + 1);
+      background: var(--conc-cabecera-tabla);
+    }
+
+    // Con el panel al lado, la lista es estrecha y las mismas acciones están en el pie del panel: que no tapen importes.
+    .con-panel-abierto & > * > tr > .fija-al-final {
+      position: static;
+    }
+  }
+
+  // El detalle que se despliega bajo su fila (el cálculo de una liquidación): a la vista aunque la tabla esté desplazada.
+  .detalle-de-fila {
+    position: sticky;
+    left: var(--conc-espacio-4);
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  // Regla 7: un texto largo, en una línea con puntos suspensivos; completo en el panel lateral. Va en un bloque dentro
+  // de la celda, que es lo que recorta: la celda de una tabla no respeta su ancho máximo.
+  .recortado {
+    max-width: var(--conc-ancho-recortado, 22rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+// El identificador que abre el detalle de su fila en el panel lateral (DESIGN.md, Tablas financieras, regla 3; F39,
+// AP-485): el código en la monoespaciada, como un enlace, en la columna fija.
+.abre-detalle {
+  min-height: var(--conc-alto-fila-compacta);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--conc-marca-intenso);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--conc-marca-oscuro);
+  }
+}
+
+// La densidad compacta: filas de 32 px.
+.tabla--compacta {
+  th,
+  td {
+    padding: var(--conc-relleno-celda-compacta);
+  }
+
+  // El alto de una celda es su mínimo: la fila no baja de 32 px y crece si el texto lo pide.
+  tbody td {
+    height: var(--conc-alto-fila-compacta);
+  }
+
+  // En una tabla financiera, el alto de la fila también lo ponen sus controles: bajan a 32 px con ella, y su zona táctil
+  // no pisa la de la fila de al lado (24 px como mínimo: 2.5.8).
+  &.tabla--financiera {
+    --mat-button-text-container-height: var(--conc-alto-fila-compacta);
+    --mat-button-text-touch-target-size: var(--conc-alto-fila-compacta);
+    --mat-icon-button-state-layer-size: var(--conc-alto-fila-compacta);
+    --mat-icon-button-touch-target-size: var(--conc-alto-fila-compacta);
+    --mat-checkbox-state-layer-size: var(--conc-alto-fila-compacta);
+    --mat-checkbox-touch-target-size: var(--conc-alto-fila-compacta);
+
+    > tbody > tr > :is(td, th):not([colspan]) {
+      height: var(--conc-alto-fila-compacta);
+    }
+  }
+}
+
 // Una regla o un aviso de la pantalla bajo el encabezado, con su icono (rediseño, plan §7).
 .regla {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  margin: 0 0 16px;
+  gap: var(--conc-espacio-2);
+  margin: 0 0 var(--conc-espacio-4);
   color: var(--conc-texto-secundario);
 
   conc-icono {
@@ -169,8 +352,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: var(--conc-espacio-3);
+  margin-bottom: var(--conc-espacio-4);
 
   mat-form-field {
     width: 12rem;
@@ -181,6 +364,14 @@
   }
 }
 
+// El icono de un botón de solo icono, en su centro: sobre la línea base del texto quedaba 3 px más abajo (AP-489).
+[mat-icon-button] conc-icono {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
 // Las acciones de una fila no se parten en dos líneas.
 .tabla .mat-mdc-button-base {
   white-space: nowrap;
@@ -189,11 +380,11 @@
 .datos {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 0.25rem 1rem;
+  gap: var(--conc-espacio-1) var(--conc-espacio-4);
 
   dt {
-    font-size: 0.8125rem;
-    line-height: 1.25rem;
+    font-size: var(--conc-tamano-ayuda);
+    line-height: var(--conc-interlinea-cuerpo);
     font-weight: 500;
     color: var(--conc-texto-secundario);
   }
@@ -208,7 +399,7 @@
     row-gap: 0;
 
     dd + dt {
-      margin-top: 0.5rem;
+      margin-top: var(--conc-espacio-2);
     }
   }
 }
@@ -229,7 +420,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--conc-espacio-2);
 }
 
 // En una celda, las acciones siguen siendo celda: con display flex, la fila pierde su alto y su borde.
@@ -237,8 +428,12 @@
   display: table-cell;
   white-space: nowrap;
 
+  > * {
+    vertical-align: middle;
+  }
+
   > * + * {
-    margin-left: 8px;
+    margin-left: var(--conc-espacio-2);
   }
 }
 
@@ -246,7 +441,7 @@
 .con-detalle {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
+  gap: var(--conc-hueco-columnas);
 
   @include pc.desde(pc.$escritorio) {
     &:has(> .detalle) {
@@ -255,7 +450,7 @@
   }
 
   .detalle {
-    padding: 1rem;
+    padding: var(--conc-espacio-4);
     background: var(--conc-superficie);
     border: 1px solid var(--conc-borde);
     border-radius: var(--conc-radio-tarjeta);
@@ -273,24 +468,41 @@
   background: var(--conc-marca-suave);
 }
 
-// Una rejilla de tarjetas de cifra.
-.cifras-de-la-pantalla {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  gap: 16px;
-  margin: 0 0 24px;
+// El formulario de una ventana modal (`conc-dialogo`): sin caja propia, para que el encabezado, el contenido y las
+// acciones sean las tres partes de la ventana y el contenido se desplace por dentro.
+.dialogo-formulario {
+  display: contents;
+}
+
+// La alerta «No se puede deshacer» de una ventana, antes de sus campos (F9, AP-476): con el aire de un párrafo.
+conc-alerta.irreversible {
+  display: block;
+  margin-bottom: var(--conc-espacio-4);
+}
+
+// Por debajo de 720 px, las acciones de una ventana se reparten el ancho, en su orden: la secundaria primero y la
+// principal al final (DESIGN.md, Modales centrales · Móvil; F20, AP-476).
+@include pc.hasta(pc.$medio) {
+  conc-dialogo .acciones > * {
+    flex: 1 1 auto;
+  }
 }
 
 // Una lista con su panel lateral (conc-panel-lateral): al lado en pantalla ancha, encima en la estrecha.
 .lista-con-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--conc-hueco-columnas);
   align-items: start;
 
   @include pc.desde(pc.$escritorio) {
     &.con-panel-abierto {
-      grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+      grid-template-columns: minmax(0, 1fr) minmax(var(--conc-ancho-panel-min), var(--conc-ancho-panel-max));
+    }
+
+    // El panel amplio (M-01): el rastro del error y la liquidación con su movimiento.
+    &.con-panel-abierto.con-panel-amplio {
+      grid-template-columns: minmax(0, 1fr) var(--conc-ancho-panel-amplio);
     }
   }
 }

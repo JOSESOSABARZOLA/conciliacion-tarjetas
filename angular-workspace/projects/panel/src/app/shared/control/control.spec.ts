@@ -30,4 +30,19 @@ describe('Control (UXC-25; CUI-07)', () => {
     expect(veredicto.classList).toContain('no-cuadra');
     expect(veredicto.textContent?.trim()).toBe('No cuadra: lo acreditado no es igual al valor a pagar');
   });
+
+  it('CP-RNF070-156 incrustado en una sección, no lleva marco propio: sin tarjetas anidadas (F5, AP-454)', async () => {
+    const fixture = TestBed.createComponent(Control);
+    fixture.componentRef.setInput('titulo', 'Ecuación de control');
+    fixture.componentRef.setInput('cifras', []);
+    fixture.componentRef.setInput('cuadra', true);
+    fixture.componentRef.setInput('veredicto', 'Cuadra al centavo');
+    await fixture.whenStable();
+    const elemento = fixture.nativeElement as HTMLElement;
+    expect(elemento.classList).not.toContain('incrustado');
+
+    fixture.componentRef.setInput('incrustado', true);
+    await fixture.whenStable();
+    expect(elemento.classList).toContain('incrustado');
+  });
 });

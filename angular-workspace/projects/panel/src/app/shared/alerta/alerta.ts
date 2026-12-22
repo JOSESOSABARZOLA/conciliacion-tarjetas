@@ -76,7 +76,7 @@ const ICONO_DEL_PAPEL: Record<PapelDeAlerta, NombreDeIcono> = {
     .alerta--franja {
       align-items: center;
       gap: var(--conc-espacio-2);
-      padding: 6px var(--conc-espacio-8);
+      padding: var(--conc-espacio-1) var(--conc-espacio-8);
       border-left: 0;
       border-radius: 0;
       font: var(--conc-tipo-leyenda);
@@ -133,7 +133,7 @@ const ICONO_DEL_PAPEL: Record<PapelDeAlerta, NombreDeIcono> = {
     }
     .cerrar {
       flex: none;
-      margin: -8px -8px -8px 0;
+      margin: calc(-1 * var(--conc-espacio-2)) calc(-1 * var(--conc-espacio-2)) calc(-1 * var(--conc-espacio-2)) 0;
       color: inherit;
     }
   `,

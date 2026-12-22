@@ -1,8 +1,19 @@
 import { inject } from '@angular/core';
-import { Router, Routes } from '@angular/router';
+import { CanActivateFn, Router, Routes } from '@angular/router';
 import { CorteActual } from './features/corte/corte-actual';
 import { AUDITAN, CONSULTAN, conRol, OPERAN } from './core/sesion/guardas';
 import { confirmarSalida } from './core/marco/salida-confirmable';
+
+/**
+ * `/sobrantes?corteId=N`, la dirección de antes de los sobrantes de un corte, lleva a su pestaña del espacio del corte
+ * con los demás parámetros (F16 de la crítica 2, AP-458). Sin corte, la lista de todos los sobrantes, como siempre.
+ */
+const sobrantesEnSuCorte: CanActivateFn = (ruta) => {
+  const { corteId, ...resto } = ruta.queryParams;
+  return typeof corteId === 'string' && /^\d{1,9}$/.test(corteId)
+    ? inject(Router).createUrlTree(['/cortes', corteId, 'sobrantes'], { queryParams: resto })
+    : true;
+};
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
@@ -77,6 +88,13 @@ export const routes: Routes = [
         loadComponent: () => import('./features/errores/errores').then((m) => m.Errores),
       },
       {
+        // Los sobrantes del corte, en su espacio (F16 de la crítica 2, AP-458); el corte llega de la ruta
+        path: 'sobrantes',
+        data: { datos: true },
+        title: 'Sobrantes',
+        loadComponent: () => import('./features/sobrantes/sobrantes').then((m) => m.Sobrantes),
+      },
+      {
         path: 'vales',
         data: { datos: true },
         title: 'Vales',
@@ -119,7 +137,7 @@ export const routes: Routes = [
     path: 'sobrantes',
     data: { modulo: 'Conciliación' },
     title: 'Sobrantes',
-    canActivate: [conRol(CONSULTAN)],
+    canActivate: [conRol(CONSULTAN), sobrantesEnSuCorte],
     loadComponent: () => import('./features/sobrantes/sobrantes').then((m) => m.Sobrantes),
   },
   {

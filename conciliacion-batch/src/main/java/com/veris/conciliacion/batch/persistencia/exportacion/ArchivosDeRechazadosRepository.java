@@ -1,6 +1,8 @@
 package com.veris.conciliacion.batch.persistencia.exportacion;
 
 import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -63,8 +65,8 @@ public class ArchivosDeRechazadosRepository {
     /** Un vale que espera al banco: solo sus llaves. */
     public record ValeEnEsperaFila(String lote, String voucher) {}
 
-    /** Una cuenta por cobrar de la carga sin cruce confirmado, sin las columnas con datos personales. */
-    public record CuentaSinConciliarFila(
+    /** Una cuenta por cobrar de una carga, sin las columnas con datos personales. */
+    public record CuentaPorCobrarFila(
             long id,
             int linea,
             String lote,
@@ -79,6 +81,27 @@ public class ArchivosDeRechazadosRepository {
             String cuenta,
             LocalDate fechaRegistro,
             String fecha) {}
+
+    /**
+     * Una cuenta por cobrar con un cruce confirmado con un vale del corte.
+     *
+     * @param cargaId la carga de la que es la línea que se cruzó: puede ser anterior a la de la última corrida
+     */
+    public record CuentaConciliadaFila(
+            CuentaPorCobrarFila cuenta,
+            long cargaId,
+            long valeId,
+            String loteDelVale,
+            String voucherDelVale,
+            BigDecimal valorDelVale,
+            String liquidacion5d,
+            String tipo,
+            String regla) {}
+
+    private static final String COLUMNAS_DE_LA_CUENTA = """
+            p.id, p.nro_linea, p.lote, p.voucher, p.asiento_erp, p.perfil_contable,
+            p.raw->>'Moneda del importe' AS moneda_importe, p.fecha_vencimiento, p.departamento,
+            p.valor, p.forma_pago, p.cuenta_ruc_liquidador, p.fecha, p.raw->>'Fecha' AS fecha_original""";
 
     /** La carga de cuentas por cobrar que selló la corrida. */
     public long cargaDeLaCorrida(long corridaId) {
@@ -181,32 +204,60 @@ public class ArchivosDeRechazadosRepository {
     }
 
     /** Las cuentas por cobrar de la carga sin conciliar, en el orden del archivo. */
-    public List<CuentaSinConciliarFila> cuentasSinConciliar(long cargaId) {
-        return jdbc.sql("""
-                        SELECT p.id, p.nro_linea, p.lote, p.voucher, p.asiento_erp, p.perfil_contable,
-                               p.raw->>'Moneda del importe' AS moneda_importe, p.fecha_vencimiento, p.departamento,
-                               p.valor, p.forma_pago, p.cuenta_ruc_liquidador, p.fecha, p.raw->>'Fecha' AS fecha_original
+    public List<CuentaPorCobrarFila> cuentasSinConciliar(long cargaId) {
+        return jdbc.sql("SELECT " + COLUMNAS_DE_LA_CUENTA + """
+
                         FROM partidas_abiertas_erp p
                         WHERE p.archivo_id = :carga AND NOT\s""" + CON_CRUCE_CONFIRMADO + """
 
                         ORDER BY p.nro_linea
                         """)
                 .param("carga", cargaId)
-                .query((fila, n) -> new CuentaSinConciliarFila(
-                        fila.getLong("id"),
-                        fila.getInt("nro_linea"),
-                        fila.getString("lote"),
-                        fila.getString("voucher"),
-                        fila.getString("asiento_erp"),
-                        fila.getString("perfil_contable"),
-                        fila.getString("moneda_importe"),
-                        fila.getObject("fecha_vencimiento", LocalDate.class),
-                        fila.getString("departamento"),
-                        fila.getBigDecimal("valor"),
-                        fila.getString("forma_pago"),
-                        fila.getString("cuenta_ruc_liquidador"),
-                        fila.getObject("fecha", LocalDate.class),
-                        fila.getString("fecha_original")))
+                .query((fila, n) -> cuenta(fila))
                 .list();
+    }
+
+    /** Las cuentas por cobrar con un cruce confirmado con un vale del corte, en el orden del archivo de AX (AP-492). */
+    public List<CuentaConciliadaFila> cuentasConciliadasDelCorte(long corteId) {
+        return jdbc.sql("SELECT " + COLUMNAS_DE_LA_CUENTA + """
+                               , p.archivo_id, t.id AS vale_id, t.lote AS lote_vale, t.voucher AS voucher_vale,
+                               t.valor_bruto, l.numero_liquidacion_5d, m.tipo, m.regla_aplicada
+                        FROM matches m
+                        JOIN transacciones_canonicas t ON t.id = m.transaccion_id
+                        JOIN partidas_abiertas_erp p ON p.id = m.partida_erp_id
+                        LEFT JOIN liquidaciones l ON l.id = t.liquidacion_id
+                        WHERE t.corte_id = :corte AND m.estado = 'CONFIRMADO' AND t.estado <> 'ANULADA'
+                        ORDER BY p.archivo_id, p.nro_linea
+                        """)
+                .param("corte", corteId)
+                .query((fila, n) -> new CuentaConciliadaFila(
+                        cuenta(fila),
+                        fila.getLong("archivo_id"),
+                        fila.getLong("vale_id"),
+                        fila.getString("lote_vale"),
+                        fila.getString("voucher_vale"),
+                        fila.getBigDecimal("valor_bruto"),
+                        fila.getString("numero_liquidacion_5d"),
+                        fila.getString("tipo"),
+                        fila.getString("regla_aplicada")))
+                .list();
+    }
+
+    private static CuentaPorCobrarFila cuenta(ResultSet fila) throws SQLException {
+        return new CuentaPorCobrarFila(
+                fila.getLong("id"),
+                fila.getInt("nro_linea"),
+                fila.getString("lote"),
+                fila.getString("voucher"),
+                fila.getString("asiento_erp"),
+                fila.getString("perfil_contable"),
+                fila.getString("moneda_importe"),
+                fila.getObject("fecha_vencimiento", LocalDate.class),
+                fila.getString("departamento"),
+                fila.getBigDecimal("valor"),
+                fila.getString("forma_pago"),
+                fila.getString("cuenta_ruc_liquidador"),
+                fila.getObject("fecha", LocalDate.class),
+                fila.getString("fecha_original"));
     }
 }

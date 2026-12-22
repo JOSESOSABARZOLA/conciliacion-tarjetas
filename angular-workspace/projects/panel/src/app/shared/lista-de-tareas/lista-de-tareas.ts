@@ -57,8 +57,8 @@ export interface Tarea {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 12px 16px;
-      padding: 12px 0;
+      gap: var(--conc-espacio-3) var(--conc-espacio-4);
+      padding: var(--conc-espacio-3) 0;
       border-bottom: 1px solid var(--conc-separador);
     }
     .tarea:last-child {
@@ -97,9 +97,9 @@ export interface Tarea {
       font-weight: 600;
     }
     .contexto {
-      margin: 2px 0 0;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      margin: var(--conc-espacio-1) 0 0;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
       color: var(--conc-texto-secundario);
     }
     .importe-de-tarea {

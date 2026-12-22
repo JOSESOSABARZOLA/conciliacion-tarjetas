@@ -11,7 +11,7 @@ test.describe('Estado de cuenta (rediseño, plan §7)', () => {
     await page.goto('/cortes/7/estado-cuenta');
 
     const control = page.getByRole('region', { name: 'Control del corte' });
-    await expect(control.locator('.cifras .valor')).toHaveText(['USD 3.840,25', 'USD 1.500,00', 'USD -2.340,25']);
+    await expect(control.locator('.cifras .valor')).toHaveText(['USD 3.840,25', 'USD 1.500,00', /USD −2\.340,25\s+de menos/]);
     await expect(control.locator('.veredicto')).toContainText('No cuadra');
     // La diferencia que no cuadra, destacada y dicha en texto, no solo en color
     await expect(control.locator('.cifra').nth(2)).toHaveClass(/destacada/);
@@ -67,8 +67,68 @@ test.describe('Estado de cuenta (rediseño, plan §7)', () => {
     await page.setViewportSize({ width: 400, height: 800 });
     await conApiSintetica(page, apiDelEstadoDeCuenta7());
     await page.goto('/cortes/7/estado-cuenta');
-    await expect(page.locator('.cifras .cifra')).toHaveCount(3);
+    await expect(page.locator('.cifras > .cifra')).toHaveCount(3);
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
+  });
+
+  test('CP-RNF070-233 a 1440 px lo que decide se ve sin desplazar la tabla, y todas las filas miden lo mismo (F24, AP-489)', async ({ page }) => {
+    await conApiSintetica(page, apiDelEstadoDeCuenta7());
+    await page.goto('/cortes/7/estado-cuenta');
+    const tabla = page.getByRole('table', { name: 'Liquidaciones del corte frente al estado de cuenta' });
+    const caja = await page.locator('.caja-tabla--larga').boundingBox();
+    for (const columna of ['Liquidación', 'Valor a pagar (USD)', 'Acreditado (USD)', 'Diferencia (USD)', 'Resultado']) {
+      const encabezado = await tabla.getByRole('columnheader', { name: columna, exact: true }).boundingBox();
+      expect(caja && encabezado && encabezado.x + encabezado.width, columna).toBeLessThanOrEqual((caja?.x ?? 0) + (caja?.width ?? 0));
+    }
+    const altos = await tabla.locator('tr[data-liquidacion]').evaluateAll((filas) => filas.map((fila) => fila.getBoundingClientRect().height));
+    expect(Math.max(...altos) - Math.min(...altos)).toBeLessThanOrEqual(1);
+  });
+
+  test('CP-RNF070-234 la liquidación se abre en el panel lateral, su acción abre la ventana sin otra debajo y el foco vuelve a su número (UXM-20 y UXM-25)', async ({
+    page,
+  }) => {
+    for (const ancho of [1440, 390]) {
+      await page.setViewportSize({ width: ancho, height: 900 });
+      await conApiSintetica(page, apiDelEstadoDeCuenta7());
+      await page.goto('/cortes/7/estado-cuenta');
+      const numero = page.locator('tr[data-liquidacion="3"]').getByRole('button', { name: '84639822: ver la liquidación y su movimiento' });
+      await numero.click();
+      const panel = page.locator('conc-panel-lateral aside');
+      await expect(panel).toContainText('Créditos posibles');
+      await expect(panel.getByRole('button', { name: 'Cerrar la liquidación' })).toBeFocused();
+
+      await panel.getByRole('button', { name: 'Elegir el pago' }).click();
+      const ventana = page.getByRole('dialog', { name: 'Elegir el pago' });
+      await expect(ventana.getByRole('table')).toContainText('DOC-SINT-091');
+      // Encima, el panel se cierra antes de abrir la ventana: nunca dos ventanas modales
+      await expect(panel).toHaveCount(ancho === 1440 ? 1 : 0);
+      await page.keyboard.press('Escape');
+      await expect(ventana).toHaveCount(0);
+      if (ancho === 390) {
+        await expect(numero).toBeFocused();
+      }
+    }
+  });
+
+  test('CP-RNF070-218 con la etapa 2 lista, «Ir a conciliar» va en su grupo, separado del párrafo, y el acento mide 3 px (F21 y F36, AP-476)', async ({
+    page,
+  }) => {
+    for (const ancho of [1440, 390]) {
+      await page.setViewportSize({ width: ancho, height: 900 });
+      await conApiSintetica(page, apiDelEstadoDeCuenta7());
+      await page.goto('/cortes/7/estado-cuenta');
+      const etapa = page.locator('.etapa-banco');
+      const ir = etapa.locator('.acciones-de-etapa').getByRole('link', { name: 'Ir a conciliar con las cuentas por cobrar' });
+      await expect(ir).toBeVisible();
+      const parrafo = await etapa.locator('p').first().boundingBox();
+      const boton = await ir.boundingBox();
+      expect(boton && parrafo && boton.y - (parrafo.y + parrafo.height), `a ${ancho} px`).toBeGreaterThanOrEqual(8);
+      // El texto, si parte en dos líneas, cabe en el botón: crece con él
+      expect(
+        await ir.evaluate((enlace) => (enlace.querySelector('.mdc-button__label') as HTMLElement).offsetHeight <= enlace.clientHeight),
+      ).toBe(true);
+      expect(await etapa.evaluate((seccion) => getComputedStyle(seccion).borderLeftWidth)).toBe('3px');
+    }
   });
 });

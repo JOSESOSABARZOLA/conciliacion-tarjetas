@@ -78,11 +78,13 @@ public class SeguridadConfig {
                         // El reporte para el liquidador sale de VERIS: solo quien opera (AP-276, D-T2)
                         .requestMatchers(HttpMethod.GET, BASE + "/cortes/*/reporte-banco.xlsx")
                         .hasAnyRole(OPERAN)
-                        // Lo que no se concilió: el de AX lleva textos con datos personales (AP-401)
+                        // Lo que no se concilió y lo que sí: los de AX llevan textos con datos personales (AP-401,
+                        // AP-492)
                         .requestMatchers(
                                 HttpMethod.GET,
                                 BASE + "/cortes/*/rechazados-banco.xlsx",
-                                BASE + "/cortes/*/pendientes-ax.xlsx")
+                                BASE + "/cortes/*/pendientes-ax.xlsx",
+                                BASE + "/cortes/*/procesados-ax.xlsx")
                         .hasAnyRole(OPERAN)
                         // La plantilla de apoyo (AP-403)
                         .requestMatchers(HttpMethod.GET, BASE + "/cortes/*/plantilla.xlsx")

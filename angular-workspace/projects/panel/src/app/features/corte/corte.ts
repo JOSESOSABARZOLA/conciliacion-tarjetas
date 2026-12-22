@@ -1,13 +1,25 @@
 import { Cargando } from '../../shared/cargando/cargando';
 import { Icono } from '../../shared/icono/icono';
+import { Alerta } from '../../shared/alerta/alerta';
 import { ArchivosRechazados } from '../../shared/archivos-rechazados/archivos-rechazados';
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
-import { Component, computed, effect, inject, input, OnInit, signal, untracked } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  OnInit,
+  signal,
+  untracked,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatMenuModule } from '@angular/material/menu';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { BancosApi } from '../../core/api/bancos-api';
@@ -20,35 +32,21 @@ import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
-import { Encabezado } from '../../shared/encabezado/encabezado';
-import {
-  AVISO_SIN_FECHAS_DE_LOS_VALES,
-  fechasDeLosVales,
-  formatearImporte,
-  formatearPorcentaje,
-  nombreDelCorte,
-} from '../../shared/formato/formatos';
+import { formatearImporte, formatearPorcentaje } from '../../shared/formato/formatos';
 import { enColaEnPalabras } from '../../shared/formato/cola';
-import { mostrarLaSeccion, Paso, Pasos } from '../../shared/pasos/pasos';
-import { EnlaceDeTarjeta, PideAccion, TarjetaDeCifra } from '../../shared/tarjeta-de-cifra/tarjeta-de-cifra';
+import { Paso, Pasos } from '../../shared/pasos/pasos';
 import { BalanceDeLaCorrida } from './balance-de-la-corrida';
-import { ETAPAS_DEL_CORTE, estadosDeLasEtapas, pasoActual, pendienteDelBanco } from './etapas-del-corte';
+import { ETAPAS_DEL_CORTE, estadosDeLasEtapas, NOMBRE_DEL_TIPO, pasoActual, pendienteDelBanco } from './etapas-del-corte';
 import { ProgresoService, Seguimiento } from '../../core/progreso/progreso';
 import { CorteActual } from './corte-actual';
 import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
+import { Proceso } from '../../shared/proceso/proceso';
 
 /** Cada cuánto se pregunta el avance: 2 s, y 10 s con la pestaña oculta (DOC-015 §5.6.2). */
 
-/** Cómo se nombra cada tipo de corrida en la pantalla (AP-293: la preparación es la etapa 1). */
-const NOMBRE_DEL_TIPO: Record<CorridaResumen['tipo'], { historial: string; enCurso: string; fallo: string }> = {
-  PREPARACION: { historial: 'Preparación', enCurso: 'Preparación en curso', fallo: 'La última preparación falló' },
-  CONCILIACION: { historial: 'Conciliación', enCurso: 'Conciliación en curso', fallo: 'La última conciliación falló' },
-  REPROCESO_ERRORES: { historial: 'Reproceso', enCurso: 'Reproceso en curso', fallo: 'El último reproceso falló' },
-};
-
 /**
- * Un paso de la lista para cerrar el corte, leído de `checklistCierre`, con la pantalla donde se resuelve. Los
- * pendientes van primero (plan de la iteración 2, 1.13).
+ * Un paso de la lista para cerrar el corte, leído de `checklistCierre`, con la pantalla donde se resuelve y el nombre
+ * de la acción que lleva a ella. Los pendientes van primero (plan de la iteración 2, 1.13).
  */
 interface PasoDelCierre {
   texto: string;
@@ -56,50 +54,53 @@ interface PasoDelCierre {
   detalle: string;
   ruta: readonly (string | number)[] | null;
   parametros?: Record<string, number>;
+  /** El botón principal de la etapa 4 cuando es el primer pendiente con pantalla (F3, AP-454). */
+  accion: string | null;
+  /**
+   * Cuándo se sabe, si aún no se puede saber: un cero antes de conciliar no es un logro, así que no lleva visto ni cuenta
+   * como pendiente (F2 de la crítica del UX-07, AP-454).
+   */
+  seSabe: string | null;
+  /** Qué significa la condición, si el nombre no basta (F16). */
+  ayuda: string | null;
 }
 
-/** Una tarjeta de cifra del corte: las cifras son las de la última corrida completada, formateadas, sin cuentas. */
-interface CifraDelCorte {
-  etiqueta: string;
-  cifra: string;
-  detalle: string | null;
-  enlace: EnlaceDeTarjeta | null;
-  pideAccion: PideAccion;
-  motivo: string | null;
-  /** Nada pendiente: lleva el icono de éxito. */
-  resuelta: boolean;
+/** Primero lo pendiente, luego lo que aún no se sabe y al final lo listo. */
+function orden(paso: PasoDelCierre): number {
+  return paso.seSabe ? 1 : paso.listo ? 2 : 0;
 }
 
 /**
- * SCR-006: un corte con sus tres etapas (preparar, banco, conciliar con AX; AP-293) y el cierre, lo que falta para
+ * SCR-006: un corte con sus tres etapas (preparar, banco, conciliar con el ERP; AP-293) y el cierre, lo que falta para
  * cerrarlo, su historial de corridas, el avance de la que está en curso y el detalle vale a vale (HU-024, HU-026). Una
  * sola acción principal, la del paso actual, en el panel bajo la franja de etapas (AP-325): el encabezado solo navega.
  */
 @Component({
   selector: 'conc-corte',
   imports: [
+    Proceso,
     ImportesLegiblesPipe,
+    Alerta,
     ArchivosRechazados,
     BalanceDeLaCorrida,
-    Encabezado,
     Icono,
     Pasos,
-    TarjetaDeCifra,
     TarjetaDeDiagnostico,
     Cargando,
     EstadoVacio,
     EtiquetaDeEstado,
     FechaHoraPipe,
+    NgTemplateOutlet,
     RouterLink,
     MatButtonModule,
-    MatMenuModule,
-    MatProgressBarModule,
-  ],
+    ],
   templateUrl: './corte.html',
   styleUrl: './corte.scss',
 })
 export class Corte implements OnInit {
   readonly corteId = input.required<string>();
+  /** La corrida cuya composición se ve, de la dirección (`?corrida=N`); sin ella, la última terminada (F14). */
+  readonly corrida = input<string | undefined>(undefined);
 
   private readonly cortes = inject(CortesApi);
   private readonly corridas = inject(CorridasApi);
@@ -137,11 +138,56 @@ export class Corte implements OnInit {
     return avance?.estado === 'FALLIDA' ? avance : null;
   });
   protected readonly sinConexion = signal(false);
+  private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly inyector = inject(Injector);
+  /** El error de lanzar una etapa, junto a su acción y no sobre el título (F17 de la crítica del UX-07, AP-454). */
+  protected readonly errorDelPaso = signal<{ etapa: EtapaDeCorrida; diagnostico: Diagnostico } | null>(null);
+  /** Lo que se anunció al terminar la corrida que se seguía: «Conciliación terminada» o su fallo. */
+  private readonly alTerminar = signal('');
+  /**
+   * Lo que oye el lector de pantalla del avance: el paso en curso, la cola y el final, y no cada número que cambia cada
+   * 2 s. Un texto igual no se vuelve a anunciar (F23 de la crítica del UX-07, AP-454).
+   */
+  protected readonly anuncio = computed(() => {
+    const avance = this.avanceEnCurso();
+    if (avance) {
+      return avance.enCola
+        ? `${this.nombreDeLaUltima().enCurso}: espera su turno.`
+        : `${this.nombreDeLaUltima().enCurso}: ${avance.pasoEtiqueta}.`;
+    }
+    return this.alTerminar();
+  });
+  /**
+   * La etapa que se vuelve a lanzar desde el aviso de fallo: la de la corrida que falló, si es la del paso actual. Un
+   * reproceso no se lanza desde aquí (F18).
+   */
+  protected readonly reintentoDelFallo = computed<EtapaDeCorrida | null>(() => {
+    const tipo = this.corte()?.corridas[0]?.tipo;
+    const accion = this.pasoActual()?.accion;
+    if (!this.avanceFallido()) {
+      return null;
+    }
+    if (tipo === 'PREPARACION' && accion === 'PREPARAR') {
+      return 'PREPARAR';
+    }
+    return tipo === 'CONCILIACION' && accion === 'CONCILIAR' ? 'CONCILIAR' : null;
+  });
   /** Sube cuando termina una corrida, para que el detalle voucher a voucher se vuelva a pedir. */
   protected readonly version = signal(0);
   protected readonly ultimaCompletada = computed(() =>
     (this.corte()?.corridas ?? []).find((corrida) => corrida.estado === 'COMPLETADA'),
   );
+  /**
+   * La corrida terminada que se eligió en el historial para ver su composición, si es de este corte; si no, ninguna y
+   * se ve la última (F14 de la crítica 2). La dirección es un dato no confiable (DEC-014).
+   */
+  protected readonly corridaElegida = computed(() => {
+    const id = Number(this.corrida());
+    const elegida = (this.corte()?.corridas ?? []).find((corrida) => corrida.id === id && corrida.estado === 'COMPLETADA');
+    return elegida && elegida.id !== this.ultimaCompletada()?.id ? elegida : null;
+  });
+  /** Cuenta los pedidos del balance: solo vale la respuesta del último, si se eligen varias corridas seguidas. */
+  private pedidoDelBalance = 0;
   protected readonly rutaDelResumen = (corridaId: number): string => this.corridas.rutaDelResumen(corridaId);
   /** El reporte para el liquidador del corte (OPA-083; AP-276): solo para quien opera (D-T2). */
   protected readonly rutaDelReporteParaElBanco = (corteId: number): string =>
@@ -159,10 +205,16 @@ export class Corte implements OnInit {
   );
   /** Antes hay que decidir los cruces propuestos: lo que se rechace va en esos archivos. */
   protected readonly crucesPorDecidir = computed(() => this.corte()?.checklistCierre.debilesPendientes ?? 0);
+  /** «Salidas del corte»: el resumen de la última corrida, el reporte para el banco y los rechazados (F20, AP-454). */
+  protected readonly haySalidas = computed(
+    () => this.ultimaCompletada() !== undefined || this.puedeOperar() || this.hayArchivosDeRechazados(),
+  );
   protected readonly rutaDeLosRechazadosDelBanco = (corteId: number): string =>
     this.exportables.rutaDeLosRechazadosDelBanco(corteId);
   protected readonly rutaDeLosPendientesDeAx = (corteId: number): string =>
     this.exportables.rutaDeLosPendientesDeAx(corteId);
+  protected readonly rutaDeLosProcesadosDeAx = (corteId: number): string =>
+    this.exportables.rutaDeLosProcesadosDeAx(corteId);
   private readonly descargasApi = inject(DescargaArchivoService);
   /** La descarga que se está preparando y el error de la última, explicado en tres partes (UXQ-06; UXA-21; UXV-18). */
   protected readonly preparando = signal<string | null>(null);
@@ -175,55 +227,126 @@ export class Corte implements OnInit {
       return [];
     }
     const corteId = this.corte()?.corteId ?? 0;
+    const { preparada, conciliada } = this.corte()?.etapas ?? { preparada: false, conciliada: false };
+    const alConciliar = (cuantos: number): string | null => (cuantos === 0 && !conciliada ? 'Se sabe al conciliar' : null);
+    const transitoria = this.corte()?.transitoria ?? null;
     const {
       erroresAbiertos,
+      montoErroresAbiertos,
       debilesPendientes,
       sobrantesSinExportar,
       exportacionesContabilizadas,
       transitoriaCero,
       valesEsperandoBanco,
     } = lista;
+    // En el orden en que se resuelven (F7 de la crítica 2): el banco primero, porque lo que espera su pago aún no se
+    // cruza; después los errores y los cruces débiles, y al final lo que sale del corte
     return [
-      {
-        texto: 'Errores abiertos',
-        listo: erroresAbiertos === 0,
-        detalle: erroresAbiertos === 0 ? 'Ninguno' : `${erroresAbiertos} por resolver`,
-        ruta: ['/errores', corteId],
-      },
-      {
-        texto: 'Cruces débiles por confirmar',
-        listo: debilesPendientes === 0,
-        detalle: debilesPendientes === 0 ? 'Ninguno' : `${debilesPendientes} por confirmar`,
-        ruta: ['/cortes', corteId, 'cruces'],
-      },
-      {
-        texto: 'Sobrantes sin exportar',
-        listo: sobrantesSinExportar === 0,
-        detalle: sobrantesSinExportar === 0 ? 'Ninguno' : `${sobrantesSinExportar} por exportar`,
-        ruta: ['/sobrantes'],
-        parametros: { corteId },
-      },
       {
         // D-P4: el corte no se cierra con vales esperando al banco (provisional, Q-113)
         texto: 'Vales esperando al banco',
         listo: valesEsperandoBanco === 0,
         detalle: valesEsperandoBanco === 0 ? 'Ninguno' : `${valesEsperandoBanco} esperan su pago`,
         ruta: ['/cortes', corteId, 'estado-cuenta'],
+        accion: 'Ir al estado de cuenta',
+        seSabe: valesEsperandoBanco === 0 && !preparada ? 'Se sabe al preparar' : null,
+        ayuda: null,
+      },
+      {
+        texto: 'Errores abiertos',
+        listo: erroresAbiertos === 0,
+        // Con su importe del backend, si llega: la lista es el único lugar del resumen que dice los errores (F1, AP-454)
+        detalle:
+          erroresAbiertos === 0
+            ? 'Ninguno'
+            : montoErroresAbiertos
+              ? `${erroresAbiertos} por resolver · ${formatearImporte(montoErroresAbiertos)}`
+              : `${erroresAbiertos} por resolver`,
+        ruta: ['/errores', corteId],
+        accion: 'Resolver los errores abiertos',
+        seSabe: alConciliar(erroresAbiertos),
+        ayuda: null,
+      },
+      {
+        texto: 'Cruces débiles por confirmar',
+        listo: debilesPendientes === 0,
+        detalle: debilesPendientes === 0 ? 'Ninguno' : `${debilesPendientes} por confirmar`,
+        ruta: ['/cortes', corteId, 'cruces'],
+        accion: 'Confirmar los cruces débiles',
+        seSabe: alConciliar(debilesPendientes),
+        // Qué es un cruce débil, en contexto (F24; glosario de DEC-001)
+        ayuda: 'Coinciden solo por algunas llaves: una persona debe confirmarlos.',
+      },
+      {
+        texto: 'Sobrantes sin exportar',
+        listo: sobrantesSinExportar === 0,
+        detalle: sobrantesSinExportar === 0 ? 'Ninguno' : `${sobrantesSinExportar} por exportar`,
+        ruta: ['/cortes', corteId, 'sobrantes'],
+        accion: 'Exportar los sobrantes',
+        seSabe: alConciliar(sobrantesSinExportar),
+        ayuda: null,
       },
       {
         texto: 'Exportaciones contabilizadas',
         listo: exportacionesContabilizadas,
         detalle: exportacionesContabilizadas ? 'Sí' : 'Aún no',
-        ruta: null,
+        // Se contabilizan al registrar el documento del ERP de cada archivo entregado, en su pestaña (EST-07); antes de
+        // conciliar aún no hay nada que exportar
+        ruta: this.corte()?.etapas.conciliada ? ['/cortes', corteId, 'erp'] : null,
+        accion: 'Ir al archivo para el ERP',
+        // Antes de conciliar no hay archivo que entregar: aún no es un pendiente (F18)
+        seSabe: !exportacionesContabilizadas && !conciliada ? 'Se sabe al conciliar' : null,
+        ayuda: 'Los archivos entregados al ERP, con su documento registrado.',
       },
       {
         texto: 'Cuenta transitoria en cero',
         listo: transitoriaCero === true,
-        detalle: transitoriaCero === null ? 'Sin calcular' : transitoriaCero ? 'Sí' : 'No',
+        // Con su saldo, si el servidor lo da y no está en cero (F16). Nula mientras el backend no la calcule (D-01): se
+        // dice tal cual, sin prometer cuándo (F19). Antes de conciliar no encabeza la lista; después sigue pendiente,
+        // porque el cierre la exige (F18)
+        detalle:
+          transitoriaCero === null
+            ? 'Aún no se calcula'
+            : transitoriaCero
+              ? 'Sí'
+              : transitoria
+                ? `No · ${formatearImporte(transitoria)}`
+                : 'No',
         ruta: null,
+        accion: null,
+        seSabe: transitoriaCero === null && !conciliada ? 'Aún no se calcula' : null,
+        // Qué es, en contexto y sin códigos internos (F2, F24; glosario de DEC-001)
+        ayuda:
+          'La cuenta puente de la liquidación: recibe los vales liquidados y las partidas del banco, y debe quedar ' +
+          'en cero al cerrar el corte.',
       },
-    ].sort((uno, otro) => Number(uno.listo) - Number(otro.listo));
+    ]
+      // Lo que aún no se sabe no está listo, aunque su cuenta sea cero (F2)
+      .map((paso) => (paso.seSabe ? { ...paso, listo: false } : paso))
+      .sort((uno, otro) => orden(uno) - orden(otro));
   });
+  /** Si queda algo por cumplir: la ecuación puede cuadrar con el corte aún sin estar listo para cerrar (F5). */
+  protected readonly hayPendientes = computed(() => this.pasosDelCierre().some((paso) => !paso.listo && !paso.seSabe));
+  /** Si algo de la lista aún no se sabe: entonces no está «todo listo», aunque no quede nada por hacer. */
+  protected readonly hayPorSaber = computed(() => this.pasosDelCierre().some((paso) => paso.seSabe !== null));
+  /**
+   * La acción principal de la etapa 4: lleva al primer pendiente que se resuelve en una pantalla, en el orden de la
+   * lista. Sin ninguno, no hay botón (F3 de la crítica del UX-07, AP-454).
+   */
+  protected readonly primerPendiente = computed(
+    () => this.pasosDelCierre().find((paso) => !paso.listo && !paso.seSabe && paso.ruta !== null) ?? null,
+  );
+  /**
+   * Si la acción principal del paso ya lleva al estado de cuenta: entonces la alerta de las liquidaciones por revisar
+   * no repite el enlace (F7 de la crítica 2).
+   */
+  protected readonly principalAlEstadoDeCuenta = computed(
+    () =>
+      this.pasoActual()?.accion === 'ESTADO_DE_CUENTA' ||
+      (this.cierreEnElPaso() && this.primerPendiente()?.ruta?.includes('estado-cuenta') === true),
+  );
+  /** En la etapa 4 la lista para cerrar es el paso actual; antes y con el corte cerrado, va en la columna lateral. */
+  protected readonly cierreEnElPaso = computed(() => this.pasoActual()?.accion === 'LO_QUE_FALTA');
   /**
    * Las tres etapas (AP-293) y el cierre como cuarto paso (AP-325): las listas con su resultado y un enlace para
    * consultarlo, la actual y las bloqueadas con la condición que las habilita. El cierre no dice cuántas condiciones
@@ -251,68 +374,20 @@ export class Corte implements OnInit {
     const corte = this.corte();
     return corte ? pasoActual(corte) : null;
   });
-  protected readonly totalDeEtapas = ETAPAS_DEL_CORTE.length;
-  protected readonly mostrar = mostrarLaSeccion;
-  /**
-   * Las cuatro cifras del corte, de la última corrida completada: no hay tarjetas sin ella. Como `Corte-v2`, la cuarta
-   * son los cruces débiles por confirmar; los vales esperando al banco siguen en la composición (I2-D12, AP-316). Los
-   * débiles se cuentan ahora, con `checklistCierre`, no en la corrida: confirmar uno lo baja sin otra corrida, y por eso
-   * la tarjeta no lleva importe, que sería el de la corrida (AP-327). Los errores abiertos también se cuentan ahora, con
-   * su importe del backend: resolver uno en la bandeja lo baja sin otra corrida (AP-375).
-   */
-  protected readonly cifras = computed<CifraDelCorte[] | null>(() => {
-    const corrida = this.balance();
-    const corte = this.corte();
-    if (!corte || !corrida?.resultados || !corrida.montos) {
-      return null;
-    }
-    const { resultados } = corrida;
-    const { erroresAbiertos, montoErroresAbiertos } = corte.checklistCierre;
-    const conErrores = erroresAbiertos > 0;
-    const debiles = corte.checklistCierre.debilesPendientes;
-    const conDebiles = debiles > 0;
-    return [
-      {
-        etiqueta: 'Vales del corte',
-        cifra: String(resultados.totalRegistros),
-        detalle: `${formatearImporte(resultados.totalMonto)} declarados`,
-        enlace: null,
-        pideAccion: 'no',
-        motivo: null,
-        resuelta: false,
-      },
-      {
-        etiqueta: 'Cruce con cuentas por cobrar',
-        // Una preparación no cruza: el porcentaje llega con la conciliación (Corte-etapa3-v2, AP-325)
-        cifra: corrida.tipo === 'PREPARACION' ? '—' : formatearPorcentaje(corrida.pctCruce),
-        detalle: corrida.tipo === 'PREPARACION' ? 'Se calcula al conciliar' : 'De la última conciliación',
-        enlace: null,
-        pideAccion: 'no',
-        motivo: null,
-        resuelta: false,
-      },
-      {
-        etiqueta: 'Errores abiertos',
-        cifra: String(erroresAbiertos),
-        detalle: conErrores ? formatearImporte(montoErroresAbiertos) : 'Ningún vale con error',
-        enlace: conErrores ? { texto: 'Revisar los errores', ruta: ['/errores', corte.corteId] } : null,
-        pideAccion: conErrores ? 'advertencia' : 'no',
-        motivo: conErrores ? 'Por resolver' : null,
-        resuelta: !conErrores,
-      },
-      {
-        etiqueta: 'Cruces débiles por confirmar',
-        cifra: String(debiles),
-        detalle: conDebiles ? null : 'Ninguno por confirmar',
-        enlace: conDebiles ? { texto: 'Confirmar', ruta: ['/cortes', corte.corteId, 'cruces'] } : null,
-        pideAccion: conDebiles ? 'advertencia' : 'no',
-        motivo: conDebiles ? 'Pendiente' : null,
-        resuelta: !conDebiles,
-      },
-    ];
-  });
 
   constructor() {
+    // Al elegir otra corrida en el historial, su composición; el foco va a su título, porque lo elegido cambia en
+    // otro lugar de la pantalla (F14)
+    let primera = true;
+    effect(() => {
+      this.corrida();
+      const corte = untracked(() => this.corte());
+      if (primera || !corte) {
+        primera = false;
+        return;
+      }
+      void this.leerElBalance(corte).then(() => this.enfocar('#titulo-balance'));
+    });
     // El avance lo consulta `ProgresoService`; al terminar la corrida, el corte se vuelve a pedir
     effect(() => {
       const seguimiento = this.seguimiento();
@@ -324,10 +399,12 @@ export class Corte implements OnInit {
       this.sinConexion.set(seguimiento.sinConexion());
       untracked(() => {
         if (final) {
+          const nombres = this.nombreDeLaUltima();
+          this.alTerminar.set(final.estado === 'FALLIDA' ? `${nombres.fallo}.` : `${nombres.terminada}.`);
           this.seguimiento.set(null);
           this.progreso.set(null);
           this.version.update((version) => version + 1);
-          void this.cargar();
+          void this.cargar().then(() => this.enfocarElPaso(true));
         } else if (avance) {
           this.progreso.set(avance);
         }
@@ -343,20 +420,6 @@ export class Corte implements OnInit {
       this.error.set(diagnosticoDe(error));
     }
     await this.cargar();
-  }
-
-  /**
-   * «Corte del 12 al 26-nov-2026»: las fechas de sus vales en corto, tal como constan en los archivos, y no la semana
-   * calculada del corte (AP-442). Sin preparar no hay vales guardados: se dice cuándo se ven (AP-444).
-   */
-  protected periodo(corte: CorteDetalle): string {
-    return fechasDeLosVales(corte) === null
-      ? `${nombreDelCorte(corte)} · ${AVISO_SIN_FECHAS_DE_LOS_VALES}`
-      : nombreDelCorte(corte);
-  }
-
-  protected liquidador(bancoId: number): string {
-    return this.bancos().find((banco) => banco.id === bancoId)?.nombre ?? `Liquidador ${bancoId}`;
   }
 
   protected tipo(corrida: CorridaResumen): string {
@@ -421,7 +484,8 @@ export class Corte implements OnInit {
         // Las de varias acreditaciones no frenan la etapa, pero se ven (AP-296)
         const porRevisar = corte.etapas.liquidacionesPorRevisar;
         return {
-          detalle: porRevisar === 0 ? 'Decidido' : `Decidido · ${porRevisar} por revisar`,
+          // Con alguna por revisar no está «Decidido»: lo que frena la etapa sí, pero falta decidir su pago (F1)
+          detalle: porRevisar === 0 ? 'Decidido' : `Lista para conciliar · ${porRevisar} por revisar`,
           enlace: { texto: 'Ver el estado de cuenta', ruta: ['/cortes', corte.corteId, 'estado-cuenta'] },
         };
       }
@@ -477,15 +541,20 @@ export class Corte implements OnInit {
     }
   }
 
-  /** El balance es el de la última corrida completada; sin ninguna, no se muestra. */
+  /** El balance es el de la corrida elegida o, sin ella, el de la última completada; sin ninguna, no se muestra. */
   private async leerElBalance(corte: CorteDetalle): Promise<void> {
-    const completada = corte.corridas.find((corrida) => corrida.estado === 'COMPLETADA');
+    const pedido = ++this.pedidoDelBalance;
+    const completada =
+      untracked(() => this.corridaElegida()) ?? corte.corridas.find((corrida) => corrida.estado === 'COMPLETADA');
     if (!completada) {
       this.balance.set(null);
       return;
     }
     try {
-      this.balance.set(await firstValueFrom(this.corridas.corrida(completada.id)));
+      const corrida = await firstValueFrom(this.corridas.corrida(completada.id));
+      if (pedido === this.pedidoDelBalance) {
+        this.balance.set(corrida);
+      }
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     }
@@ -521,14 +590,38 @@ export class Corte implements OnInit {
 
   protected async lanzar(corte: CorteDetalle, etapa: EtapaDeCorrida): Promise<void> {
     this.lanzando.set(true);
-    this.error.set(null);
+    this.errorDelPaso.set(null);
+    this.alTerminar.set('');
     try {
       await firstValueFrom(this.corridas.lanzar(corte.bancoId, corte.corteId, etapa));
       await this.cargar();
+      // El botón desaparece al lanzar: el foco va al título del paso, que se queda (F8)
+      this.enfocarElPaso(false);
     } catch (error) {
-      this.error.set(diagnosticoDe(error));
+      // El error, junto a la acción que falló y con el foco en él (F17)
+      this.errorDelPaso.set({ etapa, diagnostico: diagnosticoDe(error) });
+      this.enfocar('#error-del-paso');
     } finally {
       this.lanzando.set(false);
     }
+  }
+
+  /**
+   * El foco al título del paso actual tras lanzar una etapa o al terminar su corrida. Al terminar, solo si se perdió (el
+   * avance que tenía el foco desapareció): no se le quita a quien está en otro sitio.
+   */
+  private enfocarElPaso(soloSiSePerdio: boolean): void {
+    const activo = document.activeElement;
+    const perdido = !activo || activo === document.body || !activo.isConnected;
+    if (soloSiSePerdio && !perdido) {
+      return;
+    }
+    this.enfocar('.paso-actual .titulo-del-paso');
+  }
+
+  private enfocar(selector: string): void {
+    afterNextRender(() => this.anfitrion.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.inyector,
+    });
   }
 }

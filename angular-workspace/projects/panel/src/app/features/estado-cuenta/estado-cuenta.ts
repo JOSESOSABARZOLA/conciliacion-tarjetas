@@ -5,7 +5,6 @@ import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Icono } from '../../shared/icono/icono';
 import { Avisos } from '../../core/avisos/avisos';
-import { BreakpointObserver } from '@angular/cdk/layout';
 import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, OnInit, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -37,18 +36,21 @@ import { CifraDelControl, Control } from '../../shared/control/control';
 import { justificar } from '../../shared/dialogo-con-justificacion/dialogo-con-justificacion';
 import { escribirLista, EsquemaDeLista, leerLista } from '../../shared/estado-de-lista/estado-de-lista';
 import { fechasDeLosVales, formatearImporte } from '../../shared/formato/formatos';
-import { hasta, PUNTOS_DE_CORTE } from '../../shared/medidas/medidas';
+import { Importe } from '../../shared/importe/importe';
+import { AccionDeFila, AccionesDeFila } from '../../shared/acciones-de-fila/acciones-de-fila';
+import { PANEL_ENCIMA, PanelLateral } from '../../shared/panel-lateral/panel-lateral';
 import { GrupoDeLista, TarjetasDeGrupo } from '../../shared/tarjetas-de-grupo/tarjetas-de-grupo';
 import { CorteActual } from '../corte/corte-actual';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
+import { CalculoDeLaLiquidacion } from './calculo-de-la-liquidacion';
+import { DetalleDeLaLiquidacion } from './detalle-de-la-liquidacion';
 import { ElegirElPago, PagoElegido } from './elegir-el-pago';
-import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { columnasConDatos } from '../../shared/tablas/columnas-con-datos';
 import { MetadatosDePagina, Paginacion } from '../../shared/paginacion/paginacion';
 import { ConfirmarEnBloque, QueConfirmar, ResultadoDelBloque } from './confirmar-en-bloque';
 import { EtapaBanco } from './etapa-banco';
-import { ANCHO_DE_DIALOGO } from '../../shared/medidas/medidas';
+import { abrirDialogo } from '../../shared/dialogo/abrir-dialogo';
 
 /** Un color del semáforo, con lo que se ve en el filtro y cuántas liquidaciones tiene en el resumen. */
 interface ColorDelSemaforo {
@@ -126,6 +128,11 @@ function enumerar(partes: readonly string[]): string {
 @Component({
   selector: 'conc-estado-cuenta',
   imports: [
+    AccionesDeFila,
+    CalculoDeLaLiquidacion,
+    DetalleDeLaLiquidacion,
+    Importe,
+    PanelLateral,
     BarraDeDescargas,
     Control,
     TarjetasDeGrupo,
@@ -167,23 +174,17 @@ export class EstadoCuenta implements OnInit {
   /** Las fechas de los vales de cada liquidación, tal como constan en el archivo (AP-442). */
   protected readonly fechasDeLosVales = fechasDeLosVales;
   protected readonly corte = computed(() => Number(this.corteId()));
-  private readonly cortesConocidos = inject(CortesConocidos);
-  /** El título y el contexto con el liquidador y las fechas del corte, como el prototipo (iteración 2, 1.6). */
-  protected readonly titulo = computed(() =>
-    tituloConLiquidador('Estado de cuenta', this.cortesConocidos.delCorte(this.corte())),
-  );
-  protected readonly contexto = computed(() =>
-    contextoDelCorte(this.cortesConocidos.delCorte(this.corte()), 'las liquidaciones frente a lo que acreditó el banco'),
-  );
   protected readonly vista = signal<EstadoDeCuentaDeLaApi | null>(null);
   protected readonly error = signal<Diagnostico | null>(null);
   protected readonly puedeOperar = signal(false);
   protected readonly trabajando = signal(false);
   /**
-   * Con las sumas de los vales de cada liquidación, como la tabla dinámica de la analista (AP-286). Desde 1024 px se ve
-   * entera; por debajo, la vista reducida, con «Ver el detalle del cálculo» para el resto (UXD-19).
+   * Con las sumas de los vales de todas las liquidaciones, como la tabla dinámica de la analista (AP-286): «Ver el detalle
+   * del cálculo» las despliega todas, también la del total del corte. La flecha de una fila cambia solo la suya.
    */
-  protected readonly completa = signal(!inject(BreakpointObserver).isMatched(hasta(PUNTOS_DE_CORTE.amplio)));
+  protected readonly completa = signal(false);
+  /** Las que no siguen a `completa`: desplegadas una a una, o plegadas con todas desplegadas. */
+  private readonly alReves = signal<ReadonlySet<number>>(new Set());
   protected readonly rutaDelLibro = computed(() => this.api.rutaDelLibroDeCuadre(this.corte()));
   protected readonly rutaDeLaPlantilla = computed(() => this.api.rutaDeLaPlantilla(this.corte()));
   /** Por qué todavía no se puede descargar la plantilla (AP-403); nulo si ya se puede o si aún no hay datos. */
@@ -261,7 +262,7 @@ export class EstadoCuenta implements OnInit {
     return [
       { etiqueta: 'Valor a pagar de las liquidaciones', valor: formatearImporte(totales.valorEsperado), detalle: 'Lo que debe llegar al banco' },
       { etiqueta: 'Acreditado a esas liquidaciones', valor: formatearImporte(totales.acreditado), detalle: 'Según el estado de cuenta' },
-      { etiqueta: 'Diferencia', valor: formatearImporte(totales.diferencia), detalle: 'Acreditado − valor a pagar', destacada: !totales.cuadra },
+      { etiqueta: 'Diferencia', valor: formatearImporte(totales.diferencia), diferencia: totales.diferencia, detalle: 'Acreditado − valor a pagar', destacada: !totales.cuadra },
     ];
   });
   protected readonly veredicto = computed(() => {
@@ -284,17 +285,25 @@ export class EstadoCuenta implements OnInit {
   protected readonly conDiferencia = (linea: LiquidacionContraEstadoDeCuenta): boolean =>
     linea.semaforo === 'AMARILLO' || CON_DIFERENCIA.has(linea.resultado);
 
-  /**
-   * Los encabezados agrupados (UXD-19): cuántas columnas tiene cada grupo según lo que se ve. La primera fila los nombra;
-   * la segunda, cada columna.
-   */
-  protected readonly gruposDeColumnas = computed(() => {
-    const completa = this.completa();
-    return {
-      liquidacion: (this.elegiblesDeLaPagina().length > 0 ? 1 : 0) + (this.conSemaforo() ? 1 : 0) + 2 + (completa ? 2 : 0),
-      liquido: completa ? 6 : 1,
-      acredito: 2,
-    };
+  /** Las columnas que siguen a «Diferencia»: el pie de totales las ocupa con su veredicto. */
+  protected readonly columnasTrasLaDiferencia = computed(
+    () => 4 + (this.conSemaforo() ? 1 : 0) + (this.columnas().has('acciones') ? 1 : 0),
+  );
+
+  /** La liquidación del panel lateral, siempre la de la última lectura (UXM-25). */
+  private readonly idAbierto = signal<number | null>(null);
+  protected readonly liquidacionAbierta = computed(
+    () => this.vista()?.liquidaciones.find((linea) => linea.liquidacionId === this.idAbierto()) ?? null,
+  );
+  protected readonly tituloDeLaLiquidacion = computed(() => {
+    const linea = this.liquidacionAbierta();
+    return linea
+      ? `${linea.numeroLiquidacion ?? linea.liquidacionId} · ${estadoLegible('estado-cuenta', linea.resultado).etiqueta}`
+      : '';
+  });
+  protected readonly accionesDelPanel = computed(() => {
+    const linea = this.liquidacionAbierta();
+    return linea ? this.accionesDe(linea) : null;
   });
 
   /** El error de una acción, junto a su fila (UX-03 UXS-07). */
@@ -466,6 +475,79 @@ export class EstadoCuenta implements OnInit {
     });
   }
 
+  /**
+   * Lo que se puede decidir de una liquidación, según lo que dice el servidor de ella: la acción a la vista y las demás,
+   * que van en «Más acciones» (DESIGN.md, Tablas financieras, regla 6). Nulo si no hay nada que decidir.
+   */
+  protected accionesDe(linea: LiquidacionContraEstadoDeCuenta): { principal: AccionDeFila; demas: AccionDeFila[] } | null {
+    if (!this.puedeOperar()) {
+      return null;
+    }
+    const accion = (texto: string, ejecutar: () => Promise<void>, destructiva = false): AccionDeFila => ({
+      texto,
+      destructiva,
+      deshabilitada: this.trabajando(),
+      ejecutar: () => void ejecutar(),
+    });
+    if (linea.resultado === 'PROPUESTA') {
+      return linea.semaforo === 'AMARILLO'
+        ? {
+            principal: accion('Aceptar con diferencia', () => this.aceptarConDiferencia(linea)),
+            demas: [accion('No es este pago', () => this.rechazar(linea), true)],
+          }
+        : {
+            principal: accion('Confirmar', () => this.confirmar(linea)),
+            demas: [accion('Rechazar', () => this.rechazar(linea), true)],
+          };
+    }
+    if (linea.resultado === 'COLISION' && linea.creditos) {
+      return {
+        principal: accion('Elegir el pago', () => this.elegirElPago(linea)),
+        demas: [accion('Ninguno es el pago', () => this.ningunoEsElPago(linea), true)],
+      };
+    }
+    return null;
+  }
+
+  protected verLiquidacion(linea: LiquidacionContraEstadoDeCuenta): void {
+    this.idAbierto.set(linea.liquidacionId);
+  }
+
+  protected cerrarLiquidacion(): void {
+    this.idAbierto.set(null);
+  }
+
+  /**
+   * Una acción desde el pie del panel: la misma de la fila. Encima, el panel se cierra antes de abrir la ventana
+   * (DESIGN.md, Sin ventanas anidadas) y el foco vuelve a su fila; al lado se queda, con la liquidación al día.
+   */
+  protected async desdeElPanel(accion: AccionDeFila): Promise<void> {
+    if (typeof matchMedia === 'function' && matchMedia(PANEL_ENCIMA).matches) {
+      this.cerrarLiquidacion();
+      await new Promise<void>((listo) => afterNextRender(() => listo(), { injector: this.inyector }));
+    }
+    accion.ejecutar();
+  }
+
+  protected conCalculo(liquidacionId: number): boolean {
+    return this.completa() !== this.alReves().has(liquidacionId);
+  }
+
+  protected alternarCalculo(liquidacionId: number): void {
+    this.alReves.update((actuales) => {
+      const nuevas = new Set(actuales);
+      if (!nuevas.delete(liquidacionId)) {
+        nuevas.add(liquidacionId);
+      }
+      return nuevas;
+    });
+  }
+
+  protected verTodosLosCalculos(todos: boolean): void {
+    this.completa.set(todos);
+    this.alReves.set(new Set());
+  }
+
   protected filtrarPorChip(valor: string | null): void {
     const color = this.colores.find((candidato) => candidato.codigo === valor);
     this.filtro.set(valor === 'POR_CONFIRMAR' ? 'POR_CONFIRMAR' : (color?.codigo ?? null));
@@ -563,15 +645,11 @@ export class EstadoCuenta implements OnInit {
   }
 
   private async confirmarEnBloque(que: QueConfirmar): Promise<void> {
-    const resultado = await firstValueFrom(
-      this.dialogo
-        .open<ConfirmarEnBloque, QueConfirmar, ResultadoDelBloque>(ConfirmarEnBloque, {
-          width: ANCHO_DE_DIALOGO.mediano,
-          data: que,
-          autoFocus: 'first-tabbable',
-          restoreFocus: true,
-        })
-        .afterClosed(),
+    const resultado = await abrirDialogo<ConfirmarEnBloque, QueConfirmar, ResultadoDelBloque>(
+      this.dialogo,
+      ConfirmarEnBloque,
+      'mediano',
+      que,
     );
     if (!resultado) {
       return;
@@ -616,7 +694,6 @@ export class EstadoCuenta implements OnInit {
         'La liquidación queda conciliada con el banco con esta diferencia. No se registra ningún asiento contable, y la ' +
         'diferencia sigue en el reporte para el banco.',
       objeto: [
-        `Liquidación ${linea.numeroLiquidacion ?? linea.liquidacionId}`,
         `Valor a pagar: ${formatearImporte(linea.valorEsperado)}`,
         `Monto acreditado: ${formatearImporte(linea.acreditacion?.monto)}`,
         `Diferencia: ${formatearImporte(linea.diferencia)}`,
@@ -635,7 +712,6 @@ export class EstadoCuenta implements OnInit {
     await this.conJustificacion(linea, {
       titulo: 'Rechazar el cruce',
       consecuencia: 'La acreditación no se asigna a esta liquidación y el par no se vuelve a proponer. Queda quién y por qué.',
-      objeto: [`Liquidación ${linea.numeroLiquidacion ?? linea.liquidacionId}`],
       accion: 'Rechazar',
       destructiva: true,
       hacer: async (motivo) => {
@@ -654,7 +730,7 @@ export class EstadoCuenta implements OnInit {
     datos: {
       titulo: string;
       consecuencia: string;
-      objeto: string[];
+      objeto?: string[];
       accion: string;
       destructiva: boolean;
       etiqueta?: string;
@@ -665,6 +741,8 @@ export class EstadoCuenta implements OnInit {
     const indice = this.lineasDeLaPagina().findIndex((una) => una.liquidacionId === linea.liquidacionId);
     const motivo = await justificar(this.dialogo, {
       ...datos,
+      // La liquidación, en el encabezado de la ventana (F8, AP-476)
+      sobretitulo: `Liquidación ${linea.numeroLiquidacion ?? linea.liquidacionId}`,
       guardar: async (texto) => {
         try {
           aviso = await datos.hacer(texto);
@@ -708,10 +786,12 @@ export class EstadoCuenta implements OnInit {
   }
 
   protected async elegirElPago(linea: LiquidacionContraEstadoDeCuenta): Promise<void> {
-    const elegido = await firstValueFrom(
-      this.dialogo
-        .open<ElegirElPago, LiquidacionContraEstadoDeCuenta, PagoElegido>(ElegirElPago, { width: ANCHO_DE_DIALOGO.mediano, data: linea })
-        .afterClosed(),
+    // Modal amplio: la liquidación frente a sus créditos candidatos (UXM-20).
+    const elegido = await abrirDialogo<ElegirElPago, LiquidacionContraEstadoDeCuenta, PagoElegido>(
+      this.dialogo,
+      ElegirElPago,
+      'grande',
+      linea,
     );
     if (!elegido) {
       return;
@@ -731,7 +811,6 @@ export class EstadoCuenta implements OnInit {
         `Los ${linea.creditos?.movimientos?.length ?? 0} créditos posibles quedan descartados para la liquidación ` +
         `${linea.numeroLiquidacion ?? linea.liquidacionId}, que queda sin acreditación: sus vales siguen esperando al ` +
         'banco. Queda quién y por qué.',
-      objeto: [`Liquidación ${linea.numeroLiquidacion ?? linea.liquidacionId}`],
       accion: 'Ninguno es el pago',
       destructiva: true,
       hacer: async (motivo) => {

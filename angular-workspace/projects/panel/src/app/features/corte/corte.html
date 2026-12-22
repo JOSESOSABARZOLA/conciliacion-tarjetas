@@ -3,50 +3,10 @@
 }
 
 @if (corte(); as datos) {
+  <!-- Lo que se anuncia del avance: el paso, la cola y el final, no cada número (F23, AP-454) -->
+  <p class="solo-lector" role="status">{{ anuncio() }}</p>
   @let opera = puedeOperar() && datos.estado === 'ABIERTO';
-  <!-- El liquidador como título y el periodo como contexto: el título no se parte con tres botones al lado (Corte-v2). -->
-  <conc-encabezado
-    [titulo]="liquidador(datos.bancoId)"
-    [contexto]="periodo(datos)"
-  >
-    <conc-estado conc-estados dominio="corte" [codigo]="datos.estado" />
-    <!-- Solo navegación (AP-325): la acción de la etapa va en el panel del paso actual, debajo de la franja. -->
-    <ng-container conc-acciones>
-      @if (ultimaCompletada() || puedeOperar()) {
-        <button mat-icon-button type="button" aria-label="Más acciones" title="Más acciones" [matMenuTriggerFor]="mas">
-          <conc-icono nombre="mas-opciones" />
-        </button>
-        <mat-menu #mas="matMenu" xPosition="before">
-          @if (ultimaCompletada(); as completada) {
-            <button
-              mat-menu-item
-              type="button"
-              (click)="descargar('resumen', rutaDelResumen(completada.id), 'resumen-de-la-corrida.xlsx')"
-            >
-              <conc-icono nombre="descargar" />
-              <span>Descargar resumen</span>
-            </button>
-          }
-          @if (puedeOperar()) {
-            <button
-              mat-menu-item
-              type="button"
-              (click)="descargar('reporte', rutaDelReporteParaElBanco(datos.corteId), 'reporte-banco.xlsx')"
-            >
-              <conc-icono nombre="descargar" />
-              <span>Reporte para el banco</span>
-            </button>
-          }
-        </mat-menu>
-      }
-    </ng-container>
-  </conc-encabezado>
-  <!-- Las descargas del menú explican su error aquí, bajo el encabezado (UXQ-06; UXA-21) -->
-  @if (errorDeDescarga(); as fallo) {
-    @if (fallo.clave === 'resumen' || fallo.clave === 'reporte') {
-      <conc-diagnostico [diagnostico]="fallo.diagnostico" />
-    }
-  }
+  <!-- El encabezado del corte lo pone el espacio del corte, encima de las pestañas (F23 de la crítica 2) -->
 
   @if (datos.archivosRechazados.length > 0 && datos.estado !== 'CERRADO') {
     <conc-archivos-rechazados
@@ -62,25 +22,42 @@
     <h2 id="titulo-etapas" class="solo-lector">Etapas del corte</h2>
     <conc-pasos [pasos]="pasosDelCorte()" />
     @if (pasoActual(); as paso) {
-      <div class="paso-actual">
+      <div class="paso-actual" [class.cierre]="cierreEnElPaso()">
         <div class="que-hace">
-          <p class="sobretitulo">Paso {{ paso.numero }} de {{ totalDeEtapas }}</p>
-          <h3 class="titulo-del-paso">{{ paso.tituloDelPaso }}</h3>
+          <!-- Enfocable: recibe el foco al lanzar la etapa, cuando el botón desaparece (F8) -->
+          <h3 class="titulo-del-paso" tabindex="-1" [attr.id]="cierreEnElPaso() ? 'titulo-cierre' : null">{{ paso.tituloDelPaso }}</h3>
           <p class="explicacion">{{ paso.explicacion }}</p>
           @if (etapas.liquidacionesPorRevisar > 0) {
-            <p class="nota" role="note">
-              <conc-icono nombre="alerta" />
-              <span>
+            <!-- Pide una decisión: en advertencia y con el camino a donde se toma (F11, AP-454) -->
+            <!-- Las mismas palabras que la pestaña y la etapa 2: «por revisar» (F1 de la segunda crítica) -->
+            <conc-alerta
+              class="decision"
+              papel="advertencia"
+              variante="linea"
+              [titulo]="
+                etapas.liquidacionesPorRevisar === 1
+                  ? '1 liquidación por revisar'
+                  : etapas.liquidacionesPorRevisar + ' liquidaciones por revisar'
+              "
+            >
+              <p>
                 {{
                   etapas.liquidacionesPorRevisar === 1
-                    ? '1 liquidación tiene varias acreditaciones posibles'
-                    : etapas.liquidacionesPorRevisar + ' liquidaciones tienen varias acreditaciones posibles'
-                }}: no frenan la conciliación, pero sus vales esperan al banco hasta que una persona decida, en el
-                estado de cuenta, cuál es el pago.
-              </span>
-            </p>
+                    ? 'Tiene varias acreditaciones posibles. No frena'
+                    : 'Tienen varias acreditaciones posibles. No frenan'
+                }}
+                la conciliación, pero sus vales esperan al banco hasta que una persona decida, en el estado de cuenta,
+                cuál es el pago.
+              </p>
+              @if (!principalAlEstadoDeCuenta()) {
+                <a accion mat-button [routerLink]="['/cortes', datos.corteId, 'estado-cuenta']">{{
+                  opera ? 'Decidir en el estado de cuenta' : 'Ver el estado de cuenta'
+                }}</a>
+              }
+            </conc-alerta>
           }
-          @if (etapas.valesEsperandoBanco > 0) {
+          <!-- En la etapa 4 los vales que esperan al banco ya los dice la lista (F1) -->
+          @if (etapas.valesEsperandoBanco > 0 && !cierreEnElPaso()) {
             <p class="nota" role="note">
               <conc-icono nombre="reloj" />
               <span>
@@ -89,28 +66,58 @@
               </span>
             </p>
           }
+          @if (avanceFallido(); as fallido) {
+            <!-- El fallo, en el paso que falló y con su salida; se anuncia arriba al ocurrir (F18, AP-454) -->
+            <conc-alerta class="fallo" papel="peligro" variante="linea" [titulo]="nombreDeLaUltima().fallo">
+              <p>
+                En el paso «{{ fallido.pasoEtiqueta }}»: {{ (fallido.error | importesLegibles) ?? 'sin motivo registrado' }}.
+                Nada se contabilizó.
+                {{
+                  reintentoDelFallo() && opera
+                    ? 'Revise los archivos recibidos y vuelva a intentarlo.'
+                    : 'Revise los archivos recibidos.'
+                }}
+              </p>
+              <!-- Con el nombre de la pantalla del menú (F14, AP-454) y filtrada por el liquidador del corte: la lista no
+                   filtra por corte ni el fallo dice de qué archivo es (F15 de la crítica 2) -->
+              <a accion mat-button routerLink="/ingesta" [queryParams]="{ liquidador: datos.bancoId }"
+                >Ir a Archivos recibidos<span class="solo-lector">, con los de este liquidador</span></a
+              >
+            </conc-alerta>
+          }
+          @if (errorDelPaso(); as fallo) {
+            <!-- Si no se pudo lanzar, el porqué va junto a la acción, con el foco (F17, AP-454) -->
+            <div id="error-del-paso" class="error-del-paso" tabindex="-1">
+              <conc-diagnostico [diagnostico]="fallo.diagnostico" />
+            </div>
+          }
         </div>
         @if (avanceEnCurso(); as avance) {
           <!-- Con una corrida en curso, su avance ocupa el lugar del botón: no se lanza otra. -->
-          <div class="accion avance" role="group" aria-live="polite" aria-labelledby="titulo-avance">
+          <!-- Sin aria-live: los números cambian cada 2 s; lo que importa lo dice la región de arriba (F23) -->
+          <div class="accion avance" role="group" aria-labelledby="titulo-avance">
             <p id="titulo-avance" class="titulo-del-avance">{{ nombreDeLaUltima().enCurso }}</p>
-            @if (avance.enCola) {
-              <!-- Espera su turno: sin barra al 0 % ni tiempo estimado hasta que entre (AP-391). -->
-              <p class="texto-del-avance">{{ textoDeLaCola(avance) }}</p>
-            } @else {
-              <p class="texto-del-avance">
-                {{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} % ·
-                {{ faltan(avance.etaSegundos) }}
+            <!-- Espera su turno: sin barra al 0 % ni tiempo estimado hasta que entre (AP-391). -->
+            <conc-proceso
+              [etiqueta]="'Avance del paso ' + avance.pasoEtiqueta"
+              [porcentaje]="avance.porcentaje"
+              [barra]="!avance.enCola"
+            >
+              <p proceso-cabecera class="texto-del-avance">
+                @if (avance.enCola) {
+                  {{ textoDeLaCola(avance) }}
+                } @else {
+                  {{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} % ·
+                  {{ faltan(avance.etaSegundos) }}
+                }
               </p>
-              <mat-progress-bar
-                mode="determinate"
-                [value]="avance.porcentaje"
-                [attr.aria-label]="'Avance del paso ' + avance.pasoEtiqueta"
-              />
-            }
-            @if (sinConexion()) {
-              <p class="error" role="alert">Sin conexión con el servidor; la corrida sigue en ejecución.</p>
-            }
+              @if (sinConexion()) {
+                <p class="error" role="alert">Sin conexión con el servidor; la corrida sigue en ejecución.</p>
+              } @else {
+                <!-- La corrida es del servidor: salir no la detiene (F25) -->
+                <p class="ayuda">Puede salir de esta pantalla: la corrida no se detiene.</p>
+              }
+            </conc-proceso>
           </div>
         } @else if (opera) {
           <div class="accion">
@@ -120,7 +127,7 @@
                   <p class="motivo">{{ motivo }}</p>
                 } @else {
                   <button mat-flat-button type="button" [disabled]="lanzando()" (click)="lanzar(datos, 'PREPARAR')">
-                    Preparar el corte
+                    {{ reintentoDelFallo() === 'PREPARAR' ? 'Volver a intentar' : 'Preparar el corte' }}
                   </button>
                 }
               }
@@ -132,22 +139,33 @@
                   <p class="motivo">{{ motivo }}</p>
                 } @else {
                   <button mat-flat-button type="button" [disabled]="lanzando()" (click)="lanzar(datos, 'CONCILIAR')">
-                    Conciliar con las cuentas por cobrar
+                    {{ reintentoDelFallo() === 'CONCILIAR' ? 'Volver a intentar' : 'Conciliar con las cuentas por cobrar' }}
                   </button>
                 }
               }
               @case ('LO_QUE_FALTA') {
-                <!-- El cierre en sí no está definido: solo lleva a lo que falta (AP-325). -->
-                <a
-                  mat-flat-button
-                  [routerLink]="['/cortes', datos.corteId]"
-                  fragment="titulo-cierre"
-                  (click)="mostrar('titulo-cierre')"
-                  >Ver lo que falta</a
-                >
+                <!-- El cierre en sí no está definido: lleva al primer pendiente con pantalla (AP-325; F3, AP-454). -->
+                @if (primerPendiente(); as pendiente) {
+                  <a mat-flat-button [routerLink]="pendiente.ruta" [queryParams]="pendiente.parametros">{{
+                    pendiente.accion
+                  }}</a>
+                } @else {
+                  <p class="motivo">
+                    {{
+                      hayPendientes()
+                        ? 'Lo que queda no se resuelve desde el panel.'
+                        : hayPorSaber()
+                          ? 'Lo que falta aún no se sabe.'
+                          : 'Todo lo de la lista está listo.'
+                    }}
+                  </p>
+                }
               }
             }
           </div>
+        }
+        @if (cierreEnElPaso()) {
+          <ng-container *ngTemplateOutlet="listaDelCierre" />
         }
       </div>
     } @else {
@@ -158,126 +176,46 @@
     }
   </section>
 
-  @if (hayArchivosDeRechazados()) {
-    <!-- Lo que no se concilió, para revisarlo en Excel (OPA-088, OPA-089; AP-401). -->
-    <section class="seccion no-conciliado" aria-labelledby="titulo-no-conciliado">
-      <div class="que-hace">
-        <h2 id="titulo-no-conciliado" class="titulo-seccion">Lo que no se concilió</h2>
-        @if (crucesPorDecidir() > 0) {
-          <p class="explicacion">
-            Los archivos de rechazados se generan cuando se
-            {{
-              crucesPorDecidir() === 1
-                ? 'confirme o rechace el cruce propuesto que falta'
-                : 'confirmen o rechacen los ' + crucesPorDecidir() + ' cruces propuestos que faltan'
-            }}.
-          </p>
-        } @else {
-          <p class="explicacion">
-            Los vales rechazados del banco y las cuentas por cobrar que siguen pendientes en AX, cada uno con su causa.
-          </p>
-        }
-      </div>
-      <div class="descargas">
-        @if (crucesPorDecidir() > 0) {
-          <a mat-stroked-button [routerLink]="['/cortes', datos.corteId, 'cruces']">
-            Revisar los cruces propuestos
-          </a>
-        } @else {
-          <button
-            mat-stroked-button
-            type="button"
-            [disabled]="preparando() === 'rechazados'"
-            [disabledInteractive]="true"
-            (click)="descargar('rechazados', rutaDeLosRechazadosDelBanco(datos.corteId), 'rechazados-banco.xlsx')"
-          >
-            <conc-icono nombre="descargar" />
-            {{ preparando() === 'rechazados' ? 'Preparando…' : 'Rechazados del banco' }}
-          </button>
-          <button
-            mat-stroked-button
-            type="button"
-            [disabled]="preparando() === 'pendientes'"
-            [disabledInteractive]="true"
-            (click)="descargar('pendientes', rutaDeLosPendientesDeAx(datos.corteId), 'pendientes-ax.xlsx')"
-          >
-            <conc-icono nombre="descargar" />
-            {{ preparando() === 'pendientes' ? 'Preparando…' : 'Pendientes de AX' }}
-          </button>
-        }
-      </div>
-      @if (errorDeDescarga(); as fallo) {
-        @if (fallo.clave === 'rechazados' || fallo.clave === 'pendientes') {
-          <conc-diagnostico [diagnostico]="fallo.diagnostico" />
-        }
-      }
-    </section>
-  }
-
-  @if (avanceFallido(); as avance) {
-    <section class="seccion aviso-de-fallo" role="alert">
-      <h2 class="titulo-seccion no-cuadra">
-        <conc-icono nombre="cruz" />
-        {{ nombreDeLaUltima().fallo }}
-      </h2>
-      <p>En el paso «{{ avance.pasoEtiqueta }}»: {{ (avance.error | importesLegibles) ?? 'sin motivo registrado' }}.</p>
-      <p>Nada se contabilizó. Revise los archivos en la ingesta o vuelva a lanzar la etapa.</p>
-      <a mat-stroked-button routerLink="/ingesta">Volver a la ingesta</a>
-    </section>
-  }
-
-  @if (cifras(); as tarjetas) {
-    <section class="cifras-de-la-pantalla" aria-label="Cifras del corte">
-      @for (tarjeta of tarjetas; track tarjeta.etiqueta) {
-        <conc-tarjeta-de-cifra
-          [etiqueta]="tarjeta.etiqueta"
-          [cifra]="tarjeta.cifra"
-          [detalle]="tarjeta.detalle"
-          [enlace]="tarjeta.enlace"
-          [pideAccion]="tarjeta.pideAccion"
-          [motivo]="tarjeta.motivo"
-          [resuelta]="tarjeta.resuelta"
-        />
-      }
-    </section>
-  }
-
+  <!-- Sin tarjetas de cifra: los vales y lo declarado están en la ecuación, y el cruce en la etapa 3 y en las corridas
+       (F8 y F28 de la crítica 2 del UX-07) -->
   <div class="resumen-del-corte">
     @if (balance(); as corrida) {
-      <conc-balance-de-la-corrida class="seccion" role="region" aria-labelledby="titulo-balance" [corrida]="corrida" />
+      <conc-balance-de-la-corrida
+        class="seccion"
+        role="region"
+        aria-labelledby="titulo-balance"
+        [corrida]="corrida"
+        [quedanPendientes]="datos.estado !== 'CERRADO' && hayPendientes()"
+        [cerrado]="datos.estado === 'CERRADO'"
+        [corteId]="datos.corteId"
+        [anterior]="corridaElegida() !== null"
+      />
     } @else if (!ultimaCompletada()) {
       <!-- Antes de preparar no hay cifras: ni tarjetas en cero ni composición vacía (Corte-etapa1-v2, AP-325). -->
       <section class="seccion" aria-label="Cifras del corte">
         <conc-estado-vacio
           mensaje="Aún no hay cifras de este corte"
-          detalle="Los vales, el cruce y la composición aparecen al preparar el corte."
+          detalle="La composición de los vales aparece al preparar el corte."
         />
       </section>
     }
     <div class="lateral">
-    <section class="seccion" aria-labelledby="titulo-cierre">
-      <h2 id="titulo-cierre" class="titulo-seccion" tabindex="-1">Para cerrar el corte</h2>
-      <ol class="pasos">
-        @for (paso of pasosDelCierre(); track paso.texto) {
-          <li [class.listo]="paso.listo">
-            <conc-icono [nombre]="paso.listo ? 'verificacion' : 'reloj'" />
-            <span class="solo-lector">{{ paso.listo ? 'Listo:' : 'Pendiente:' }}</span>
-            <span class="texto">{{ paso.texto }}</span>
-            @if (paso.ruta && !paso.listo) {
-              <a class="detalle" [routerLink]="paso.ruta" [queryParams]="paso.parametros">{{ paso.detalle }}</a>
-            } @else {
-              <span class="detalle">{{ paso.detalle }}</span>
-            }
-          </li>
-        }
-      </ol>
-    </section>
+    @if (!cierreEnElPaso()) {
+      <section class="seccion" aria-labelledby="titulo-cierre">
+        <!-- Con el corte cerrado ya no es lo que falta, sino lo que se cumplió (F19) -->
+        <h2 id="titulo-cierre" class="titulo-seccion">
+          {{ datos.estado === 'CERRADO' ? 'Condiciones del cierre' : 'Para cerrar el corte' }}
+        </h2>
+        <ng-container *ngTemplateOutlet="listaDelCierre" />
+      </section>
+    }
 
     <!-- Las corridas del corte en una tarjeta compacta, al lado, como en el prototipo (AP-313). -->
     <section class="seccion" aria-labelledby="titulo-historial">
       <h2 id="titulo-historial" class="titulo-seccion" tabindex="-1">Corridas</h2>
       @if (datos.corridas.length === 0) {
-        <conc-estado-vacio mensaje="El corte aún no tiene corridas: empiece por prepararlo." />
+        <!-- Título y detalle, como el estado vacío de la composición -->
+        <conc-estado-vacio mensaje="Aún no hay corridas" detalle="Empiece por preparar el corte." />
       } @else {
         <ol class="corridas" aria-label="Corridas del corte, de la más reciente a la más antigua">
           @for (corrida of datos.corridas; track corrida.id) {
@@ -294,11 +232,121 @@
                   · {{ resultado(corrida) }}
                 }
               </p>
+              <!-- Cada corrida terminada abre su composición en esta pantalla (F14 de la crítica 2) -->
+              @if (corrida.estado === 'COMPLETADA') {
+                @if (corrida.id === balance()?.id) {
+                  <p class="ayuda en-la-composicion">Su composición está a la vista</p>
+                } @else {
+                  <a
+                    class="ver-composicion"
+                    [routerLink]="[]"
+                    [queryParams]="{ corrida: corrida.id === ultimaCompletada()?.id ? null : corrida.id }"
+                    queryParamsHandling="merge"
+                    >Ver su composición<span class="solo-lector">, corrida {{ corrida.id }}</span></a
+                  >
+                }
+              }
             </li>
           }
         </ol>
       }
     </section>
+
+    @if (haySalidas()) {
+      <!-- Todas las descargas del corte en un solo lugar, con su nombre (F1, F10 y F20 de la crítica del UX-07, AP-454). -->
+      <section class="seccion salidas" aria-labelledby="titulo-salidas">
+        <h2 id="titulo-salidas" class="titulo-seccion">Salidas del corte</h2>
+        @if (puedeOperar()) {
+          <!-- Para qué es, antes de descargarlo: el panel no sabe si tendrá filas (F17 de la crítica 2; OPA-083). Los
+               textos siguen el orden de los botones -->
+          <p id="para-que-del-reporte" class="ayuda">
+            El reporte para el banco es para enviarlo al liquidador: sus vales rechazados con la causa, las filas
+            observadas o apartadas de sus archivos, sus archivos rechazados y las liquidaciones cuya acreditación no
+            cuadra o no llegó.
+          </p>
+        }
+        @if (hayArchivosDeRechazados()) {
+          @if (crucesPorDecidir() > 0) {
+            <p class="ayuda">
+              Los rechazados del banco y los dos archivos de Funciones AX se generan cuando se
+              {{
+                crucesPorDecidir() === 1
+                  ? 'confirme o rechace el cruce propuesto que falta'
+                  : 'confirmen o rechacen los ' + crucesPorDecidir() + ' cruces propuestos que faltan'
+              }}.
+            </p>
+          } @else {
+            <p class="ayuda">
+              Los rechazados del banco traen cada vale sin conciliar con su causa. Funciones AX con error, cada cuenta por
+              cobrar sin conciliar con la suya; procesados, cada una conciliada con el vale con que se cruzó.
+            </p>
+          }
+        }
+        <div class="descargas">
+          @if (ultimaCompletada(); as completada) {
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="preparando() === 'resumen'"
+              [disabledInteractive]="true"
+              (click)="descargar('resumen', rutaDelResumen(completada.id), 'resumen-de-la-corrida.xlsx')"
+            >
+              <conc-icono nombre="descargar" />
+              {{ preparando() === 'resumen' ? 'Preparando…' : 'Resumen de la corrida ' + completada.id }}
+            </button>
+          }
+          @if (puedeOperar()) {
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="preparando() === 'reporte'"
+              [disabledInteractive]="true"
+              aria-describedby="para-que-del-reporte"
+              (click)="descargar('reporte', rutaDelReporteParaElBanco(datos.corteId), 'reporte-banco.xlsx')"
+            >
+              <conc-icono nombre="descargar" />
+              {{ preparando() === 'reporte' ? 'Preparando…' : 'Reporte para el banco' }}
+            </button>
+          }
+          @if (hayArchivosDeRechazados() && crucesPorDecidir() === 0) {
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="preparando() === 'rechazados'"
+              [disabledInteractive]="true"
+              (click)="descargar('rechazados', rutaDeLosRechazadosDelBanco(datos.corteId), 'rechazados-banco.xlsx')"
+            >
+              <conc-icono nombre="descargar" />
+              {{ preparando() === 'rechazados' ? 'Preparando…' : 'Rechazados del banco' }}
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="preparando() === 'pendientes'"
+              [disabledInteractive]="true"
+              (click)="descargar('pendientes', rutaDeLosPendientesDeAx(datos.corteId), 'pendientes-ax.xlsx')"
+            >
+              <conc-icono nombre="descargar" />
+              {{ preparando() === 'pendientes' ? 'Preparando…' : 'Funciones AX: con error' }}
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="preparando() === 'procesados'"
+              [disabledInteractive]="true"
+              (click)="descargar('procesados', rutaDeLosProcesadosDeAx(datos.corteId), 'procesados-ax.xlsx')"
+            >
+              <conc-icono nombre="descargar" />
+              {{ preparando() === 'procesados' ? 'Preparando…' : 'Funciones AX: procesados' }}
+            </button>
+          }
+        </div>
+        <!-- Si una descarga falla, se explica aquí, junto a ella (UXQ-06; UXA-21) -->
+        @if (errorDeDescarga(); as fallo) {
+          <conc-diagnostico [diagnostico]="fallo.diagnostico" />
+        }
+      </section>
+    }
     </div>
   </div>
 
@@ -307,3 +355,27 @@
 } @else if (!error()) {
   <conc-cargando [lineas]="6" texto="Cargando el corte" />
 }
+
+<!-- La lista para cerrar: en el paso actual de la etapa 4 o, antes y con el corte cerrado, en la columna lateral (F3). -->
+<ng-template #listaDelCierre>
+  <ol class="lista-del-cierre" aria-labelledby="titulo-cierre">
+    @for (paso of pasosDelCierre(); track paso.texto) {
+      <!-- Tres estados con icono y texto: pendiente, aún no se sabe (sin visto: F2) y listo -->
+      <li [class.listo]="paso.listo" [class.se-sabe]="paso.seSabe">
+        <conc-icono [nombre]="paso.seSabe ? 'punto' : paso.listo ? 'verificacion' : 'reloj'" />
+        <span class="solo-lector">{{ paso.seSabe ? 'Aún no se sabe:' : paso.listo ? 'Listo:' : 'Pendiente:' }}</span>
+        <span class="texto">{{ paso.texto }}</span>
+        @if (paso.seSabe) {
+          <span class="detalle">{{ paso.seSabe }}</span>
+        } @else if (paso.ruta && !paso.listo) {
+          <a class="detalle" [routerLink]="paso.ruta" [queryParams]="paso.parametros">{{ paso.detalle }}</a>
+        } @else {
+          <span class="detalle">{{ paso.detalle }}</span>
+        }
+        @if (paso.ayuda) {
+          <span class="ayuda">{{ paso.ayuda }}</span>
+        }
+      </li>
+    }
+  </ol>
+</ng-template>

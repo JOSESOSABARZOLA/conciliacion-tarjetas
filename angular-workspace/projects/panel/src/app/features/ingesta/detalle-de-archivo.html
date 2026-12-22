@@ -73,20 +73,3 @@
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />
 }
-<div class="descarga">
-  <conc-barra-de-descargas
-    etiqueta="Descargar el archivo"
-    [descargas]="descargas()"
-    [preparando]="preparando()"
-    [error]="errorDeDescarga()"
-    (descargar)="descargarElOriginal()"
-  />
-</div>
-@if (sePuedeAnular()) {
-  <section class="anulacion" aria-labelledby="titulo-anular">
-    <!-- Quién anula sigue por definir (Q-65). -->
-    <h3 id="titulo-anular">Anular el archivo</h3>
-    <p class="ayuda">{{ consecuenciaDeAnular() }}</p>
-    <button mat-stroked-button type="button" (click)="anular()">Anular el archivo…</button>
-  </section>
-}

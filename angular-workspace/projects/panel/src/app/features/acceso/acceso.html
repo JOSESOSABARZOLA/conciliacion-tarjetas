@@ -29,11 +29,13 @@
         </conc-alerta>
       }
       <form [formGroup]="formulario" (ngSubmit)="entrar()">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo">
-          <mat-label>Correo</mat-label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo" hideRequiredMarker>
+          <mat-label>Correo (obligatorio)</mat-label>
           <input #campoDelCorreo matInput type="email" autocomplete="username" formControlName="correo" />
           @if (correo.touched && correo.invalid) {
-            <mat-error>Escriba un correo válido</mat-error>
+            <mat-error
+              ><conc-icono nombre="exclamacion" />{{ correo.hasError('required') ? 'Escriba su correo: es obligatorio.' : 'Escriba el correo completo, con su @ y su dominio.' }}</mat-error
+            >
           }
         </mat-form-field>
         @if (error(); as diagnostico) {

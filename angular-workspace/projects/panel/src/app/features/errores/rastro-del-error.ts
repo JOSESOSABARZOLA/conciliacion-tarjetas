@@ -25,20 +25,20 @@ type DatosComparados = ComparacionConAx['vale'];
       display: block;
     }
     section + section {
-      margin-top: 20px;
-      padding-top: 16px;
+      margin-top: var(--conc-espacio-5);
+      padding-top: var(--conc-espacio-4);
       border-top: 1px solid var(--conc-separador);
     }
     h3 {
-      margin: 0 0 8px;
-      font-size: 0.875rem;
-      line-height: 1.25rem;
+      margin: 0 0 var(--conc-espacio-2);
+      font-size: var(--conc-tamano-cuerpo);
+      line-height: var(--conc-interlinea-cuerpo);
       font-weight: 600;
     }
     dl {
       display: grid;
       grid-template-columns: max-content 1fr;
-      gap: 4px 12px;
+      gap: var(--conc-espacio-1) var(--conc-espacio-3);
       margin: 0;
     }
     dt {
@@ -50,26 +50,26 @@ type DatosComparados = ComparacionConAx['vale'];
       overflow-wrap: anywhere;
     }
     h4 {
-      margin: 12px 0 8px;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      margin: var(--conc-espacio-3) 0 var(--conc-espacio-2);
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
       font-weight: 600;
       color: var(--conc-texto-secundario);
     }
     .cuentas {
       display: grid;
-      gap: 8px;
+      gap: var(--conc-espacio-2);
       margin: 0;
       padding: 0;
       list-style: none;
     }
     .cuenta {
-      padding: 12px;
+      padding: var(--conc-espacio-3);
       border: 1px solid var(--conc-borde);
       border-radius: var(--conc-radio-control);
     }
     section > p {
-      margin: 0 0 8px;
+      margin: 0 0 var(--conc-espacio-2);
     }
     .comparacion th[scope='row'] {
       text-align: left;
@@ -77,7 +77,7 @@ type DatosComparados = ComparacionConAx['vale'];
     }
     .comparacion th,
     .comparacion td {
-      padding: 8px;
+      padding: var(--conc-espacio-2);
     }
     .asiento {
       display: block;
@@ -90,14 +90,14 @@ type DatosComparados = ComparacionConAx['vale'];
     }
     ol {
       margin: 0;
-      padding-left: 20px;
+      padding-left: var(--conc-espacio-5);
     }
     caption {
       caption-side: top;
-      padding: 12px 0 8px;
+      padding: var(--conc-espacio-3) 0 var(--conc-espacio-2);
       text-align: left;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
       font-weight: 600;
       color: var(--conc-texto-secundario);
     }

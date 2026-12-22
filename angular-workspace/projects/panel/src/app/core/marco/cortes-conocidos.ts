@@ -3,7 +3,7 @@ import { catchError, forkJoin, map, Observable, of, shareReplay } from 'rxjs';
 import { BancosApi } from '../api/bancos-api';
 import { Banco, CorteDetalle } from '../api/contrato';
 import { CortesApi } from '../api/cortes-api';
-import { FechasDeLosVales, nombreDelCorte } from '../../shared/formato/formatos';
+import { FechasDeLosVales } from '../../shared/formato/formatos';
 
 /**
  * Lo que el marco sabe de un corte: su liquidador y las fechas de sus vales (AP-442). El liquidador no cambia; las
@@ -15,8 +15,8 @@ export interface CorteConocido extends FechasDeLosVales {
 
 /**
  * Los cortes que el marco ya conoce (OPA-021 y la lista de bancos), por su número. Los pide las migas al entrar en una
- * pantalla de un corte, una sola vez por corte; las pantallas los leen para su título (plan de la iteración 2, 1.6) sin
- * hacer otra llamada. Mientras no llegan, o si fallan, la pantalla se queda con su título sin liquidador.
+ * pantalla de un corte, una sola vez por corte; la banda de contexto (UXC-37) y el título de la página los leen sin hacer
+ * otra llamada. Mientras no llegan, o si fallan, la banda dice el número del corte.
  */
 @Injectable({ providedIn: 'root' })
 export class CortesConocidos {
@@ -71,20 +71,4 @@ export class CortesConocidos {
         }
       });
   }
-}
-
-/** El título de una pantalla de un corte: «Errores · Diners Club»; sin el corte todavía, solo «Errores» (1.6). */
-export function tituloConLiquidador(pantalla: string, corte: CorteConocido | undefined): string {
-  return corte ? `${pantalla} · ${corte.liquidador}` : pantalla;
-}
-
-/**
- * El contexto de una pantalla de un corte: «Corte del 04 al 10-nov-2026 · lo que…», con las fechas de sus vales; sin el corte, solo el texto, con
- * mayúscula inicial. El texto va en minúscula, como sigue al periodo.
- */
-export function contextoDelCorte(corte: CorteConocido | undefined, texto: string): string {
-  if (corte) {
-    return `${nombreDelCorte(corte)} · ${texto}`;
-  }
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
 }

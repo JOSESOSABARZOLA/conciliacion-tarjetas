@@ -3,25 +3,74 @@
 }
 
 .cabecera {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin-bottom: 16px;
+  margin-bottom: var(--conc-espacio-5);
 
   p {
     margin: 0;
   }
 }
 
-.veredicto {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 600;
+// Una corrida anterior, elegida en el historial: se dice, con la vuelta a la última (F14)
+.cabecera .anterior {
+  margin-top: var(--conc-espacio-1);
+  font: var(--conc-tipo-ayuda);
+  color: var(--conc-texto-secundario);
+}
+
+// La corrida de la que salen las cifras, con su hora, antes de la explicación (F4)
+.de-la-corrida {
+  font-weight: var(--conc-peso-dato);
+  font-variant-numeric: tabular-nums;
+}
+
+// La ecuación de control encabeza la composición y se separa de la barra con una línea, no con otra tarjeta.
+.ecuacion {
+  margin-bottom: var(--conc-espacio-5);
+  padding-bottom: var(--conc-espacio-5);
+  border-bottom: var(--conc-borde-ancho) solid var(--conc-separador);
+}
+
+.aun-no {
+  margin: var(--conc-espacio-3) 0 0;
+  font: var(--conc-tipo-ayuda);
+  color: var(--conc-texto-secundario);
 }
 
 .ayuda {
-  margin: 12px 0 0;
+  margin: var(--conc-espacio-3) 0 0;
+}
+
+// Corte cerrado: el aviso de que las cifras son de la corrida va antes de la ecuación (F9)
+.de-la-corrida-no-del-cierre {
+  display: block;
+  margin-bottom: var(--conc-espacio-5);
+}
+
+// Las definiciones de los términos, plegadas: la composición se lee sin ellas y están a un clic (F24)
+.definiciones {
+  margin-top: var(--conc-espacio-4);
+  font: var(--conc-tipo-ayuda);
+
+  summary {
+    width: fit-content;
+    cursor: pointer;
+    font-weight: var(--conc-peso-semi);
+    color: var(--conc-marca-intenso);
+  }
+
+  dl {
+    display: grid;
+    gap: var(--conc-espacio-2);
+    margin: var(--conc-espacio-3) 0 0;
+  }
+
+  dt {
+    font-weight: var(--conc-peso-semi);
+    color: var(--conc-texto);
+  }
+
+  dd {
+    margin: 0;
+    color: var(--conc-texto-secundario);
+  }
 }

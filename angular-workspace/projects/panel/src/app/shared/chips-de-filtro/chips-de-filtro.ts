@@ -36,21 +36,21 @@ export interface OpcionDeFiltro {
     .chips {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: var(--conc-espacio-2);
     }
     .chip {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: var(--conc-espacio-1);
       min-height: 40px;
-      padding: 0 14px;
+      padding: 0 var(--conc-espacio-3);
       border-radius: var(--conc-radio-pildora);
       border: 1px solid var(--conc-borde-control);
       background: var(--conc-superficie);
       color: var(--conc-texto);
       font: inherit;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
       font-weight: 500;
       cursor: pointer;
     }
@@ -78,18 +78,18 @@ export interface OpcionDeFiltro {
     }
     /* Como pestañas subrayadas (prototipo, AP-313): el mismo filtro de una sola elección, con otra forma. */
     .pestanas {
-      gap: 4px;
+      gap: var(--conc-espacio-1);
       border-bottom: 1px solid var(--conc-borde);
     }
     .pestanas .chip {
       margin-bottom: -1px;
-      padding: 0 12px;
+      padding: 0 var(--conc-espacio-3);
       border: 0;
       border-bottom: 2px solid transparent;
       border-radius: 0;
       background: transparent;
       color: var(--conc-texto-secundario);
-      font-size: 0.875rem;
+      font-size: var(--conc-tamano-cuerpo);
     }
     .pestanas .chip:hover {
       background: transparent;
@@ -102,11 +102,11 @@ export interface OpcionDeFiltro {
     }
     .pestanas .conteo {
       min-width: 20px;
-      padding: 0 6px;
+      padding: 0 var(--conc-espacio-1);
       border-radius: var(--conc-radio-pildora);
       background: var(--conc-neutro-contenedor);
-      font-size: 0.75rem;
-      line-height: 1.25rem;
+      font-size: var(--conc-tamano-leyenda);
+      line-height: var(--conc-interlinea-cuerpo);
       text-align: center;
     }
   `,

@@ -125,7 +125,15 @@
     (cerrar)="cerrarDetalle()"
   >
     @if (detalle(); as datos) {
-      <conc-detalle-de-archivo [datos]="datos" (anulado)="alAnular(datos.archivo)" />
+      <conc-detalle-de-archivo [datos]="datos" />
+      @if (anulando()) {
+        <!-- La confirmación, en el mismo panel y sin otra ventana (UXM-21) -->
+        <conc-anular-archivo [datos]="datos" (cancelar)="dejarDeAnular()" (anulado)="alAnular(datos.archivo)" />
+      }
+    }
+    <!-- La descarga y la anulación, al pie del panel (F45, AP-485): un bloque con una sola raíz, para ir a su hueco -->
+    @if (!anulando() && detalle(); as datos) {
+      <conc-acciones-de-archivo ngProjectAs="[panel-acciones]" [datos]="datos" (anular)="anulando.set(true)" />
     }
   </conc-panel-lateral>
 </div>

@@ -9,14 +9,14 @@ import { CalculoDelVale, CruceDelVale, DetalleDeVoucher as Detalle } from '../..
 import { TransaccionesApi } from '../../core/api/transacciones-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Cargando } from '../../shared/cargando/cargando';
-import { Comparador, FilaDeComparacion } from '../../shared/comparador/comparador';
-import { formatearFecha, formatearImporte } from '../../shared/formato/formatos';
+import { Comparador } from '../../shared/comparador/comparador';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { Icono } from '../../shared/icono/icono';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
+import { comparacionDelVale, estadoDelCruce } from './cruce-del-vale';
 
 /** Cómo se dice en pantalla cada concepto de un cálculo. */
 const CONCEPTOS: Record<CalculoDelVale['concepto'], string> = {
@@ -46,22 +46,6 @@ const DATOS: Record<string, string> = {
   marca: 'marca',
   liquidador: 'liquidador',
 };
-
-/** Los datos que se comparan entre el vale y su cuenta por cobrar, en el orden en que los da el backend (AP-306). */
-const COMPARABLES = ['lote', 'voucher', 'autorizacion', 'fecha', 'valor'] as const;
-type DatoComparable = (typeof COMPARABLES)[number];
-
-const NOMBRES_COMPARABLES: Record<DatoComparable, string> = {
-  lote: 'Lote',
-  voucher: 'Número de vale',
-  autorizacion: 'Autorización',
-  fecha: 'Fecha',
-  valor: 'Valor',
-};
-
-function esComparable(dato: string): dato is DatoComparable {
-  return (COMPARABLES as readonly string[]).includes(dato);
-}
 
 /** La lista del corte de donde se vino, si se llegó con «Ver detalle» (AP-305). */
 function listaDeOrigen(estado: unknown): string | null {
@@ -95,9 +79,9 @@ function listaDeOrigen(estado: unknown): string | null {
     .franja {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-      gap: 12px 24px;
-      margin: 0 0 24px;
-      padding: 16px 20px;
+      gap: var(--conc-espacio-3) var(--conc-espacio-6);
+      margin: 0 0 var(--conc-espacio-6);
+      padding: var(--conc-espacio-4) var(--conc-espacio-5);
       align-items: end;
       background: var(--conc-superficie);
       border: 1px solid var(--conc-borde);
@@ -106,12 +90,12 @@ function listaDeOrigen(estado: unknown): string | null {
     .franja div {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: var(--conc-espacio-1);
       min-width: 0;
     }
     .franja dt {
-      font-size: 0.75rem;
-      line-height: 1rem;
+      font-size: var(--conc-tamano-leyenda);
+      line-height: var(--conc-interlinea-leyenda);
       font-weight: 500;
       color: var(--conc-texto-secundario);
     }
@@ -122,14 +106,14 @@ function listaDeOrigen(estado: unknown): string | null {
     }
     .franja .valor dd {
       font-family: inherit;
-      font-size: 1.25rem;
-      line-height: 1.75rem;
+      font-size: var(--conc-tamano-dato);
+      line-height: var(--conc-interlinea-dato);
       font-weight: 700;
     }
     .cuerpo {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      gap: 0 24px;
+      gap: 0 var(--conc-espacio-6);
       align-items: start;
     }
     @include pc.desde(pc.$amplio) {
@@ -149,15 +133,15 @@ function listaDeOrigen(estado: unknown): string | null {
     }
     .calculos,
     .linea-de-tiempo {
-      margin: 8px 0 0;
+      margin: var(--conc-espacio-2) 0 0;
       padding: 0;
       list-style: none;
     }
     .calculos li {
       display: flex;
       justify-content: space-between;
-      gap: 12px;
-      padding: 10px 0;
+      gap: var(--conc-espacio-3);
+      padding: var(--conc-espacio-2) 0;
       border-top: 1px solid var(--conc-separador);
     }
     .calculos li:first-child {
@@ -172,11 +156,11 @@ function listaDeOrigen(estado: unknown): string | null {
       white-space: nowrap;
     }
     .linea-de-tiempo {
-      margin-bottom: 16px;
+      margin-bottom: var(--conc-espacio-4);
     }
     .linea-de-tiempo li {
       position: relative;
-      padding: 0 0 12px 20px;
+      padding: 0 0 var(--conc-espacio-3) var(--conc-espacio-5);
     }
     .linea-de-tiempo li::before {
       content: '';
@@ -194,7 +178,7 @@ function listaDeOrigen(estado: unknown): string | null {
     .seccion dl {
       display: grid;
       grid-template-columns: max-content 1fr;
-      gap: 4px 16px;
+      gap: var(--conc-espacio-1) var(--conc-espacio-4);
       // En pantalla estrecha, cada dato bajo su nombre, como las demás listas de datos (UXQ-03, AP-431; WCAG 1.4.10)
       @include pc.hasta(pc.$medio) {
         grid-template-columns: minmax(0, 1fr);
@@ -203,7 +187,7 @@ function listaDeOrigen(estado: unknown): string | null {
     }
     .seccion dd + dt {
       @include pc.hasta(pc.$medio) {
-        margin-top: 8px;
+        margin-top: var(--conc-espacio-2);
       }
     }
     .seccion dt {
@@ -216,9 +200,9 @@ function listaDeOrigen(estado: unknown): string | null {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
-      margin-top: 12px;
-      padding: 8px 12px;
+      gap: var(--conc-espacio-2);
+      margin-top: var(--conc-espacio-3);
+      padding: var(--conc-espacio-2) var(--conc-espacio-3);
       border-radius: var(--conc-radio-control);
       background: var(--conc-advertencia-contenedor);
       color: var(--conc-advertencia);
@@ -271,39 +255,8 @@ export class DetalleDeVoucher implements OnInit {
     }
   }
 
-  /**
-   * La comparación del vale con su cuenta por cobrar (UXC-26): lo que no coincide va primero (lo ordena el comparador);
-   * después, las llaves de la regla en el orden del pack y los demás datos. Si coinciden lo dice el backend, que compara
-   * los datos normalizados: el panel no compara. El asiento solo existe en el ERP.
-   */
-  protected readonly comparacion = computed<FilaDeComparacion[]>(() => {
-    const detalle = this.detalle();
-    const cruce = detalle?.cruce;
-    if (!detalle || !cruce) {
-      return [];
-    }
-    const { vale } = detalle;
-    const cuenta = cruce.cuentaPorCobrar;
-    const valores: Record<DatoComparable, [string | null, string | null]> = {
-      lote: [vale.lote, cuenta.lote],
-      voucher: [vale.voucher, cuenta.voucher],
-      autorizacion: [vale.autorizacion, cuenta.autorizacion],
-      fecha: [formatearFecha(vale.fecha), formatearFecha(cuenta.fecha)],
-      valor: [formatearImporte(vale.valor), formatearImporte(cuenta.valor)],
-    };
-    const llaves = cruce.llaves.filter(esComparable);
-    const resto = COMPARABLES.filter((dato) => !llaves.includes(dato));
-    return [
-      ...[...llaves, ...resto].map((dato) => ({
-        dato: NOMBRES_COMPARABLES[dato],
-        a: valores[dato][0],
-        b: valores[dato][1],
-        llave: llaves.includes(dato),
-        coincide: !cruce.noCoinciden.includes(dato),
-      })),
-      { dato: 'Asiento', a: null, b: cuenta.asiento, coincide: null, nota: 'Solo en el ERP' },
-    ];
-  });
+  protected readonly comparacion = computed(() => comparacionDelVale(this.detalle()));
+  protected readonly estadoDelCruce = estadoDelCruce;
 
   protected concepto(calculo: CalculoDelVale): string {
     return CONCEPTOS[calculo.concepto] ?? calculo.concepto;

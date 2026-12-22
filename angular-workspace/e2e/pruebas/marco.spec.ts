@@ -68,12 +68,28 @@ test.describe('Marco del panel (rediseño, plan §5)', () => {
     await expect(page.getByRole('region', { name: 'Control del corte' })).toBeVisible();
     // El corte queda recordado: el menú lleva a él, y sus pantallas son pestañas (NAV-1, NAV-3)
     const menu = page.getByRole('navigation', { name: 'Principal' });
-    await expect(menu.getByRole('link', { name: /Último corte abierto/ })).toHaveAttribute('href', '/cortes/7');
+    await expect(menu.getByRole('link', { name: /Corte reciente/ })).toHaveAttribute('href', '/cortes/7');
     await expect(menu.getByRole('link', { name: 'Errores', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('tablist', { name: 'Pantallas del corte' }).getByRole('tab', { name: /^Estado de cuenta/ })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    await expect(
+      page.getByRole('navigation', { name: 'Pantallas del corte' }).getByRole('link', { name: /^Estado de cuenta/ }),
+    ).toHaveAttribute('aria-current', 'page');
+    expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF070-196 el elemento activo del menú lleva un marcador de forma, no solo el tono, y las migas separan con «›» (UXM-12; F3-2)', async ({
+    page,
+  }) => {
+    const { sinRespuesta } = await conApiSintetica(page, { ...apiDelEstadoDeCuenta7(), ...apiDeLosCortes() });
+    await page.goto('/cortes/7/estado-cuenta');
+    const activo = page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: /Corte reciente/ });
+    await expect(activo).toHaveAttribute('aria-current', 'page');
+    // El filete de 3 px en Azul VERIS a la izquierda
+    expect(await activo.evaluate((enlace) => getComputedStyle(enlace).boxShadow)).toBe('rgb(39, 108, 240) 3px 0px 0px 0px inset');
+    const otro = page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Cortes', exact: true });
+    expect(await otro.evaluate((enlace) => getComputedStyle(enlace).boxShadow)).toBe('none');
+
+    const segunda = page.getByRole('navigation', { name: 'Migas de pan' }).locator('li').nth(1);
+    expect(await segunda.evaluate((miga) => getComputedStyle(miga, '::before').content)).toBe('"›" / ""');
     expect(sinRespuesta).toEqual([]);
   });
 });

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Params, RouterLink } from '@angular/router';
 import { ImportePipe } from '../formato/importe-pipe';
 
 /** El color de un segmento: los de las barras, que llegan a 3:1 sobre blanco (plan del rediseño §3.3). */
@@ -11,6 +12,8 @@ export interface SegmentoDeComposicion {
   /** Importe como texto del backend. */
   monto: string;
   tono: TonoDeSegmento;
+  /** A dónde lleva su nombre: la lista de sus vales, si la hay (F11 de la crítica 2 del UX-07). */
+  enlace?: { ruta: readonly (string | number)[]; parametros: Params; queLleva: string } | null;
 }
 
 /**
@@ -21,7 +24,7 @@ export interface SegmentoDeComposicion {
 @Component({
   selector: 'conc-barra-de-composicion',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ImportePipe],
+  imports: [ImportePipe, RouterLink],
   template: `
     <div class="barra" aria-hidden="true">
       @for (segmento of conVales(); track segmento.texto) {
@@ -33,7 +36,7 @@ export interface SegmentoDeComposicion {
       <thead>
         <tr>
           <th scope="col">Categoría</th>
-          <th scope="col" class="numero">Vales</th>
+          <th scope="col" class="numero conteo">Vales</th>
           <th scope="col" class="numero">Importe</th>
         </tr>
       </thead>
@@ -42,31 +45,62 @@ export interface SegmentoDeComposicion {
           <tr>
             <th scope="row">
               <span [class]="'muestra segmento--' + segmento.tono" aria-hidden="true"></span>
-              {{ segmento.texto }}
+              <!-- El nombre empieza el nombre accesible del enlace (2.5.3); lo que añade, solo para el lector -->
+              @if (segmento.enlace; as enlace) {
+                <a [routerLink]="enlace.ruta" [queryParams]="enlace.parametros"
+                  >{{ segmento.texto }}<span class="solo-lector">, {{ enlace.queLleva }}</span></a
+                >
+              } @else {
+                {{ segmento.texto }}
+              }
+              <span class="conteo-estrecho">{{ vales(segmento.conteo) }}</span>
             </th>
-            <td class="numero">{{ segmento.conteo }}</td>
+            <td class="numero conteo">{{ segmento.conteo }}</td>
             <td class="numero">{{ segmento.monto | importe }}</td>
           </tr>
         }
       </tbody>
       <tfoot>
         <tr>
-          <th scope="row">{{ textoDelTotal() }}</th>
-          <td class="numero">{{ total().conteo }}</td>
+          <th scope="row">
+            {{ textoDelTotal() }}
+            <span class="conteo-estrecho">{{ vales(total().conteo) }}</span>
+          </th>
+          <td class="numero conteo">{{ total().conteo }}</td>
           <td class="numero">{{ total().monto | importe }}</td>
         </tr>
       </tfoot>
     </table>
   `,
   styles: `
+    @use 'puntos-de-corte' as pc;
+
     :host {
+      /* El lado de la muestra de color: el conteo de pantalla estrecha se alinea con el texto que la sigue */
+      --muestra: 10px;
       display: block;
+    }
+    /* Por debajo de 720 px, tres columnas no caben en 320 px: los vales van bajo el nombre de la categoría y la tabla
+       queda en dos columnas (F21 de la crítica del UX-07, AP-454). Lo oculto con display: none tampoco se lee. */
+    .conteo-estrecho {
+      display: none;
+      font: var(--conc-tipo-ayuda);
+      color: var(--conc-texto-secundario);
+    }
+    @include pc.hasta(pc.$medio) {
+      .conteo {
+        display: none;
+      }
+      .conteo-estrecho {
+        display: block;
+        padding-left: calc(var(--muestra) + var(--conc-espacio-2));
+      }
     }
     .barra {
       display: flex;
-      gap: 2px;
+      gap: var(--conc-espacio-1);
       height: 14px;
-      margin-bottom: 12px;
+      margin-bottom: var(--conc-espacio-3);
       border-radius: var(--conc-radio-pildora);
       overflow: hidden;
       background: var(--conc-separador);
@@ -77,9 +111,9 @@ export interface SegmentoDeComposicion {
     }
     .muestra {
       display: inline-block;
-      width: 10px;
-      height: 10px;
-      margin-right: 8px;
+      width: var(--muestra);
+      height: var(--muestra);
+      margin-right: var(--conc-espacio-2);
       border-radius: var(--conc-radio-pequeno);
       vertical-align: 0;
     }
@@ -112,6 +146,8 @@ export class BarraDeComposicion {
   /** El total del backend: no es la suma de los segmentos que hace el panel. */
   readonly total = input.required<{ conteo: number; monto: string }>();
   readonly textoDelTotal = input('Total');
+
+  protected readonly vales = (conteo: number): string => (conteo === 1 ? '1 vale' : `${conteo} vales`);
 
   /** En la barra solo los términos con vales; en la tabla, todos los que la pantalla pase. */
   protected readonly conVales = computed(() => this.segmentos().filter((segmento) => segmento.conteo > 0));

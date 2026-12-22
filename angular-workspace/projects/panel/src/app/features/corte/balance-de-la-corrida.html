@@ -1,13 +1,52 @@
 @if (corrida().resultados; as resultados) {
-  <div class="cabecera">
-    <div>
-      <h2 id="titulo-balance" class="titulo-seccion">{{ titulo() }}</h2>
-      <p class="texto-secundario">{{ subtitulo() }}</p>
-    </div>
-    <p class="veredicto" [class.cuadra]="resultados.ecuacionOk" [class.no-cuadra]="!resultados.ecuacionOk">
-      <conc-icono [nombre]="resultados.ecuacionOk ? 'verificacion' : 'exclamacion'" />
-      {{ resultados.ecuacionOk ? 'La ecuación de control cuadra' : 'La ecuación de control no cuadra' }}
+  <header class="cabecera">
+    <!-- Enfocable: recibe el foco al elegir otra corrida en el historial (F14) -->
+    <h2 id="titulo-balance" class="titulo-seccion" tabindex="-1">{{ titulo() }}</h2>
+    <p class="de-la-corrida">
+      {{ deLaCorrida() }}
+      @if (corrida().finalizadaAt; as fin) {
+        · terminada el <span class="fecha">{{ fin | fechaHora }}</span>
+      }
     </p>
+    @if (anterior()) {
+      <p class="anterior">
+        No es la última corrida terminada.
+        <a [routerLink]="[]" [queryParams]="{ corrida: null }" queryParamsHandling="merge">Ver la última</a>
+      </p>
+    }
+    @if (!cerrado()) {
+      <p class="texto-secundario">
+        Dónde quedó cada vale al terminar esa corrida. Lo resuelto después no cambia estas cifras: se ve al día en las
+        pestañas del corte.
+      </p>
+    }
+  </header>
+  @if (cerrado()) {
+    <!-- Corte cerrado: que no se lean como la foto del cierre (F9 de la crítica 2 del UX-07) -->
+    <conc-alerta
+      class="de-la-corrida-no-del-cierre"
+      papel="informacion"
+      variante="linea"
+      titulo="Cifras de la corrida, no del cierre"
+    >
+      <p>
+        El corte está cerrado. Estas cifras son las de la corrida {{ corrida().id }}: lo resuelto después no está aquí.
+      </p>
+    </conc-alerta>
+  }
+  <!-- La ecuación primero, con la diferencia en su celda; cuadrar no es estar listo para cerrar (F5, AP-454) -->
+  <div class="ecuacion">
+    <conc-control
+      titulo="Ecuación de control"
+      [encabezado]="3"
+      [incrustado]="true"
+      [cifras]="cifras()"
+      [cuadra]="resultados.ecuacionOk"
+      [veredicto]="resultados.ecuacionOk ? 'Cuadra al centavo' : 'No cuadra'"
+    />
+    @if (resultados.ecuacionOk && quedanPendientes()) {
+      <p class="aun-no" role="note">Cuadrar no es estar listo para cerrar: el corte aún tiene pendientes.</p>
+    }
   </div>
   <conc-barra-de-composicion
     [titulo]="titulo()"
@@ -15,11 +54,19 @@
     [total]="{ conteo: resultados.totalRegistros, monto: resultados.totalMonto }"
     textoDelTotal="Total declarado"
   />
-  <p class="ayuda">
-    @if (sinVales()) {
-      Sin vales en: {{ sinVales() }}.
-    }
-    Diferencia contra lo declarado: <span class="numero">{{ resultados.diferencia.conteo }}</span> vales ·
-    <span class="numero">{{ resultados.diferencia.monto | importe }}</span>.
-  </p>
+  @if (sinVales()) {
+    <p class="ayuda">En cero: {{ sinVales() }}.</p>
+  }
+  <!-- Los términos que no se explican solos, a un clic y sin tapar nada (F24) -->
+  <details class="definiciones">
+    <summary>Qué significa cada categoría</summary>
+    <dl>
+      @for (definicion of definiciones; track definicion.termino) {
+        <div>
+          <dt>{{ definicion.termino }}</dt>
+          <dd>{{ definicion.que }}</dd>
+        </div>
+      }
+    </dl>
+  </details>
 }

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { apiDeLaExportacion7 } from '../datos/exportacion-de-ejemplo';
+import { apiDeLaExportacion7, EXPORTACIONES_DEL_CORTE_7 } from '../datos/exportacion-de-ejemplo';
 import { conApiSintetica } from '../soporte/api-sintetica';
 
 test.describe('Archivo para el ERP (rediseño, plan §7)', () => {
@@ -32,9 +32,14 @@ test.describe('Archivo para el ERP (rediseño, plan §7)', () => {
     // Reescrita en el incremento 6 (AP-428): el control común (UXC-25) con las cuatro cifras del contrato y su veredicto
     const control = vista.getByRole('region', { name: 'Control contable' });
     await expect(control).toContainText('Cuadra al centavo');
+    // CP-RNF070-211: dentro de la sección, sin otro marco (F34, AP-476)
+    await expect(vista.locator('conc-control')).toHaveClass(/incrustado/);
     await expect(control.locator('.cifras .valor')).toHaveText(['USD 4.910,44', 'USD 668,47', 'USD 4.241,97', 'USD 0,00']);
     await expect(vista.locator('tbody tr')).toHaveCount(3);
-    await expect(page.getByRole('region', { name: 'Antes de generar' })).toContainText('Cumple: CORRIDA_CUADRA');
+    await expect(page.getByRole('region', { name: 'Antes de generar' })).toContainText('Cumple: la última corrida cuadra al centavo');
+    // CP-RNF070-242: las reglas por su nombre; una que el panel no conoce, con su código de reserva (UXI-11)
+    await expect(page.getByRole('region', { name: 'Antes de generar' })).not.toContainText('CORRIDA_CUADRA');
+    await expect(page.getByRole('region', { name: 'Antes de generar' })).toContainText('Cumple: LINEAS_COMPLETAS');
     expect(sinRespuesta).toEqual([]);
   });
 
@@ -47,7 +52,7 @@ test.describe('Archivo para el ERP (rediseño, plan §7)', () => {
     await expect(page.getByRole('region', { name: 'Antes de generar' })).toBeVisible();
     await expect(page.locator('.comprobante')).toHaveCount(3);
     await expect(page.getByRole('button', { name: 'Generar el archivo' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^Acciones/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Más acciones/ })).toHaveCount(0);
   });
 
   test('CP-RNF070-23 a 400 px la pantalla no se desplaza a lo ancho', async ({ page }) => {
@@ -57,4 +62,39 @@ test.describe('Archivo para el ERP (rediseño, plan §7)', () => {
     await expect(page.locator('.comprobante')).toHaveCount(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   });
+
+  test('CP-RNF070-200 al cerrar una ventana abierta desde el menú «Más acciones», el foco vuelve a él (F2, AP-476)', async ({ page }) => {
+    const depositada = { ...EXPORTACIONES_DEL_CORTE_7[0], estado: 'DEPOSITADA' };
+    const { sinRespuesta } = await conApiSintetica(page, { ...apiDeLaExportacion7(), 'GET /exportaciones': [depositada] });
+    await page.goto('/exportacion/7');
+
+    const acciones = page.getByRole('button', { name: `Más acciones de ${depositada.nombre}` });
+    await acciones.click();
+    await page.getByRole('menuitem', { name: 'Registrar rechazo' }).click();
+    const ventana = page.getByRole('dialog', { name: /Registrar el rechazo/ });
+    await expect(ventana).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(ventana).toHaveCount(0);
+    await expect(acciones).toBeFocused();
+    expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF070-228 la etiqueta flotante de un campo se ve a 12 px, el mínimo del panel (F40, AP-485)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { sinRespuesta } = await conApiSintetica(page, apiDeLaExportacion7());
+    await page.goto('/exportacion/7');
+    const campo = page.getByRole('textbox', { name: /Fecha contable/ });
+    await campo.fill('30/11/2026');
+    const etiqueta = page.locator('mat-form-field', { has: campo }).locator('.mdc-floating-label--float-above');
+    await expect(etiqueta).toBeVisible();
+    // El tamaño que se ve: el calculado por la escala con la que Material la encoge
+    const visto = await etiqueta.evaluate((nodo) => {
+      const estilo = getComputedStyle(nodo);
+      const escala = new DOMMatrixReadOnly(estilo.transform === 'none' ? undefined : estilo.transform).a;
+      return Number(estilo.fontSize.replace('px', '')) * escala;
+    });
+    expect(Math.round(visto * 10) / 10).toBeGreaterThanOrEqual(12);
+    expect(sinRespuesta).toEqual([]);
+  });
 });
+

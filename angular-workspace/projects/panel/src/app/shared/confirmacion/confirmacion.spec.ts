@@ -16,26 +16,18 @@ describe('Confirmacion (CUI-29)', () => {
     }).compileComponents();
   });
 
-  it('pide el motivo cuando la acción lo exige y devuelve lo escrito', async () => {
+  it('CP-RNF070-206 sin campo de motivo (todo motivo va por justificar()): confirmar devuelve verdadero (F23, AP-476)', async () => {
     const respuesta = confirmar(TestBed.inject(MatDialog), {
       titulo: 'Reprocesar los errores',
       consecuencia: 'Se vuelven a cruzar los errores abiertos.',
       accion: 'Reprocesar',
-      motivo: 'Motivo',
     });
     await Promise.resolve();
     TestBed.tick();
-    expect(document.querySelector('conc-confirmacion')?.textContent).toContain('Motivo (obligatorio)');
+    expect(document.querySelector('conc-confirmacion textarea')).toBeNull();
 
     boton('Reprocesar').click();
-    TestBed.tick();
-    expect(document.querySelector('conc-confirmacion mat-error')?.textContent).toContain('Escriba el motivo.');
-
-    const motivo = document.querySelector('conc-confirmacion textarea') as HTMLTextAreaElement;
-    motivo.value = ' Llegó el registro de caja ';
-    motivo.dispatchEvent(new Event('input'));
-    boton('Reprocesar').click();
-    expect(await respuesta).toEqual({ motivo: 'Llegó el registro de caja' });
+    expect(await respuesta).toBe(true);
   });
 
   it('muestra el resumen de lo que se confirma, con cada dato y su etiqueta', async () => {
@@ -55,7 +47,7 @@ describe('Confirmacion (CUI-29)', () => {
     expect(etiquetas).toEqual(['Vale', 'Regla']);
     expect(valores).toEqual(['450021', 'vale-cxc-por-fecha']);
     boton('Cancelar').click();
-    expect(await respuesta).toBeNull();
+    expect(await respuesta).toBe(false);
   });
 
   it('sin resumen, no hay lista de datos', async () => {
@@ -68,7 +60,7 @@ describe('Confirmacion (CUI-29)', () => {
     TestBed.tick();
     expect(document.querySelector('conc-confirmacion dl')).toBeNull();
     boton('Cancelar').click();
-    expect(await respuesta).toBeNull();
+    expect(await respuesta).toBe(false);
   });
 
   it('cancelar devuelve nulo', async () => {
@@ -80,6 +72,6 @@ describe('Confirmacion (CUI-29)', () => {
     await Promise.resolve();
     TestBed.tick();
     boton('Cancelar').click();
-    expect(await respuesta).toBeNull();
+    expect(await respuesta).toBe(false);
   });
 });

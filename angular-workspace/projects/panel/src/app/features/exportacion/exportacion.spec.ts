@@ -56,13 +56,13 @@ async function abrir(lista: ExportacionDeLaApi[] = [], opciones: OpcionesDeExpor
   return { fixture, http, elemento: fixture.nativeElement as HTMLElement };
 }
 
-/** Una acción de la fila: a la vista con dos o menos; si no, dentro del menú «Acciones», que se pinta fuera. */
+/** Una acción del archivo: el paso que sigue, a la vista; las demás, en «Más acciones», que se pinta fuera. */
 async function accion(fila: HTMLElement, texto: string, estable: () => Promise<unknown>): Promise<HTMLButtonElement> {
   const directa = boton(fila, texto);
   if (directa) {
     return directa;
   }
-  boton(fila, 'Acciones')?.click();
+  fila.querySelector<HTMLButtonElement>('conc-acciones-de-fila button')?.click();
   await estable();
   return Array.from(document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel button')).find(
     (b) => b.textContent?.trim() === texto,
@@ -135,7 +135,7 @@ describe('Exportacion', () => {
     fixture.detectChanges();
 
     const texto = elemento.textContent ?? '';
-    expect(texto).toContain('No cumple: ERRORES_ABIERTOS');
+    expect(texto).toContain('No cumple: sin errores abiertos, o se exporta solo lo conciliado — El corte tiene 4 errores abiertos');
     expect(texto).toContain('El corte tiene 4 errores abiertos');
     expect(texto).toContain('USD 479,70');
     expect(texto).toContain('Cuadra al centavo');
@@ -153,14 +153,20 @@ describe('Exportacion', () => {
     const { fixture, http, elemento } = await abrir([GENERADA, contabilizada]);
     const filas = elemento.querySelectorAll('.comprobante');
     expect(filas[0].textContent).toContain('Marcar entregado');
-    expect(filas[0].textContent).toContain('Anular');
+    // «Anular», separado en «Más acciones» (UXI-26)
+    expect(filas[0].textContent).not.toContain('Anular');
+    expect(filas[0].querySelector('conc-acciones-de-fila button')?.getAttribute('aria-label')).toBe(
+      `Más acciones de ${GENERADA.nombre}`,
+    );
     expect(filas[0].textContent).not.toContain('Registrar documento');
     expect(filas[1].textContent).toContain('BC-0001');
-    expect(filas[1].textContent).not.toContain('Anular');
+    expect(filas[1].querySelector('conc-acciones-de-fila')).toBeNull();
     expect(filas[1].textContent).not.toContain('Marcar entregado');
     expect(filas[1].querySelector('[aria-current="step"]')?.textContent).toContain('Contabilizado');
 
-    boton(filas[0] as HTMLElement, 'Anular')?.click();
+    (await accion(filas[0] as HTMLElement, 'Anular', () => fixture.whenStable())).click();
+    await fixture.whenStable();
+    await new Promise((listo) => setTimeout(listo, 0));
     await fixture.whenStable();
     const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
     expect(dialogo.textContent).toContain('cxc-diners-2026-11-16-2026-12-03.csv');
@@ -176,6 +182,18 @@ describe('Exportacion', () => {
       motivo: 'Se generó con la fecha equivocada',
       confirmaNoImportadaEnErp: true,
     });
+  });
+
+  it('CP-RNF070-241 el ciclo del archivo va en vertical con lo que se sabe: cuándo se generó y cuándo se contabilizó (UXI-26)', async () => {
+    const { elemento } = await abrir([
+      { ...GENERADA, estado: 'CONTABILIZADA', generadaAt: '2026-12-16T16:05:00Z', contabilizadoAt: '2026-12-17T15:00:00Z', numeroDocumentoErp: 'BC-0001' },
+    ]);
+    const pasos = Array.from(elemento.querySelectorAll('.ciclo li')).map((paso) => paso.textContent?.replace(/\s+/g, ' ').trim());
+    expect(pasos).toEqual([
+      'Hecho: Generado 16-dic-2026 11:05',
+      'Hecho: Entregado al ERP',
+      'Hecho: Contabilizado 17-dic-2026 10:00',
+    ]);
   });
 
   it('CP-RNF070-41 sin líneas por exportar, «Generar» se deshabilita y dice por qué, aunque no queden errores', async () => {
@@ -279,6 +297,8 @@ describe('Exportacion', () => {
     const depositada: ExportacionDeLaApi = { ...GENERADA, estado: 'DEPOSITADA' };
     const { fixture, http, elemento } = await abrir([depositada]);
     (await accion(elemento.querySelector('.comprobante') as HTMLElement, 'Registrar rechazo', () => fixture.whenStable())).click();
+    await fixture.whenStable();
+    await new Promise((listo) => setTimeout(listo, 0));
     await fixture.whenStable();
     const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
     const detalle = dialogo.querySelector('textarea') as HTMLTextAreaElement;

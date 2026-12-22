@@ -35,9 +35,8 @@ import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { formatearFecha, formatearFechaHora, formatearImporte } from '../../shared/formato/formatos';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { DatosDeLaEleccion, ElegirCandidata } from './elegir-candidata';
-import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { Paginacion } from '../../shared/paginacion/paginacion';
-import { ANCHO_DE_DIALOGO } from '../../shared/medidas/medidas';
+import { abrirDialogo } from '../../shared/dialogo/abrir-dialogo';
 
 const TAMANO_DE_PAGINA = 50;
 
@@ -111,43 +110,48 @@ const LISTA_EN_LA_DIRECCION = {
 
     .contador {
       margin: 0;
-      padding: 2px 10px;
+      padding: var(--conc-espacio-1) var(--conc-espacio-2);
       border-radius: var(--conc-radio-pildora);
       background: var(--conc-advertencia-contenedor);
       color: var(--conc-advertencia);
-      font-size: 0.75rem;
-      line-height: 1.25rem;
+      font-size: var(--conc-tamano-leyenda);
+      line-height: var(--conc-interlinea-cuerpo);
       font-weight: 600;
     }
-    .regla {
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-      margin: -8px 0 20px;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+    .explicacion {
+      margin: calc(-1 * var(--conc-espacio-2)) 0 var(--conc-espacio-5);
+      font: var(--conc-tipo-ayuda);
       color: var(--conc-texto-secundario);
     }
-    .regla conc-icono {
-      flex: none;
-      margin-top: 1px;
+    .explicacion summary {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--conc-espacio-1);
+      cursor: pointer;
+    }
+    .explicacion[open] summary conc-icono {
+      transform: rotate(90deg);
+    }
+    .explicacion p {
+      max-width: 75ch;
+      margin: var(--conc-espacio-2) 0 0;
     }
     .cuantos {
-      margin: 0 0 8px;
+      margin: 0 0 var(--conc-espacio-2);
     }
     .elegir-todos {
-      margin-bottom: 8px;
+      margin-bottom: var(--conc-espacio-2);
     }
     .cruces {
       display: grid;
-      gap: 16px;
+      gap: var(--conc-espacio-4);
       margin: 0;
       padding: 0;
       list-style: none;
     }
     .cruce {
       min-width: 0;
-      padding: 16px 20px;
+      padding: var(--conc-espacio-4) var(--conc-espacio-5);
       background: var(--conc-superficie);
       border: 1px solid var(--conc-borde);
       border-radius: var(--conc-radio-tarjeta);
@@ -160,38 +164,44 @@ const LISTA_EN_LA_DIRECCION = {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px 12px;
+      gap: var(--conc-espacio-2) var(--conc-espacio-3);
     }
     .cabecera h2 {
       margin: 0;
-      font-size: 1rem;
-      line-height: 1.5rem;
+      font-size: var(--conc-tamano-subtitulo);
+      line-height: var(--conc-interlinea-subtitulo);
       font-weight: 600;
     }
     .regla-del-cruce {
-      margin-left: auto;
-      font-size: 0.8125rem;
+      margin: var(--conc-espacio-3) 0 0;
+      font: var(--conc-tipo-ayuda);
       color: var(--conc-texto-secundario);
     }
-    .por-que {
+    .distinto {
       display: flex;
       align-items: flex-start;
-      gap: 8px;
-      margin: 12px 0;
-      padding: 8px 12px;
-      border-radius: var(--conc-radio-control);
-      background: var(--conc-advertencia-contenedor);
-      color: var(--conc-advertencia);
+      gap: var(--conc-espacio-2);
+      margin: var(--conc-espacio-2) 0 0;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
     }
-    .por-que conc-icono {
+    .distinto conc-icono {
       flex: none;
       margin-top: 1px;
+      color: var(--conc-advertencia);
+    }
+    .valor-distinto {
+      font-weight: var(--conc-peso-semi);
+      color: var(--conc-peligro);
+    }
+    .por-que {
+      margin: 0 0 var(--conc-espacio-2);
     }
     .desplegar {
       height: auto;
       min-height: 40px;
-      margin: 0 0 8px;
-      padding-block: 8px;
+      margin: 0 0 var(--conc-espacio-2);
+      padding-block: var(--conc-espacio-2);
       justify-content: flex-start;
       text-align: start;
     }
@@ -202,7 +212,7 @@ const LISTA_EN_LA_DIRECCION = {
       transform: rotate(90deg);
     }
     .lote-del-cruce {
-      font-size: 0.8125rem;
+      font-size: var(--conc-tamano-ayuda);
       color: var(--conc-texto-secundario);
     }
     .difiere {
@@ -212,25 +222,25 @@ const LISTA_EN_LA_DIRECCION = {
     }
     conc-resultado-de-lote {
       display: block;
-      margin-bottom: 16px;
+      margin-bottom: var(--conc-espacio-4);
     }
     .error-del-cruce {
-      margin-top: 12px;
+      margin-top: var(--conc-espacio-3);
     }
     .importe-del-titulo {
       font-variant-numeric: tabular-nums;
     }
     .otras {
-      margin-top: 16px;
+      margin-top: var(--conc-espacio-4);
     }
     .otras h3 {
-      margin: 0 0 8px;
-      font-size: 0.875rem;
-      line-height: 1.25rem;
+      margin: 0 0 var(--conc-espacio-2);
+      font-size: var(--conc-tamano-cuerpo);
+      line-height: var(--conc-interlinea-cuerpo);
       font-weight: 600;
     }
     .otras p {
-      margin: 8px 0 0;
+      margin: var(--conc-espacio-2) 0 0;
     }
     .no-coincide {
       font-weight: 600;
@@ -240,8 +250,8 @@ const LISTA_EN_LA_DIRECCION = {
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px 16px;
-      margin-top: 12px;
+      gap: var(--conc-espacio-2) var(--conc-espacio-4);
+      margin-top: var(--conc-espacio-3);
     }
     .pie .acciones {
       margin-left: auto;
@@ -271,14 +281,6 @@ export class CrucesPropuestos implements OnInit {
   ];
 
   protected readonly corte = computed(() => Number(this.corteId()));
-  private readonly cortesConocidos = inject(CortesConocidos);
-  /** El título y el contexto con el liquidador y las fechas del corte, como el prototipo (iteración 2, 1.6). */
-  protected readonly titulo = computed(() =>
-    tituloConLiquidador('Cruces por confirmar', this.cortesConocidos.delCorte(this.corte())),
-  );
-  protected readonly contexto = computed(() =>
-    contextoDelCorte(this.cortesConocidos.delCorte(this.corte()), 'lo que el motor propone y solo se concilia cuando una persona lo confirma'),
-  );
   /**
    * Los estados en tarjetas de grupo (UXC-27), cada uno con el total que da el servidor (`totalElements`); sin cifra
    * mientras no llega o si no se pudo pedir. «Por confirmar» pide acción cuando tiene alguno.
@@ -348,9 +350,9 @@ export class CrucesPropuestos implements OnInit {
     this.desplegados.set(nuevos);
   }
 
-  /** En qué no coincide el vale con la cuenta por cobrar, según el servidor: lo que se ve con el cruce cerrado. */
-  protected enQueNoCoincide(cruce: CrucePropuesto): string {
-    return cruce.noCoinciden.length === 0 ? 'Coincide en todos los datos que se comparan' : `No coincide: ${datosEnPalabras(cruce.noCoinciden)}`;
+  /** Los datos que no coinciden según el servidor, con sus dos valores: lo que se ve con el cruce cerrado (UXI-24). */
+  protected queDifiere(cruce: CrucePropuesto): FilaDeComparacion[] {
+    return this.comparacion(cruce).filter((fila) => fila.coincide === false);
   }
 
   /** Por qué el cruce espera a una persona: la otra cuenta por cobrar de otro importe, la fecha o lo que no coincide. */
@@ -486,19 +488,12 @@ export class CrucesPropuestos implements OnInit {
     });
   }
 
+  /** La ventana se abre enseguida y pide las candidatas ella misma (F7, AP-476): su carga y su error van dentro. */
   protected async elegirOtra(cruce: CrucePropuesto): Promise<void> {
-    let candidatas;
-    try {
-      candidatas = (await firstValueFrom(this.api.candidatas(cruce.matchId))).candidatas;
-    } catch (error) {
-      this.error.set(diagnosticoDe(error));
-      return;
-    }
-    const elegida = await firstValueFrom(
-      this.dialogo
-        .open<ElegirCandidata, DatosDeLaEleccion, number>(ElegirCandidata, { data: { cruce, candidatas }, width: ANCHO_DE_DIALOGO.grande })
-        .afterClosed(),
-    );
+    const elegida = await abrirDialogo<ElegirCandidata, DatosDeLaEleccion, number>(this.dialogo, ElegirCandidata, 'grande', {
+      cruce,
+      candidatas: () => this.api.candidatas(cruce.matchId),
+    });
     if (typeof elegida !== 'number') {
       return;
     }
@@ -514,7 +509,8 @@ export class CrucesPropuestos implements OnInit {
   protected async rechazar(cruce: CrucePropuesto): Promise<void> {
     const indice = this.indiceDe(cruce);
     const motivo = await justificar(this.dialogo, {
-      titulo: 'Rechazar el cruce propuesto',
+      titulo: cruce.vale.voucher ? `Rechazar el cruce del vale ${cruce.vale.voucher}` : 'Rechazar el cruce propuesto',
+      sobretitulo: `Vale ${cruce.vale.voucher ?? '—'} · ${formatearImporte(cruce.vale.valor)}`,
       consecuencia:
         'El vale vuelve a la bandeja de errores y este par no se vuelve a proponer. Queda quién lo rechazó y por qué.',
       objeto: this.resumen(cruce).map((dato) => `${dato.etiqueta}: ${dato.valor}`),
@@ -551,7 +547,7 @@ export class CrucesPropuestos implements OnInit {
         'Cada vale queda conciliado con su cuenta por cobrar y entra en el archivo para el ERP. Queda quién los confirmó.',
       accion: 'Confirmar',
     });
-    if (respuesta === null) {
+    if (!respuesta) {
       return;
     }
     await this.hacer(null, async () => {
@@ -585,7 +581,7 @@ export class CrucesPropuestos implements OnInit {
           `asiento ${cuentaPorCobrar.asiento ?? '—'}, ${formatearFecha(cuentaPorCobrar.fecha)}, ` +
           `${formatearImporte(cuentaPorCobrar.valor)}, autorización ${cuentaPorCobrar.autorizacion ?? '—'}`,
       },
-      { etiqueta: 'Regla', valor: cruce.regla },
+      { etiqueta: 'Regla del pack', valor: cruce.regla },
       { etiqueta: 'Por qué espera a una persona', valor: this.porQue(cruce) },
     ];
   }

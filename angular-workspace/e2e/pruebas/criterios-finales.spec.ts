@@ -76,7 +76,7 @@ test.describe('Criterios de aceptación del rediseño en todas las pantallas', (
         pantalla.nombre === 'acceso'
           ? page.getByRole('textbox', { name: /correo/i })
           : pantalla.ruta.includes('rastro=')
-            ? page.getByRole('dialog', { name: /^Rastro del error/ })
+            ? page.getByRole('dialog', { name: /^Rastro del error/ }).getByRole('button', { name: 'Cerrar el rastro' })
             : page.getByRole('heading', { level: 1 });
       await expect(destino).toBeFocused();
       await page.waitForLoadState('networkidle');

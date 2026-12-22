@@ -81,7 +81,7 @@ export interface FilaDeComparacion {
     .llave {
       display: inline-block;
       margin-left: var(--conc-espacio-1);
-      padding: 0 6px;
+      padding: 0 var(--conc-espacio-1);
       border-radius: var(--conc-radio-pildora);
       font: var(--conc-tipo-leyenda);
       color: var(--conc-texto);

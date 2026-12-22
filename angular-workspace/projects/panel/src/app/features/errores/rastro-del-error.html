@@ -1,16 +1,16 @@
 @if (rastro().comparacion; as comparacion) {
   <section aria-labelledby="rastro-comparacion">
-    <h3 id="rastro-comparacion">Lo que dice el banco y lo que dice AX</h3>
+    <h3 id="rastro-comparacion">Lo que dice el banco y lo que dice el ERP</h3>
     <p>{{ rastro().error.quePaso | importesLegibles }}</p>
     <div class="caja-tabla">
       <table class="tabla comparacion">
-        <caption class="solo-lector">El vale del banco y los registros de AX; lo que no coincide va resaltado</caption>
+        <caption class="solo-lector">El vale del banco y los registros del ERP; lo que no coincide va resaltado</caption>
         <thead>
           <tr>
             <th scope="col">Dato</th>
             <th scope="col">Banco</th>
             @for (cuenta of comparacion.cuentas; track cuenta.partidaId) {
-              <th scope="col">AX <span class="mono asiento">{{ cuenta.asiento ?? 'sin asiento' }}</span></th>
+              <th scope="col">ERP <span class="mono asiento">{{ cuenta.asiento ?? 'sin asiento' }}</span></th>
             }
           </tr>
         </thead>
@@ -98,7 +98,7 @@
   <dl>
     <dt>Corrida</dt>
     <dd>{{ rastro().busqueda.corridaId ?? '—' }}</dd>
-    <dt>Reporte de AX</dt>
+    <dt>Reporte del ERP</dt>
     <dd>
       @if (rastro().busqueda.reporteAx; as reporte) {
         {{ reporte.nombre }}, cargado el {{ reporte.recibidoAt | fechaHora }}
@@ -119,7 +119,7 @@
     <p>
       {{
         rastro().comparacion === null
-          ? 'Ninguna cuenta por cobrar del reporte de AX con esos datos.'
+          ? 'Ninguna cuenta por cobrar del reporte del ERP con esos datos.'
           : 'Ninguna cuenta por cobrar con esos datos. La más parecida está arriba, junto al vale.'
       }}
     </p>

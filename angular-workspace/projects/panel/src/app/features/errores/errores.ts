@@ -3,7 +3,6 @@ import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { lineaDeFiltros } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
-import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, OnInit, signal, untracked } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -37,11 +36,10 @@ import { ConciliarVariasLineas } from './conciliar-varias-lineas';
 import { RastroDelError } from './rastro-del-error';
 import { OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
-import { PanelLateral } from '../../shared/panel-lateral/panel-lateral';
-import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
+import { PANEL_ENCIMA, PanelLateral } from '../../shared/panel-lateral/panel-lateral';
 import { Paginacion } from '../../shared/paginacion/paginacion';
 import { enColaEnPalabras } from '../../shared/formato/cola';
-import { ANCHO_DE_DIALOGO } from '../../shared/medidas/medidas';
+import { abrirDialogo } from '../../shared/dialogo/abrir-dialogo';
 import { ProgresoService, Seguimiento } from '../../core/progreso/progreso';
 import { Alerta } from '../../shared/alerta/alerta';
 import { BarraDeSeleccion } from '../../shared/barra-de-seleccion/barra-de-seleccion';
@@ -52,6 +50,11 @@ import { FilaNoHecha, ResultadoDeLote } from '../../shared/resultado-de-lote/res
 import { GrupoDeLista, TarjetasDeGrupo } from '../../shared/tarjetas-de-grupo/tarjetas-de-grupo';
 import { CorteActual } from '../corte/corte-actual';
 import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
+import { Proceso } from '../../shared/proceso/proceso';
+import { Importe } from '../../shared/importe/importe';
+import { AccionDeFila, AccionesDeFila } from '../../shared/acciones-de-fila/acciones-de-fila';
+import { Densidad, DensidadDeTablas } from '../../shared/densidad/densidad';
+import { Filtros } from '../../shared/filtros/filtros';
 
 const TAMANO_DE_PAGINA = 50;
 
@@ -73,7 +76,7 @@ const RESULTADO_DE_LA_ACCION: Record<AccionDeError, string> = {
   DESCARTAR: 'Errores descartados:',
   MARCAR_INVESTIGACION: 'Errores tomados para investigar:',
   DERIVAR_SOBRANTE: 'Errores derivados a sobrante:',
-  CONCILIAR_VARIAS_LINEAS: 'Errores conciliados con sus líneas de AX:',
+  CONCILIAR_VARIAS_LINEAS: 'Errores conciliados con sus líneas del ERP:',
   ACEPTAR_AJUSTE: 'Diferencias aceptadas:',
 } as Record<AccionDeError, string>;
 
@@ -92,6 +95,12 @@ const NO_DISPONIBLES = [
 @Component({
   selector: 'conc-errores',
   imports: [
+    MatProgressBarModule,
+    AccionesDeFila,
+    Densidad,
+    Filtros,
+    Importe,
+    Proceso,
     ImportesLegiblesPipe,
     Alerta,
     BarraDeSeleccion,
@@ -105,15 +114,13 @@ const NO_DISPONIBLES = [
     Cargando,
     EstadoVacio,
     EtiquetaDeEstado,
-    ImportePipe,
     RouterLink,
     MatButtonModule,
     MatCheckboxModule,
     MatFormFieldModule,
     MatSelectModule,
     ReactiveFormsModule,
-    MatProgressBarModule,
-  ],
+    ],
   templateUrl: './errores.html',
   styleUrl: './errores.scss',
 })
@@ -139,14 +146,6 @@ export class Errores implements OnInit {
   readonly rastro = input<string>();
 
   protected readonly corte = computed(() => Number(this.corteId()));
-  private readonly cortesConocidos = inject(CortesConocidos);
-  /** El título y el contexto con el liquidador y las fechas del corte, como el prototipo (iteración 2, 1.6). */
-  protected readonly titulo = computed(() =>
-    tituloConLiquidador('Errores', this.cortesConocidos.delCorte(this.corte())),
-  );
-  protected readonly contexto = computed(() =>
-    contextoDelCorte(this.cortesConocidos.delCorte(this.corte()), 'lo que el motor no pudo conciliar, por motivo, con qué hacer en cada caso'),
-  );
   protected readonly resumen = signal<ResumenDeErrores | null>(null);
   protected readonly motivo = signal<string | null>(this.enLaDireccion.motivo);
   /** El nombre del motivo filtrado, como lo dice el catálogo, y no su código (AP-271). */
@@ -156,6 +155,18 @@ export class Errores implements OnInit {
   });
   /** El estado elegido; vacío es «Todos los estados», que la lista muestra (con `null`, `mat-select` quedaría en blanco). */
   protected readonly estado = new FormControl(this.enLaDireccion.estado ?? '', { nonNullable: true });
+  /** El estado aplicado, como señal, para los chips de los filtros. */
+  private readonly estadoElegido = signal(this.estado.value);
+  protected readonly densidad = inject(DensidadDeTablas);
+  /** Los filtros aplicados, en palabras, en el orden en que `quitarFiltro` los quita (UXI-08). */
+  private readonly aplicados = computed(() => {
+    const estado = this.estadoElegido();
+    return [
+      ...(this.motivo() === null ? [] : [{ clave: 'motivo' as const, texto: `Motivo: ${this.nombreDelMotivo()}` }]),
+      ...(estado ? [{ clave: 'estado' as const, texto: `Estado: ${estadoLegible('error', estado).etiqueta}` }] : []),
+    ];
+  });
+  protected readonly activos = computed(() => this.aplicados().map((aplicado) => aplicado.texto));
   /** Los estados como chips, sin conteo: el backend no lo da por estado (C6). */
   protected readonly opcionesDeEstado: OpcionDeFiltro[] = [
     { valor: '', texto: 'Todos los estados' },
@@ -165,7 +176,30 @@ export class Errores implements OnInit {
   protected readonly rastroAbierto = signal<RastroDeError | null>(null);
   protected readonly errorDelRastro = signal<number | null>(null);
   protected readonly pagina = signal<Pagina<ErrorDeConciliacion> | null>(null);
+  /** La fila del error del rastro, si está en la página: sus acciones van al pie del panel (F15, AP-476). */
+  protected readonly filaDelRastro = computed(
+    () => this.pagina()?.content.find((fila) => fila.id === this.errorDelRastro()) ?? null,
+  );
+  /**
+   * El título del rastro lleva su identificador, el vale, y su motivo; «Rastro del error» va de sobretítulo (DESIGN.md,
+   * Paneles laterales · Anatomía; F14, AP-476). El vale, del rastro o de su fila; sin él, solo el motivo.
+   */
+  protected readonly tituloDelRastro = computed(() => {
+    const rastro = this.rastroAbierto();
+    if (!rastro) {
+      return '';
+    }
+    const vale = rastro.comparacion?.vale.voucher ?? this.filaDelRastro()?.voucher ?? null;
+    return vale ? `Vale ${vale} · ${rastro.error.etiqueta}` : rastro.error.etiqueta;
+  });
   protected readonly error = signal<Diagnostico | null>(null);
+  /**
+   * La lista se carga aparte del resumen (F4 de la fase 04, AP-476): mientras llega, su esqueleto; si falla, su error en
+   * su sitio, con «Volver a intentar» que recarga solo la lista; al cambiar de filtro o de página, la que se ve se queda,
+   * atenuada, con una barra arriba (DESIGN.md, Estados de carga).
+   */
+  protected readonly cargandoLaLista = signal(false);
+  protected readonly errorDeLaLista = signal<Diagnostico | null>(null);
   protected readonly puedeOperar = signal(false);
   protected readonly seleccion = signal<ReadonlySet<number>>(new Set());
   /** El resultado de la última acción, fila por fila (UXC-29). */
@@ -258,6 +292,27 @@ export class Errores implements OnInit {
     this.errorDelRastro.set(null);
   }
 
+  /**
+   * Una acción desde el pie del rastro (F15, AP-476): la misma de la fila. Encima, el panel se cierra antes de abrir la
+   * ventana (DESIGN.md, Sin ventanas anidadas) y el foco vuelve a su fila; al lado, se queda abierto y, si la acción se
+   * hizo, muestra el rastro al día.
+   */
+  protected async desdeElRastro(accion: (fila: ErrorDeConciliacion) => Promise<void>): Promise<void> {
+    const fila = this.filaDelRastro();
+    if (!fila) {
+      return;
+    }
+    if (typeof matchMedia === 'function' && matchMedia(PANEL_ENCIMA).matches) {
+      this.cerrarRastro();
+      await new Promise<void>((listo) => afterNextRender(() => listo(), { injector: this.inyector }));
+    }
+    const antes = this.pagina();
+    await accion.call(this, fila);
+    if (this.errorDelRastro() === fila.id && this.pagina() !== antes) {
+      await this.abrirRastro(fila.id);
+    }
+  }
+
   /** Si la lista tiene algún filtro: solo entonces un vacío es «sin resultados» (plan de la iteración 2, 1.2). */
   protected hayFiltros(): boolean {
     return this.motivo() !== null || !!this.estado.value;
@@ -275,6 +330,41 @@ export class Errores implements OnInit {
     return lineaDeFiltros(filtros);
   }
 
+  protected quitarFiltro(indice: number): void {
+    const clave = this.aplicados()[indice]?.clave;
+    if (clave === 'motivo') {
+      void this.verPagina(null, 0);
+    } else if (clave === 'estado') {
+      this.estado.setValue('');
+    }
+  }
+
+  /**
+   * La acción a la vista de una fila, la que resuelve el error, y las demás, con «Ver vale», en «Más acciones» (DESIGN.md,
+   * Tablas financieras, regla 6). Qué se puede hacer lo dice el servidor. Nulo si no hay nada que tratar.
+   */
+  protected accionesDe(fila: ErrorDeConciliacion): { principal: AccionDeFila; demas: AccionDeFila[] } | null {
+    if (!this.puedeOperar()) {
+      return null;
+    }
+    const posibles: [AccionDeError, string, (fila: ErrorDeConciliacion) => Promise<void>][] = [
+      ['ACEPTAR_AJUSTE', 'Aceptar la diferencia', (elegida) => this.aceptarDiferencia(elegida)],
+      ['CONCILIAR_VARIAS_LINEAS', 'Conciliar con sus líneas', (elegida) => this.conciliarVariasLineas(elegida)],
+      ['MARCAR_INVESTIGACION', 'Tomar', (elegida) => this.tomar(elegida)],
+    ];
+    const [principal, ...demas] = posibles
+      .filter(([accion]) => fila.accionesDisponibles.includes(accion))
+      .map(([, texto, ejecutar]) => ({ texto, deshabilitada: this.trabajando(), ejecutar: () => void ejecutar(fila) }));
+    if (!principal) {
+      return null;
+    }
+    const verVale = {
+      texto: 'Ver vale',
+      ejecutar: () => void this.router.navigate(['/cortes', this.corteId(), 'vales', fila.transaccionId]),
+    };
+    return { principal, demas: [...demas, verVale] };
+  }
+
   protected limpiarFiltros(): void {
     this.estado.setValue('', { emitEvent: false });
     void this.verPagina(null, 0);
@@ -282,6 +372,7 @@ export class Errores implements OnInit {
 
   protected async verPagina(motivo: string | null, numero: number): Promise<void> {
     this.motivo.set(motivo);
+    this.estadoElegido.set(this.estado.value);
     this.seleccion.set(new Set());
     void this.router.navigate([], {
       relativeTo: this.ruta,
@@ -289,13 +380,28 @@ export class Errores implements OnInit {
       queryParamsHandling: 'merge',
       replaceUrl: false,
     });
+    this.cargandoLaLista.set(true);
+    this.errorDeLaLista.set(null);
     try {
       this.pagina.set(
         await firstValueFrom(this.cortes.errores(this.corte(), motivo, numero, TAMANO_DE_PAGINA, this.estado.value || null)),
       );
     } catch (error) {
-      this.error.set(diagnosticoDe(error));
+      this.errorDeLaLista.set(diagnosticoDe(error));
+    } finally {
+      this.cargandoLaLista.set(false);
     }
+  }
+
+  /** «Volver a intentar» de la lista: la misma página con los mismos filtros, sin recargar el resto. */
+  protected reintentarLaLista(): void {
+    void this.verPagina(this.motivo(), this.pagina()?.page ?? this.paginaPedida);
+  }
+
+  /** «Volver a intentar» de la pantalla, cuando no llegó ni el resumen. */
+  protected reintentar(): void {
+    this.error.set(null);
+    void this.recargar();
   }
 
   protected elegir(fila: ErrorDeConciliacion, elegido: boolean): void {
@@ -346,11 +452,7 @@ export class Errores implements OnInit {
   /** DLG-08: el vale se declara sobrante y se registra con su texto contable (RB-23; AP-225). */
   protected async derivarASobrante(): Promise<void> {
     const ids = [...this.seleccion()];
-    const confirmado = await firstValueFrom(
-      this.dialogo
-        .open<ConfirmarDerivacion, number, boolean>(ConfirmarDerivacion, { data: ids.length, width: ANCHO_DE_DIALOGO.mediano })
-        .afterClosed(),
-    );
+    const confirmado = await abrirDialogo<ConfirmarDerivacion, number, boolean>(this.dialogo, ConfirmarDerivacion, 'pequeno', ids.length);
     if (confirmado) {
       await this.aplicar(ids, 'DERIVAR_SOBRANTE');
     }
@@ -361,10 +463,11 @@ export class Errores implements OnInit {
    * Uno a uno y con su justificación.
    */
   protected async conciliarVariasLineas(fila: ErrorDeConciliacion): Promise<void> {
-    const justificacion = await firstValueFrom(
-      this.dialogo
-        .open<ConciliarVariasLineas, ErrorDeConciliacion, string>(ConciliarVariasLineas, { data: fila, width: ANCHO_DE_DIALOGO.mediano })
-        .afterClosed(),
+    const justificacion = await abrirDialogo<ConciliarVariasLineas, ErrorDeConciliacion, string>(
+      this.dialogo,
+      ConciliarVariasLineas,
+      'mediano',
+      fila,
     );
     if (justificacion) {
       await this.aplicar([fila.id], 'CONCILIAR_VARIAS_LINEAS', justificacion, null, true);
@@ -375,13 +478,11 @@ export class Errores implements OnInit {
    * Una diferencia de valor, desde su fila: la analista elige qué importe va al ERP y lo justifica (AP-367). Uno a uno.
    */
   protected async aceptarDiferencia(fila: ErrorDeConciliacion): Promise<void> {
-    const decision = await firstValueFrom(
-      this.dialogo
-        .open<AceptarDiferencia, ErrorDeConciliacion, DiferenciaAceptada>(AceptarDiferencia, {
-          data: fila,
-          width: ANCHO_DE_DIALOGO.mediano,
-        })
-        .afterClosed(),
+    const decision = await abrirDialogo<AceptarDiferencia, ErrorDeConciliacion, DiferenciaAceptada>(
+      this.dialogo,
+      AceptarDiferencia,
+      'mediano',
+      fila,
     );
     if (decision) {
       await this.aplicar([fila.id], 'ACEPTAR_AJUSTE', decision.justificacion, decision.importeAlErp, true);
@@ -416,13 +517,11 @@ export class Errores implements OnInit {
   }
 
   protected async reprocesar(): Promise<void> {
-    const confirmado = await firstValueFrom(
-      this.dialogo
-        .open<ConfirmarReproceso, number, boolean>(ConfirmarReproceso, {
-          data: this.resumen()?.pendientes ?? 0,
-          width: ANCHO_DE_DIALOGO.mediano,
-        })
-        .afterClosed(),
+    const confirmado = await abrirDialogo<ConfirmarReproceso, number, boolean>(
+      this.dialogo,
+      ConfirmarReproceso,
+      'pequeno',
+      this.resumen()?.pendientes ?? 0,
     );
     if (!confirmado) {
       return;

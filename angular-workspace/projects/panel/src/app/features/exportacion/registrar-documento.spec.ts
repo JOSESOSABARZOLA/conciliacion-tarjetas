@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
-import { DocumentoDelErp, RegistrarDocumento } from './registrar-documento';
+import { DatosDelRegistro, DocumentoDelErp, RegistrarDocumento } from './registrar-documento';
 
 function campo(etiqueta: string): HTMLInputElement {
   const contenedor = Array.from(document.querySelectorAll('conc-registrar-documento mat-form-field')).find((c) =>
@@ -25,7 +25,9 @@ function boton(texto: string): HTMLButtonElement {
 
 /** Abre el diálogo y espera a que se pinte; devuelve la respuesta por llegar, en un objeto para no esperarla aquí. */
 async function abrir(): Promise<{ respuesta: Promise<DocumentoDelErp | undefined> }> {
-  const referencia = TestBed.inject(MatDialog).open<RegistrarDocumento, unknown, DocumentoDelErp>(RegistrarDocumento);
+  const referencia = TestBed.inject(MatDialog).open<RegistrarDocumento, DatosDelRegistro, DocumentoDelErp>(RegistrarDocumento, {
+    data: { archivo: 'CONC-SINT-001.csv' },
+  });
   const respuesta = firstValueFrom(referencia.afterClosed());
   await Promise.resolve();
   TestBed.tick();
@@ -47,8 +49,26 @@ describe('RegistrarDocumento (EST-07)', () => {
     boton('Registrar').click();
     TestBed.tick();
     const errores = Array.from(document.querySelectorAll('conc-registrar-documento mat-error')).map((e) => e.textContent?.trim());
-    expect(errores).toEqual(['Escriba el número de documento.', 'Elija la fecha de importación.']);
+    expect(errores).toEqual([
+      'Escriba el número de documento que dio el ERP: es obligatorio.',
+      'Elija la fecha en que el ERP lo importó: es obligatoria.',
+    ]);
+    expect(document.querySelectorAll('conc-registrar-documento mat-error conc-icono').length).toBe(2);
     expect(document.querySelector('conc-registrar-documento')).not.toBeNull();
+  });
+
+  it('CP-RNF070-205 dice sobre qué archivo registra y que no se puede deshacer, antes de los campos (F8, F9 y F13, AP-476)', async () => {
+    await abrir();
+    const ventana = document.querySelector('conc-registrar-documento') as HTMLElement;
+    expect(ventana.querySelector('.sobretitulo')?.textContent?.trim()).toBe('CONC-SINT-001.csv');
+    const alerta = ventana.querySelector('conc-alerta') as HTMLElement;
+    expect(alerta.querySelector('.titulo')?.textContent?.trim()).toBe('No se puede deshacer');
+    expect(alerta.compareDocumentPosition(ventana.querySelector('mat-form-field') as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const etiquetas = Array.from(ventana.querySelectorAll('mat-label')).map((etiqueta) => etiqueta.textContent?.trim());
+    expect(etiquetas).toEqual(['Número de documento (obligatorio)', 'Fecha de importación (obligatorio)']);
+    // Sin el asterisco de Material: lo dice la etiqueta
+    expect(ventana.querySelector('.mat-mdc-form-field-required-marker')).toBeNull();
+    boton('Cancelar').click();
   });
 
   it('CP-RNF075-15 un número de solo espacios no vale', async () => {

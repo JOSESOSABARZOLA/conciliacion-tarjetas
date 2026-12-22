@@ -47,22 +47,22 @@ export interface Diagnostico {
   `,
   styles: `
     .diagnostico {
-      margin: 1rem 0;
-      padding: 1rem;
-      border-left: 4px solid var(--mat-sys-error);
+      margin: var(--conc-espacio-4) 0;
+      padding: var(--conc-espacio-4);
+      border-left: var(--conc-acento-ancho) solid var(--conc-barra-peligro);
       border-radius: var(--conc-radio-pequeno);
-      background: var(--mat-sys-error-container);
-      color: var(--mat-sys-on-error-container);
+      background: var(--conc-peligro-contenedor);
+      color: var(--conc-peligro);
     }
     .que-paso {
       display: flex;
       align-items: center;
-      gap: 0.4rem;
-      margin: 0 0 0.5rem;
-      font: var(--mat-sys-title-medium);
+      gap: var(--conc-espacio-2);
+      margin: 0 0 var(--conc-espacio-2);
+      font: var(--conc-tipo-subtitulo);
     }
     p {
-      margin: 0.25rem 0;
+      margin: var(--conc-espacio-1) 0;
     }
   `,
 })

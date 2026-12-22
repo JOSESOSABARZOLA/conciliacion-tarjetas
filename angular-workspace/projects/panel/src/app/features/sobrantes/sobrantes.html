@@ -1,6 +1,6 @@
 <conc-encabezado
-  [titulo]="titulo()"
-  [contexto]="contexto()"
+  titulo="Sobrantes"
+  contexto="Vales que el liquidador pagó pero que no tienen registro en el ERP. Se derivan a otras cuentas por pagar o vuelven a la bandeja de errores."
 >
   @if (corte() !== null) {
     <ng-container conc-acciones>
@@ -12,7 +12,7 @@
 <section class="seccion" aria-labelledby="titulo-sobrantes">
   <h2 id="titulo-sobrantes" class="solo-lector">Lista de sobrantes</h2>
   <!-- Seis estados sin conteo: una lista y no chips (plan de la iteración 2, 1.10); el estado va a la dirección. -->
-  <conc-filtros etiqueta="Filtros de los sobrantes" [activos]="activos()" (limpiar)="limpiarFiltros()">
+  <conc-filtros etiqueta="Filtros de los sobrantes" [activos]="activos()" [quitables]="true" (limpiar)="limpiarFiltros()" (quitar)="limpiarFiltros()">
     <div class="formulario filtros">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Estado</mat-label>
@@ -52,24 +52,23 @@
       }
     } @else {
       <div class="caja-tabla">
-        <table class="tabla">
+        <!-- Lo que decide, primero; los textos largos, completos y al final (UXC-34; AP-489) -->
+        <table class="tabla tabla--financiera" [class.tabla--con-casilla]="puedeOperar()">
           <caption class="solo-lector">Sobrantes, del más reciente al más antiguo ({{ resultado.totalElements }})</caption>
           <thead>
             <tr>
               @if (puedeOperar()) {
-                <th scope="col" class="columna-fija"><span class="solo-lector">Elegir</span></th>
-                <th scope="col">Fecha</th>
-              } @else {
-                <th scope="col" class="columna-fija">Fecha</th>
+                <th scope="col"><span class="solo-lector">Elegir</span></th>
               }
-              <th scope="col" class="numero">Valor</th>
+              <th scope="col">Fecha</th>
+              <th scope="col" class="numero">Valor (USD)</th>
+              <th scope="col">Estado</th>
               <th scope="col">Liquidador</th>
+              <th scope="col">Documento del ERP</th>
               <th scope="col">Verificación</th>
               <th scope="col">Texto contable</th>
-              <th scope="col">Estado</th>
-              <th scope="col">Documento del ERP</th>
               @if (puedeOperar()) {
-                <th scope="col"><span class="solo-lector">Acciones</span></th>
+                <th scope="col" class="fija-al-final">Acciones</th>
               }
             </tr>
           </thead>
@@ -77,7 +76,7 @@
             @for (sobrante of resultado.content; track sobrante.id) {
               <tr [attr.data-sobrante]="sobrante.id">
                 @if (puedeOperar()) {
-                  <td class="columna-fija">
+                  <td>
                     <mat-checkbox
                       [checked]="seleccion().has(sobrante.id)"
                       [disabled]="sobrante.estado !== 'REGISTRADO'"
@@ -93,19 +92,19 @@
                     }
                   </td>
                 }
-                <td class="fecha" [class.columna-fija]="!puedeOperar()">{{ sobrante.fecha | fecha }}</td>
-                <td class="numero importe">{{ sobrante.valor | importe }}</td>
-                <td>{{ sobrante.bancoLiquidador }}</td>
-                <td class="verificacion">{{ verificacion(sobrante) }}</td>
-                <td class="mono texto-contable" [attr.title]="sobrante.textoTransaccion">
-                  <span>{{ sobrante.textoTransaccion }}</span>
-                </td>
+                <td class="fecha">{{ sobrante.fecha | fecha }}</td>
+                <td class="numero"><conc-importe [valor]="sobrante.valor" [moneda]="false" /></td>
                 <td><conc-estado dominio="sobrante" [codigo]="sobrante.estado" /></td>
-                <td class="mono fecha">{{ sobrante.numeroDiarioAx ?? '—' }}</td>
+                <td>{{ sobrante.bancoLiquidador }}</td>
+                <td class="mono">{{ sobrante.numeroDiarioAx ?? '—' }}</td>
+                <td>{{ verificacion(sobrante) }}</td>
+                <td class="mono">{{ sobrante.textoTransaccion }}</td>
                 @if (puedeOperar()) {
-                  <td class="acciones">
+                  <td class="acciones fija-al-final">
                     @if (sobrante.estado === 'REGISTRADO') {
-                      <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="devolver(sobrante)">
+                      <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true"
+                        [attr.aria-label]="'Devolver a errores: sobrante ' + sobrante.id"
+                        (click)="devolver(sobrante)">
                         Devolver a errores
                       </button>
                     }

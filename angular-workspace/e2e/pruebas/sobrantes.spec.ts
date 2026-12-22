@@ -9,9 +9,23 @@ test.describe('Sobrantes (rediseño, plan §7)', () => {
 
     const filas = page.locator('tbody tr');
     await expect(filas).toHaveCount(3);
-    await expect(filas.nth(0)).toContainText('USD 458,93');
+    await expect(filas.nth(0)).toContainText('458,93');
+    // La moneda, en el encabezado (UXC-34)
+    await expect(page.locator('thead')).toContainText('Valor (USD)');
     await expect(filas.nth(1)).toContainText('Revisar: hay una cuenta por cobrar candidata');
     await expect(filas.nth(2)).toContainText('DIA-000377');
+    expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF070-179 la dirección de antes de los sobrantes de un corte lleva a su pestaña, con sus parámetros (F16 de la crítica 2)', async ({ page }) => {
+    const { sinRespuesta } = await conApiSintetica(page, apiDeLosSobrantes());
+    await page.goto('/sobrantes?corteId=7&estado=REGISTRADO');
+
+    await expect(page).toHaveURL(/\/cortes\/7\/sobrantes\?estado=REGISTRADO$/);
+    await expect(
+      page.getByRole('navigation', { name: 'Pantallas del corte' }).getByRole('link', { name: /^Sobrantes/ }),
+    ).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('combobox', { name: 'Estado' })).toContainText('Registrado');
     expect(sinRespuesta).toEqual([]);
   });
 
@@ -45,7 +59,8 @@ test.describe('Sobrantes (rediseño, plan §7)', () => {
     await page.getByRole('combobox', { name: 'Estado' }).click();
     await page.getByRole('option', { name: 'Registrado' }).click();
     await expect(page).toHaveURL(/estado=REGISTRADO/);
-    await expect(page).toHaveURL(/corteId=7/);
+    // En la pestaña de su corte (F16 de la crítica 2): el corte va en la ruta
+    await expect(page).toHaveURL(/\/cortes\/7\/sobrantes\?/);
 
     await page.reload();
     await expect(page.getByRole('combobox', { name: 'Estado' })).toContainText('Registrado');

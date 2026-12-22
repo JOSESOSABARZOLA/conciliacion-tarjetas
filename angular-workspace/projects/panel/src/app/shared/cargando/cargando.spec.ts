@@ -2,13 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { Cargando } from './cargando';
 
 describe('Cargando (CUI-32; UXA-24)', () => {
-  it('CP-RNF070-70 anuncia «Cargando» una vez, como región de estado ocupada, sin texto visible', async () => {
+  it('CP-RNF070-70 anuncia «Cargando» una vez, como región de estado sin aria-busy (F18, AP-476), sin texto visible', async () => {
     const fixture = TestBed.createComponent(Cargando);
     await fixture.whenStable();
     const estado = (fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
 
     expect(estado?.getAttribute('aria-live')).toBe('polite');
-    expect(estado?.getAttribute('aria-busy')).toBe('true');
+    expect(estado?.hasAttribute('aria-busy')).toBe(false);
     expect(estado?.querySelector('.solo-lector')?.textContent).toBe('Cargando…');
     expect(estado?.querySelectorAll('.linea').length).toBe(3);
   });
@@ -25,17 +25,13 @@ describe('Cargando (CUI-32; UXA-24)', () => {
     expect(elemento.querySelector('.solo-lector')?.textContent).toBe('Cargando los sobrantes…');
   });
 
-  it('CP-RNF070-99 toma la forma de lo que carga: una tabla, tarjetas o un detalle (UXC-14)', async () => {
+  it('CP-RNF070-99 toma la forma de lo que carga: una tabla o un detalle; sin tarjetas (UXC-14, D2)', async () => {
     const fixture = TestBed.createComponent(Cargando);
     fixture.componentRef.setInput('forma', 'tabla');
     await fixture.whenStable();
     const elemento = fixture.nativeElement as HTMLElement;
     expect(elemento.querySelector('.cabecera')).not.toBeNull();
     expect(elemento.querySelectorAll('.fila').length).toBe(5);
-
-    fixture.componentRef.setInput('forma', 'tarjetas');
-    await fixture.whenStable();
-    expect(elemento.querySelectorAll('.rejilla .tarjeta').length).toBe(3);
 
     fixture.componentRef.setInput('forma', 'detalle');
     await fixture.whenStable();

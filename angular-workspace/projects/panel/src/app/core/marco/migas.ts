@@ -52,18 +52,18 @@ export interface Miga {
     .migas ol {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
-      margin: 0 0 12px;
+      gap: var(--conc-espacio-1);
+      margin: 0 0 var(--conc-espacio-3);
       padding: 0;
       list-style: none;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
       color: var(--conc-texto-secundario);
     }
     .migas li + li::before {
       /* El separador es decorativo: el lector de pantalla no lo lee */
-      content: '/' / '';
-      margin-right: 6px;
+      content: '›' / '';
+      margin-right: var(--conc-espacio-1);
       color: var(--conc-borde-control);
     }
     .migas a {
@@ -71,9 +71,9 @@ export interface Miga {
     }
     .migas .volver {
       display: inline-block;
-      margin: 0 0 12px;
-      font-size: 0.8125rem;
-      line-height: 1.125rem;
+      margin: 0 0 var(--conc-espacio-3);
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
     }
     .migas a:hover {
       color: var(--conc-marca-intenso);

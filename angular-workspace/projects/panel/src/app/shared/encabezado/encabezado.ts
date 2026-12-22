@@ -31,14 +31,14 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   styles: `
     :host {
       display: block;
-      margin-bottom: 24px;
+      margin-bottom: var(--conc-espacio-6);
     }
     .encabezado-de-pantalla {
       display: flex;
       flex-wrap: wrap;
       align-items: flex-end;
       justify-content: space-between;
-      gap: 16px;
+      gap: var(--conc-espacio-4);
     }
     .textos {
       min-width: 0;
@@ -47,28 +47,28 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     .sobretitulo,
     .contexto {
       margin: 0;
-      font-size: 0.875rem;
-      line-height: 1.25rem;
+      font-size: var(--conc-tamano-cuerpo);
+      line-height: var(--conc-interlinea-cuerpo);
       color: var(--conc-texto-secundario);
     }
     .sobretitulo {
-      margin-bottom: 4px;
-      font-size: 0.8125rem;
+      margin-bottom: var(--conc-espacio-1);
+      font-size: var(--conc-tamano-ayuda);
       font-weight: 500;
     }
     .contexto {
-      margin-top: 4px;
+      margin-top: var(--conc-espacio-1);
     }
     .titulo-y-estados {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px 12px;
+      gap: var(--conc-espacio-2) var(--conc-espacio-3);
     }
     .estados {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: var(--conc-espacio-2);
     }
     .estados:empty {
       display: none;
@@ -77,7 +77,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: var(--conc-espacio-2);
     }
     .acciones-de-pantalla:empty {
       display: none;

@@ -52,20 +52,26 @@
       </h2>
       <span class="texto-secundario numero-de-corrida">Corrida {{ actual.corridaId }}</span>
     </div>
-    @if (actual.avance; as avance) {
-      @if (avance.enCola) {
-        <p class="avance">{{ textoDeLaCola(avance) }}</p>
-        <mat-progress-bar mode="indeterminate" aria-label="Corrida en curso" />
-      } @else {
-        <p class="avance">{{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} %</p>
-        <mat-progress-bar mode="determinate" [value]="avance.porcentaje" aria-label="Corrida en curso" />
+    @let avance = actual.avance;
+    <!-- Espera su turno: sin barra hasta que entre, como en Errores y en el corte (AP-391; F11, AP-476) -->
+    <conc-proceso
+      etiqueta="Corrida en curso"
+      [porcentaje]="avance && !avance.enCola ? avance.porcentaje : null"
+      [barra]="!avance?.enCola"
+    >
+      @if (avance) {
+        <p proceso-cabecera class="avance">
+          @if (avance.enCola) {
+            {{ textoDeLaCola(avance) }}
+          } @else {
+            {{ avance.pasoEtiqueta }}: {{ avance.procesados }} de {{ avance.total }} · {{ avance.porcentaje }} %
+          }
+        </p>
       }
-    } @else {
-      <mat-progress-bar mode="indeterminate" aria-label="Corrida en curso" />
-    }
-    @if (sinConexion()) {
-      <p class="sin-conexion" role="alert">Sin conexión con el servidor; la corrida sigue en ejecución.</p>
-    }
+      @if (sinConexion()) {
+        <p class="sin-conexion" role="alert">Sin conexión con el servidor; la corrida sigue en ejecución.</p>
+      }
+    </conc-proceso>
   </section>
 }
 
@@ -133,14 +139,17 @@
             <td class="acciones">
               @if (puedeOperar() && corte.estado === 'ABIERTO') {
                 @let motivo = motivoParaNoPreparar(corte);
+                @let enviando = preparando() === corte.corteId;
+                <!-- Mientras se envía, «Preparando…» y sin responder a otro clic (F10, AP-476) -->
                 <button
                   mat-flat-button
                   type="button"
-                  [disabled]="motivo !== null"
+                  [disabled]="motivo !== null || enviando"
+                  [disabledInteractive]="enviando"
                   [attr.aria-describedby]="motivo ? 'motivo-preparar-' + corte.corteId : null"
                   (click)="preparar(corte)"
                 >
-                  Preparar
+                  {{ enviando ? 'Preparando…' : 'Preparar' }}
                 </button>
                 @if (motivo) {
                   <span [id]="'motivo-preparar-' + corte.corteId" class="motivo">{{ motivo }}</span>

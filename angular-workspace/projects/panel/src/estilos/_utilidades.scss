@@ -5,8 +5,8 @@
 }
 
 .ayuda {
-  font-size: 0.8125rem;
-  line-height: 1.125rem;
+  font-size: var(--conc-tamano-ayuda);
+  line-height: var(--conc-interlinea-ayuda);
   color: var(--conc-texto-secundario);
 }
 
@@ -36,21 +36,25 @@
   white-space: nowrap;
 }
 
+// Un importe en la letra del sistema con dígitos tabulares, no en monoespaciada (D1 = B; --conc-tipo-importe). Con
+// propiedades sueltas y no con el atajo `font`, que quitaría la seminegrita de un total o de un <strong>.
 .importe {
-  font-family: var(--conc-mono);
-  font-size: 0.8125rem;
+  font-family: var(--conc-fuente);
+  font-size: var(--conc-tamano-ayuda);
   font-variant-numeric: tabular-nums;
 }
 
-// Lote, voucher, autorización, documentos y huellas.
+// Lote, voucher, autorización, documentos y huellas: la monoespaciada, solo para códigos (D1 = B; --conc-tipo-codigo).
 .mono {
   font-family: var(--conc-mono);
-  font-size: 0.8125rem;
+  font-size: var(--conc-tamano-ayuda);
   font-variant-numeric: tabular-nums;
 }
 
+// La huella, en la monoespaciada y a 12 px, el mínimo del panel (DESIGN.md, Tipografía; F35 de la fase 04, AP-476):
+// en `em` quedaba en 11,2 px dentro de un texto de 14.
 .huella {
   font-family: var(--conc-mono);
-  font-size: 0.8em;
+  font-size: var(--conc-tamano-leyenda);
   overflow-wrap: anywhere;
 }

@@ -239,6 +239,24 @@ describe('DetalleDeVoucher (SCR-007)', () => {
     expect(seccionDelCruce.querySelectorAll('tbody tr.no-coincide').length).toBe(0);
   });
 
+  it('CP-RNF070-236 un cruce exacto que no confirmó nadie dice «Confirmado por el motor»; el que confirmó una persona, no (UXI-10)', async () => {
+    const delMotor = await abrir();
+    delMotor.http.expectOne('/api/v1/transacciones/501').flush({
+      ...DETALLE,
+      cruce: { ...DETALLE.cruce!, tipo: 'EXACTO', confirmadoPor: null, confirmadoAt: null, noCoinciden: [] },
+    });
+    await delMotor.estable();
+    const cruce = seccion(delMotor.elemento, 'El vale frente a su cuenta por cobrar').textContent ?? '';
+    expect(cruce).toContain('Confirmado por el motor');
+    expect(cruce).not.toContain('Confirmado por una persona');
+
+    TestBed.resetTestingModule();
+    const deUnaPersona = await abrir();
+    deUnaPersona.http.expectOne('/api/v1/transacciones/501').flush(DETALLE);
+    await deUnaPersona.estable();
+    expect(seccion(deUnaPersona.elemento, 'El vale frente a su cuenta por cobrar').textContent).toContain('Confirmado por una persona');
+  });
+
   it('CP-051-01-16 un cruce por confirmar dice por qué y lleva a «Cruces por confirmar» del corte; uno confirmado, no', async () => {
     const propuesto = await abrir();
     propuesto.http.expectOne('/api/v1/transacciones/501').flush({

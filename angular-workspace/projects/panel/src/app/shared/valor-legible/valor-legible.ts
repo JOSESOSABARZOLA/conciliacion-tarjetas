@@ -52,7 +52,7 @@ type Forma =
     }
     .lista {
       margin: 0;
-      padding-left: 18px;
+      padding-left: var(--conc-espacio-4);
     }
     .objeto {
       margin: 0;
@@ -60,11 +60,11 @@ type Forma =
     .objeto > div {
       display: flex;
       flex-wrap: wrap;
-      gap: 0 8px;
+      gap: 0 var(--conc-espacio-2);
     }
     dt {
       font-family: var(--conc-mono);
-      font-size: 0.75rem;
+      font-size: var(--conc-tamano-leyenda);
       color: var(--conc-texto-secundario);
     }
     dt::after {

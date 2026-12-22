@@ -12,8 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Los textos del reporte de cuentas por cobrar que el motor no guarda porque traen datos personales (PM-08; AP-188).
- * Solo los pide el archivo de pendientes de AX, por la excepción de AP-401: se leen del original en cada descarga, y no
- * se guardan ni se escriben en el registro.
+ * Solo los piden los archivos de cuentas por cobrar pendientes y procesadas de AX (AP-401, AP-492): se leen del original
+ * en cada descarga, y no se guardan ni se escriben en el registro.
  */
 @Service
 public class TextosDelReporteQueryService {

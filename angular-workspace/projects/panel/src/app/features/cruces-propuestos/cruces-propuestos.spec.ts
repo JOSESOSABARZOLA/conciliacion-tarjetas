@@ -114,7 +114,12 @@ describe('CrucesPropuestos', () => {
     const { elemento, estable } = await abrir(true);
     const desplegar = elemento.querySelector('button.desplegar') as HTMLButtonElement;
     expect(desplegar.getAttribute('aria-expanded')).toBe('false');
-    expect(desplegar.textContent).toContain('No coincide: autorización');
+    // Cerrado, el dato que no coincide con sus dos valores en una línea (UXI-24; F31, AP-489)
+    const distinto = elemento.querySelector('.cruce .distinto') as HTMLElement;
+    expect(distinto.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Autorización: 998811 en el vale · 9988117 en el ERP, no coincide',
+    );
+    expect(elemento.querySelector('.por-que')).toBeNull();
     await desplegarTodos(elemento, estable);
     expect(desplegar.getAttribute('aria-expanded')).toBe('true');
 
@@ -182,6 +187,80 @@ describe('CrucesPropuestos', () => {
     expect(peticion.request.body).toEqual({ partidaElegidaId: 950 });
   });
 
+  it('CP-RNF070-209 la ventana dice el vale arriba, lo que no coincide en palabras y en Peligro, y toda la fila elige (F6 y F8, AP-476)', async () => {
+    const { http, estable, elemento } = await abrir(true);
+
+    boton(elemento, 'Elegir otra').click();
+    await estable();
+    http.expectOne('/api/v1/matches/42/candidatas').flush({ candidatas: CANDIDATAS });
+    await estable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.querySelector('.sobretitulo')?.textContent).toMatch(/^Vale \S+ · USD [\d.,]+ · lote \S+$/);
+    const filas = dialogo.querySelectorAll<HTMLTableRowElement>('tbody tr');
+    expect(Array.from(filas).map((fila) => fila.querySelector('.no-coincide')?.textContent?.trim())).toEqual([
+      'autorización',
+      'autorización y fecha',
+    ]);
+    expect(dialogo.querySelectorAll('mat-radio-button').length).toBe(CANDIDATAS.length);
+    expect(filas[0].classList).toContain('elegida');
+
+    (filas[1].querySelector('td:last-child') as HTMLElement).click();
+    await estable();
+    expect(filas[1].classList).toContain('elegida');
+    expect(filas[0].classList).not.toContain('elegida');
+    expect((filas[1].querySelector('input[type="radio"]') as HTMLInputElement).checked).toBe(true);
+    boton(dialogo, 'Cruzar con la elegida').click();
+    await estable();
+    expect(http.expectOne('/api/v1/matches/42/confirmar').request.body).toEqual({ partidaElegidaId: 950 });
+  });
+
+  it('CP-RNF070-225 las candidatas van en tabla financiera, los códigos en monoespaciada y, si todo coincide, «Coincide en todo» (F43, AP-485)', async () => {
+    const { http, estable, elemento } = await abrir(true);
+
+    boton(elemento, 'Elegir otra').click();
+    await estable();
+    http.expectOne('/api/v1/matches/42/candidatas').flush({ candidatas: [{ ...CANDIDATAS[1], noCoinciden: [] }, CANDIDATAS[0]] });
+    await estable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    const tabla = dialogo.querySelector('.caja-tabla > table') as HTMLTableElement;
+    expect(tabla.classList).toContain('tabla--financiera');
+    const primera = tabla.querySelectorAll('tbody tr')[0];
+    expect(primera.querySelector('td:nth-child(2) .mono')?.textContent).toBe('AS-SINT-00021');
+    expect(primera.querySelector('td:nth-child(4)')?.classList).toContain('mono');
+    expect(primera.querySelector('.coincide')?.textContent?.trim()).toBe('Coincide en todo');
+    expect(dialogo.textContent).not.toContain('Nada');
+  });
+
+  it('CP-RNF070-203 «Elegir otra» abre la ventana enseguida y carga dentro; si falla, el error va en la ventana con «Volver a intentar» (F7, AP-476)', async () => {
+    const { http, estable, elemento } = await abrir(true);
+
+    boton(elemento, 'Elegir otra').click();
+    await estable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.querySelector('conc-cargando')).not.toBeNull();
+    // Mientras cargan, «Cruzar» no responde y dice por qué (F44, AP-485)
+    const cruzar = boton(dialogo, 'Cruzar con la elegida');
+    expect(cruzar.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(cruzar.getAttribute('aria-describedby') ?? '')?.textContent).toContain(
+      'cuando lleguen las cuentas por cobrar',
+    );
+
+    http.expectOne('/api/v1/matches/42/candidatas').flush('', { status: 503, statusText: 'Service Unavailable' });
+    await estable();
+    expect(dialogo.querySelector('conc-diagnostico')?.textContent).toContain('El servidor no pudo responder.');
+    expect(elemento.querySelector('conc-diagnostico')).toBeNull();
+    // Si fallan, no se ofrece: la acción es «Volver a intentar»
+    expect(boton(dialogo, 'Cruzar con la elegida')).toBeUndefined();
+
+    boton(dialogo, 'Volver a intentar').click();
+    await estable();
+    http.expectOne('/api/v1/matches/42/candidatas').flush({ candidatas: CANDIDATAS });
+    await estable();
+    expect(dialogo.querySelectorAll('input[type="radio"]').length).toBe(CANDIDATAS.length);
+    expect(boton(dialogo, 'Cruzar con la elegida').getAttribute('aria-disabled')).not.toBe('true');
+    expect(boton(dialogo, 'Cruzar con la elegida').hasAttribute('aria-describedby')).toBe(false);
+  });
+
   it('CP-020-02-8 rechazar pide el motivo y lo envía', async () => {
     const { http, estable, elemento } = await abrir(true);
 
@@ -242,6 +321,8 @@ describe('CrucesPropuestos', () => {
     const { http, estable, elemento } = await abrir(true, { ...PAGINA, content: [SIN_OTRA, porImporte], totalElements: 2 });
 
     const fila = elemento.querySelectorAll('.cruce')[1];
+    expect(fila.querySelector('.distinto')?.textContent).toContain('Hay otra cuenta por cobrar con otro importe');
+    await desplegarTodos(elemento, estable);
     expect(fila.textContent).toContain('En el ERP hay otra cuenta por cobrar con el mismo lote, número de vale y autorización, pero con otro importe; se propone la única con el importe del vale');
     expect(boton(fila, 'Elegir otra')).toBeUndefined();
     expect(casilla(fila).getAttribute('aria-disabled')).toBe('true');
@@ -263,7 +344,8 @@ describe('CrucesPropuestos', () => {
       noCoinciden: ['fecha'],
     });
     const content = [conFecha(44, '2026-11-24'), conFecha(45, '2026-11-16'), conFecha(46, null)];
-    const { elemento } = await abrir(true, { ...PAGINA, content, totalElements: 3 });
+    const { elemento, estable } = await abrir(true, { ...PAGINA, content, totalElements: 3 });
+    await desplegarTodos(elemento, estable);
 
     const porQue = [...elemento.querySelectorAll('.por-que')].map((parrafo) => parrafo.textContent);
     expect(porQue[0]).toContain('Coinciden el lote, el número de vale, la autorización y el valor, pero la fecha en el ERP es 7 días posterior a la del vale');
@@ -386,12 +468,15 @@ describe('CrucesPropuestos', () => {
     boton(elemento.querySelectorAll('.cruce')[0], 'Rechazar').click();
     await estable();
     const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    // El vale, en el encabezado y en el título (F8, AP-476)
+    expect(dialogo.querySelector('h2')?.textContent?.trim()).toBe('Rechazar el cruce del vale 450021');
+    expect(dialogo.querySelector('.sobretitulo')?.textContent?.trim()).toBe('Vale 450021 · USD 125,40');
     // El par, en las líneas del diálogo común con justificación (UXC-10)
     const resumen = Array.from(dialogo.querySelectorAll('.objeto li')).map((li) => li.textContent?.trim());
     expect(resumen).toContain('Número de vale: 450021, lote 777001');
     expect(resumen).toContain('Vale: 17-nov-2026, USD 125,40, autorización 998811');
     expect(resumen).toContain('Cuenta por cobrar en el ERP: asiento AS-SINT-00003, 17-nov-2026, USD 125,40, autorización 9988117');
-    expect(resumen).toContain('Regla: vale-cxc-por-fecha');
+    expect(resumen).toContain('Regla del pack: vale-cxc-por-fecha');
     expect(resumen).toContain('Por qué espera a una persona: En el ERP tiene otra autorización');
     boton(dialogo, 'Cancelar').click();
     await estable();

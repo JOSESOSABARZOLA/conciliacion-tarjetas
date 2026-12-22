@@ -1,10 +1,10 @@
 .conteo {
-  margin: -8px 0 16px;
+  margin: calc(-1 * var(--conc-espacio-2)) 0 var(--conc-espacio-4);
 }
 
 // Los errores pendientes como tarjetas por motivo (AP-240): cuántos, por cuánto y qué hacer. Sirven de filtro.
 .motivos-pendientes {
-  margin-bottom: 24px;
+  margin-bottom: var(--conc-espacio-6);
 
   h2 {
     margin: 0 0 var(--conc-espacio-3);
@@ -27,14 +27,13 @@
   }
 }
 
-// El diagnóstico en dos líneas; completo en el rastro (UXS-08)
-.diagnostico {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  min-width: 16rem;
+// Motivo y diagnóstico en una columna y una línea (F5, AP-485): el motivo, en seminegrita, delante.
+.motivo-y-diagnostico {
+  --conc-ancho-recortado: 26rem;
+
+  .motivo {
+    font-weight: var(--conc-peso-semi);
+  }
 }
 
 .no-disponible {
@@ -47,8 +46,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: var(--conc-espacio-2);
+  margin-bottom: var(--conc-espacio-3);
 
   h2 {
     margin: 0;
@@ -57,15 +56,10 @@
 
 
 
-.texto-corto {
-  min-width: 10rem;
-}
-
-
 .motivo-de-la-accion {
-  margin: -8px 0 16px;
-  font-size: 0.8125rem;
-  line-height: 1.125rem;
+  margin: calc(-1 * var(--conc-espacio-2)) 0 var(--conc-espacio-4);
+  font-size: var(--conc-tamano-ayuda);
+  line-height: var(--conc-interlinea-ayuda);
   text-align: right;
   color: var(--conc-texto-secundario);
 }
@@ -74,4 +68,33 @@ conc-alerta,
 conc-resultado-de-lote {
   display: block;
   margin-bottom: var(--conc-espacio-4);
+}
+
+// Recargar con la lista a la vista (DESIGN.md, Estados de carga): lo que se ve sigue ahí, atenuado y sin responder,
+// con una barra fina arriba de la sección; sin esqueleto, para que la página no salte (F4, AP-476).
+.lista {
+  position: relative;
+}
+
+.barra-de-recarga {
+  position: absolute;
+  inset: 0 0 auto;
+  border-radius: var(--conc-radio-tarjeta) var(--conc-radio-tarjeta) 0 0;
+  overflow: hidden;
+  --mat-progress-bar-active-indicator-color: var(--conc-marca);
+  --mat-progress-bar-track-color: var(--conc-marca-suave);
+}
+
+.recargando .caja-tabla {
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity var(--conc-duracion-corta) var(--conc-curva);
+}
+
+// El pie del rastro: las acciones en fila, la principal al final (F15, AP-476)
+.acciones-del-rastro {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--conc-espacio-2);
 }

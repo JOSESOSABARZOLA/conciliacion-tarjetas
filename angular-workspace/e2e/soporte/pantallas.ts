@@ -43,13 +43,19 @@ export const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica;
     ruta: '/cortes',
     api: () => apiDeLosCortes(),
     antes: async (page) => {
-      await page.getByRole('button', { name: /Acciones de el corte del 12 al 16-nov-2026/ }).click();
-      await page.getByRole('menuitem', { name: 'Ver resultado' }).click();
+      await page.getByRole('button', { name: /Acciones del corte del 12 al 16-nov-2026/ }).click();
+      // Un menú desde 720 px; por debajo, la hoja inferior de acciones (M-06)
+      await page
+        .getByRole('menuitem', { name: 'Ver resultado' })
+        .or(page.getByRole('dialog', { name: /^Acciones de/ }).getByRole('button', { name: 'Ver resultado' }))
+        .click();
+      // La hoja ejecuta la acción al cerrarse: se espera al resultado antes de la captura
+      await page.getByRole('region', { name: 'Corrida 15' }).waitFor();
     },
   },
   {
     nombre: 'sobrantes',
-    ruta: '/sobrantes?corteId=7',
+    ruta: '/cortes/7/sobrantes',
     api: () => apiDeLosSobrantes(),
     antes: (page) => page.getByRole('checkbox', { name: 'Elegir el sobrante 61' }).check(),
   },

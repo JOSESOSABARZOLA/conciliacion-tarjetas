@@ -30,12 +30,12 @@ import { ExportacionesApi } from '../../core/api/exportaciones-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { CicloDeExportacion } from './ciclo-de-exportacion';
-import { DocumentoDelErp, RegistrarDocumento } from './registrar-documento';
+import { DatosDelRegistro, DocumentoDelErp, RegistrarDocumento } from './registrar-documento';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { aFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
-import { contextoDelCorte, CortesConocidos, tituloConLiquidador } from '../../core/marco/cortes-conocidos';
 import { Copiable } from '../../shared/copiable/copiable';
-import { ANCHO_DE_DIALOGO, hasta, PUNTOS_DE_CORTE } from '../../shared/medidas/medidas';
+import { abrirDialogo } from '../../shared/dialogo/abrir-dialogo';
+import { hasta, PUNTOS_DE_CORTE } from '../../shared/medidas/medidas';
 import { CifraDelControl, Control } from '../../shared/control/control';
 import { Cargando } from '../../shared/cargando/cargando';
 import { justificar } from '../../shared/dialogo-con-justificacion/dialogo-con-justificacion';
@@ -48,6 +48,26 @@ import { Sesion } from '../../core/sesion/sesion';
 const SE_ENTREGA: EstadoDeExportacion[] = ['GENERADA'];
 const SE_CONTABILIZA_O_RECHAZA: EstadoDeExportacion[] = ['DEPOSITADA'];
 const SE_ANULA: EstadoDeExportacion[] = ['GENERADA', 'DEPOSITADA', 'FALLIDA'];
+
+/**
+ * Las reglas del archivo por su nombre, y no por su código (UXC-36; UXI-11). Son las que comprueba el servidor antes de
+ * generar; una que no esté aquí sale con su código, de reserva.
+ */
+const NOMBRES_DE_LAS_REGLAS: Record<string, string> = {
+  PLANTILLA: 'la plantilla es la de cuentas por cobrar',
+  CORTE_ABIERTO: 'el corte está abierto',
+  SIN_CORRIDA_EN_CURSO: 'ninguna corrida en curso en el corte',
+  CORRIDA_COMPLETADA: 'el corte está conciliado desde su última preparación',
+  BANCO_LISTO: 'el estado de cuenta está decidido',
+  CORRIDA_CUADRA: 'la última corrida cuadra al centavo',
+  ERRORES_ABIERTOS: 'sin errores abiertos, o se exporta solo lo conciliado',
+  HAY_QUE_EXPORTAR: 'hay vales conciliados por exportar',
+  ARCHIVO_VALIDO: 'el archivo cumple su formato',
+};
+
+function nombreDeLaRegla(codigo: string): string {
+  return NOMBRES_DE_LAS_REGLAS[codigo] ?? codigo;
+}
 
 /** Una condición de «Antes de generar», con lo que bloquea primero (UXS-12). */
 export interface CondicionAntesDeGenerar {
@@ -120,14 +140,6 @@ export class Exportacion implements OnInit {
   readonly corteId = input.required<string>();
 
   protected readonly corte = computed(() => Number(this.corteId()));
-  private readonly cortesConocidos = inject(CortesConocidos);
-  /** El título y el contexto con el liquidador y las fechas del corte, como el prototipo (iteración 2, 1.6). */
-  protected readonly titulo = computed(() =>
-    tituloConLiquidador('Archivo para el ERP', this.cortesConocidos.delCorte(this.corte())),
-  );
-  protected readonly contexto = computed(() =>
-    contextoDelCorte(this.cortesConocidos.delCorte(this.corte()), 'el archivo de cuentas por cobrar que se importa en el ERP, con su control contable'),
-  );
   protected readonly fechaContable = new FormControl<Date | null>(null, { validators: [Validators.required] });
   protected readonly confirmarParcial = new FormControl(false, { nonNullable: true });
   /** El formulario reactivo: sin él, el envío sería el nativo del navegador y recargaría la página. */
@@ -194,8 +206,8 @@ export class Exportacion implements OnInit {
         condiciones.push({
           clase: validacion.ok ? 'cumple' : 'no-cumple',
           icono: validacion.ok ? 'verificacion' : 'cruz',
-          etiqueta: `${validacion.ok ? 'Cumple' : 'No cumple'}: ${validacion.regla}`,
-          texto: validacion.ok ? '' : `— ${validacion.detalle}`,
+          etiqueta: validacion.ok ? 'Cumple:' : 'No cumple:',
+          texto: nombreDeLaRegla(validacion.regla) + (validacion.ok ? '' : ` — ${validacion.detalle}`),
         });
       }
     } else {
@@ -222,7 +234,7 @@ export class Exportacion implements OnInit {
       { etiqueta: 'Total del liquidador', valor: formatearImporte(control.banco) },
       { etiqueta: 'Cuentas por cobrar del archivo', valor: formatearImporte(control.cxc) },
       { etiqueta: 'Resto (vales que no se exportan ahora)', valor: formatearImporte(control.erroresMasSobrantes) },
-      { etiqueta: 'Diferencias aceptadas con el importe de AX', valor: formatearImporte(control.diferenciasAceptadas) },
+      { etiqueta: 'Diferencias aceptadas con el importe del ERP', valor: formatearImporte(control.diferenciasAceptadas) },
     ];
   });
 
@@ -254,31 +266,28 @@ export class Exportacion implements OnInit {
     await this.cargar();
   }
 
-  /** Las transiciones que admite el estado del archivo (EST-07), como acciones de su fila (CUI-09). */
-  protected acciones(exportacion: ExportacionDeLaApi): AccionDeFila[] {
+  /**
+   * Las transiciones que admite el estado del archivo (EST-07): el paso que sigue, a la vista, y las demás en «Más
+   * acciones» (UXI-26; DESIGN.md, Tablas financieras, regla 6).
+   */
+  protected accionesDe(exportacion: ExportacionDeLaApi): { principal: AccionDeFila | null; demas: AccionDeFila[] } {
     if (!this.actua()) {
-      return [];
+      return { principal: null, demas: [] };
     }
-    const acciones: AccionDeFila[] = [];
-    const ocupado = this.enviando();
+    const deshabilitada = this.enviando();
+    let principal: AccionDeFila | null = null;
+    const demas: AccionDeFila[] = [];
     if (this.seEntrega(exportacion)) {
-      acciones.push({ texto: 'Marcar entregado', deshabilitada: ocupado, ejecutar: () => void this.entregar(exportacion) });
+      principal = { texto: 'Marcar entregado', deshabilitada, ejecutar: () => void this.entregar(exportacion) };
     }
     if (this.seContabilizaORechaza(exportacion)) {
-      acciones.push(
-        { texto: 'Registrar documento', deshabilitada: ocupado, ejecutar: () => void this.registrarDocumento(exportacion) },
-        { texto: 'Registrar rechazo', deshabilitada: ocupado, ejecutar: () => void this.registrarRechazo(exportacion) },
-      );
+      principal = { texto: 'Registrar documento', deshabilitada, ejecutar: () => void this.registrarDocumento(exportacion) };
+      demas.push({ texto: 'Registrar rechazo', deshabilitada, ejecutar: () => void this.registrarRechazo(exportacion) });
     }
     if (this.seAnula(exportacion)) {
-      acciones.push({
-        texto: 'Anular',
-        destructiva: true,
-        deshabilitada: ocupado,
-        ejecutar: () => void this.anular(exportacion),
-      });
+      demas.push({ texto: 'Anular', destructiva: true, deshabilitada, ejecutar: () => void this.anular(exportacion) });
     }
-    return acciones;
+    return { principal, demas };
   }
 
   protected seEntrega(exportacion: ExportacionDeLaApi): boolean {
@@ -387,11 +396,9 @@ export class Exportacion implements OnInit {
   }
 
   protected async registrarDocumento(exportacion: ExportacionDeLaApi): Promise<void> {
-    const documento = await firstValueFrom(
-      this.dialogo
-        .open<RegistrarDocumento, void, DocumentoDelErp>(RegistrarDocumento, { width: ANCHO_DE_DIALOGO.mediano })
-        .afterClosed(),
-    );
+    const documento = await abrirDialogo<RegistrarDocumento, DatosDelRegistro, DocumentoDelErp>(this.dialogo, RegistrarDocumento, 'mediano', {
+      archivo: exportacion.nombre,
+    });
     if (!documento) {
       return;
     }
@@ -407,8 +414,8 @@ export class Exportacion implements OnInit {
   protected async registrarRechazo(exportacion: ExportacionDeLaApi): Promise<void> {
     const detalle = await justificar(this.dialogo, {
       titulo: 'Registrar el rechazo del ERP',
+      sobretitulo: exportacion.nombre,
       consecuencia: 'El archivo queda rechazado. Para volver a exportar sus vales, anúlelo después.',
-      objeto: [exportacion.nombre],
       accion: 'Registrar',
       destructiva: true,
       etiqueta: 'Qué dijo el ERP',
@@ -432,8 +439,8 @@ export class Exportacion implements OnInit {
   protected async anular(exportacion: ExportacionDeLaApi): Promise<void> {
     const motivo = await justificar(this.dialogo, {
       titulo: 'Anular el archivo',
+      sobretitulo: exportacion.nombre,
       consecuencia: 'Sus vales vuelven a conciliados y se pueden exportar en un archivo nuevo. Queda quién y por qué.',
-      objeto: [exportacion.nombre],
       accion: 'Anular',
       destructiva: true,
       casilla: {
