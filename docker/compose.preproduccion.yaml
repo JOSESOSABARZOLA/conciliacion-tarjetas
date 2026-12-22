@@ -1,0 +1,92 @@
+# Compose de preproducción de VERIS (DEC-075, AP-514). Guía: docs/operacion/instalacion-preproduccion.md.
+# Se arranca en el servidor, en la carpeta donde quedan este archivo, la carpeta postgres/ y el .env de VERIS:
+#   docker compose -f compose.preproduccion.yaml --env-file .env up -d --wait
+# Con la base de datos en un contenedor de este mismo compose (si VERIS no aporta su propio servidor PostgreSQL):
+#   docker compose -f compose.preproduccion.yaml --env-file .env --profile base-local up -d --wait
+# El HTTPS lo pone el proxy o balanceador de VERIS, que reenvía al puerto publicado (DEC-075, punto 8).
+# Proyecto, servicios y volúmenes con los nombres de NAMING_CONVENTIONS §10. Ningún secreto en este archivo.
+name: conciliacion
+
+services:
+  backend:
+    # La imagen se carga con `docker load` desde el archivo que entrega el equipo; nunca una etiqueta móvil (DEC-019)
+    image: conciliacion-backend:${CONCILIACION_IMAGEN_ETIQUETA:?falta CONCILIACION_IMAGEN_ETIQUETA en .env}
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:?falta SPRING_PROFILES_ACTIVE en .env}
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:?falta SPRING_DATASOURCE_URL en .env}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:?falta SPRING_DATASOURCE_USERNAME en .env}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?falta SPRING_DATASOURCE_PASSWORD en .env}
+      SPRING_FLYWAY_USER: ${SPRING_FLYWAY_USER:?falta SPRING_FLYWAY_USER en .env}
+      SPRING_FLYWAY_PASSWORD: ${SPRING_FLYWAY_PASSWORD:?falta SPRING_FLYWAY_PASSWORD en .env}
+      CONCILIACION_ENTRADA_TAMANO: ${CONCILIACION_ENTRADA_TAMANO:?falta CONCILIACION_ENTRADA_TAMANO en .env}
+      CONCILIACION_ENTRADA_FILAS: ${CONCILIACION_ENTRADA_FILAS:?falta CONCILIACION_ENTRADA_FILAS en .env}
+      CONCILIACION_ENTRADA_ZIP_MIEMBROS: ${CONCILIACION_ENTRADA_ZIP_MIEMBROS:?falta CONCILIACION_ENTRADA_ZIP_MIEMBROS en .env}
+      CONCILIACION_ENTRADA_ZIP_DESCOMPRIMIDO: ${CONCILIACION_ENTRADA_ZIP_DESCOMPRIMIDO:?falta CONCILIACION_ENTRADA_ZIP_DESCOMPRIMIDO en .env}
+      CONCILIACION_ENTRADA_ZIP_RELACION: ${CONCILIACION_ENTRADA_ZIP_RELACION:?falta CONCILIACION_ENTRADA_ZIP_RELACION en .env}
+      CONCILIACION_CORRIDA_BLOQUE: ${CONCILIACION_CORRIDA_BLOQUE:?falta CONCILIACION_CORRIDA_BLOQUE en .env}
+      # Opcionales: sin ellas, los mismos valores por omisión que la aplicación (docs/configuracion/variables.md)
+      CONCILIACION_CORRIDA_SIMULTANEAS: ${CONCILIACION_CORRIDA_SIMULTANEAS:-7}
+      CONCILIACION_BASE_ESPERA_MAXIMA: ${CONCILIACION_BASE_ESPERA_MAXIMA:-300}
+      # Recepción automática por carpeta (DEC-059): vacía, desactivada; para activarla, /datos/recepcion, que es donde
+      # se monta CONCILIACION_RECEPCION_ORIGEN. El intervalo solo cuenta con la carpeta
+      CONCILIACION_RECEPCION_CARPETA: ${CONCILIACION_RECEPCION_CARPETA:-}
+      CONCILIACION_RECEPCION_INTERVALO: ${CONCILIACION_RECEPCION_INTERVALO:-PT1M}
+      # Detrás del proxy de VERIS: la aplicación toma el esquema y la dirección de las cabeceras X-Forwarded-*
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+    ports:
+      # Solo en la interfaz por la que llega el proxy de VERIS; por omisión, la de esta máquina
+      - "${CONCILIACION_PUBLICAR_EN:-127.0.0.1}:${CONCILIACION_PUERTO:-8080}:8080"
+    volumes:
+      - conciliacion-almacen:/datos/almacen
+      - ${CONCILIACION_RECEPCION_ORIGEN:-conciliacion-recepcion}:/datos/recepcion
+    networks:
+      - app
+      - datos
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+    deploy:
+      resources:
+        limits:
+          memory: ${CONCILIACION_MEMORIA:-4g}
+    restart: unless-stopped
+
+  postgres:
+    # Solo con --profile base-local. PostgreSQL 18.7, la misma versión y huella que en local (DEC-005, DEC-019)
+    profiles: ["base-local"]
+    image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    environment:
+      TZ: UTC
+      POSTGRES_DB: conciliacion
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSUARIO_CLAVE:?falta POSTGRES_SUPERUSUARIO_CLAVE en .env}
+      CONCILIACION_OWNER_CLAVE: ${SPRING_FLYWAY_PASSWORD:?falta SPRING_FLYWAY_PASSWORD en .env}
+      CONCILIACION_APP_CLAVE: ${SPRING_DATASOURCE_PASSWORD:?falta SPRING_DATASOURCE_PASSWORD en .env}
+    # Sin puertos publicados: PostgreSQL nunca sale de su red (regla de Docker)
+    volumes:
+      - conciliacion-pgdata:/var/lib/postgresql
+      # Roles y esquema (DEC-013 §2.2): se ejecuta solo cuando el volumen de datos está vacío
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - datos
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d conciliacion"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+networks:
+  # Por donde llega el proxy de VERIS
+  app:
+  # Solo la aplicación y PostgreSQL
+  datos:
+    internal: true
+
+volumes:
+  conciliacion-almacen:
+    name: conciliacion-almacen
+  conciliacion-recepcion:
+    name: conciliacion-recepcion
+  conciliacion-pgdata:
+    name: conciliacion-pgdata

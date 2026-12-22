@@ -25,6 +25,20 @@ Se mantiene en el mismo cambio que [`.env.example`](../../.env.example). Ninguna
 | `CONCILIACION_BASE_ESPERA_MAXIMA` | No | No: 300 | Segundos que la aplicación espera una respuesta de la base antes de dar la consulta por fallida (HV-08; AP-343). Así una corrida no se queda en ejecución bloqueando su corte si la base deja de responder. `0` espera sin límite. Tiene que pasar con margen la consulta más larga de una corrida. No se aplica a Flyway |
 | `CONCILIACION_RECEPCION_CARPETA` | No | No: vacía, no hay recepción automática | Carpeta local que hace de SFTP (DEC-059), con una subcarpeta por banco. Tiene que existir al arrancar (CP-SEC072-8) |
 | `CONCILIACION_RECEPCION_INTERVALO` | No | **Sí si hay carpeta** (CP-SEC072-7) | Cada cuánto se revisa la carpeta, en formato ISO-8601 (`PT1M`), desde que termina la revisión anterior |
+| `CONCILIACION_PANEL_RUTA` | No | No: vacía, la aplicación no sirve el panel | Carpeta con el panel compilado (`index.html`), que la aplicación sirve en el mismo puerto (DEC-075). La imagen la fija en `/app/panel`; en el perfil `local` se deja vacía y el panel corre con `ng serve`. Si se da y no contiene `index.html`, la aplicación no arranca |
+
+### Solo en el compose de preproducción
+
+`docker/compose.preproduccion.yaml` (DEC-075) lee además estas variables de su `.env`; la aplicación no las ve. Guía: [`../operacion/instalacion-preproduccion.md`](../operacion/instalacion-preproduccion.md).
+
+| Variable | ¿Secreto? | Obligatoria | Para qué |
+|---|---|---|---|
+| `CONCILIACION_IMAGEN_ETIQUETA` | No | **Sí** | Etiqueta de la imagen cargada con `docker load` (`sha-<12 caracteres del commit>`) |
+| `POSTGRES_SUPERUSUARIO_CLAVE` | Sí | Solo con `--profile base-local` | Contraseña del superusuario del PostgreSQL del compose |
+| `CONCILIACION_PUBLICAR_EN` | No | No: `127.0.0.1` | Interfaz por la que llega el proxy de VERIS |
+| `CONCILIACION_PUERTO` | No | No: `8080` | Puerto publicado en esa interfaz |
+| `CONCILIACION_MEMORIA` | No | No: `4g` | Límite de memoria del contenedor; el heap es el 75 % |
+| `CONCILIACION_RECEPCION_ORIGEN` | No | No: el volumen `conciliacion-recepcion` | Carpeta del servidor (o volumen) que se monta en `/datos/recepcion` para la recepción automática |
 
 Las del SFTP real, los portales, el ERP y la identidad se añaden con las tareas que las usan.
 

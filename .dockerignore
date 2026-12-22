@@ -1,0 +1,7 @@
+# Solo entra en el contexto de la imagen lo que copia docker/backend/Dockerfile (regla de Docker): nunca .env, datos
+# reales, muestras, golden files ni código fuente.
+*
+!conciliacion-api/target/conciliacion-api-*.jar
+!angular-workspace/dist/panel/browser/
+!config/
+config/README.md
