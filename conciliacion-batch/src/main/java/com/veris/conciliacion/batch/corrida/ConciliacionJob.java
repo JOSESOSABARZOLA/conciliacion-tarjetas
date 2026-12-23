@@ -79,8 +79,10 @@ public class ConciliacionJob {
         void ejecutar(ChunkContext contexto);
     }
 
+    /** Un paso de una corrida: su código y el de la corrida van en cada línea del registro, y al terminar se registra. */
     static Step paso(String codigo, JobRepository repositorio, Accion accion) {
         return new StepBuilder(codigo, repositorio)
+                .listener(RegistroDelPaso.INSTANCIA)
                 .tasklet(
                         (contribucion, contexto) -> {
                             accion.ejecutar(contexto);

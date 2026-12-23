@@ -50,9 +50,11 @@ public class SesionController {
             @Valid @RequestBody SesionIniciarRequest cuerpo,
             HttpServletRequest peticion,
             HttpServletResponse respuesta) {
-        UsuarioActivo usuario = usuarios.paraIniciarSesion(cuerpo.email())
-                .orElseThrow(() -> new ErrorDeLaApi(
-                        401, "CREDENCIALES_NO_VALIDAS", "El correo no corresponde a ningún usuario activo"));
+        UsuarioActivo usuario = usuarios.paraIniciarSesion(cuerpo.email()).orElseThrow(() -> {
+            // Nunca el correo escrito (RLG-08; SEC-101): no hay usuario del que dar el identificador
+            LOG.warn("Inicio de sesión de prueba fallido (RLG-08): el correo no corresponde a ningún usuario activo");
+            return new ErrorDeLaApi(401, "CREDENCIALES_NO_VALIDAS", "El correo no corresponde a ningún usuario activo");
+        });
         UsuarioAutenticado autenticado = UsuarioAutenticado.de(usuario);
         peticion.getSession(true);
         peticion.changeSessionId();
@@ -62,7 +64,7 @@ public class SesionController {
         SecurityContextHolder.setContext(contexto);
         contextos.saveContext(contexto, peticion, respuesta);
         csrf.saveToken(null, peticion, respuesta);
-        LOG.info("Sesión de prueba abierta por el usuario {}", usuario.id());
+        LOG.info("Sesión de prueba abierta por el usuario {} (RLG-08)", usuario.id());
         return UsuarioActualResponse.de(usuario);
     }
 }

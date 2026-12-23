@@ -89,10 +89,11 @@ public class RecepcionSftpService {
                     sistema,
                     contenido));
         } catch (IOException e) {
+            // Solo la clase del error: su mensaje lleva la ruta, con el nombre original del archivo (RLG-06)
             LOG.error(
-                    "ALERTA: no se pudo leer un archivo de {}; se reintenta en la siguiente revisión",
+                    "ALERTA: no se pudo leer un archivo de {} ({}); se reintenta en la siguiente revisión",
                     canal.nombre(),
-                    e);
+                    e.getClass().getSimpleName());
             return Desenlace.NO_GUARDADO;
         }
         return switch (resultado) {
