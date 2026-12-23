@@ -569,9 +569,10 @@ class BandejaDeErroresTest {
                 .as("el banco es el archivo, el resto y las diferencias")
                 .isTrue();
         String archivo = exportarYDescargar(escenario);
-        assertThat(lineaDelVale(archivo, vale)[4])
+        // Se compara el importe, no su texto: el CSV de VERIS no lleva el cero final (AP-491)
+        assertThat(new BigDecimal(lineaDelVale(archivo, vale)[4]))
                 .as("el importe de la cuenta por cobrar de AX")
-                .isEqualTo(((BigDecimal) cruce.get("de_ax")).setScale(2).toPlainString());
+                .isEqualByComparingTo((BigDecimal) cruce.get("de_ax"));
     }
 
     @Test
@@ -593,8 +594,9 @@ class BandejaDeErroresTest {
                 .isEqualTo("aceptar-diferencia-importe-vale");
         BigDecimal delVale = jdbc.queryForObject(
                 "SELECT valor_bruto FROM transacciones_canonicas WHERE id = ?", BigDecimal.class, vale);
-        assertThat(lineaDelVale(exportarYDescargar(escenario), vale)[4])
-                .isEqualTo(delVale.setScale(2).toPlainString());
+        // Se compara el importe, no su texto: el CSV de VERIS no lleva el cero final (AP-491)
+        assertThat(new BigDecimal(lineaDelVale(exportarYDescargar(escenario), vale)[4]))
+                .isEqualByComparingTo(delVale);
     }
 
     /** Genera el archivo de BC del corte y lo devuelve como texto. */
