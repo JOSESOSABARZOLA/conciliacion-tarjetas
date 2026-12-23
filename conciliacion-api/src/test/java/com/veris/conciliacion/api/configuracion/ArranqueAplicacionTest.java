@@ -184,7 +184,13 @@ class ArranqueAplicacionTest {
             + " requestId, la corrida y el paso del MDC (DEC-025)")
     void registroEnJsonEnStaging(CapturedOutput salida) {
         String formatoPrevio = System.getProperty(FORMATO_DE_CONSOLA);
-        try (ConfigurableApplicationContext contexto = arrancar("--spring.profiles.active=staging", CON_RUTA)) {
+        try (ConfigurableApplicationContext contexto = arrancar(
+                "--spring.profiles.active=staging",
+                CON_RUTA,
+                // Fuera del perfil local, la política de contraseñas es obligatoria (VCTDC-117; AP-516)
+                "--conciliacion.acceso.clave.longitud=12",
+                "--conciliacion.acceso.intentos=3",
+                "--conciliacion.acceso.bloqueo.minutos=15")) {
             registrarLineaDePrueba();
         } finally {
             volverAlRegistroEnTexto(formatoPrevio);
