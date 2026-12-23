@@ -54,6 +54,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -69,6 +71,8 @@ public class ExportacionService {
 
     /** La plantilla de cuentas por cobrar, en el contrato y en el modelo. */
     public static final String PLANTILLA_CXC = "CXC";
+
+    private static final Logger LOG = LoggerFactory.getLogger(ExportacionService.class);
 
     private static final String TIPO_CXC = "cxc";
     private static final String TABLA = "exportaciones_erp";
@@ -225,6 +229,13 @@ public class ExportacionService {
                         "lineas", Integer.toString(archivo.totalLineas()),
                         "total", archivo.totalValor().toString(),
                         "hash", guardado.huella()));
+        LOG.info(
+                "Exportación {} generada (RLG-07): plantilla {}, corte {}, {} líneas, huella {}",
+                id,
+                PLANTILLA_CXC,
+                corte.id(),
+                archivo.totalLineas(),
+                guardado.huella());
         return new Generada(
                 grupo,
                 List.of(new ArchivoGenerado(
@@ -379,6 +390,7 @@ public class ExportacionService {
         if (!exportaciones.cambiarEstado(id, List.of("GENERADA"), "DEPOSITADA")) {
             throw transicion(id, "entregado");
         }
+        LOG.info("Exportación {} entregada (RLG-07)", id);
         return "DEPOSITADA";
     }
 
@@ -396,6 +408,7 @@ public class ExportacionService {
                 TABLA,
                 id,
                 Map.of("numero_documento_erp", numeroDocumento, "fecha_importacion", fechaImportacion.toString()));
+        LOG.info("Exportación {} registrada en el ERP (RLG-07)", id);
         return "CONTABILIZADA";
     }
 
