@@ -1,5 +1,6 @@
 package com.veris.conciliacion.api.web.comun;
 
+import com.veris.conciliacion.batch.aplicacion.comun.RestriccionDelModelo;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaEnCurso;
 import com.veris.conciliacion.batch.aplicacion.corrida.LanzamientoNoValido;
 import com.veris.conciliacion.batch.aplicacion.cruce.CruceNoValido;
@@ -211,9 +212,82 @@ public class ManejadorDeErrores {
                 503, "SERVICIO_NO_DISPONIBLE", "El servicio no está disponible: inténtelo más tarde", List.of());
     }
 
+    /**
+     * Cualquier otro error. Si lo causó una restricción o un trigger del modelo, se traduce por su nombre
+     * ({@code ERROR_HANDLING_DESIGN.md §4}); si no, es un error técnico.
+     */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Problema> inesperado(Exception error) {
-        LOG.error("Error inesperado", error);
+        return RestriccionDelModelo.de(error)
+                .map(restriccion -> restriccion(restriccion, error))
+                .orElseGet(() -> {
+                    LOG.error("Error inesperado", error);
+                    return errorInterno();
+                });
+    }
+
+    /**
+     * La traducción de cada fila de {@code ERROR_HANDLING_DESIGN.md §4}, solo con códigos del contrato: donde la fila no
+     * tiene código propio, el genérico del 409. Lo que es un defecto responde como error técnico, con su traza.
+     */
+    private ResponseEntity<Problema> restriccion(RestriccionDelModelo restriccion, Exception error) {
+        return switch (restriccion) {
+            case CORRIDA_EN_EJECUCION ->
+                responder(
+                        409,
+                        "CORRIDA_EN_CURSO",
+                        "Ya hay una corrida en ejecución para ese banco y ese corte",
+                        List.of());
+            case CORTE_CERRADO ->
+                responder(409, "PERIODO_CERRADO", "El corte está cerrado: solo se consulta", List.of());
+            // El diseño dice 422 «insumos incompletos», sin código; el contrato de OPA-013 lo documenta como 409
+            case CARGA_DEL_REPORTE_NO_VALIDA ->
+                responder(
+                        409,
+                        TRANSICION_INVALIDA,
+                        "La carga del reporte de cuentas por cobrar no está procesada: cárguelo de nuevo",
+                        List.of());
+            case CAMBIO_NO_PERMITIDO ->
+                responder(409, TRANSICION_INVALIDA, "El estado actual no admite ese cambio", List.of());
+            case CRUCE_VIVO ->
+                responder(
+                        409,
+                        TRANSICION_INVALIDA,
+                        "El vale o la cuenta por cobrar ya tienen un cruce vigente: vuelva a cargar la lista",
+                        List.of());
+            case SOBRANTE_VIVO -> responder(409, TRANSICION_INVALIDA, "El vale ya es un sobrante", List.of());
+            case EXPORTACION_VIVA ->
+                responder(
+                        409,
+                        "EXPORTACION_VIVA_EXISTENTE",
+                        "Otro archivo para el ERP vigente ya incluye alguno de estos registros",
+                        List.of());
+            // El diseño dice 422 sin código propio (ni PAP-09 ni PAP-13 lo cubren): el genérico del 409
+            case VIGENCIA_SOLAPADA ->
+                responder(409, TRANSICION_INVALIDA, "Ya hay una versión publicada con esa vigencia", List.of());
+            // Sin código propio hasta PAP-13
+            case CORREO_REPETIDO -> responder(409, TRANSICION_INVALIDA, "Ya hay un usuario con ese correo", List.of());
+            case DESCARTE_SIN_JUSTIFICACION ->
+                deLaApi(ErrorDeLaApi.campoNoValido("justificacion", "El descarte necesita una justificación"));
+            case PERMISO_DENEGADO -> {
+                LOG.error(
+                        "ALERTA: la base de datos negó un permiso a la aplicación (V004): defecto o intento indebido",
+                        error);
+                yield errorInterno();
+            }
+            // La ingesta responde la huella repetida como DUPLICADO; si llega hasta aquí, nadie la atendió
+            case ARCHIVO_REPETIDO,
+                    ERROR_ABIERTO_REPETIDO,
+                    LIQUIDACION_REPETIDA,
+                    ESTADO_DE_CUENTA_INMUTABLE,
+                    CRUCE_BANCARIO_DESCUADRADO -> {
+                LOG.error("Defecto: la base de datos rechazó la escritura por {}", restriccion, error);
+                yield errorInterno();
+            }
+        };
+    }
+
+    private ResponseEntity<Problema> errorInterno() {
         return responder(500, "ERROR_INTERNO", "Ocurrió un error inesperado", List.of());
     }
 
