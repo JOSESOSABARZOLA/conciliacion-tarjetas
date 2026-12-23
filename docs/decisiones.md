@@ -28,3 +28,4 @@
 | DEC-060 | Remoto: repositorio privado de GitHub del líder técnico, sin GitHub Actions; empuja e integra el líder técnico | Este repositorio |
 | DEC-061 | El evaluador propio de expresiones de los packs admite, además de la lista de DEC-009, literales, listas, `and`, `or`, `not`, `in` y paréntesis; sin división y sin ejecutar código | `conciliacion-core/` (`expresiones/`), `config/` |
 | DEC-062 | El panel usa Angular Material y Angular CDK 22.3.0 (MIT) en lugar de PrimeNG, que pasó a licencia comercial con clave; tema estándar ajustado por variables y sin fuentes ni iconos de Internet | `angular-workspace/` |
+| DEC-075 | Preproducción de VERIS: una sola imagen `conciliacion-backend` que sirve también el panel compilado (`CONCILIACION_PANEL_RUTA`), un compose con PostgreSQL opcional y cuentas propias provisionales | `docker/backend/Dockerfile`, `docker/compose.preproduccion.yaml`, `scripts/empaquetado/`, `conciliacion-api/…/configuracion/PanelConfig.java` |

@@ -20,6 +20,7 @@ import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -65,9 +66,17 @@ public class SeguridadConfig {
             HttpSecurity http,
             CookieCsrfTokenRepository csrf,
             SecurityContextRepository contexto,
-            EscritorDeProblemas problemas)
+            EscritorDeProblemas problemas,
+            PropiedadesPanel panel)
             throws Exception {
+        // El panel compilado, cuando lo sirve la aplicación (DEC-075): sus archivos son públicos, como en cualquier
+        // servidor web; los datos siguen detrás de la sesión, en /api
+        RequestMatcher archivosDelPanel = peticion -> panel.activo()
+                && HttpMethod.GET.matches(peticion.getMethod())
+                && !peticion.getRequestURI().startsWith("/api/");
         http.authorizeHttpRequests(peticiones -> peticiones
+                        .requestMatchers(archivosDelPanel)
+                        .permitAll()
                         .requestMatchers(HttpMethod.POST, BASE + "/auth/login")
                         .permitAll()
                         .requestMatchers(
