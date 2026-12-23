@@ -2,6 +2,7 @@ package com.veris.conciliacion.batch.aplicacion.ingesta;
 
 import com.veris.conciliacion.batch.aplicacion.auditoria.AuditoriaService;
 import com.veris.conciliacion.batch.aplicacion.catalogos.CatalogoQueryService;
+import com.veris.conciliacion.batch.aplicacion.comun.RestriccionDelModelo;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteService.Asignacion;
@@ -80,9 +81,6 @@ public class IngestaService {
     private static final Logger LOG = LoggerFactory.getLogger(IngestaService.class);
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String TABLA = "archivos_ingestados";
-
-    /** El índice único de la huella de un archivo vivo (V001, V008). */
-    private static final String HUELLA_UNICA = "ux_archivos_hash";
 
     private static final String SIN_NOMBRE = "sin-nombre";
     /** El proceso de carga del archivo, en sus metadatos (AP-369). */
@@ -184,9 +182,11 @@ public class IngestaService {
         }
     }
 
+    /** Por el nombre de la restricción, nunca por el texto del mensaje (ERROR_HANDLING_DESIGN §4). */
     private static boolean chocaConLaHuella(DataIntegrityViolationException error) {
-        String mensaje = error.getMostSpecificCause().getMessage();
-        return mensaje != null && mensaje.contains(HUELLA_UNICA);
+        return RestriccionDelModelo.de(error)
+                .filter(RestriccionDelModelo.ARCHIVO_REPETIDO::equals)
+                .isPresent();
     }
 
     private ResultadoRecepcion recibir(EntradaArchivo entrada, AtomicReference<String> huella) {
