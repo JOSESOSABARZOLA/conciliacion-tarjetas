@@ -46,6 +46,8 @@
     <archunit.version>1.5.1</archunit.version>
     <json-schema-validator.version>3.0.9</json-schema-validator.version>
     <poi.version>6.0.0</poi.version>
+    <!-- Argon2id de las contraseñas de las cuentas propias (DEC-076; AP-515). Spring Boot no gestiona su versión -->
+    <bouncycastle.version>1.87</bouncycastle.version>
     <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
     <checkstyle.version>14.4.0</checkstyle.version>
     <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
@@ -95,6 +97,11 @@
         <groupId>org.apache.poi</groupId>
         <artifactId>poi-ooxml</artifactId>
         <version>${poi.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.bouncycastle</groupId>
+        <artifactId>bcprov-jdk18on</artifactId>
+        <version>${bouncycastle.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

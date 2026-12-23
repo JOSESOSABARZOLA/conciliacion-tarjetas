@@ -26,6 +26,13 @@ Se mantiene en el mismo cambio que [`.env.example`](../../.env.example). Ninguna
 | `CONCILIACION_RECEPCION_CARPETA` | No | No: vacía, no hay recepción automática | Carpeta local que hace de SFTP (DEC-059), con una subcarpeta por banco. Tiene que existir al arrancar (CP-SEC072-8) |
 | `CONCILIACION_RECEPCION_INTERVALO` | No | **Sí si hay carpeta** (CP-SEC072-7) | Cada cuánto se revisa la carpeta, en formato ISO-8601 (`PT1M`), desde que termina la revisión anterior |
 | `CONCILIACION_PANEL_RUTA` | No | No: vacía, la aplicación no sirve el panel | Carpeta con el panel compilado (`index.html`), que la aplicación sirve en el mismo puerto (DEC-075). La imagen la fija en `/app/panel`; en el perfil `local` se deja vacía y el panel corre con `ng serve`. Si se da y no contiene `index.html`, la aplicación no arranca |
+| `CONCILIACION_ACCESO_CLAVE_LONGITUD` | No | **Sí** en `staging` y `prod`; no se usa en `local` | Longitud mínima de una contraseña nueva de las cuentas propias, 8 o más (DEC-075; Q-82) |
+| `CONCILIACION_ACCESO_INTENTOS` | No | **Sí** en `staging` y `prod` | Intentos fallidos seguidos que bloquean una cuenta (DEC-075; Q-82) |
+| `CONCILIACION_ACCESO_BLOQUEO_MINUTOS` | No | **Sí** en `staging` y `prod` | Minutos que dura el bloqueo; 15 en preproducción (AP-516). El administrador lo levanta antes con una contraseña temporal |
+| `CONCILIACION_ADMIN_INICIAL_EMAIL`, `_NOMBRE` | No | No: las tres o ninguna | El primer administrador, que se crea al arrancar si no hay ningún administrador activo (DEC-075 §2.2) |
+| `CONCILIACION_ADMIN_INICIAL_CLAVE` | **Sí** | No: con las dos anteriores | Su contraseña temporal: cumple la política y debe cambiarse en el primer ingreso. Se retira después |
+| `CONCILIACION_ADMIN_RECUPERACION_EMAIL`, `_HASTA` | No | No: las tres o ninguna | Recuperación de un administrador que ya existe, cuando nadie puede darle una contraseña temporal desde el panel (AP-518). `_HASTA`: fecha y hora con zona, como mucho 24 horas después del arranque; la solicitud se aplica una sola vez. Una vencida o ya aplicada solo avisa; una incorrecta impide el arranque |
+| `CONCILIACION_ADMIN_RECUPERACION_CLAVE` | **Sí** | No: con las dos anteriores | La contraseña temporal de la recuperación: cumple la política y debe cambiarse al entrar. Se retira después |
 
 ### Solo en el compose de preproducción
 

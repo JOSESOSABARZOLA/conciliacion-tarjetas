@@ -11,11 +11,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Profile;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.context.SecurityContextRepository;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,8 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * El acceso de prueba (OPA-001; AP-192, opción A): solo existe con el perfil {@code local} y con datos sintéticos
- * (DEC-020, SEC-012). Abre la sesión del usuario activo con ese correo, sin contraseña. Fuera de {@code local} la ruta no
- * tiene controlador y responde 404.
+ * (DEC-020, SEC-012). Abre la sesión del usuario activo con ese correo, sin contraseña, e ignora la que llegue. En
+ * {@code staging} y {@code prod} la misma ruta la atiende {@link AccesoController}, con contraseña (DEC-075).
  */
 @RestController
 @Profile("local")
@@ -35,14 +30,11 @@ public class SesionController {
     private static final Logger LOG = LoggerFactory.getLogger(SesionController.class);
 
     private final UsuarioQueryService usuarios;
-    private final SecurityContextRepository contextos;
-    private final CookieCsrfTokenRepository csrf;
+    private final AperturaDeSesion apertura;
 
-    public SesionController(
-            UsuarioQueryService usuarios, SecurityContextRepository contextos, CookieCsrfTokenRepository csrf) {
+    public SesionController(UsuarioQueryService usuarios, AperturaDeSesion apertura) {
         this.usuarios = usuarios;
-        this.contextos = contextos;
-        this.csrf = csrf;
+        this.apertura = apertura;
     }
 
     @PostMapping("/login")
@@ -53,15 +45,7 @@ public class SesionController {
         UsuarioActivo usuario = usuarios.paraIniciarSesion(cuerpo.email())
                 .orElseThrow(() -> new ErrorDeLaApi(
                         401, "CREDENCIALES_NO_VALIDAS", "El correo no corresponde a ningún usuario activo"));
-        UsuarioAutenticado autenticado = UsuarioAutenticado.de(usuario);
-        peticion.getSession(true);
-        peticion.changeSessionId();
-        SecurityContext contexto = SecurityContextHolder.createEmptyContext();
-        contexto.setAuthentication(
-                UsernamePasswordAuthenticationToken.authenticated(autenticado, null, autenticado.autoridades()));
-        SecurityContextHolder.setContext(contexto);
-        contextos.saveContext(contexto, peticion, respuesta);
-        csrf.saveToken(null, peticion, respuesta);
+        apertura.abrir(UsuarioAutenticado.de(usuario), peticion, respuesta);
         LOG.info("Sesión de prueba abierta por el usuario {}", usuario.id());
         return UsuarioActualResponse.de(usuario);
     }

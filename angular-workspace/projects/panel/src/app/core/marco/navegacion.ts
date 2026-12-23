@@ -94,7 +94,14 @@ export const MENU: GrupoDelMenu[] = [
       { texto: 'Auditoría', ruta: '/auditoria', icono: 'escudo', roles: AUDITAN },
     ],
   },
-  { nombre: 'Configuración', enlaces: [{ texto: 'Reglas por liquidador', ruta: '/bank-packs', icono: 'ajustes' }] },
+  {
+    nombre: 'Configuración',
+    enlaces: [
+      { texto: 'Reglas por liquidador', ruta: '/bank-packs', icono: 'ajustes' },
+      // La gestión de usuarios, solo el administrador (SCR-020; DEC-075)
+      { texto: 'Usuarios', ruta: '/usuarios', icono: 'candado', roles: ['ADMIN'] },
+    ],
+  },
 ];
 
 /** Adónde lleva un enlace del menú, con sus parámetros. */

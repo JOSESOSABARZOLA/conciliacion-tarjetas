@@ -52,10 +52,10 @@ class MigracionesTest {
     private JdbcTemplate jdbc;
 
     @Test
-    @DisplayName("TSK-021 V001 a V011 y las semillas están aplicadas, sin fallos ni pendientes")
+    @DisplayName("TSK-021 V001 a V012 y las semillas están aplicadas, sin fallos ni pendientes")
     void migracionesAplicadas() {
         MigrationInfo[] aplicadas = flyway.info().applied();
-        assertThat(aplicadas).hasSize(12);
+        assertThat(aplicadas).hasSize(13);
         assertThat(aplicadas).allSatisfy(m -> assertThat(m.getState()).isEqualTo(MigrationState.SUCCESS));
         assertThat(flyway.info().pending()).isEmpty();
     }
@@ -156,9 +156,11 @@ class MigracionesTest {
     }
 
     @Test
-    @DisplayName("BD-T144 Las acciones de auditoría están sembradas: las 39 del modelo, las 4 de AP-188 y la de AP-364")
+    @DisplayName(
+            "BD-T144 Las acciones de auditoría están sembradas: las del modelo, las de AP-188, la de AP-364 y las 6 de las"
+                    + " cuentas propias (DEC-075; AP-518)")
     void accionesDeAuditoria() {
-        assertThat(contar("SELECT count(*) FROM acciones_auditoria")).isEqualTo(45);
+        assertThat(contar("SELECT count(*) FROM acciones_auditoria")).isEqualTo(51);
     }
 
     @Test
@@ -213,6 +215,20 @@ class MigracionesTest {
             orden.execute("SET search_path = conciliacion");
             assertThatThrownBy(() ->
                             orden.execute("INSERT INTO auditoria (usuario_id, accion) VALUES (1, 'ALERTA_PLAZO')"))
+                    .hasMessageContaining("permission denied");
+        }
+    }
+
+    @Test
+    @DisplayName("AP-514 V012: el rol de lectura ve los usuarios, pero no la huella de su contraseña")
+    void lecturaSinHuellaDeLaClave() throws SQLException {
+        try (Connection conexion = BaseDeDatosDePrueba.conexionDeLectura();
+                Statement orden = conexion.createStatement()) {
+            orden.execute("SET search_path = conciliacion");
+            assertThat(orden.executeQuery("SELECT id, email, rol, bloqueado_hasta FROM usuarios")
+                            .next())
+                    .isTrue();
+            assertThatThrownBy(() -> orden.executeQuery("SELECT clave_hash FROM usuarios"))
                     .hasMessageContaining("permission denied");
         }
     }

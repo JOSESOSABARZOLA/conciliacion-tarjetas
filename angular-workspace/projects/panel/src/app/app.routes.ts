@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { CorteActual } from './features/corte/corte-actual';
-import { AUDITAN, CONSULTAN, conRol, OPERAN } from './core/sesion/guardas';
+import { AUDITAN, CONSULTAN, conRol, conSesion, OPERAN } from './core/sesion/guardas';
 import { confirmarSalida } from './core/marco/salida-confirmable';
 
 /**
@@ -25,7 +25,7 @@ export const routes: Routes = [
   },
   {
     path: 'acceso',
-    title: 'Acceso de prueba',
+    title: 'Entrar',
     data: { pantallaCompleta: true },
     loadComponent: () => import('./features/acceso/acceso').then((m) => m.Acceso),
   },
@@ -167,6 +167,22 @@ export const routes: Routes = [
     title: 'Reglas por liquidador',
     canActivate: [conRol(CONSULTAN)],
     loadComponent: () => import('./features/reglas/reglas').then((m) => m.Reglas),
+  },
+  {
+    // Cambiar la propia contraseña (OPA-094; DEC-075): obligatorio con una contraseña temporal
+    path: 'cambiar-clave',
+    title: 'Cambiar la contraseña',
+    data: { pantallaCompleta: true },
+    canActivate: [conSesion],
+    loadComponent: () => import('./features/cambio-de-clave/cambio-de-clave').then((m) => m.CambioDeClave),
+  },
+  {
+    // SCR-020: los usuarios, solo el administrador (DEC-075)
+    path: 'usuarios',
+    data: { modulo: 'Configuración' },
+    title: 'Usuarios',
+    canActivate: [conRol(['ADMIN'])],
+    loadComponent: () => import('./features/usuarios/usuarios').then((m) => m.Usuarios),
   },
   {
     path: 'sin-acceso',

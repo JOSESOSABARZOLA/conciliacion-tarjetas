@@ -12,7 +12,44 @@ export interface UsuarioActual {
   email: string;
   rol: string;
   bancosPreferidos: number[];
+  /** Debe cambiar su contraseña antes de seguir (0.39.0-borrador; DEC-075). Siempre falso en el perfil local. */
+  cambiarClave: boolean;
 }
+
+/** `ModoDeAcceso` (OPA-093; 0.39.0-borrador): qué pide el panel para entrar. */
+export interface ModoDeAcceso {
+  modo: 'PRUEBA' | 'CONTRASENA';
+  /** Solo con `CONTRASENA`. */
+  claveLongitudMinima?: number;
+}
+
+/** Los roles de persona que se pueden asignar (SEC-015: nunca `SISTEMA`). */
+export type RolDePersona = 'ANALISTA' | 'CONTADORA' | 'AUDITOR' | 'ADMIN';
+
+/** `Usuario` (OPA-070 a OPA-072; 0.39.0-borrador): sin contraseña ni huella. */
+export interface Usuario {
+  id: number;
+  email: string;
+  nombre: string;
+  rol: RolDePersona;
+  activo: boolean;
+  /** Bloqueado ahora por intentos fallidos (AP-516). */
+  bloqueado: boolean;
+  bloqueadoHasta: string | null;
+  cambiarClave: boolean;
+}
+
+/** El cuerpo de `postUsuarios`; `claveTemporal`, obligatoria fuera del perfil local. */
+export interface UsuarioNuevo {
+  email: string;
+  nombre: string;
+  rol: RolDePersona;
+  activo: boolean;
+  claveTemporal?: string;
+}
+
+/** El cuerpo de `patchUsuariosX`: lo que no va no cambia. */
+export type UsuarioCambio = Partial<UsuarioNuevo>;
 
 export interface Banco {
   id: number;

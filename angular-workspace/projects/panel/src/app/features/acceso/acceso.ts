@@ -10,11 +10,13 @@ import { diagnosticoDe } from '../../core/http/problema';
 import { Alerta } from '../../shared/alerta/alerta';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { Sesion } from '../../core/sesion/sesion';
-import { SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
+import { RUTA_CAMBIO_DE_CLAVE } from '../../core/sesion/guardas';
+import { PARAMETRO_VUELTA, SESION_VENCIDA, vueltaSegura } from '../../core/sesion/vuelta';
 
 /**
- * El acceso de prueba: solo en el ambiente local y con datos sintéticos (AP-192). La presentación a la izquierda y el
- * formulario a la derecha (rediseño, plan §7), sin contraseña: el acceso de prueba no la tiene (C11).
+ * La entrada al panel. Fuera del perfil local, con correo y contraseña de las cuentas propias provisionales (DEC-075);
+ * en el local, el acceso de prueba con datos sintéticos y sin contraseña (AP-192, C11). La presentación a la izquierda y
+ * el formulario a la derecha (rediseño, plan §7).
  */
 @Component({
   selector: 'conc-acceso',
@@ -180,30 +182,47 @@ export class Acceso {
   protected readonly sesionVencida = computed(() => this.motivo() === SESION_VENCIDA);
 
   protected readonly correo = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] });
+  /** La contraseña, solo fuera del perfil local (DEC-075); en el acceso de prueba no se muestra ni se envía. */
+  protected readonly clave = new FormControl('', { nonNullable: true });
   /** El formulario reactivo: sin él, el envío sería el nativo del navegador y recargaría la página. */
-  protected readonly formulario = new FormGroup({ correo: this.correo });
+  protected readonly formulario = new FormGroup({ correo: this.correo, clave: this.clave });
+  /** Con contraseña, salvo que el servidor diga que es el acceso de prueba del perfil local (OPA-093). */
+  protected readonly conContrasena = computed(() => this.sesion.modo()?.modo !== 'PRUEBA');
+  /** Hasta saber el modo, el formulario espera: así no aparece y desaparece el campo de la contraseña. */
+  protected readonly modoConocido = computed(() => this.sesion.modo() !== undefined);
   protected readonly error = signal<Diagnostico | null>(null);
   private readonly campoDelCorreo = viewChild<ElementRef<HTMLInputElement>>('campoDelCorreo');
 
   constructor() {
-    // Al abrir, el foco en el correo: es lo único que hay que escribir (UXS-01)
+    // Al abrir, el foco en el correo, lo primero que hay que escribir (UXS-01)
     afterNextRender(() => this.campoDelCorreo()?.nativeElement.focus());
+    void this.sesion.cargarModo().then((modo) => {
+      if (modo.modo === 'CONTRASENA') {
+        this.clave.addValidators(Validators.required);
+        this.clave.updateValueAndValidity();
+      }
+    });
   }
   protected readonly enviando = signal(false);
 
   protected async entrar(): Promise<void> {
-    if (this.enviando()) {
+    if (this.enviando() || !this.modoConocido()) {
       return;
     }
-    if (this.correo.invalid) {
+    if (this.formulario.invalid) {
       this.correo.markAsTouched();
+      this.clave.markAsTouched();
       return;
     }
     this.enviando.set(true);
     this.error.set(null);
     try {
-      await this.sesion.iniciar(this.correo.value);
-      await this.router.navigateByUrl(vueltaSegura(this.returnUrl()) ?? '/dashboard');
+      const usuario = await this.sesion.iniciar(this.correo.value, this.conContrasena() ? this.clave.value : undefined);
+      const vuelta = vueltaSegura(this.returnUrl()) ?? '/dashboard';
+      // Con una contraseña temporal, primero se cambia; después, a la pantalla pedida (DEC-075)
+      await (usuario.cambiarClave
+        ? this.router.navigate([RUTA_CAMBIO_DE_CLAVE], { queryParams: { [PARAMETRO_VUELTA]: vuelta } })
+        : this.router.navigateByUrl(vuelta));
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     } finally {
