@@ -95,6 +95,10 @@ public class AccesoController {
                     throw bloqueada(hasta.get());
                 }
             }
+            // El identificador si la cuenta existe; nunca el correo escrito ni la contraseña (RLG-08; SEC-101)
+            LOG.warn(
+                    "Inicio de sesión fallido (RLG-08){}",
+                    cuenta.map(c -> ": cuenta " + c.id()).orElse(": el correo no corresponde a ninguna cuenta"));
             throw new ErrorDeLaApi(401, CREDENCIALES_NO_VALIDAS, "El correo o la contraseña no son correctos");
         }
         long id = cuenta.orElseThrow().id();
@@ -104,7 +108,7 @@ public class AccesoController {
                 .orElseThrow(() ->
                         new ErrorDeLaApi(401, CREDENCIALES_NO_VALIDAS, "El correo o la contraseña no son correctos"));
         apertura.abrir(UsuarioAutenticado.de(usuario), peticion, respuesta);
-        LOG.info("Sesión abierta por el usuario {}", id);
+        LOG.info("Sesión abierta por el usuario {} (RLG-08)", id);
         return UsuarioActualResponse.de(usuario);
     }
 

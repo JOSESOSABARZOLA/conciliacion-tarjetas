@@ -210,6 +210,11 @@ public class IngestaService {
                             "nombre", nombre,
                             "origen", entrada.origen().name(),
                             "limite_bytes", Long.toString(e.limiteBytes())));
+            LOG.info(
+                    "Archivo no recibido (RLG-06): tipo {}, origen {}, supera el límite de {} bytes",
+                    entrada.tipo(),
+                    entrada.origen(),
+                    e.limiteBytes());
             return new ResultadoRecepcion.DemasiadoGrande(e.limiteBytes());
         } catch (AlmacenNoDisponible e) {
             LOG.error(
@@ -250,6 +255,11 @@ public class IngestaService {
                             nombreComoDato(entrada.nombre()),
                             "origen",
                             entrada.origen().name()));
+            LOG.info(
+                    "Archivo repetido (RLG-06): origen {}, huella {}, igual al archivo {}",
+                    entrada.origen(),
+                    huella,
+                    original.getId());
             return new ResultadoRecepcion.Duplicado(original.getId(), original.getRecibidoAt());
         });
     }
@@ -330,6 +340,11 @@ public class IngestaService {
                     TABLA,
                     repetido.get().getId(),
                     Map.of("nombre", miembro.nombre(), "zip_id", Long.toString(zip.getId())));
+            LOG.info(
+                    "Archivo repetido en el ZIP {} (RLG-06): huella {}, igual al archivo {}",
+                    zip.getId(),
+                    copia.huella(),
+                    repetido.get().getId());
             fila.put("estado", "REPETIDO")
                     .put(IngestaQueryService.ARCHIVO_DEL_MIEMBRO, repetido.get().getId());
             return false;
@@ -351,6 +366,14 @@ public class IngestaService {
         Map<String, String> completo = new LinkedHashMap<>(contexto);
         completo.put("origen", procedencia.origen());
         auditar(archivo, "ARCHIVO_INGESTADO", completo);
+        LOG.info(
+                "Archivo {} recibido (RLG-06): tipo {}, origen {}, {} bytes, huella {}{}",
+                archivo.getId(),
+                archivo.getTipo(),
+                archivo.getOrigen(),
+                archivo.getTamanoBytes(),
+                archivo.getHashSha256(),
+                archivo.getArchivoPadreId() == null ? "" : ", del archivo " + archivo.getArchivoPadreId());
         return archivo;
     }
 
@@ -963,6 +986,11 @@ public class IngestaService {
         Map<String, String> completo = new LinkedHashMap<>(contexto);
         completo.put("bank_pack_id", Long.toString(pack.bankPackId()));
         auditar(archivo, "ARCHIVO_VALIDADO", completo);
+        LOG.info(
+                "Archivo {} validado (RLG-06): tipo {}, pack {}",
+                archivo.getId(),
+                archivo.getTipo(),
+                pack.bankPackId());
         return EstadoArchivo.VALIDADO;
     }
 
@@ -970,6 +998,8 @@ public class IngestaService {
         archivo.anotarError(motivo);
         archivo.cambiarEstado(EstadoArchivo.RECHAZADO.name());
         auditar(archivo, "ARCHIVO_RECHAZADO", Map.of("motivo", motivo));
+        // Sin el motivo: puede nombrar el archivo (RLG-06). Consta en el archivo y en su auditoría
+        LOG.info("Archivo {} rechazado (RLG-06): tipo {}", archivo.getId(), archivo.getTipo());
         return EstadoArchivo.RECHAZADO;
     }
 

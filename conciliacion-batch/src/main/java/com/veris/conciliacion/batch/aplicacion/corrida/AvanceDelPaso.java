@@ -89,10 +89,11 @@ public class AvanceDelPaso {
         }
         return repositorio.getJobExecution(ultima.getId()).getStepExecutions().stream()
                 .max(Comparator.comparingLong(StepExecution::getId))
-                .map(AvanceDelPaso::avance);
+                .map(AvanceDelPaso::de);
     }
 
-    private static AvanceLeido avance(StepExecution paso) {
+    /** El avance que anotó un paso, también al terminarlo (RLG-04). */
+    public static AvanceLeido de(StepExecution paso) {
         ExecutionContext contexto = paso.getExecutionContext();
         return new AvanceLeido(
                 paso.getStepName(),

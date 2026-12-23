@@ -1,5 +1,6 @@
 package com.veris.conciliacion.batch.corrida;
 
+import com.veris.conciliacion.batch.aplicacion.corrida.ClavesDelRegistro;
 import com.veris.conciliacion.batch.aplicacion.corrida.ColaDeCorridas;
 import com.veris.conciliacion.batch.configuracion.PropiedadesCorrida;
 import jakarta.annotation.PreDestroy;
@@ -10,6 +11,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 
 /**
@@ -79,12 +81,22 @@ public class EjecutorDeCorridas implements ColaDeCorridas {
         ejecutor.shutdown();
     }
 
-    /** La tarea de una corrida, con su id, para saber en qué lugar de la cola espera (AP-391). */
-    private record TareaDeCorrida(long corridaId, Runnable trabajo) implements Runnable {
+    /**
+     * La tarea de una corrida, con su id, para saber en qué lugar de la cola espera (AP-391). Mientras corre, el id va
+     * en cada línea del registro técnico del hilo, y se retira al terminar: el hilo sirve después a otra corrida
+     * (RNF-060; {@code LOGGING_AND_OBSERVABILITY.md §3.2}).
+     */
+    record TareaDeCorrida(long corridaId, Runnable trabajo) implements Runnable {
 
         @Override
         public void run() {
-            trabajo.run();
+            MDC.put(ClavesDelRegistro.CORRIDA, Long.toString(corridaId));
+            try {
+                trabajo.run();
+            } finally {
+                MDC.remove(ClavesDelRegistro.CORRIDA);
+                MDC.remove(ClavesDelRegistro.PASO);
+            }
         }
     }
 }

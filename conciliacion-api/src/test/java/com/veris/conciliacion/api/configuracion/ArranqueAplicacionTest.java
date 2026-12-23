@@ -6,18 +6,33 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.veris.conciliacion.api.AplicacionConciliacion;
 import com.veris.conciliacion.api.integracion.BaseDeDatosDePrueba;
 import com.veris.conciliacion.api.integracion.ConfiguracionDePrueba;
+import com.veris.conciliacion.api.web.comun.FiltroIdDePeticion;
+import com.veris.conciliacion.batch.aplicacion.corrida.ClavesDelRegistro;
 import com.veris.conciliacion.batch.configuracion.PropiedadesAlmacen;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.stream.Stream;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.logging.LoggingInitializationContext;
+import org.springframework.boot.logging.LoggingSystem;
+import org.springframework.boot.logging.LoggingSystemProperty;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.StandardEnvironment;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Arranca la aplicación real, como lo hace {@code main}, para comprobar que no arranca sin un perfil
@@ -25,6 +40,15 @@ import org.springframework.core.env.StandardEnvironment;
  */
 @DisplayName("Arranque de la aplicación: perfil y propiedades obligatorias")
 class ArranqueAplicacionTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ArranqueAplicacionTest.class);
+
+    /** Una línea que solo escribe esta prueba, para encontrarla en la salida. */
+    private static final String LINEA_DE_PRUEBA = "Línea sintética de la prueba de registros estructurados";
+
+    /** La propiedad de sistema en la que Spring Boot deja el formato estructurado de la consola. */
+    private static final String FORMATO_DE_CONSOLA =
+            LoggingSystemProperty.CONSOLE_STRUCTURED_FORMAT.getEnvironmentVariableName();
 
     private static final String RUTA_DE_PRUEBA = "target/almacen-prueba";
     private static final String CON_RUTA = "--conciliacion.almacen.ruta=" + RUTA_DE_PRUEBA;
@@ -152,6 +176,86 @@ class ArranqueAplicacionTest {
     void noArrancaConCarpetaSinIntervalo() {
         assertThatThrownBy(() -> arrancar(PERFIL_LOCAL, CON_RUTA, "--conciliacion.recepcion.carpeta=target"))
                 .hasStackTraceContaining("CONCILIACION_RECEPCION_INTERVALO");
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("CP-RNF060-1 Con el perfil staging, el registro técnico es JSON (logstash) con la hora ISO-8601 y el"
+            + " requestId, la corrida y el paso del MDC (DEC-025)")
+    void registroEnJsonEnStaging(CapturedOutput salida) {
+        String formatoPrevio = System.getProperty(FORMATO_DE_CONSOLA);
+        try (ConfigurableApplicationContext contexto = arrancar(
+                "--spring.profiles.active=staging",
+                CON_RUTA,
+                // Fuera del perfil local, la política de contraseñas es obligatoria (VCTDC-117; AP-516)
+                "--conciliacion.acceso.clave.longitud=12",
+                "--conciliacion.acceso.intentos=3",
+                "--conciliacion.acceso.bloqueo.minutos=15")) {
+            registrarLineaDePrueba();
+        } finally {
+            volverAlRegistroEnTexto(formatoPrevio);
+        }
+
+        String linea = salida.getOut()
+                .lines()
+                .filter(texto -> texto.contains(LINEA_DE_PRUEBA))
+                .findFirst()
+                .orElseThrow();
+        JsonNode json = JsonMapper.builder().build().readTree(linea);
+        assertThat(json.path("message").asString()).isEqualTo(LINEA_DE_PRUEBA);
+        assertThat(json.path("level").asString()).isEqualTo("INFO");
+        assertThat(json.path("logger_name").asString()).isEqualTo(ArranqueAplicacionTest.class.getName());
+        assertThat(json.path(FiltroIdDePeticion.CLAVE_MDC).asString()).isEqualTo("peticion-sintetica");
+        assertThat(json.path(ClavesDelRegistro.CORRIDA).asString()).isEqualTo("7");
+        assertThat(json.path(ClavesDelRegistro.PASO).asString()).isEqualTo("CRUZAR");
+        assertThat(OffsetDateTime.parse(json.path("@timestamp").asString(), DateTimeFormatter.ISO_OFFSET_DATE_TIME))
+                .isNotNull();
+        assertThat(salida.getOut().lines().filter(texto -> texto.contains("Started ") && texto.contains(" seconds")))
+                .as("también las líneas de Spring Boot")
+                .isNotEmpty()
+                .allMatch(texto -> texto.startsWith("{"));
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("CP-RNF060-4 Con el perfil local, el registro técnico sigue en texto legible")
+    void registroEnTextoEnLocal(CapturedOutput salida) {
+        try (ConfigurableApplicationContext contexto = arrancar(PERFIL_LOCAL, CON_RUTA)) {
+            registrarLineaDePrueba();
+        }
+
+        assertThat(salida.getOut().lines().filter(texto -> texto.contains(LINEA_DE_PRUEBA)))
+                .singleElement()
+                .asString()
+                .doesNotStartWith("{")
+                .contains("INFO");
+    }
+
+    private static void registrarLineaDePrueba() {
+        MDC.put(FiltroIdDePeticion.CLAVE_MDC, "peticion-sintetica");
+        MDC.put(ClavesDelRegistro.CORRIDA, "7");
+        MDC.put(ClavesDelRegistro.PASO, "CRUZAR");
+        try {
+            LOG.info(LINEA_DE_PRUEBA);
+        } finally {
+            MDC.clear();
+        }
+    }
+
+    /**
+     * Las pruebas que siguen en esta JVM escriben en texto, como sin perfil, y no en el JSON de staging: Spring Boot deja
+     * el formato en una propiedad de sistema que no retira al cerrar el contexto.
+     */
+    private static void volverAlRegistroEnTexto(String formatoPrevio) {
+        if (formatoPrevio == null) {
+            System.clearProperty(FORMATO_DE_CONSOLA);
+        } else {
+            System.setProperty(FORMATO_DE_CONSOLA, formatoPrevio);
+        }
+        LoggingSystem registro = LoggingSystem.get(ArranqueAplicacionTest.class.getClassLoader());
+        registro.cleanUp();
+        registro.beforeInitialize();
+        registro.initialize(new LoggingInitializationContext(new StandardEnvironment()), null, null);
     }
 
     /** Arranca con la base de datos de prueba y los packs del repositorio. */

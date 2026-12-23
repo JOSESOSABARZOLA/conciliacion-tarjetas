@@ -46,10 +46,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -127,6 +130,31 @@ class IngestaServiceTest {
             assertThat(copia.readAllBytes()).isEqualTo(contenido);
         }
         assertThat(auditorias("ARCHIVO_INGESTADO", id)).isOne();
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("CP-SEC101-2 La recepción y la validación de un archivo se registran con su id, tipo, origen, tamaño,"
+            + " huella y resultado, nunca con su nombre original (RLG-06)")
+    void registroSinNombreOriginal(CapturedOutput salida) {
+        byte[] valido = ArchivosSinteticos.liquidacion();
+        byte[] ilegible = ArchivosSinteticos.excel();
+
+        long validado = recibido(liquidacion("NOMBRE-ORIGINAL-VALIDO.XLS", valido));
+        long rechazado = recibido(liquidacion("NOMBRE-ORIGINAL-ILEGIBLE.XLS", ilegible));
+        assertThat(ingesta.validar(validado)).isEqualTo(EstadoArchivo.VALIDADO);
+        assertThat(ingesta.validar(rechazado)).isEqualTo(EstadoArchivo.RECHAZADO);
+        ResultadoRecepcion repetido = ingesta.recibir(liquidacion("NOMBRE-ORIGINAL-REPETIDO.XLS", valido));
+        assertThat(repetido).isInstanceOf(ResultadoRecepcion.Duplicado.class);
+
+        assertThat(salida.getOut())
+                .contains("Archivo " + validado + " recibido (RLG-06): tipo LIQUIDACION, origen SFTP, " + valido.length
+                        + " bytes, huella " + sha256(valido))
+                .contains("Archivo " + validado + " validado (RLG-06): tipo LIQUIDACION, pack ")
+                .contains("Archivo " + rechazado + " rechazado (RLG-06): tipo LIQUIDACION")
+                .contains("Archivo repetido (RLG-06): origen SFTP, huella " + sha256(valido) + ", igual al archivo "
+                        + validado)
+                .doesNotContain("NOMBRE-ORIGINAL");
     }
 
     @Test
