@@ -50,6 +50,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
@@ -72,7 +73,9 @@ import org.springframework.test.web.servlet.RequestBuilder;
             ConfiguracionDePrueba.ENTRADA_RELACION,
             ConfiguracionDePrueba.CORRIDA_BLOQUE
         })
-@AutoConfigureMockMvc
+// Sin el volcado de MockMvc: lo escribe tras cada petición recorriendo las cabeceras, y en una descarga
+// (StreamingResponseBody) el hilo que escribe el archivo aún las completa: ConcurrentModificationException (AP-524)
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @DisplayName("Conciliación contra el estado de cuenta (SCR-011; HU-041)")
 class EstadoDeCuentaTest {
 
