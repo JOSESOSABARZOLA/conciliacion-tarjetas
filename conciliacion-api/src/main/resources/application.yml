@@ -62,3 +62,17 @@ spring:
     job:
       # Los jobs los lanza la aplicación (la corrida, el programador), nunca al arrancar (DEC-024)
       enabled: false
+---
+# Registros técnicos estructurados en JSON a la salida estándar en staging y prod (DEC-025; RNF-060;
+# LOGGING_AND_OBSERVABILITY.md §3.1). En local y en las pruebas, que no usan perfil, siguen en texto legible.
+# El esquema, logstash por omisión, se cambia (ecs o gelf, según la plataforma de Q-62) con la variable estándar de
+# Spring LOGGING_STRUCTURED_FORMAT_CONSOLE. La hora: logstash la escribe en ISO-8601 con la zona de la JVM, que en los
+# servidores es UTC; ecs, siempre en UTC. El MDC (requestId, corridaId, paso) va en cada línea
+spring:
+  config:
+    activate:
+      on-profile: "staging | prod"
+logging:
+  structured:
+    format:
+      console: logstash

@@ -10,15 +10,22 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -166,6 +173,42 @@ class AccesoDePruebaLocalTest {
             assertThat(inicio.body())
                     .contains("\"rol\":\"" + usuario.get(2) + "\"")
                     .contains(usuario.get(0));
+        }
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName(
+            "CP-SEC101-1 El inicio de sesión, correcto o fallido, se registra sin el correo escrito, y cada petición"
+                    + " con su ruta como plantilla, su estado y su duración (RLG-02, RLG-08)")
+    void inicioDeSesionEnElRegistro(CapturedOutput salida) throws Exception {
+        String desconocido = "registro-fallido@sintetico.invalid";
+        enviar("GET", "/api/v1/me", null);
+
+        assertThat(enviar("POST", "/api/v1/auth/login", login(desconocido)).statusCode())
+                .isEqualTo(401);
+        assertThat(enviar("POST", "/api/v1/auth/login", login(UsuarioSinteticoLocal.CORREO))
+                        .statusCode())
+                .isEqualTo(200);
+
+        String peticionFallida = "Petición terminada (RLG-02): POST /api/v1/auth/login 401 en ";
+        String peticionCorrecta = "Petición terminada (RLG-02): POST /api/v1/auth/login 200 en ";
+        hasta(() -> salida.getOut().contains(peticionFallida) && salida.getOut().contains(peticionCorrecta));
+        assertThat(salida.getOut())
+                .contains("Inicio de sesión de prueba fallido (RLG-08)")
+                .contains("Sesión de prueba abierta por el usuario")
+                .contains(peticionFallida)
+                .contains(peticionCorrecta)
+                .doesNotContain(desconocido)
+                .doesNotContain("registro-fallido")
+                .doesNotContain(UsuarioSinteticoLocal.CORREO);
+    }
+
+    /** El registro de la petición se escribe al salir del filtro: puede llegar un instante después que la respuesta. */
+    private static void hasta(BooleanSupplier condicion) throws InterruptedException {
+        Instant limite = Instant.now().plus(Duration.ofSeconds(10));
+        while (!condicion.getAsBoolean() && Instant.now().isBefore(limite)) {
+            TimeUnit.MILLISECONDS.sleep(20);
         }
     }
 

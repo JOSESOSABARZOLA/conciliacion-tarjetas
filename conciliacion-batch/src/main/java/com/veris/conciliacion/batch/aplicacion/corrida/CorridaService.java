@@ -180,6 +180,17 @@ public class CorridaService {
         carga.ifPresent(cargada -> detalle.put("carga_reporte_id", Long.toString(cargada.archivoId())));
         detalle.put("insumos", Integer.toString(insumos.size()));
         auditoria.registrar(usuarioId, "CORRIDA_INICIADA", TABLA, corridaId, detalle);
+        LOG.atInfo()
+                .addKeyValue(ClavesDelRegistro.CORRIDA, Long.toString(corridaId))
+                .log(
+                        "Corrida {} iniciada (RLG-03): tipo {}, banco {}, corte {}, pack {} del commit {}, {} insumos",
+                        corridaId,
+                        tipo,
+                        bancoCodigo,
+                        corteId,
+                        ref.packVersion(),
+                        ref.gitCommit(),
+                        insumos.size());
         List<String> avisos = new ArrayList<>();
         ingestaConsultas.revalidadosEn(corridaId, insumos).forEach(revalidado -> avisos.add(revalidado.aviso()));
         carga.ifPresent(cargada -> avisos.addAll(avisosDeLaCarga(cargada, corte)));
@@ -340,6 +351,19 @@ public class CorridaService {
                         "corrida_origen_id", Long.toString(origen),
                         "carga_reporte_id", Long.toString(carga.archivoId()),
                         "alcance", Integer.toString(alcance.size())));
+        LOG.atInfo()
+                .addKeyValue(ClavesDelRegistro.CORRIDA, Long.toString(corridaId))
+                .log(
+                        "Corrida {} iniciada (RLG-03): tipo {}, banco {}, corte {}, pack {} del commit {}, corrida de"
+                                + " origen {}, {} errores por reprocesar",
+                        corridaId,
+                        TipoDeCorrida.REPROCESO_ERRORES,
+                        bancoCodigo,
+                        corteId,
+                        ref.packVersion(),
+                        ref.gitCommit(),
+                        origen,
+                        alcance.size());
         eventos.publishEvent(new CorridaLanzada(corridaId, TipoDeCorrida.REPROCESO_ERRORES));
         return new Reproceso(corridaId, alcance.size());
     }
@@ -399,6 +423,13 @@ public class CorridaService {
                 TABLA,
                 corridaId,
                 Map.of("estado", "COMPLETADA", "cuadra", Boolean.toString(resultado.cuadra())));
+        LOG.info(
+                "Corrida {} terminada (RLG-03): COMPLETADA, cuadra {}; vales del banco {}, procesados {}, excluidos {}",
+                corridaId,
+                resultado.cuadra(),
+                resultado.total().conteo(),
+                resultado.procesado().conteo(),
+                resultado.excluidas().conteo());
         if (!resultado.cuadra()) {
             LOG.error(
                     "ALERTA: la corrida {} no cuadra: difieren {} vales y {} (CA-024-02)",
