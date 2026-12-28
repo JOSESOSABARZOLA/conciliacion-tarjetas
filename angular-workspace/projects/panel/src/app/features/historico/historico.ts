@@ -29,9 +29,9 @@ import { aFechaDeLaApi, deFechaDeLaApi, proveerFechas } from '../../core/fechas/
 import { DescargaArchivoService } from '../../core/descargas/descarga-archivo';
 import { escribirLista, EsquemaDeLista, leerLista } from '../../shared/estado-de-lista/estado-de-lista';
 import { Filtros } from '../../shared/filtros/filtros';
-import { conMiles } from '../../shared/paginacion/paginacion';
 import { formatearFecha } from '../../shared/formato/formatos';
-import { Paginacion } from '../../shared/paginacion/paginacion';
+import { conMiles, Paginacion, TAMANOS_DE_PAGINA } from '../../shared/paginacion/paginacion';
+import { CabeceraOrdenable } from '../../shared/tablas/cabecera-ordenable';
 import { columnasConDatos } from '../../shared/tablas/columnas-con-datos';
 import { Alerta } from '../../shared/alerta/alerta';
 
@@ -43,7 +43,6 @@ const NOMBRE_DEL_TIPO: Record<TipoDelHistorico, string> = {
   EXPORTABLE: 'Exportable',
 };
 
-const TAMANO = 50;
 
 const DOMINIO_DEL_TIPO: Record<TipoDelHistorico, DominioDeEstado> = {
   CORRIDA: 'corrida',
@@ -67,6 +66,8 @@ const LISTA_EN_LA_DIRECCION = {
   estado: { tipo: 'patron', parametro: 'estado', patron: /^[A-Z_]{1,40}$/ },
   texto: { tipo: 'texto', parametro: 'texto', largo: 200 },
   buscado: { tipo: 'opcion', parametro: 'buscado', opciones: ['', 'si'] },
+  orden: { tipo: 'opcion', parametro: 'sort', opciones: ['fecha,desc', 'fecha,asc'] },
+  tamano: { tipo: 'numero', parametro: 'size', opciones: TAMANOS_DE_PAGINA },
   pagina: { tipo: 'pagina', parametro: 'page' },
 } as const satisfies EsquemaDeLista;
 
@@ -89,6 +90,7 @@ interface Destino {
   providers: [proveerFechas()],
   imports: [
     Alerta,
+    CabeceraOrdenable,
     Paginacion,
     MatDatepickerModule,
     TarjetaDeDiagnostico,
@@ -109,6 +111,11 @@ interface Destino {
   ],
   templateUrl: './historico.html',
   styles: `
+    /* El resumen no tiene otro sitio donde leerse completo: en dos líneas dentro de los 40 px de la fila (M18) */
+    .en-dos-lineas {
+      --conc-ancho-en-dos-lineas: 21rem;
+      overflow-wrap: anywhere;
+    }
     .total {
       margin: 0 0 var(--conc-espacio-2);
     }
@@ -128,6 +135,11 @@ export class Historico implements OnInit {
   private readonly router = inject(Router);
   private readonly descargas = inject(DescargaArchivoService);
   private readonly enLaDireccion = leerLista(this.ruta.snapshot.queryParamMap, LISTA_EN_LA_DIRECCION);
+  /** Las filas por página, en la dirección (N10). */
+  protected readonly tamanos = TAMANOS_DE_PAGINA;
+  private readonly tamano = signal(this.enLaDireccion.tamano);
+  /** El orden que se pide al servidor, en la dirección (N08). */
+  protected readonly orden = signal(this.enLaDireccion.orden);
 
   protected readonly tipos = Object.entries(NOMBRE_DEL_TIPO) as [TipoDelHistorico, string][];
   protected readonly bancos = signal<Banco[]>([]);
@@ -314,6 +326,8 @@ export class Historico implements OnInit {
           estado: aplicados.estado || null,
           texto: aplicados.texto ?? '',
           buscado: 'si',
+          orden: this.orden(),
+          tamano: this.tamano(),
           pagina,
         },
         LISTA_EN_LA_DIRECCION,
@@ -332,13 +346,23 @@ export class Historico implements OnInit {
     await this.buscar();
   }
 
+  protected cambiarTamano(tamano: number): void {
+    this.tamano.set(tamano);
+    void this.verPagina(0);
+  }
+
+  protected ordenar(orden: string): void {
+    this.orden.set(orden);
+    void this.verPagina(0);
+  }
+
   protected async verPagina(numero: number, escribir = true): Promise<void> {
     this.buscado.set(true);
     if (escribir) {
       this.escribirEnLaDireccion(numero);
     }
     try {
-      this.pagina.set(await firstValueFrom(this.api.buscar(this.aplicados(), numero, TAMANO)));
+      this.pagina.set(await firstValueFrom(this.api.buscar(this.aplicados(), numero, this.tamano(), this.orden())));
       this.error.set(null);
     } catch (error) {
       this.error.set(diagnosticoDe(error));

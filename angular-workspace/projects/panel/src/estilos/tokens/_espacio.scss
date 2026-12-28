@@ -39,6 +39,8 @@
   --conc-ancho-panel-max: 420px;
   // Solo el rastro del error y la liquidación con su movimiento (UXM-18, AP-462).
   --conc-ancho-panel-amplio: 560px;
+  // Lo que necesita la lista junto al panel amplio: vale, estado, valor y diferencia (M06)
+  --conc-ancho-lista-con-panel: 520px;
 
   // El margen de la página y el hueco entre columnas cambian con el ancho (UX-02 02 §2.3; F3-1, AP-474): 32 y 24 px
   // desde 1024 px; 24 y 16 px por debajo; 16 px de margen por debajo de 720 px.

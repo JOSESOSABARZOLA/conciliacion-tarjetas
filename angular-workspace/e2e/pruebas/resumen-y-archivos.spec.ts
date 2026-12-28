@@ -39,7 +39,7 @@ test.describe('Resumen y Archivos recibidos (rediseño, incremento 3)', () => {
     await expect(page).toHaveURL(/archivo=31/);
     await page.reload();
     await expect(page.locator('conc-panel-lateral').getByText('Carga manual')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Ver detalle de liquidacion-liq-a-sintetica.xlsx' })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: 'liquidacion-liq-a-sintetica.xlsx: ver el archivo junto a la lista' })).toHaveAttribute(
       'aria-current',
       'true',
     );
@@ -74,12 +74,13 @@ test.describe('Resumen y Archivos recibidos (rediseño, incremento 3)', () => {
     await expect(page).not.toHaveURL(/archivo=31/);
   });
 
-  test('CP-RNF070-219 la huella del archivo va en la monoespaciada a 12 px, el mínimo del panel (F35, AP-476)', async ({ page }) => {
+  test('CP-RNF070-219 la huella del archivo va abreviada, en la monoespaciada y por encima de los 12 px, con «Copiar» (F35, AP-476; M16)', async ({ page }) => {
     await conApiSintetica(page, apiDeLosArchivos());
     await page.goto('/ingesta?archivo=31');
-    const huella = page.locator('conc-panel-lateral dd.huella');
-    await expect(huella).toBeVisible();
-    expect(await huella.evaluate((dato) => getComputedStyle(dato).fontSize)).toBe('12px');
+    const huella = page.locator('conc-panel-lateral conc-copiable .valor');
+    await expect(huella.locator('[aria-hidden]')).toHaveText('000000000000…');
+    await expect(huella).toHaveCSS('font-size', '13px');
+    await expect(page.locator('conc-panel-lateral').getByRole('button', { name: 'Copiar la huella completa' })).toBeVisible();
   });
 
   test('CP-RNF070-227 el panel del archivo lleva «Descargar el original» y «Anular el archivo…» al pie, a la vista (F45, AP-485)', async ({ page }) => {

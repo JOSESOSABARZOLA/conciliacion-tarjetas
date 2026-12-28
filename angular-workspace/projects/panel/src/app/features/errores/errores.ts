@@ -37,7 +37,7 @@ import { RastroDelError } from './rastro-del-error';
 import { OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { PANEL_ENCIMA, PanelLateral } from '../../shared/panel-lateral/panel-lateral';
-import { Paginacion } from '../../shared/paginacion/paginacion';
+import { Paginacion, TAMANOS_DE_PAGINA } from '../../shared/paginacion/paginacion';
 import { enColaEnPalabras } from '../../shared/formato/cola';
 import { abrirDialogo } from '../../shared/dialogo/abrir-dialogo';
 import { ProgresoService, Seguimiento } from '../../core/progreso/progreso';
@@ -56,7 +56,6 @@ import { AccionDeFila, AccionesDeFila } from '../../shared/acciones-de-fila/acci
 import { Densidad, DensidadDeTablas } from '../../shared/densidad/densidad';
 import { Filtros } from '../../shared/filtros/filtros';
 
-const TAMANO_DE_PAGINA = 50;
 
 /** Los estados del error en el orden del filtro; el nombre sale del catálogo único (CUI-22). */
 const ESTADOS_DEL_ERROR = ['ABIERTO', 'EN_INVESTIGACION', 'EN_REPROCESO', 'RESUELTO_MATCH', 'RESUELTO_SOBRANTE', 'DESCARTADO'];
@@ -68,6 +67,7 @@ const ESTADOS_DEL_ERROR = ['ABIERTO', 'EN_INVESTIGACION', 'EN_REPROCESO', 'RESUE
 const LISTA_EN_LA_DIRECCION = {
   motivo: { tipo: 'patron', parametro: 'motivo', patron: /^[A-Z][A-Z0-9_]{0,59}$/ },
   estado: { tipo: 'patron', parametro: 'estado', patron: new RegExp(`^(${ESTADOS_DEL_ERROR.join('|')})$`) },
+  tamano: { tipo: 'numero', parametro: 'size', opciones: TAMANOS_DE_PAGINA },
   pagina: { tipo: 'pagina', parametro: 'page' },
 } as const satisfies EsquemaDeLista;
 
@@ -137,6 +137,9 @@ export class Errores implements OnInit {
   /** El corte compartido del espacio del corte: tras tratar errores, sus contadores se actualizan (NAV-2). */
   private readonly corteActual = inject(CorteActual, { optional: true });
   private readonly enLaDireccion = leerLista(this.ruta.snapshot.queryParamMap, LISTA_EN_LA_DIRECCION);
+  /** Las filas por página, en la dirección (N10). */
+  protected readonly tamanos = TAMANOS_DE_PAGINA;
+  private readonly tamano = signal(this.enLaDireccion.tamano);
   /** La página que se pidió en la dirección, para la primera lectura. */
   private paginaPedida = this.enLaDireccion.pagina;
 
@@ -370,13 +373,18 @@ export class Errores implements OnInit {
     void this.verPagina(null, 0);
   }
 
+  protected cambiarTamano(tamano: number): void {
+    this.tamano.set(tamano);
+    void this.verPagina(this.motivo(), 0);
+  }
+
   protected async verPagina(motivo: string | null, numero: number): Promise<void> {
     this.motivo.set(motivo);
     this.estadoElegido.set(this.estado.value);
     this.seleccion.set(new Set());
     void this.router.navigate([], {
       relativeTo: this.ruta,
-      queryParams: escribirLista({ motivo, estado: this.estado.value || null, pagina: numero }, LISTA_EN_LA_DIRECCION),
+      queryParams: escribirLista({ motivo, estado: this.estado.value || null, tamano: this.tamano(), pagina: numero }, LISTA_EN_LA_DIRECCION),
       queryParamsHandling: 'merge',
       replaceUrl: false,
     });
@@ -384,7 +392,7 @@ export class Errores implements OnInit {
     this.errorDeLaLista.set(null);
     try {
       this.pagina.set(
-        await firstValueFrom(this.cortes.errores(this.corte(), motivo, numero, TAMANO_DE_PAGINA, this.estado.value || null)),
+        await firstValueFrom(this.cortes.errores(this.corte(), motivo, numero, this.tamano(), this.estado.value || null)),
       );
     } catch (error) {
       this.errorDeLaLista.set(diagnosticoDe(error));

@@ -29,11 +29,11 @@ import { Sesion } from '../../core/sesion/sesion';
 import { DatosDelDetalle, DetalleDeArchivo } from './detalle-de-archivo';
 import { AccionesDeArchivo } from './acciones-de-archivo';
 import { AnularArchivo } from './anular-archivo';
-import { Paginacion } from '../../shared/paginacion/paginacion';
+import { Paginacion, TAMANOS_DE_PAGINA } from '../../shared/paginacion/paginacion';
+import { CabeceraOrdenable } from '../../shared/tablas/cabecera-ordenable';
+import { MatTooltip } from '@angular/material/tooltip';
 
 const ESTADOS = ['RECIBIDO', 'VALIDADO', 'RECHAZADO', 'PROCESANDO', 'PROCESADO', 'ERROR_PROCESO', 'ANULADO'] as const;
-/** Los tamaños de página para elegir; el primero, por omisión (AP-057 §6.2). */
-const TAMANOS = [50, 100, 200] as const;
 
 /**
  * La lista en la dirección (UXD-24; UX-04 UXT-03): los filtros, la página, su tamaño y el archivo abierto. Así «Atrás»,
@@ -43,7 +43,8 @@ const LISTA_EN_LA_DIRECCION = {
   liquidador: { tipo: 'patron', parametro: 'liquidador', patron: /^\d{1,9}$/ },
   tipo: { tipo: 'patron', parametro: 'tipo', patron: /^(LIQUIDACION|PARTIDAS_ABIERTAS_ERP|ESTADO_CUENTA)$/ },
   estado: { tipo: 'patron', parametro: 'estado', patron: new RegExp(`^(${ESTADOS.join('|')})$`) },
-  tamano: { tipo: 'numero', parametro: 'size', opciones: TAMANOS },
+  orden: { tipo: 'opcion', parametro: 'sort', opciones: ['recibidoAt,desc', 'recibidoAt,asc', 'nombreOriginal,asc', 'nombreOriginal,desc', 'estado,asc', 'estado,desc'] },
+  tamano: { tipo: 'numero', parametro: 'size', opciones: TAMANOS_DE_PAGINA },
   pagina: { tipo: 'pagina', parametro: 'page' },
   archivo: { tipo: 'patron', parametro: 'archivo', patron: /^\d{1,12}$/ },
 } as const satisfies EsquemaDeLista;
@@ -76,22 +77,18 @@ type ListaDeArchivos = EstadoDeLista<typeof LISTA_EN_LA_DIRECCION>;
     DetalleDeArchivo,
     AccionesDeArchivo,
     AnularArchivo,
+    CabeceraOrdenable,
+    MatTooltip,
   ],
   templateUrl: './ingesta.html',
   styles: `
-    @use 'puntos-de-corte' as pc;
-
     .filtros {
       margin: 0;
     }
-    /* La columna que identifica la fila queda fija al desplazar a lo ancho en pantalla estrecha (UXS-04) */
-    @include pc.hasta(pc.$medio) {
-      .tabla .nombre {
-        position: sticky;
-        left: 0;
-        z-index: var(--conc-capa-fija);
-        background: var(--conc-superficie);
-      }
+    /* El nombre, en una línea con recorte al final (M16); completo, en el tooltip y en el panel */
+    .abre-detalle {
+      display: block;
+      font-weight: var(--conc-peso-normal);
     }
   `,
 })
@@ -102,10 +99,10 @@ export class Ingesta implements OnInit {
   private readonly avisos = inject(Avisos);
   private readonly ruta = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  protected readonly tamanos = TAMANOS;
+  protected readonly tamanos = TAMANOS_DE_PAGINA;
   protected readonly conMiles = conMiles;
   /** El estado de la lista que se leyó de la dirección. */
-  private readonly lista = signal<ListaDeArchivos>(leerLista(this.ruta.snapshot.queryParamMap, LISTA_EN_LA_DIRECCION));
+  protected readonly lista = signal<ListaDeArchivos>(leerLista(this.ruta.snapshot.queryParamMap, LISTA_EN_LA_DIRECCION));
   /** Lo que identifica la página cargada: si cambia, se vuelve a pedir. Abrir un archivo no la cambia. */
   private paginaCargada: string | null = null;
 
@@ -194,7 +191,7 @@ export class Ingesta implements OnInit {
       { bancoId: lista.liquidador ? Number(lista.liquidador) : null, tipo: lista.tipo, estado: lista.estado },
       { emitEvent: false },
     );
-    const clave = JSON.stringify([lista.liquidador, lista.tipo, lista.estado, lista.tamano, lista.pagina]);
+    const clave = JSON.stringify([lista.liquidador, lista.tipo, lista.estado, lista.orden, lista.tamano, lista.pagina]);
     if (clave !== this.paginaCargada) {
       this.paginaCargada = clave;
       await this.cargarPagina(lista);
@@ -231,6 +228,11 @@ export class Ingesta implements OnInit {
     this.navegar({ tamano: tamano as ListaDeArchivos['tamano'], pagina: 0 });
   }
 
+  /** Ordena el servidor la lista entera (N08): se vuelve a la primera página. */
+  protected ordenar(orden: string): void {
+    this.navegar({ orden, pagina: 0, archivo: null });
+  }
+
   protected verPagina(numero: number): void {
     this.navegar({ pagina: numero, archivo: null });
   }
@@ -243,6 +245,7 @@ export class Ingesta implements OnInit {
             { bancoId: lista.liquidador ? Number(lista.liquidador) : null, tipo: lista.tipo, estado: lista.estado },
             lista.pagina,
             lista.tamano,
+            lista.orden,
           ),
         ),
       );

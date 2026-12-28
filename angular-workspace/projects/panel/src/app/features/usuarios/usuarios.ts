@@ -42,8 +42,8 @@ import { AccionSobreUsuario, abrirDialogoDeUsuario, ROLES } from './dialogo-de-u
     } @else if (usuarios().length === 0 && !error()) {
       <conc-estado-vacio mensaje="Todavía no hay usuarios." />
     } @else if (usuarios().length > 0) {
-      <div class="caja-tabla">
-        <table class="tabla">
+      <div class="caja-tabla caja-tabla--larga">
+        <table class="tabla tabla--financiera">
           <caption class="solo-lector">Usuarios del panel</caption>
           <thead>
             <tr>
@@ -51,7 +51,7 @@ import { AccionSobreUsuario, abrirDialogoDeUsuario, ROLES } from './dialogo-de-u
               <th scope="col">Correo</th>
               <th scope="col">Rol</th>
               <th scope="col">Estado</th>
-              <th scope="col"><span class="solo-lector">Acciones</span></th>
+              <th scope="col" class="fija-al-final">Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -73,7 +73,7 @@ import { AccionSobreUsuario, abrirDialogoDeUsuario, ROLES } from './dialogo-de-u
                     }
                   </ul>
                 </td>
-                <td class="acciones">
+                <td class="acciones fija-al-final">
                   <button mat-button type="button" (click)="abrir('editar', usuario)" [attr.aria-label]="'Editar a ' + usuario.nombre">
                     Editar
                   </button>
@@ -97,6 +97,8 @@ import { AccionSobreUsuario, abrirDialogoDeUsuario, ROLES } from './dialogo-de-u
   `,
   styles: `
     .estados {
+      display: flex;
+      gap: var(--conc-espacio-4);
       margin: 0;
       padding: 0;
       list-style: none;

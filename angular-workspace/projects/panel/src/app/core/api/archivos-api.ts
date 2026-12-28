@@ -71,9 +71,9 @@ export class ArchivosApi {
       );
   }
 
-  /** Los archivos recibidos, del más reciente al más antiguo (OPA-007). */
-  lista(filtros: FiltrosDeArchivos, pagina: number, tamano: number): Observable<Pagina<ArchivoRecibido>> {
-    let params = new HttpParams().set('page', pagina).set('size', tamano);
+  /** Los archivos recibidos, en el orden pedido: «recibidoAt,desc» (OPA-007). */
+  lista(filtros: FiltrosDeArchivos, pagina: number, tamano: number, orden = 'recibidoAt,desc'): Observable<Pagina<ArchivoRecibido>> {
+    let params = new HttpParams().set('page', pagina).set('size', tamano).set('sort', orden);
     if (filtros.bancoId !== null) {
       params = params.set('bancoId', filtros.bancoId);
     }

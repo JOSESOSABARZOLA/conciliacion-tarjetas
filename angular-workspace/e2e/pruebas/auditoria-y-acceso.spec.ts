@@ -14,7 +14,7 @@ test.describe('Auditoría y acceso (rediseño, plan §7)', () => {
     await ver.click();
     const panel = page.getByRole('region', { name: 'Evento 31' });
     await expect(panel).toBeVisible();
-    await expect(panel).toContainText('plantilla');
+    await expect(panel).toContainText('Plantilla plantilla');
     await expect(panel).toContainText('No se guardó');
     await expect(page.locator('tbody tr.elegida')).toContainText('Generó el archivo para el ERP');
 
@@ -28,7 +28,8 @@ test.describe('Auditoría y acceso (rediseño, plan §7)', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await conApiSintetica(page, apiDeLaAuditoria());
     await page.goto('/auditoria');
-    await page.getByRole('button', { name: 'Filtrar por este evento' }).first().click();
+    await page.getByRole('button', { name: 'Más acciones del evento 31' }).click();
+    await page.getByRole('menuitem', { name: 'Filtrar por este evento' }).click();
     await expect(page).toHaveURL(/eventos=/);
 
     await page.reload();

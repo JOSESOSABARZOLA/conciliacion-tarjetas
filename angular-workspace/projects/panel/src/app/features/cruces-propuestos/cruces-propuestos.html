@@ -211,7 +211,7 @@
         </li>
       }
     </ul>
-    <conc-paginacion [pagina]="resultado" nombre="cruces" (cambio)="verPagina($event)" />
+    <conc-paginacion [pagina]="resultado" nombre="cruces" [tamanos]="tamanos" (cambio)="verPagina($event)" (cambioDeTamano)="cambiarTamano($event)" />
     @if (puedeOperar()) {
       <!-- La selección y su acción principal, fija abajo y anunciada (UXC-07) -->
       <conc-barra-de-seleccion [cuantos]="seleccion().size" nombre="cruces" (quitar)="elegirTodos(false)">

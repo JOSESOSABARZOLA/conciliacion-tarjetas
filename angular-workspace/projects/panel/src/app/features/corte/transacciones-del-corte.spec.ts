@@ -148,10 +148,13 @@ async function abrirEnLaRuta(url: string, estado?: Record<string, unknown>) {
   };
 }
 
-function enlacesVerDetalle(elemento: HTMLElement): HTMLAnchorElement[] {
-  return Array.from(elemento.querySelectorAll<HTMLAnchorElement>('tbody tr a')).filter((enlace) =>
-    enlace.textContent?.includes('Ver detalle'),
-  );
+function numeros(elemento: HTMLElement): HTMLButtonElement[] {
+  return Array.from(elemento.querySelectorAll<HTMLButtonElement>('tbody .abre-detalle'));
+}
+
+/** El enlace a la página del vale, al pie de su vista rápida (N07). */
+function enlaceAlDetalle(elemento: HTMLElement): HTMLAnchorElement {
+  return elemento.querySelector('conc-panel-lateral a[href*="/vales/"]') as HTMLAnchorElement;
 }
 
 describe('TransaccionesDelCorte', () => {
@@ -210,16 +213,17 @@ describe('TransaccionesDelCorte', () => {
     );
   });
 
-  it('CP-051-01-1 ver detalle lleva a la página del voucher, por su id (SCR-007; AP-302)', async () => {
+  it('CP-051-01-1 el detalle completo lleva a la página del voucher, por su id (SCR-007; AP-302)', async () => {
     const { http, estable, elemento } = await abrir();
     http.expectOne(delCorte).flush(UNA_PAGINA);
     await estable();
 
-    const enlaces = Array.from(elemento.querySelectorAll<HTMLAnchorElement>('tbody tr a')).filter((enlace) =>
-      enlace.textContent?.includes('Ver detalle'),
-    );
-    expect(enlaces.map((enlace) => enlace.getAttribute('href'))).toEqual(['/cortes/7/vales/501', '/cortes/7/vales/502']);
-    expect(enlaces[0].getAttribute('aria-label')).toBe('Ver detalle del vale 004512');
+    // La fila no repite el enlace: el número abre la vista rápida y el detalle completo está en ella (N07)
+    expect(elemento.querySelectorAll('tbody a').length).toBe(0);
+    numeros(elemento)[1].click();
+    await estable();
+    expect(enlaceAlDetalle(elemento).getAttribute('href')).toBe('/cortes/7/vales/502');
+    expect(enlaceAlDetalle(elemento).textContent).toContain('Abrir el detalle completo');
   });
 
   it('CP-051-02-3 con la lista en la dirección, pide esa página con esos filtros, ignora lo que no reconoce y, si la página ya no existe, muestra la última', async () => {
@@ -276,15 +280,37 @@ describe('TransaccionesDelCorte', () => {
     expect(historial.urlChanges.filter((cambio) => !cambio.startsWith('replace: '))).toEqual(['/cortes/7/vales']);
   });
 
-  it('CP-051-02-5 al volver del detalle con «Volver al corte», el foco va al voucher visto; «Ver detalle» guarda la lista tal como está', async () => {
+  it('CP-RNF070-262 la cabecera pide el orden al servidor, lo guarda en la dirección y vuelve a la página 1 (N08)', async () => {
+    const { http, estable, router, elemento } = await abrirEnLaRuta('/cortes/7/vales?page=1');
+    http.expectOne(delCorte).flush({ ...UNA_PAGINA, page: 1, totalElements: 60, totalPages: 2 });
+    await estable();
+    const cabecera = (texto: string) =>
+      Array.from(elemento.querySelectorAll('thead th')).find((th) => th.textContent?.trim() === texto) as HTMLElement;
+    expect(cabecera('Vale').getAttribute('aria-sort')).toBe('ascending');
+    expect(cabecera('Autorización').querySelector('button')).toBeNull();
+
+    cabecera('Valor (USD)').querySelector('button')?.click();
+    await new Promise((resolver) => setTimeout(resolver, 350));
+    const pedida = http.expectOne(delCorte);
+    expect(pedida.request.params.get('sort')).toBe('valorBruto,desc');
+    expect(pedida.request.params.get('page')).toBe('0');
+    pedida.flush(UNA_PAGINA);
+    await estable();
+    expect(router.url).toBe('/cortes/7/vales?sort=valorBruto,desc');
+    expect(cabecera('Valor (USD)').getAttribute('aria-sort')).toBe('descending');
+    expect(cabecera('Vale').hasAttribute('aria-sort')).toBe(false);
+  });
+
+  it('CP-051-02-5 al volver del detalle con «Volver al corte», el foco va al voucher visto; «Abrir el detalle completo» guarda la lista tal como está', async () => {
     const { http, estable, router, historial, elemento } = await abrirEnLaRuta('/cortes/7/vales?page=1', { enfocar: 502 });
     http.expectOne(delCorte).flush({ ...UNA_PAGINA, page: 1, totalElements: 60, totalPages: 2 });
     await estable();
 
-    const enlaces = enlacesVerDetalle(elemento);
-    expect(document.activeElement).toBe(enlaces[1]);
+    expect(document.activeElement).toBe(numeros(elemento)[1]);
 
-    enlaces[0].click();
+    numeros(elemento)[0].click();
+    await estable();
+    enlaceAlDetalle(elemento).click();
     await estable();
     expect(router.url).toBe('/cortes/7/vales/501');
     expect(historial.getState()).toEqual(expect.objectContaining({ volverA: '/cortes/7/vales?page=1' }));

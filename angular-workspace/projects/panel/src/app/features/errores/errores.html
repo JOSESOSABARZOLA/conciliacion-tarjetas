@@ -190,7 +190,7 @@
         <button mat-stroked-button type="button" (click)="limpiarFiltros()">Limpiar filtros</button>
       </conc-estado-vacio>
     } @else {
-      <div class="caja-tabla">
+      <div class="caja-tabla caja-tabla--larga">
         <table
           class="tabla tabla--financiera"
           [class.tabla--con-casilla]="puedeOperar()"
@@ -223,15 +223,15 @@
                    AP-485). «Ver vale» va con las acciones -->
               <th scope="col">Vale</th>
               <th scope="col">Estado</th>
-              <th scope="col">Lote</th>
-              <th scope="col">Autorización</th>
+              <th scope="col" class="secundaria">Lote</th>
+              <th scope="col" class="secundaria">Autorización</th>
               <th scope="col" class="numero">Valor del liquidador (USD)</th>
-              <th scope="col" class="numero">Valor en el ERP (USD)</th>
+              <th scope="col" class="numero secundaria">Valor en el ERP (USD)</th>
               <th scope="col" class="numero">Diferencia (liquidador − ERP, USD)</th>
-              <th scope="col">Motivo y diagnóstico</th>
-              <th scope="col">Asignado a</th>
-              <th scope="col">Resuelto en</th>
-              <th scope="col" class="fija-al-final">Acciones</th>
+              <th scope="col" class="secundaria">Motivo y diagnóstico</th>
+              <th scope="col" class="secundaria">Asignado a</th>
+              <th scope="col" class="secundaria">Resuelto en</th>
+              <th scope="col" class="fija-al-final secundaria">Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -265,24 +265,24 @@
                   </button>
                 </td>
                 <td><conc-estado dominio="error" [codigo]="fila.estado" /></td>
-                <td class="mono">{{ fila.lote ?? '—' }}</td>
-                <td class="mono">{{ fila.autorizacion ?? '—' }}</td>
+                <td class="mono secundaria">{{ fila.lote ?? '—' }}</td>
+                <td class="mono secundaria">{{ fila.autorizacion ?? '—' }}</td>
                 <td class="numero"><conc-importe [valor]="fila.valorBanco" [moneda]="false" /></td>
-                <td class="numero"><conc-importe [valor]="fila.valorAx" [moneda]="false" /></td>
+                <td class="numero secundaria"><conc-importe [valor]="fila.valorAx" [moneda]="false" /></td>
                 <td class="numero"><conc-importe [valor]="fila.diferencia" [moneda]="false" modo="diferencia" /></td>
                 <!-- El motivo y lo que pasó, en una línea; completo, con qué hacer, en el rastro (DESIGN.md, Tablas
                      financieras, regla 7; F5, AP-485) -->
-                <td>
+                <td class="secundaria">
                   <div class="recortado motivo-y-diagnostico">
                     <span class="motivo">{{ fila.diagnostico.porQue | importesLegibles }}</span> ·
                     {{ fila.diagnostico.quePaso | importesLegibles }}
                   </div>
                 </td>
-                <td>{{ fila.asignadoA?.nombre ?? '—' }}</td>
-                <td>{{ fila.corridaResolucionId === null ? '—' : 'Corrida ' + fila.corridaResolucionId }}</td>
+                <td class="secundaria">{{ fila.asignadoA?.nombre ?? '—' }}</td>
+                <td class="secundaria">{{ fila.corridaResolucionId === null ? '—' : 'Corrida ' + fila.corridaResolucionId }}</td>
                 <!-- Una acción a la vista, la que resuelve, y las demás en «Más acciones» (UXI-08; regla 6). Sin nada que
                      tratar, «Ver vale» -->
-                <td class="acciones fija-al-final">
+                <td class="acciones fija-al-final secundaria">
                   @let nombre = 'vale ' + (fila.voucher ?? fila.id);
                   @if (accionesDe(fila); as acciones) {
                     <button
@@ -315,7 +315,7 @@
           </tbody>
         </table>
       </div>
-      <conc-paginacion [pagina]="resultadoDePagina" nombre="errores" (cambio)="verPagina(motivo(), $event)" />
+      <conc-paginacion [pagina]="resultadoDePagina" nombre="errores" [tamanos]="tamanos" (cambio)="verPagina(motivo(), $event)" (cambioDeTamano)="cambiarTamano($event)" />
     }
 
     @if (puedeOperar()) {

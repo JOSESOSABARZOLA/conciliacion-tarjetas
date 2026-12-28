@@ -516,6 +516,7 @@ Modificador común `.tabla--financiera` de `.tabla`, con la densidad `.tabla--co
    - van en Peligro solo si no cuadran;
    - un cero va en texto secundario, sin color.
 3. **Encabezado y primera columna fijos.** La primera columna es el identificador: vale, liquidación o archivo. Los códigos van en monoespaciada.
+   - Las tablas de lista (Cortes, Archivos recibidos, Auditoría, Histórico y Usuarios) usan esta misma base, dentro de `.caja-tabla--larga`. Las tablas pequeñas de un panel o de una sección, no.
    - Si la fila tiene un detalle en el panel lateral, lo abre su identificador: en Errores, el vale abre el rastro. Su nombre accesible empieza por el texto visible («916583: ver el rastro del error») (F39; AP-486).
 4. **Orden de las columnas:** primero las que deciden y después el detalle. En el estado de cuenta, «Valor a pagar», «Acreditado», «Diferencia» y «Resultado» van antes que el cálculo, que se despliega en la misma fila.
 5. **Pie de totales:** en el paso «Dato», solo si el contrato trae los totales. El panel no suma.
@@ -530,6 +531,11 @@ Modificador común `.tabla--financiera` de `.tabla`, con la densidad `.tabla--co
     - vacío: `conc-estado-vacio`;
     - cargando: `conc-cargando forma="tabla"`, con líneas de esqueleto;
     - error: `conc-diagnostico`.
+
+11. **Con el panel al lado** (desde 1280 px): quedan el identificador, el estado y lo que decide. Las demás columnas, y la casilla, llevan `.secundaria` o se ocultan solas mientras `.lista-con-panel` tiene el panel abierto, y vuelven al cerrarlo; las acciones de la fila están en el pie del panel.
+    - Errores: vale, estado, valor del liquidador y diferencia. Archivos recibidos: nombre, estado y monto. Auditoría: número, fecha y evento. Vales: vale, estado y valor.
+12. **Orden:** desde la cabecera, con un botón dentro del `th` (`th[conc-ordenable]`), `aria-sort` en la columna que ordena y una flecha que dice el sentido. Ordena el servidor la lista entera; en una columna que la API no ordena no se ofrece. El orden va en la dirección y al cambiarlo se vuelve a la primera página.
+13. **Paginación** (`conc-paginacion`): el rango con el total del servidor, «Filas por página» (50, 100 y 200) en las listas que pagina el servidor, y Primera, Anterior, Siguiente y Última. Con más de cinco páginas, el número es un campo para saltar a otra. Al cambiar de página, la tabla vuelve arriba. Por debajo de 720 px, el rango va arriba y los botones debajo.
 
 El encabezado va en la Cabecera de tabla, con texto secundario de 12 px en seminegrita. Las filas van separadas por una línea del Separador.
 
@@ -697,7 +703,7 @@ Las reglas siguientes valen para todas las ventanas.
   - el evento de auditoría, con el antes y el después.
 
   El detalle completo del vale sigue siendo su página, con su dirección propia.
-- **Medidas:** 320–420 px. El amplio, de 560 px, es **solo** para el rastro del error y la liquidación (UXM-18, AP-462).
+- **Medidas:** 320–420 px. El amplio, de 560 px, es **solo** para el rastro del error y la liquidación (UXM-18, AP-462). Al lado de la lista cede ancho, hasta 420 px, para que a esta le queden 520 px.
 - **Comportamiento** (`conc-panel-lateral`):
   - desde 1280 px va al lado de la lista, como región, sin velo y sin atrapar el foco; la lista sigue visible y se puede usar, y el contenido pasa a 1320 px;
   - por debajo de 1280 px se abre encima, desde la derecha, con velo y la sombra de panel, y atrapa el foco;

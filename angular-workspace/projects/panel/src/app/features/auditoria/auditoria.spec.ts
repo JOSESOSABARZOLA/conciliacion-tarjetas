@@ -34,7 +34,7 @@ async function abrir() {
   http.expectOne('/api/v1/usuarios/nombres').flush([{ id: 5, nombre: 'Analista de pruebas' }]);
   await fixture.whenStable();
   await fixture.whenStable();
-  http.expectOne('/api/v1/auditoria?page=0&size=50').flush(pagina([EVENTO]));
+  http.expectOne('/api/v1/auditoria?page=0&size=50&sort=createdAt,desc').flush(pagina([EVENTO]));
   await fixture.whenStable();
   fixture.detectChanges();
   return { fixture, http, elemento: fixture.nativeElement as HTMLElement };
@@ -65,14 +65,20 @@ describe('Auditoria', () => {
     fixture.detectChanges();
 
     const lateral = elemento.querySelector('aside') as HTMLElement;
+    expect(lateral.querySelector('.ficha')?.textContent).toContain('Huella SHA-256');
     expect(lateral.textContent).toContain('hash');
+    expect(lateral.querySelector('dd .codigo')?.textContent).toBe('EXPORT_GENERADA');
     expect(lateral.textContent).toContain('c'.repeat(64));
     expect(lateral.textContent).toContain('No se guardó');
   });
 
   it('CP-059-01-5 filtrar por un evento lo añade a los filtros, busca y el Excel lleva los mismos', async () => {
     const { fixture, http, elemento } = await abrir();
-    boton(elemento.querySelector('tbody tr') as HTMLElement, 'Filtrar por este evento')?.click();
+    // «Filtrar por este evento» va en «Más acciones» de la fila (regla 6 de las tablas financieras)
+    (elemento.querySelector('tbody tr [aria-label="Más acciones del evento 31"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    boton(document.body, 'Filtrar por este evento')?.click();
+    await fixture.whenStable();
 
     const busqueda = http.expectOne((peticion) => peticion.url === '/api/v1/auditoria');
     expect(busqueda.request.params.getAll('accion')).toEqual(['EXPORT_GENERADA']);
@@ -91,8 +97,8 @@ describe('Auditoria', () => {
     boton(elemento.querySelector('tbody tr') as HTMLElement, 'Ver detalle')?.click();
     http.expectOne('/api/v1/auditoria/31').flush({
       ...EVENTO,
-      antes: { estado: 'GENERADA', lineas: 5, archivo: { nombre: 'a.csv' } },
-      despues: { estado: 'DEPOSITADA', lineas: 5, archivo: { nombre: 'a.csv' } },
+      antes: { estado: 'GENERADA', totalLineas: 5, archivo: { nombre: 'a.csv' } },
+      despues: { estado: 'DEPOSITADA', totalLineas: 5, archivo: { nombre: 'a.csv' } },
       contexto: null,
     } satisfies DetalleDeEventoDeAuditoria);
     await fixture.whenStable();
@@ -102,12 +108,15 @@ describe('Auditoria', () => {
     const encabezados = Array.from(tabla.querySelectorAll('thead th')).map((th) => th.textContent?.trim());
     expect(encabezados).toEqual(['Dato', 'Antes', 'Después', 'Resultado']);
     const filas = Array.from(tabla.querySelectorAll('tbody tr'));
-    expect(filas[0].querySelector('th')?.textContent?.trim()).toBe('estado');
+    expect(filas[0].querySelector('th')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Estado estado');
     expect(filas[0].textContent).toContain('GENERADA');
     expect(filas[0].textContent).toContain('DEPOSITADA');
     expect(filas[0].textContent).toContain('Cambió');
     expect(filas[2].textContent).toContain('{"nombre":"a.csv"}');
     expect(filas[2].textContent).toContain('Igual');
+    // El nombre legible y, al lado, el técnico; el que no se conoce, solo el técnico (M17)
+    expect(filas[1].querySelector('th')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Total de líneas totalLineas');
+    expect(filas[2].querySelector('th')?.textContent?.trim()).toBe('archivo');
   });
 });
 

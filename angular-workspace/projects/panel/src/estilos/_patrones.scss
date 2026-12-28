@@ -49,7 +49,13 @@
 // dentro de ella (con `overflow-x` solo, `sticky` no funciona). Se aplica tabla por tabla, en su incremento.
 .caja-tabla--larga {
   overflow: auto;
-  max-height: calc(100dvh - var(--conc-alto-barra) - 12rem);
+  // Con un mínimo, para ventanas bajas o con zoom (DESIGN.md, Tablas financieras, regla 9)
+  max-height: max(20rem, calc(100dvh - var(--conc-alto-barra) - 12rem));
+}
+
+// Al volver arriba tras cambiar de página, la lista no queda bajo la barra (conc-paginacion, N09).
+:has(+ conc-paginacion) {
+  scroll-margin-top: calc(var(--conc-alto-barra) + var(--conc-espacio-4));
 }
 
 .seccion > .caja-tabla {
@@ -502,8 +508,40 @@ conc-alerta.irreversible {
     }
 
     // El panel amplio (M-01): el rastro del error y la liquidación con su movimiento.
+    // Si la ventana es justa, cede ancho a la lista, hasta el del panel normal, para que quepa lo que decide (M06).
     &.con-panel-abierto.con-panel-amplio {
-      grid-template-columns: minmax(0, 1fr) var(--conc-ancho-panel-amplio);
+      grid-template-columns: minmax(var(--conc-ancho-lista-con-panel), 1fr) minmax(
+          var(--conc-ancho-panel-max),
+          var(--conc-ancho-panel-amplio)
+        );
+    }
+
+    // El modo «con panel» de la tabla financiera (M06, M16, M17): quedan el identificador, el estado y lo que decide. Lo
+    // marcado como secundario está en el panel de al lado y vuelve al cerrarlo.
+    &.con-panel-abierto .tabla--financiera {
+      --conc-ancho-recortado: 14rem;
+
+      .secundaria,
+      &.tabla--con-casilla > * > tr > :first-child:not([colspan]) {
+        display: none;
+      }
+
+      // Sin la casilla, el identificador pasa a ser la columna fija de la izquierda.
+      &.tabla--con-casilla > * > tr > :nth-child(2) {
+        left: 0;
+        padding-left: var(--conc-espacio-6);
+      }
+
+      &.tabla--con-casilla > tbody > tr.elegida > :nth-child(2) {
+        box-shadow:
+          inset var(--conc-acento-ancho) 0 0 var(--conc-borde-fila-elegida),
+          inset -1px 0 0 var(--conc-separador);
+      }
+
+      // Las cabeceras largas se parten para que quepan sus cifras.
+      > thead > tr > th {
+        white-space: normal;
+      }
     }
   }
 }

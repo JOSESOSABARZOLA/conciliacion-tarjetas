@@ -38,7 +38,7 @@
         detalle="Cada descarga queda archivada aquí, con su huella."
       />
     } @else {
-      <div class="caja-tabla">
+      <div class="caja-tabla caja-tabla--larga">
         <table class="tabla tabla--financiera">
           <caption class="solo-lector">
             Exportables del liquidador, del más reciente al más antiguo ({{ resultado.totalElements }})
@@ -89,7 +89,7 @@
           </tbody>
         </table>
       </div>
-      <conc-paginacion [pagina]="resultado" nombre="exportables" (cambio)="verPagina($event)" />
+      <conc-paginacion [pagina]="resultado" nombre="exportables" [tamanos]="tamanos" (cambio)="verPagina($event)" (cambioDeTamano)="cambiarTamano($event)" />
     }
   } @else if (!error()) {
     <conc-cargando forma="tabla" [lineas]="3" texto="Cargando el historial de exportables" />

@@ -34,7 +34,8 @@ import { Filtros } from '../../shared/filtros/filtros';
 import { Icono } from '../../shared/icono/icono';
 import { ESTADOS_DEL_VOUCHER } from './estados-del-voucher';
 import { aLaDireccion, EstadoDeLaLista, leerDeLaDireccion, OpcionesDeLaLista } from './lista-en-la-direccion';
-import { Paginacion } from '../../shared/paginacion/paginacion';
+import { Paginacion, TAMANOS_DE_PAGINA } from '../../shared/paginacion/paginacion';
+import { CabeceraOrdenable } from '../../shared/tablas/cabecera-ordenable';
 import { columnasConDatos } from '../../shared/tablas/columnas-con-datos';
 import { VistaRapidaDelVale } from '../voucher/vista-rapida-del-vale';
 
@@ -55,6 +56,7 @@ function voucherPorEnfocar(estado: unknown): number | null {
 @Component({
   selector: 'conc-transacciones-del-corte',
   imports: [
+    CabeceraOrdenable,
     Paginacion,
     Filtros,
     TarjetaDeDiagnostico,
@@ -74,6 +76,14 @@ function voucherPorEnfocar(estado: unknown): number | null {
     Icono,
   ],
   styles: `
+    @use 'puntos-de-corte' as pc;
+
+    /* Desde 720 px se ordena en la cabecera; por debajo hay columnas que no se ven y queda la lista (N08) */
+    @include pc.desde(pc.$medio) {
+      .orden-en-lista {
+        display: none;
+      }
+    }
     .cabecera {
       display: flex;
       flex-wrap: wrap;
@@ -124,16 +134,20 @@ export class TransaccionesDelCorte {
   protected readonly estadosDelVoucher = ESTADOS_DEL_VOUCHER;
   /** El chip elegido: el único estado del filtro, o «Todos» sin ninguno. */
   protected readonly estadoElegido = signal('');
+  /** Los órdenes que admite la API, en los dos sentidos: los de la cabecera y los de «Ordenar por» en estrecho (N08). */
   protected readonly ordenes = [
     { valor: 'voucher,asc', etiqueta: 'Vale, ascendente' },
     { valor: 'voucher,desc', etiqueta: 'Vale, descendente' },
-    { valor: 'lote,asc', etiqueta: 'Lote' },
-    { valor: 'liquidacion,asc', etiqueta: 'Liquidación' },
+    { valor: 'lote,asc', etiqueta: 'Lote, ascendente' },
+    { valor: 'lote,desc', etiqueta: 'Lote, descendente' },
+    { valor: 'liquidacion,asc', etiqueta: 'Liquidación, ascendente' },
+    { valor: 'liquidacion,desc', etiqueta: 'Liquidación, descendente' },
     { valor: 'valorBruto,desc', etiqueta: 'Valor, de mayor a menor' },
     { valor: 'valorBruto,asc', etiqueta: 'Valor, de menor a mayor' },
-    { valor: 'estado,asc', etiqueta: 'Estado' },
+    { valor: 'estado,asc', etiqueta: 'Estado, ascendente' },
+    { valor: 'estado,desc', etiqueta: 'Estado, descendente' },
   ];
-  protected readonly tamanos = [50, 100, 200];
+  protected readonly tamanos = TAMANOS_DE_PAGINA;
   private readonly opciones: OpcionesDeLaLista = {
     estados: ESTADOS_DEL_VOUCHER.map((estado) => estado.codigo),
     ordenes: this.ordenes.map((orden) => orden.valor),
@@ -161,7 +175,7 @@ export class TransaccionesDelCorte {
   /** La exportación pasa por la API con su error explicado, como las demás descargas (UXQ-06; UXA-21; UXV-18). */
   protected readonly exportando = signal(false);
   protected readonly errorDeExportacion = signal<Diagnostico | null>(null);
-  /** La dirección de la lista tal como está, que «Ver detalle» guarda para «Volver al corte» (AP-305). */
+  /** La dirección de la lista tal como está, que «Abrir el detalle completo» guarda para «Volver al corte» (AP-305). */
   protected readonly direccion = signal(this.router.url);
   /** El vale de la vista rápida, junto a la lista (UXM-23), y lo que da el servidor de él. */
   protected readonly valeAbierto = signal<TransaccionDelCorte | null>(null);
@@ -314,7 +328,7 @@ export class TransaccionesDelCorte {
     this.direccion.set(this.router.url);
   }
 
-  /** Al volver del detalle, el foco va al «Ver detalle» del voucher visto, como al cerrar un diálogo (WCAG 2.4.3). */
+  /** Al volver del detalle, el foco va al número del voucher visto, como al cerrar un diálogo (WCAG 2.4.3). */
   private enfocarElVoucherVisto(): void {
     const transaccionId = this.porEnfocar;
     if (transaccionId === null) {
