@@ -481,12 +481,20 @@ Explican un término o nombran un botón de solo icono. Nada más.
 
 ### Pestañas del corte
 - **Qué son:** enlaces con `aria-current="page"` para moverse entre las pantallas de un corte. No usan `mat-tab-nav-bar` ni `tablist` (AP-459).
-- **Orden:** General, Estado de cuenta, Cruces, Errores, Sobrantes, Vales, Archivo para el ERP (solo para los roles que ven el ERP) y Exportables (AP-456, AP-458).
+- **Orden:** General, Estado de cuenta, Cruces, Errores, Sobrantes, Vales, Archivo para el ERP (solo para los roles que ven el ERP) y Reportes (AP-456, AP-458; «Exportables» hasta la AP-529).
 - **La elegida:** fondo Azul VERIS suave, texto en Tinta marina y seminegrita.
 - **En varias filas:** van en una fila si caben y en dos si no, en todos los anchos. Nunca se desplazan a lo ancho.
 - **Contador:** una píldora de 20 px con la cifra que da el servidor. Va en Peligro si hay algo pendiente y en neutro si es cero, y forma parte del nombre del enlace («Errores, 3 abiertos»).
 - **Teclado:** Tab recorre los enlaces e Intro abre. Al cambiar de pestaña, el foco va al `h1`.
 - **Banda de contexto** (`conc-banda-de-contexto`, UXC-37; UX-08, incremento 4, con el `h1` de cada pestaña; AP-472): liquidador, periodo, etapa y estado del corte en una sola línea, encima de las pestañas.
+
+### Reportes del corte
+- **Qué reúne:** todos los Excel del corte, en tres grupos por quién los usa: «Para el banco», «Para el ERP y contabilidad» y «Para el control del corte» (AP-529). La ruta sigue siendo `/exportables`. El archivo para el ERP tiene su propio ciclo y aquí solo se enlaza; el Excel de Vales se queda en Vales, porque sale con sus filtros.
+- **Para el banco** lleva solo lo que se envía al liquidador. Un reporte con datos de AX va en «Para el ERP y contabilidad».
+- **Cada fila:** nombre, qué trae en una frase, formato y «Descargar». Lo que trae sale del contrato, no se inventa.
+- **Todavía no se puede bajar:** queda a la vista, deshabilitado, con su motivo («Falta decidir 2 cruces») y un enlace a donde se resuelve. El que el rol no puede bajar no se muestra.
+- **Al descargar:** solo ese botón dice «Preparando…» y conserva el foco. El error va en su fila, con «Volver a intentar». Al terminar, un aviso breve; si el servidor lo archiva, el historial se actualiza solo.
+- **En las demás pantallas:** General lleva una línea con el enlace. Estado de cuenta conserva el libro de cuadre y la plantilla en su cabecera, porque ahí se trabajan.
 
 ### Tablero (Resumen)
 Usa **solo los campos que devuelve el servidor** (`trabajoPendiente` y, por liquidador, `estadoCorte`, `semaforo`, `pctCruce`, `errores`, `debiles`, `sobrantes`, `estadoCuenta` y `numeroDiarioAx`). No añade indicadores, totales ni gráficos (UX-08, incremento 3).
