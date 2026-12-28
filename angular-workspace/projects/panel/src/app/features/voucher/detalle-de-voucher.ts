@@ -96,19 +96,19 @@ function listaDeOrigen(estado: unknown): string | null {
     .franja dt {
       font-size: var(--conc-tamano-leyenda);
       line-height: var(--conc-interlinea-leyenda);
-      font-weight: 500;
+      font-weight: var(--conc-peso-dato);
       color: var(--conc-texto-secundario);
     }
     .franja dd {
       margin: 0;
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
       overflow-wrap: anywhere;
     }
     .franja .valor dd {
       font-family: inherit;
       font-size: var(--conc-tamano-dato);
       line-height: var(--conc-interlinea-dato);
-      font-weight: 700;
+      font-weight: var(--conc-peso-fuerte);
     }
     .cuerpo {
       display: grid;
@@ -149,10 +149,10 @@ function listaDeOrigen(estado: unknown): string | null {
     }
     .concepto,
     .accion {
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
     .valor-del-calculo {
-      font-weight: 700;
+      font-weight: var(--conc-peso-fuerte);
       white-space: nowrap;
     }
     .linea-de-tiempo {

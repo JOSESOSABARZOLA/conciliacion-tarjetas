@@ -1,5 +1,5 @@
 // Los colores del panel por papel, no por tono (UX-02 01 §2 y 02 §2.1). Ninguna pantalla usa un color suelto: si hace
-// falta uno nuevo, se añade aquí con su contraste comprobado (estilos/contraste.spec.ts).
+// falta uno nuevo, se añade aquí con su contraste comprobado (herramientas/comprobar-estilos.mjs).
 :root {
   // Marca. Sobre el azul suave, el texto va en el azul intenso: el de la marca solo da 4,0:1 (§3.3).
   --conc-marca: #276cf0;
@@ -21,7 +21,8 @@
   --conc-fondo: #f5f6f8;
   --conc-superficie: #ffffff;
   --conc-borde: #e3e6eb;
-  --conc-borde-control: #d5dae1;
+  // El de los botones secundarios y los campos: 3,7:1 sobre blanco (N04; 1.4.11).
+  --conc-borde-control: #7a8594;
   --conc-separador: #edf0f3;
   --conc-cabecera-tabla: #f8f9fb;
   --conc-fila-hover: #fafbfc;

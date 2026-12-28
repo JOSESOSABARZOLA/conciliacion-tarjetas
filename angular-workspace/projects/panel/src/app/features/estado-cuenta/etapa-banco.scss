@@ -21,8 +21,8 @@
   margin: 0;
   font-size: var(--conc-tamano-leyenda);
   line-height: var(--conc-interlinea-leyenda);
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-weight: var(--conc-peso-semi);
+  letter-spacing: var(--conc-espaciado-etiqueta);
   text-transform: uppercase;
   color: var(--conc-texto-secundario);
 }
@@ -34,7 +34,7 @@
   margin: var(--conc-espacio-1) 0 0;
   font-size: var(--conc-tamano-dato);
   line-height: var(--conc-interlinea-dato);
-  font-weight: 700;
+  font-weight: var(--conc-peso-fuerte);
   text-wrap: balance;
 
   .lista & {

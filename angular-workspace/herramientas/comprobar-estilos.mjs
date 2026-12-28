@@ -5,7 +5,7 @@
 //   3. El tema de Material usa los mismos colores que los tokens.
 //   4. Ningún texto en px (UXA-11) ni punto de corte escrito a mano: los de estilos/_puntos-de-corte.scss (UXD-15).
 //   5. Ningún color ni tipo de Material en los componentes (UXM-03), ningún tamaño de letra ni interlínea escritos a mano
-//      (UXM-08) y ningún margen, relleno ni hueco fuera de los tokens de espacio (UXM-09; UX-08, AP-471).
+//      (UXM-08), ningún peso ni espaciado entre letras escritos a mano (N02) y ningún margen, relleno ni hueco fuera de los tokens de espacio (UXM-09; UX-08, AP-471).
 // Es un script de Node y no una prueba de Vitest porque las pruebas del panel no tienen los tipos de Node, y añadirlos
 // sería una dependencia nueva. Sale con 1 y la lista de lo que falla.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -61,6 +61,9 @@ for (const ruta of [...archivos(APP), ...archivos(ESTILOS)]) {
   for (const [, propiedad, valor] of estilos.matchAll(/(?:^|[\s{;])(font-size|line-height|font)\s*:\s*([^;{}]*);/g)) {
     if (/\d(?:rem|px)\b/.test(sinVariables(valor))) fallos.push(`Tamaño de letra suelto en ${donde}: ${propiedad}: ${valor.trim()}`);
   }
+  for (const [, propiedad, valor] of estilos.matchAll(/(?:^|[\s{;])(font-weight|letter-spacing)\s*:\s*([^;{}]*);/g)) {
+    if (!/^(?:var\(--conc-(?:peso|espaciado)-[a-z]+\)|inherit)$/.test(valor.trim())) fallos.push(`${propiedad === 'font-weight' ? 'Peso' : 'Espaciado entre letras'} a mano en ${donde}: ${valor.trim()}`);
+  }
   for (const [, propiedad, valor] of estilos.matchAll(/(?:^|[\s{;])((?:margin|padding|gap|row-gap|column-gap)(?:-[a-z]+)*)\s*:\s*([^;{}]*);/g)) {
     const sueltos = (sinVariables(valor).match(/-?\d*\.?\d+(?:px|rem|em)\b/g) ?? []).filter((v) => !/^-?(?:0(?:px|rem)?|1px)$/.test(v));
     if (sueltos.length > 0) fallos.push(`Espacio suelto en ${donde}: ${propiedad}: ${valor.trim()}`);
@@ -115,6 +118,9 @@ const pares = [
   ['--conc-peligro', '--conc-peligro-suave', 4.5],
   ['--conc-informacion', '--conc-informacion-contenedor', 4.5],
   ['--conc-neutro', '--conc-neutro-contenedor', 4.5],
+  // El borde de los botones secundarios y de los campos, sobre los fondos donde van (N04; 1.4.11)
+  ['--conc-borde-control', '--conc-superficie', 3],
+  ['--conc-borde-control', '--conc-fondo', 3],
   ['--conc-barra-peligro', '--conc-superficie', 3],
   ['--conc-barra-advertencia', '--conc-superficie', 3],
   ['--conc-barra-exito', '--conc-superficie', 3],
@@ -164,4 +170,4 @@ if (fallos.length > 0) {
   console.error(`Sistema de diseño: ${fallos.length} fallos\n- ${fallos.join('\n- ')}`);
   process.exit(1);
 }
-console.log(`Sistema de diseño: sin colores sueltos ni de Material, sin tamaños, espacios, textos en px ni puntos de corte a mano; ${pares.length} pares de contraste y el tema, en orden.`);
+console.log(`Sistema de diseño: sin colores sueltos ni de Material, sin tamaños, pesos, espacios, textos en px ni puntos de corte a mano; ${pares.length} pares de contraste y el tema, en orden.`);

@@ -41,7 +41,7 @@
   margin: 0;
   font-size: var(--conc-tamano-subtitulo);
   line-height: var(--conc-interlinea-subtitulo);
-  font-weight: 600;
+  font-weight: var(--conc-peso-semi);
 }
 
 .explicacion {
@@ -117,14 +117,14 @@
 }
 
 .titulo-del-avance {
-  font-weight: 600;
+  font-weight: var(--conc-peso-semi);
 }
 
 .cerrado {
   align-items: center;
   justify-content: flex-start;
   gap: var(--conc-espacio-2);
-  font-weight: 600;
+  font-weight: var(--conc-peso-semi);
   color: var(--conc-exito);
 }
 
@@ -206,7 +206,7 @@
   }
 
   .nombre-de-corrida {
-    font-weight: 600;
+    font-weight: var(--conc-peso-semi);
   }
 
   .ayuda {
@@ -250,13 +250,13 @@
   }
 
   .detalle {
-    font-weight: 600;
+    font-weight: var(--conc-peso-semi);
     text-align: end;
   }
 
   li.listo .detalle,
   li.se-sabe .detalle {
-    font-weight: 400;
+    font-weight: var(--conc-peso-normal);
     color: var(--conc-texto-secundario);
   }
 

@@ -94,7 +94,7 @@ export interface Tarea {
     }
     .titulo {
       margin: 0;
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
     .contexto {
       margin: var(--conc-espacio-1) 0 0;
@@ -103,7 +103,7 @@ export interface Tarea {
       color: var(--conc-texto-secundario);
     }
     .importe-de-tarea {
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
   `,
 })

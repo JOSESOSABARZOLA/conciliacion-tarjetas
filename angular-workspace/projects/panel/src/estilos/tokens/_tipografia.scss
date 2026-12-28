@@ -1,6 +1,16 @@
-// La tipografía del panel: la del sistema, sin fuentes de Internet (DEC-062), en sus pasos (UX-02 01 §3 y §4; UX-08).
+// La tipografía del panel: Inter, servida por el propio panel y sin fuentes de Internet (DEC-062; N01), en sus pasos
+// (UX-02 01 §3 y §4; UX-08). Solo el subconjunto latino: el CSS del paquete declara siete que el español no usa. Con
+// `swap`, el texto se ve desde el principio con la letra del sistema.
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+}
+
 :root {
-  --conc-fuente: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --conc-fuente: 'Inter Variable', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --conc-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
 
   --conc-tipo-leyenda: 400 0.75rem/1rem var(--conc-fuente);
@@ -10,7 +20,7 @@
   --conc-tipo-titulo-dialogo: 600 1.25rem/1.75rem var(--conc-fuente);
   --conc-tipo-titulo: 700 1.75rem/2.25rem var(--conc-fuente);
 
-  // UX-08 (AP-464, AP-471): la sección (h2), el dato de la ecuación y los totales, los importes en la letra del sistema
+  // UX-08 (AP-464, AP-471): la sección (h2), el dato de la ecuación y los totales, los importes en la misma letra
   // (D1 = B; las cifras llevan además `font-variant-numeric: tabular-nums`) y los códigos en monoespaciada. El tercer
   // nivel de texto no tiene color propio: es la leyenda en texto secundario (P1).
   --conc-tipo-seccion: 600 1.125rem/1.5rem var(--conc-fuente);
@@ -35,7 +45,12 @@
   --conc-interlinea-dato: 1.75rem;
   --conc-interlinea-titulo: 2.25rem;
 
+  // Los pesos y el espaciado entre letras: `npm run estilos` rechaza los escritos a mano (N02).
+  --conc-peso-normal: 400;
   --conc-peso-dato: 500;
   --conc-peso-semi: 600;
   --conc-peso-fuerte: 700;
+
+  --conc-espaciado-titulo: -0.01em;
+  --conc-espaciado-etiqueta: 0.08em;
 }

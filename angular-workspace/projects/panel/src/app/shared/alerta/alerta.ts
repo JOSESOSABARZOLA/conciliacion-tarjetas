@@ -34,7 +34,7 @@ const ICONO_DEL_PAPEL: Record<PapelDeAlerta, NombreDeIcono> = {
       [attr.role]="rol()"
       [attr.aria-labelledby]="titulo() ? idDelTitulo : null"
     >
-      <conc-icono class="icono-de-alerta" [nombre]="icono()" />
+      <conc-icono class="icono-de-alerta" [nombre]="iconoVisible()" />
       <div class="cuerpo">
         @if (titulo(); as texto) {
           @switch (encabezado()) {
@@ -142,6 +142,8 @@ export class Alerta {
   private static siguiente = 0;
   readonly papel = input.required<PapelDeAlerta>();
   readonly titulo = input<string | null>(null);
+  /** Otro icono que el de su papel: el candado de una pantalla de solo lectura. */
+  readonly icono = input<NombreDeIcono | null>(null);
   readonly anunciar = input<AnuncioDeAlerta>('no');
   readonly variante = input<'pantalla' | 'linea' | 'franja'>('pantalla');
   /** Solo las informativas se cierran: una advertencia o un peligro se quitan cuando se resuelve la causa. */
@@ -151,6 +153,6 @@ export class Alerta {
   readonly cerrar = output<void>();
 
   protected readonly idDelTitulo = `alerta-${++Alerta.siguiente}`;
-  protected readonly icono = computed(() => ICONO_DEL_PAPEL[this.papel()]);
+  protected readonly iconoVisible = computed(() => this.icono() ?? ICONO_DEL_PAPEL[this.papel()]);
   protected readonly rol = computed(() => ({ no: 'note', estado: 'status', alerta: 'alert' })[this.anunciar()]);
 }

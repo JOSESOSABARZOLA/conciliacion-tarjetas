@@ -3,27 +3,103 @@
   contexto="El archivo de cuentas por cobrar que se importa en el ERP, con su control contable"
 />
 
+<!-- Lo que queda por hacer con los archivos del corte, según el servidor: sigue aquí al volver a entrar (N06) -->
+@if (!soloConsulta) {
+  @if (porEntregar(); as archivos) {
+    @if (archivos.length > 0) {
+      <conc-alerta
+        class="aviso-de-pantalla archivos-listos"
+        papel="exito"
+        [anunciar]="recienGenerado() ? 'estado' : 'no'"
+        [titulo]="
+          archivos.length === 1
+            ? 'El archivo está listo: ' + archivos[0].totalLineas + ' líneas por ' + (archivos[0].totalValor | importe)
+            : archivos.length + ' archivos están listos'
+        "
+      >
+        {{ archivos.length === 1 ? 'Descárguelo y márquelo' : 'Descárguelos y márquelos' }} como
+        {{ archivos.length === 1 ? 'entregado cuando lo' : 'entregados cuando los' }} importe en el ERP.
+        <ul accion class="archivos-del-aviso">
+          @for (archivo of archivos; track archivo.id) {
+            <li>
+              <span class="mono">{{ archivo.nombre }}</span>
+              @if (archivos.length > 1) {
+                <span>{{ archivo.totalLineas }} líneas por {{ archivo.totalValor | importe }}</span>
+              }
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="descargando() === archivo.id"
+                [disabledInteractive]="true"
+                [attr.aria-label]="'Descargar ' + archivo.nombre"
+                (click)="descargar(archivo, true)"
+              >
+                <conc-icono nombre="descargar" />
+                {{ descargando() === archivo.id ? 'Preparando…' : 'Descargar' }}
+              </button>
+            </li>
+          }
+        </ul>
+      </conc-alerta>
+      @if (errorDeDescarga(); as fallo) {
+        @if (fallo.enElAviso) {
+          <conc-diagnostico [diagnostico]="fallo.diagnostico" />
+        }
+      }
+    }
+  }
+  @if (rechazados(); as archivos) {
+    @if (archivos.length > 0) {
+      <conc-alerta
+        class="aviso-de-pantalla archivos-rechazados"
+        papel="advertencia"
+        [anunciar]="recienRechazado() ? 'estado' : 'no'"
+        [titulo]="archivos.length === 1 ? 'El ERP rechazó el archivo' : 'El ERP rechazó ' + archivos.length + ' archivos'"
+      >
+        {{ archivos.length === 1 ? 'Anúlelo' : 'Anúlelos' }} para volver a exportar sus vales.
+        @if (!actua()) {
+          Se anula desde un equipo de escritorio.
+        }
+        <ul accion class="archivos-del-aviso">
+          @for (archivo of archivos; track archivo.id) {
+            <li>
+              <span class="mono">{{ archivo.nombre }}</span>
+              @if (actua()) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="enviando()"
+                  [disabledInteractive]="true"
+                  [attr.aria-label]="'Anular el archivo ' + archivo.nombre"
+                  (click)="anular(archivo)"
+                >
+                  Anular el archivo…
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      </conc-alerta>
+    }
+  }
+}
+
 @if (soloConsulta) {
-  <p class="regla" role="note">
-    <conc-icono nombre="informacion" />
-    <span>Consulta: las acciones sobre el archivo para el ERP las hace quien opera.</span>
-  </p>
+  <conc-alerta class="aviso-de-pantalla" papel="informacion" variante="linea">
+    Consulta: las acciones sobre el archivo para el ERP las hace quien opera.
+  </conc-alerta>
 } @else if (fueraDelEscritorio()) {
   <!-- La exportación no se ofrece fuera del escritorio (RESPONSIVE_DESIGN §3; UXS-12) -->
-  <p class="regla" role="note">
-    <conc-icono nombre="informacion" />
-    <span>Para generar el archivo, use un equipo de escritorio.</span>
-  </p>
+  <conc-alerta class="aviso-de-pantalla" papel="informacion" variante="linea">
+    Para generar el archivo, use un equipo de escritorio.
+  </conc-alerta>
 }
 
 <!-- La plantilla de otras cuentas por pagar espera su formato (Q-110). -->
-<p class="regla" role="note">
-  <conc-icono nombre="alerta" />
-  <span>
-    Solo se genera la plantilla de cuentas por cobrar: la de otras cuentas por pagar espera su formato en Business
-    Central. El modo piloto no está disponible.
-  </span>
-</p>
+<conc-alerta class="aviso-de-pantalla" papel="informacion" variante="linea">
+  Solo se genera la plantilla de cuentas por cobrar: la de otras cuentas por pagar espera su formato en Business
+  Central. El modo piloto no está disponible.
+</conc-alerta>
 
 <!-- Primero lo que bloquea; después, generar; después, la vista previa; al final, los archivos (UXS-12) -->
 <section class="seccion" aria-labelledby="titulo-antes">
@@ -177,7 +253,7 @@
             <dt>Documento del ERP</dt>
             <dd>{{ exportacion.numeroDocumentoErp ?? '—' }}</dd>
             <dt>Huella</dt>
-            <!-- Abreviada, con el valor entero en el título y un botón para copiarla (plan de la iteración 2, 1.14). -->
+            <!-- Abreviada, con el valor entero para el lector y un botón para copiarla (plan de la iteración 2, 1.14). -->
             <dd><conc-copiable [valor]="exportacion.hash" nombre="la huella completa" /></dd>
           </dl>
           <div class="acciones">
@@ -216,7 +292,7 @@
             }
           </div>
           @if (errorDeDescarga(); as fallo) {
-            @if (fallo.id === exportacion.id) {
+            @if (fallo.id === exportacion.id && !fallo.enElAviso) {
               <conc-diagnostico [diagnostico]="fallo.diagnostico" />
             }
           }

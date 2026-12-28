@@ -1,12 +1,9 @@
 <conc-encabezado titulo="Reglas por liquidador" contexto="La configuración de cada pack, versión por versión" />
 
-<p class="regla" role="note">
-  <conc-icono nombre="candado" />
-  <span>
-    Solo lectura. Los valores se muestran tal como están en el pack; los parámetros publicados llegarán con la pantalla
-    de parámetros.
-  </span>
-</p>
+<conc-alerta class="aviso-de-pantalla" papel="informacion" variante="linea" icono="candado">
+  Solo lectura. Los valores se muestran tal como están en el pack; los parámetros publicados llegarán con la pantalla
+  de parámetros.
+</conc-alerta>
 
 @if (bancos().length > 0) {
   <conc-chips-de-filtro

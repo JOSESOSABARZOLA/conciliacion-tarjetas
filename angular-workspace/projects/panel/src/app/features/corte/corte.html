@@ -126,7 +126,7 @@
                 @if (motivoParaPreparar(datos); as motivo) {
                   <p class="motivo">{{ motivo }}</p>
                 } @else {
-                  <button mat-flat-button type="button" [disabled]="lanzando()" (click)="lanzar(datos, 'PREPARAR')">
+                  <button mat-flat-button type="button" [disabled]="lanzando()" [disabledInteractive]="true" (click)="lanzar(datos, 'PREPARAR')">
                     {{ reintentoDelFallo() === 'PREPARAR' ? 'Volver a intentar' : 'Preparar el corte' }}
                   </button>
                 }
@@ -138,7 +138,7 @@
                 @if (motivoParaConciliar(datos); as motivo) {
                   <p class="motivo">{{ motivo }}</p>
                 } @else {
-                  <button mat-flat-button type="button" [disabled]="lanzando()" (click)="lanzar(datos, 'CONCILIAR')">
+                  <button mat-flat-button type="button" [disabled]="lanzando()" [disabledInteractive]="true" (click)="lanzar(datos, 'CONCILIAR')">
                     {{ reintentoDelFallo() === 'CONCILIAR' ? 'Volver a intentar' : 'Conciliar con las cuentas por cobrar' }}
                   </button>
                 }

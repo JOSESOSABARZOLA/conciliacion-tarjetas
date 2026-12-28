@@ -20,11 +20,11 @@
 
   .liquidador {
     min-width: 12rem;
-    font-weight: 400;
+    font-weight: var(--conc-peso-normal);
 
     .nombre {
       display: block;
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
 
     .corte {
@@ -46,7 +46,7 @@
 
   .cifra-cruce {
     display: block;
-    font-weight: 600;
+    font-weight: var(--conc-peso-semi);
     font-variant-numeric: tabular-nums;
   }
 

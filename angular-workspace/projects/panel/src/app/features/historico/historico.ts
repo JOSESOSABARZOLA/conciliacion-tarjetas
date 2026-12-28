@@ -33,6 +33,7 @@ import { conMiles } from '../../shared/paginacion/paginacion';
 import { formatearFecha } from '../../shared/formato/formatos';
 import { Paginacion } from '../../shared/paginacion/paginacion';
 import { columnasConDatos } from '../../shared/tablas/columnas-con-datos';
+import { Alerta } from '../../shared/alerta/alerta';
 
 const NOMBRE_DEL_TIPO: Record<TipoDelHistorico, string> = {
   CORRIDA: 'Corrida',
@@ -87,6 +88,7 @@ interface Destino {
   // El selector de fecha en dd/mm/aaaa (plan de la iteración 2, 1.4), solo donde se usa.
   providers: [proveerFechas()],
   imports: [
+    Alerta,
     Paginacion,
     MatDatepickerModule,
     TarjetaDeDiagnostico,

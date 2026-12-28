@@ -26,7 +26,7 @@ import { DominioDeEstado, estadoLegible } from './catalogo-de-estados';
       border-radius: var(--conc-radio-pildora);
       font-size: var(--conc-tamano-leyenda);
       line-height: var(--conc-interlinea-leyenda);
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
       white-space: nowrap;
     }
     .estado conc-icono {

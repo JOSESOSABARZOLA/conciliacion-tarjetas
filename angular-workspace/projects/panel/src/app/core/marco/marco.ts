@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, viewChild, ViewContainerRef } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSidenavModule } from '@angular/material/sidenav';
@@ -8,7 +8,6 @@ import { filter, map, startWith } from 'rxjs';
 import { Icono } from '../../shared/icono/icono';
 import { AvisoDeSesion } from '../sesion/aviso-de-sesion';
 import { Sesion } from '../sesion/sesion';
-import { PARAMETRO_VUELTA } from '../sesion/vuelta';
 import { CorteReciente } from './corte-reciente';
 import { CortesConocidos } from './cortes-conocidos';
 import { fechasDeLosVales } from '../../shared/formato/formatos';
@@ -73,14 +72,27 @@ export class Marco {
   protected readonly datos = computed(() => this.pantalla().datos);
   protected readonly completa = computed(() => this.pantalla().completa);
 
-  /** Con contraseñas (fuera del perfil local; DEC-075), la barra ofrece cambiarla. */
-  protected readonly conContrasena = computed(() => this.sesion.modo()?.modo === 'CONTRASENA');
+  /** Cambiar la contraseña y salir, con sus tooltips: se cargan aparte al haber sesión (N05). */
+  private readonly botones = viewChild('botones', { read: ViewContainerRef });
 
   constructor() {
     // El modo de acceso, solo con sesión: sin ella, el marco no pide nada al servidor
     effect(() => {
       if (this.sesion.usuario()) {
         void this.sesion.cargarModo();
+      } else {
+        this.elegido.set(null);
+      }
+    });
+    effect(() => {
+      const hueco = this.botones();
+      if (hueco) {
+        void import('./botones-de-la-barra').then((m) => {
+          // Si mientras tanto se cerró la sesión, el hueco ya no está
+          if (this.botones() === hueco) {
+            hueco.createComponent(m.BotonesDeLaBarra);
+          }
+        });
       }
     });
     inject(FocoAlNavegar).iniciar();
@@ -169,19 +181,6 @@ export class Marco {
   protected saltarAlContenido(evento: Event): void {
     evento.preventDefault();
     document.getElementById('contenido')?.focus();
-  }
-
-  /** A cambiar la propia contraseña, volviendo después a la pantalla en que se estaba (OPA-094). */
-  protected cambiarClave(): void {
-    void this.router.navigate(['/cambiar-clave'], { queryParams: { [PARAMETRO_VUELTA]: this.router.url } });
-  }
-
-  protected async salir(): Promise<void> {
-    await this.sesion.cerrar();
-    this.corteReciente.olvidar();
-    this.avisoDeSesion.anunciarCierre();
-    this.elegido.set(null);
-    await this.router.navigateByUrl('/acceso');
   }
 }
 

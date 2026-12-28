@@ -51,7 +51,7 @@ export interface OpcionDeFiltro {
       font: inherit;
       font-size: var(--conc-tamano-ayuda);
       line-height: var(--conc-interlinea-ayuda);
-      font-weight: 500;
+      font-weight: var(--conc-peso-dato);
       cursor: pointer;
     }
     .chip:hover {
@@ -66,10 +66,10 @@ export interface OpcionDeFiltro {
       background: var(--conc-marca-suave);
       border-color: var(--conc-marca);
       color: var(--conc-marca-intenso);
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
     .conteo {
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
       font-variant-numeric: tabular-nums;
       color: var(--conc-texto-secundario);
     }

@@ -69,6 +69,26 @@
   line-height: var(--conc-interlinea-ayuda);
 }
 
+// Los archivos de una alerta, cada uno con su acción.
+.archivos-del-aviso {
+  display: grid;
+  gap: var(--conc-espacio-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--conc-espacio-2) var(--conc-espacio-3);
+  }
+
+  .mono {
+    overflow-wrap: anywhere;
+  }
+}
+
 conc-control {
   display: block;
   margin: 0 0 var(--conc-espacio-3);
@@ -109,6 +129,6 @@ conc-control {
 
 .nombre {
   margin: 0;
-  font-weight: 600;
+  font-weight: var(--conc-peso-semi);
   overflow-wrap: anywhere;
 }

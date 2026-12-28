@@ -136,7 +136,7 @@ export interface SegmentoDeComposicion {
       margin: 0;
     }
     .leyenda tbody th {
-      font-weight: 400;
+      font-weight: var(--conc-peso-normal);
     }
   `,
 })

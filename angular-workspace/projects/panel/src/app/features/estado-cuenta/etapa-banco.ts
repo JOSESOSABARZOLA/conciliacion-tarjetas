@@ -22,6 +22,8 @@ export class EtapaBanco {
   readonly corteId = input.required<number>();
   readonly puedeOperar = input(false);
   readonly trabajando = input(false);
+  /** Si la acción de la etapa es la principal de la pantalla (N03). */
+  readonly conPrincipal = input(true);
   /** Las que no entraron en el último bloque, con su motivo. */
   readonly omitidos = input<ConfirmacionEnBloque['omitidos']>([]);
 

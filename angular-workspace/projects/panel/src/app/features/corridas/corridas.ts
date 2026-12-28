@@ -74,7 +74,7 @@ const VERBOS: Record<string, string> = {
       line-height: var(--conc-interlinea-ayuda);
     }
     .periodo {
-      font-weight: 500;
+      font-weight: var(--conc-peso-dato);
     }
     .sin-fechas {
       display: block;
@@ -137,7 +137,7 @@ const VERBOS: Record<string, string> = {
     }
     .nota a {
       color: inherit;
-      font-weight: 500;
+      font-weight: var(--conc-peso-dato);
     }
   `,
 })

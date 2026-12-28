@@ -116,7 +116,7 @@ const LISTA_EN_LA_DIRECCION = {
       color: var(--conc-advertencia);
       font-size: var(--conc-tamano-leyenda);
       line-height: var(--conc-interlinea-cuerpo);
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
     .explicacion {
       margin: calc(-1 * var(--conc-espacio-2)) 0 var(--conc-espacio-5);
@@ -170,7 +170,7 @@ const LISTA_EN_LA_DIRECCION = {
       margin: 0;
       font-size: var(--conc-tamano-subtitulo);
       line-height: var(--conc-interlinea-subtitulo);
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
     .regla-del-cruce {
       margin: var(--conc-espacio-3) 0 0;
@@ -216,7 +216,7 @@ const LISTA_EN_LA_DIRECCION = {
       color: var(--conc-texto-secundario);
     }
     .difiere {
-      font-weight: 700;
+      font-weight: var(--conc-peso-fuerte);
       color: var(--conc-peligro);
       background: var(--conc-peligro-suave);
     }
@@ -237,13 +237,13 @@ const LISTA_EN_LA_DIRECCION = {
       margin: 0 0 var(--conc-espacio-2);
       font-size: var(--conc-tamano-cuerpo);
       line-height: var(--conc-interlinea-cuerpo);
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
     .otras p {
       margin: var(--conc-espacio-2) 0 0;
     }
     .no-coincide {
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
     .pie {
       display: flex;

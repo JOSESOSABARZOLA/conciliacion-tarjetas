@@ -8,10 +8,9 @@
   </ng-container>
 </conc-encabezado>
 
-<p class="regla" role="note">
-  <conc-icono nombre="candado" />
-  <span>Solo lectura: los eventos no se modifican ni se borran.</span>
-</p>
+<conc-alerta class="aviso-de-pantalla" papel="informacion" variante="linea" icono="candado">
+  Solo lectura: los eventos no se modifican ni se borran.
+</conc-alerta>
 
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />

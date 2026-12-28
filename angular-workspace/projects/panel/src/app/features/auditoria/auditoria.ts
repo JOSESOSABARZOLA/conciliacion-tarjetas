@@ -32,6 +32,7 @@ import { Filtros } from '../../shared/filtros/filtros';
 import { Comparador, FilaDeComparacion } from '../../shared/comparador/comparador';
 import { formatearFecha } from '../../shared/formato/formatos';
 import { Paginacion } from '../../shared/paginacion/paginacion';
+import { Alerta } from '../../shared/alerta/alerta';
 
 const TAMANO = 50;
 
@@ -75,6 +76,7 @@ function esObjeto(valor: unknown): valor is Record<string, unknown> {
   // El selector de fecha en dd/mm/aaaa (plan de la iteración 2, 1.4), solo donde se usa.
   providers: [proveerFechas()],
   imports: [
+    Alerta,
     Paginacion,
     MatDatepickerModule,
     TarjetaDeDiagnostico,

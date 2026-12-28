@@ -1,11 +1,5 @@
 @use 'puntos-de-corte' as pc;
 
-// La regla de tolerancia cero, siempre a la vista (AP-277).
-.regla {
-  margin: calc(-1 * var(--conc-espacio-2)) 0 var(--conc-espacio-6);
-  font: var(--conc-tipo-ayuda);
-}
-
 .revisar > p {
   margin: var(--conc-espacio-2) 0 0;
 }
@@ -71,7 +65,7 @@
 }
 
 .cuantas-elegidas {
-  font-weight: 600;
+  font-weight: var(--conc-peso-semi);
 }
 
 .eleccion {
@@ -129,7 +123,7 @@
 
   dd {
     margin: 0;
-    font-weight: 600;
+    font-weight: var(--conc-peso-semi);
   }
 }
 
@@ -139,7 +133,7 @@ conc-tarjetas-de-grupo {
 }
 
 .nota {
-  font-weight: normal;
+  font-weight: var(--conc-peso-normal);
   color: var(--conc-texto-secundario);
 }
 

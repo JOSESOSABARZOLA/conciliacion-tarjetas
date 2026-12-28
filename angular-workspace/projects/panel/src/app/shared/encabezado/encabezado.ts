@@ -54,7 +54,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     .sobretitulo {
       margin-bottom: var(--conc-espacio-1);
       font-size: var(--conc-tamano-ayuda);
-      font-weight: 500;
+      font-weight: var(--conc-peso-dato);
     }
     .contexto {
       margin-top: var(--conc-espacio-1);

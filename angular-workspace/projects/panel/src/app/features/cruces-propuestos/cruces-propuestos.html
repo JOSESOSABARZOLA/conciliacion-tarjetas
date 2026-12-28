@@ -192,15 +192,16 @@
               }
               @if (puedeOperar() && cruce.estado === 'PROPUESTO') {
                 <div class="acciones">
-                  <button mat-stroked-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="rechazar(cruce)">
+                  <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="rechazar(cruce)">
                     Rechazar
                   </button>
                   @if (cruce.candidatasAlternas > 0) {
-                    <button mat-stroked-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="elegirOtra(cruce)">
+                    <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="elegirOtra(cruce)">
                       Elegir otra
                     </button>
                   }
-                  <button mat-flat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="confirmar(cruce)">
+                  <!-- De una fila, con borde: la rellena es la de la selección (N03) -->
+                  <button mat-stroked-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="confirmar(cruce)">
                     Confirmar
                   </button>
                 </div>

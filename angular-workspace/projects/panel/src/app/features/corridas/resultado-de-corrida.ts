@@ -53,7 +53,7 @@ import { formatearImporte } from '../../shared/formato/formatos';
       margin: var(--conc-espacio-5) 0 var(--conc-espacio-2);
       font-size: var(--conc-tamano-cuerpo);
       line-height: var(--conc-interlinea-cuerpo);
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
     .avisos {
       margin: 0;

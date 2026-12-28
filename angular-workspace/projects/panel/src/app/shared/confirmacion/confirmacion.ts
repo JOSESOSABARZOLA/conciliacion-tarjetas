@@ -52,7 +52,7 @@ export interface DatosDeConfirmacion {
       margin: 0 0 var(--conc-espacio-4);
     }
     .resumen dt {
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
     .resumen dd {
       margin: 0;

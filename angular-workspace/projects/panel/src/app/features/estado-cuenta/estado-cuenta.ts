@@ -51,6 +51,8 @@ import { MetadatosDePagina, Paginacion } from '../../shared/paginacion/paginacio
 import { ConfirmarEnBloque, QueConfirmar, ResultadoDelBloque } from './confirmar-en-bloque';
 import { EtapaBanco } from './etapa-banco';
 import { abrirDialogo } from '../../shared/dialogo/abrir-dialogo';
+import { Alerta } from '../../shared/alerta/alerta';
+import { Ayuda } from '../../shared/ayuda/ayuda';
 
 /** Un color del semáforo, con lo que se ve en el filtro y cuántas liquidaciones tiene en el resumen. */
 interface ColorDelSemaforo {
@@ -128,6 +130,8 @@ function enumerar(partes: readonly string[]): string {
 @Component({
   selector: 'conc-estado-cuenta',
   imports: [
+    Ayuda,
+    Alerta,
     AccionesDeFila,
     CalculoDeLaLiquidacion,
     DetalleDeLaLiquidacion,
@@ -390,6 +394,28 @@ export class EstadoCuenta implements OnInit {
       vista.liquidaciones.some((linea) => linea.cruceBancarioId !== null)
     );
   });
+  /** Se cruzó en esta visita: si quedan cruces por confirmar, lo dice una alerta con «Revisar» (N06). */
+  protected readonly recienCruzado = signal(false);
+  /**
+   * La única acción rellena de la pantalla, la que hace avanzar (N03): la selección en curso; con la etapa lista, ir a
+   * conciliar; si no, cruzar, confirmar las que cuadran y, por último, elegir el pago de la primera por revisar.
+   */
+  protected readonly principal = computed<'elegidas' | 'etapa' | 'cruzar' | 'elegir-el-pago' | null>(() => {
+    const vista = this.vista();
+    if (this.elegidos().size > 0) {
+      return 'elegidas';
+    }
+    if (vista?.resumen.bancoListo && vista.liquidaciones.length > 0) {
+      return 'etapa';
+    }
+    if (!this.yaSeCruzo()) {
+      return 'cruzar';
+    }
+    if ((vista?.resumen.porConfirmarExactos ?? 0) > 0) {
+      return 'etapa';
+    }
+    return this.porRevisar().length > 0 ? 'elegir-el-pago' : null;
+  });
   private primeraCarga = true;
   /**
    * «Acciones» solo si quien mira puede operar y alguna liquidación a la vista tiene algo que decidir: una propuesta o
@@ -462,9 +488,10 @@ export class EstadoCuenta implements OnInit {
   protected async cruzar(): Promise<void> {
     await this.hacer(null, async () => {
       const resumen = await firstValueFrom(this.api.cruzar(this.corte()));
-      this.avisos.exito(
-        `${resumen.propuestas} ${resumen.propuestas === 1 ? 'cruce propuesto' : 'cruces propuestos'} por confirmar.`,
-      );
+      this.recienCruzado.set(true);
+      if (resumen.propuestas === 0) {
+        this.avisos.exito('Se cruzó con el estado de cuenta: no hay cruces por confirmar.');
+      }
     });
   }
 

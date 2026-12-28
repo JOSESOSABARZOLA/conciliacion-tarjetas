@@ -12,27 +12,27 @@
       (descargar)="descargar($event)"
     />
     @if (puedeOperar()) {
-      @if (yaSeCruzo()) {
-        <button mat-stroked-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="cruzar()">Volver a cruzar</button>
-      } @else {
-        <button mat-flat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="cruzar()">
-          Cruzar con el estado de cuenta
-        </button>
-      }
+      <button
+        [matButton]="principal() === 'cruzar' ? 'filled' : 'outlined'"
+        type="button"
+        [disabled]="trabajando()"
+        [disabledInteractive]="true"
+        (click)="cruzar()"
+      >
+        {{ yaSeCruzo() ? 'Volver a cruzar' : 'Cruzar con el estado de cuenta' }}
+      </button>
     }
   </ng-container>
 </conc-encabezado>
 <!-- Tolerancia cero: AP-277. Los pendientes del corte de fin de mes siguen por confirmar (Q-113). -->
-<p class="regla" role="note">
-  <conc-icono nombre="alerta" />
+<conc-alerta class="aviso-de-pantalla" papel="informacion" variante="linea">
   Tolerancia cero: toda diferencia, aunque sea de un centavo, la decide una persona con su justificación.
-</p>
+</conc-alerta>
 @if (puedeOperar() && faltaParaLaPlantilla(); as falta) {
   <!-- La plantilla de apoyo lleva la fecha de pago del banco: no sale hasta que se decida (AP-403). -->
-  <p class="regla falta-para-la-plantilla" role="note">
-    <conc-icono nombre="reloj" />
+  <conc-alerta class="aviso-de-pantalla falta-para-la-plantilla" papel="informacion" variante="linea">
     {{ falta }}
-  </p>
+  </conc-alerta>
 }
 
 @if (errorDeDescarga(); as diagnostico) {
@@ -48,6 +48,21 @@
   }
 }
 
+<!-- Tras cruzar queda un paso: va en la pantalla hasta que se haga, no en el aviso breve (N06) -->
+@if (recienCruzado() && vista(); as datos) {
+  @if (datos.resumen.propuestas > 0) {
+    <conc-alerta
+      class="aviso-de-pantalla"
+      papel="informacion"
+      anunciar="estado"
+      [titulo]="datos.resumen.propuestas === 1 ? '1 cruce por confirmar' : datos.resumen.propuestas + ' cruces por confirmar'"
+    >
+      Ninguna liquidación queda conciliada hasta que una persona confirme su cruce.
+      <button accion mat-stroked-button type="button" (click)="revisarUnaPorUna()">Revisar</button>
+    </conc-alerta>
+  }
+}
+
 @if (vista(); as datos) {
   @if (datos.liquidaciones.length > 0) {
     <!-- Arriba, el resumen del banco como en el prototipo (AP-313): el control con sus tres cifras y la etapa 2; al
@@ -59,6 +74,7 @@
       [puedeOperar]="puedeOperar()"
       [trabajando]="trabajando()"
       [omitidos]="omitidos()"
+      [conPrincipal]="principal() === 'etapa'"
       (confirmarLasQueCuadran)="confirmarLasQueCuadran()"
       (revisarUnaPorUna)="revisarUnaPorUna()"
     />
@@ -154,7 +170,13 @@
               </div>
               @if (puedeOperar()) {
                 <div class="acciones" role="group" [attr.aria-label]="'Decidir el pago de la liquidación ' + (linea.numeroLiquidacion ?? linea.liquidacionId)">
-                  <button mat-flat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="elegirElPago(linea)">
+                  <button
+                    [matButton]="principal() === 'elegir-el-pago' && $first ? 'filled' : 'outlined'"
+                    type="button"
+                    [disabled]="trabajando()"
+                    [disabledInteractive]="true"
+                    (click)="elegirElPago(linea)"
+                  >
                     Elegir el pago
                   </button>
                   <button mat-stroked-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="ningunoEsElPago(linea)">
@@ -198,7 +220,7 @@
       <div class="barra-de-seleccion" aria-live="polite">
         @if (elegidos().size > 0) {
           <span class="cuantas-elegidas">{{ elegidos().size === 1 ? '1 elegida' : elegidos().size + ' elegidas' }}</span>
-          <button mat-flat-button type="button" [disabled]="trabajando()" (click)="confirmarLasElegidas()">
+          <button mat-flat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="confirmarLasElegidas()">
             Confirmar {{ elegidos().size === 1 ? 'la elegida' : 'las ' + elegidos().size + ' elegidas' }}
           </button>
           <button mat-button type="button" (click)="quitarLaSeleccion()">Quitar la selección</button>
@@ -222,25 +244,36 @@
                 </th>
               }
               <th scope="col">Liquidación</th>
-              <th
-                scope="col"
-                class="numero"
-                title="Lo que debe llegar al banco: valor a pagar del liquidador − retención de IVA − retención de renta"
-              >
+              <!-- El nombre de la columna, sin el del botón de ayuda, que el lector repetiría en cada celda -->
+              <th scope="col" class="numero" aria-label="Valor a pagar (USD)">
                 Valor a pagar (USD)
+                <conc-ayuda
+                  termino="el valor a pagar"
+                  texto="Lo que debe llegar al banco: el valor a pagar del liquidador, menos la retención de IVA y la de renta"
+                />
               </th>
-              <th scope="col" class="numero">Acreditado (USD)</th>
-              <th scope="col" class="numero" title="Acreditado − valor a pagar">Diferencia (USD)</th>
+              <th scope="col" class="numero" aria-label="Acreditado (USD)">
+                Acreditado (USD)
+                <conc-ayuda
+                  termino="lo acreditado"
+                  texto="Lo que llegó al banco. El total no incluye los créditos rechazados, los descartados ni los que solo son posibles"
+                />
+              </th>
+              <th scope="col" class="numero" aria-label="Diferencia (USD)">
+                Diferencia (USD)
+                <conc-ayuda termino="la diferencia" texto="Lo acreditado menos el valor a pagar" />
+              </th>
               <th scope="col">Resultado</th>
               @if (conSemaforo()) {
                 <th scope="col">Semáforo</th>
               }
               <th scope="col">Acreditación</th>
-              <th
-                scope="col"
-                title="La de la acreditación confirmada en el estado de cuenta; si no la hay, la que declara el archivo del liquidador. Solo informativa"
-              >
+              <th scope="col" aria-label="Fecha de pago">
                 Fecha de pago
+                <conc-ayuda
+                  termino="la fecha de pago"
+                  texto="La de la acreditación confirmada en el estado de cuenta; si no la hay, la que declara el archivo del liquidador. Es informativa"
+                />
               </th>
               <!-- Las fechas de sus vales, tal como constan en el archivo; no la semana calculada del corte (AP-442) -->
               <th scope="col">Fechas de los vales</th>
@@ -356,6 +389,7 @@
                       [sumas]="linea.sumas"
                       [valorAPagar]="linea.valorEsperado"
                       [digitos]="linea.numeroLiquidacion5d"
+                      [conAyuda]="!completa()"
                       forma="fila"
                     />
                   </td>
@@ -380,7 +414,7 @@
                 }
               </th>
               <td class="numero"><conc-importe [valor]="datos.resumen.totales.valorEsperado" [moneda]="false" modo="total" /></td>
-              <td class="numero" title="Sin los créditos que una persona rechazó o descartó, ni los solo posibles">
+              <td class="numero">
                 <conc-importe [valor]="datos.resumen.totales.acreditado" [moneda]="false" modo="total" />
               </td>
               <td class="numero total"><conc-importe [valor]="datos.resumen.totales.diferencia" [moneda]="false" modo="diferencia" /></td>

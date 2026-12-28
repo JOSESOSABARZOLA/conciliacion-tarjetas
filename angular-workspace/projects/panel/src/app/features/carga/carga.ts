@@ -38,6 +38,7 @@ import { Alerta } from '../../shared/alerta/alerta';
 import { formatearFechaHora } from '../../shared/formato/formatos';
 import { conMiles } from '../../shared/paginacion/paginacion';
 import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
+import { MatTooltip } from '@angular/material/tooltip';
 
 /** Una carga reciente, con su estado en palabras. */
 interface CargaReciente {
@@ -71,6 +72,7 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
 @Component({
   selector: 'conc-carga',
   imports: [
+    MatTooltip,
     ImportesLegiblesPipe,
     Alerta,
     ArchivosRechazados,
@@ -125,7 +127,7 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       padding: 0;
       font-size: var(--conc-tamano-ayuda);
       line-height: var(--conc-interlinea-ayuda);
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
       color: var(--conc-texto);
     }
     .paso {
@@ -138,7 +140,7 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       background: var(--conc-marca-suave);
       color: var(--conc-marca-intenso);
       font-size: var(--conc-tamano-leyenda);
-      font-weight: 700;
+      font-weight: var(--conc-peso-fuerte);
     }
     .tipos {
       margin: 0;
@@ -181,9 +183,6 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       flex-direction: column;
       gap: var(--conc-espacio-1);
     }
-    .nombre {
-      font-weight: 600;
-    }
     .campo-banco mat-form-field {
       width: 100%;
       max-width: 360px;
@@ -206,9 +205,6 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       border-color: var(--conc-marca);
       background: var(--conc-marca-suave);
     }
-    .zona p {
-      margin: 0;
-    }
     .icono-zona {
       display: grid;
       place-items: center;
@@ -218,8 +214,9 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       background: var(--conc-marca-suave);
       color: var(--conc-marca);
     }
+    .nombre,
     .arrastre {
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
     .elegido {
       display: flex;
@@ -235,6 +232,7 @@ const ESPERA_DEL_ERP = 'Con el reporte del ERP puede tardar más de un minuto. N
       min-width: 0;
       overflow-wrap: anywhere;
     }
+    .zona p,
     .pie p {
       margin: 0;
     }
