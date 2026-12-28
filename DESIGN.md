@@ -15,7 +15,7 @@ colors:
   papel-gris: "#f5f6f8"
   superficie: "#ffffff"
   borde: "#e3e6eb"
-  borde-control: "#d5dae1"
+  borde-control: "#7a8594"
   separador: "#edf0f3"
   cabecera-tabla: "#f8f9fb"
   fila-hover: "#fafbfc"
@@ -38,49 +38,49 @@ colors:
   barra-neutro: "#64748b"
 typography:
   titulo:
-    fontFamily: "system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Inter Variable', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: "1.75rem"
     fontWeight: 700
     lineHeight: "2.25rem"
     letterSpacing: "-0.01em"
   titulo-dialogo:
-    fontFamily: "system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Inter Variable', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: "1.25rem"
     fontWeight: 600
     lineHeight: "1.75rem"
   subtitulo:
-    fontFamily: "system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Inter Variable', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: "1rem"
     fontWeight: 600
     lineHeight: "1.5rem"
   cuerpo:
-    fontFamily: "system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Inter Variable', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: "1.25rem"
   ayuda:
-    fontFamily: "system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Inter Variable', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: "0.8125rem"
     fontWeight: 400
     lineHeight: "1.125rem"
   leyenda:
-    fontFamily: "system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Inter Variable', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: "0.75rem"
     fontWeight: 400
     lineHeight: "1rem"
   seccion:
-    fontFamily: "system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Inter Variable', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: "1.125rem"
     fontWeight: 600
     lineHeight: "1.5rem"
   dato:
-    fontFamily: "system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Inter Variable', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: "1.25rem"
     fontWeight: 600
     lineHeight: "1.75rem"
     fontFeature: "tnum"
   importe:
-    fontFamily: "system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Inter Variable', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: "0.8125rem"
     fontFeature: "tnum"
   codigo:
@@ -227,7 +227,7 @@ Especificación de diseño del panel: la referencia obligatoria para implementar
   - los tokens, en `angular-workspace/projects/panel/src/estilos/tokens/`;
   - el tema de Angular Material, en `angular-workspace/projects/panel/src/estilos/_tema.scss`;
   - las medidas compartidas, en `angular-workspace/projects/panel/src/app/shared/medidas/medidas.ts`.
-- **La referencia técnica** son Angular Material y CDK 22: `MatDialog`, `MatBottomSheet`, `MatSnackBar`, `MatMenu`, `cdkTrapFocus`, `BreakpointObserver` y `LiveAnnouncer`. No se añade ninguna dependencia.
+- **La referencia técnica** son Angular Material y CDK 22: `MatDialog`, `MatBottomSheet`, `MatSnackBar`, `MatMenu`, `cdkTrapFocus`, `BreakpointObserver`, `LiveAnnouncer` y `MatTooltip`. La única dependencia añadida es la letra, `@fontsource-variable/inter` (OFL-1.1; Typography).
 
 ## Overview
 
@@ -252,7 +252,7 @@ El panel es un tablero de control para cerrar cortes. Cada pantalla dice qué fa
 - Plano por defecto: borde de 1 px para separar y sombra solo para lo que queda encima.
 - Un menú lateral en Azul VERIS y el contenido blanco sobre Papel gris.
 - Cinco papeles de estado, cada uno con texto oscuro sobre su contenedor claro.
-- Letra del sistema, sin fuentes de Internet, con una escala corta de pasos.
+- Inter, servida por el propio panel y sin fuentes de Internet, con una escala corta de pasos.
 - Cifras tabulares, alineadas a la derecha, con su veredicto a la vista.
 - Un solo acento de advertencia o peligro por pantalla (UX-08, incrementos 4 y 5).
 - Ventanas contextuales: tres anchos de diálogo, panel lateral y, en el estrecho, hoja inferior.
@@ -283,7 +283,7 @@ Una paleta de oficina: un azul de marca, una tinta marina para el texto, grises 
   - Un gris que cumpliera 4,5:1 en todos los fondos (#626b7a) apenas se distinguiría del secundario (1,1:1).
 - **Papel gris** (#f5f6f8): el fondo de la página, solo detrás del contenido.
 - **Superficie** (#ffffff): secciones, tablas, diálogos, paneles, menús y la barra superior.
-- **Bordes:** **Borde** (#e3e6eb) para el contorno de las secciones, **Borde de control** (#d5dae1) para el de los controles y **Separador** (#edf0f3) para la línea entre filas.
+- **Bordes:** **Borde** (#e3e6eb) para el contorno de las secciones, **Borde de control** (#7a8594) para el de los botones secundarios y los campos, que da 3,7:1 sobre blanco para que el control se distinga (1.4.11), y **Separador** (#edf0f3) para la línea entre filas.
 - **Fondos de tabla y de carga:** **Cabecera de tabla** (#f8f9fb) para el encabezado fijo, **Fila bajo el cursor** (#fafbfc) y **Esqueleto** (#eef0f3) para las líneas de carga.
 
 ### Estados
@@ -319,11 +319,11 @@ Una paleta de oficina: un azul de marca, una tinta marina para el texto, grises 
 
 ## Typography
 
-**Display Font:** la letra del sistema (`system-ui`, con 'Segoe UI', Roboto, 'Helvetica Neue' y Arial de respaldo).
+**Display Font:** Inter, variable (`'Inter Variable'`), servida por el panel desde `@fontsource-variable/inter`, solo con el subconjunto latino. De respaldo, la letra del sistema (`system-ui`, 'Segoe UI', Roboto, 'Helvetica Neue' y Arial).
 **Body Font:** la misma.
-**Label/Mono Font:** `ui-monospace` (con 'Cascadia Mono', 'SFMono-Regular' y Consolas), **solo para códigos**: lotes, vales, autorizaciones, asientos, documentos y huellas. Los importes van en la letra del sistema con dígitos tabulares (D1 = B, AP-464).
+**Label/Mono Font:** `ui-monospace` (con 'Cascadia Mono', 'SFMono-Regular' y Consolas), **solo para códigos**: lotes, vales, autorizaciones, asientos, documentos y huellas. Los importes van en Inter con dígitos tabulares (D1 = B, AP-464).
 
-**Character:** una sola familia, la del sistema operativo, sin fuentes de Internet (DEC-062). La jerarquía sale del tamaño y del peso, no del cambio de familia. La monoespaciada se reserva para los códigos que la analista compara carácter por carácter.
+**Character:** una sola familia, igual en todos los equipos. El panel la sirve él mismo: sigue sin haber fuentes de Internet (DEC-062). La jerarquía sale del tamaño y del peso, no del cambio de familia. La monoespaciada se reserva para los códigos que la analista compara carácter por carácter.
 
 ### Hierarchy
 - **Título** (700, 1.75rem/2.25rem, −0.01em): uno solo por pantalla, el `h1`.
@@ -335,7 +335,7 @@ Una paleta de oficina: un azul de marca, una tinta marina para el texto, grises 
 - **Cuerpo** (400, 0.875rem/1.25rem): todo el texto de trabajo, las celdas y los campos.
 - **Ayuda** (400, 0.8125rem/1.125rem): etiquetas de datos, detalles bajo una cifra y títulos de tabla.
 - **Leyenda** (400, 0.75rem/1rem; 600 en los encabezados de tabla y las etiquetas de estado): el mínimo del panel es 12 px.
-- **Importe** (letra del sistema, 0.8125rem, dígitos tabulares): los importes en las tablas.
+- **Importe** (Inter, 0.8125rem, dígitos tabulares): los importes en las tablas.
   - Hecho en la fase 3 del UX-08 (AP-474): `.importe` lleva la letra, el tamaño y los dígitos de `--conc-tipo-importe`, propiedad por propiedad, para que un total conserve su seminegrita. `.mono` hace lo mismo con `--conc-tipo-codigo`.
 - **Código** (monoespaciada, 0.8125rem): lotes, vales, autorizaciones, asientos, documentos y huellas.
 
@@ -344,7 +344,7 @@ Una paleta de oficina: un azul de marca, una tinta marina para el texto, grises 
 
 **The Un Solo Título Rule.** Cada pantalla tiene un único título de 1.75rem. Las secciones bajan a «Sección».
 
-**The Tamaños En Tokens Rule** (UX-08, incremento 0). Ningún tamaño de letra ni espacio se escribe a mano: van en `--conc-tipo-*` y `--conc-espacio-*`, y `npm run estilos` rechaza los sueltos. El texto va en rem, para respetar el tamaño de letra del navegador (1.4.4).
+**The Tamaños En Tokens Rule** (UX-08, incremento 0). Ningún tamaño, peso, espaciado entre letras ni espacio se escribe a mano: van en `--conc-tipo-*`, `--conc-peso-*`, `--conc-espaciado-*` y `--conc-espacio-*`, y `npm run estilos` rechaza los sueltos. El texto va en rem, para respetar el tamaño de letra del navegador (1.4.4).
 
 ## Layout
 
@@ -443,15 +443,23 @@ Firmes y contenidos: controles de 40 px con radio de 8 px y una sola acción des
 
 ### Buttons
 - **Shape:** radio de 8 px, 40 px de alto y etiqueta en seminegrita (600). El texto es un verbo: «Cruzar», «Generar el archivo». Nunca «Aceptar» ni «OK» solos.
-- **Principal** (`mat-flat-button`): relleno en Azul VERIS con texto blanco. Una por zona: es la acción que hace avanzar la tarea.
+- **Principal** (`mat-flat-button`): relleno en Azul VERIS con texto blanco. **Una por pantalla:** es la acción que hace avanzar la tarea. Una ventana o un panel lateral abiertos llevan la suya. Dentro de una tabla o de una lista, la acción de cada fila va en secundario o en texto, nunca en principal.
 - **Secundario** (`mat-stroked-button`): blanco, con Borde de control y texto en Tinta marina. Dos como máximo junto a la principal; el resto va en «Más acciones».
 - **Texto** (`mat-button`): sin fondo, con texto en Azul VERIS intenso. Para acciones de fila, «Limpiar filtros» y «Cancelar». No se parte en dos líneas dentro de una tabla.
 - **Peligro** (`boton-peligro`): relleno en Peligro (8,3:1 con el blanco). Solo como botón final de un diálogo que descarta, rechaza o anula. En la pantalla, la acción abre el diálogo.
-- **Solo icono** (`mat-icon-button`, 40 × 40 px): cerrar, copiar o abrir un menú. Siempre con `aria-label`.
+- **Solo icono** (`mat-icon-button`, 40 × 40 px): cerrar, copiar o abrir un menú. Siempre con `aria-label`; si su icono no basta, con un tooltip que lo nombra.
 - **Estados:**
   - **deshabilitado**: dice por qué, con un texto visible asociado por `aria-describedby`;
   - **en curso**: `disabledInteractive`; conserva el foco, anuncia `aria-disabled="true"` y su texto pasa a «Generando…», e ignora más pulsaciones;
   - **foco**: contorno de 2 px en Azul VERIS separado 2 px (en blanco dentro del menú).
+
+### Tooltips
+Explican un término o nombran un botón de solo icono. Nada más.
+- **Piezas:** `conc-ayuda`, un botón «i» de 24 px junto al término, con el nombre «Qué es {término}»; y `matTooltip` en los botones de solo icono.
+- **Cómo se abren:** con el puntero, con el foco del teclado y al tocar. Esc los cierra.
+- **Qué no llevan nunca:** un error, un motivo de bloqueo ni una acción. Un texto que la persona necesita para decidir va escrito en la pantalla.
+- **Sin `title` del navegador:** no se abre con el teclado ni al tocar.
+- **Color:** fondo Tinta marina con texto blanco, en el paso Ayuda y con radio de 8 px.
 
 ### Navegación: menú lateral y marco
 - **Menú lateral** (232 px, Azul VERIS):
@@ -614,7 +622,8 @@ El encabezado va en la Cabecera de tabla, con texto secundario de 12 px en semin
 
 - **`conc-diagnostico`** dice en tres partes qué pasó (en lenguaje contable), por qué (si se sabe) y qué hacer. El detalle técnico va plegado en «Detalle para soporte», con un botón para copiarlo. Los textos de la carga nacen en el backend: la pieza los presenta, no los inventa.
 - **Aviso breve** (`MatSnackBar`):
-  - **Uso:** solo confirma que algo terminó bien («Se rechazó el cruce»). Los errores van en línea.
+  - **Uso:** solo confirma que algo terminó bien y que no queda nada por hacer («Se rechazó el cruce»). Los errores van en línea.
+  - **Si queda un paso**, no va aquí: va en una `conc-alerta` en la pantalla, con la acción de ese paso, y sigue a la vista hasta que se haga. Sale de los datos del servidor, así que al recargar sigue ahí si sigue siendo cierta.
   - **Dónde y cuánto:** abajo a la derecha (abajo al centro en el estrecho) durante 6 s.
   - **Nunca es la única señal:** la pantalla también cambia (la fila se actualiza, el contador baja).
   - **Accesibilidad:** se anuncia como `polite` y no roba el foco. Ofrece «Cerrar»; «Deshacer» solo si el backend lo ofrece.
@@ -736,7 +745,7 @@ Las reglas siguientes valen para todas las ventanas.
 ### Do:
 - **Do** usar solo los tokens `--conc-*` para color, tipo, radio, espacio y medidas, con `var()` desde cada componente.
 - **Do** acompañar cada estado de icono y texto, con el color de su papel (texto oscuro sobre contenedor claro).
-- **Do** mostrar una sola acción principal rellena por zona y explicar con texto por qué está deshabilitada una acción.
+- **Do** mostrar una sola acción principal rellena por pantalla y explicar con texto por qué está deshabilitada una acción.
 - **Do** alinear los importes a la derecha con dígitos tabulares, y mostrar la ecuación de control también cuando cuadra.
 - **Do** separar las superficies con un borde de 1 px sobre Papel gris y reservar la sombra para lo que queda encima.
 - **Do** mantener el foco visible de 2 px en Azul VERIS, separado 2 px, y respetar `prefers-reduced-motion` (las duraciones de 120 ms y 200 ms pasan a 0).
@@ -748,7 +757,8 @@ Las reglas siguientes valen para todas las ventanas.
 - **Don't** escribir colores, tamaños, espacios ni radios sueltos en un componente.
 - **Don't** usar el Azul VERIS como texto sobre Papel gris, sobre la fila elegida ni sobre una alerta: ahí va el Azul VERIS intenso.
 - **Don't** usar los colores de barra para texto.
-- **Don't** cargar fuentes ni iconos de Internet: la letra es la del sistema y los iconos son SVG propios (`conc-icono`).
+- **Don't** usar el `title` del navegador, ni poner en un tooltip un error, un motivo de bloqueo o una acción.
+- **Don't** cargar fuentes ni iconos de Internet: la letra la sirve el panel y los iconos son SVG propios (`conc-icono`).
 - **Don't** poner sombra a secciones, tarjetas o tablas en reposo.
 - **Don't** dejar que la página se desplace a lo ancho: la tabla se desplaza dentro de su caja.
 - **Don't** usar el botón de peligro fuera del diálogo final de una acción que descarta, rechaza o anula, ni ponerle el foco inicial.
