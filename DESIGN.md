@@ -397,6 +397,7 @@ Una paleta de oficina: un azul de marca, una tinta marina para el texto, grises 
 | < 720 px | El menú se oculta tras un botón y las migas se acortan. Los pares nombre–dato van en una columna. Los filtros se pliegan tras «Filtros (N)». Los diálogos van al ancho con 12 px de margen, el modal amplio ocupa la pantalla entera y «Más acciones» se abre como hoja inferior (UX-08, AP-472). Las listas clave pasan a filas apiladas (UX-08, incremento 6) |
 
 - **Filas apiladas** (UXM-16; UX-08, incremento 6): por debajo de 720 px, errores, cruces, vales y archivos se muestran como filas apiladas, con identificador, estado, importe y una acción. Las demás tablas fijan su primera columna.
+- **Tarjetas por liquidador:** por debajo de 720 px, «Salud del cruce» del Resumen va en una tarjeta por liquidador, con el nombre de cada dato encima de su valor. Sigue siendo una tabla para el lector de pantalla, y su sección deja de ser tarjeta para no anidarlas.
 - **Reflujo:** a 320 px de ancho, la página no se desplaza a lo ancho (1.4.10).
 
 ## Elevation & Depth
@@ -599,6 +600,7 @@ El encabezado va en la Cabecera de tabla, con texto secundario de 12 px en semin
   - Cada paso tiene un marcador circular de 28 px: neutro si está pendiente, en Éxito si está hecho y en Azul VERIS si está en curso.
   - El paso en curso lleva fondo Azul VERIS tenue y un filete inferior de 3 px.
   - Los pasos van en fila cuando caben (contenedor de 46rem o más) y uno bajo otro cuando no.
+  - Por debajo de 720 px van plegados en una línea con el paso actual, «Etapa 4 de 4: Cerrar el corte», que los despliega. Con el corte cerrado: «Las 4 etapas están listas».
 - **Ecuación de control:** la sección que demuestra que el corte cuadra.
   - Arriba, el veredicto con icono: «cuadra» en Éxito o «no cuadra» en Peligro, en el paso Subtítulo.
   - Debajo, las cifras de la ecuación en una rejilla, en el paso Dato. La diferencia se destaca en Peligro cuando existe.
