@@ -1,5 +1,7 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { Pasos } from './pasos';
 
 /** Una ruta para cualquier dirección: los enlaces que se pulsan navegan sin error. */
@@ -61,5 +63,33 @@ describe('Pasos (rediseño, plan §6; AP-325)', () => {
     expect(destino.scrollIntoView).toHaveBeenCalled();
     expect(document.activeElement).toBe(destino);
     destino.remove();
+  });
+
+  it('CP-RNF070-301 en una línea dice la etapa actual o que todas están listas, y despliega las demás (M11)', async () => {
+    TestBed.configureTestingModule({ providers: [
+        provideRouter(RUTAS),
+        { provide: BreakpointObserver, useValue: { observe: () => of({ matches: true, breakpoints: {} }) } },
+      ] });
+    const fixture = TestBed.createComponent(Pasos);
+    fixture.componentRef.setInput('pasos', [
+      { titulo: 'Preparar', estado: 'hecho' },
+      { titulo: 'Cerrar el corte', estado: 'en-curso' },
+    ]);
+    await fixture.whenStable();
+    const elemento = fixture.nativeElement as HTMLElement;
+    const linea = elemento.querySelector('button.linea') as HTMLButtonElement;
+    expect(linea.querySelector('.texto-de-la-linea')?.textContent).toBe('Etapa 2 de 2: Cerrar el corte');
+    expect(linea.getAttribute('aria-expanded')).toBe('false');
+    linea.click();
+    await fixture.whenStable();
+    expect(linea.getAttribute('aria-expanded')).toBe('true');
+    expect(elemento.querySelector('.pasos')?.classList).not.toContain('plegados');
+
+    fixture.componentRef.setInput('pasos', [
+      { titulo: 'Preparar', estado: 'hecho' },
+      { titulo: 'Cerrar el corte', estado: 'hecho' },
+    ]);
+    await fixture.whenStable();
+    expect(linea.querySelector('.texto-de-la-linea')?.textContent).toBe('Las 2 etapas están listas');
   });
 });

@@ -1,3 +1,5 @@
+@use 'puntos-de-corte' as pc;
+
 .semana {
   width: 15rem;
 }
@@ -74,6 +76,74 @@
       display: block;
       margin-top: var(--conc-espacio-1);
       font-size: var(--conc-tamano-ayuda);
+    }
+  }
+}
+
+// Por debajo de 720 px, una tarjeta por liquidador (M20). La sección deja de ser tarjeta: no van unas dentro de otras.
+@include pc.hasta(pc.$medio) {
+  .seccion-salud {
+    padding: 0;
+    border: 0;
+    background: none;
+
+    > .caja-tabla {
+      margin: 0;
+      overflow: visible;
+    }
+  }
+
+  .salud {
+    display: block;
+
+    // Los nombres de las columnas van en cada dato; aquí quedan para el lector
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    tbody {
+      display: grid;
+      gap: var(--conc-espacio-4);
+    }
+
+    tbody tr {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--conc-espacio-3);
+      padding: var(--conc-espacio-4);
+      border: var(--conc-borde-ancho) solid var(--conc-borde);
+      border-radius: var(--conc-radio-tarjeta);
+      background: var(--conc-superficie);
+    }
+
+    tbody tr > :is(th, td) {
+      display: block;
+      grid-column: 1 / -1;
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      text-align: left;
+      white-space: normal;
+    }
+
+    // Los tres conteos, juntos en una línea y bajo su nombre
+    tbody tr > .numero {
+      grid-column: auto;
+      text-align: left !important; // La utilidad .numero también lo lleva
+      font-weight: var(--conc-peso-semi);
+    }
+
+    // El segundo valor, vacío: el lector ya dice el encabezado de la columna
+    td::before {
+      content: attr(data-dato) / '';
+      display: block;
+      margin-bottom: var(--conc-espacio-1);
+      font: var(--conc-tipo-ayuda);
+      color: var(--conc-texto-secundario);
     }
   }
 }

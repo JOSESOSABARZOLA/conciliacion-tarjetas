@@ -199,7 +199,9 @@
 }
 
 @include pc.hasta(pc.$medio) {
+  // Con contraseñas la barra lleva dos botones: con esta separación caben a 320 px
   .barra {
+    gap: var(--conc-espacio-1);
     padding: 0 var(--conc-espacio-3);
   }
   .avatar,

@@ -99,6 +99,7 @@
 }
 
 .cerrado {
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-start;
   gap: var(--conc-espacio-2);

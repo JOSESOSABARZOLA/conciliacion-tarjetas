@@ -95,11 +95,11 @@ describe('Usuarios (SCR-020; DEC-075)', () => {
     const { fixture, control, elemento } = await pantalla();
     const accion = (nombre: string) => elemento.querySelector<HTMLButtonElement>(`button[aria-label="${nombre}"]`);
     expect(accion('Desactivar a Administración')).toBeNull();
-    expect(accion('Activar a Leo')).not.toBeNull();
+    expect(accion('Reactivar a Leo')).not.toBeNull();
     accion('Desactivar a Ana')?.click();
     await fixture.whenStable();
     const ventana = document.querySelector('conc-confirmacion') as HTMLElement;
-    expect(ventana.textContent).toContain('Ya no podrá entrar al panel');
+    expect(ventana.textContent).toContain('Deja de poder entrar al panel. Sus registros y su auditoría se conservan.');
     const desactivar = Array.from(ventana.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Desactivar') as HTMLButtonElement;
     desactivar.click();
     const primera = control.expectOne('/api/v1/usuarios/2');
@@ -115,6 +115,26 @@ describe('Usuarios (SCR-020; DEC-075)', () => {
     control.expectOne('/api/v1/usuarios').flush(LISTA);
     await fixture.whenStable();
     expect(elemento.textContent).toContain('Ana ya no puede entrar al panel.');
+    TestBed.inject(MatDialog).closeAll();
+  });
+
+  it('CP-RNF070-302 «Reactivar» se confirma con su pregunta, y la acción de acceso va antes de «Editar» (M19)', async () => {
+    const { fixture, control, elemento } = await pantalla();
+    const acciones = Array.from(elemento.querySelectorAll('tbody tr')).map((fila) =>
+      Array.from(fila.querySelectorAll('td.acciones button')).map((boton) => boton.textContent?.trim()),
+    );
+    expect(acciones).toEqual([
+      ['Editar', 'Contraseña temporal'],
+      ['Desactivar', 'Editar', 'Contraseña temporal'],
+      ['Reactivar', 'Editar', 'Contraseña temporal'],
+    ]);
+    elemento.querySelector<HTMLButtonElement>('button[aria-label="Reactivar a Leo"]')?.click();
+    await fixture.whenStable();
+    const ventana = document.querySelector('conc-confirmacion') as HTMLElement;
+    expect(ventana.textContent).toContain('¿Reactivar a Leo?');
+    expect(ventana.querySelector('.boton-peligro')).toBeNull();
+    Array.from(ventana.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Reactivar')?.click();
+    expect(control.expectOne('/api/v1/usuarios/3').request.body).toEqual({ activo: true });
     TestBed.inject(MatDialog).closeAll();
   });
 

@@ -18,7 +18,7 @@ import { confirmar } from '../../shared/confirmacion/confirmacion';
 import { AccionSobreUsuario, abrirDialogoDeUsuario, ROLES } from './dialogo-de-usuario';
 
 /**
- * SCR-020: los usuarios del panel, solo para el administrador (DEC-075). Alta, edición, activar o desactivar, y una
+ * SCR-020: los usuarios del panel, solo para el administrador (DEC-075). Alta, edición, desactivar o reactivar, y una
  * contraseña temporal que desbloquea y obliga a cambiarla. Los usuarios no se borran: firman corridas, cruces y la
  * auditoría. Todo queda en la auditoría, sin la contraseña.
  */
@@ -62,7 +62,7 @@ import { AccionSobreUsuario, abrirDialogoDeUsuario, ROLES } from './dialogo-de-u
                 <th scope="row">{{ usuario.nombre }}{{ usuario.id === propio() ? ' (usted)' : '' }}</th>
                 <td>{{ usuario.email }}</td>
                 <td>{{ nombreDelRol(usuario.rol) }}</td>
-                <td>
+                <td class="estado">
                   <ul class="estados">
                     <li>{{ usuario.activo ? 'Activo' : 'Inactivo' }}</li>
                     @if (usuario.bloqueado) {
@@ -76,20 +76,21 @@ import { AccionSobreUsuario, abrirDialogoDeUsuario, ROLES } from './dialogo-de-u
                   </ul>
                 </td>
                 <td class="acciones fija-al-final">
-                  <button mat-button type="button" (click)="abrir('editar', usuario)" [attr.aria-label]="'Editar a ' + usuario.nombre">
-                    Editar
-                  </button>
-                  <!-- Nadie se desactiva a sí mismo: el servidor lo rechaza -->
+                  <!-- Nadie se desactiva a sí mismo: el servidor lo rechaza. Va primero, para que «Editar» quede alineado en
+                       todas las filas también cuando falta (M19) -->
                   @if (usuario.id !== propio()) {
                     <button
                       mat-button
                       type="button"
                       (click)="cambiarActivo(usuario)"
-                      [attr.aria-label]="(usuario.activo ? 'Desactivar a ' : 'Activar a ') + usuario.nombre"
+                      [attr.aria-label]="(usuario.activo ? 'Desactivar a ' : 'Reactivar a ') + usuario.nombre"
                     >
-                      {{ usuario.activo ? 'Desactivar' : 'Activar' }}
+                      {{ usuario.activo ? 'Desactivar' : 'Reactivar' }}
                     </button>
                   }
+                  <button mat-button type="button" (click)="abrir('editar', usuario)" [attr.aria-label]="'Editar a ' + usuario.nombre">
+                    Editar
+                  </button>
                   @if (conContrasena()) {
                     <button
                       mat-button
@@ -109,15 +110,28 @@ import { AccionSobreUsuario, abrirDialogoDeUsuario, ROLES } from './dialogo-de-u
     }
   `,
   styles: `
+    /* El nombre y el estado se parten en líneas: ni uno largo ni un bloqueo quedan bajo la columna fija de acciones */
+    .tabla.tabla--financiera tbody :is(th, .estado) {
+      padding-block: var(--conc-espacio-2);
+      white-space: normal;
+    }
+    tbody th {
+      min-width: 9rem;
+      max-width: 16rem;
+      overflow-wrap: anywhere;
+    }
+    .estado {
+      min-width: 10rem;
+    }
     .estados {
-      display: flex;
-      gap: var(--conc-espacio-4);
+      display: grid;
+      gap: var(--conc-espacio-1);
       margin: 0;
       padding: 0;
       list-style: none;
     }
     .bloqueado {
-      display: inline-flex;
+      display: flex;
       align-items: center;
       gap: var(--conc-espacio-1);
       color: var(--conc-peligro);
@@ -180,15 +194,15 @@ export class Usuarios {
     }
   }
 
-  /** Quita o devuelve el acceso al panel, con su confirmación (N12). */
+  /** Quita o devuelve el acceso al panel, con su confirmación (N12, M19). */
   protected async cambiarActivo(usuario: Usuario): Promise<void> {
     const activo = !usuario.activo;
     const hecho = await confirmar(this.dialogo, {
-      titulo: `${activo ? 'Activar' : 'Desactivar'} a ${usuario.nombre}`,
+      titulo: `¿${activo ? 'Reactivar' : 'Desactivar'} a ${usuario.nombre}?`,
       consecuencia: activo
-        ? 'Podrá volver a entrar al panel con su rol.'
-        : 'Ya no podrá entrar al panel. Lo que hizo se conserva en la auditoría, y se puede volver a activar.',
-      accion: activo ? 'Activar' : 'Desactivar',
+        ? 'Podrá volver a entrar al panel con el rol que tenía.'
+        : 'Deja de poder entrar al panel. Sus registros y su auditoría se conservan.',
+      accion: activo ? 'Reactivar' : 'Desactivar',
       destructiva: !activo,
       guardar: async () => {
         await conDiagnostico(this.api.modificar(usuario.id, { activo }));

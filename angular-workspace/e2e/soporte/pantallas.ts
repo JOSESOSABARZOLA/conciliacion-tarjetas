@@ -9,6 +9,7 @@ import { apiDelCorte7, apiDelCorte7EnLaEtapa } from '../datos/corte-de-ejemplo';
 import { apiDeLosCruces7 } from '../datos/cruces-de-ejemplo';
 import { apiDeLosErrores7 } from '../datos/errores-de-ejemplo';
 import { apiDelEstadoDeCuenta7 } from '../datos/estado-de-cuenta-de-ejemplo';
+import { apiDeLosUsuarios } from '../datos/usuarios-de-ejemplo';
 import { apiDelVoucher501 } from '../datos/voucher-de-ejemplo';
 import { apiDelTablero } from '../datos/semana-de-ejemplo';
 import { ApiSintetica } from './api-sintetica';
@@ -89,5 +90,6 @@ export const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica;
     api: () => apiDeLaAuditoria(),
     antes: (page) => page.getByRole('button', { name: 'Ver detalle del evento 31' }).click(),
   },
+  { nombre: 'usuarios', ruta: '/usuarios', api: () => apiDeLosUsuarios() },
   { nombre: 'acceso', ruta: '/acceso', api: () => ({ 'GET /me': { estado: 401, cuerpo: { title: 'Sin sesión' } } }) },
 ];
