@@ -47,7 +47,7 @@ test.describe('Espacio del corte (rediseño, incremento 4a)', () => {
       /^\s*Sobrantes , 0 sin exportar$/,
       /^\s*Vales\s*$/,
       /^\s*Archivo para el ERP\s*$/,
-      /^\s*Exportables\s*$/,
+      /^\s*Reportes\s*$/,
     ]);
     await expect(pestanas.getByRole('link', { name: 'General', exact: true })).toHaveAttribute('aria-current', 'page');
     // En «General» la línea del corte no se repite: lo dice su título (F9, AP-454); en las demás pestañas, sí

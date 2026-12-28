@@ -66,23 +66,8 @@
   }
 }
 
-// Las descargas del corte, una bajo otra en la columna lateral: no son la acción principal de la pantalla (F20).
 .salidas {
-  .ayuda {
-    margin: 0 0 var(--conc-espacio-3);
-  }
-
-  conc-diagnostico {
-    display: block;
-    margin-top: var(--conc-espacio-3);
-  }
-}
-
-.descargas {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--conc-espacio-2);
+  margin: 0;
 }
 
 // El único botón principal de la pantalla, de 44 px.

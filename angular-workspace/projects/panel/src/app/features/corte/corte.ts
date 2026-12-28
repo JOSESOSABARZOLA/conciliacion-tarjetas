@@ -26,8 +26,6 @@ import { BancosApi } from '../../core/api/bancos-api';
 import { Banco, Corrida, CorridaResumen, CorteDetalle, EtapaDeCorrida, Progreso } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
 import { CorridasApi } from '../../core/api/corridas-api';
-import { ExportablesApi } from '../../core/api/exportables-api';
-import { DescargaArchivoService } from '../../core/descargas/descarga-archivo';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
@@ -104,7 +102,6 @@ export class Corte implements OnInit {
 
   private readonly cortes = inject(CortesApi);
   private readonly corridas = inject(CorridasApi);
-  private readonly exportables = inject(ExportablesApi);
   private readonly bancosApi = inject(BancosApi);
   private readonly sesion = inject(Sesion);
   private readonly progresoService = inject(ProgresoService);
@@ -188,39 +185,6 @@ export class Corte implements OnInit {
   });
   /** Cuenta los pedidos del balance: solo vale la respuesta del último, si se eligen varias corridas seguidas. */
   private pedidoDelBalance = 0;
-  protected readonly rutaDelResumen = (corridaId: number): string => this.corridas.rutaDelResumen(corridaId);
-  /** El reporte para el liquidador del corte (OPA-083; AP-276): solo para quien opera (D-T2). */
-  protected readonly rutaDelReporteParaElBanco = (corteId: number): string =>
-    this.exportables.rutaDelReporteParaElBanco(corteId);
-  /**
-   * Los archivos con lo que no se concilió (OPA-088, OPA-089; AP-401): solo para quien opera, cuando la última corrida
-   * del corte es una conciliación terminada bien.
-   */
-  protected readonly hayArchivosDeRechazados = computed(
-    () =>
-      this.puedeOperar() &&
-      this.corte()?.etapas.conciliada === true &&
-      this.corte()?.corridas[0]?.estado === 'COMPLETADA' &&
-      !this.enEjecucion(),
-  );
-  /** Antes hay que decidir los cruces propuestos: lo que se rechace va en esos archivos. */
-  protected readonly crucesPorDecidir = computed(() => this.corte()?.checklistCierre.debilesPendientes ?? 0);
-  /** «Salidas del corte»: el resumen de la última corrida, el reporte para el banco y los rechazados (F20, AP-454). */
-  protected readonly haySalidas = computed(
-    () => this.ultimaCompletada() !== undefined || this.puedeOperar() || this.hayArchivosDeRechazados(),
-  );
-  protected readonly rutaDeLosRechazadosDelBanco = (corteId: number): string =>
-    this.exportables.rutaDeLosRechazadosDelBanco(corteId);
-  protected readonly rutaDeLosPendientesDeAx = (corteId: number): string =>
-    this.exportables.rutaDeLosPendientesDeAx(corteId);
-  protected readonly rutaDeLosProcesadosDeAx = (corteId: number): string =>
-    this.exportables.rutaDeLosProcesadosDeAx(corteId);
-  protected readonly rutaDelAsientoDeCobro = (corteId: number): string =>
-    this.exportables.rutaDelAsientoDeCobro(corteId);
-  private readonly descargasApi = inject(DescargaArchivoService);
-  /** La descarga que se está preparando y el error de la última, explicado en tres partes (UXQ-06; UXA-21; UXV-18). */
-  protected readonly preparando = signal<string | null>(null);
-  protected readonly errorDeDescarga = signal<{ clave: string; diagnostico: Diagnostico } | null>(null);
   /** La última corrida completada con sus términos en importe, para el balance (AP-240). */
   protected readonly balance = signal<Corrida | null>(null);
   protected readonly pasosDelCierre = computed<PasoDelCierre[]>(() => {
@@ -511,22 +475,6 @@ export class Corte implements OnInit {
 
   protected marcas(bancoId: number): string[] {
     return this.bancos().find((banco) => banco.id === bancoId)?.marcas ?? [];
-  }
-
-  /** Con la sesión y su nombre; si el servidor falla, se explica junto a la descarga en lugar de guardar el error. */
-  protected async descargar(clave: string, url: string, nombre: string): Promise<void> {
-    if (this.preparando() !== null) {
-      return;
-    }
-    this.preparando.set(clave);
-    this.errorDeDescarga.set(null);
-    try {
-      await this.descargasApi.descargar(url, nombre);
-    } catch (error) {
-      this.errorDeDescarga.set({ clave, diagnostico: diagnosticoDe(error) });
-    } finally {
-      this.preparando.set(null);
-    }
   }
 
   protected async cargar(): Promise<void> {

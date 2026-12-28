@@ -1,4 +1,4 @@
-import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -170,7 +170,7 @@ const RUTAS = [{ path: '**', children: [] }];
 
 describe('Corte', () => {
   it('CP-024-01-6 muestra el historial con el resultado de cada corrida y lo que falta para cerrar', async () => {
-    const { fixture, elemento, descargar } = await abrir();
+    const { elemento } = await abrir();
 
     // El liquidador como título y el periodo como contexto (iteración 2, 1.6)
     // El encabezado del corte lo pone el espacio del corte, encima de las pestañas (F23 de la crítica 2)
@@ -181,10 +181,11 @@ describe('Corte', () => {
     expect(elemento.textContent).toContain('Aún no se calcula');
     // Sin la tabla de liquidaciones: están en el estado de cuenta (I2-D12)
     expect(elemento.querySelector('[aria-labelledby="titulo-liquidaciones"]')).toBeNull();
-    // La descarga pasa por la API para explicar su error (UXQ-06); va en «Salidas del corte», con su nombre (F20)
-    boton(elemento.querySelector('.salidas') as HTMLElement, 'Resumen de la corrida 12').click();
-    await fixture.whenStable();
-    expect(descargar).toHaveBeenCalledWith('/api/v1/corridas/12/resumen.xlsx', 'resumen-de-la-corrida.xlsx');
+    // Las descargas, en una línea que lleva a «Reportes» (M09)
+    const salidas = elemento.querySelector('.salidas') as HTMLElement;
+    expect(salidas.textContent?.replace(/\s+/g, ' ').trim()).toBe('Los reportes de este corte están en Reportes.');
+    expect(salidas.querySelector('a')?.getAttribute('href')).toBe('/cortes/7/exportables');
+    expect(salidas.querySelector('button')).toBeNull();
   });
 
   it('la composición de la última corrida completada muestra cada término con vales con las cifras del backend', async () => {
@@ -499,94 +500,6 @@ describe('Corte', () => {
     expect(document.activeElement).toBe(error);
     // No va sobre el título de la pantalla
     expect(elemento.firstElementChild?.tagName).not.toBe('CONC-DIAGNOSTICO');
-  });
-
-  it('CP-052-01-5 quien opera ve «Reporte para el banco», que descarga el reporte del corte para su liquidador', async () => {
-    const { fixture, elemento, descargar } = await abrir();
-    boton(elemento.querySelector('.salidas') as HTMLElement, 'Reporte para el banco').click();
-    await fixture.whenStable();
-    expect(descargar).toHaveBeenCalledWith('/api/v1/cortes/7/reporte-banco.xlsx', 'reporte-banco.xlsx');
-  });
-
-  it('CP-RNF070-181 el reporte para el banco dice para qué es, unido al botón, y quien no opera no ve ni el botón ni el texto (F17)', async () => {
-    const { elemento } = await abrir();
-    const salidas = elemento.querySelector('.salidas') as HTMLElement;
-    const paraQue = salidas.querySelector('#para-que-del-reporte') as HTMLElement;
-    expect(paraQue.textContent).toContain('para enviarlo al liquidador');
-    expect(paraQue.textContent).toContain('vales rechazados con la causa');
-    expect(boton(salidas, 'Reporte para el banco').getAttribute('aria-describedby')).toBe('para-que-del-reporte');
-
-    TestBed.resetTestingModule();
-    TestBed.overrideProvider(Sesion, { useValue: { tieneRol: () => false } });
-    const otro = await abrir();
-    expect(otro.elemento.querySelector('#para-que-del-reporte')).toBeNull();
-    expect(otro.elemento.textContent).not.toContain('Reporte para el banco');
-  });
-
-  it('CP-052-01-9 con el corte conciliado y sin cruces por decidir, quien opera descarga los rechazados del banco, los dos archivos de Funciones AX y el asiento de cobro (AP-492 a AP-494)', async () => {
-    const { elemento, fixture, descargar } = await abrir({
-      ...CORTE,
-      checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 0 },
-    });
-
-    const seccion = elemento.querySelector('.salidas') as HTMLElement;
-    boton(seccion, 'Rechazados del banco').click();
-    await fixture.whenStable();
-    boton(seccion, 'Funciones AX: con error').click();
-    await fixture.whenStable();
-    boton(seccion, 'Funciones AX: procesados').click();
-    await fixture.whenStable();
-    boton(seccion, 'Asiento de cobro').click();
-    await fixture.whenStable();
-    expect(descargar.mock.calls).toEqual([
-      ['/api/v1/cortes/7/rechazados-banco.xlsx', 'rechazados-banco.xlsx'],
-      ['/api/v1/cortes/7/pendientes-ax.xlsx', 'pendientes-ax.xlsx'],
-      ['/api/v1/cortes/7/procesados-ax.xlsx', 'procesados-ax.xlsx'],
-      ['/api/v1/cortes/7/asiento-cobro.xlsx', 'asiento-cobro.xlsx'],
-    ]);
-  });
-
-  it('CP-052-01-12 si una descarga del corte falla, se explica junto a ella y el botón vuelve a estar disponible (UXQ-06; UXA-21)', async () => {
-    const { elemento, fixture, descargar } = await abrir({
-      ...CORTE,
-      checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 0 },
-    });
-    descargar.mockRejectedValueOnce(
-      new HttpErrorResponse({
-        status: 409,
-        error: { status: 409, quePaso: 'El corte no tiene una conciliación terminada', queHacer: 'Concilie el corte' },
-      }),
-    );
-
-    const seccion = elemento.querySelector('.salidas') as HTMLElement;
-    boton(seccion, 'Rechazados del banco').click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(seccion.querySelector('conc-diagnostico')?.textContent).toContain('El corte no tiene una conciliación terminada');
-    expect(boton(seccion, 'Rechazados del banco').disabled).toBe(false);
-  });
-
-  it('CP-052-01-10 con cruces propuestos por decidir, dice cuántos faltan en lugar de ofrecer los archivos; los cruces se abren desde la lista para cerrar', async () => {
-    const { elemento } = await abrir({ ...CORTE, checklistCierre: { ...CORTE.checklistCierre, debilesPendientes: 7 } });
-
-    const seccion = elemento.querySelector('.salidas') as HTMLElement;
-    expect(seccion.textContent?.replace(/\s+/g, ' ')).toContain('confirmen o rechacen los 7 cruces propuestos');
-    expect(boton(seccion, 'Rechazados del banco')).toBeUndefined();
-    expect(boton(seccion, 'Funciones AX: con error')).toBeUndefined();
-    expect(boton(seccion, 'Funciones AX: procesados')).toBeUndefined();
-    expect(boton(seccion, 'Asiento de cobro')).toBeUndefined();
-    expect(pasoDelCierre(elemento, 'Cruces débiles por confirmar').querySelector('a')?.getAttribute('href')).toBe(
-      '/cortes/7/cruces',
-    );
-  });
-
-  it('CP-052-01-11 sin la conciliación terminada no hay archivos de rechazados', async () => {
-    const { elemento } = await abrir(POR_CONCILIAR);
-
-    const seccion = elemento.querySelector('.salidas') as HTMLElement;
-    expect(boton(seccion, 'Rechazados del banco')).toBeUndefined();
-    expect(seccion.textContent).not.toContain('Funciones AX');
-    expect(boton(seccion, 'Asiento de cobro')).toBeUndefined();
   });
 
   it('CP-019-01-3 con el banco decidido, el único botón principal concilia; el encabezado solo navega y no hay «Volver a preparar»', async () => {

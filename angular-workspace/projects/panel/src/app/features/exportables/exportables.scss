@@ -1,0 +1,97 @@
+@use 'puntos-de-corte' as pc;
+
+.reportes {
+  margin: var(--conc-espacio-3) 0 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--conc-espacio-2) var(--conc-espacio-4);
+    padding: var(--conc-espacio-3) 0;
+    border-top: var(--conc-borde-ancho) solid var(--conc-separador);
+  }
+
+  // Estrecho: el nombre y el formato arriba, qué trae y el botón debajo
+  .trae,
+  button,
+  conc-diagnostico {
+    grid-column: 1 / -1;
+  }
+
+  .formato {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  // El mismo ancho con «Descargar» y con «Preparando…»
+  button {
+    justify-self: start;
+    min-width: 10rem;
+  }
+
+  @include pc.desde(pc.$medio) {
+    > li {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto auto;
+    }
+
+    .trae,
+    button {
+      grid-column: auto;
+    }
+
+    .formato {
+      grid-row: auto;
+      grid-column: 3;
+    }
+  }
+}
+
+.nombre {
+  margin: 0;
+  font: var(--conc-tipo-cuerpo);
+  font-weight: var(--conc-peso-semi);
+}
+
+.trae p {
+  margin: 0;
+}
+
+.trae .espera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--conc-espacio-1) var(--conc-espacio-2);
+  margin-top: var(--conc-espacio-1);
+  color: var(--conc-advertencia);
+}
+
+.formato {
+  color: var(--conc-texto-secundario);
+  font: var(--conc-tipo-ayuda);
+}
+
+.aparte {
+  margin: 0;
+  padding-top: var(--conc-espacio-3);
+  border-top: var(--conc-borde-ancho) solid var(--conc-separador);
+}
+
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--conc-espacio-2);
+}
+
+.error-de-fila td {
+  padding-top: 0;
+}
+
+.provisionales {
+  display: block;
+  margin-bottom: var(--conc-espacio-4);
+}

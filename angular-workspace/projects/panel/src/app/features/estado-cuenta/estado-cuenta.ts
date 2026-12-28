@@ -44,6 +44,7 @@ import { FormularioDelPaso } from '../../shared/paso-de-decision/paso-de-decisio
 import { DatosDelPasoConMotivo, PasoConMotivo } from '../../shared/paso-con-motivo/paso-con-motivo';
 import { SalidaConfirmable } from '../../core/marco/salida-confirmable';
 import { GrupoDeLista, TarjetasDeGrupo } from '../../shared/tarjetas-de-grupo/tarjetas-de-grupo';
+import { faltaParaLaPlantilla } from './falta-para-la-plantilla';
 import { CorteActual } from '../corte/corte-actual';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
@@ -211,18 +212,19 @@ export class EstadoCuenta implements OnInit, SalidaConfirmable {
     if (!resumen) {
       return null;
     }
-    if (!resumen.bancoListo) {
-      const faltan = resumen.liquidacionesPorDecidir;
-      if (faltan === 0) {
+    const falta = faltaParaLaPlantilla(resumen);
+    switch (falta?.que) {
+      case 'ESTADO_DE_CUENTA':
         return 'La plantilla se podrá descargar cuando se cargue y se decida el estado de cuenta.';
-      }
-      return faltan === 1
-        ? 'La plantilla se podrá descargar cuando se decida la liquidación que falta.'
-        : `La plantilla se podrá descargar cuando se decidan las ${faltan} liquidaciones que faltan.`;
+      case 'DECIDIR':
+        return falta.cuantas === 1
+          ? 'La plantilla se podrá descargar cuando se decida la liquidación que falta.'
+          : `La plantilla se podrá descargar cuando se decidan las ${falta.cuantas} liquidaciones que faltan.`;
+      case 'PAGO':
+        return 'La plantilla se podrá descargar cuando el banco pague alguna liquidación.';
+      default:
+        return null;
     }
-    return resumen.confirmadas + resumen.confirmadasConDiferencia === 0
-      ? 'La plantilla se podrá descargar cuando el banco pague alguna liquidación.'
-      : null;
   });
 
   protected readonly colores: ColorDelSemaforo[] = [

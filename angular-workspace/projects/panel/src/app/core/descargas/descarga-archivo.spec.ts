@@ -1,6 +1,7 @@
 import { HttpHeaders, HttpResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { diagnosticoDe } from '../http/problema';
 import { DescargaArchivoService, nombreDelArchivo } from './descarga-archivo';
 
 const conCabecera = (valor: string) => new HttpResponse({ headers: new HttpHeaders({ 'Content-Disposition': valor }) });
@@ -45,5 +46,18 @@ describe('DescargaArchivoService (UXA-21, UXT-09)', () => {
       .flush(new Blob(['{}']), { status: 409, statusText: 'Conflicto' });
 
     await expect(descarga).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('CP-RNF070-287 el motivo del servidor llega aunque el error venga como bytes (N15)', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const descarga = TestBed.inject(DescargaArchivoService).descargar('/api/v1/cortes/7/asiento-cobro.xlsx', 'asiento.xlsx');
+    const motivo = { codigo: 'BANCO_PENDIENTE', quePaso: 'El corte no tiene pagos confirmados' };
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/v1/cortes/7/asiento-cobro.xlsx')
+      .flush(new Blob([JSON.stringify(motivo)]), { status: 409, statusText: 'Conflicto' });
+
+    const error: unknown = await descarga.catch((fallo: unknown) => fallo);
+    expect(diagnosticoDe(error).quePaso).toBe('El corte no tiene pagos confirmados');
+    expect(diagnosticoDe(error).detalles).toContain('Código BANCO_PENDIENTE');
   });
 });

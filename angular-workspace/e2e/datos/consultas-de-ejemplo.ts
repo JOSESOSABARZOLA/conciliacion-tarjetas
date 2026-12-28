@@ -7,6 +7,7 @@ import type {
   VersionDeReglas,
 } from '../../projects/panel/src/app/core/api/contrato';
 import { CORTE_7 } from './corte-de-ejemplo';
+import { ESTADO_DE_CUENTA_7 } from './estado-de-cuenta-de-ejemplo';
 import { ANALISTA, BANCOS } from './semana-de-ejemplo';
 
 /** Exportables, histórico y reglas de la semana de ejemplo: datos **sintéticos e inventados**. */
@@ -80,12 +81,13 @@ export const DIFERENCIAS_12_9: DiferenciaDeReglas[] = [
   { archivo: 'matching.yaml', ruta: 'llaves', cambio: 'CAMBIADO', antes: ['voucher'], despues: ['voucher', 'autorizacion'] },
 ];
 
-/** Lo que piden los exportables del corte 7, el histórico y las reglas del liquidador A. */
+/** Lo que piden los reportes del corte 7, el histórico y las reglas del liquidador A. */
 export function apiDeLasConsultas() {
   return {
     'GET /me': ANALISTA,
     'GET /bancos': BANCOS,
     'GET /cortes/7': CORTE_7,
+    'GET /cortes/7/estado-cuenta': ESTADO_DE_CUENTA_7,
     'GET /exportables': EXPORTABLES_DEL_LIQUIDADOR_A,
     'GET /historico': HISTORICO,
     'GET /bank-packs': [VIGENTE, ANTERIOR],

@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { apiDeLasConsultas } from '../datos/consultas-de-ejemplo';
+import { apiDeLosCruces7 } from '../datos/cruces-de-ejemplo';
 import { conApiSintetica } from '../soporte/api-sintetica';
 
-test.describe('Exportables, histórico y reglas (rediseño, plan §7)', () => {
+test.describe('Reportes, histórico y reglas (rediseño, plan §7)', () => {
   test('CP-RNF075-12 exportables e histórico muestran lo que llega del backend, sin contar nada', async ({ page }) => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLasConsultas());
     await page.goto('/cortes/7/exportables');
-    const exportables = page.getByRole('region', { name: 'Historial del liquidador' }).locator('tbody tr');
+    const exportables = page.getByRole('region', { name: 'Descargas archivadas del liquidador' }).locator('tbody tr');
     await expect(exportables).toHaveCount(2);
     await expect(exportables.first()).toContainText('19');
 
@@ -18,6 +19,44 @@ test.describe('Exportables, histórico y reglas (rediseño, plan §7)', () => {
     const historico = page.locator('tbody tr');
     await expect(historico).toHaveCount(4);
     await expect(historico.first()).toContainText('Reproceso de errores: 19 vales, cuadra');
+    expect(sinRespuesta).toEqual([]);
+  });
+
+  test('CP-RNF070-296 un reporte que espera dice qué falta y lleva a resolverlo; el que falla explica el motivo del servidor en su fila (N15 y N16)', async ({
+    page,
+  }) => {
+    const motivo = { status: 503, codigo: 'SERVICIO_NO_DISPONIBLE', quePaso: 'El almacén de archivos no responde.' };
+    const { sinRespuesta } = await conApiSintetica(page, {
+      ...apiDeLasConsultas(),
+      'GET /cortes/7/libro-de-cuadre.xlsx': { estado: 503, cuerpo: motivo },
+    });
+    await page.goto('/cortes/7/exportables');
+    await expect(page.getByRole('heading', { level: 1, name: 'Reportes' })).toBeVisible();
+    const libro = page.getByRole('listitem').filter({ hasText: 'Libro de cuadre' });
+    const descargar = libro.getByRole('button', { name: 'Descargar Libro de cuadre' });
+    await descargar.click();
+    await expect(libro).toContainText('El almacén de archivos no responde.');
+    await expect(page.locator('conc-diagnostico')).toHaveCount(1);
+    await expect(descargar).toBeFocused();
+
+    await page.unroute('**/api/v1/**');
+    await page.route('**/api/v1/cortes/7/libro-de-cuadre.xlsx', async (ruta) => {
+      await new Promise((listo) => setTimeout(listo, 400));
+      await ruta.fulfill({ status: 200, headers: { 'Content-Disposition': 'attachment; filename="libro-de-cuadre.xlsx"' }, body: 'bytes' });
+    });
+    const bajada = page.waitForEvent('download');
+    await libro.getByRole('button', { name: 'Volver a intentar' }).click();
+    const preparando = libro.getByRole('button', { name: 'Preparando… Libro de cuadre' });
+    await expect(preparando).toBeFocused();
+    expect((await bajada).suggestedFilename()).toBe('libro-de-cuadre.xlsx');
+    await expect(page.getByText('Descarga lista: Libro de cuadre.')).toBeVisible();
+    await expect(descargar).toBeFocused();
+
+    await conApiSintetica(page, apiDeLosCruces7());
+    const asiento = page.getByRole('listitem').filter({ hasText: 'Asiento de cobro' });
+    await expect(asiento.getByRole('button')).toHaveAccessibleDescription('Falta decidir 2 cruces.');
+    await asiento.getByRole('link', { name: 'Revisar los cruces' }).click();
+    await expect(page).toHaveURL(/\/cortes\/7\/cruces/);
     expect(sinRespuesta).toEqual([]);
   });
 

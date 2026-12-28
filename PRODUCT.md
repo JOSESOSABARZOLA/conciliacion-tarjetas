@@ -40,7 +40,7 @@ Confirmado por el líder técnico como lo que distingue al producto y lo que tod
 - **Los insumos** de cada corte son tres: la liquidación del liquidador, las cuentas por cobrar del ERP y el estado de cuenta bancario. Llegan por la recepción automática (SFTP) o por carga manual.
 - **Las corridas** son las ejecuciones sobre un corte (preparar o conciliar) y se ven con su avance real.
 - **La analista viene de Excel.** Toda tabla se exporta a Excel con los filtros aplicados, y la ecuación de control está a la vista para que pueda compararla con su método durante la transición.
-- **Las salidas** son el archivo para el ERP (cuentas por cobrar), los exportables de consulta y el histórico. La auditoría registra quién hizo qué y cuándo.
+- **Las salidas** son el archivo para el ERP (cuentas por cobrar), los reportes del corte y el histórico. La auditoría registra quién hizo qué y cuándo.
 - Se trabaja en computadoras de oficina, con datos contables densos.
 
 ## Capabilities and Constraints

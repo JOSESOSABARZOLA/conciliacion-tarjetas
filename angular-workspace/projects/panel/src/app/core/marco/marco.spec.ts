@@ -60,7 +60,7 @@ describe('Marco (CUI-01)', () => {
 
   it('CP-RNF070-30 las pantallas de un corte ya no están en el menú: son pestañas del corte (NAV-1)', async () => {
     const { elemento } = await marcoCon('ANALISTA');
-    for (const pantalla of ['Estado de cuenta', 'Errores', 'Cruces por confirmar', 'Archivo para el ERP', 'Exportables']) {
+    for (const pantalla of ['Estado de cuenta', 'Errores', 'Cruces por confirmar', 'Archivo para el ERP', 'Exportables', 'Reportes']) {
       expect(enlaces(elemento), pantalla).not.toContain(pantalla);
     }
     expect(enlace(elemento, 'Cortes').getAttribute('href')).toBe('/cortes');
