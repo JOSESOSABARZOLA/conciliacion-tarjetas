@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, viewChild, ViewContainerRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, viewChild, ViewContainerRef } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSidenavModule } from '@angular/material/sidenav';
@@ -84,12 +84,13 @@ export class Marco {
         this.elegido.set(null);
       }
     });
+    const destruccion = inject(DestroyRef);
     effect(() => {
       const hueco = this.botones();
       if (hueco) {
         void import('./botones-de-la-barra').then((m) => {
-          // Si mientras tanto se cerró la sesión, el hueco ya no está
-          if (this.botones() === hueco) {
+          // Si mientras tanto se cerró la sesión o se destruyó el marco, el hueco ya no está
+          if (!destruccion.destroyed && this.botones() === hueco) {
             hueco.createComponent(m.BotonesDeLaBarra);
           }
         });
