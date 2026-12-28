@@ -90,14 +90,4 @@
       </ul>
     </div>
   }
-  @if (porRevisar > 0) {
-    <p role="note">
-      {{
-        porRevisar === 1
-          ? '1 liquidación tiene varias acreditaciones posibles: no frena la etapa'
-          : porRevisar + ' liquidaciones tienen varias acreditaciones posibles: no frenan la etapa'
-      }}, pero sus vales esperan al banco hasta que una persona decida cuál es el pago.
-      {{ porRevisar === 1 ? 'Revísela' : 'Revíselas' }} en «Varias acreditaciones por revisar».
-    </p>
-  }
 </section>

@@ -346,19 +346,43 @@
     [titulo]="tituloDelRastro()"
     textoDeCerrar="Cerrar el rastro"
     [amplio]="true"
+    [volverA]="errorDelRastro() === null ? null : 'tr[data-error=&quot;' + errorDelRastro() + '&quot;] .abre-detalle'"
     (cerrar)="cerrarRastro()"
   >
+    @if (vecinos(); as vecinos) {
+      <conc-navegacion-de-panel
+        ngProjectAs="[panel-navegacion]"
+        nombre="Error"
+        [vecinos]="vecinos"
+        (anterior)="irA(vecinos.anterior!)"
+        (siguiente)="irA(vecinos.siguiente!)"
+      />
+    }
+    @if (hecho(); as mensaje) {
+      <conc-alerta papel="exito" variante="linea" anunciar="estado">{{ mensaje }}</conc-alerta>
+    }
     @if (rastroAbierto(); as rastro) {
       <conc-rastro-del-error [rastro]="rastro" />
     }
+    <!-- La decisión, después del rastro y en el lugar del pie (M07). Con `track`, otra fila es otro formulario -->
+    @for (decision of paso() ? [paso()!] : []; track decision) {
+      @if (decision.accion === 'ACEPTAR_AJUSTE') {
+        <conc-aceptar-diferencia #formularioDelPaso [error]="decision.fila" (cancelar)="cancelarElPaso()" (decidido)="alDecidir($event)" />
+      } @else {
+        <conc-conciliar-varias-lineas #formularioDelPaso [error]="decision.fila" (cancelar)="cancelarElPaso()" (decidido)="alDecidir($event)" />
+      }
+    }
+    @if (errorDelPanel(); as fallo) {
+      <conc-diagnostico [diagnostico]="fallo" />
+    }
     <!-- Las acciones del error, al pie y a la vista: las mismas de su fila y «Ver vale» (DESIGN.md, Paneles laterales;
          F15, AP-476). Un bloque con una sola raíz, para que vaya al hueco del pie -->
-    @if (rastroAbierto(); as rastro) {
+    @if (paso() === null && rastroAbierto(); as rastro) {
       <div ngProjectAs="[panel-acciones]" class="acciones-del-rastro">
         <a mat-button [routerLink]="['/cortes', corteId(), 'vales', rastro.origen.transaccionId]">Ver vale</a>
         @if (puedeOperar() && filaDelRastro(); as fila) {
           @if (fila.accionesDisponibles.includes('MARCAR_INVESTIGACION')) {
-            <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="desdeElRastro(tomar)">
+            <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" data-decision="TOMAR" (click)="tomarDesdeElRastro(fila)">
               Tomar
             </button>
           }
@@ -369,7 +393,8 @@
               type="button"
               [disabled]="trabajando()"
               [disabledInteractive]="true"
-              (click)="desdeElRastro(conciliarVariasLineas)"
+              data-decision="CONCILIAR_VARIAS_LINEAS"
+              (click)="decidir(fila, 'CONCILIAR_VARIAS_LINEAS')"
             >
               Conciliar con sus líneas
             </button>
@@ -380,11 +405,17 @@
               type="button"
               [disabled]="trabajando()"
               [disabledInteractive]="true"
-              (click)="desdeElRastro(aceptarDiferencia)"
+              data-decision="ACEPTAR_AJUSTE"
+              (click)="decidir(fila, 'ACEPTAR_AJUSTE')"
             >
               Aceptar la diferencia
             </button>
           }
+        }
+        @if (hecho() && vecinos()?.siguiente; as siguiente) {
+          <button mat-flat-button type="button" data-siguiente (click)="irA(siguiente, true)">
+            Siguiente error: {{ siguiente.voucher ? 'vale ' + siguiente.voucher : siguiente.id }}
+          </button>
         }
       </div>
     }

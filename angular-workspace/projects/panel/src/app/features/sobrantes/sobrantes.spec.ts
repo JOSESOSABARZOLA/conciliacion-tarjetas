@@ -162,7 +162,7 @@ describe('Sobrantes: el rediseño (UXS-11; incremento 5c)', () => {
     const peticion = http.expectOne('/api/v1/sobrantes/derivar');
     expect(peticion.request.body).toEqual({ sobranteIds: [9, 10] });
     peticion.flush({ derivados: [{ sobranteId: 9, estado: 'EXPORTADO' }] });
-    await estable();
+    await new Promise((listo) => setTimeout(listo, 0));
     http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush(PAGINA);
     await estable();
 

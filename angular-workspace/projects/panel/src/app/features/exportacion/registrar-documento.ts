@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { aFechaDeLaApi, proveerFechas } from '../../core/fechas/fechas';
+import { Diagnostico } from '../../shared/diagnostico/diagnostico';
 import { Dialogo } from '../../shared/dialogo/dialogo';
 import { Alerta } from '../../shared/alerta/alerta';
 import { Icono } from '../../shared/icono/icono';
@@ -16,12 +17,13 @@ export interface DocumentoDelErp {
   fechaImportacion: string;
 }
 
-/** Registrar el documento del ERP de un archivo entregado: queda contabilizado, y sus vales también (EST-07). */
-/** Lo que recibe la ventana: el nombre del archivo para el ERP. */
+/** Lo que recibe la ventana: el nombre del archivo y la llamada, que rechaza con su diagnóstico si falla (N12). */
 export interface DatosDelRegistro {
   archivo: string;
+  guardar: (documento: DocumentoDelErp) => Promise<void>;
 }
 
+/** Registrar el documento del ERP de un archivo entregado: queda contabilizado, y sus vales también (EST-07). */
 @Component({
   selector: 'conc-registrar-documento',
   // El selector de fecha en dd/mm/aaaa (plan de la iteración 2, 1.4), solo donde se usa.
@@ -38,7 +40,7 @@ export interface DatosDelRegistro {
   ],
   template: `
     <form class="dialogo-formulario" [formGroup]="formulario" (ngSubmit)="confirmar()">
-      <conc-dialogo #marco titulo="Registrar el documento del ERP" [sobretitulo]="datos.archivo">
+      <conc-dialogo #marco titulo="Registrar el documento del ERP" [sobretitulo]="datos.archivo" [ocupado]="guardando()" [error]="error()">
         <conc-alerta papel="advertencia" variante="linea" titulo="No se puede deshacer" class="irreversible">
           El archivo queda contabilizado y ya no se puede anular. Sus vales quedan contabilizados con este documento.
         </conc-alerta>
@@ -59,8 +61,10 @@ export interface DatosDelRegistro {
           }
         </mat-form-field>
         <ng-container ngProjectAs="[dialogo-acciones]">
-          <button mat-button type="button" (click)="marco.pedirCierre()">Cancelar</button>
-          <button mat-flat-button type="submit">Registrar</button>
+          <button mat-button type="button" [disabled]="guardando()" (click)="marco.pedirCierre()">Cancelar</button>
+          <button mat-flat-button type="submit" [disabled]="guardando()" [disabledInteractive]="true">
+            {{ guardando() ? 'Registrando…' : 'Registrar' }}
+          </button>
         </ng-container>
       </conc-dialogo>
     </form>
@@ -79,12 +83,27 @@ export class RegistrarDocumento {
   /** Con su grupo: un formulario sin [formGroup] se enviaría de forma nativa y recargaría la página. */
   protected readonly formulario = new FormGroup({ numero: this.numero, fecha: this.fecha });
 
-  protected confirmar(): void {
+  protected readonly guardando = signal(false);
+  protected readonly error = signal<Diagnostico | null>(null);
+
+  protected async confirmar(): Promise<void> {
+    if (this.guardando()) {
+      return;
+    }
     const numero = this.numero.value.trim();
     if (this.formulario.invalid || numero === '') {
       this.formulario.markAllAsTouched();
       return;
     }
-    this.dialogo.close({ numeroDocumentoErp: numero, fechaImportacion: aFechaDeLaApi(this.fecha.value) });
+    const documento = { numeroDocumentoErp: numero, fechaImportacion: aFechaDeLaApi(this.fecha.value) };
+    this.guardando.set(true);
+    this.error.set(null);
+    try {
+      await this.datos.guardar(documento);
+      this.dialogo.close(documento);
+    } catch (error) {
+      this.error.set(error as Diagnostico);
+      this.guardando.set(false);
+    }
   }
 }

@@ -85,10 +85,10 @@ test.describe('Estado de cuenta (rediseño, plan §7)', () => {
     expect(Math.max(...altos) - Math.min(...altos)).toBeLessThanOrEqual(1);
   });
 
-  test('CP-RNF070-234 la liquidación se abre en el panel lateral, su acción abre la ventana sin otra debajo y el foco vuelve a su número (UXM-20 y UXM-25)', async ({
+  test('CP-RNF070-234 la liquidación se abre en el panel lateral, el pago se elige dentro de él, sin una ventana encima, y el foco vuelve a su número (UXM-25; M07)', async ({
     page,
   }) => {
-    for (const ancho of [1440, 390]) {
+    for (const ancho of [1440, 1280, 390]) {
       await page.setViewportSize({ width: ancho, height: 900 });
       await conApiSintetica(page, apiDelEstadoDeCuenta7());
       await page.goto('/cortes/7/estado-cuenta');
@@ -99,15 +99,22 @@ test.describe('Estado de cuenta (rediseño, plan §7)', () => {
       await expect(panel.getByRole('button', { name: 'Cerrar la liquidación' })).toBeFocused();
 
       await panel.getByRole('button', { name: 'Elegir el pago' }).click();
-      const ventana = page.getByRole('dialog', { name: 'Elegir el pago' });
-      await expect(ventana.getByRole('table')).toContainText('DOC-SINT-091');
-      // Encima, el panel se cierra antes de abrir la ventana: nunca dos ventanas modales
-      await expect(panel).toHaveCount(ancho === 1440 ? 1 : 0);
-      await page.keyboard.press('Escape');
-      await expect(ventana).toHaveCount(0);
-      if (ancho === 390) {
-        await expect(numero).toBeFocused();
+      const paso = panel.getByRole('group', { name: 'Elegir el pago' });
+      await expect(paso.getByRole('table')).toContainText('DOC-SINT-091');
+      await expect(paso.getByRole('checkbox').first()).toBeFocused();
+      // El monto, que es lo que decide, se ve sin desplazar la tabla del paso ni la de la lista
+      for (const caja of await page.locator(ancho >= 1280 ? '.lista-con-panel .caja-tabla' : 'conc-elegir-el-pago .caja-tabla').all()) {
+        expect(await caja.evaluate((una) => una.scrollWidth - una.clientWidth), `a ${ancho} px`).toBeLessThanOrEqual(0);
       }
+      await expect(paso.getByRole('button', { name: 'Elegir como pago' })).toBeInViewport({ ratio: 1 });
+      // Encima, un solo modal: el panel
+      await expect(page.locator('[aria-modal="true"]')).toHaveCount(ancho >= 1280 ? 0 : 1);
+      await page.keyboard.press('Escape');
+      await expect(paso).toHaveCount(0);
+      await expect(panel.getByRole('button', { name: 'Elegir el pago' })).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(panel).toHaveCount(0);
+      await expect(numero).toBeFocused();
     }
   });
 

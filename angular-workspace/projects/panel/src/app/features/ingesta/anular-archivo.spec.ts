@@ -70,6 +70,7 @@ describe('AnularArchivo (UXM-21; UXC-10)', () => {
     expect(peticion.request.body).toEqual({ motivo: 'Semana equivocada' });
     expect(elemento.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Guardando…');
     peticion.flush({ ...ENTREGA, estado: 'ANULADO' });
+    await new Promise((listo) => setTimeout(listo, 0));
     await fixture.whenStable();
     expect(anulado).toHaveBeenCalledTimes(1);
   });
@@ -98,7 +99,9 @@ describe('AnularArchivo (UXM-21; UXC-10)', () => {
     escape();
     await fixture.whenStable();
     expect(cancelado).not.toHaveBeenCalled();
-    expect(elemento.textContent).toContain('El motivo no se ha guardado');
+    expect(elemento.textContent).toContain('Tiene un texto escrito. Si sale, se pierde.');
+    escape();
+    await fixture.whenStable();
 
     escribir('');
     escape();

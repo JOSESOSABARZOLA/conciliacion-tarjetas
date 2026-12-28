@@ -24,9 +24,9 @@ function boton(texto: string): HTMLButtonElement {
 }
 
 /** Abre el diálogo y espera a que se pinte; devuelve la respuesta por llegar, en un objeto para no esperarla aquí. */
-async function abrir(): Promise<{ respuesta: Promise<DocumentoDelErp | undefined> }> {
+async function abrir(guardar: DatosDelRegistro['guardar'] = () => Promise.resolve()): Promise<{ respuesta: Promise<DocumentoDelErp | undefined> }> {
   const referencia = TestBed.inject(MatDialog).open<RegistrarDocumento, DatosDelRegistro, DocumentoDelErp>(RegistrarDocumento, {
-    data: { archivo: 'CONC-SINT-001.csv' },
+    data: { archivo: 'CONC-SINT-001.csv', guardar },
   });
   const respuesta = firstValueFrom(referencia.afterClosed());
   await Promise.resolve();
@@ -86,6 +86,21 @@ describe('RegistrarDocumento (EST-07)', () => {
     escribir(campo('Fecha de importación'), '17/12/2026');
     boton('Registrar').click();
     expect(await respuesta).toEqual({ numeroDocumentoErp: 'DOC-SINT-0042', fechaImportacion: '2026-12-17' });
+  });
+
+  it('CP-RNF070-279 si el registro falla, el error sale dentro y conserva el número y la fecha; dos pulsaciones, una petición (N12)', async () => {
+    const guardar = vi.fn().mockRejectedValueOnce({ quePaso: 'El ERP ya usó ese documento.', porQue: null, queHacer: null, detalles: [] });
+    await abrir(guardar);
+    escribir(campo('Número de documento'), 'DOC-SINT-0042');
+    escribir(campo('Fecha de importación'), '17/12/2026');
+    boton('Registrar').click();
+    boton('Registrar').click();
+    await new Promise((listo) => setTimeout(listo, 0));
+    TestBed.tick();
+    expect(guardar).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('conc-registrar-documento conc-diagnostico')?.textContent).toContain('El ERP ya usó ese documento.');
+    expect(campo('Número de documento').value).toBe('DOC-SINT-0042');
+    expect(campo('Fecha de importación').value).toBe('17/12/2026');
   });
 
   it('«Cancelar» cierra sin devolver nada', async () => {

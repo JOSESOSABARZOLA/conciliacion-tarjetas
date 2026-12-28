@@ -4,6 +4,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import { Usuario, UsuarioCambio, UsuarioNuevo } from '../../core/api/contrato';
 import { UsuariosApi } from '../../core/api/usuarios-api';
+import { conDiagnostico } from '../../core/http/con-diagnostico';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Sesion } from '../../core/sesion/sesion';
 import { Alerta } from '../../shared/alerta/alerta';
@@ -13,6 +14,7 @@ import { Encabezado } from '../../shared/encabezado/encabezado';
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { Icono } from '../../shared/icono/icono';
+import { confirmar } from '../../shared/confirmacion/confirmacion';
 import { AccionSobreUsuario, abrirDialogoDeUsuario, ROLES } from './dialogo-de-usuario';
 
 /**
@@ -77,6 +79,17 @@ import { AccionSobreUsuario, abrirDialogoDeUsuario, ROLES } from './dialogo-de-u
                   <button mat-button type="button" (click)="abrir('editar', usuario)" [attr.aria-label]="'Editar a ' + usuario.nombre">
                     Editar
                   </button>
+                  <!-- Nadie se desactiva a sí mismo: el servidor lo rechaza -->
+                  @if (usuario.id !== propio()) {
+                    <button
+                      mat-button
+                      type="button"
+                      (click)="cambiarActivo(usuario)"
+                      [attr.aria-label]="(usuario.activo ? 'Desactivar a ' : 'Activar a ') + usuario.nombre"
+                    >
+                      {{ usuario.activo ? 'Desactivar' : 'Activar' }}
+                    </button>
+                  }
                   @if (conContrasena()) {
                     <button
                       mat-button
@@ -163,6 +176,26 @@ export class Usuarios {
             ? `${guardado.nombre} tiene una contraseña temporal: deberá cambiarla al entrar.`
             : `Se guardaron los cambios de ${guardado.nombre}.`,
       );
+      await this.cargar();
+    }
+  }
+
+  /** Quita o devuelve el acceso al panel, con su confirmación (N12). */
+  protected async cambiarActivo(usuario: Usuario): Promise<void> {
+    const activo = !usuario.activo;
+    const hecho = await confirmar(this.dialogo, {
+      titulo: `${activo ? 'Activar' : 'Desactivar'} a ${usuario.nombre}`,
+      consecuencia: activo
+        ? 'Podrá volver a entrar al panel con su rol.'
+        : 'Ya no podrá entrar al panel. Lo que hizo se conserva en la auditoría, y se puede volver a activar.',
+      accion: activo ? 'Activar' : 'Desactivar',
+      destructiva: !activo,
+      guardar: async () => {
+        await conDiagnostico(this.api.modificar(usuario.id, { activo }));
+      },
+    });
+    if (hecho) {
+      this.aviso.set(activo ? `${usuario.nombre} ya puede entrar al panel.` : `${usuario.nombre} ya no puede entrar al panel.`);
       await this.cargar();
     }
   }

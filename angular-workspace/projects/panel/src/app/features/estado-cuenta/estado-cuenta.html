@@ -40,12 +40,6 @@
 }
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />
-  @if (bloqueFallido()) {
-    <p class="volver-a-cargar">
-      No se confirmó ninguna liquidación.
-      <button mat-stroked-button type="button" (click)="volverACargar()">Volver a cargar el estado de cuenta</button>
-    </p>
-  }
 }
 
 <!-- Tras cruzar queda un paso: va en la pantalla hasta que se haga, no en el aviso breve (N06) -->
@@ -78,6 +72,33 @@
       (confirmarLasQueCuadran)="confirmarLasQueCuadran()"
       (revisarUnaPorUna)="revisarUnaPorUna()"
     />
+
+    @if (porRevisar().length > 0) {
+      <!-- La decisión se toma en el panel de la liquidación, en un solo lugar (M04) -->
+      <conc-alerta
+        class="aviso-de-pantalla por-revisar"
+        papel="advertencia"
+        [encabezado]="2"
+        [titulo]="
+          porRevisar().length === 1
+            ? '1 liquidación con varias acreditaciones por revisar'
+            : porRevisar().length + ' liquidaciones con varias acreditaciones por revisar'
+        "
+      >
+        {{ porRevisar().length === 1 ? 'No frena la etapa' : 'No frenan la etapa' }}, pero sus vales esperan al banco hasta que
+        una persona decida cuál es el pago.
+        <button
+          accion
+          [matButton]="principal() === 'elegir-el-pago' ? 'filled' : 'outlined'"
+          type="button"
+          [disabled]="trabajando()"
+          [disabledInteractive]="true"
+          (click)="revisar(porRevisar()[0])"
+        >
+          {{ puedeOperar() ? 'Revisar' : 'Ver los créditos' }}
+        </button>
+      </conc-alerta>
+    }
 
     <div class="resumen seccion">
       <div class="principal">
@@ -119,76 +140,6 @@
         }
       </section>
     </div>
-
-    @if (porRevisar().length > 0) {
-      <section class="revisar seccion" aria-labelledby="titulo-revisar">
-        <h2 id="titulo-revisar" class="titulo-seccion">¿Cuál es el pago? Varias acreditaciones por revisar</h2>
-        <p class="texto-secundario">
-          El estado de cuenta trae más de un crédito con los 5 dígitos de estas liquidaciones. Elija cuál es el pago, uno o
-          varios si el liquidador lo partió en varios depósitos, o diga que ninguno lo es.
-        </p>
-        @for (linea of porRevisar(); track linea.liquidacionId) {
-          @if (linea.creditos; as creditos) {
-            <div class="pago-por-decidir">
-              <div class="caja-tabla">
-                <table class="tabla tabla--financiera">
-                  <caption>
-                    Liquidación {{ linea.numeroLiquidacion ?? linea.liquidacionId }} · valor a pagar
-                    <span class="importe">{{ linea.valorEsperado | importe }}</span>
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Documento</th>
-                      <th scope="col">Fecha</th>
-                      <th scope="col" class="numero">Monto (USD)</th>
-                      <th scope="col">Concepto</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (credito of creditos.movimientos; track credito.partidaId) {
-                      <tr>
-                        <th scope="row" class="mono">{{ credito.documento ?? 'Sin documento' }}</th>
-                        <td class="fecha">{{ credito.fecha | fecha }}</td>
-                        <td class="numero"><conc-importe [valor]="credito.monto" [moneda]="false" /></td>
-                        <td>{{ credito.concepto ?? '—' }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <th scope="row" colspan="2">Suma de los créditos posibles</th>
-                      <td class="numero"><conc-importe [valor]="creditos.suma" [moneda]="false" /></td>
-                      <td></td>
-                    </tr>
-                    <tr>
-                      <th scope="row" colspan="2">Diferencia (suma − valor a pagar)</th>
-                      <td class="numero"><conc-importe [valor]="creditos.diferencia" [moneda]="false" modo="diferencia" /></td>
-                      <td></td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-              @if (puedeOperar()) {
-                <div class="acciones" role="group" [attr.aria-label]="'Decidir el pago de la liquidación ' + (linea.numeroLiquidacion ?? linea.liquidacionId)">
-                  <button
-                    [matButton]="principal() === 'elegir-el-pago' && $first ? 'filled' : 'outlined'"
-                    type="button"
-                    [disabled]="trabajando()"
-                    [disabledInteractive]="true"
-                    (click)="elegirElPago(linea)"
-                  >
-                    Elegir el pago
-                  </button>
-                  <button mat-stroked-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="ningunoEsElPago(linea)">
-                    Ninguno es el pago
-                  </button>
-                </div>
-              }
-            </div>
-          }
-        }
-      </section>
-    }
 
   }
 
@@ -252,23 +203,23 @@
                   texto="Lo que debe llegar al banco: el valor a pagar del liquidador, menos la retención de IVA y la de renta"
                 />
               </th>
-              <th scope="col" class="numero" aria-label="Acreditado (USD)">
+              <th scope="col" class="numero secundaria" aria-label="Acreditado (USD)">
                 Acreditado (USD)
                 <conc-ayuda
                   termino="lo acreditado"
                   texto="Lo que llegó al banco. El total no incluye los créditos rechazados, los descartados ni los que solo son posibles"
                 />
               </th>
-              <th scope="col" class="numero" aria-label="Diferencia (USD)">
+              <th scope="col" class="numero secundaria" aria-label="Diferencia (USD)">
                 Diferencia (USD)
                 <conc-ayuda termino="la diferencia" texto="Lo acreditado menos el valor a pagar" />
               </th>
               <th scope="col">Resultado</th>
               @if (conSemaforo()) {
-                <th scope="col">Semáforo</th>
+                <th scope="col" class="secundaria">Semáforo</th>
               }
-              <th scope="col">Acreditación</th>
-              <th scope="col" aria-label="Fecha de pago">
+              <th scope="col" class="secundaria">Acreditación</th>
+              <th scope="col" class="secundaria" aria-label="Fecha de pago">
                 Fecha de pago
                 <conc-ayuda
                   termino="la fecha de pago"
@@ -276,9 +227,9 @@
                 />
               </th>
               <!-- Las fechas de sus vales, tal como constan en el archivo; no la semana calculada del corte (AP-442) -->
-              <th scope="col">Fechas de los vales</th>
+              <th scope="col" class="secundaria">Fechas de los vales</th>
               @if (columnas().has('acciones')) {
-                <th scope="col" class="fija-al-final">Acciones</th>
+                <th scope="col" class="fija-al-final secundaria">Acciones</th>
               }
             </tr>
           </thead>
@@ -326,17 +277,17 @@
                   </span>
                 </th>
                 <td class="numero"><conc-importe [valor]="linea.valorEsperado" [moneda]="false" /></td>
-                <td class="numero"><conc-importe [valor]="montoAcreditado(linea)" [moneda]="false" /></td>
+                <td class="numero secundaria"><conc-importe [valor]="montoAcreditado(linea)" [moneda]="false" /></td>
                 <!-- Con signo, icono y palabra; en seminegrita solo si el resultado del servidor es de diferencia -->
-                <td class="numero" [class.con-diferencia]="conDiferencia(linea)">
+                <td class="numero secundaria" [class.con-diferencia]="conDiferencia(linea)">
                   <conc-importe [valor]="linea.diferencia" [moneda]="false" modo="diferencia" />
                 </td>
                 <td><conc-estado dominio="estado-cuenta" [codigo]="linea.resultado" enTabla /></td>
                 @if (conSemaforo()) {
-                  <td><conc-estado dominio="semaforo-estado-cuenta" [codigo]="linea.semaforo" /></td>
+                  <td class="secundaria"><conc-estado dominio="semaforo-estado-cuenta" [codigo]="linea.semaforo" /></td>
                 }
                 <!-- En una línea, para que las filas midan lo mismo; los créditos, uno a uno, en el panel -->
-                <td class="acreditacion">
+                <td class="acreditacion secundaria">
                   @if (linea.acreditacion; as acreditacion) {
                     {{ acreditacion.fecha | fecha }} ·
                     <span class="mono">{{ acreditacion.documento ?? 'sin documento' }}</span>
@@ -352,7 +303,7 @@
                     —
                   }
                 </td>
-                <td>
+                <td class="secundaria">
                   <!-- El origen, solo para el lector: la nota bajo la tabla lo explica a la vista (1.12). -->
                   @if (linea.fechaPago && linea.origenFechaPago) {
                     <span class="fecha">{{ linea.fechaPago | fecha }}</span>
@@ -361,10 +312,10 @@
                     —
                   }
                 </td>
-                <td class="fecha">{{ fechasDeLosVales(linea) ?? '—' }}</td>
+                <td class="fecha secundaria">{{ fechasDeLosVales(linea) ?? '—' }}</td>
                 @if (columnas().has('acciones')) {
                   <!-- Una acción a la vista y la otra en «Más acciones» (regla 6) -->
-                  <td class="acciones fija-al-final">
+                  <td class="acciones fija-al-final secundaria">
                     @if (accionesDe(linea); as acciones) {
                       <button
                         mat-button
@@ -407,17 +358,20 @@
           </tbody>
           <tfoot>
             <tr>
-              <th scope="row" [attr.colspan]="elegiblesDeLaPagina().length > 0 ? 2 : 1">
+              @if (elegiblesDeLaPagina().length > 0) {
+                <td class="eleccion"></td>
+              }
+              <th scope="row">
                 Total del corte
                 @if (filtro() !== null) {
                   <span class="nota">(todas sus liquidaciones, sin el filtro)</span>
                 }
               </th>
               <td class="numero"><conc-importe [valor]="datos.resumen.totales.valorEsperado" [moneda]="false" modo="total" /></td>
-              <td class="numero">
+              <td class="numero secundaria">
                 <conc-importe [valor]="datos.resumen.totales.acreditado" [moneda]="false" modo="total" />
               </td>
-              <td class="numero total"><conc-importe [valor]="datos.resumen.totales.diferencia" [moneda]="false" modo="diferencia" /></td>
+              <td class="numero total secundaria"><conc-importe [valor]="datos.resumen.totales.diferencia" [moneda]="false" modo="diferencia" /></td>
               <td [attr.colspan]="columnasTrasLaDiferencia()">{{ datos.resumen.totales.cuadra ? 'Cuadra' : 'No cuadra' }}</td>
             </tr>
             @if (completa()) {
@@ -450,20 +404,51 @@
     [titulo]="tituloDeLaLiquidacion()"
     textoDeCerrar="Cerrar la liquidación"
     [amplio]="true"
+    [volverA]="liquidacionAbierta() ? 'tr[data-liquidacion=&quot;' + liquidacionAbierta()!.liquidacionId + '&quot;] .abre-detalle' : null"
     (cerrar)="cerrarLiquidacion()"
   >
-    @if (liquidacionAbierta(); as linea) {
-      <conc-detalle-de-la-liquidacion [linea]="linea" [acreditado]="montoAcreditado(linea)" />
+    @if (vecinos(); as vecinos) {
+      <conc-navegacion-de-panel
+        ngProjectAs="[panel-navegacion]"
+        nombre="Liquidación"
+        [vecinos]="vecinos"
+        (anterior)="verLiquidacion(vecinos.anterior!)"
+        (siguiente)="verLiquidacion(vecinos.siguiente!)"
+      />
     }
-    @if (accionesDelPanel(); as acciones) {
+    @if (hecho(); as mensaje) {
+      <conc-alerta class="hecho" papel="exito" variante="linea" anunciar="estado">{{ mensaje }}</conc-alerta>
+    }
+    @if (liquidacionAbierta(); as linea) {
+      <conc-detalle-de-la-liquidacion [linea]="linea" [acreditado]="montoAcreditado(linea)" [decidiendo]="paso() !== null" />
+    }
+    <!-- La decisión, después del detalle y en el lugar del pie (M07). Con `track`, otra liquidación es otro formulario -->
+    @for (decision of paso() ? [paso()!] : []; track decision) {
+      @if (pasoConMotivo(); as datos) {
+        <conc-paso-con-motivo #formularioDelPaso [datos]="datos" (cancelar)="cancelarElPaso()" (decidido)="alDecidir($event)" />
+      } @else {
+        <conc-elegir-el-pago #formularioDelPaso [linea]="decision.linea" (cancelar)="cancelarElPaso()" (decidido)="alDecidir($event)" />
+      }
+    }
+    @if (errorDelPanel(); as fallo) {
+      <conc-diagnostico [diagnostico]="fallo" />
+    }
+    @if (paso() === null && hecho() && siguientePorDecidir(); as siguiente) {
+      <div ngProjectAs="[panel-acciones]" class="acciones">
+        <button mat-flat-button type="button" data-siguiente (click)="revisar(siguiente)">
+          Siguiente por decidir: {{ siguiente.numeroLiquidacion ?? siguiente.liquidacionId }}
+        </button>
+      </div>
+    }
+    @if (paso() === null && accionesDelPanel(); as acciones) {
       <!-- Las mismas acciones de su fila, al pie; la principal, al final -->
       <div ngProjectAs="[panel-acciones]" class="acciones">
         @for (accion of acciones.demas; track accion.texto) {
-          <button mat-stroked-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="desdeElPanel(accion)">
+          <button mat-stroked-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" [attr.data-accion]="accion.texto" (click)="accion.ejecutar()">
             {{ accion.texto }}
           </button>
         }
-        <button mat-flat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="desdeElPanel(acciones.principal)">
+        <button mat-flat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" [attr.data-accion]="acciones.principal.texto" (click)="acciones.principal.ejecutar()">
           {{ acciones.principal.texto }}
         </button>
       </div>

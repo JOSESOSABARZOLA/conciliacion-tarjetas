@@ -117,7 +117,7 @@
                   class="abre-detalle mono"
                   [attr.data-transaccion]="voucher.transaccionId"
                   [attr.aria-label]="(voucher.voucher ?? 'Sin número') + ': ver el vale junto a la lista'"
-                  (click)="verVale(voucher)"
+                  (click)="abrirVale(voucher)"
                 >
                   {{ voucher.voucher ?? 'Sin número' }}
                 </button>
@@ -156,8 +156,18 @@
   sobretitulo="Vale"
   [titulo]="valeAbierto()?.voucher ?? 'Sin número'"
   textoDeCerrar="Cerrar el vale"
+  [volverA]="valeAbierto() ? '[data-transaccion=&quot;' + valeAbierto()!.transaccionId + '&quot;]' : null"
   (cerrar)="cerrarVale()"
 >
+  @if (vecinos(); as vecinos) {
+    <conc-navegacion-de-panel
+      ngProjectAs="[panel-navegacion]"
+      nombre="Vale"
+      [vecinos]="vecinos"
+      (anterior)="abrirVale(vecinos.anterior!)"
+      (siguiente)="abrirVale(vecinos.siguiente!)"
+    />
+  }
   @if (errorDelVale(); as fallo) {
     <conc-diagnostico [diagnostico]="fallo" [reintentable]="true" (reintentar)="reintentarVale()" />
   } @else if (detalleDelVale(); as detalle) {

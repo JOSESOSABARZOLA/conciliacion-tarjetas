@@ -298,8 +298,9 @@ describe('CrucesPropuestos', () => {
       confirmados: [],
       rechazados: [{ matchId: 41, quePaso: 'No se confirmó', porQue: 'El cruce 41 ya no está propuesto' }],
     });
-    await estable();
+    await new Promise((listo) => setTimeout(listo, 0));
     http.expectOne(LISTA).flush(PAGINA);
+    await new Promise((listo) => setTimeout(listo, 0));
     await estable();
 
     // El resultado del lote, cruce por cruce (UXC-29)

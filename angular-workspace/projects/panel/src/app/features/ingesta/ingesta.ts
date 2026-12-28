@@ -5,7 +5,7 @@ import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
-import { afterNextRender, Component, computed, ElementRef, inject, Injector, linkedSignal, OnInit, signal } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, linkedSignal, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -126,6 +126,7 @@ export class Ingesta implements OnInit {
   private readonly archivoAbierto = computed(() => this.detalle()?.archivo.id ?? null);
   /** Si el panel está confirmando la anulación (UXM-21). Con otro archivo, o al cerrarse, empieza de nuevo. */
   protected readonly anulando = linkedSignal({ source: this.archivoAbierto, computation: () => false });
+  private readonly anulacion = viewChild(AnularArchivo);
   private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly inyector = inject(Injector);
 
@@ -187,16 +188,20 @@ export class Ingesta implements OnInit {
   private async alCambiarLaDireccion(mapa: ParamMap): Promise<void> {
     const lista = leerLista(mapa, LISTA_EN_LA_DIRECCION);
     this.lista.set(lista);
-    this.filtros.setValue(
-      { bancoId: lista.liquidador ? Number(lista.liquidador) : null, tipo: lista.tipo, estado: lista.estado },
-      { emitEvent: false },
-    );
+    this.ponerLosFiltros(lista);
     const clave = JSON.stringify([lista.liquidador, lista.tipo, lista.estado, lista.orden, lista.tamano, lista.pagina]);
     if (clave !== this.paginaCargada) {
       this.paginaCargada = clave;
       await this.cargarPagina(lista);
     }
     this.abrirElDeLaDireccion();
+  }
+
+  private ponerLosFiltros(lista: ListaDeArchivos): void {
+    this.filtros.setValue(
+      { bancoId: lista.liquidador ? Number(lista.liquidador) : null, tipo: lista.tipo, estado: lista.estado },
+      { emitEvent: false },
+    );
   }
 
   /**
@@ -213,11 +218,32 @@ export class Ingesta implements OnInit {
     );
   }
 
+  /** Cambia la dirección, y con ella la lista y el panel: si hay un motivo escrito, el paso lo avisa antes. */
   private navegar(cambios: Partial<ListaDeArchivos>): void {
+    const ir = (): void => this.irA(cambios);
+    const anulacion = this.anulacion();
+    if (anulacion) {
+      // Si se queda, los filtros vuelven a decir lo que muestra la lista
+      anulacion.pedirSalida(ir, () => this.ponerLosFiltros(this.lista()));
+    } else {
+      ir();
+    }
+  }
+
+  private irA(cambios: Partial<ListaDeArchivos>): void {
     void this.router.navigate([], {
       relativeTo: this.ruta,
       queryParams: escribirLista({ ...this.lista(), ...cambios }, LISTA_EN_LA_DIRECCION),
     });
+  }
+
+  /** Al cambiar de pantalla con un motivo escrito. Con la sesión cerrada no se pregunta: hay que entrar otra vez. */
+  puedeSalir(): boolean | Promise<boolean> {
+    const anulacion = this.anulacion();
+    if (!anulacion?.perderiaTexto() || !this.sesion.usuario()) {
+      return true;
+    }
+    return new Promise((responder) => anulacion.pedirSalida(() => responder(true), () => responder(false)));
   }
 
   protected limpiarFiltros(): void {
@@ -277,6 +303,7 @@ export class Ingesta implements OnInit {
   protected async alAnular(archivo: ArchivoRecibido): Promise<void> {
     this.avisos.exito(`${archivo.nombreOriginal} anulado.`);
     await this.cargarPagina(this.lista());
-    this.navegar({ archivo: null });
+    // Ya se anuló: no hay un motivo que perder
+    this.irA({ archivo: null });
   }
 }

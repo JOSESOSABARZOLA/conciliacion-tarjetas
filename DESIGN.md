@@ -673,6 +673,7 @@ Las reglas siguientes valen para todas las ventanas.
   - Un panel **encima** se cierra antes de abrir un modal.
   - Un panel **al lado** (desde 1280 px) puede quedar debajo de un modal y sigue abierto al cerrarlo.
   - Una acción irreversible dentro de un panel se confirma **dentro del mismo panel** (UXM-21; UX-08, incremento 4).
+  - Una decisión sobre el registro abierto en un panel se toma dentro del mismo panel, como un paso que reemplaza su pie; nunca con una ventana encima.
 - **Carga:**
   - si la ventana necesita datos (las candidatas, el detalle), abre con su encabezado y muestra en el contenido las líneas de esqueleto de `conc-cargando`, con la forma de lo que viene; las acciones que dependen de esos datos esperan;
   - al guardar, el botón principal pasa a «en curso» con su texto («Rechazando…»), sin mover el foco.
@@ -688,9 +689,10 @@ Las reglas siguientes valen para todas las ventanas.
 
 ### Modales centrales
 - **Cuándo:**
-  - **Pequeño (32rem):** confirmar una operación con efecto. Ejemplos: «Reprocesar los pendientes», «Confirmar 2 cruces», «Confirmar los cruces exactos», «Derivar 1 sobrante a otras cuentas por pagar», «Marcar el archivo como entregado», «¿Salir y cancelar la carga?», «Su sesión está por cerrarse».
-  - **Mediano (40rem):** un formulario pequeño o una acción irreversible con motivo. Ejemplos: «Aceptar la diferencia de valor», «Descartar 1 error», «Rechazar el cruce», «Devolver el sobrante a errores», «Generar el archivo para el ERP» (con su control contable), «Registrar el documento del ERP» y «Anular el archivo para el ERP».
+  - **Pequeño (32rem):** confirmar una operación con efecto. Ejemplos: «Reprocesar los pendientes», «Confirmar 2 cruces», «Confirmar los cruces exactos», «Derivar 1 sobrante a otras cuentas por pagar», «Marcar el archivo como entregado», «Confirmar las liquidaciones que cuadran», «Desactivar a un usuario», «¿Salir y cancelar la carga?», «Su sesión está por cerrarse».
+  - **Mediano (40rem):** un formulario pequeño o una acción irreversible con motivo. Ejemplos: «Descartar 1 error», «Rechazar el cruce» propuesto, «Devolver el sobrante a errores», «Registrar el documento del ERP» y «Anular el archivo para el ERP».
 - **Comportamiento:** centrado, sobre el velo, con radio de 12 px y la sombra de diálogo. El foco va a «Cancelar» cuando la ventana solo confirma, y al campo cuando pide un dato.
+- **Al enviar** (`confirmar({ guardar })`): el botón dice «Guardando…» o su verbo, la ventana no se cierra y una segunda pulsación no envía otra vez. Si falla, el error va dentro, sin perder lo escrito ni lo marcado.
 - **Contenido:** el objeto de la acción con sus datos del servidor (vale, importe, número de elementos). Si la acción no se puede deshacer, una alerta lo dice antes de los campos.
 - **Móvil:** por debajo de 720 px, al ancho de la pantalla con 12 px de margen.
 
@@ -712,14 +714,18 @@ Las reglas siguientes valen para todas las ventanas.
 - **Anatomía:** el encabezado lleva el tipo de objeto como sobretítulo y el título con su identificador y su estado («V-000501 · Por confirmar»). El contenido va en fichas de nombre–dato y tablas cortas; las acciones del objeto van al pie.
   - El sobretítulo va en Ayuda y Texto secundario, y el título en «Título de diálogo». El nombre del panel para el lector de pantalla es el sobretítulo seguido del título (F14; AP-484).
   - El encabezado y el pie quedan fijos, por encima del contenido que se desplaza, también de la cabecera fija de sus tablas.
-- **Navegación:** si el panel muestra el detalle de una fila, puede ofrecer «Anterior» y «Siguiente» sin cerrarse.
+- **Navegación:** «Anterior» y «Siguiente» van en la cabecera (`conc-navegacion-de-panel`) y recorren la página visible de la lista sin cerrar el panel, con la posición («3 de 12») y su anuncio para el lector de pantalla. El registro abierto va en la dirección (`?rastro=`, `?vale=`, `?liquidacion=`), sin una entrada nueva en el historial.
 - **Confirmación dentro del panel:** una acción irreversible, como «Anular el archivo…», despliega dentro del panel el motivo y el botón de peligro, con «Cancelar». No abre un modal encima.
-- **Un modal desde el panel:** por ejemplo, «Elegir otro pago». Si el panel está encima, se cierra antes; si está al lado, queda abierto debajo.
+- **Decidir dentro del panel** (`conc-paso-de-decision`): «Aceptar la diferencia», «Conciliar con sus líneas» y «Elegir el pago». Las que solo piden un motivo usan `conc-paso-con-motivo`: «Aceptar con diferencia», «Rechazar el cruce» y «Ninguno es el pago» de la liquidación, y «Anular el archivo» recibido.
+  - El paso va después del contenido y reemplaza las acciones del pie. Desde la fila, la acción abre el panel con el paso abierto.
+  - El foco va al primer campo. «Cancelar» o Esc dejan el paso sin cerrar el panel y devuelven el foco a su botón. Con texto escrito avisan Esc, «Cancelar», cerrar el panel, abrir otra fila y cambiar de pantalla.
+  - Una acción sin motivo, como «Tomar» o «Confirmar», no cierra el panel: el resultado o el error sale en él.
+  - El error va dentro del paso y lo escrito se conserva.
 - **Móvil:** por debajo de 720 px, encima y a todo el ancho, el normal y el amplio.
 
 ### Modales amplios
 - **Cuándo:** comparar varias filas lado a lado o rellenar un formulario largo. Ejemplos:
-  - «Elegir el pago»: la liquidación, con su cálculo, frente a los movimientos bancarios candidatos, con la diferencia de cada uno y si ya está usado (UXM-20; hoy usa el ancho mediano);
+  - «Generar el archivo para el ERP»: a la izquierda, la fecha contable (abre vacía) y «Antes de generar», primero lo que hay que decidir; a la derecha, el control contable y las primeras líneas. La ventana ya es la confirmación: no abre otra. Se ofrece desde 1024 px;
   - «Elegir la cuenta por cobrar»: las candidatas, con lo que no coincide marcado en la misma fila;
   - «Diferencias entre versiones» de las reglas por liquidador (UXM-24; hoy es una sección de la página).
 - **Medidas:** 60rem, como máximo el 90 % del ancho de la pantalla, y el alto de la pantalla menos 32 px por lado.

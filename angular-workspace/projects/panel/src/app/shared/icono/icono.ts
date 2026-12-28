@@ -20,11 +20,9 @@ export type NombreDeIcono =
   | 'inicio'
   | 'subir'
   | 'descargar'
-  | 'carpeta'
   | 'capas'
   | 'banco'
   | 'enlace'
-  | 'salida'
   | 'historial'
   | 'escudo'
   | 'ajustes'
@@ -34,7 +32,6 @@ export type NombreDeIcono =
   | 'siguiente'
   | 'alerta'
   | 'bandeja'
-  | 'tarjeta'
   | 'calendario'
   | 'informacion'
   | 'copiar';
@@ -123,9 +120,6 @@ export type NombreDeIcono =
         @case ('descargar') {
           <path d="M12 4v12M7 11l5 5 5-5M5 20h14" />
         }
-        @case ('carpeta') {
-          <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-        }
         @case ('capas') {
           <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />
         }
@@ -134,9 +128,6 @@ export type NombreDeIcono =
         }
         @case ('enlace') {
           <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
-        }
-        @case ('salida') {
-          <path d="M7 3h7l4 4v5M14 3v4h4M7 3v18h6M15 18h6M18 15l3 3-3 3" />
         }
         @case ('historial') {
           <path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4M12 8v4l3 2" />
@@ -168,9 +159,6 @@ export type NombreDeIcono =
         }
         @case ('bandeja') {
           <path d="M4 13l2-8h12l2 8v6H4zM4 13h5l1 2h4l1-2h5" />
-        }
-        @case ('tarjeta') {
-          <path d="M3 6h18v12H3zM3 10h18M7 15h3" />
         }
         @case ('calendario') {
           <path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4" />

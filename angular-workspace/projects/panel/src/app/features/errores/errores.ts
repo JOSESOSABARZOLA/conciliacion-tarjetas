@@ -3,7 +3,7 @@ import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { lineaDeFiltros } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
-import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, OnInit, signal, untracked } from '@angular/core';
+import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, OnInit, signal, untracked, viewChild } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -16,7 +16,6 @@ import { firstValueFrom } from 'rxjs';
 import {
   AccionDeError,
   ErrorDeConciliacion,
-  ImporteAlErp,
   Pagina,
   Progreso,
   RastroDeError,
@@ -25,21 +24,23 @@ import {
 } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
 import { ErroresApi } from '../../core/api/errores-api';
+import { conDiagnostico } from '../../core/http/con-diagnostico';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
-import { ConfirmarDerivacion } from './confirmar-derivacion';
-import { ConfirmarReproceso } from './confirmar-reproceso';
-import { AceptarDiferencia, DiferenciaAceptada } from './aceptar-diferencia';
+import { AceptarDiferencia } from './aceptar-diferencia';
 import { ConciliarVariasLineas } from './conciliar-varias-lineas';
 import { RastroDelError } from './rastro-del-error';
 import { OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
-import { PANEL_ENCIMA, PanelLateral } from '../../shared/panel-lateral/panel-lateral';
+import { PanelLateral } from '../../shared/panel-lateral/panel-lateral';
+import { NavegacionDePanel, vecinosDe } from '../../shared/navegacion-de-panel/navegacion-de-panel';
+import { FormularioDelPaso } from '../../shared/paso-de-decision/paso-de-decision';
+import { SalidaConfirmable } from '../../core/marco/salida-confirmable';
 import { Paginacion, TAMANOS_DE_PAGINA } from '../../shared/paginacion/paginacion';
 import { enColaEnPalabras } from '../../shared/formato/cola';
-import { abrirDialogo } from '../../shared/dialogo/abrir-dialogo';
+import { confirmar } from '../../shared/confirmacion/confirmacion';
 import { ProgresoService, Seguimiento } from '../../core/progreso/progreso';
 import { Alerta } from '../../shared/alerta/alerta';
 import { BarraDeSeleccion } from '../../shared/barra-de-seleccion/barra-de-seleccion';
@@ -71,13 +72,14 @@ const LISTA_EN_LA_DIRECCION = {
   pagina: { tipo: 'pagina', parametro: 'page' },
 } as const satisfies EsquemaDeLista;
 
+/** Las decisiones que se toman dentro del rastro (M07). */
+type DecisionEnElRastro = 'ACEPTAR_AJUSTE' | 'CONCILIAR_VARIAS_LINEAS';
+
 /** Cómo se dice el resultado de cada acción sobre los errores (UXC-29). */
 const RESULTADO_DE_LA_ACCION: Record<AccionDeError, string> = {
   DESCARTAR: 'Errores descartados:',
   MARCAR_INVESTIGACION: 'Errores tomados para investigar:',
   DERIVAR_SOBRANTE: 'Errores derivados a sobrante:',
-  CONCILIAR_VARIAS_LINEAS: 'Errores conciliados con sus líneas del ERP:',
-  ACEPTAR_AJUSTE: 'Diferencias aceptadas:',
 } as Record<AccionDeError, string>;
 
 /**
@@ -109,6 +111,9 @@ const NO_DISPONIBLES = [
     Paginacion,
     Encabezado,
     PanelLateral,
+    NavegacionDePanel,
+    AceptarDiferencia,
+    ConciliarVariasLineas,
     RastroDelError,
     TarjetaDeDiagnostico,
     Cargando,
@@ -124,7 +129,7 @@ const NO_DISPONIBLES = [
   templateUrl: './errores.html',
   styleUrl: './errores.scss',
 })
-export class Errores implements OnInit {
+export class Errores implements OnInit, SalidaConfirmable {
   private readonly cortes = inject(CortesApi);
   private readonly erroresApi = inject(ErroresApi);
   private readonly sesion = inject(Sesion);
@@ -178,7 +183,21 @@ export class Errores implements OnInit {
   /** El rastro que se está mirando en el panel lateral, y de qué error es. */
   protected readonly rastroAbierto = signal<RastroDeError | null>(null);
   protected readonly errorDelRastro = signal<number | null>(null);
+  private turnoDelRastro = 0;
+  /** El que pide la dirección al llegar: hasta que se abra, sigue en ella. */
+  private rastroPorAbrir: number | null = null;
+  /** La decisión en curso dentro del rastro, con la fila sobre la que se decide. */
+  protected readonly paso = signal<{ accion: DecisionEnElRastro; fila: ErrorDeConciliacion } | null>(null);
+  private readonly formularioDelPaso = viewChild<FormularioDelPaso>('formularioDelPaso');
+  /** Lo que se acaba de decidir, en palabras: el panel lo dice con el rastro al día. */
+  protected readonly hecho = signal<string | null>(null);
+  /** El índice que tenía el error recién tratado: si sale de la lista, por ahí se sigue. */
+  private readonly lugarDelTratado = signal<number | null>(null);
   protected readonly pagina = signal<Pagina<ErrorDeConciliacion> | null>(null);
+  /** El error anterior y el siguiente al del rastro, en la página visible (M08). */
+  protected readonly vecinos = computed(() =>
+    vecinosDe(this.pagina()?.content ?? [], (fila) => fila.id === this.errorDelRastro(), this.lugarDelTratado()),
+  );
   /** La fila del error del rastro, si está en la página: sus acciones van al pie del panel (F15, AP-476). */
   protected readonly filaDelRastro = computed(
     () => this.pagina()?.content.find((fila) => fila.id === this.errorDelRastro()) ?? null,
@@ -209,6 +228,8 @@ export class Errores implements OnInit {
   protected readonly lote = signal<{ accion: string; hechas: number; elegidas: number; noHechas: FilaNoHecha[] } | null>(null);
   /** El error de una acción sobre una fila, junto a ella (UXS-08). */
   protected readonly errorDeFila = signal<{ errorId: number; diagnostico: Diagnostico } | null>(null);
+  /** El error de «Tomar» desde el pie del rastro, dentro del panel. */
+  protected readonly errorDelPanel = signal<Diagnostico | null>(null);
   protected readonly trabajando = signal(false);
   /** El reproceso que se sigue con el servicio común (UX-04 UXT-08), y cuántos errores se reprocesan. */
   private readonly seguimiento = signal<{ datos: Seguimiento; cuantos: number } | null>(null);
@@ -267,52 +288,182 @@ export class Errores implements OnInit {
   async ngOnInit(): Promise<void> {
     this.puedeOperar.set(this.sesion.tieneRol(OPERAN));
     this.veElArchivoParaElErp.set(this.sesion.tieneRol([...OPERAN, 'AUDITOR']));
-    await this.recargar();
     const rastro = Number(this.rastro());
-    if (Number.isInteger(rastro) && rastro > 0) {
-      await this.abrirRastro(rastro);
+    this.rastroPorAbrir = Number.isSafeInteger(rastro) && rastro > 0 ? rastro : null;
+    await this.recargar();
+    const pedido = this.rastroPorAbrir;
+    this.rastroPorAbrir = null;
+    if (pedido !== null) {
+      await this.abrirRastro(pedido);
     }
   }
 
 
   /** El rastro del error, en el panel lateral junto a la lista (OPA-081; AP-276; rediseño, plan §7). */
-  protected async verRastro(fila: ErrorDeConciliacion): Promise<void> {
-    await this.abrirRastro(fila.id);
+  protected verRastro(fila: ErrorDeConciliacion): void {
+    this.dejarElPaso(() => void this.abrirRastro(fila.id));
   }
 
-  private async abrirRastro(errorId: number): Promise<void> {
+  /** «Anterior», «Siguiente» y «Siguiente error»: el foco se queda en su botón, o en «Cerrar» si desaparece (M08). */
+  protected irA(fila: ErrorDeConciliacion, enfocarCerrar = false): void {
+    this.dejarElPaso(async () => {
+      await this.abrirRastro(fila.id);
+      if (enfocarCerrar) {
+        this.enfocarEnElPanel('.controles > button');
+      }
+    });
+  }
+
+  /**
+   * M07: una decisión sobre el error se toma dentro de su rastro. Desde la fila, el menú o la hoja, abre el panel con el
+   * paso; desde el pie del panel, reemplaza sus acciones.
+   */
+  protected decidir(fila: ErrorDeConciliacion, accion: DecisionEnElRastro): void {
+    if (this.errorDelRastro() === fila.id && this.rastroAbierto() !== null) {
+      this.hecho.set(null);
+      this.errorDelPanel.set(null);
+      this.paso.set({ accion, fila });
+      return;
+    }
+    this.dejarElPaso(() => void this.abrirRastro(fila.id, { accion, fila }));
+  }
+
+  /** «Cancelar» o Esc: el panel vuelve a sus acciones, con el foco en la que abrió el paso. */
+  protected cancelarElPaso(): void {
+    const accion = this.paso()?.accion;
+    this.paso.set(null);
+    this.enfocarEnElPanel(`[data-decision="${accion}"]`);
+  }
+
+  /** Se decidió en el paso. */
+  protected async alDecidir(mensaje: string): Promise<void> {
+    const fila = this.paso()?.fila;
+    if (fila) {
+      await this.ponerAlDia(fila, mensaje);
+    }
+  }
+
+  /** La lista, los contadores y el rastro se vuelven a leer, y el panel dice qué se hizo y cuál sigue. */
+  private async ponerAlDia(fila: ErrorDeConciliacion, mensaje: string): Promise<void> {
+    this.trabajando.set(true);
+    this.lote.set(null);
+    this.errorDeFila.set(null);
+    this.lugarDelTratado.set(this.indiceDe(fila.id));
     try {
-      const rastro = await firstValueFrom(this.erroresApi.rastro(errorId));
-      this.errorDelRastro.set(errorId);
-      this.rastroAbierto.set(rastro);
+      await this.recargar();
+      void this.corteActual?.recargar().catch(() => undefined);
+      this.rastroAbierto.set(await firstValueFrom(this.erroresApi.rastro(fila.id)));
     } catch (error) {
       this.error.set(diagnosticoDe(error));
+    } finally {
+      this.trabajando.set(false);
+      this.paso.set(null);
+      this.hecho.set(mensaje);
+      this.enfocarEnElPanel('[data-siguiente]', true);
+    }
+  }
+
+  /** Deja el rastro o pasa a otro: si el paso tiene un texto escrito, lo avisa antes. */
+  private dejarElPaso(seguir: () => void): void {
+    const formulario = this.formularioDelPaso();
+    if (formulario) {
+      formulario.pedirSalida(seguir);
+    } else {
+      seguir();
+    }
+  }
+
+  /** Al cambiar de pantalla con un texto escrito en el paso. Con la sesión cerrada no se pregunta: hay que entrar otra vez. */
+  puedeSalir(): boolean | Promise<boolean> {
+    const formulario = this.formularioDelPaso();
+    if (!formulario?.perderiaTexto() || !this.sesion.usuario()) {
+      return true;
+    }
+    return new Promise((responder) => formulario.pedirSalida(() => responder(true), () => responder(false)));
+  }
+
+  private async abrirRastro(errorId: number, paso: { accion: DecisionEnElRastro; fila: ErrorDeConciliacion } | null = null): Promise<void> {
+    // Si mientras llega se pide otro, o se cierra, su respuesta ya no se muestra
+    const turno = ++this.turnoDelRastro;
+    this.errorDeFila.set(null);
+    try {
+      const rastro = await firstValueFrom(this.erroresApi.rastro(errorId));
+      if (turno !== this.turnoDelRastro) {
+        return;
+      }
+      this.lugarDelTratado.set(null);
+      this.hecho.set(null);
+      this.errorDelPanel.set(null);
+      this.errorDelRastro.set(errorId);
+      this.rastroAbierto.set(rastro);
+      this.paso.set(paso);
+      this.escribirElRastro();
+    } catch (error) {
+      if (turno !== this.turnoDelRastro) {
+        return;
+      }
+      if (this.indiceDe(errorId) >= 0) {
+        this.errorDeFila.set({ errorId, diagnostico: diagnosticoDe(error) });
+      } else {
+        this.error.set(diagnosticoDe(error));
+      }
     }
   }
 
   protected cerrarRastro(): void {
-    this.rastroAbierto.set(null);
-    this.errorDelRastro.set(null);
+    this.dejarElPaso(() => {
+      this.turnoDelRastro++;
+      this.paso.set(null);
+      this.hecho.set(null);
+      this.errorDelPanel.set(null);
+      this.rastroAbierto.set(null);
+      this.errorDelRastro.set(null);
+      this.escribirElRastro();
+    });
+  }
+
+  /** El error abierto, en la dirección y sin una entrada nueva en el historial (M08): recargar lo devuelve abierto. */
+  private escribirElRastro(): void {
+    void this.router.navigate([], {
+      relativeTo: this.ruta,
+      queryParams: { rastro: this.errorDelRastro() },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  /** El foco, a un control del panel cuando ya esté pintado; con `oCerrar`, a «Cerrar» si no está. */
+  private enfocarEnElPanel(selector: string, oCerrar = false): void {
+    afterNextRender(
+      () => {
+        const panel = this.elemento.nativeElement.querySelector<HTMLElement>('conc-panel-lateral aside');
+        const destino = panel?.querySelector<HTMLElement>(selector) ?? panel?.querySelector<HTMLElement>('.controles > button');
+        if (oCerrar && panel) {
+          panel.scrollTop = 0;
+        }
+        destino?.focus({ preventScroll: true });
+      },
+      { injector: this.inyector },
+    );
   }
 
   /**
-   * Una acción desde el pie del rastro (F15, AP-476): la misma de la fila. Encima, el panel se cierra antes de abrir la
-   * ventana (DESIGN.md, Sin ventanas anidadas) y el foco vuelve a su fila; al lado, se queda abierto y, si la acción se
-   * hizo, muestra el rastro al día.
+   * «Tomar» desde el pie del rastro: no abre ninguna ventana, así que el panel sigue abierto a cualquier ancho (N12). Lo
+   * hecho y el error se dicen en él, que puede tapar la lista.
    */
-  protected async desdeElRastro(accion: (fila: ErrorDeConciliacion) => Promise<void>): Promise<void> {
-    const fila = this.filaDelRastro();
-    if (!fila) {
+  protected async tomarDesdeElRastro(fila: ErrorDeConciliacion): Promise<void> {
+    const usuario = this.sesion.usuario();
+    if (!usuario || this.trabajando()) {
       return;
     }
-    if (typeof matchMedia === 'function' && matchMedia(PANEL_ENCIMA).matches) {
-      this.cerrarRastro();
-      await new Promise<void>((listo) => afterNextRender(() => listo(), { injector: this.inyector }));
-    }
-    const antes = this.pagina();
-    await accion.call(this, fila);
-    if (this.errorDelRastro() === fila.id && this.pagina() !== antes) {
-      await this.abrirRastro(fila.id);
+    this.trabajando.set(true);
+    this.errorDelPanel.set(null);
+    try {
+      await firstValueFrom(this.erroresApi.asignar(fila.id, usuario.id));
+      await this.ponerAlDia(fila, 'Lo tomó usted: el error queda en investigación.');
+    } catch (error) {
+      this.errorDelPanel.set(diagnosticoDe(error));
+      this.trabajando.set(false);
     }
   }
 
@@ -351,8 +502,8 @@ export class Errores implements OnInit {
       return null;
     }
     const posibles: [AccionDeError, string, (fila: ErrorDeConciliacion) => Promise<void>][] = [
-      ['ACEPTAR_AJUSTE', 'Aceptar la diferencia', (elegida) => this.aceptarDiferencia(elegida)],
-      ['CONCILIAR_VARIAS_LINEAS', 'Conciliar con sus líneas', (elegida) => this.conciliarVariasLineas(elegida)],
+      ['ACEPTAR_AJUSTE', 'Aceptar la diferencia', async (elegida) => this.decidir(elegida, 'ACEPTAR_AJUSTE')],
+      ['CONCILIAR_VARIAS_LINEAS', 'Conciliar con sus líneas', async (elegida) => this.decidir(elegida, 'CONCILIAR_VARIAS_LINEAS')],
       ['MARCAR_INVESTIGACION', 'Tomar', (elegida) => this.tomar(elegida)],
     ];
     const [principal, ...demas] = posibles
@@ -384,7 +535,10 @@ export class Errores implements OnInit {
     this.seleccion.set(new Set());
     void this.router.navigate([], {
       relativeTo: this.ruta,
-      queryParams: escribirLista({ motivo, estado: this.estado.value || null, tamano: this.tamano(), pagina: numero }, LISTA_EN_LA_DIRECCION),
+      queryParams: {
+        ...escribirLista({ motivo, estado: this.estado.value || null, tamano: this.tamano(), pagina: numero }, LISTA_EN_LA_DIRECCION),
+        rastro: this.errorDelRastro() ?? this.rastroPorAbrir,
+      },
       queryParamsHandling: 'merge',
       replaceUrl: false,
     });
@@ -460,40 +614,24 @@ export class Errores implements OnInit {
   /** DLG-08: el vale se declara sobrante y se registra con su texto contable (RB-23; AP-225). */
   protected async derivarASobrante(): Promise<void> {
     const ids = [...this.seleccion()];
-    const confirmado = await abrirDialogo<ConfirmarDerivacion, number, boolean>(this.dialogo, ConfirmarDerivacion, 'pequeno', ids.length);
-    if (confirmado) {
-      await this.aplicar(ids, 'DERIVAR_SOBRANTE');
-    }
-  }
-
-  /**
-   * Una partida en varias líneas, desde su fila: la analista revisó el rastro y decide que es el mismo cobro (AP-364).
-   * Uno a uno y con su justificación.
-   */
-  protected async conciliarVariasLineas(fila: ErrorDeConciliacion): Promise<void> {
-    const justificacion = await abrirDialogo<ConciliarVariasLineas, ErrorDeConciliacion, string>(
-      this.dialogo,
-      ConciliarVariasLineas,
-      'mediano',
-      fila,
-    );
-    if (justificacion) {
-      await this.aplicar([fila.id], 'CONCILIAR_VARIAS_LINEAS', justificacion, null, true);
-    }
-  }
-
-  /**
-   * Una diferencia de valor, desde su fila: la analista elige qué importe va al ERP y lo justifica (AP-367). Uno a uno.
-   */
-  protected async aceptarDiferencia(fila: ErrorDeConciliacion): Promise<void> {
-    const decision = await abrirDialogo<AceptarDiferencia, ErrorDeConciliacion, DiferenciaAceptada>(
-      this.dialogo,
-      AceptarDiferencia,
-      'mediano',
-      fila,
-    );
-    if (decision) {
-      await this.aplicar([fila.id], 'ACEPTAR_AJUSTE', decision.justificacion, decision.importeAlErp, true);
+    let resultado: ResultadoDeAcciones | null = null;
+    const hecho = await confirmar(this.dialogo, {
+      titulo: 'Derivar a sobrante',
+      consecuencia:
+        `${ids.length === 1 ? 'El vale elegido se declara sobrante' : `Los ${ids.length} vales elegidos se declaran sobrantes`}: ` +
+        'no tienen cruce ni cuenta por cobrar en ningún banco. Se registran con su texto contable para la plantilla de otras ' +
+        'cuentas por pagar, y se pueden devolver a errores mientras no se exporten.',
+      accion: 'Derivar',
+      enCurso: 'Derivando…',
+      guardar: async () => {
+        resultado = await conDiagnostico(this.erroresApi.aplicar(ids, 'DERIVAR_SOBRANTE'));
+      },
+    });
+    if (hecho && resultado !== null) {
+      this.trabajando.set(true);
+      this.errorDeFila.set(null);
+      await this.despuesDeAplicar(ids, 'DERIVAR_SOBRANTE', resultado);
+      this.trabajando.set(false);
     }
   }
 
@@ -525,53 +663,32 @@ export class Errores implements OnInit {
   }
 
   protected async reprocesar(): Promise<void> {
-    const confirmado = await abrirDialogo<ConfirmarReproceso, number, boolean>(
-      this.dialogo,
-      ConfirmarReproceso,
-      'pequeno',
-      this.resumen()?.pendientes ?? 0,
-    );
-    if (!confirmado) {
-      return;
-    }
     const cuantos = this.resumen()?.pendientes ?? 0;
-    this.trabajando.set(true);
     this.falloDelReproceso.set(null);
-    try {
-      const lanzado = await firstValueFrom(this.cortes.reprocesar(this.corte()));
-      this.seguimiento.set({ datos: this.progresoService.seguir(lanzado.corridaId), cuantos });
-    } catch (error) {
-      this.error.set(diagnosticoDe(error));
-      this.trabajando.set(false);
-    }
+    await confirmar(this.dialogo, {
+      titulo: 'Reprocesar los pendientes',
+      consecuencia:
+        `Se volverán a cruzar los ${cuantos} errores pendientes, salvo los rechazos del liquidador, con el último reporte de ` +
+        'cuentas por cobrar cargado. Lo ya conciliado no cambia y la ecuación de control se vuelve a calcular.',
+      nota: 'Si caja registró algo después del último reporte, cárguelo antes en la ingesta.',
+      accion: 'Reprocesar',
+      enCurso: 'Lanzando el reproceso…',
+      guardar: async () => {
+        const lanzado = await conDiagnostico(this.cortes.reprocesar(this.corte()));
+        this.trabajando.set(true);
+        this.seguimiento.set({ datos: this.progresoService.seguir(lanzado.corridaId), cuantos });
+      },
+    });
   }
 
-  /**
-   * Una acción sobre uno o varios errores. Desde una fila, su error se explica junto a ella y, al terminar, el foco pasa
-   * a la fila que ocupa su lugar (UXK-12); en lote, el resultado dice cuáles no se hicieron y por qué (UXC-29).
-   */
-  private async aplicar(
-    ids: number[],
-    accion: AccionDeError,
-    justificacion: string | null = null,
-    importeAlErp: ImporteAlErp | null = null,
-    desdeLaFila = false,
-  ): Promise<void> {
-    const indice = desdeLaFila ? this.indiceDe(ids[0]) : -1;
+  /** Una acción sobre los errores elegidos: el resultado dice cuáles no se hicieron y por qué (UXC-29). */
+  private async aplicar(ids: number[], accion: AccionDeError): Promise<void> {
     this.trabajando.set(true);
     this.errorDeFila.set(null);
     try {
-      const resultado = await firstValueFrom(this.erroresApi.aplicar(ids, accion, justificacion, importeAlErp));
-      await this.despuesDeAplicar(ids, accion, resultado);
-      if (desdeLaFila) {
-        this.enfocarDespues(ids[0], indice);
-      }
+      await this.despuesDeAplicar(ids, accion, await firstValueFrom(this.erroresApi.aplicar(ids, accion)));
     } catch (error) {
-      if (desdeLaFila) {
-        this.errorDeFila.set({ errorId: ids[0], diagnostico: diagnosticoDe(error) });
-      } else {
-        this.error.set(diagnosticoDe(error));
-      }
+      this.error.set(diagnosticoDe(error));
     } finally {
       this.trabajando.set(false);
     }

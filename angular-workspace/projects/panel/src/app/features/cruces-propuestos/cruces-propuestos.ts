@@ -13,9 +13,11 @@ import {
   CuentaPorCobrarDelRastro,
   EstadoDeCrucePropuesto,
   Pagina,
+  ResultadoDeConfirmarCruces,
 } from '../../core/api/contrato';
 import { CrucesPropuestosApi } from '../../core/api/cruces-propuestos-api';
 import { Avisos } from '../../core/avisos/avisos';
+import { conDiagnostico } from '../../core/http/con-diagnostico';
 import { diagnosticoDe } from '../../core/http/problema';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
@@ -498,19 +500,21 @@ export class CrucesPropuestos implements OnInit {
 
   /** La ventana se abre enseguida y pide las candidatas ella misma (F7, AP-476): su carga y su error van dentro. */
   protected async elegirOtra(cruce: CrucePropuesto): Promise<void> {
-    const elegida = await abrirDialogo<ElegirCandidata, DatosDeLaEleccion, number>(this.dialogo, ElegirCandidata, 'grande', {
+    let confirmado: CruceConfirmado | null = null;
+    await abrirDialogo<ElegirCandidata, DatosDeLaEleccion, number>(this.dialogo, ElegirCandidata, 'grande', {
       cruce,
       candidatas: () => this.api.candidatas(cruce.matchId),
+      cruzar: async (elegida) => {
+        confirmado = await conDiagnostico(this.api.confirmar(cruce.matchId, elegida));
+      },
     });
-    if (typeof elegida !== 'number') {
+    if (confirmado === null) {
       return;
     }
-    await this.hacer(cruce, async () => {
-      const confirmado = await firstValueFrom(this.api.confirmar(cruce.matchId, elegida));
-      this.avisos.exito(
-        `Vale ${nombreDelVoucher(cruce)} cruzado con la cuenta por cobrar elegida ${quienYCuando(confirmado)}.`,
-      );
-    });
+    const hecho: CruceConfirmado = confirmado;
+    await this.hacer(cruce, async () =>
+      this.avisos.exito(`Vale ${nombreDelVoucher(cruce)} cruzado con la cuenta por cobrar elegida ${quienYCuando(hecho)}.`),
+    );
   }
 
   /** Rechazar con el diálogo común con justificación y los textos de siempre (UXC-10; DLG-07). */
@@ -549,28 +553,33 @@ export class CrucesPropuestos implements OnInit {
     if (cruces.length === 0) {
       return;
     }
-    const respuesta = await confirmar(this.dialogo, {
+    let resultado: ResultadoDeConfirmarCruces | null = null;
+    await confirmar(this.dialogo, {
       titulo: `Confirmar ${cruces.length} ${cruces.length === 1 ? 'cruce' : 'cruces'}`,
       consecuencia:
         'Cada vale queda conciliado con su cuenta por cobrar y entra en el archivo para el ERP. Queda quién los confirmó.',
       accion: 'Confirmar',
+      enCurso: 'Confirmando…',
+      guardar: async () => {
+        resultado = await conDiagnostico(this.api.confirmarVarios(cruces.map((cruce) => cruce.matchId)));
+      },
     });
-    if (!respuesta) {
+    if (resultado === null) {
       return;
     }
-    await this.hacer(null, async () => {
-      const resultado = await firstValueFrom(this.api.confirmarVarios(cruces.map((cruce) => cruce.matchId)));
-      const nombre = (matchId: number): string => {
-        const cruce = cruces.find((candidato) => candidato.matchId === matchId);
-        return cruce ? `Vale ${nombreDelVoucher(cruce)}` : `Cruce ${matchId}`;
-      };
-      // El resultado del lote, cruce por cruce (UXC-29)
+    const { confirmados, rechazados }: ResultadoDeConfirmarCruces = resultado;
+    const nombre = (matchId: number): string => {
+      const cruce = cruces.find((candidato) => candidato.matchId === matchId);
+      return cruce ? `Vale ${nombreDelVoucher(cruce)}` : `Cruce ${matchId}`;
+    };
+    // El resultado del lote, cruce por cruce (UXC-29)
+    await this.hacer(null, async () =>
       this.lote.set({
-        hechas: resultado.confirmados.length,
+        hechas: confirmados.length,
         elegidas: cruces.length,
-        noHechas: resultado.rechazados.map(({ matchId, porQue }) => ({ objeto: nombre(matchId), motivo: porQue })),
-      });
-    });
+        noHechas: rechazados.map(({ matchId, porQue }) => ({ objeto: nombre(matchId), motivo: porQue })),
+      }),
+    );
   }
 
   /** DLG-07: el par que se rechaza, con los dos lados tal como llegan del backend. */

@@ -36,6 +36,7 @@ import { CalculoDeLaLiquidacion } from './calculo-de-la-liquidacion';
       </div>
     </dl>
 
+    @if (!decidiendo()) {
     <section aria-labelledby="titulo-movimientos">
       <h3 id="titulo-movimientos" class="titulo-seccion">{{ tituloDeLosMovimientos() }}</h3>
       @if (movimientos().length === 0) {
@@ -78,6 +79,7 @@ import { CalculoDeLaLiquidacion } from './calculo-de-la-liquidacion';
         }
       }
     </section>
+    }
 
     <section aria-labelledby="titulo-calculo">
       <h3 id="titulo-calculo" class="titulo-seccion">Cálculo del valor a pagar (USD)</h3>
@@ -134,6 +136,8 @@ export class DetalleDeLaLiquidacion {
   readonly linea = input.required<LiquidacionContraEstadoDeCuenta>();
   /** Lo acreditado, como lo muestra la tabla: el único crédito o la suma del pago en varios, ambos del servidor. */
   readonly acreditado = input.required<string | null>();
+  /** Mientras se elige el pago, sus créditos van en el paso, con su casilla, y aquí no se repiten. */
+  readonly decidiendo = input(false);
 
   protected readonly fechas = computed(() => fechasDeLosVales(this.linea()));
   protected readonly movimientos = computed<readonly MovimientoDeEstadoDeCuenta[]>(() => {

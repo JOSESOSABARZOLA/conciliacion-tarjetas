@@ -42,6 +42,7 @@ export const routes: Routes = [
     data: { modulo: 'Insumos', conPanel: true, datos: true },
     title: 'Archivos recibidos',
     canActivate: [conRol(CONSULTAN)],
+    canDeactivate: [confirmarSalida],
     loadComponent: () => import('./features/ingesta/ingesta').then((m) => m.Ingesta),
   },
   // `/cortes` en lugar de `/corridas` (NAV-7, UXD-21; AP-425): la dirección antigua redirige, con sus parámetros
@@ -73,6 +74,7 @@ export const routes: Routes = [
         path: 'estado-cuenta',
         data: { datos: true },
         title: 'Estado de cuenta',
+        canDeactivate: [confirmarSalida],
         loadComponent: () => import('./features/estado-cuenta/estado-cuenta').then((m) => m.EstadoCuenta),
       },
       {
@@ -85,6 +87,7 @@ export const routes: Routes = [
         path: 'errores',
         data: { conPanel: true, datos: true },
         title: 'Errores',
+        canDeactivate: [confirmarSalida],
         loadComponent: () => import('./features/errores/errores').then((m) => m.Errores),
       },
       {

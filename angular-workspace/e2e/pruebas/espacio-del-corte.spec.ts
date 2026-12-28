@@ -88,7 +88,7 @@ test.describe('Espacio del corte (rediseño, incremento 4a)', () => {
 
     await expect(page).toHaveURL(/\/cortes\/7\/erp$/);
     await expect(page.getByText('Consulta: las acciones sobre el archivo para el ERP las hace quien opera.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Generar el archivo' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Generar/ })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Descargar' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Archivos de este corte' })).toBeVisible();
   });

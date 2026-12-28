@@ -7,6 +7,8 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { ConfirmacionEnBloque, Dinero, LiquidacionContraEstadoDeCuenta } from '../../core/api/contrato';
 import { Dialogo } from '../../shared/dialogo/dialogo';
 import { Icono } from '../../shared/icono/icono';
+import { diagnosticoDe } from '../../core/http/problema';
+import { Diagnostico } from '../../shared/diagnostico/diagnostico';
 
 /**
  * Qué se confirma en bloque: todas las que cuadran, con el conteo y el monto del backend, o las elegidas, cada una con su
@@ -20,18 +22,16 @@ export type QueConfirmar =
       confirmar: () => Promise<ConfirmacionEnBloque>;
     };
 
-/** Lo que devuelve el diálogo: lo que hizo el backend, o el error que respondió. Sin nada, se canceló. */
-export type ResultadoDelBloque = { hecho: ConfirmacionEnBloque } | { error: unknown };
-
 /**
  * Confirmar en bloque las liquidaciones que cuadran al centavo (OPA-087; RB-49; AP-372). Quien confirma declara que
- * revisó el estado de cuenta: sin marcarlo no se puede confirmar. Mientras se confirma, el diálogo no se cierra.
+ * revisó el estado de cuenta: sin marcarlo no se puede confirmar. Mientras se confirma, el diálogo no se cierra; si falla, lo
+ * explica dentro.
  */
 @Component({
   selector: 'conc-confirmar-en-bloque',
   imports: [Dialogo, ImportePipe, ReactiveFormsModule, MatButtonModule, MatCheckboxModule, Icono],
   template: `
-    <conc-dialogo #marco [titulo]="titulo" [ocupado]="confirmando()">
+    <conc-dialogo #marco [titulo]="titulo" [ocupado]="confirmando()" [error]="fallo()">
       <p>
         Cada una queda conciliada con el banco y registrada a su nombre en la auditoría. Las que tienen otro monto o varias
         acreditaciones no entran.
@@ -66,7 +66,7 @@ export type ResultadoDelBloque = { hecho: ConfirmacionEnBloque } | { error: unkn
       }
       <ng-container ngProjectAs="[dialogo-acciones]">
         <button mat-button type="button" [disabled]="confirmando()" (click)="marco.pedirCierre()">Cancelar</button>
-        <button mat-flat-button type="button" [disabled]="confirmando()" (click)="confirmar()">
+        <button mat-flat-button type="button" [disabled]="confirmando()" [disabledInteractive]="true" (click)="confirmar()">
           {{ confirmando() ? 'Confirmando…' : cuantas === 1 ? 'Confirmar la liquidación' : 'Confirmar las ' + cuantas }}
         </button>
       </ng-container>
@@ -88,13 +88,10 @@ export type ResultadoDelBloque = { hecho: ConfirmacionEnBloque } | { error: unkn
       overflow: auto;
       padding-left: var(--conc-espacio-5);
     }
-    .error {
-      color: var(--conc-peligro);
-    }
   `,
 })
 export class ConfirmarEnBloque {
-  private readonly dialogo = inject<MatDialogRef<ConfirmarEnBloque, ResultadoDelBloque>>(MatDialogRef);
+  private readonly dialogo = inject<MatDialogRef<ConfirmarEnBloque, ConfirmacionEnBloque>>(MatDialogRef);
   protected readonly datos = inject<QueConfirmar>(MAT_DIALOG_DATA);
   protected readonly cero: Dinero = '0.00';
   protected readonly cuantas = this.datos.tipo === 'todas' ? this.datos.cuantas : this.datos.lineas.length;
@@ -108,18 +105,24 @@ export class ConfirmarEnBloque {
   protected readonly revisado = new FormControl(false, { nonNullable: true, validators: [Validators.requiredTrue] });
   protected readonly sinRevisar = signal(false);
   protected readonly confirmando = signal(false);
+  protected readonly fallo = signal<Diagnostico | null>(null);
 
   protected async confirmar(): Promise<void> {
+    if (this.confirmando()) {
+      return;
+    }
     if (!this.revisado.value) {
       this.sinRevisar.set(true);
       return;
     }
     this.sinRevisar.set(false);
     this.confirmando.set(true);
+    this.fallo.set(null);
     try {
-      this.dialogo.close({ hecho: await this.datos.confirmar() });
+      this.dialogo.close(await this.datos.confirmar());
     } catch (error) {
-      this.dialogo.close({ error });
+      this.fallo.set(diagnosticoDe(error));
+      this.confirmando.set(false);
     }
   }
 }
