@@ -1,3 +1,4 @@
+import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -395,7 +396,7 @@ describe('EstadoCuenta', () => {
     const { elemento } = await abrir(false, cuadra);
 
     // Las notas van con el control, en la misma columna (UXC-25)
-    const control = elemento.querySelector('.principal') as HTMLElement;
+    const control = elemento.querySelector('.resumen') as HTMLElement;
     expect(control.querySelector('.veredicto')?.classList).toContain('cuadra');
     // Con propuestas, sin contradecir a la etapa 2 (AP-372): los montos cuadran, pero falta confirmar cada pago
     expect(control.querySelector('.veredicto')?.textContent).toContain('Los montos cuadran');
@@ -838,19 +839,28 @@ describe('EstadoCuenta', () => {
     expect(boton(elemento, 'Ninguno es el pago')).toBeUndefined();
   });
 
-  it('CP-RNF070-44 los resultados en 0 van en una línea y la acreditación, con su documento, en otra, con el origen de la fecha para el lector', async () => {
+  it('CP-RNF070-44 la acreditación va con su documento en una línea, con el origen de la fecha para el lector', async () => {
     const { elemento } = await abrir(true);
 
-    const resultados = Array.from(elemento.querySelectorAll('.resultados dt')).map((dt) => dt.textContent?.trim());
-    expect(resultados).toEqual(['Por confirmar', 'Varias acreditaciones']);
-    expect(elemento.querySelector('.sin-casos')?.textContent).toBe(
-      'Sin casos: conciliadas con el banco, conciliadas con diferencia, por cruzar, con otro monto, sin acreditación, ' +
-        'pendientes legítimos y rechazadas.',
-    );
     // Todas las filas miden lo mismo: la fecha y el documento, en una línea (F24, AP-489)
     expect(celda(liquidaciones(elemento)[0], 'Acreditación')).toBe('26-nov-2026 · DOC-SINT-0');
     expect(elemento.querySelector('table td .solo-lector')?.textContent).toMatch(/^ · del (estado de cuenta|archivo del liquidador)$/);
     expect(elemento.querySelector('.nota-de-la-tabla')?.textContent).toContain('La fecha de pago viene del estado de cuenta');
+  });
+
+  it('CP-RNF070-297 cuántas liquidaciones hay de cada resultado lo dicen solo las tarjetas, con los nombres del catálogo (M02)', async () => {
+    const { elemento } = await abrir(true);
+
+    expect(elemento.textContent).not.toContain('Liquidaciones por resultado');
+    expect(elemento.querySelector('.resumen conc-control')).not.toBeNull();
+    const nombres = Array.from(elemento.querySelectorAll('conc-tarjetas-de-grupo .nombre')).map((nombre) =>
+      nombre.textContent?.replace('Pide acción:', '').trim(),
+    );
+    const delCatalogo = [
+      estadoLegible('estado-cuenta', 'PROPUESTA').etiqueta,
+      ...['AMARILLO', 'ROJO', 'VERDE', 'GRIS'].map((color) => estadoLegible('semaforo-estado-cuenta', color).etiqueta),
+    ];
+    expect([...nombres].sort()).toEqual([...delCatalogo].sort());
   });
 
   it('CP-RNF070-44 los créditos sin liquidación se pliegan, se buscan y se muestran de 20 en 20, sin contar lo filtrado', async () => {

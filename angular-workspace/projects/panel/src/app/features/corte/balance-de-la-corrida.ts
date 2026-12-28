@@ -1,40 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { Corrida, CorridaResumen, MontosDeCorrida } from '../../core/api/contrato';
+import { Corrida, CorridaResumen } from '../../core/api/contrato';
 import {
   BarraDeComposicion,
   SegmentoDeComposicion,
-  TonoDeSegmento,
 } from '../../shared/barra-de-composicion/barra-de-composicion';
 import { RouterLink } from '@angular/router';
 import { Alerta } from '../../shared/alerta/alerta';
 import { CifraDelControl, Control } from '../../shared/control/control';
-import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
+import { delVale, enVales, EXCLUIDOS, TERMINOS_DE_LA_ECUACION } from '../../shared/estado/terminos-de-la-ecuacion';
 import { formatearImporte } from '../../shared/formato/formatos';
 import { FechaHoraPipe } from '../../shared/formato/fecha-hora-pipe';
 import { NOMBRE_DEL_TIPO } from './etapas-del-corte';
-
-type Clave = keyof MontosDeCorrida;
-
-/** El nombre de un término: el del estado del vale que cuenta (EST-02), del catálogo, como en la lista de vales (F12). */
-const delVale = (codigo: string): string => estadoLegible('voucher', codigo).etiqueta;
-
-/** No son vales: líneas del archivo que se guardan, pero no suman (VF-08). */
-const EXCLUIDOS = 'Registros excluidos';
-
-/**
- * Los términos de la ecuación de control, en el orden en que se muestran, con el color de su segmento y el estado del
- * vale que cuentan (EST-02), para llevar a sus vales; los excluidos no son vales y no llevan a ninguna lista.
- */
-const TERMINOS: readonly (readonly [Clave, string, TonoDeSegmento, string | null])[] = [
-  ['conciliadas', delVale('CONCILIADA'), 'exito', 'CONCILIADA'],
-  ['pendientesLegitimas', delVale('PENDIENTE_LEGITIMA'), 'neutro', 'PENDIENTE_LEGITIMA'],
-  ['esperandoBanco', delVale('NORMALIZADA'), 'informacion', 'NORMALIZADA'],
-  ['propuestasDebiles', delVale('PROPUESTA_DEBIL'), 'advertencia', 'PROPUESTA_DEBIL'],
-  ['erroresAbiertos', delVale('NO_CUADRADA'), 'peligro', 'NO_CUADRADA'],
-  ['sobrantes', delVale('SOBRANTE'), 'advertencia', 'SOBRANTE'],
-  ['excluidos', EXCLUIDOS, 'neutro', null],
-  ['rechazadas', delVale('RECHAZADA'), 'neutro', 'RECHAZADA'],
-];
 
 /**
  * Qué quiere decir cada término que no se explica solo, en una frase (F24). De su fuente: el glosario (DEC-001), el
@@ -58,10 +34,6 @@ const DEFINICIONES: readonly { termino: string; que: string }[] = [
     que: 'Líneas del archivo que no son vales, como las cabeceras y los totales: se guardan, pero no suman.',
   },
 ];
-
-function vales(conteo: number): string {
-  return conteo === 1 ? '1 vale' : `${conteo} vales`;
-}
 
 /** «a, b y c»: los nombres de los términos sin vales, para decirlos en una frase. */
 function enUnaFrase(nombres: string[]): string {
@@ -115,11 +87,11 @@ export class BalanceDeLaCorrida {
     }
     const { totalRegistros, totalMonto, diferencia, ecuacionOk } = resultados;
     return [
-      { etiqueta: 'Declarado por el liquidador', valor: formatearImporte(totalMonto), detalle: vales(totalRegistros) },
+      { etiqueta: 'Declarado por el liquidador', valor: formatearImporte(totalMonto), detalle: enVales(totalRegistros) },
       {
         etiqueta: 'Diferencia contra lo declarado',
         valor: formatearImporte(diferencia.monto),
-        detalle: vales(diferencia.conteo),
+        detalle: enVales(diferencia.conteo),
         destacada: !ecuacionOk,
       },
     ];
@@ -132,7 +104,7 @@ export class BalanceDeLaCorrida {
     }
     const corteId = this.corteId();
     // Lleva a los vales que hoy están en ese estado: la cifra es la de la corrida y la lista, la de ahora
-    return TERMINOS.map(([clave, texto, tono, estado]) => ({
+    return TERMINOS_DE_LA_ECUACION.map(([clave, texto, tono, estado]) => ({
       texto,
       conteo: resultados[clave],
       monto: montos[clave],

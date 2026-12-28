@@ -20,7 +20,6 @@ import {
   EstadoDeCuenta as EstadoDeCuentaDeLaApi,
   LiquidacionContraEstadoDeCuenta,
   OrigenFechaPago,
-  ResumenEstadoDeCuenta,
   SemaforoContraEstadoDeCuenta,
 } from '../../core/api/contrato';
 import { EstadoDeCuentaApi } from '../../core/api/estado-de-cuenta-api';
@@ -116,27 +115,9 @@ function cuadra(linea: LiquidacionContraEstadoDeCuenta): boolean {
   );
 }
 
-/** Los resultados de las liquidaciones, en el orden del resumen, con su conteo del servidor. */
-const RESULTADOS: readonly { nombre: string; conteo: (resumen: ResumenEstadoDeCuenta) => number }[] = [
-  { nombre: 'Por confirmar', conteo: (resumen) => resumen.propuestas },
-  { nombre: 'Conciliadas con el banco', conteo: (resumen) => resumen.confirmadas },
-  { nombre: 'Conciliadas con diferencia', conteo: (resumen) => resumen.confirmadasConDiferencia },
-  { nombre: 'Por cruzar', conteo: (resumen) => resumen.porCruzar },
-  { nombre: 'Con otro monto', conteo: (resumen) => resumen.conDiferencia },
-  { nombre: 'Varias acreditaciones', conteo: (resumen) => resumen.colisiones },
-  { nombre: 'Sin acreditación', conteo: (resumen) => resumen.sinAcreditacion },
-  { nombre: 'Pendientes legítimos', conteo: (resumen) => resumen.pendientesLegitimos },
-  { nombre: 'Rechazadas', conteo: (resumen) => resumen.rechazadas },
-];
-
 /** En minúsculas y sin tildes: «Única» encuentra «UNICA», como vienen los conceptos del banco. */
 function sinTildes(texto: string): string {
   return texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-}
-
-/** «a, b y c». */
-function enumerar(partes: readonly string[]): string {
-  return partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`;
 }
 
 @Component({
@@ -239,7 +220,7 @@ export class EstadoCuenta implements OnInit, SalidaConfirmable {
     const semaforo = resumen?.semaforo;
     return [
       ...(resumen && resumen.propuestas > 0
-        ? [{ valor: 'POR_CONFIRMAR', texto: 'Por confirmar', conteo: resumen.propuestas }]
+        ? [{ valor: 'POR_CONFIRMAR', texto: estadoLegible('estado-cuenta', 'PROPUESTA').etiqueta, conteo: resumen.propuestas }]
         : []),
       { valor: '', texto: 'Todas' },
       ...conLasVaciasAlFinal(
@@ -457,25 +438,6 @@ export class EstadoCuenta implements OnInit, SalidaConfirmable {
         linea.resultado === 'PROPUESTA' || (linea.resultado === 'COLISION' && linea.creditos !== null),
     }),
   );
-  /**
-   * Los resultados con casos, con el conteo del servidor, y los que están en 0 en una línea (plan de la iteración 2,
-   * 1.12). Solo se separan los ceros: no se cuenta ni se suma nada.
-   */
-  protected readonly resultados = computed(() => {
-    const resumen = this.vista()?.resumen;
-    if (!resumen) {
-      return { conCasos: [], sinCasos: null };
-    }
-    const conCasos = RESULTADOS.filter((resultado) => resultado.conteo(resumen) > 0).map((resultado) => ({
-      nombre: resultado.nombre,
-      conteo: resultado.conteo(resumen),
-    }));
-    const sinCasos = RESULTADOS.filter((resultado) => resultado.conteo(resumen) === 0).map((resultado) =>
-      resultado.nombre.toLowerCase(),
-    );
-    return { conCasos, sinCasos: sinCasos.length === 0 ? null : `${enumerar(sinCasos)}.` };
-  });
-
   /** La búsqueda en los créditos sin liquidación, por concepto o documento, sobre la lista que ya llegó (I2-D9). */
   protected readonly busquedaDeCreditos = new FormControl('', { nonNullable: true });
   private readonly textoDeCreditos = toSignal(

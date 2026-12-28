@@ -529,6 +529,7 @@ Modificador común `.tabla--financiera` de `.tabla`, con la densidad `.tabla--co
 4. **Orden de las columnas:** primero las que deciden y después el detalle. En el estado de cuenta, «Valor a pagar», «Acreditado», «Diferencia» y «Resultado» van antes que el cálculo, que se despliega en la misma fila.
 5. **Pie de totales:** en el paso «Dato», solo si el contrato trae los totales. El panel no suma.
 6. **Acciones de fila:** una visible por fila; el resto, en «Más acciones» (`conc-acciones-de-fila`, que es un `mat-menu`, u hoja inferior en el estrecho).
+   - En Cortes, la visible es «Preparar» si se puede y, si no, «Ver corte», con el mismo ancho en todas las filas: el menú queda siempre en el mismo lugar. El motivo de no poder preparar va bajo «Archivos por preparar», no junto al botón.
 7. **Diagnóstico:** en una línea, con puntos suspensivos. El detalle va en el panel lateral. En Errores, el motivo y el diagnóstico van en una sola columna, «Motivo y diagnóstico», con el motivo en seminegrita (F5; AP-486).
 8. **Filas:**
    - la fila elegida lleva fondo Azul VERIS suave y borde, con la casilla marcada o `aria-selected`;

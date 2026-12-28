@@ -127,35 +127,49 @@
               }
             </th>
             <td><conc-estado dominio="corte" [codigo]="corte.estado" /></td>
-            <td class="numero">{{ corte.insumosPorConciliar }}</td>
+            @let preparable = sePuedePreparar(corte);
+            <td class="numero">
+              {{ corte.insumosPorConciliar }}
+              @if (puedeOperar() && corte.estado === 'ABIERTO') {
+                @if (motivoParaNoPreparar(corte); as motivo) {
+                  <span class="motivo motivo-de-la-fila">{{ motivo }}</span>
+                }
+              }
+            </td>
             <td>
               @if (corte.ultimaCorridaEstado; as estado) {
-                <conc-estado dominio="corrida" [codigo]="estado" />
-                <span class="texto-secundario numero-de-corrida">Corrida {{ corte.ultimaCorridaId }}</span>
+                <span class="ultima-corrida">
+                  <conc-estado dominio="corrida" [codigo]="estado" />
+                  <span class="texto-secundario">Corrida {{ corte.ultimaCorridaId }}</span>
+                </span>
               } @else {
                 <span class="texto-secundario">Ninguna</span>
               }
             </td>
             <td class="acciones fija-al-final">
-              @if (puedeOperar() && corte.estado === 'ABIERTO') {
-                @let motivo = motivoParaNoPreparar(corte);
+              <!-- Dos lugares fijos: la acción de la fila y, siempre al final, las demás (M12; DESIGN.md, Tablas, regla 6) -->
+              @if (preparable) {
                 @let enviando = preparando() === corte.corteId;
                 <!-- Mientras se envía, «Preparando…» y sin responder a otro clic (F10, AP-476) -->
                 <button
                   mat-stroked-button
                   type="button"
-                  [disabled]="motivo !== null || enviando"
+                  class="accion-de-la-fila"
+                  [disabled]="enviando"
                   [disabledInteractive]="true"
-                  [attr.aria-describedby]="motivo ? 'motivo-preparar-' + corte.corteId : null"
                   (click)="preparar(corte)"
                 >
                   {{ enviando ? 'Preparando…' : 'Preparar' }}
                 </button>
-                @if (motivo) {
-                  <span [id]="'motivo-preparar-' + corte.corteId" class="motivo">{{ motivo }}</span>
-                }
+              } @else {
+                <a mat-stroked-button class="accion-de-la-fila" [routerLink]="['/cortes', corte.corteId]"
+                  >Ver corte<span class="solo-lector">: {{ nombreDeLaFila(corte) }}</span></a
+                >
               }
-              <conc-acciones-de-fila [acciones]="acciones(corte)" [fila]="nombreDeLaFila(corte)" />
+              @let demas = acciones(corte);
+              @if (demas.length > 0) {
+                <conc-acciones-de-fila [acciones]="demas" [fila]="nombreDeLaFila(corte)" [soloMenu]="true" />
+              }
             </td>
           </tr>
         } @empty {
@@ -172,6 +186,10 @@
 
 @if (corrida(); as actual) {
   @if (actual.estado !== 'EN_EJECUCION') {
-    <conc-resultado-de-corrida [corrida]="actual" />
+    <conc-resultado-de-corrida
+      [corrida]="actual"
+      [corteId]="corteDeLaCorrida()?.corteId ?? null"
+      [abierta]="resultadoPedido()"
+    />
   }
 }

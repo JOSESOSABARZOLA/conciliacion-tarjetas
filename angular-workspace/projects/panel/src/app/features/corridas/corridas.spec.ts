@@ -106,6 +106,23 @@ describe('Corridas', () => {
     expect(filas[1].querySelector('a.periodo')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('12 al 16-nov-2026');
     expect(elemento.textContent).not.toContain('17-nov-2026');
   });
+
+  it('CP-RNF070-300 cada fila lleva una acción y su menú; el motivo de no preparar va bajo «Archivos por preparar» (M12)', async () => {
+    const conArchivos: CorteDeBanco = { ...CORTE_7, corteId: 8, insumosPorConciliar: 2, ultimaCorridaId: null, ultimaCorridaEstado: null };
+    const abierto: CorteDeBanco = { ...CORTE_7, estado: 'ABIERTO', insumosPorConciliar: 0, ultimaCorridaId: 15, ultimaCorridaEstado: 'COMPLETADA' };
+    const elemento = await cortesCon(undefined, [conArchivos, abierto, { ...abierto, corteId: 6, estado: 'CERRADO' }]);
+    const filas = Array.from(elemento.querySelectorAll('tbody tr'));
+    const visible = filas.map((fila) => /Preparar|Ver corte/.exec(fila.querySelector('.accion-de-la-fila')?.textContent ?? '')?.[0]);
+
+    expect(visible).toEqual(['Preparar', 'Ver corte', 'Ver corte']);
+    expect(filas.map((fila) => fila.querySelectorAll('.acciones .accion-de-la-fila, .acciones [mat-icon-button]').length)).toEqual([2, 2, 2]);
+    expect(filas.map((fila) => fila.children[2].querySelector('.motivo')?.textContent ?? null)).toEqual([
+      null,
+      'Sin archivos nuevos que preparar',
+      null,
+    ]);
+    expect(elemento.querySelector('td.acciones .motivo')).toBeNull();
+  });
 });
 
 describe('Corridas: el avance y el fallo (incremento 4c)', () => {

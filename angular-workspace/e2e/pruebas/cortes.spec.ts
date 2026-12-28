@@ -4,7 +4,7 @@ import { CORRIDA_15 } from '../datos/corte-de-ejemplo';
 import { conApiSintetica } from '../soporte/api-sintetica';
 
 test.describe('Cortes y corridas (rediseño, plan §7)', () => {
-  test('CP-RNF070-18 el liquidador se elige con botones y «Preparar» deshabilitado dice por qué', async ({ page }) => {
+  test('CP-RNF070-18 el liquidador se elige con botones y si un corte no se puede preparar, se dice por qué bajo sus archivos', async ({ page }) => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLosCortes());
     await page.goto('/corridas');
 
@@ -15,10 +15,16 @@ test.describe('Cortes y corridas (rediseño, plan §7)', () => {
     const filas = page.locator('tbody tr');
     await expect(filas).toHaveCount(3);
     await expect(filas.nth(0).getByRole('button', { name: 'Preparar' })).toBeEnabled();
-    const sinArchivos = filas.nth(1).getByRole('button', { name: 'Preparar' });
-    await expect(sinArchivos).toBeDisabled();
-    await expect(sinArchivos).toHaveAccessibleDescription('Sin archivos nuevos que preparar');
-    await expect(filas.nth(2).getByRole('button', { name: 'Preparar' })).toHaveCount(0);
+    // M12: la acción y su menú, en el mismo lugar en todas las filas
+    await expect(filas.nth(1).getByRole('cell').nth(1)).toContainText('Sin archivos nuevos que preparar');
+    for (const fila of [filas.nth(1), filas.nth(2)]) {
+      await expect(fila.getByRole('button', { name: 'Preparar' })).toHaveCount(0);
+      await expect(fila.getByRole('link', { name: /^Ver corte/ })).toBeVisible();
+    }
+    const menus = page.getByRole('button', { name: /^Más acciones del corte/ });
+    await expect(menus).toHaveCount(3);
+    const lugares = await menus.evaluateAll((botones) => botones.map((boton) => Math.round(boton.getBoundingClientRect().x)));
+    expect(new Set(lugares).size).toBe(1);
     expect(sinRespuesta).toEqual([]);
   });
 
@@ -27,10 +33,10 @@ test.describe('Cortes y corridas (rediseño, plan §7)', () => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLosCortes());
     await page.goto('/corridas');
 
-    const disparador = page.getByRole('button', { name: /Acciones del corte del 12 al 16-nov-2026/ });
+    const disparador = page.getByRole('button', { name: /acciones del corte del 12 al 16-nov-2026/ });
     await disparador.click();
-    const hoja = page.getByRole('dialog', { name: /^Acciones del corte del 12 al 16-nov-2026/ });
-    await expect(hoja.getByRole('heading', { level: 2 })).toContainText('Acciones del corte del 12 al 16-nov-2026');
+    const hoja = page.getByRole('dialog', { name: /^Más acciones del corte del 12 al 16-nov-2026/ });
+    await expect(hoja.getByRole('heading', { level: 2 })).toContainText('Más acciones del corte del 12 al 16-nov-2026');
     await expect(page.getByRole('menuitem')).toHaveCount(0);
     await hoja.getByRole('button', { name: 'Ver resultado' }).click();
     await expect(hoja).toHaveCount(0);
@@ -43,12 +49,13 @@ test.describe('Cortes y corridas (rediseño, plan §7)', () => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLosCortes());
     await page.goto('/corridas');
 
-    await page.getByRole('button', { name: /Acciones del corte del 12 al 16-nov-2026/ }).click();
+    await page.getByRole('button', { name: /acciones del corte del 12 al 16-nov-2026/ }).click();
     await page.getByRole('menuitem', { name: 'Ver resultado' }).click();
     const resultado = page.getByRole('region', { name: 'Corrida 15' });
     await expect(resultado).toContainText('La ecuación de control cuadra');
-    await expect(resultado.locator('tbody tr').first()).toContainText('19');
+    await expect(resultado.locator('tbody tr').first()).toContainText('5');
     await expect(resultado).toContainText('USD 4.910,44');
+    await expect(resultado).toContainText('19 vales');
     expect(sinRespuesta).toEqual([]);
   });
 
@@ -98,10 +105,10 @@ test.describe('Cortes y corridas (rediseño, plan §7)', () => {
     const { sinRespuesta } = await conApiSintetica(page, apiDeLosCortes());
     await page.goto('/corridas');
 
-    const disparador = page.getByRole('button', { name: /^Acciones del? / }).first();
+    const disparador = page.getByRole('button', { name: /^Más acciones del? / }).first();
     await disparador.click();
     const hoja = page.locator('conc-hoja-de-acciones');
-    await expect(hoja.getByRole('heading', { level: 2 })).toHaveText(/^Acciones del? /);
+    await expect(hoja.getByRole('heading', { level: 2 })).toHaveText(/^Más acciones del? /);
     await expect(hoja.locator('.asa')).toBeVisible();
     await expect(hoja.locator('.lista button:not([disabled])').first()).toBeFocused();
     const radio = await page.locator('.hoja-de-acciones .mat-bottom-sheet-container').evaluate((caja) => getComputedStyle(caja).borderTopLeftRadius);
@@ -119,7 +126,7 @@ test.describe('Cortes y corridas (rediseño, plan §7)', () => {
       await page.setViewportSize({ width: ancho, height: alto });
       const { sinRespuesta } = await conApiSintetica(page, apiDeLosCortes());
       await page.goto('/corridas');
-      await page.getByRole('button', { name: /Acciones del corte del 12 al 16-nov-2026/ }).click();
+      await page.getByRole('button', { name: /acciones del corte del 12 al 16-nov-2026/ }).click();
       if (ancho < 720) {
         await page.locator('conc-hoja-de-acciones').getByRole('button', { name: 'Ver resultado' }).click();
       } else {
