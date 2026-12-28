@@ -31,10 +31,11 @@ import { escribirLista, EsquemaDeLista, leerLista } from '../../shared/estado-de
 import { Filtros } from '../../shared/filtros/filtros';
 import { Comparador, FilaDeComparacion } from '../../shared/comparador/comparador';
 import { formatearFecha } from '../../shared/formato/formatos';
-import { Paginacion } from '../../shared/paginacion/paginacion';
+import { Paginacion, TAMANOS_DE_PAGINA } from '../../shared/paginacion/paginacion';
+import { CabeceraOrdenable } from '../../shared/tablas/cabecera-ordenable';
+import { AccionDeFila, AccionesDeFila } from '../../shared/acciones-de-fila/acciones-de-fila';
+import { nombreDelCampo } from './nombres-de-los-campos';
 import { Alerta } from '../../shared/alerta/alerta';
-
-const TAMANO = 50;
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -48,6 +49,8 @@ const LISTA_EN_LA_DIRECCION = {
   usuario: { tipo: 'patron', parametro: 'usuario', patron: /^\d{1,9}$/ },
   liquidador: { tipo: 'patron', parametro: 'liquidador', patron: /^\d{1,9}$/ },
   eventos: { tipo: 'patron', parametro: 'eventos', patron: /^[A-Z0-9_]{1,60}(,[A-Z0-9_]{1,60}){0,19}$/ },
+  orden: { tipo: 'opcion', parametro: 'sort', opciones: ['createdAt,desc', 'createdAt,asc'] },
+  tamano: { tipo: 'numero', parametro: 'size', opciones: TAMANOS_DE_PAGINA },
   pagina: { tipo: 'pagina', parametro: 'page' },
 } as const satisfies EsquemaDeLista;
 
@@ -77,6 +80,8 @@ function esObjeto(valor: unknown): valor is Record<string, unknown> {
   providers: [proveerFechas()],
   imports: [
     Alerta,
+    AccionesDeFila,
+    CabeceraOrdenable,
     Paginacion,
     MatDatepickerModule,
     TarjetaDeDiagnostico,
@@ -104,6 +109,11 @@ function esObjeto(valor: unknown): valor is Record<string, unknown> {
     }
     .codigo {
       color: var(--conc-texto-secundario);
+      overflow-wrap: anywhere;
+    }
+    td .codigo {
+      font-size: var(--conc-tamano-leyenda);
+      line-height: var(--conc-interlinea-leyenda);
     }
     .ficha {
       display: grid;
@@ -136,6 +146,11 @@ export class Auditoria implements OnInit {
   private readonly router = inject(Router);
   private readonly descargas = inject(DescargaArchivoService);
   private readonly enLaDireccion = leerLista(this.ruta.snapshot.queryParamMap, LISTA_EN_LA_DIRECCION);
+  /** Las filas por página, en la dirección (N10). */
+  protected readonly tamanos = TAMANOS_DE_PAGINA;
+  private readonly tamano = signal(this.enLaDireccion.tamano);
+  /** El orden que se pide al servidor, en la dirección (N08). */
+  protected readonly orden = signal(this.enLaDireccion.orden);
   protected readonly preparandoExcel = signal(false);
   protected readonly errorDelExcel = signal<Diagnostico | null>(null);
 
@@ -184,7 +199,8 @@ export class Auditoria implements OnInit {
     return claves.map((clave) => {
       const a = antes === null ? NO_SE_GUARDO : enTexto(antes[clave]);
       const b = despues === null ? NO_SE_GUARDO : enTexto(despues[clave]);
-      return { dato: clave, a, b, coincide: unLado ? null : a === b };
+      const nombre = nombreDelCampo(clave);
+      return { dato: nombre ?? clave, tecnico: nombre ? clave : undefined, a, b, coincide: unLado ? null : a === b };
     });
   });
 
@@ -230,9 +246,14 @@ export class Auditoria implements OnInit {
   }
 
 
-  /** Las entradas del contexto, para mostrarlas como lista. */
-  protected entradas(contexto: Record<string, string> | null): [string, string][] {
-    return Object.entries(contexto ?? {});
+  /** Las entradas del contexto, para mostrarlas como lista: con su nombre en palabras si se conoce (M17). */
+  protected entradas(contexto: Record<string, string> | null): { clave: string; nombre: string | null; valor: string }[] {
+    return Object.entries(contexto ?? {}).map(([clave, valor]) => ({ clave, nombre: nombreDelCampo(clave), valor }));
+  }
+
+  /** Lo demás que se puede hacer con un evento, en «Más acciones» (DESIGN.md, Tablas financieras, regla 6). */
+  protected masAcciones(evento: EventoDeAuditoria): AccionDeFila[] {
+    return [{ texto: 'Filtrar por este evento', ejecutar: () => void this.filtrarPorEvento(evento) }];
   }
 
   protected async buscar(): Promise<void> {
@@ -263,6 +284,16 @@ export class Auditoria implements OnInit {
     }
   }
 
+  protected cambiarTamano(tamano: number): void {
+    this.tamano.set(tamano);
+    void this.verPagina(0);
+  }
+
+  protected ordenar(orden: string): void {
+    this.orden.set(orden);
+    void this.verPagina(0);
+  }
+
   protected async verPagina(numero: number, escribir = true): Promise<void> {
     if (escribir) {
       const aplicados = this.aplicados();
@@ -275,6 +306,8 @@ export class Auditoria implements OnInit {
             usuario: aplicados.usuarioId === null ? null : String(aplicados.usuarioId),
             liquidador: aplicados.bancoId === null ? null : String(aplicados.bancoId),
             eventos: aplicados.acciones.length > 0 ? aplicados.acciones.join(',') : null,
+            orden: this.orden(),
+            tamano: this.tamano(),
             pagina: numero,
           },
           LISTA_EN_LA_DIRECCION,
@@ -282,7 +315,7 @@ export class Auditoria implements OnInit {
       });
     }
     try {
-      this.pagina.set(await firstValueFrom(this.api.buscar(this.aplicados(), numero, TAMANO)));
+      this.pagina.set(await firstValueFrom(this.api.buscar(this.aplicados(), numero, this.tamano(), this.orden())));
       this.error.set(null);
     } catch (error) {
       this.error.set(diagnosticoDe(error));

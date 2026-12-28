@@ -4,6 +4,8 @@ import { Icono } from '../icono/icono';
 /** Una fila del comparador: el dato en los dos lados y si coincide, según el servidor. */
 export interface FilaDeComparacion {
   dato: string;
+  /** El nombre técnico del dato, que se muestra al lado en monoespaciada (el antes y el después de la auditoría, M17). */
+  tecnico?: string;
   /** Los valores ya formateados (importes con la tubería `importe`, fechas con `fecha`). */
   a: string | null;
   b: string | null;
@@ -37,10 +39,13 @@ export interface FilaDeComparacion {
           </tr>
         </thead>
         <tbody>
-          @for (fila of ordenadas(); track fila.dato) {
+          @for (fila of ordenadas(); track fila.tecnico ?? fila.dato) {
             <tr [class.no-coincide]="fila.coincide === false">
               <th scope="row">
                 {{ fila.dato }}
+                @if (fila.tecnico) {
+                  <span class="mono tecnico">{{ fila.tecnico }}</span>
+                }
                 @if (fila.llave) {
                   <span class="llave">llave</span>
                 }
@@ -70,6 +75,9 @@ export interface FilaDeComparacion {
     .comparador th[scope='row'] {
       font-weight: var(--conc-peso-dato);
       color: var(--conc-texto-secundario);
+    }
+    .tecnico {
+      font-weight: var(--conc-peso-normal);
     }
     .valor {
       font-variant-numeric: tabular-nums;

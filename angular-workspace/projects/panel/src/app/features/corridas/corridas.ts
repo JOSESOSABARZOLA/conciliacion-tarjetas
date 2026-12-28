@@ -99,8 +99,7 @@ const VERBOS: Record<string, string> = {
       line-height: var(--conc-interlinea-cuerpo);
     }
     .numero-de-corrida {
-      display: block;
-      margin-top: var(--conc-espacio-1);
+      margin-left: var(--conc-espacio-2);
       font-size: var(--conc-tamano-ayuda);
       line-height: var(--conc-interlinea-ayuda);
     }

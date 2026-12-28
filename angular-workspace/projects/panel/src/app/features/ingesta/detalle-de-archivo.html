@@ -18,7 +18,7 @@
   <dt>Tamaño</dt>
   <dd class="numero">{{ conMiles(datos().archivo.tamanoBytes) }} bytes</dd>
   <dt>Huella SHA-256</dt>
-  <dd class="huella">{{ datos().archivo.hashSha256 }}</dd>
+  <dd><conc-copiable [valor]="datos().archivo.hashSha256" nombre="la huella completa" /></dd>
   @if (datos().archivo.archivoPadreId !== null) {
     <dt>Viene de la entrega</dt>
     <dd>{{ datos().archivo.archivoPadreId }}</dd>

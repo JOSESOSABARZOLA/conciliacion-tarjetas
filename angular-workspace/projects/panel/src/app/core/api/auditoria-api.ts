@@ -18,8 +18,8 @@ export interface FiltrosDeAuditoria {
 export class AuditoriaApi {
   private readonly http = inject(HttpClient);
 
-  buscar(filtros: FiltrosDeAuditoria, pagina: number, tamano: number): Observable<Pagina<EventoDeAuditoria>> {
-    const params = parametros(filtros).set('page', pagina).set('size', tamano);
+  buscar(filtros: FiltrosDeAuditoria, pagina: number, tamano: number, orden: string): Observable<Pagina<EventoDeAuditoria>> {
+    const params = parametros(filtros).set('page', pagina).set('size', tamano).set('sort', orden);
     return this.http.get<Pagina<EventoDeAuditoria>>(`${API}/auditoria`, { params });
   }
 

@@ -51,17 +51,17 @@
         />
       }
     } @else {
-      <div class="caja-tabla">
+      <div class="caja-tabla caja-tabla--larga">
         <!-- Lo que decide, primero; los textos largos, completos y al final (UXC-34; AP-489) -->
         <table class="tabla tabla--financiera" [class.tabla--con-casilla]="puedeOperar()">
-          <caption class="solo-lector">Sobrantes, del más reciente al más antiguo ({{ resultado.totalElements }})</caption>
+          <caption class="solo-lector">Sobrantes ({{ resultado.totalElements }})</caption>
           <thead>
             <tr>
               @if (puedeOperar()) {
                 <th scope="col"><span class="solo-lector">Elegir</span></th>
               }
-              <th scope="col">Fecha</th>
-              <th scope="col" class="numero">Valor (USD)</th>
+              <th scope="col" conc-ordenable campo="fecha" primero="desc" [orden]="orden()" (ordenar)="ordenar($event)">Fecha</th>
+              <th scope="col" class="numero" conc-ordenable campo="valor" primero="desc" [orden]="orden()" (ordenar)="ordenar($event)">Valor (USD)</th>
               <th scope="col">Estado</th>
               <th scope="col">Liquidador</th>
               <th scope="col">Documento del ERP</th>
@@ -115,7 +115,7 @@
           </tbody>
         </table>
       </div>
-      <conc-paginacion [pagina]="resultado" nombre="sobrantes" (cambio)="verPagina($event)" />
+      <conc-paginacion [pagina]="resultado" nombre="sobrantes" [tamanos]="tamanos" (cambio)="verPagina($event)" (cambioDeTamano)="cambiarTamano($event)" />
       @if (puedeOperar()) {
         <!-- La selección y su acción principal, fija abajo y anunciada (UXC-07; UXK-07) -->
         <conc-barra-de-seleccion [cuantos]="seleccion().size" nombre="sobrantes" (quitar)="quitarSeleccion()">

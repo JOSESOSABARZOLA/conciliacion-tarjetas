@@ -114,7 +114,7 @@ test.describe('Espacio del corte (rediseño, incremento 4a)', () => {
     expect(sinRespuesta).toEqual([]);
   });
 
-  test('CP-RNF070-165 la tabla de vales deja vale, estado y valor primero, «Ver detalle» a la vista y el encabezado fijo en su caja (F24, AP-454)', async ({ page }) => {
+  test('CP-RNF070-165 la tabla de vales deja vale, estado y valor primero, el vale a la vista y el encabezado fijo en su caja (F24, AP-454)', async ({ page }) => {
     const { sinRespuesta } = await conApiSintetica(page, apiDelCorte7());
     await page.setViewportSize({ width: 1024, height: 700 });
     await page.goto('/cortes/7/vales');
@@ -124,11 +124,12 @@ test.describe('Espacio del corte (rediseño, incremento 4a)', () => {
     await expect(tabla.locator('thead th').nth(2)).toHaveText('Valor (USD)');
 
     const caja = page.locator('.caja-tabla--larga');
-    const bordeDerecho = await caja.evaluate((nodo) => nodo.getBoundingClientRect().right);
     expect(await caja.evaluate((nodo) => nodo.scrollWidth > nodo.clientWidth)).toBe(true);
-    const detalle = tabla.getByRole('link', { name: /^Ver detalle del vale/ }).first();
-    const antes = await detalle.boundingBox();
-    expect(antes && antes.x + antes.width <= bordeDerecho).toBe(true);
+    // Desplazada a lo ancho, el número del vale, que abre su detalle, sigue a la vista (N07)
+    await caja.evaluate((nodo) => nodo.scrollTo({ left: nodo.scrollWidth }));
+    const bordeIzquierdo = await caja.evaluate((nodo) => nodo.getBoundingClientRect().left);
+    const vale = await tabla.locator('tbody .abre-detalle').first().boundingBox();
+    expect(vale && vale.x >= bordeIzquierdo && vale.x < bordeIzquierdo + 60).toBe(true);
 
     // Desplazada la caja hacia abajo, el encabezado sigue arriba de ella
     await caja.evaluate((nodo) => nodo.scrollTo({ top: nodo.scrollHeight }));

@@ -78,33 +78,46 @@
           <button mat-button type="button" (click)="limpiar()">Limpiar filtros</button>
         </conc-estado-vacio>
       } @else {
-        <div class="caja-tabla">
-          <table class="tabla">
+        <div class="caja-tabla caja-tabla--larga">
+          <table class="tabla tabla--financiera">
             <caption class="solo-lector">
-              Eventos, del más reciente al más antiguo ({{ resultado.totalElements }})
+              Eventos ({{ resultado.totalElements }})
             </caption>
             <thead>
               <tr>
-                <th scope="col">Fecha y hora</th>
-                <th scope="col">Usuario</th>
-                <th scope="col">Liquidador</th>
+                <th scope="col">Número</th>
+                <th scope="col" conc-ordenable campo="createdAt" primero="desc" [orden]="orden()" (ordenar)="ordenar($event)">Fecha y hora</th>
                 <th scope="col">Evento</th>
-                <th scope="col">Objeto</th>
-                <th scope="col"><span class="solo-lector">Acciones</span></th>
+                <th scope="col" class="secundaria">Usuario</th>
+                <th scope="col" class="secundaria">Liquidador</th>
+                <th scope="col" class="secundaria">Objeto</th>
+                <th scope="col" class="fija-al-final secundaria">Acciones</th>
               </tr>
             </thead>
             <tbody>
               @for (evento of resultado.content; track evento.id) {
                 <tr [class.elegida]="detalle()?.id === evento.id">
+                  <!-- El número abre su detalle, también con el panel al lado, cuando «Ver detalle» no está (M17) -->
+                  <th scope="row">
+                    <button
+                      type="button"
+                      class="abre-detalle mono"
+                      [attr.aria-label]="evento.id + ': ver el evento junto a la lista'"
+                      [attr.aria-current]="detalle()?.id === evento.id ? 'true' : null"
+                      (click)="verDetalle(evento)"
+                    >
+                      {{ evento.id }}
+                    </button>
+                  </th>
                   <td class="fecha">{{ evento.createdAt | fechaHora }}</td>
-                  <td>{{ evento.usuario }}</td>
-                  <td>{{ nombreDelBanco(evento.bancoId) }}</td>
-                  <td class="texto-corto">
+                  <td>
                     {{ evento.accionDescripcion }}
                     <div class="mono codigo">{{ evento.accion }}</div>
                   </td>
-                  <td class="mono">{{ evento.tabla ? evento.tabla + ' #' + evento.registroId : '—' }}</td>
-                  <td class="acciones">
+                  <td class="secundaria">{{ evento.usuario }}</td>
+                  <td class="secundaria">{{ nombreDelBanco(evento.bancoId) }}</td>
+                  <td class="mono secundaria">{{ evento.tabla ? evento.tabla + ' #' + evento.registroId : '—' }}</td>
+                  <td class="acciones fija-al-final secundaria">
                     <button
                       mat-button
                       type="button"
@@ -113,14 +126,14 @@
                     >
                       Ver detalle
                     </button>
-                    <button mat-button type="button" (click)="filtrarPorEvento(evento)">Filtrar por este evento</button>
+                    <conc-acciones-de-fila [acciones]="masAcciones(evento)" [fila]="'el evento ' + evento.id" [soloMenu]="true" />
                   </td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
-        <conc-paginacion [pagina]="resultado" nombre="registros de la auditoría" (cambio)="verPagina($event)" />
+        <conc-paginacion [pagina]="resultado" nombre="registros de la auditoría" [tamanos]="tamanos" (cambio)="verPagina($event)" (cambioDeTamano)="cambiarTamano($event)" />
       }
     }
   </section>
@@ -139,12 +152,21 @@
         <dt>Quién</dt>
         <dd>{{ evento.usuario }}</dd>
         <dt>Qué</dt>
-        <dd>{{ evento.accionDescripcion }} <span class="mono">({{ evento.accion }})</span></dd>
+        <dd>
+          {{ evento.accionDescripcion }}
+          <div class="mono codigo">{{ evento.accion }}</div>
+        </dd>
         <dt>Liquidador</dt>
         <dd>{{ nombreDelBanco(evento.bancoId) }}</dd>
-        @for (entrada of entradas(evento.contexto); track entrada[0]) {
-          <dt>{{ entrada[0] }}</dt>
-          <dd class="mono">{{ entrada[1] }}</dd>
+        @for (entrada of entradas(evento.contexto); track entrada.clave) {
+          <dt>
+            @if (entrada.nombre) {
+              {{ entrada.nombre }} <span class="mono codigo">{{ entrada.clave }}</span>
+            } @else {
+              <span class="mono">{{ entrada.clave }}</span>
+            }
+          </dt>
+          <dd class="mono">{{ entrada.valor }}</dd>
         }
       </dl>
       <!-- El antes y el después en una tabla con encabezados, con lo que cambió primero (UXS-15) -->
@@ -160,6 +182,10 @@
       } @else {
         <p class="sin-cambio texto-secundario">No se guardó el antes ni el después de este evento.</p>
       }
+    }
+    <!-- Con el panel al lado, las acciones de la fila están aquí -->
+    @if (detalle(); as evento) {
+      <button ngProjectAs="[panel-acciones]" mat-button type="button" (click)="filtrarPorEvento(evento)">Filtrar por este evento</button>
     }
   </conc-panel-lateral>
 </div>

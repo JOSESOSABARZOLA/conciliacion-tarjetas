@@ -19,8 +19,8 @@ export interface FiltrosDelHistorico {
 export class HistoricoApi {
   private readonly http = inject(HttpClient);
 
-  buscar(filtros: FiltrosDelHistorico, pagina: number, tamano: number): Observable<Pagina<ElementoDelHistorico>> {
-    const params = parametros(filtros).set('page', pagina).set('size', tamano);
+  buscar(filtros: FiltrosDelHistorico, pagina: number, tamano: number, orden: string): Observable<Pagina<ElementoDelHistorico>> {
+    const params = parametros(filtros).set('page', pagina).set('size', tamano).set('sort', orden);
     return this.http.get<Pagina<ElementoDelHistorico>>(`${API}/historico`, { params });
   }
 

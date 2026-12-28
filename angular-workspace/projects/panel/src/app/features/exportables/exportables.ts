@@ -15,7 +15,9 @@ import { CortesApi } from '../../core/api/cortes-api';
 import { ExportablesApi } from '../../core/api/exportables-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
-import { Paginacion } from '../../shared/paginacion/paginacion';
+import { Paginacion, TAMANOS_DE_PAGINA } from '../../shared/paginacion/paginacion';
+import { escribirLista, EsquemaDeLista, leerLista } from '../../shared/estado-de-lista/estado-de-lista';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Alerta } from '../../shared/alerta/alerta';
 
 const NOMBRE_DEL_TIPO: Record<TipoDeExportable, string> = {
@@ -23,7 +25,11 @@ const NOMBRE_DEL_TIPO: Record<TipoDeExportable, string> = {
   ERRORES_NO_CRUZADOS: 'Errores y no cruzados',
 };
 
-const TAMANO = 50;
+/** Las filas por página y la página del historial, en la dirección (N10); lo que no se reconoce se ignora (DEC-014). */
+const LISTA_EN_LA_DIRECCION = {
+  tamano: { tipo: 'numero', parametro: 'size', opciones: TAMANOS_DE_PAGINA },
+  pagina: { tipo: 'pagina', parametro: 'page' },
+} as const satisfies EsquemaDeLista;
 
 /**
  * SCR-015: los exportables del periodo (HU-052). El Excel de lo conciliado y el de los errores del corte se generan en
@@ -63,6 +69,12 @@ export class Exportables implements OnInit {
   private readonly api = inject(ExportablesApi);
   private readonly cortes = inject(CortesApi);
   private readonly descargas = inject(DescargaArchivoService);
+  private readonly ruta = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly enLaDireccion = leerLista(this.ruta.snapshot.queryParamMap, LISTA_EN_LA_DIRECCION);
+  /** Las filas por página, en la dirección (N10). */
+  protected readonly tamanos = TAMANOS_DE_PAGINA;
+  private readonly tamano = signal(this.enLaDireccion.tamano);
 
   /** Las dos descargas del corte, con lo que descargan y su formato (UXC-31): primero lo conciliado. */
   protected readonly descargasDelCorte: readonly Descarga[] = [
@@ -91,7 +103,7 @@ export class Exportables implements OnInit {
       this.error.set(diagnosticoDe(error));
       return;
     }
-    await this.verPagina(0);
+    await this.verPagina(this.enLaDireccion.pagina, false);
   }
 
   /**
@@ -138,9 +150,21 @@ export class Exportables implements OnInit {
     return NOMBRE_DEL_TIPO[tipo];
   }
 
-  protected async verPagina(pagina: number): Promise<void> {
+  protected cambiarTamano(tamano: number): void {
+    this.tamano.set(tamano);
+    void this.verPagina(0);
+  }
+
+  protected async verPagina(pagina: number, escribir = true): Promise<void> {
+    if (escribir) {
+      void this.router.navigate([], {
+        relativeTo: this.ruta,
+        queryParams: escribirLista({ tamano: this.tamano(), pagina }, LISTA_EN_LA_DIRECCION),
+        queryParamsHandling: 'merge',
+      });
+    }
     try {
-      this.historial.set(await firstValueFrom(this.api.historial(this.bancoId(), null, pagina, TAMANO)));
+      this.historial.set(await firstValueFrom(this.api.historial(this.bancoId(), null, pagina, this.tamano())));
       this.error.set(null);
     } catch (error) {
       this.error.set(diagnosticoDe(error));

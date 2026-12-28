@@ -61,7 +61,7 @@
         </mat-select>
       </mat-form-field>
     }
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="orden-en-lista">
       <mat-label>Ordenar por</mat-label>
       <mat-select formControlName="orden">
         @for (orden of ordenes; track orden.valor) {
@@ -86,36 +86,36 @@
       <conc-estado-vacio mensaje="Este corte no tiene vales" />
     }
   } @else {
-    <!-- Encabezado fijo dentro de su caja; vale, estado y valor primero y «Ver detalle» siempre a la vista (F24, AP-454) -->
+    <!-- Encabezado fijo dentro de su caja; vale, estado y valor primero (F24, AP-454) -->
     <div class="caja-tabla caja-tabla--larga">
       <table class="tabla tabla--financiera" [class.tabla--compacta]="densidad.compacta()">
         <caption class="solo-lector">Vales del corte ({{ resultado.totalElements }})</caption>
         <thead>
           <tr>
-            <th scope="col">Vale</th>
-            <th scope="col">Estado</th>
-            <th scope="col" class="numero">Valor (USD)</th>
-            <th scope="col">Lote</th>
-            <th scope="col">Autorización</th>
-            <th scope="col">Liquidación</th>
+            <th scope="col" conc-ordenable campo="voucher" [orden]="filtros.controls.orden.value" (ordenar)="filtros.controls.orden.setValue($event)">Vale</th>
+            <th scope="col" conc-ordenable campo="estado" [orden]="filtros.controls.orden.value" (ordenar)="filtros.controls.orden.setValue($event)">Estado</th>
+            <th scope="col" class="numero" conc-ordenable campo="valorBruto" primero="desc" [orden]="filtros.controls.orden.value" (ordenar)="filtros.controls.orden.setValue($event)">Valor (USD)</th>
+            <th scope="col" class="secundaria" conc-ordenable campo="lote" [orden]="filtros.controls.orden.value" (ordenar)="filtros.controls.orden.setValue($event)">Lote</th>
+            <th scope="col" class="secundaria">Autorización</th>
+            <th scope="col" class="secundaria" conc-ordenable campo="liquidacion" [orden]="filtros.controls.orden.value" (ordenar)="filtros.controls.orden.setValue($event)">Liquidación</th>
             @if (columnas().has('marca')) {
-              <th scope="col">Marca</th>
+              <th scope="col" class="secundaria">Marca</th>
             }
-            <th scope="col" class="numero">Comisión (USD)</th>
+            <th scope="col" class="numero secundaria">Comisión (USD)</th>
             @if (columnas().has('documento')) {
-              <th scope="col">Documento del ERP</th>
+              <th scope="col" class="secundaria">Documento del ERP</th>
             }
-            <th scope="col" class="fija-al-final"><span class="solo-lector">Acciones</span></th>
           </tr>
         </thead>
         <tbody>
           @for (voucher of resultado.content; track $index) {
             <tr [class.elegida]="valeAbierto()?.transaccionId === voucher.transaccionId">
-              <!-- El vale abre su vista rápida junto a la lista (UXM-23); «Ver detalle» va a su página -->
+              <!-- El vale abre su vista rápida junto a la lista (UXM-23), con el enlace a su página (N07) -->
               <th scope="row">
                 <button
                   type="button"
                   class="abre-detalle mono"
+                  [attr.data-transaccion]="voucher.transaccionId"
                   [attr.aria-label]="(voucher.voucher ?? 'Sin número') + ': ver el vale junto a la lista'"
                   (click)="verVale(voucher)"
                 >
@@ -124,26 +124,16 @@
               </th>
               <td><conc-estado dominio="voucher" [codigo]="voucher.estado" /></td>
               <td class="numero"><conc-importe [valor]="voucher.valorBruto" [moneda]="false" /></td>
-              <td class="mono">{{ voucher.lote ?? '—' }}</td>
-              <td class="mono">{{ voucher.autorizacion ?? '—' }}</td>
-              <td class="mono">{{ voucher.liquidacion ?? '—' }}</td>
+              <td class="mono secundaria">{{ voucher.lote ?? '—' }}</td>
+              <td class="mono secundaria">{{ voucher.autorizacion ?? '—' }}</td>
+              <td class="mono secundaria">{{ voucher.liquidacion ?? '—' }}</td>
               @if (columnas().has('marca')) {
-                <td>{{ voucher.marca ?? '—' }}</td>
+                <td class="secundaria">{{ voucher.marca ?? '—' }}</td>
               }
-              <td class="numero"><conc-importe [valor]="voucher.comision" [moneda]="false" /></td>
+              <td class="numero secundaria"><conc-importe [valor]="voucher.comision" [moneda]="false" /></td>
               @if (columnas().has('documento')) {
-                <td class="mono">{{ voucher.numeroDiarioAx ?? '—' }}</td>
+                <td class="mono secundaria">{{ voucher.numeroDiarioAx ?? '—' }}</td>
               }
-              <td class="acciones fija-al-final">
-                <a
-                  mat-button
-                  [routerLink]="['/cortes', corteId(), 'vales', voucher.transaccionId]"
-                  [state]="{ volverA: direccion() }"
-                  [attr.data-transaccion]="voucher.transaccionId"
-                  [attr.aria-label]="'Ver detalle del vale ' + (voucher.voucher ?? 'sin número')"
-                  >Ver detalle</a
-                >
-              </td>
             </tr>
           }
         </tbody>

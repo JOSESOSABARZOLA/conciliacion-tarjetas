@@ -35,10 +35,9 @@ import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { formatearFecha, formatearFechaHora, formatearImporte } from '../../shared/formato/formatos';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { DatosDeLaEleccion, ElegirCandidata } from './elegir-candidata';
-import { Paginacion } from '../../shared/paginacion/paginacion';
+import { Paginacion, TAMANOS_DE_PAGINA } from '../../shared/paginacion/paginacion';
 import { abrirDialogo } from '../../shared/dialogo/abrir-dialogo';
 
-const TAMANO_DE_PAGINA = 50;
 
 /** Cómo se dice en pantalla cada dato que puede no coincidir. */
 const DATOS: Record<string, string> = { autorizacion: 'otra autorización', fecha: 'otra fecha' };
@@ -82,6 +81,7 @@ function quienYCuando(confirmado: CruceConfirmado): string {
 /** El estado y la página en la dirección (UXD-24); lo que no se reconoce se ignora (DEC-014). */
 const LISTA_EN_LA_DIRECCION = {
   estado: { tipo: 'opcion', parametro: 'estado', opciones: ['PROPUESTO', 'CONFIRMADO', 'RECHAZADO'] },
+  tamano: { tipo: 'numero', parametro: 'size', opciones: TAMANOS_DE_PAGINA },
   pagina: { tipo: 'pagina', parametro: 'page' },
 } as const satisfies EsquemaDeLista;
 
@@ -270,6 +270,9 @@ export class CrucesPropuestos implements OnInit {
   /** El corte compartido del espacio del corte: tras decidir, sus contadores se actualizan (NAV-2). */
   private readonly corteActual = inject(CorteActual, { optional: true });
   private readonly enLaDireccion = leerLista(this.ruta.snapshot.queryParamMap, LISTA_EN_LA_DIRECCION);
+  /** Las filas por página, en la dirección (N10). */
+  protected readonly tamanos = TAMANOS_DE_PAGINA;
+  private readonly tamano = signal(this.enLaDireccion.tamano);
 
   /** El corte de la ruta {@code cortes/:corteId/cruces-propuestos}. */
   readonly corteId = input.required<string>();
@@ -420,17 +423,22 @@ export class CrucesPropuestos implements OnInit {
     ];
   }
 
+  protected cambiarTamano(tamano: number): void {
+    this.tamano.set(tamano);
+    void this.verPagina(0);
+  }
+
   protected async verPagina(numero: number, escribir = true): Promise<void> {
     this.seleccion.set(new Set());
     if (escribir) {
       void this.router.navigate([], {
         relativeTo: this.ruta,
-        queryParams: escribirLista({ estado: this.estado(), pagina: numero }, LISTA_EN_LA_DIRECCION),
+        queryParams: escribirLista({ estado: this.estado(), tamano: this.tamano(), pagina: numero }, LISTA_EN_LA_DIRECCION),
         queryParamsHandling: 'merge',
       });
     }
     try {
-      const pagina = await firstValueFrom(this.api.delCorte(this.corte(), this.estado(), numero, TAMANO_DE_PAGINA));
+      const pagina = await firstValueFrom(this.api.delCorte(this.corte(), this.estado(), numero, this.tamano()));
       this.pagina.set(pagina);
       this.conteos.update((conteos) => ({ ...conteos, [this.estado()]: pagina.totalElements }));
       // Las cifras de los otros estados no detienen la lista

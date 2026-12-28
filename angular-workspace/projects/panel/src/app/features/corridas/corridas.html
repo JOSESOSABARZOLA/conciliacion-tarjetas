@@ -95,8 +95,8 @@
     <h2 id="titulo-cortes" class="titulo-seccion">Cortes de {{ nombreDelBanco() }}</h2>
     <p class="texto-secundario subtitulo">Del más reciente al más antiguo</p>
   </header>
-  <div class="caja-tabla">
-    <table class="tabla">
+  <div class="caja-tabla caja-tabla--larga">
+    <table class="tabla tabla--financiera">
       <caption class="solo-lector">Cortes del liquidador, del más reciente al más antiguo</caption>
       <thead>
         <tr>
@@ -104,13 +104,13 @@
           <th scope="col">Estado</th>
           <th scope="col" class="numero">Archivos por preparar</th>
           <th scope="col">Última corrida</th>
-          <th scope="col"><span class="solo-lector">Acciones</span></th>
+          <th scope="col" class="fija-al-final">Acciones</th>
         </tr>
       </thead>
       <tbody>
         @for (corte of cortes(); track corte.corteId) {
           <tr>
-            <td>
+            <th scope="row">
               <!-- Las fechas de sus vales, tal como constan en los archivos; no la semana calculada (AP-442, AP-444) -->
               <a [routerLink]="destinoDelCorte(corte)" class="periodo">
                 @if (fechas(corte); as rango) {
@@ -125,7 +125,7 @@
               @if (!fechas(corte)) {
                 <span class="texto-secundario sin-fechas">{{ avisoSinFechas }}</span>
               }
-            </td>
+            </th>
             <td><conc-estado dominio="corte" [codigo]="corte.estado" /></td>
             <td class="numero">{{ corte.insumosPorConciliar }}</td>
             <td>
@@ -136,7 +136,7 @@
                 <span class="texto-secundario">Ninguna</span>
               }
             </td>
-            <td class="acciones">
+            <td class="acciones fija-al-final">
               @if (puedeOperar() && corte.estado === 'ABIERTO') {
                 @let motivo = motivoParaNoPreparar(corte);
                 @let enviando = preparando() === corte.corteId;

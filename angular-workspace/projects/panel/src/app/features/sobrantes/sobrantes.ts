@@ -31,9 +31,9 @@ import { Filtros } from '../../shared/filtros/filtros';
 import { formatearFecha, formatearImporte } from '../../shared/formato/formatos';
 import { FilaNoHecha, ResultadoDeLote } from '../../shared/resultado-de-lote/resultado-de-lote';
 import { CortesConocidos } from '../../core/marco/cortes-conocidos';
-import { Paginacion } from '../../shared/paginacion/paginacion';
+import { Paginacion, TAMANOS_DE_PAGINA } from '../../shared/paginacion/paginacion';
+import { CabeceraOrdenable } from '../../shared/tablas/cabecera-ordenable';
 
-const TAMANO_DE_PAGINA = 50;
 
 /** Los estados del sobrante en el orden del filtro; el nombre sale del catálogo único (CUI-22). */
 const ESTADOS_DEL_SOBRANTE = ['REGISTRADO', 'EXPORTADO', 'CONTABILIZADO', 'RECLAMADO', 'DEVUELTO', 'ANULADO'];
@@ -44,6 +44,8 @@ const ESTADOS_DEL_SOBRANTE = ['REGISTRADO', 'EXPORTADO', 'CONTABILIZADO', 'RECLA
  */
 const LISTA_EN_LA_DIRECCION = {
   estado: { tipo: 'opcion', parametro: 'estado', opciones: ['', ...ESTADOS_DEL_SOBRANTE] },
+  orden: { tipo: 'opcion', parametro: 'sort', opciones: ['fecha,desc', 'fecha,asc', 'valor,desc', 'valor,asc'] },
+  tamano: { tipo: 'numero', parametro: 'size', opciones: TAMANOS_DE_PAGINA },
   pagina: { tipo: 'pagina', parametro: 'page' },
 } as const satisfies EsquemaDeLista;
 
@@ -62,6 +64,7 @@ const LISTA_EN_LA_DIRECCION = {
     FechaPipe,
     Importe,
     RouterLink,
+    CabeceraOrdenable,
     BarraDeSeleccion,
     Filtros,
     ResultadoDeLote,
@@ -90,6 +93,11 @@ export class Sobrantes implements OnInit {
   private readonly inyector = inject(Injector);
   private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly enLaDireccion = leerLista(this.ruta.snapshot.queryParamMap, LISTA_EN_LA_DIRECCION);
+  /** Las filas por página, en la dirección (N10). */
+  protected readonly tamanos = TAMANOS_DE_PAGINA;
+  private readonly tamano = signal(this.enLaDireccion.tamano);
+  /** El orden que se pide al servidor, en la dirección (N08). */
+  protected readonly orden = signal(this.enLaDireccion.orden);
 
   /** El corte, si se llega desde uno (`?corteId=`). */
   readonly corteId = input<string | undefined>(undefined);
@@ -164,18 +172,28 @@ export class Sobrantes implements OnInit {
     return 'Revisar: ' + fallas.join('; ');
   }
 
+  protected cambiarTamano(tamano: number): void {
+    this.tamano.set(tamano);
+    void this.verPagina(0);
+  }
+
+  protected ordenar(orden: string): void {
+    this.orden.set(orden);
+    void this.verPagina(0);
+  }
+
   protected async verPagina(numero: number, escribir = true): Promise<void> {
     this.seleccion.set(new Set());
     if (escribir) {
       void this.router.navigate([], {
         relativeTo: this.ruta,
-        queryParams: escribirLista({ estado: this.estado.value, pagina: numero }, LISTA_EN_LA_DIRECCION),
+        queryParams: escribirLista({ estado: this.estado.value, orden: this.orden(), tamano: this.tamano(), pagina: numero }, LISTA_EN_LA_DIRECCION),
         queryParamsHandling: 'merge',
       });
     }
     try {
       this.pagina.set(
-        await firstValueFrom(this.sobrantes.lista(this.corte(), this.estado.value || null, numero, TAMANO_DE_PAGINA)),
+        await firstValueFrom(this.sobrantes.lista(this.corte(), this.estado.value || null, numero, this.tamano(), this.orden())),
       );
       this.error.set(null);
     } catch (error) {

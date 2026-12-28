@@ -95,20 +95,20 @@
         <button mat-button type="button" (click)="limpiar()">Limpiar filtros</button>
       </conc-estado-vacio>
     } @else {
-      <div class="caja-tabla">
-        <table class="tabla">
-          <caption class="solo-lector">Histórico, del más reciente al más antiguo ({{ resultado.totalElements }})</caption>
+      <div class="caja-tabla caja-tabla--larga">
+        <table class="tabla tabla--financiera">
+          <caption class="solo-lector">Histórico ({{ resultado.totalElements }})</caption>
           <thead>
             <tr>
-              <th scope="col">Tipo</th>
+              <th scope="col">Registro</th>
               <th scope="col">Liquidador</th>
-              <th scope="col">Fecha</th>
+              <th scope="col" conc-ordenable campo="fecha" primero="desc" [orden]="orden()" (ordenar)="ordenar($event)">Fecha</th>
               <th scope="col">Estado</th>
               <th scope="col">Resumen</th>
               @if (columnas().has('depurado')) {
                 <th scope="col">Depurado</th>
               }
-              <th scope="col"><span class="solo-lector">Acciones</span></th>
+              <th scope="col" class="fija-al-final">Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -116,15 +116,15 @@
               @let ir = destino(elemento);
               @let clave = claveDe(elemento);
               <tr>
-                <td>{{ nombreDelTipo(elemento.tipo) }}</td>
+                <th scope="row">{{ nombreDelTipo(elemento.tipo) }} {{ elemento.id }}</th>
                 <td>{{ nombreDelBanco(elemento.bancoId) }}</td>
                 <td class="fecha">{{ elemento.fecha | fecha }}</td>
                 <td><conc-estado [dominio]="dominioDelEstado(elemento.tipo)" [codigo]="elemento.estado" /></td>
-                <td class="texto-largo">{{ elemento.resumen }}</td>
+                <td><div class="en-dos-lineas">{{ elemento.resumen }}</div></td>
                 @if (columnas().has('depurado')) {
                   <td>{{ elemento.depuradoAt ? (elemento.depuradoAt | fechaHora) : '—' }}</td>
                 }
-                <td class="acciones">
+                <td class="acciones fija-al-final">
                   @if (ir.ruta) {
                     <a mat-button [routerLink]="ir.ruta">Abrir</a>
                   }
@@ -152,7 +152,7 @@
           </tbody>
         </table>
       </div>
-      <conc-paginacion [pagina]="resultado" nombre="registros del histórico" (cambio)="verPagina($event)" />
+      <conc-paginacion [pagina]="resultado" nombre="registros del histórico" [tamanos]="tamanos" (cambio)="verPagina($event)" (cambioDeTamano)="cambiarTamano($event)" />
     }
   } @else if (!error()) {
     <conc-cargando forma="tabla" [lineas]="5" texto="Cargando el histórico" />

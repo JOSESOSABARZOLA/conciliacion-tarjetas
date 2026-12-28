@@ -10,8 +10,8 @@ export class SobrantesApi {
   private readonly http = inject(HttpClient);
 
   /** Activos e histórico, de la fecha más reciente a la más antigua. */
-  lista(corteId: number | null, estado: string | null, pagina: number, tamano: number): Observable<Pagina<Sobrante>> {
-    let params = new HttpParams().set('page', pagina).set('size', tamano);
+  lista(corteId: number | null, estado: string | null, pagina: number, tamano: number, orden: string): Observable<Pagina<Sobrante>> {
+    let params = new HttpParams().set('page', pagina).set('size', tamano).set('sort', orden);
     if (corteId !== null) {
       params = params.set('corteId', corteId);
     }

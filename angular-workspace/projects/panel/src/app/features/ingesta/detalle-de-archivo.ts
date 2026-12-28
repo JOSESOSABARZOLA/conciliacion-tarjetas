@@ -7,6 +7,7 @@ import { ArchivosApi } from '../../core/api/archivos-api';
 import { ArchivoRecibido, FilasObservadas } from '../../core/api/contrato';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
+import { Copiable } from '../../shared/copiable/copiable';
 import { conMiles } from '../../shared/paginacion/paginacion';
 
 /** Lo que recibe el detalle: el archivo de la fila y si quien mira puede anular. */
@@ -29,6 +30,7 @@ export interface DatosDelDetalle {
     EtiquetaDeEstado,
     FechaHoraPipe,
     ImportePipe,
+    Copiable,
   ],
   templateUrl: './detalle-de-archivo.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

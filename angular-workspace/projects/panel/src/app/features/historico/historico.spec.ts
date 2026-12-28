@@ -45,7 +45,7 @@ describe('Historico', () => {
     expect(elemento.querySelector('conc-estado-vacio')?.textContent).toContain('Elija los filtros y busque');
     http.expectNone((peticion) => peticion.url === '/api/v1/historico');
     elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
-    http.expectOne('/api/v1/historico?page=0&size=50').flush(pagina([ELEMENTO]));
+    http.expectOne('/api/v1/historico?page=0&size=50&sort=fecha,desc').flush(pagina([ELEMENTO]));
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -100,7 +100,7 @@ describe('Historico', () => {
     expect(elemento.querySelector('conc-estado-vacio')?.textContent).toContain('Elija los filtros y busque');
     http.expectNone((peticion) => peticion.url === '/api/v1/historico');
     elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
-    http.expectOne('/api/v1/historico?page=0&size=50').flush(pagina([ELEMENTO]));
+    http.expectOne('/api/v1/historico?page=0&size=50&sort=fecha,desc').flush(pagina([ELEMENTO]));
     await fixture.whenStable();
     fixture.detectChanges();
     const componente = fixture.componentInstance as unknown as {

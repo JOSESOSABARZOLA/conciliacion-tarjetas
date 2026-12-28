@@ -64,36 +64,47 @@
       } @else {
         <!-- Encabezado fijo dentro de la caja (UXA-02) -->
         <div class="caja-tabla caja-tabla--larga">
-          <table class="tabla">
-            <caption class="solo-lector">Archivos recibidos, del más reciente al más antiguo ({{ resultado.totalElements }})</caption>
+          <table class="tabla tabla--financiera">
+            <caption class="solo-lector">Archivos recibidos ({{ resultado.totalElements }})</caption>
             <thead>
               <tr>
-                <th scope="col" class="nombre">Nombre</th>
-                <th scope="col">Recibido</th>
-                <th scope="col">Tipo</th>
-                <th scope="col">Liquidador</th>
-                <th scope="col">Estado</th>
-                <th scope="col" class="numero">Registros</th>
+                <th scope="col" conc-ordenable campo="nombreOriginal" [orden]="lista().orden" (ordenar)="ordenar($event)">Nombre</th>
+                <th scope="col" conc-ordenable campo="estado" [orden]="lista().orden" (ordenar)="ordenar($event)">Estado</th>
                 <th scope="col" class="numero">Monto</th>
-                <th scope="col"><span class="solo-lector">Acciones</span></th>
+                <th scope="col" class="secundaria" conc-ordenable campo="recibidoAt" primero="desc" [orden]="lista().orden" (ordenar)="ordenar($event)">Recibido</th>
+                <th scope="col" class="secundaria">Tipo</th>
+                <th scope="col" class="secundaria">Liquidador</th>
+                <th scope="col" class="numero secundaria">Registros</th>
+                <th scope="col" class="fija-al-final secundaria">Acciones</th>
               </tr>
             </thead>
             <tbody>
               @for (archivo of resultado.content; track archivo.id) {
                 <tr [class.elegida]="detalle()?.archivo?.id === archivo.id">
-                  <th scope="row" class="mono nombre">{{ archivo.nombreOriginal }}</th>
-                  <td class="fecha">{{ archivo.recibidoAt | fechaHora }}</td>
-                  <td>{{ nombreDelTipo(archivo.tipo) }}</td>
-                  <td>{{ liquidador(archivo) }}</td>
+                  <!-- El nombre abre su detalle, también con el panel al lado, cuando «Ver detalle» no está (M16) -->
+                  <th scope="row">
+                    <button
+                      type="button"
+                      class="abre-detalle mono recortado"
+                      [matTooltip]="archivo.nombreOriginal"
+                      [attr.aria-label]="archivo.nombreOriginal + ': ver el archivo junto a la lista'"
+                      [attr.aria-current]="detalle()?.archivo?.id === archivo.id ? 'true' : null"
+                      (click)="verDetalle(archivo)"
+                    >
+                      {{ archivo.nombreOriginal }}
+                    </button>
+                  </th>
                   <td><conc-estado dominio="archivo" [codigo]="archivo.estado" /></td>
-                  <td class="numero">{{ archivo.totalRegistros === null ? '—' : conMiles(archivo.totalRegistros) }}</td>
                   <td class="numero importe">{{ archivo.totalMonto | importe }}</td>
-                  <td class="acciones">
+                  <td class="fecha secundaria">{{ archivo.recibidoAt | fechaHora }}</td>
+                  <td class="secundaria">{{ nombreDelTipo(archivo.tipo) }}</td>
+                  <td class="secundaria">{{ liquidador(archivo) }}</td>
+                  <td class="numero secundaria">{{ archivo.totalRegistros === null ? '—' : conMiles(archivo.totalRegistros) }}</td>
+                  <td class="acciones fija-al-final secundaria">
                     <button
                       mat-button
                       type="button"
                       [attr.aria-label]="'Ver detalle de ' + archivo.nombreOriginal"
-                      [attr.aria-current]="detalle()?.archivo?.id === archivo.id ? 'true' : null"
                       (click)="verDetalle(archivo)"
                     >
                       Ver detalle
