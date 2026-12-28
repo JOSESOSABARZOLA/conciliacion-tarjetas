@@ -287,6 +287,14 @@ mat-error {
     overflow: hidden;
     text-overflow: ellipsis;
   }
+
+  // Un texto que decide y no tiene detalle donde leerse completo: se parte en dos líneas de Ayuda, que caben en los
+  // 40 px de la fila (M18). El ancho es fijo para que el texto más largo de su columna no pase de dos.
+  .en-dos-lineas {
+    width: var(--conc-ancho-en-dos-lineas, 19.5rem);
+    font: var(--conc-tipo-ayuda);
+    white-space: normal;
+  }
 }
 
 // El identificador que abre el detalle de su fila en el panel lateral (DESIGN.md, Tablas financieras, regla 3; F39,

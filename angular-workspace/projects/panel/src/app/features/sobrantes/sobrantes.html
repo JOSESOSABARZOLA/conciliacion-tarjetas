@@ -97,7 +97,7 @@
                 <td><conc-estado dominio="sobrante" [codigo]="sobrante.estado" /></td>
                 <td>{{ sobrante.bancoLiquidador }}</td>
                 <td class="mono">{{ sobrante.numeroDiarioAx ?? '—' }}</td>
-                <td>{{ verificacion(sobrante) }}</td>
+                <td><div class="en-dos-lineas">{{ verificacion(sobrante) }}</div></td>
                 <td class="mono">{{ sobrante.textoTransaccion }}</td>
                 @if (puedeOperar()) {
                   <td class="acciones fija-al-final">

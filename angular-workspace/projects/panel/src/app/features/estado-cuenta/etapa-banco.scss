@@ -35,6 +35,7 @@
   font-size: var(--conc-tamano-dato);
   line-height: var(--conc-interlinea-dato);
   font-weight: 700;
+  text-wrap: balance;
 
   .lista & {
     color: var(--conc-exito);

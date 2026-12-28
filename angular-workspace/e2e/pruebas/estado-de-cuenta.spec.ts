@@ -111,6 +111,41 @@ test.describe('Estado de cuenta (rediseño, plan §7)', () => {
     }
   });
 
+  test('CP-RNF070-252 ninguna cifra del control se sale de su tarjeta, a ningún ancho (M03)', async ({ page }) => {
+    await conApiSintetica(page, apiDelEstadoDeCuenta7());
+    await page.goto('/cortes/7/estado-cuenta');
+    const control = page.getByRole('region', { name: 'Control del corte' });
+    await expect(control).toContainText('de menos');
+    for (const ancho of [1920, 1440, 1366, 1280, 1100, 1024, 720, 400, 320]) {
+      await page.setViewportSize({ width: ancho, height: 900 });
+      const fuera = await control.evaluate((seccion) => {
+        const derecha = seccion.getBoundingClientRect().right;
+        return Array.from(seccion.querySelectorAll('.cifra')).flatMap((cifra) => {
+          const limite = Math.min(derecha, cifra.getBoundingClientRect().right) + 0.5;
+          return Array.from(cifra.querySelectorAll('*'))
+            .filter((parte) => parte.getBoundingClientRect().right > limite)
+            .map((parte) => parte.textContent?.trim());
+        });
+      });
+      expect(fuera, `a ${ancho} px`).toEqual([]);
+    }
+  });
+
+  test('CP-RNF070-253 a 1440 px ningún resultado se corta: la tabla usa la etiqueta corta y el panel, la completa (M05)', async ({ page }) => {
+    await conApiSintetica(page, apiDelEstadoDeCuenta7());
+    await page.goto('/cortes/7/estado-cuenta');
+    const fila = page.locator('tr[data-liquidacion]').filter({ hasText: '31155720' });
+    await expect(fila.locator('conc-estado').first()).toHaveText('Se paga el mes siguiente');
+    const acciones = await page.locator('thead .fija-al-final').boundingBox();
+    // El resultado es el primer estado de la fila; el semáforo va después y se desplaza (regla 4)
+    for (const una of await page.locator('tr[data-liquidacion]').all()) {
+      const caja = await una.locator('conc-estado .estado').first().boundingBox();
+      expect(caja && caja.x + caja.width).toBeLessThanOrEqual(acciones!.x);
+    }
+    await fila.getByRole('button', { name: /ver la liquidación/ }).click();
+    await expect(page.locator('conc-panel-lateral aside')).toContainText('Pendiente legítimo: se paga el mes siguiente');
+  });
+
   test('CP-RNF070-218 con la etapa 2 lista, «Ir a conciliar» va en su grupo, separado del párrafo, y el acento mide 3 px (F21 y F36, AP-476)', async ({
     page,
   }) => {

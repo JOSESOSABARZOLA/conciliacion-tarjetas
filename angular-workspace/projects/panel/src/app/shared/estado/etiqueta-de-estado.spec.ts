@@ -18,6 +18,24 @@ describe('EtiquetaDeEstado (CUI-22)', () => {
     expect(elemento.querySelector('.estado')?.hasAttribute('title')).toBe(false);
   });
 
+  it('CP-RNF070-249 en una tabla usa la etiqueta corta del catálogo; fuera de ella, la completa (M05)', async () => {
+    const fixture = TestBed.createComponent(EtiquetaDeEstado);
+    fixture.componentRef.setInput('dominio', 'estado-cuenta');
+    fixture.componentRef.setInput('codigo', 'PENDIENTE_LEGITIMO');
+    await fixture.whenStable();
+    const elemento = fixture.nativeElement as HTMLElement;
+    expect(elemento.textContent?.trim()).toBe('Pendiente legítimo: se paga el mes siguiente');
+
+    fixture.componentRef.setInput('enTabla', true);
+    await fixture.whenStable();
+    expect(elemento.textContent?.trim()).toBe('Se paga el mes siguiente');
+
+    // Sin etiqueta corta en el catálogo, la de siempre
+    fixture.componentRef.setInput('codigo', 'SIN_ACREDITACION');
+    await fixture.whenStable();
+    expect(elemento.textContent?.trim()).toBe('Sin acreditación');
+  });
+
   it('el mismo código cambia de significado según el dominio, y un código desconocido se ve tal cual', () => {
     expect(estadoLegible('exportacion', 'FALLIDA').etiqueta).toBe('Rechazado por el ERP');
     expect(estadoLegible('corrida', 'FALLIDA').etiqueta).toBe('Falló');

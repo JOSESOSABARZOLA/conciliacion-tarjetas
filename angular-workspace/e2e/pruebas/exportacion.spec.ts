@@ -37,9 +37,9 @@ test.describe('Archivo para el ERP (rediseño, plan §7)', () => {
     await expect(control.locator('.cifras .valor')).toHaveText(['USD 4.910,44', 'USD 668,47', 'USD 4.241,97', 'USD 0,00']);
     await expect(vista.locator('tbody tr')).toHaveCount(3);
     await expect(page.getByRole('region', { name: 'Antes de generar' })).toContainText('Cumple: la última corrida cuadra al centavo');
-    // CP-RNF070-242: las reglas por su nombre; una que el panel no conoce, con su código de reserva (UXI-11)
+    // CP-RNF070-242: las reglas por su nombre, nunca por su código (UXI-11; M14)
     await expect(page.getByRole('region', { name: 'Antes de generar' })).not.toContainText('CORRIDA_CUADRA');
-    await expect(page.getByRole('region', { name: 'Antes de generar' })).toContainText('Cumple: LINEAS_COMPLETAS');
+    await expect(page.getByRole('region', { name: 'Antes de generar' })).toContainText('Cumple: todas las líneas llevan su cuenta, su valor y su documento');
     expect(sinRespuesta).toEqual([]);
   });
 

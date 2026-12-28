@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { Icono } from '../icono/icono';
 import { DominioDeEstado, estadoLegible } from './catalogo-de-estados';
 
@@ -13,7 +13,7 @@ import { DominioDeEstado, estadoLegible } from './catalogo-de-estados';
   template: `
     <span [class]="'estado estado--' + legible().rol">
       <conc-icono [nombre]="legible().icono" />
-      <span>{{ legible().etiqueta }}</span>
+      <span>{{ texto() }}</span>
     </span>
   `,
   styles: `
@@ -58,5 +58,9 @@ export class EtiquetaDeEstado {
   readonly dominio = input.required<DominioDeEstado>();
   readonly codigo = input.required<string>();
 
+  /** Dentro de una tabla: usa la etiqueta corta del catálogo, si la hay (M05). */
+  readonly enTabla = input(false, { transform: booleanAttribute });
+
   protected readonly legible = computed(() => estadoLegible(this.dominio(), this.codigo()));
+  protected readonly texto = computed(() => (this.enTabla() ? this.legible().etiquetaCorta : null) ?? this.legible().etiqueta);
 }
