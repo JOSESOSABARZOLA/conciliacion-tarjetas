@@ -28,7 +28,7 @@
     }
   </section>
 
-  <section class="seccion" aria-labelledby="titulo-salud">
+  <section class="seccion seccion-salud" aria-labelledby="titulo-salud">
     <h2 id="titulo-salud" class="titulo-seccion">Salud del cruce por liquidador</h2>
     <p class="nota texto-secundario" role="note">
       Semáforo provisional, hasta que se acuerden los plazos de cada liquidador: rojo si la última corrida falló o su
@@ -48,24 +48,26 @@
       }
     } @else {
       <div class="caja-tabla">
-        <table class="tabla salud">
+        <!-- Por debajo de 720 px, una tarjeta por liquidador (M20): los papeles explícitos la mantienen como tabla para el
+             lector, y `data-dato` pone el nombre de cada dato a la vista -->
+        <table class="tabla salud" role="table">
           <caption class="solo-lector">Un liquidador por fila, con el corte de la semana</caption>
-          <thead>
-            <tr>
-              <th scope="col">Liquidador</th>
-              <th scope="col">Semáforo</th>
-              <th scope="col">Cruce</th>
-              <th scope="col" class="numero">Errores abiertos</th>
-              <th scope="col" class="numero">Cruces débiles</th>
-              <th scope="col" class="numero">Sobrantes</th>
-              <th scope="col">Estado de cuenta</th>
-              <th scope="col">Documento del ERP</th>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">Liquidador</th>
+              <th scope="col" role="columnheader">Semáforo</th>
+              <th scope="col" role="columnheader">Cruce</th>
+              <th scope="col" role="columnheader" class="numero">Errores abiertos</th>
+              <th scope="col" role="columnheader" class="numero">Cruces débiles</th>
+              <th scope="col" role="columnheader" class="numero">Sobrantes</th>
+              <th scope="col" role="columnheader">Estado de cuenta</th>
+              <th scope="col" role="columnheader">Documento del ERP</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             @for (tarjeta of datos.tarjetas; track tarjeta.bancoId) {
-              <tr>
-                <th scope="row" class="liquidador">
+              <tr role="row">
+                <th scope="row" role="rowheader" class="liquidador">
                   <a class="nombre" [routerLink]="['/cortes', tarjeta.corteId]">{{ nombreDelBanco(tarjeta.bancoId) }}</a>
                   <!-- Las fechas de sus vales, tal como constan en los archivos; no la semana calculada (AP-442, AP-444) -->
                   <span class="corte">
@@ -77,8 +79,8 @@
                   </span>
                   <conc-estado dominio="corte" [codigo]="tarjeta.estadoCorte" />
                 </th>
-                <td><conc-estado dominio="semaforo" [codigo]="tarjeta.semaforo" /></td>
-                <td class="cruce">
+                <td role="cell" data-dato="Semáforo"><conc-estado dominio="semaforo" [codigo]="tarjeta.semaforo" /></td>
+                <td role="cell" data-dato="Cruce" class="cruce">
                   @if (tarjeta.pctCruce === null) {
                     <span class="texto-secundario">Sin corrida completada</span>
                   } @else {
@@ -86,10 +88,10 @@
                     <span class="barra-cruce" aria-hidden="true"><span [style.width.%]="tarjeta.pctCruce"></span></span>
                   }
                 </td>
-                <td class="numero">{{ tarjeta.errores }}</td>
-                <td class="numero">{{ tarjeta.debiles }}</td>
-                <td class="numero">{{ tarjeta.sobrantes }}</td>
-                <td class="estado-de-cuenta">
+                <td role="cell" data-dato="Errores abiertos" class="numero">{{ tarjeta.errores }}</td>
+                <td role="cell" data-dato="Cruces débiles" class="numero">{{ tarjeta.debiles }}</td>
+                <td role="cell" data-dato="Sobrantes" class="numero">{{ tarjeta.sobrantes }}</td>
+                <td role="cell" data-dato="Estado de cuenta" class="estado-de-cuenta">
                   @if (tarjeta.estadoCuenta; as cuenta) {
                     <conc-estado dominio="semaforo-estado-cuenta" [codigo]="peorColor(cuenta)" />
                     <a [routerLink]="['/cortes', tarjeta.corteId, 'estado-cuenta']">
@@ -100,7 +102,7 @@
                     Sin estado de cuenta
                   }
                 </td>
-                <td class="diario">{{ tarjeta.numeroDiarioAx ?? 'Sin registrar' }}</td>
+                <td role="cell" data-dato="Documento del ERP" class="diario">{{ tarjeta.numeroDiarioAx ?? 'Sin registrar' }}</td>
               </tr>
             }
           </tbody>
