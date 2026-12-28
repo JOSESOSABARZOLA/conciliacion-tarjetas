@@ -59,8 +59,8 @@
 
 @if (vista(); as datos) {
   @if (datos.liquidaciones.length > 0) {
-    <!-- Arriba, el resumen del banco como en el prototipo (AP-313): el control con sus tres cifras y la etapa 2; al
-         lado, cuántas liquidaciones hay de cada resultado. Los importes por resultado no los trae el contrato (C4). -->
+    <!-- Arriba, el resumen del banco como en el prototipo (AP-313): el control con sus tres cifras y la etapa 2.
+         Cuántas liquidaciones hay de cada resultado lo dicen las tarjetas que filtran la lista, y solo ellas (M02). -->
     <!-- Lo primero, la decisión pendiente (AP-372). -->
     <conc-etapa-banco
       [resumen]="datos.resumen"
@@ -101,46 +101,26 @@
     }
 
     <div class="resumen seccion">
-      <div class="principal">
-        <!-- El control del corte con las cifras del servidor y su veredicto, también cuando cuadra (UXC-25). Dentro de la
-             sección, sin otro marco encima (sin tarjetas anidadas; F24, AP-489) -->
-        <conc-control
-          titulo="Control del corte"
-          [cifras]="cifrasDelControl()"
-          [cuadra]="datos.resumen.totales.cuadra"
-          [veredicto]="veredicto()"
-          [incrustado]="true"
-        />
-        @if (datos.resumen.totales.cuadra && datos.resumen.propuestas > 0) {
-          <!-- Sin contradicción con la etapa 2 (AP-372): los montos cuadran, pero cada pago lo confirma una persona -->
-          <p class="falta-confirmar">Falta que una persona confirme cada pago</p>
-        }
-        @if (datos.resumen.totales.cuadra && (datos.resumen.semaforo.amarillo > 0 || datos.resumen.semaforo.rojo > 0)) {
-          <p role="note">
-            El total cuadra, pero hay liquidaciones por decidir o sin su pago: una diferencia puede compensar otra. Revíselas
-            por el semáforo.
-          </p>
-        }
-      </div>
-      <section class="desglose" aria-labelledby="titulo-desglose">
-        <h2 id="titulo-desglose" class="titulo-seccion">Liquidaciones por resultado</h2>
-        <!-- Solo los resultados con casos; los que están en 0 van en una línea (plan de la iteración 2, 1.12). -->
-        @if (resultados().conCasos.length > 0) {
-          <dl class="resultados">
-            @for (resultado of resultados().conCasos; track resultado.nombre) {
-              <div>
-                <dt>{{ resultado.nombre }}</dt>
-                <dd class="numero">{{ resultado.conteo }}</dd>
-              </div>
-            }
-          </dl>
-        }
-        @if (resultados().sinCasos; as sinCasos) {
-          <p class="sin-casos"><strong>Sin casos:</strong> {{ sinCasos }}</p>
-        }
-      </section>
+      <!-- El control del corte con las cifras del servidor y su veredicto, también cuando cuadra (UXC-25). Dentro de la
+           sección, sin otro marco encima (sin tarjetas anidadas; F24, AP-489) -->
+      <conc-control
+        titulo="Control del corte"
+        [cifras]="cifrasDelControl()"
+        [cuadra]="datos.resumen.totales.cuadra"
+        [veredicto]="veredicto()"
+        [incrustado]="true"
+      />
+      @if (datos.resumen.totales.cuadra && datos.resumen.propuestas > 0) {
+        <!-- Sin contradicción con la etapa 2 (AP-372): los montos cuadran, pero cada pago lo confirma una persona -->
+        <p class="falta-confirmar">Falta que una persona confirme cada pago</p>
+      }
+      @if (datos.resumen.totales.cuadra && (datos.resumen.semaforo.amarillo > 0 || datos.resumen.semaforo.rojo > 0)) {
+        <p role="note">
+          El total cuadra, pero hay liquidaciones por decidir o sin su pago: una diferencia puede compensar otra. Revíselas
+          por el semáforo.
+        </p>
+      }
     </div>
-
   }
 
   <div class="lista-con-panel con-panel-amplio" [class.con-panel-abierto]="liquidacionAbierta() !== null">

@@ -1,7 +1,6 @@
 import { AccionDeFila, AccionesDeFila } from '../../shared/acciones-de-fila/acciones-de-fila';
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
-import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, OnInit, signal, untracked } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -47,7 +46,6 @@ const VERBOS: Record<string, string> = {
     AccionesDeFila,
     EstadoVacio,
     EtiquetaDeEstado,
-    FechaPipe,
     MatButtonModule,
     ResultadoDeCorrida,
     ChipsDeFiltro,
@@ -57,6 +55,8 @@ const VERBOS: Record<string, string> = {
   ],
   templateUrl: './corridas.html',
   styles: `
+    @use 'puntos-de-corte' as pc;
+
     conc-chips-de-filtro {
       display: block;
       margin-bottom: var(--conc-espacio-4);
@@ -103,6 +103,14 @@ const VERBOS: Record<string, string> = {
       font-size: var(--conc-tamano-ayuda);
       line-height: var(--conc-interlinea-ayuda);
     }
+    .ultima-corrida {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--conc-espacio-1) var(--conc-espacio-2);
+      font-size: var(--conc-tamano-ayuda);
+      line-height: var(--conc-interlinea-ayuda);
+    }
     .avance {
       margin: 0;
       font-size: var(--conc-tamano-ayuda);
@@ -120,6 +128,26 @@ const VERBOS: Record<string, string> = {
       font-size: var(--conc-tamano-ayuda);
       line-height: var(--conc-interlinea-ayuda);
       color: var(--conc-texto-secundario);
+    }
+    /* Los botones no tocan los bordes de su fila */
+    .tabla.tabla--financiera tbody td {
+      padding-block: var(--conc-espacio-2);
+    }
+    /* Bajo su cifra, en una columna estrecha: no ensancha la tabla */
+    .motivo-de-la-fila {
+      display: block;
+      min-width: 9rem;
+      white-space: normal;
+    }
+    /* El mismo ancho en todas las filas: el menú de las demás acciones queda siempre en el mismo lugar (M12) */
+    .accion-de-la-fila {
+      min-width: 8.5rem;
+    }
+    /* En el teléfono, el botón y su menú caben enteros junto al periodo, que queda fijo */
+    @include pc.hasta(pc.$medio) {
+      .accion-de-la-fila {
+        min-width: 8rem;
+      }
     }
     .nota {
       display: flex;
@@ -164,6 +192,8 @@ export class Corridas implements OnInit {
   protected readonly corrida = signal<Corrida | null>(null);
   /** El corte de la corrida que se ve: el de la fila desde la que se preparó o se pidió su resultado. */
   protected readonly corteDeLaCorrida = signal<CorteDeBanco | null>(null);
+  /** Si la persona pidió el resultado: se abre desplegado. Al terminar una corrida sola, queda plegado (M13). */
+  protected readonly resultadoPedido = signal(false);
   protected readonly error = signal<Diagnostico | null>(null);
   /** La corrida que se sigue mientras está en ejecución, con su avance del servidor. */
   protected readonly enCurso = computed(() => {
@@ -250,11 +280,16 @@ export class Corridas implements OnInit {
     return this.pantallaPedida()?.delCorte(corte.corteId) ?? `/cortes/${corte.corteId}`;
   }
 
-  /** Adónde se puede ir desde cada corte (CUI-09): en un menú si son más de dos. */
+  /** Si la fila ofrece «Preparar»; si no, su acción es «Ver corte» (M12). */
+  protected sePuedePreparar(corte: CorteDeBanco): boolean {
+    return this.puedeOperar() && corte.estado === 'ABIERTO' && this.motivoParaNoPreparar(corte) === null;
+  }
+
+  /** Las demás acciones de un corte, en su menú: sin la que la fila ya muestra (CUI-09, M12). */
   protected acciones(corte: CorteDeBanco): AccionDeFila[] {
-    const acciones: AccionDeFila[] = [
-      { texto: 'Ver corte', ejecutar: () => void this.router.navigate(['/cortes', corte.corteId]) },
-    ];
+    const acciones: AccionDeFila[] = this.sePuedePreparar(corte)
+      ? [{ texto: 'Ver corte', ejecutar: () => void this.router.navigate(['/cortes', corte.corteId]) }]
+      : [];
     const ultima = corte.ultimaCorridaId;
     if (ultima !== null) {
       acciones.push(
@@ -281,8 +316,8 @@ export class Corridas implements OnInit {
   }
 
   /**
-   * Preparar es la etapa 1 (AP-293): hay archivos validados del corte que esperan su preparación. Si no se puede, el
-   * botón queda deshabilitado y dice por qué (rediseño, plan §7).
+   * Preparar es la etapa 1 (AP-293): hay archivos validados del corte que esperan su preparación. Si no se puede,
+   * el motivo va bajo «Archivos por preparar» y la acción de la fila es «Ver corte» (M12).
    */
   protected motivoParaNoPreparar(corte: CorteDeBanco): string | null {
     if (corte.ultimaCorridaEstado === 'EN_EJECUCION') {
@@ -323,9 +358,7 @@ export class Corridas implements OnInit {
     const banco = this.banco.value;
     if (
       banco === null ||
-      !this.puedeOperar() ||
-      corte.estado !== 'ABIERTO' ||
-      this.motivoParaNoPreparar(corte) !== null ||
+      !this.sePuedePreparar(corte) ||
       this.preparando() !== null
     ) {
       return;
@@ -356,6 +389,7 @@ export class Corridas implements OnInit {
         this.corrida.set(null);
         this.seguir(corridaId, corrida.tipo, corte);
       } else {
+        this.resultadoPedido.set(llevar);
         this.corrida.set(corrida);
         await this.cargarCortes();
         if (llevar) {

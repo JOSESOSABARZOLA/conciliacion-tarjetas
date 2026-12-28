@@ -1,22 +1,3 @@
-@use 'puntos-de-corte' as pc;
-
-// El resumen del banco (AP-313): el control del corte con tres cifras del backend y si cuadra (HU-041), la etapa 2
-// debajo y, al lado, cuántas liquidaciones hay de cada resultado.
-.resumen {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  padding: 0;
-
-  @include pc.desde(pc.$amplio) {
-    grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
-  }
-}
-
-.principal {
-  min-width: 0;
-  padding: var(--conc-espacio-5) var(--conc-espacio-6);
-}
-
 .falta-confirmar {
   margin: var(--conc-espacio-1) 0 0;
   font-size: var(--conc-tamano-ayuda);
@@ -41,23 +22,6 @@
   width: 1%;
 }
 
-.desglose {
-  padding: var(--conc-espacio-5) var(--conc-espacio-6);
-  border-top: 1px solid var(--conc-borde);
-  background: var(--conc-cabecera-tabla);
-  border-radius: 0 0 var(--conc-radio-tarjeta) var(--conc-radio-tarjeta);
-
-  @include pc.desde(pc.$amplio) {
-    border-top: 0;
-    border-left: 1px solid var(--conc-borde);
-    border-radius: 0 var(--conc-radio-tarjeta) var(--conc-radio-tarjeta) 0;
-  }
-
-  .titulo-seccion {
-    margin-bottom: var(--conc-espacio-2);
-  }
-}
-
 .cabecera-de-seccion {
   display: flex;
   flex-wrap: wrap;
@@ -68,34 +32,6 @@
   margin-bottom: var(--conc-espacio-3);
 }
 
-// Cuántas liquidaciones hay de cada resultado, como las da el backend.
-.resultados {
-  margin: 0;
-
-  div {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--conc-espacio-3);
-    padding: var(--conc-espacio-1) 0;
-    border-top: 1px solid var(--conc-separador);
-  }
-
-  div:first-child {
-    border-top: 0;
-  }
-
-  dt {
-    font-size: var(--conc-tamano-ayuda);
-    line-height: var(--conc-interlinea-cuerpo);
-    color: var(--conc-texto-secundario);
-  }
-
-  dd {
-    margin: 0;
-    font-weight: var(--conc-peso-semi);
-  }
-}
-
 conc-tarjetas-de-grupo {
   display: block;
   margin-bottom: var(--conc-espacio-4);
@@ -103,13 +39,6 @@ conc-tarjetas-de-grupo {
 
 .nota {
   font-weight: var(--conc-peso-normal);
-  color: var(--conc-texto-secundario);
-}
-
-// Los resultados en 0, en una línea bajo los que tienen casos (plan de la iteración 2, 1.12).
-.sin-casos {
-  margin: var(--conc-espacio-2) 0 0;
-  font: var(--conc-tipo-leyenda);
   color: var(--conc-texto-secundario);
 }
 
