@@ -1,28 +1,5 @@
 @use 'puntos-de-corte' as pc;
 
-.revisar > p {
-  margin: var(--conc-espacio-2) 0 0;
-}
-
-// Cada liquidación por revisar, con sus créditos y sus acciones debajo (AP-296).
-.pago-por-decidir {
-  margin-top: var(--conc-espacio-4);
-  padding-top: var(--conc-espacio-4);
-  border-top: var(--conc-borde-ancho) solid var(--conc-separador);
-
-  .tabla {
-    margin: 0;
-  }
-
-  caption {
-    color: var(--conc-texto);
-  }
-
-  .acciones {
-    margin-top: var(--conc-espacio-3);
-  }
-}
-
 // El resumen del banco (AP-313): el control del corte con tres cifras del backend y si cuadra (HU-041), la etapa 2
 // debajo y, al lado, cuántas liquidaciones hay de cada resultado.
 .resumen {
@@ -245,4 +222,9 @@ conc-tarjetas-de-grupo {
 // El total de la diferencia, del mismo tamaño que los otros totales del pie (regla 5).
 .total {
   font: var(--conc-tipo-dato);
+}
+
+.hecho {
+  display: block;
+  margin-bottom: var(--conc-espacio-4);
 }

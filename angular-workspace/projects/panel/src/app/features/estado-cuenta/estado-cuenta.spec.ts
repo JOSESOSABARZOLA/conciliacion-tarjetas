@@ -410,7 +410,7 @@ describe('EstadoCuenta', () => {
     expect(elemento.querySelector('.etapa-banco')).toBeNull();
   });
 
-  it('CP-019-01-12 dice cuántas liquidaciones faltan por decidir para la etapa 2, y que varias acreditaciones no la frenan', async () => {
+  it('CP-019-01-12 dice cuántas liquidaciones faltan por decidir para la etapa 2', async () => {
     const { elemento } = await abrir(false);
 
     const etapa = elemento.querySelector('.etapa-banco') as HTMLElement;
@@ -418,9 +418,6 @@ describe('EstadoCuenta', () => {
     expect(etapa.classList).toContain('pendiente');
     expect(etapa.querySelector('h2')?.textContent).toContain('2 liquidaciones esperan su confirmación');
     expect(etapa.textContent).toContain('no se concilia con las cuentas por cobrar');
-    expect(etapa.querySelector('[role="note"]')?.textContent).toContain(
-      '1 liquidación tiene varias acreditaciones posibles: no frena la etapa',
-    );
     expect(etapa.querySelector('a')).toBeNull();
   });
 
@@ -456,17 +453,18 @@ describe('EstadoCuenta', () => {
 
   it('CP-RNF070-250 con la etapa 2 lista y liquidaciones por revisar, lo dice como la franja de General y no que ninguna espera una decisión (M01)', async () => {
     for (const [colisiones, titulo, nota] of [
-      [1, 'Lista para conciliar · 1 por revisar', '1 liquidación tiene varias acreditaciones posibles: no frena la etapa'],
-      [2, 'Lista para conciliar · 2 por revisar', '2 liquidaciones tienen varias acreditaciones posibles: no frenan la etapa'],
+      [1, 'Lista para conciliar · 1 por revisar', 'No frena la etapa'],
+      [2, 'Lista para conciliar · 2 por revisar', 'No frenan la etapa'],
     ] as const) {
       const { elemento } = await abrir(false, {
         ...VISTA,
+        liquidaciones: Array.from({ length: colisiones }, (_, indice) => ({ ...CON_VARIAS, liquidacionId: 32 + indice })),
         resumen: { ...VISTA.resumen, colisiones, bancoListo: true, liquidacionesPorDecidir: 0 },
       });
       const etapa = elemento.querySelector('.etapa-banco') as HTMLElement;
       expect(etapa.querySelector('h2')?.textContent?.trim()).toBe(titulo);
       expect(etapa.textContent).not.toContain('Ninguna liquidación espera una decisión');
-      expect(etapa.querySelector('[role="note"]')?.textContent).toContain(nota);
+      expect(elemento.querySelector('.por-revisar')?.textContent).toContain(nota);
       // No frena la etapa: se sigue pudiendo ir a conciliar
       expect(etapa.querySelector('a')?.getAttribute('href')).toBe('/cortes/7');
       TestBed.resetTestingModule();
@@ -688,10 +686,13 @@ describe('EstadoCuenta', () => {
     const { elemento, estable } = await abrir(true, POR_REVISAR);
     await verTodas(elemento, estable);
 
-    const revisar = elemento.querySelector('.revisar') as HTMLElement;
-    expect(revisar.querySelector('h2')?.textContent).toContain('Varias acreditaciones por revisar');
-    const tabla = revisar.querySelector('table') as HTMLTableElement;
-    expect(tabla.querySelector('caption')?.textContent).toContain('Liquidación 55512345');
+    // Una alerta corta: los créditos y la decisión están en el panel de la liquidación (M04)
+    const revisar = elemento.querySelector('.por-revisar') as HTMLElement;
+    expect(revisar.querySelector('h2')?.textContent).toContain('1 liquidación con varias acreditaciones por revisar');
+    expect(revisar.querySelector('table')).toBeNull();
+    boton(revisar, 'Revisar').click();
+    await estable();
+    const tabla = elemento.querySelector('conc-elegir-el-pago table') as HTMLTableElement;
     expect(tabla.querySelectorAll('tbody tr').length).toBe(2);
     expect(tabla.querySelector('tbody')?.textContent).toContain('DOC-SINT-202');
     expect(tabla.querySelector('tbody')?.textContent).toContain('DOC-SINT-302');
@@ -699,25 +700,31 @@ describe('EstadoCuenta', () => {
     expect(tabla.querySelector('thead')?.textContent).toContain('Monto (USD)');
     expect(tabla.querySelector('tfoot')?.textContent).toContain('2.065,12');
     expect(tabla.querySelector('tfoot')?.textContent).toContain('0,00');
-    expect(boton(revisar, 'Elegir el pago')).toBeDefined();
-    expect(boton(revisar, 'Ninguno es el pago')).toBeDefined();
+    // Los créditos no se repiten encima del paso
+    expect(elemento.querySelector('conc-detalle-de-la-liquidacion')?.textContent).not.toContain('Créditos posibles');
+    boton(elemento.querySelector('conc-elegir-el-pago') as HTMLElement, 'Cancelar').click();
+    await estable();
+    const pie = elemento.querySelector('conc-panel-lateral footer.pie') as HTMLElement;
+    expect(boton(pie, 'Elegir el pago')).toBeDefined();
+    expect(boton(pie, 'Ninguno es el pago')).toBeDefined();
 
-    const principal = elemento.querySelectorAll('table')[1];
+    const principal = elemento.querySelectorAll('table')[0];
     expect(principal.querySelectorAll('tbody tr')[1].textContent).toContain('2 créditos posibles: por revisar');
   });
 
   it('CP-041-01-30 elegir el pago pide al menos un crédito y envía los elegidos con la justificación', async () => {
     const { http, estable, elemento } = await abrir(true, POR_REVISAR);
 
-    boton(elemento.querySelector('.revisar') as HTMLElement, 'Elegir el pago').click();
+    boton(elemento.querySelector('.por-revisar') as HTMLElement, 'Revisar').click();
     await estable();
-    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    const dialogo = elemento.querySelector('conc-elegir-el-pago') as HTMLElement;
     expect(dialogo.textContent).toContain('la fecha de pago será la del último');
     boton(dialogo, 'Elegir como pago').click();
     await estable();
     expect(dialogo.textContent).toContain('Marque al menos un crédito: el que es el pago de esta liquidación.');
-    // La liquidación en el encabezado y, al enviar sin marcar, el foco en la primera casilla (F8 y F12, AP-476)
-    expect(dialogo.querySelector('.sobretitulo')?.textContent?.trim()).toMatch(/^Liquidación \S+ · valor a pagar USD /);
+    // El valor a pagar, en el paso y, al enviar sin marcar, el foco en la primera casilla (F8 y F12, AP-476)
+    expect(dialogo.textContent).toMatch(/Valor a pagar: USD /);
     expect(dialogo.querySelector('fieldset')?.getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(dialogo.querySelector('fieldset input[type="checkbox"]'));
     http.expectNone('/api/v1/liquidaciones/32/decidir-acreditacion');
@@ -737,7 +744,8 @@ describe('EstadoCuenta', () => {
     });
     peticion.flush({ ...CON_VARIAS, resultado: 'CONFIRMADA', semaforo: 'VERDE' });
     await estable();
-    http.expectOne('/api/v1/cortes/7/estado-cuenta').flush(VISTA);
+    http.expectOne('/api/v1/cortes/7/estado-cuenta').flush({ ...VISTA, liquidaciones: [{ ...CON_VARIAS, resultado: 'CONFIRMADA', semaforo: 'VERDE' }] });
+    await new Promise((listo) => setTimeout(listo, 0));
     await estable();
     expect(document.body.textContent).toContain('Liquidación 55512345 conciliada con el banco.');
   });
@@ -745,7 +753,11 @@ describe('EstadoCuenta', () => {
   it('CP-041-01-31 ninguno es el pago pide el motivo y lo envía', async () => {
     const { http, estable, elemento } = await abrir(true, POR_REVISAR);
 
-    boton(elemento.querySelector('.revisar') as HTMLElement, 'Ninguno es el pago').click();
+    boton(elemento.querySelector('.por-revisar') as HTMLElement, 'Revisar').click();
+    await estable();
+    boton(elemento.querySelector('conc-elegir-el-pago') as HTMLElement, 'Cancelar').click();
+    await estable();
+    boton(elemento.querySelector('conc-panel-lateral footer.pie') as HTMLElement, 'Ninguno es el pago').click();
     await estable();
     const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
     expect(dialogo.textContent).toContain('Los 2 créditos posibles quedan descartados');
@@ -788,7 +800,7 @@ describe('EstadoCuenta', () => {
     const { elemento, estable } = await abrir(true, { ...VISTA, liquidaciones: [pagada, descartada] });
     await verTodas(elemento, estable);
 
-    expect(elemento.querySelector('.revisar')).toBeNull();
+    expect(elemento.querySelector('.por-revisar')).toBeNull();
     const filas = liquidaciones(elemento);
     expect(celda(filas[0], 'Acreditación')).toBe('Pago en 2 créditos');
     expect(celda(filas[0], 'Acreditado (USD)')).toBe('2.065,12');
@@ -814,9 +826,12 @@ describe('EstadoCuenta', () => {
   });
 
   it('CP-058-01-6 un rol que solo consulta ve los créditos posibles pero no decide el pago (AP-296)', async () => {
-    const { elemento } = await abrir(false, POR_REVISAR);
+    const { elemento, estable } = await abrir(false, POR_REVISAR);
 
-    expect(elemento.querySelector('.revisar table')).not.toBeNull();
+    boton(elemento, 'Ver los créditos').click();
+    await estable();
+    expect(elemento.querySelector('conc-panel-lateral')?.textContent).toContain('Créditos posibles');
+    expect(elemento.querySelector('conc-elegir-el-pago')).toBeNull();
     expect(boton(elemento, 'Elegir el pago')).toBeUndefined();
     expect(boton(elemento, 'Ninguno es el pago')).toBeUndefined();
   });

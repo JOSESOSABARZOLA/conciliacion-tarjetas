@@ -54,15 +54,16 @@ let siguienteId = 0;
         (keydown.escape)="cerrar.emit()"
       >
         <header class="cabecera">
-          <div>
-            @if (sobretitulo()) {
-              <p class="sobretitulo" [id]="idDelSobretitulo">{{ sobretitulo() }}</p>
-            }
-            <h2 class="titulo" [id]="idDelTitulo">{{ titulo() }}</h2>
+          @if (sobretitulo()) {
+            <p class="sobretitulo" [id]="idDelSobretitulo">{{ sobretitulo() }}</p>
+          }
+          <h2 class="titulo" [class.titulo--debajo]="sobretitulo()" [id]="idDelTitulo">{{ titulo() }}</h2>
+          <div class="controles">
+            <ng-content select="[panel-navegacion]" />
+            <button #botonCerrar mat-icon-button type="button" [attr.aria-label]="textoDeCerrar()" (click)="cerrar.emit()">
+              <conc-icono nombre="cerrar" />
+            </button>
           </div>
-          <button #botonCerrar mat-icon-button type="button" [attr.aria-label]="textoDeCerrar()" (click)="cerrar.emit()">
-            <conc-icono nombre="cerrar" />
-          </button>
         </header>
         <div class="cuerpo"><ng-content /></div>
         <footer class="pie"><ng-content select="[panel-acciones]" /></footer>
@@ -79,6 +80,8 @@ let siguienteId = 0;
       top: calc(var(--conc-alto-barra) + var(--conc-espacio-4));
       max-height: calc(100dvh - var(--conc-alto-barra) - var(--conc-espacio-8));
       overflow-y: auto;
+      /* Lo que recibe el foco no queda debajo de la cabecera ni del pie, que son fijos (WCAG 2.4.11) */
+      scroll-padding-block: calc(3 * var(--conc-espacio-8));
       box-sizing: border-box;
       background: var(--conc-superficie);
       border: 1px solid var(--conc-borde);
@@ -131,18 +134,18 @@ let siguienteId = 0;
       top: 0;
       /* Por encima de lo fijo del cuerpo (la cabecera de sus tablas), que si no la tapa al desplazarse */
       z-index: calc(var(--conc-capa-fija) + 1);
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: var(--conc-espacio-2);
-      padding: var(--conc-espacio-4) var(--conc-espacio-4) var(--conc-espacio-3) var(--conc-espacio-5);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: var(--conc-espacio-2);
+      padding: var(--conc-espacio-3) var(--conc-espacio-3) var(--conc-espacio-3) var(--conc-espacio-5);
       background: var(--conc-superficie);
       border-bottom: 1px solid var(--conc-separador);
     }
     /* La misma anatomía que las ventanas (DESIGN.md, Paneles laterales; F14 de la fase 04, AP-476): el tipo de objeto en
        Ayuda y el título, con su identificador, en «Título de diálogo» */
     .sobretitulo {
-      margin: 0 0 var(--conc-espacio-1);
+      margin: 0;
       font: var(--conc-tipo-ayuda);
       color: var(--conc-texto-secundario);
     }
@@ -151,6 +154,17 @@ let siguienteId = 0;
       font: var(--conc-tipo-titulo-dialogo);
       color: var(--conc-texto);
       overflow-wrap: anywhere;
+    }
+    /* El título, debajo y a todo el ancho: con la navegación al lado, en 320 px se partía en cuatro líneas */
+    .titulo--debajo {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+    .controles {
+      grid-row: 1;
+      grid-column: 2;
+      display: flex;
+      align-items: center;
     }
     .cuerpo {
       padding: var(--conc-espacio-4) var(--conc-espacio-5) var(--conc-espacio-5);
@@ -180,6 +194,11 @@ export class PanelLateral {
   readonly textoDeCerrar = input('Cerrar el detalle');
   /** 560 px en lugar de 320–420: solo el rastro del error y la liquidación con su movimiento (UXM-18; M-01, AP-472). */
   readonly amplio = input(false);
+  /**
+   * El selector del registro abierto en su lista. Si al cerrarse ya no es el que abrió el panel, porque se pasó a otro o
+   * porque su botón desapareció al decidirlo, el foco vuelve a él.
+   */
+  readonly volverA = input<string | null>(null);
   readonly cerrar = output<void>();
 
   protected readonly idDelTitulo = `panel-lateral-${++siguienteId}`;
@@ -197,6 +216,9 @@ export class PanelLateral {
   private readonly injector = inject(Injector);
   /** Lo que tenía el foco al abrirse: allí vuelve al cerrarse. */
   private origen: HTMLElement | null = null;
+  /** El registro con que se abrió y el último que se vio: con `volverA`. */
+  private primerRegistro: string | null = null;
+  private ultimoRegistro: string | null = null;
   /** Mientras la persona no toque nada, el panel que crece sigue entrando entero en la vista. */
   private dejarDeSeguir: (() => void) | null = null;
 
@@ -212,7 +234,10 @@ export class PanelLateral {
       panel.scrollIntoView?.({ block: 'nearest' });
       this.seguirAlCrecer(panel);
     }
-    this.botonCerrar()?.nativeElement.focus({ preventScroll: true });
+    // Si se abrió con un paso para decidir, el foco ya está en su primer campo
+    if (!panel?.contains(document.activeElement)) {
+      this.botonCerrar()?.nativeElement.focus({ preventScroll: true });
+    }
   }
 
   /**
@@ -238,8 +263,16 @@ export class PanelLateral {
   }
 
   private devolverElFoco(origen: HTMLElement): void {
-    if (origen !== document.body && origen.isConnected) {
+    const esElMismo = this.primerRegistro === this.ultimoRegistro;
+    if (esElMismo && origen !== document.body && origen.isConnected) {
       origen.focus();
+      return;
+    }
+    const registro = this.ultimoRegistro && !(esElMismo && origen === document.body)
+      ? document.querySelector<HTMLElement>(this.ultimoRegistro)
+      : null;
+    if (registro) {
+      registro.focus();
       return;
     }
     const titulo = document.querySelector<HTMLElement>('main h1');
@@ -249,6 +282,13 @@ export class PanelLateral {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.dejarDeSeguir?.());
+    effect(() => {
+      const registro = this.volverA();
+      if (this.abierto() && registro) {
+        this.primerRegistro ??= registro;
+        this.ultimoRegistro = registro;
+      }
+    });
     effect(() => {
       const abierto = this.abierto();
       untracked(() => {
@@ -262,7 +302,15 @@ export class PanelLateral {
         } else if (this.origen) {
           const origen = this.origen;
           this.origen = null;
-          afterNextRender({ write: () => this.devolverElFoco(origen) }, { injector: this.injector });
+          afterNextRender(
+            {
+              write: () => {
+                this.devolverElFoco(origen);
+                this.primerRegistro = this.ultimoRegistro = null;
+              },
+            },
+            { injector: this.injector },
+          );
         }
       });
     });

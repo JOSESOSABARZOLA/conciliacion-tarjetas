@@ -3,6 +3,7 @@ import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { Cargando } from '../../shared/cargando/cargando';
 import { Densidad, DensidadDeTablas } from '../../shared/densidad/densidad';
 import { Importe } from '../../shared/importe/importe';
+import { NavegacionDePanel, vecinosDe } from '../../shared/navegacion-de-panel/navegacion-de-panel';
 import { PanelLateral } from '../../shared/panel-lateral/panel-lateral';
 import { Location } from '@angular/common';
 import {
@@ -66,6 +67,7 @@ function voucherPorEnfocar(estado: unknown): number | null {
     Cargando,
     Densidad,
     PanelLateral,
+    NavegacionDePanel,
     VistaRapidaDelVale,
     ReactiveFormsModule,
     MatButtonModule,
@@ -179,6 +181,12 @@ export class TransaccionesDelCorte {
   protected readonly direccion = signal(this.router.url);
   /** El vale de la vista rápida, junto a la lista (UXM-23), y lo que da el servidor de él. */
   protected readonly valeAbierto = signal<TransaccionDelCorte | null>(null);
+  /** El vale anterior y el siguiente al abierto, en la página visible (M08). */
+  protected readonly vecinos = computed(() =>
+    vecinosDe(this.pagina()?.content ?? [], (vale) => vale.transaccionId === this.valeAbierto()?.transaccionId),
+  );
+  /** El vale que pide la dirección al llegar: se abre si está en la página. */
+  private porAbrir = Number(this.ruta.snapshot.queryParamMap.get('vale'));
   protected readonly detalleDelVale = signal<DetalleDeVoucher | null>(null);
   protected readonly errorDelVale = signal<Diagnostico | null>(null);
   private porEnfocar = voucherPorEnfocar(inject(Location).getState());
@@ -227,16 +235,27 @@ export class TransaccionesDelCorte {
       // La vista rápida es de un vale de la lista: si ya no está en ella, se cierra
       const abierto = this.valeAbierto()?.transaccionId;
       if (abierto !== undefined && !pagina.content.some((vale) => vale.transaccionId === abierto)) {
-        this.cerrarVale();
+        this.valeAbierto.set(null);
       }
       this.enfocarElVoucherVisto();
+      const pedido = pagina.content.find((vale) => vale.transaccionId === this.porAbrir);
+      this.porAbrir = 0;
+      if (pedido) {
+        void this.verVale(pedido);
+      }
       await this.guardarEnLaDireccion({ ...valores, pagina: numero });
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     }
   }
 
-  protected async verVale(vale: TransaccionDelCorte): Promise<void> {
+  /** Desde la lista o la navegación del panel: con su sitio en la dirección (M08). */
+  protected abrirVale(vale: TransaccionDelCorte): void {
+    void this.verVale(vale);
+    this.escribirElVale(vale.transaccionId);
+  }
+
+  private async verVale(vale: TransaccionDelCorte): Promise<void> {
     this.valeAbierto.set(vale);
     this.detalleDelVale.set(null);
     this.errorDelVale.set(null);
@@ -263,6 +282,12 @@ export class TransaccionesDelCorte {
 
   protected cerrarVale(): void {
     this.valeAbierto.set(null);
+    this.escribirElVale(null);
+  }
+
+  /** El vale abierto, en la dirección y sin una entrada nueva en el historial. */
+  private escribirElVale(vale: number | null): void {
+    void this.router.navigate([], { relativeTo: this.ruta, queryParams: { vale }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   /** Los filtros aplicados de verdad (lo que se pidió al servidor), con su texto para el chip (F7). */
@@ -322,10 +347,13 @@ export class TransaccionesDelCorte {
   private async guardarEnLaDireccion(estado: EstadoDeLaLista): Promise<void> {
     await this.router.navigate([], {
       relativeTo: this.ruta,
-      queryParams: aLaDireccion(estado, this.opciones),
+      queryParams: { ...aLaDireccion(estado, this.opciones), vale: this.valeAbierto()?.transaccionId ?? null },
       replaceUrl: true,
     });
-    this.direccion.set(this.router.url);
+    // Sin el vale abierto: al volver del detalle, el foco va a su número en la lista (AP-305)
+    const lista = this.router.parseUrl(this.router.url);
+    delete lista.queryParams['vale'];
+    this.direccion.set(this.router.serializeUrl(lista));
   }
 
   /** Al volver del detalle, el foco va al número del voucher visto, como al cerrar un diálogo (WCAG 2.4.3). */

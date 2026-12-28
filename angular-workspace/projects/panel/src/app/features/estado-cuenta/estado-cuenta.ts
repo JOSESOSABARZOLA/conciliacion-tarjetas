@@ -5,7 +5,7 @@ import { FechaPipe } from '../../shared/formato/fecha-pipe';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { Icono } from '../../shared/icono/icono';
 import { Avisos } from '../../core/avisos/avisos';
-import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, OnInit, signal } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, OnInit, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -39,13 +39,16 @@ import { fechasDeLosVales, formatearImporte } from '../../shared/formato/formato
 import { Importe } from '../../shared/importe/importe';
 import { AccionDeFila, AccionesDeFila } from '../../shared/acciones-de-fila/acciones-de-fila';
 import { PANEL_ENCIMA, PanelLateral } from '../../shared/panel-lateral/panel-lateral';
+import { NavegacionDePanel, vecinosDe } from '../../shared/navegacion-de-panel/navegacion-de-panel';
+import { FormularioDelPaso } from '../../shared/paso-de-decision/paso-de-decision';
+import { SalidaConfirmable } from '../../core/marco/salida-confirmable';
 import { GrupoDeLista, TarjetasDeGrupo } from '../../shared/tarjetas-de-grupo/tarjetas-de-grupo';
 import { CorteActual } from '../corte/corte-actual';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { CalculoDeLaLiquidacion } from './calculo-de-la-liquidacion';
 import { DetalleDeLaLiquidacion } from './detalle-de-la-liquidacion';
-import { ElegirElPago, PagoElegido } from './elegir-el-pago';
+import { ElegirElPago } from './elegir-el-pago';
 import { columnasConDatos } from '../../shared/tablas/columnas-con-datos';
 import { MetadatosDePagina, Paginacion } from '../../shared/paginacion/paginacion';
 import { ConfirmarEnBloque, QueConfirmar, ResultadoDelBloque } from './confirmar-en-bloque';
@@ -86,6 +89,11 @@ const CREDITOS_POR_VEZ = 20;
 
 /** Cuántas liquidaciones se muestran por página (AP-372). */
 const LIQUIDACIONES_POR_PAGINA = 20;
+
+/** Una acción de la liquidación; con `enElPanel`, se hace dentro de él y no abre una ventana. */
+interface AccionDeLiquidacion extends AccionDeFila {
+  enElPanel?: boolean;
+}
 
 /** El filtro de la tabla: las que esperan confirmación, un color del semáforo o, sin filtro, todas. */
 type FiltroDeLiquidaciones = 'POR_CONFIRMAR' | SemaforoContraEstadoDeCuenta | null;
@@ -137,6 +145,8 @@ function enumerar(partes: readonly string[]): string {
     DetalleDeLaLiquidacion,
     Importe,
     PanelLateral,
+    NavegacionDePanel,
+    ElegirElPago,
     BarraDeDescargas,
     Control,
     TarjetasDeGrupo,
@@ -159,7 +169,7 @@ function enumerar(partes: readonly string[]): string {
   templateUrl: './estado-cuenta.html',
   styleUrl: './estado-cuenta.scss',
 })
-export class EstadoCuenta implements OnInit {
+export class EstadoCuenta implements OnInit, SalidaConfirmable {
   private readonly api = inject(EstadoDeCuentaApi);
   private readonly avisos = inject(Avisos);
   private readonly sesion = inject(Sesion);
@@ -299,6 +309,17 @@ export class EstadoCuenta implements OnInit {
   protected readonly liquidacionAbierta = computed(
     () => this.vista()?.liquidaciones.find((linea) => linea.liquidacionId === this.idAbierto()) ?? null,
   );
+  /** La liquidación cuyo pago se elige dentro del panel. */
+  protected readonly paso = signal<LiquidacionContraEstadoDeCuenta | null>(null);
+  private readonly formularioDelPaso = viewChild<FormularioDelPaso>('formularioDelPaso');
+  /** Lo que se acaba de decidir, en palabras: el panel lo dice con la liquidación al día. */
+  protected readonly hecho = signal<string | null>(null);
+  /** El índice que tenía la recién tratada: si sale de la tabla, por ahí se sigue. */
+  private readonly lugarDeLaTratada = signal<number | null>(null);
+  /** La liquidación anterior y la siguiente a la del panel, en la página visible (M08). */
+  protected readonly vecinos = computed(() =>
+    vecinosDe(this.lineasDeLaPagina(), (linea) => linea.liquidacionId === this.idAbierto(), this.lugarDeLaTratada()),
+  );
   protected readonly tituloDeLaLiquidacion = computed(() => {
     const linea = this.liquidacionAbierta();
     return linea
@@ -417,6 +438,8 @@ export class EstadoCuenta implements OnInit {
     return this.porRevisar().length > 0 ? 'elegir-el-pago' : null;
   });
   private primeraCarga = true;
+  /** La liquidación que pide la dirección al llegar (M08). */
+  private readonly pedida = Number(this.ruta.snapshot.queryParamMap.get('liquidacion'));
   /**
    * «Acciones» solo si quien mira puede operar y alguna liquidación a la vista tiene algo que decidir: una propuesta o
    * varias acreditaciones posibles (plan de la iteración 2, 1.11).
@@ -506,7 +529,7 @@ export class EstadoCuenta implements OnInit {
    * Lo que se puede decidir de una liquidación, según lo que dice el servidor de ella: la acción a la vista y las demás,
    * que van en «Más acciones» (DESIGN.md, Tablas financieras, regla 6). Nulo si no hay nada que decidir.
    */
-  protected accionesDe(linea: LiquidacionContraEstadoDeCuenta): { principal: AccionDeFila; demas: AccionDeFila[] } | null {
+  protected accionesDe(linea: LiquidacionContraEstadoDeCuenta): { principal: AccionDeLiquidacion; demas: AccionDeFila[] } | null {
     if (!this.puedeOperar()) {
       return null;
     }
@@ -529,7 +552,7 @@ export class EstadoCuenta implements OnInit {
     }
     if (linea.resultado === 'COLISION' && linea.creditos) {
       return {
-        principal: accion('Elegir el pago', () => this.elegirElPago(linea)),
+        principal: { ...accion('Elegir el pago', async () => this.elegirElPago(linea)), enElPanel: true },
         demas: [accion('Ninguno es el pago', () => this.ningunoEsElPago(linea), true)],
       };
     }
@@ -537,19 +560,113 @@ export class EstadoCuenta implements OnInit {
   }
 
   protected verLiquidacion(linea: LiquidacionContraEstadoDeCuenta): void {
+    this.dejarElPaso(() => this.abrirLiquidacion(linea, false));
+  }
+
+  /** M07: elegir el pago, en el panel de la liquidación. Desde la fila o la alerta, lo abre con el paso. */
+  protected elegirElPago(linea: LiquidacionContraEstadoDeCuenta): void {
+    this.dejarElPaso(() => this.abrirLiquidacion(linea, true));
+  }
+
+  /** «Revisar» de la alerta y «Siguiente por decidir»: la liquidación, también a la vista en la tabla (M04). */
+  protected revisarElPago(linea: LiquidacionContraEstadoDeCuenta): void {
+    this.dejarElPaso(() => {
+      this.mostrarEnLaTabla(linea);
+      this.abrirLiquidacion(linea, this.puedeOperar());
+    });
+  }
+
+  private abrirLiquidacion(linea: LiquidacionContraEstadoDeCuenta, conElPaso: boolean): void {
+    this.lugarDeLaTratada.set(null);
+    this.hecho.set(null);
     this.idAbierto.set(linea.liquidacionId);
+    this.paso.set(conElPaso ? linea : null);
+    this.guardarEnLaDireccion(true);
+  }
+
+  /** Si el filtro o la página no la muestran, la tabla pasa a su grupo del semáforo y a su página. */
+  private mostrarEnLaTabla(linea: LiquidacionContraEstadoDeCuenta): void {
+    const esElla = (una: LiquidacionContraEstadoDeCuenta) => una.liquidacionId === linea.liquidacionId;
+    if (!this.lineas().some(esElla)) {
+      this.filtro.set(linea.semaforo);
+    }
+    this.pagina.set(Math.max(0, Math.floor(this.lineas().findIndex(esElla) / LIQUIDACIONES_POR_PAGINA)));
+  }
+
+  /** «Cancelar» o Esc: el panel vuelve a sus acciones, con el foco en la que abrió el paso. */
+  protected cancelarElPaso(): void {
+    this.paso.set(null);
+    this.enfocarEnElPanel('[data-principal]');
+  }
+
+  /** Se eligió: la tabla y los contadores se ponen al día, y el panel dice qué se hizo y cuál sigue. */
+  protected async alDecidir(mensaje: string): Promise<void> {
+    const linea = this.paso();
+    if (!linea) {
+      return;
+    }
+    this.trabajando.set(true);
+    this.errorDeFila.set(null);
+    this.error.set(null);
+    this.bloqueFallido.set(false);
+    this.lugarDeLaTratada.set(this.lineasDeLaPagina().findIndex((una) => una.liquidacionId === linea.liquidacionId));
+    await this.cargar();
+    void this.corteActual?.recargar().catch(() => undefined);
+    this.trabajando.set(false);
+    this.paso.set(null);
+    this.hecho.set(mensaje);
+    this.enfocarEnElPanel('[data-siguiente]', true);
+  }
+
+  /** Deja la liquidación o pasa a otra: si el paso tiene un texto escrito, lo avisa antes. */
+  private dejarElPaso(seguir: () => void): void {
+    const formulario = this.formularioDelPaso();
+    if (formulario) {
+      formulario.pedirSalida(seguir);
+    } else {
+      seguir();
+    }
+  }
+
+  /** Al cambiar de pantalla con un texto escrito en el paso. Con la sesión cerrada no se pregunta: hay que entrar otra vez. */
+  puedeSalir(): boolean | Promise<boolean> {
+    const formulario = this.formularioDelPaso();
+    if (!formulario?.perderiaTexto() || !this.sesion.usuario()) {
+      return true;
+    }
+    return new Promise((responder) => formulario.pedirSalida(() => responder(true), () => responder(false)));
   }
 
   protected cerrarLiquidacion(): void {
-    this.idAbierto.set(null);
+    this.dejarElPaso(() => {
+      this.paso.set(null);
+      this.hecho.set(null);
+      this.idAbierto.set(null);
+      this.guardarEnLaDireccion(true);
+    });
+  }
+
+  /** El foco, a un control del panel cuando ya esté pintado, o a «Cerrar» si no está. */
+  private enfocarEnElPanel(selector: string, desdeArriba = false): void {
+    afterNextRender(
+      () => {
+        const panel = this.elemento.nativeElement.querySelector<HTMLElement>('conc-panel-lateral aside');
+        const destino = panel?.querySelector<HTMLElement>(selector) ?? panel?.querySelector<HTMLElement>('.controles > button');
+        if (desdeArriba && panel) {
+          panel.scrollTop = 0;
+        }
+        destino?.focus({ preventScroll: true });
+      },
+      { injector: this.inyector },
+    );
   }
 
   /**
-   * Una acción desde el pie del panel: la misma de la fila. Encima, el panel se cierra antes de abrir la ventana
+   * Una acción desde el pie del panel: la misma de la fila. Si abre una ventana y el panel va encima, el panel se cierra antes de abrir la ventana
    * (DESIGN.md, Sin ventanas anidadas) y el foco vuelve a su fila; al lado se queda, con la liquidación al día.
    */
-  protected async desdeElPanel(accion: AccionDeFila): Promise<void> {
-    if (typeof matchMedia === 'function' && matchMedia(PANEL_ENCIMA).matches) {
+  protected async desdeElPanel(accion: AccionDeLiquidacion): Promise<void> {
+    if (!accion.enElPanel && typeof matchMedia === 'function' && matchMedia(PANEL_ENCIMA).matches) {
       this.cerrarLiquidacion();
       await new Promise<void>((listo) => afterNextRender(() => listo(), { injector: this.inyector }));
     }
@@ -587,11 +704,15 @@ export class EstadoCuenta implements OnInit {
     this.guardarEnLaDireccion();
   }
 
-  private guardarEnLaDireccion(): void {
+  private guardarEnLaDireccion(sinEntradaNueva = false): void {
     void this.router.navigate([], {
       relativeTo: this.ruta,
-      queryParams: escribirLista({ resultado: this.filtro(), pagina: this.pagina() }, LISTA_EN_LA_DIRECCION),
+      queryParams: {
+        ...escribirLista({ resultado: this.filtro(), pagina: this.pagina() }, LISTA_EN_LA_DIRECCION),
+        liquidacion: this.idAbierto(),
+      },
       queryParamsHandling: 'merge',
+      replaceUrl: sinEntradaNueva,
     });
   }
 
@@ -812,25 +933,6 @@ export class EstadoCuenta implements OnInit {
     return this.pagoEnVarios(linea) ? (linea.creditos?.suma ?? null) : null;
   }
 
-  protected async elegirElPago(linea: LiquidacionContraEstadoDeCuenta): Promise<void> {
-    // Modal amplio: la liquidación frente a sus créditos candidatos (UXM-20).
-    const elegido = await abrirDialogo<ElegirElPago, LiquidacionContraEstadoDeCuenta, PagoElegido>(
-      this.dialogo,
-      ElegirElPago,
-      'grande',
-      linea,
-    );
-    if (!elegido) {
-      return;
-    }
-    await this.hacer(linea, async () => {
-      const tratada = await firstValueFrom(
-        this.api.decidirAcreditacion(linea.liquidacionId, { decision: 'ELEGIR', ...elegido }),
-      );
-      this.avisos.exito(`Liquidación ${tratada.numeroLiquidacion ?? tratada.liquidacionId} conciliada con el banco.`);
-    });
-  }
-
   protected async ningunoEsElPago(linea: LiquidacionContraEstadoDeCuenta): Promise<void> {
     await this.conJustificacion(linea, {
       titulo: 'Ninguno es el pago',
@@ -907,8 +1009,13 @@ export class EstadoCuenta implements OnInit {
       if (this.primeraCarga && vista.resumen.propuestas > 0 && this.enLaDireccion.resultado === null) {
         this.filtro.set('POR_CONFIRMAR');
       }
-      this.primeraCarga = false;
       this.vista.set(vista);
+      const pedida = this.primeraCarga ? vista.liquidaciones.find((linea) => linea.liquidacionId === this.pedida) : undefined;
+      if (pedida) {
+        this.mostrarEnLaTabla(pedida);
+        this.idAbierto.set(pedida.liquidacionId);
+      }
+      this.primeraCarga = false;
       // Lo elegido que ya no cuadra (confirmado o tratado por otra persona) deja de estarlo
       const queCuadran = new Set(vista.liquidaciones.filter(cuadra).map((linea) => linea.cruceBancarioId as number));
       this.elegidos.update((actuales) => new Set([...actuales].filter((cruce) => queCuadran.has(cruce))));

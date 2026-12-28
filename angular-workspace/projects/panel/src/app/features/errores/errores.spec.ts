@@ -475,9 +475,12 @@ describe('Errores', () => {
     await estable();
 
     boton(elemento, 'Conciliar con sus líneas').click();
+    http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
     await estable();
-    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
-    boton(dialogo, 'Conciliar').click();
+    // El paso se abre dentro del rastro, sin una ventana encima (M07)
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    const dialogo = elemento.querySelector('conc-paso-de-decision') as HTMLElement;
+    boton(dialogo, 'Conciliar con sus líneas').click();
     await estable();
     http.expectNone('/api/v1/errores/acciones');
     expect(dialogo.textContent).toContain('Escriba por qué son el mismo cobro: es obligatorio.');
@@ -485,7 +488,7 @@ describe('Errores', () => {
     const justificacion = dialogo.querySelector('textarea') as HTMLTextAreaElement;
     justificacion.value = 'Caja lo registró en dos líneas';
     justificacion.dispatchEvent(new Event('input'));
-    boton(dialogo, 'Conciliar').click();
+    boton(dialogo, 'Conciliar con sus líneas').click();
     await estable();
 
     const peticion = http.expectOne('/api/v1/errores/acciones');
@@ -515,8 +518,11 @@ describe('Errores', () => {
     await estable();
 
     boton(elemento, 'Aceptar la diferencia').click();
+    http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
     await estable();
-    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    // El paso se abre dentro del rastro, sin una ventana encima (M07)
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    const dialogo = elemento.querySelector('conc-paso-de-decision') as HTMLElement;
     expect(dialogo.textContent).toContain('¿Qué importe va al archivo del ERP?');
     const justificacion = dialogo.querySelector('textarea') as HTMLTextAreaElement;
     justificacion.value = 'Redondeo de caja';
@@ -811,3 +817,134 @@ describe('Errores: el rediseño (UXS-08; incremento 5a)', () => {
   });
 });
 
+describe('Errores: decidir dentro del rastro (M07 y M08)', () => {
+  const CON_DIFERENCIA: ErrorDeConciliacion = {
+    ...ABIERTO,
+    valorAx: '125.41',
+    diferencia: '-0.01',
+    accionesDisponibles: ['MARCAR_INVESTIGACION', 'ACEPTAR_AJUSTE'],
+  };
+  const LISTA: Pagina<ErrorDeConciliacion> = { ...PAGINA, content: [CON_DIFERENCIA, { ...ABIERTO, id: 6, voucher: '004513' }] };
+
+  async function conElPaso() {
+    const pantalla = await abrir(true, undefined, RESUMEN, LISTA);
+    const { http, estable, elemento } = pantalla;
+    boton(elemento, 'Aceptar la diferencia').click();
+    http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
+    await estable();
+    return { ...pantalla, paso: () => elemento.querySelector('conc-paso-de-decision') as HTMLElement };
+  }
+
+  function llenar(paso: HTMLElement): HTMLTextAreaElement {
+    (paso.querySelector('mat-radio-button[value="VALE"] input') as HTMLInputElement).click();
+    const texto = paso.querySelector('textarea') as HTMLTextAreaElement;
+    texto.value = 'Redondeo de caja';
+    texto.dispatchEvent(new Event('input'));
+    return texto;
+  }
+
+  const RESPUESTAS_QUE_FALLAN = [
+    {
+      caso: 'lo rechaza con un 200',
+      cuerpo: { aplicados: [], rechazados: [{ errorId: 5, quePaso: 'El error ya no está abierto', porQue: 'Otra persona lo trató' }] },
+      opciones: {},
+      texto: 'El error ya no está abierto',
+    },
+    {
+      caso: 'responde 409',
+      cuerpo: { title: 'Conflicto', quePaso: 'Otra persona cambió este error.' },
+      opciones: { status: 409, statusText: 'Conflicto' },
+      texto: 'Otra persona cambió este error.',
+    },
+    { caso: 'responde 500', cuerpo: null, opciones: { status: 500, statusText: 'Error' }, texto: '' },
+  ];
+  for (const { caso, cuerpo, opciones, texto } of RESPUESTAS_QUE_FALLAN) {
+    it(`CP-RNF070-268 si el servidor ${caso}, se explica dentro del paso y lo escrito se conserva`, async () => {
+      const { http, estable, elemento, paso } = await conElPaso();
+      llenar(paso());
+      boton(paso(), 'Aceptar la diferencia').click();
+      await estable();
+      http.expectOne('/api/v1/errores/acciones').flush(cuerpo, opciones);
+      await new Promise((listo) => setTimeout(listo, 0));
+      await estable();
+
+      expect(paso().querySelector('conc-diagnostico')?.textContent).toContain(texto);
+      expect(paso().querySelector('textarea')?.value).toBe('Redondeo de caja');
+      expect(boton(paso(), 'Aceptar la diferencia').getAttribute('aria-disabled')).not.toBe('true');
+      expect(elemento.querySelector('tr.error-de-fila')).toBeNull();
+    });
+  }
+
+  it('CP-RNF070-269 un doble clic no envía dos veces y, mientras guarda, no se sale del paso', async () => {
+    const { http, estable, elemento, paso } = await conElPaso();
+    llenar(paso());
+    const decidir = boton(paso(), 'Aceptar la diferencia');
+    decidir.click();
+    decidir.click();
+    await estable();
+    expect(boton(paso(), 'Guardando…').getAttribute('aria-disabled')).toBe('true');
+    (elemento.querySelector('[aria-label="Cerrar el rastro"]') as HTMLButtonElement).click();
+    await estable();
+    expect(paso()).not.toBeNull();
+    http.expectOne('/api/v1/errores/acciones');
+  });
+
+  it('CP-RNF070-270 al decidir, el rastro dice qué se hizo, se pone al día y ofrece el siguiente error', async () => {
+    const { http, estable, elemento, paso } = await conElPaso();
+    llenar(paso());
+    boton(paso(), 'Aceptar la diferencia').click();
+    await estable();
+    http.expectOne('/api/v1/errores/acciones').flush({ aplicados: [{ errorId: 5, estado: 'RESUELTO_MATCH' }], rechazados: [] });
+    await new Promise((listo) => setTimeout(listo, 0));
+    http.expectOne('/api/v1/cortes/7/errores/resumen').flush(RESUMEN);
+    await estable();
+    // El decidido ya no está en la lista: el siguiente es el que ocupa su lugar
+    http.expectOne((otra) => otra.url === '/api/v1/cortes/7/errores').flush({ ...LISTA, content: [LISTA.content[1]] });
+    await new Promise((listo) => setTimeout(listo, 0));
+    http.expectOne('/api/v1/errores/5/rastro').flush(RASTRO);
+    await new Promise((listo) => setTimeout(listo, 0));
+    await estable();
+
+    expect(paso()).toBeNull();
+    const panel = elemento.querySelector('conc-panel-lateral aside') as HTMLElement;
+    expect(panel.querySelector('conc-alerta [role="status"]')?.textContent).toContain('Diferencia aceptada');
+    const siguiente = boton(panel, 'Siguiente error: vale 004513');
+    expect(document.activeElement).toBe(siguiente);
+    siguiente.click();
+    http.expectOne('/api/v1/errores/6/rastro').flush(RASTRO);
+  });
+
+  it('CP-RNF070-271 con un texto escrito, Esc avisa y no cierra; sin él, deja el paso y el panel sigue', async () => {
+    const { estable, paso, elemento } = await conElPaso();
+    const texto = llenar(paso());
+    const esc = () => texto.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    esc();
+    await estable();
+    expect(paso().textContent).toContain('Tiene un texto escrito. Si sale, se pierde.');
+    boton(paso(), 'Seguir escribiendo').click();
+    await estable();
+    expect(texto.value).toBe('Redondeo de caja');
+
+    texto.value = '';
+    texto.dispatchEvent(new Event('input'));
+    esc();
+    await estable();
+    expect(paso()).toBeNull();
+    expect(elemento.querySelector('conc-panel-lateral aside')).not.toBeNull();
+  });
+
+  it('CP-RNF070-272 cambiar de pantalla con un texto escrito pregunta dentro del paso', async () => {
+    const { fixture, estable, paso } = await conElPaso();
+    expect(fixture.componentInstance.puedeSalir()).toBe(true);
+    llenar(paso());
+    const quedarse = fixture.componentInstance.puedeSalir();
+    await estable();
+    boton(paso(), 'Seguir escribiendo').click();
+    expect(await quedarse).toBe(false);
+    await estable();
+    const salir = fixture.componentInstance.puedeSalir();
+    await estable();
+    boton(paso(), 'Descartar y salir').click();
+    expect(await salir).toBe(true);
+  });
+});
