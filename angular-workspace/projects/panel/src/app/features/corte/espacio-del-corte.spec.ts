@@ -80,7 +80,7 @@ describe('EspacioDelCorte (UXS-06; NAV-1, NAV-2)', () => {
       'Sobrantes',
       'Vales',
       'Archivo para el ERP',
-      'Exportables',
+      'Reportes',
     ]);
     const errores = Array.from(elemento.querySelectorAll('nav a')).find((a) => a.textContent?.includes('Errores')) as HTMLElement;
     expect(errores.getAttribute('href')).toBe('/cortes/7/errores');
@@ -156,7 +156,7 @@ describe('EspacioDelCorte (UXS-06; NAV-1, NAV-2)', () => {
     const encabezado = elemento.querySelector('conc-encabezado') as HTMLElement;
     expect(encabezado.querySelector('.contexto')?.textContent).toContain('Corte del');
     expect(encabezado.querySelector('conc-estado')).not.toBeNull();
-    // Sin acciones: la de la etapa va en el paso actual y las descargas, en «Salidas del corte»
+    // Sin acciones: la de la etapa va en el paso actual y las descargas, en «Reportes»
     expect(encabezado.querySelectorAll('a, button')).toHaveLength(0);
   });
 

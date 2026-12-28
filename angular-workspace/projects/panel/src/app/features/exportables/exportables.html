@@ -1,23 +1,61 @@
-<conc-encabezado
-  titulo="Exportables"
-  contexto="Los Excel del periodo, archivados con su huella"
-/>
+<conc-encabezado titulo="Reportes" contexto="Los Excel de este corte, por quién los usa" />
 
-<conc-alerta class="aviso-de-pantalla" papel="informacion" variante="linea">
-  Cada descarga genera el Excel en el servidor, lo archiva con su huella y queda registrada. Las columnas son
-  provisionales hasta que VERIS las defina.
-</conc-alerta>
-
-<section class="seccion" aria-labelledby="titulo-descargar">
-  <h2 id="titulo-descargar" class="titulo-seccion">Descargar</h2>
-  <conc-barra-de-descargas
-    etiqueta="Descargas del corte"
-    [descargas]="descargasDelCorte"
-    [preparando]="preparando()"
-    [error]="errorDeDescarga()"
-    (descargar)="descargar($event)"
-  />
-</section>
+@if (errorDelCorte(); as diagnostico) {
+  <conc-diagnostico [diagnostico]="diagnostico" [reintentable]="true" (reintentar)="cargar()" />
+} @else if (grupos(); as lista) {
+  @for (grupo of lista; track grupo.clave) {
+    <section class="seccion" [attr.aria-labelledby]="'titulo-' + grupo.clave">
+      <h2 [id]="'titulo-' + grupo.clave" class="titulo-seccion">{{ grupo.titulo }}</h2>
+      <p class="ayuda">{{ grupo.para }}</p>
+      <ul class="reportes">
+        @for (reporte of grupo.reportes; track reporte.clave) {
+          @let enCurso = preparando().has(reporte.clave);
+          <li>
+            <h3 class="nombre">{{ reporte.nombre }}</h3>
+            <div class="trae">
+              <p>{{ reporte.trae }}</p>
+              @if (reporte.espera; as espera) {
+                <p class="espera">
+                  <conc-icono nombre="reloj" />
+                  <span [id]="'espera-' + reporte.clave">{{ espera.texto }}.</span>
+                  <a [routerLink]="espera.pantalla ? ['/cortes', corte(), espera.pantalla] : ['/cortes', corte()]">{{
+                    espera.enlace
+                  }}</a>
+                </p>
+              }
+            </div>
+            <span class="formato">Excel</span>
+            <!-- Deshabilitado sin perder el foco ni su motivo (UXK-12; N15 y N16) -->
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="enCurso || reporte.espera !== null"
+              [disabledInteractive]="true"
+              [attr.data-reporte]="reporte.clave"
+              [attr.aria-label]="(enCurso ? 'Preparando… ' : 'Descargar ') + reporte.nombre"
+              [attr.aria-describedby]="reporte.espera ? 'espera-' + reporte.clave : null"
+              (click)="descargar(reporte)"
+            >
+              <conc-icono nombre="descargar" />
+              {{ enCurso ? 'Preparando…' : 'Descargar' }}
+            </button>
+            @if (errores()[reporte.clave]; as fallo) {
+              <conc-diagnostico [diagnostico]="fallo" [reintentable]="true" (reintentar)="reintentar(reporte)" />
+            }
+          </li>
+        }
+      </ul>
+      @if (grupo.clave === 'erp') {
+        <p class="aparte">
+          El archivo que se importa en el ERP se genera en
+          <a [routerLink]="['/cortes', corte(), 'erp']">Archivo para el ERP</a>.
+        </p>
+      }
+    </section>
+  }
+} @else {
+  <conc-cargando [lineas]="6" texto="Cargando los reportes" />
+}
 
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />
@@ -25,23 +63,30 @@
 
 <section class="seccion" aria-labelledby="titulo-historial">
   <div class="cabecera">
-    <h2 id="titulo-historial" class="titulo-seccion">Historial del liquidador</h2>
+    <h2 id="titulo-historial" class="titulo-seccion">Descargas archivadas del liquidador</h2>
     <button mat-button type="button" (click)="verPagina(0)">
       <conc-icono nombre="historial" />
       Actualizar el historial
     </button>
   </div>
+  <p class="ayuda">
+    De todos sus cortes. Solo se archivan «Lo conciliado» y «Los errores», con su huella; los demás se generan al momento
+    y no se guardan.
+  </p>
+  <conc-alerta class="provisionales" papel="informacion" variante="linea">
+    Las columnas de esos dos reportes son provisionales hasta que VERIS las defina.
+  </conc-alerta>
   @if (historial(); as resultado) {
     @if (resultado.content.length === 0) {
       <conc-estado-vacio
         mensaje="Todavía no se archivó ninguna descarga de este liquidador"
-        detalle="Cada descarga queda archivada aquí, con su huella."
+        detalle="«Lo conciliado» y «Los errores» quedan aquí al descargarlos."
       />
     } @else {
       <div class="caja-tabla caja-tabla--larga">
         <table class="tabla tabla--financiera">
           <caption class="solo-lector">
-            Exportables del liquidador, del más reciente al más antiguo ({{ resultado.totalElements }})
+            Descargas archivadas del liquidador, de la más reciente a la más antigua ({{ resultado.totalElements }})
           </caption>
           <thead>
             <tr>
@@ -89,7 +134,7 @@
           </tbody>
         </table>
       </div>
-      <conc-paginacion [pagina]="resultado" nombre="exportables" [tamanos]="tamanos" (cambio)="verPagina($event)" (cambioDeTamano)="cambiarTamano($event)" />
+      <conc-paginacion [pagina]="resultado" nombre="descargas" [tamanos]="tamanos" (cambio)="verPagina($event)" (cambioDeTamano)="cambiarTamano($event)" />
     }
   } @else if (!error()) {
     <conc-cargando forma="tabla" [lineas]="3" texto="Cargando el historial de exportables" />

@@ -119,7 +119,8 @@ export const routes: Routes = [
       {
         path: 'exportables',
         data: { modulo: 'Salidas' },
-        title: 'Exportables',
+        // «Reportes» desde N13; la dirección no cambia, para no romper enlaces
+        title: 'Reportes',
         loadComponent: () => import('./features/exportables/exportables').then((m) => m.Exportables),
       },
       // Las direcciones de antes dentro del corte

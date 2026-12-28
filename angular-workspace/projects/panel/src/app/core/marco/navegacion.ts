@@ -18,7 +18,7 @@ const PANTALLAS_DE_UN_CORTE = {
     delCorte: (corte) => `/cortes/${corte}/cruces`,
   },
   exportacion: { nombre: 'el archivo para el ERP', delCorte: (corte) => `/cortes/${corte}/erp` },
-  exportables: { nombre: 'los exportables', delCorte: (corte) => `/cortes/${corte}/exportables` },
+  exportables: { nombre: 'los reportes', delCorte: (corte) => `/cortes/${corte}/exportables` },
 } as const satisfies Record<string, PantallaDeUnCorte>;
 
 /** La clave de una pantalla de un corte: la que lleva el menú a «Cortes» en `?para=` (AP-319). */

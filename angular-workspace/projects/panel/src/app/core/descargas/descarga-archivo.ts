@@ -1,4 +1,4 @@
-import { HttpClient, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { DOCUMENT, inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
@@ -12,9 +12,13 @@ export class DescargaArchivoService {
   private readonly http = inject(HttpClient);
   private readonly documento = inject(DOCUMENT);
 
-  /** Si el servidor responde con un error, lo lanza: la pantalla lo muestra con `diagnosticoDe()`. */
+  /** Si el servidor responde con un error, lo lanza con su explicación: la pantalla lo muestra con `diagnosticoDe()`. */
   async descargar(url: string, nombrePorOmision: string): Promise<void> {
-    const respuesta = await firstValueFrom(this.http.get(url, { responseType: 'blob', observe: 'response' }));
+    const respuesta = await firstValueFrom(this.http.get(url, { responseType: 'blob', observe: 'response' })).catch(
+      async (error: unknown) => {
+        throw await conSuExplicacion(error);
+      },
+    );
     const nombre = nombreDelArchivo(respuesta) ?? nombrePorOmision;
     const enlace = this.documento.createElement('a');
     const direccion = URL.createObjectURL(respuesta.body ?? new Blob());
@@ -29,6 +33,29 @@ export class DescargaArchivoService {
       URL.revokeObjectURL(direccion);
     }
   }
+}
+
+/**
+ * Al pedir bytes, el cuerpo de un error también llega como bytes: se lee para no perder el motivo del servidor (RFC
+ * 9457), que si no quedaría en una frase general. Lo que no es JSON se deja como estaba.
+ */
+async function conSuExplicacion(error: unknown): Promise<unknown> {
+  if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) {
+    return error;
+  }
+  let cuerpo: unknown = null;
+  try {
+    cuerpo = JSON.parse(await error.error.text());
+  } catch {
+    // Sin cuerpo que entender: queda la explicación por el estado
+  }
+  return new HttpErrorResponse({
+    error: cuerpo,
+    headers: error.headers,
+    status: error.status,
+    statusText: error.statusText,
+    url: error.url ?? undefined,
+  });
 }
 
 /** El nombre de `Content-Disposition`: `filename*` (RFC 5987) antes que `filename`. Sin rutas: solo el nombre. */

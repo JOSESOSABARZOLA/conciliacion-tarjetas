@@ -228,7 +228,7 @@ export class EspacioDelCorte {
       this.sesion.tieneRol(VEN_EL_ERP)
         ? { texto: 'Archivo para el ERP', ruta: 'erp', exacta: false, ...sinContador }
         : null,
-      { texto: 'Exportables', ruta: 'exportables', exacta: false, ...sinContador },
+      { texto: 'Reportes', ruta: 'exportables', exacta: false, ...sinContador },
     ];
     return todas.filter((pestana): pestana is Pestana => pestana !== null);
   });
