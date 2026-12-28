@@ -83,7 +83,7 @@ export interface CifraDelControl {
     }
     .cifras {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
       gap: var(--conc-espacio-4);
       margin: 0;
     }
@@ -99,6 +99,13 @@ export interface CifraDelControl {
       font-weight: var(--conc-peso-fuerte);
       font-variant-numeric: tabular-nums;
       overflow-wrap: anywhere;
+    }
+    /* La diferencia no cabe siempre en su columna: su palabra baja de línea antes de salirse de la tarjeta (M03) */
+    .valor conc-importe {
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      max-width: 100%;
+      row-gap: 0;
     }
     .destacada .valor {
       color: var(--conc-peligro);

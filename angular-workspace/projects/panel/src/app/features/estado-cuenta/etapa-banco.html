@@ -1,4 +1,5 @@
 @let porDecidir = resumen().liquidacionesPorDecidir;
+@let porRevisar = resumen().colisiones;
 <section
   class="etapa-banco seccion"
   [class.pendiente]="!resumen().bancoListo"
@@ -9,7 +10,8 @@
   <h2 id="titulo-etapa" class="titulo-de-etapa">
     @if (resumen().bancoListo) {
       <conc-icono nombre="verificacion" />
-      Etapa 2 lista
+      <!-- Con alguna por revisar, las mismas palabras que la franja de etapas de General (M01) -->
+      {{ porRevisar === 0 ? 'Etapa 2 lista' : 'Lista para conciliar · ' + porRevisar + ' por revisar' }}
     } @else if (porDecidir === 0) {
       Falta cargar el estado de cuenta
     } @else if (resumen().propuestas === 1) {
@@ -23,7 +25,11 @@
     }
   </h2>
   @if (resumen().bancoListo) {
-    <p>Ninguna liquidación espera una decisión: ya se puede conciliar con las cuentas por cobrar lo que pagó el banco.</p>
+    @if (porRevisar === 0) {
+      <p>Ninguna liquidación espera una decisión: ya se puede conciliar con las cuentas por cobrar lo que pagó el banco.</p>
+    } @else {
+      <p>Ya se puede conciliar con las cuentas por cobrar lo que pagó el banco.</p>
+    }
     <!-- En su grupo de acciones, separado del párrafo como en las otras salidas de la etapa (F21 de la fase 04, AP-476) -->
     <div class="acciones-de-etapa">
       <a mat-flat-button class="boton-que-parte" [routerLink]="['/cortes', corteId()]">Ir a conciliar con las cuentas por cobrar</a>
@@ -78,14 +84,14 @@
       </ul>
     </div>
   }
-  @if (resumen().colisiones > 0) {
+  @if (porRevisar > 0) {
     <p role="note">
       {{
-        resumen().colisiones === 1
-          ? '1 liquidación tiene varias acreditaciones posibles'
-          : resumen().colisiones + ' liquidaciones tienen varias acreditaciones posibles'
-      }}: no frenan la etapa, pero sus vales esperan al banco hasta que una persona decida cuál es el pago. Revíselas
-      en «Varias acreditaciones por revisar».
+        porRevisar === 1
+          ? '1 liquidación tiene varias acreditaciones posibles: no frena la etapa'
+          : porRevisar + ' liquidaciones tienen varias acreditaciones posibles: no frenan la etapa'
+      }}, pero sus vales esperan al banco hasta que una persona decida cuál es el pago.
+      {{ porRevisar === 1 ? 'Revísela' : 'Revíselas' }} en «Varias acreditaciones por revisar».
     </p>
   }
 </section>

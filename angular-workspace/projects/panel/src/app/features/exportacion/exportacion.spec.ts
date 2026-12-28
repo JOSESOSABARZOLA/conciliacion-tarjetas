@@ -143,6 +143,37 @@ describe('Exportacion', () => {
     expect(encabezados).toEqual(expect.arrayContaining(['Línea', 'Cuenta', 'Valor']));
   });
 
+  it('CP-RNF070-251 una regla que el panel no conoce sale con el detalle del servidor; con su código solo si no lo trae (M14)', async () => {
+    const { fixture, http, elemento } = await abrir();
+    ponerFecha(elemento);
+    boton(elemento, 'Ver la vista previa')?.click();
+    const regla = (codigo: string, ok: boolean, detalle: string) => ({ regla: codigo, ok, detalle, lineasInvalidas: [] });
+    http.expectOne('/api/v1/exportaciones/previsualizar').flush({
+      validaciones: [
+        regla('LINEAS_COMPLETAS', true, 'Cada línea tiene cuenta, valor y documento'),
+        regla('REGLA_NUEVA', true, 'Las fechas caen en el periodo'),
+        regla('OTRA_REGLA', false, 'Falta la cuenta de la línea 2'),
+        regla('SIN_DETALLE', true, ''),
+      ],
+      control: { banco: '2000.00', cxc: '1520.30', erroresMasSobrantes: '479.70', diferenciasAceptadas: '0.00', cuadra: true },
+      preview: [],
+    } satisfies VistaPreviaDeExportacion);
+    await fixture.whenStable();
+    http.expectOne('/api/v1/cortes/7/exportacion/opciones').flush(OPCIONES);
+    http.expectOne('/api/v1/exportaciones?corteId=7').flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const texto = (elemento.textContent ?? '').replace(/\s+/g, ' ');
+    expect(texto).toContain('Cumple: todas las líneas llevan su cuenta, su valor y su documento');
+    expect(texto).toContain('Cumple: Las fechas caen en el periodo');
+    expect(texto).toContain('No cumple: Falta la cuenta de la línea 2');
+    // El detalle hace de nombre: no se repite detrás
+    expect(texto.split('Falta la cuenta de la línea 2')).toHaveLength(2);
+    expect(texto).toContain('Cumple: SIN_DETALLE');
+    expect(texto).not.toMatch(/LINEAS_COMPLETAS|REGLA_NUEVA|OTRA_REGLA/);
+  });
+
   it('CP-046-01-2 las acciones siguen EST-07 y anular manda la confirmación de que el ERP no lo importó', async () => {
     const contabilizada: ExportacionDeLaApi = {
       ...GENERADA,

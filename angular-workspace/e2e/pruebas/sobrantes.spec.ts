@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { apiDeLosSobrantes } from '../datos/sobrantes-de-ejemplo';
+import { apiDeLosSobrantes, SOBRANTES_DEL_CORTE_7 } from '../datos/sobrantes-de-ejemplo';
 import { conApiSintetica } from '../soporte/api-sintetica';
 
 test.describe('Sobrantes (rediseño, plan §7)', () => {
@@ -43,6 +43,26 @@ test.describe('Sobrantes (rediseño, plan §7)', () => {
     const barra = page.getByRole('region', { name: 'Acciones sobre sobrantes elegidos' });
     await expect(barra).toContainText('1 elegido');
     await expect(barra).not.toContainText('USD');
+  });
+
+  test('CP-RNF070-254 a 1440 px la verificación se lee completa en dos líneas como mucho, sin crecer la fila (M18)', async ({ page }) => {
+    const [primero, ...demas] = SOBRANTES_DEL_CORTE_7.content;
+    // El texto más largo que arma la pantalla: las tres comprobaciones fallan
+    const elPeor = { ...primero, id: 63, verificacion: { sinCruce: false, sinCuentaPorCobrar: false, sinPropuestaDebil: false } };
+    await conApiSintetica(page, {
+      ...apiDeLosSobrantes(),
+      'GET /sobrantes': { ...SOBRANTES_DEL_CORTE_7, content: [primero, ...demas, elPeor], totalElements: 4 },
+    });
+    await page.goto('/cortes/7/sobrantes');
+    await expect(page.locator('tbody tr')).toHaveCount(4);
+    const acciones = await page.locator('thead .fija-al-final').boundingBox();
+    for (const fila of await page.locator('tbody tr').all()) {
+      const texto = fila.locator('.en-dos-lineas');
+      const caja = await texto.boundingBox();
+      expect(caja && caja.x + caja.width).toBeLessThanOrEqual(acciones!.x);
+      expect(caja!.height).toBeLessThanOrEqual(37);
+      expect((await fila.boundingBox())!.height).toBeLessThanOrEqual(41);
+    }
   });
 
   test('CP-RNF070-21 a 400 px la pantalla no se desplaza a lo ancho', async ({ page }) => {

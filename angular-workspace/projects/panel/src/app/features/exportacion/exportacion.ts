@@ -51,7 +51,7 @@ const SE_ANULA: EstadoDeExportacion[] = ['GENERADA', 'DEPOSITADA', 'FALLIDA'];
 
 /**
  * Las reglas del archivo por su nombre, y no por su código (UXC-36; UXI-11). Son las que comprueba el servidor antes de
- * generar; una que no esté aquí sale con su código, de reserva.
+ * generar; una que no esté aquí sale con el detalle que manda el servidor y, si no lo trae, con su código (M14).
  */
 const NOMBRES_DE_LAS_REGLAS: Record<string, string> = {
   PLANTILLA: 'la plantilla es la de cuentas por cobrar',
@@ -63,10 +63,15 @@ const NOMBRES_DE_LAS_REGLAS: Record<string, string> = {
   ERRORES_ABIERTOS: 'sin errores abiertos, o se exporta solo lo conciliado',
   HAY_QUE_EXPORTAR: 'hay vales conciliados por exportar',
   ARCHIVO_VALIDO: 'el archivo cumple su formato',
+  LINEAS_COMPLETAS: 'todas las líneas llevan su cuenta, su valor y su documento',
 };
 
-function nombreDeLaRegla(codigo: string): string {
-  return NOMBRES_DE_LAS_REGLAS[codigo] ?? codigo;
+function textoDeLaRegla({ regla, ok, detalle }: VistaPreviaDeExportacion['validaciones'][number]): string {
+  const nombre = NOMBRES_DE_LAS_REGLAS[regla];
+  if (!nombre) {
+    return detalle?.trim() || regla;
+  }
+  return ok || !detalle?.trim() ? nombre : `${nombre} — ${detalle}`;
 }
 
 /** Una condición de «Antes de generar», con lo que bloquea primero (UXS-12). */
@@ -207,7 +212,7 @@ export class Exportacion implements OnInit {
           clase: validacion.ok ? 'cumple' : 'no-cumple',
           icono: validacion.ok ? 'verificacion' : 'cruz',
           etiqueta: validacion.ok ? 'Cumple:' : 'No cumple:',
-          texto: nombreDeLaRegla(validacion.regla) + (validacion.ok ? '' : ` — ${validacion.detalle}`),
+          texto: textoDeLaRegla(validacion),
         });
       }
     } else {

@@ -298,7 +298,7 @@
                 <td class="numero" [class.con-diferencia]="conDiferencia(linea)">
                   <conc-importe [valor]="linea.diferencia" [moneda]="false" modo="diferencia" />
                 </td>
-                <td><conc-estado dominio="estado-cuenta" [codigo]="linea.resultado" /></td>
+                <td><conc-estado dominio="estado-cuenta" [codigo]="linea.resultado" enTabla /></td>
                 @if (conSemaforo()) {
                   <td><conc-estado dominio="semaforo-estado-cuenta" [codigo]="linea.semaforo" /></td>
                 }

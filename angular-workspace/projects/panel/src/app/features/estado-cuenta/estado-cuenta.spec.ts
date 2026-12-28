@@ -415,7 +415,7 @@ describe('EstadoCuenta', () => {
     expect(etapa.querySelector('h2')?.textContent).toContain('2 liquidaciones esperan su confirmación');
     expect(etapa.textContent).toContain('no se concilia con las cuentas por cobrar');
     expect(etapa.querySelector('[role="note"]')?.textContent).toContain(
-      '1 liquidación tiene varias acreditaciones posibles: no frenan la etapa',
+      '1 liquidación tiene varias acreditaciones posibles: no frena la etapa',
     );
     expect(etapa.querySelector('a')).toBeNull();
   });
@@ -448,6 +448,25 @@ describe('EstadoCuenta', () => {
     expect(ir.textContent).toContain('Ir a conciliar con las cuentas por cobrar');
     expect(ir.getAttribute('href')).toBe('/cortes/7');
     expect(etapa.querySelector('[role="note"]')).toBeNull();
+  });
+
+  it('CP-RNF070-250 con la etapa 2 lista y liquidaciones por revisar, lo dice como la franja de General y no que ninguna espera una decisión (M01)', async () => {
+    for (const [colisiones, titulo, nota] of [
+      [1, 'Lista para conciliar · 1 por revisar', '1 liquidación tiene varias acreditaciones posibles: no frena la etapa'],
+      [2, 'Lista para conciliar · 2 por revisar', '2 liquidaciones tienen varias acreditaciones posibles: no frenan la etapa'],
+    ] as const) {
+      const { elemento } = await abrir(false, {
+        ...VISTA,
+        resumen: { ...VISTA.resumen, colisiones, bancoListo: true, liquidacionesPorDecidir: 0 },
+      });
+      const etapa = elemento.querySelector('.etapa-banco') as HTMLElement;
+      expect(etapa.querySelector('h2')?.textContent?.trim()).toBe(titulo);
+      expect(etapa.textContent).not.toContain('Ninguna liquidación espera una decisión');
+      expect(etapa.querySelector('[role="note"]')?.textContent).toContain(nota);
+      // No frena la etapa: se sigue pudiendo ir a conciliar
+      expect(etapa.querySelector('a')?.getAttribute('href')).toBe('/cortes/7');
+      TestBed.resetTestingModule();
+    }
   });
 
   it('CP-041-01-17 primero lo que decide; «Ver el detalle del cálculo» despliega las sumas de cada liquidación y las del corte, todas del backend', async () => {

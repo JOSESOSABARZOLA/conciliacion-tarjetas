@@ -21,6 +21,8 @@ export type DominioDeEstado =
 
 export interface EstadoLegible {
   etiqueta: string;
+  /** La de una tabla, si la completa no cabe en su columna (M05); la completa va en el detalle. */
+  etiquetaCorta?: string;
   rol: RolDeEstado;
   icono: NombreDeIcono;
 }
@@ -104,7 +106,10 @@ const CATALOGO: Record<DominioDeEstado, Record<string, EstadoLegible>> = {
     CON_DIFERENCIA: e('Acreditación con otro monto', 'advertencia', 'exclamacion'),
     COLISION: e('Varias acreditaciones posibles', 'advertencia', 'exclamacion'),
     SIN_ACREDITACION: e('Sin acreditación', 'peligro', 'exclamacion'),
-    PENDIENTE_LEGITIMO: e('Pendiente legítimo: se paga el mes siguiente', 'informacion', 'reloj'),
+    PENDIENTE_LEGITIMO: {
+      ...e('Pendiente legítimo: se paga el mes siguiente', 'informacion', 'reloj'),
+      etiquetaCorta: 'Se paga el mes siguiente',
+    },
   },
   cruce: {
     PROPUESTO: e('Por confirmar', 'advertencia', 'interrogacion'),
