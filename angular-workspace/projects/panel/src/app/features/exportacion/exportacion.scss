@@ -1,74 +1,3 @@
-.por-exportar {
-  margin: var(--conc-espacio-1) 0 var(--conc-espacio-4);
-  padding: 0;
-  list-style: none;
-}
-
-.campos {
-  display: grid;
-  gap: var(--conc-espacio-2);
-  justify-items: start;
-
-  mat-form-field {
-    width: 15rem;
-    max-width: 100%;
-  }
-}
-
-.motivo {
-  margin: 0;
-  font-size: var(--conc-tamano-ayuda);
-  line-height: var(--conc-interlinea-ayuda);
-  color: var(--conc-texto-secundario);
-}
-
-// Cada condición con su icono y su texto: el color nunca va solo.
-.condiciones {
-  display: grid;
-  gap: var(--conc-espacio-2);
-  margin: var(--conc-espacio-1) 0 0;
-  padding: 0;
-  list-style: none;
-
-  li {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--conc-espacio-2);
-    padding: var(--conc-espacio-2) var(--conc-espacio-3);
-    border-radius: var(--conc-radio-control);
-  }
-
-  a {
-    margin-left: var(--conc-espacio-1);
-  }
-
-  .cumple {
-    color: var(--conc-exito);
-    background: var(--conc-exito-contenedor);
-  }
-
-  .no-cumple {
-    color: var(--conc-peligro);
-    background: var(--conc-peligro-contenedor);
-  }
-
-  .aviso {
-    color: var(--conc-advertencia);
-    background: var(--conc-advertencia-contenedor);
-  }
-
-  .informacion {
-    color: var(--conc-informacion);
-    background: var(--conc-informacion-contenedor);
-  }
-}
-
-.subtitulo {
-  margin: 0 0 var(--conc-espacio-3);
-  font-size: var(--conc-tamano-ayuda);
-  line-height: var(--conc-interlinea-ayuda);
-}
-
 // Los archivos de una alerta, cada uno con su acción.
 .archivos-del-aviso {
   display: grid;
@@ -89,9 +18,8 @@
   }
 }
 
-conc-control {
-  display: block;
-  margin: 0 0 var(--conc-espacio-3);
+.siguiente-paso {
+  font-weight: var(--conc-peso-semi);
 }
 
 // Cada archivo para el ERP como un comprobante con su ciclo (AP-240).

@@ -17,6 +17,8 @@ import { Dialogo } from '../../shared/dialogo/dialogo';
 export interface DatosDeLaEleccion {
   cruce: CrucePropuesto;
   candidatas: () => Observable<{ candidatas: CandidataDeCruce[] }>;
+  /** Cruza con la elegida; si falla, rechaza con el diagnóstico y la ventana lo muestra. */
+  cruzar: (partidaId: number) => Promise<void>;
 }
 
 /**
@@ -31,7 +33,7 @@ export interface DatosDeLaEleccion {
   selector: 'conc-elegir-candidata',
   imports: [Dialogo, MatButtonModule, MatRadioModule, FechaPipe, Cargando, TarjetaDeDiagnostico, Icono],
   template: `
-    <conc-dialogo #marco titulo="Elegir la cuenta por cobrar" [sobretitulo]="sobretitulo">
+    <conc-dialogo #marco titulo="Elegir la cuenta por cobrar" [sobretitulo]="sobretitulo" [ocupado]="cruzando()" [error]="errorAlCruzar()">
       <p>
         El vale es del {{ datos.cruce.vale.fecha | fecha }} y tiene la autorización {{ datos.cruce.vale.autorizacion ?? '—' }}.
       </p>
@@ -90,17 +92,17 @@ export interface DatosDeLaEleccion {
       <!-- Mientras cargan, «Cruzar» dice por qué no responde; si fallan, no se ofrece: la acción es «Volver a intentar»
            (DESIGN.md, Buttons y Formularios; F44, AP-485) -->
       <ng-container ngProjectAs="[dialogo-acciones]">
-        <button mat-button type="button" (click)="marco.pedirCierre()">Cancelar</button>
+        <button mat-button type="button" [disabled]="cruzando()" (click)="marco.pedirCierre()">Cancelar</button>
         @if (!fallo()) {
           <button
             mat-flat-button
             type="button"
-            [disabled]="candidatas() === null"
+            [disabled]="candidatas() === null || cruzando()"
             [disabledInteractive]="true"
             [attr.aria-describedby]="candidatas() === null ? 'por-que-no-cruzar' : null"
             (click)="cruzar()"
           >
-            Cruzar con la elegida
+            {{ cruzando() ? 'Cruzando…' : 'Cruzar con la elegida' }}
           </button>
         }
       </ng-container>
@@ -135,6 +137,9 @@ export class ElegirCandidata {
   protected readonly elegida = signal(this.datos.cruce.cuentaPorCobrar.partidaId);
   protected readonly candidatas = signal<CandidataDeCruce[] | null>(null);
   protected readonly fallo = signal<Diagnostico | null>(null);
+  protected readonly cruzando = signal(false);
+  /** Lo que falló al cruzar: la ventana sigue abierta con la elección (N12). */
+  protected readonly errorAlCruzar = signal<Diagnostico | null>(null);
   /** El vale, en el encabezado: sobre qué se elige (F8, AP-476). */
   protected readonly sobretitulo =
     `Vale ${this.datos.cruce.vale.voucher ?? '—'} · ${formatearImporte(this.datos.cruce.vale.valor)} · lote ` +
@@ -165,9 +170,19 @@ export class ElegirCandidata {
     }
   }
 
-  protected cruzar(): void {
-    if (this.candidatas() !== null) {
-      this.dialogo.close(this.elegida());
+  protected async cruzar(): Promise<void> {
+    if (this.candidatas() === null || this.cruzando()) {
+      return;
+    }
+    const elegida = this.elegida();
+    this.cruzando.set(true);
+    this.errorAlCruzar.set(null);
+    try {
+      await this.datos.cruzar(elegida);
+      this.dialogo.close(elegida);
+    } catch (error) {
+      this.errorAlCruzar.set(error as Diagnostico);
+      this.cruzando.set(false);
     }
   }
 }

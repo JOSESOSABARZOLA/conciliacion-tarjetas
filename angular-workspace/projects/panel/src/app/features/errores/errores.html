@@ -372,6 +372,9 @@
         <conc-conciliar-varias-lineas #formularioDelPaso [error]="decision.fila" (cancelar)="cancelarElPaso()" (decidido)="alDecidir($event)" />
       }
     }
+    @if (errorDelPanel(); as fallo) {
+      <conc-diagnostico [diagnostico]="fallo" />
+    }
     <!-- Las acciones del error, al pie y a la vista: las mismas de su fila y «Ver vale» (DESIGN.md, Paneles laterales;
          F15, AP-476). Un bloque con una sola raíz, para que vaya al hueco del pie -->
     @if (paso() === null && rastroAbierto(); as rastro) {
@@ -379,7 +382,7 @@
         <a mat-button [routerLink]="['/cortes', corteId(), 'vales', rastro.origen.transaccionId]">Ver vale</a>
         @if (puedeOperar() && filaDelRastro(); as fila) {
           @if (fila.accionesDisponibles.includes('MARCAR_INVESTIGACION')) {
-            <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="desdeElRastro(tomar)">
+            <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" data-decision="TOMAR" (click)="tomarDesdeElRastro(fila)">
               Tomar
             </button>
           }

@@ -304,7 +304,7 @@ describe('EstadoCuenta', () => {
 
     // La segunda acción de la fila va en «Más acciones» (UXI-08)
     await masAcciones(liquidaciones(elemento)[0], 'Rechazar', estable);
-    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    const dialogo = elemento.querySelector('conc-paso-con-motivo') as HTMLElement;
     const motivo = dialogo.querySelector('textarea') as HTMLTextAreaElement;
     motivo.value = 'No es su pago';
     motivo.dispatchEvent(new Event('input'));
@@ -345,7 +345,7 @@ describe('EstadoCuenta', () => {
 
     boton(elemento, 'Aceptar con diferencia').click();
     await estable();
-    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    const dialogo = elemento.querySelector('conc-paso-con-motivo') as HTMLElement;
     expect(dialogo.textContent).toContain('No se registra ningún asiento contable');
     boton(dialogo, 'Aceptar con diferencia').click();
     await estable();
@@ -364,6 +364,7 @@ describe('EstadoCuenta', () => {
     await new Promise((listo) => setTimeout(listo, 0));
     await estable();
     http.expectOne('/api/v1/cortes/7/estado-cuenta').flush(VISTA);
+    await new Promise((listo) => setTimeout(listo, 0));
     await estable();
     expect(document.body.textContent).toContain('Liquidación 55567890 conciliada con una diferencia aceptada.');
   });
@@ -574,7 +575,7 @@ describe('EstadoCuenta', () => {
       ['Aceptar con diferencia: liquidación 55567890', 'Más acciones de la liquidación 55567890'],
     ]);
     await masAcciones(liquidaciones(elemento)[2], 'No es este pago', estable);
-    expect(document.querySelector('mat-dialog-container')?.textContent).toContain('Rechazar el cruce');
+    expect(elemento.querySelector('conc-panel-lateral conc-paso-con-motivo')?.textContent).toContain('Rechazar el cruce');
     http.expectNone('/api/v1/cruces-bancarios/78/rechazar');
   });
 
@@ -759,7 +760,7 @@ describe('EstadoCuenta', () => {
     await estable();
     boton(elemento.querySelector('conc-panel-lateral footer.pie') as HTMLElement, 'Ninguno es el pago').click();
     await estable();
-    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    const dialogo = elemento.querySelector('conc-paso-con-motivo') as HTMLElement;
     expect(dialogo.textContent).toContain('Los 2 créditos posibles quedan descartados');
     boton(dialogo, 'Ninguno es el pago').click();
     await estable();
@@ -778,6 +779,7 @@ describe('EstadoCuenta', () => {
     await new Promise((listo) => setTimeout(listo, 0));
     await estable();
     http.expectOne('/api/v1/cortes/7/estado-cuenta').flush(VISTA);
+    await new Promise((listo) => setTimeout(listo, 0));
     await estable();
     expect(document.body.textContent).toContain('Créditos descartados para la liquidación 55512345');
   });
@@ -1002,7 +1004,7 @@ describe('EstadoCuenta: confirmar en bloque las que cuadran (CA-041-05)', () => 
     const peticion = http.expectOne('/api/v1/cortes/7/estado-cuenta/confirmar-exactos');
     expect(peticion.request.body).toEqual({ revisado: true });
     expect(confirmar.textContent).toContain('Confirmando…');
-    expect(confirmar.disabled).toBe(true);
+    expect(confirmar.getAttribute('aria-disabled')).toBe('true');
     expect(boton(dialogo, 'Cancelar').disabled).toBe(true);
     peticion.flush({ confirmados: 1, omitidos: [], resumen: LISTA.resumen });
     await cerrado(estable);
@@ -1064,12 +1066,12 @@ describe('EstadoCuenta: confirmar en bloque las que cuadran (CA-041-05)', () => 
     expect(barra.textContent?.trim()).toBe('');
   });
 
-  it('CP-041-05-11 si otra persona trató un cruce mientras tanto (409), no se confirma nada: se ve el motivo y se puede volver a cargar', async () => {
+  it('CP-041-05-11 si otra persona trató un cruce mientras tanto (409), no se confirma nada: el motivo sale en la ventana y, al cerrarla, la tabla se vuelve a leer', async () => {
     const { http, estable, elemento } = await abrir(true);
 
     boton(elemento, 'Confirmar la que cuadra').click();
     await estable();
-    const { casilla, confirmar } = dialogoAbierto();
+    const { dialogo, casilla, confirmar } = dialogoAbierto();
     casilla.click();
     await estable();
     confirmar.click();
@@ -1084,10 +1086,10 @@ describe('EstadoCuenta: confirmar en bloque las que cuadran (CA-041-05)', () => 
     );
     await cerrado(estable);
 
-    expect(elemento.querySelector('conc-diagnostico')?.textContent).toContain('El cruce 77 dejó de estar propuesto');
-    expect(elemento.textContent).toContain('No se confirmó ninguna liquidación.');
-    boton(elemento, 'Volver a cargar el estado de cuenta').click();
-    await estable();
+    expect(dialogo.querySelector('conc-diagnostico')?.textContent).toContain('El cruce 77 dejó de estar propuesto');
+    expect(casilla.checked).toBe(true);
+    boton(dialogo, 'Cancelar').click();
+    await cerrado(estable);
     http.expectOne('/api/v1/cortes/7/estado-cuenta').flush(VISTA);
     await estable();
     expect(elemento.querySelector('conc-diagnostico')).toBeNull();
@@ -1155,3 +1157,53 @@ describe('EstadoCuenta: el rediseño (UXS-07; incremento 4b)', () => {
   });
 });
 
+describe('EstadoCuenta: decidir una liquidación dentro de su panel (N12)', () => {
+  it('CP-RNF070-277 aceptar, rechazar y «Ninguno es el pago» van en el panel; si fallan, el error sale en el paso con el motivo escrito', async () => {
+    const { http, estable, elemento } = await abrir(true, POR_REVISAR);
+    await verTodas(elemento, estable);
+    await masAcciones(liquidaciones(elemento)[2], 'No es este pago', estable);
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    const paso = elemento.querySelector('conc-panel-lateral conc-paso-con-motivo') as HTMLElement;
+    const motivo = paso.querySelector('textarea') as HTMLTextAreaElement;
+    motivo.value = 'Es de otra semana';
+    motivo.dispatchEvent(new Event('input'));
+    boton(paso, 'Rechazar').click();
+    boton(paso, 'Rechazar').click();
+    await estable();
+    // Una sola petición, aunque se pulse dos veces
+    http.expectOne('/api/v1/cruces-bancarios/78/rechazar').flush(
+      { status: 409, quePaso: 'El cruce ya no está propuesto.' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await new Promise((listo) => setTimeout(listo, 0));
+    await estable();
+    expect(paso.querySelector('conc-diagnostico')?.textContent).toContain('El cruce ya no está propuesto.');
+    expect(motivo.value).toBe('Es de otra semana');
+  });
+
+  it('CP-RNF070-278 «Confirmar» desde el pie del panel no lo cierra: dice en él lo hecho o el error, y ofrece la siguiente', async () => {
+    const { http, estable, elemento } = await abrir(true, POR_REVISAR);
+    await verTodas(elemento, estable);
+    (liquidaciones(elemento)[0].querySelector('.abre-detalle') as HTMLButtonElement).click();
+    await estable();
+    const panel = elemento.querySelector('conc-panel-lateral aside') as HTMLElement;
+    boton(panel, 'Confirmar').click();
+    http.expectOne('/api/v1/cruces-bancarios/77/confirmar').flush(
+      { status: 409, quePaso: 'El cruce ya no está propuesto.' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await new Promise((listo) => setTimeout(listo, 0));
+    await estable();
+    expect(panel.querySelector('conc-diagnostico')?.textContent).toContain('El cruce ya no está propuesto.');
+
+    boton(panel, 'Confirmar').click();
+    http.expectOne('/api/v1/cruces-bancarios/77/confirmar').flush({ ...PROPUESTA, resultado: 'CONFIRMADA' });
+    await new Promise((listo) => setTimeout(listo, 0));
+    http.expectOne('/api/v1/cortes/7/estado-cuenta').flush(POR_REVISAR);
+    await new Promise((listo) => setTimeout(listo, 0));
+    await estable();
+    expect(panel.querySelector('conc-diagnostico')).toBeNull();
+    expect(panel.textContent).toContain('Liquidación 12387170 conciliada con el banco.');
+    expect(panel.querySelector('[data-siguiente]')?.textContent).toContain('Siguiente por decidir: 55567890');
+  });
+});

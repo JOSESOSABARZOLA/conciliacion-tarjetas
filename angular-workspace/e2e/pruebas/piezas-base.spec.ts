@@ -78,6 +78,7 @@ test.describe('Piezas base: letra, botones, tooltips y mensajes (fase 2 de las m
     expect(await page.evaluate(() => Array.from(document.fonts).map((letra) => [letra.family.replace(/["']/g, ''), letra.status]))).toEqual([
       ['Inter Variable', 'loaded'],
     ]);
+    await page.getByRole('button', { name: 'Generar un archivo nuevo' }).click();
     for (const selector of ['h1', '.mat-mdc-outlined-button', 'input', 'dd']) {
       const familia = await page.locator(selector).first().evaluate((nodo) => getComputedStyle(nodo).fontFamily);
       expect(familia, selector).toMatch(/^["']?Inter Variable/);

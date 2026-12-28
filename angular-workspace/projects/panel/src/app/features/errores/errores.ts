@@ -24,24 +24,23 @@ import {
 } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
 import { ErroresApi } from '../../core/api/errores-api';
+import { conDiagnostico } from '../../core/http/con-diagnostico';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
-import { ConfirmarDerivacion } from './confirmar-derivacion';
-import { ConfirmarReproceso } from './confirmar-reproceso';
 import { AceptarDiferencia } from './aceptar-diferencia';
 import { ConciliarVariasLineas } from './conciliar-varias-lineas';
 import { RastroDelError } from './rastro-del-error';
 import { OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
-import { PANEL_ENCIMA, PanelLateral } from '../../shared/panel-lateral/panel-lateral';
+import { PanelLateral } from '../../shared/panel-lateral/panel-lateral';
 import { NavegacionDePanel, vecinosDe } from '../../shared/navegacion-de-panel/navegacion-de-panel';
 import { FormularioDelPaso } from '../../shared/paso-de-decision/paso-de-decision';
 import { SalidaConfirmable } from '../../core/marco/salida-confirmable';
 import { Paginacion, TAMANOS_DE_PAGINA } from '../../shared/paginacion/paginacion';
 import { enColaEnPalabras } from '../../shared/formato/cola';
-import { abrirDialogo } from '../../shared/dialogo/abrir-dialogo';
+import { confirmar } from '../../shared/confirmacion/confirmacion';
 import { ProgresoService, Seguimiento } from '../../core/progreso/progreso';
 import { Alerta } from '../../shared/alerta/alerta';
 import { BarraDeSeleccion } from '../../shared/barra-de-seleccion/barra-de-seleccion';
@@ -229,6 +228,8 @@ export class Errores implements OnInit, SalidaConfirmable {
   protected readonly lote = signal<{ accion: string; hechas: number; elegidas: number; noHechas: FilaNoHecha[] } | null>(null);
   /** El error de una acción sobre una fila, junto a ella (UXS-08). */
   protected readonly errorDeFila = signal<{ errorId: number; diagnostico: Diagnostico } | null>(null);
+  /** El error de «Tomar» desde el pie del rastro, dentro del panel. */
+  protected readonly errorDelPanel = signal<Diagnostico | null>(null);
   protected readonly trabajando = signal(false);
   /** El reproceso que se sigue con el servicio común (UX-04 UXT-08), y cuántos errores se reprocesan. */
   private readonly seguimiento = signal<{ datos: Seguimiento; cuantos: number } | null>(null);
@@ -320,6 +321,7 @@ export class Errores implements OnInit, SalidaConfirmable {
   protected decidir(fila: ErrorDeConciliacion, accion: DecisionEnElRastro): void {
     if (this.errorDelRastro() === fila.id && this.rastroAbierto() !== null) {
       this.hecho.set(null);
+      this.errorDelPanel.set(null);
       this.paso.set({ accion, fila });
       return;
     }
@@ -333,12 +335,16 @@ export class Errores implements OnInit, SalidaConfirmable {
     this.enfocarEnElPanel(`[data-decision="${accion}"]`);
   }
 
-  /** Se decidió: la lista, los contadores y el rastro se ponen al día, y el panel dice qué se hizo y cuál sigue. */
+  /** Se decidió en el paso. */
   protected async alDecidir(mensaje: string): Promise<void> {
     const fila = this.paso()?.fila;
-    if (!fila) {
-      return;
+    if (fila) {
+      await this.ponerAlDia(fila, mensaje);
     }
+  }
+
+  /** La lista, los contadores y el rastro se vuelven a leer, y el panel dice qué se hizo y cuál sigue. */
+  private async ponerAlDia(fila: ErrorDeConciliacion, mensaje: string): Promise<void> {
     this.trabajando.set(true);
     this.lote.set(null);
     this.errorDeFila.set(null);
@@ -387,6 +393,7 @@ export class Errores implements OnInit, SalidaConfirmable {
       }
       this.lugarDelTratado.set(null);
       this.hecho.set(null);
+      this.errorDelPanel.set(null);
       this.errorDelRastro.set(errorId);
       this.rastroAbierto.set(rastro);
       this.paso.set(paso);
@@ -408,6 +415,7 @@ export class Errores implements OnInit, SalidaConfirmable {
       this.turnoDelRastro++;
       this.paso.set(null);
       this.hecho.set(null);
+      this.errorDelPanel.set(null);
       this.rastroAbierto.set(null);
       this.errorDelRastro.set(null);
       this.escribirElRastro();
@@ -440,23 +448,22 @@ export class Errores implements OnInit, SalidaConfirmable {
   }
 
   /**
-   * Una acción desde el pie del rastro (F15, AP-476): la misma de la fila. Encima, el panel se cierra antes de abrir la
-   * ventana (DESIGN.md, Sin ventanas anidadas) y el foco vuelve a su fila; al lado, se queda abierto y, si la acción se
-   * hizo, muestra el rastro al día.
+   * «Tomar» desde el pie del rastro: no abre ninguna ventana, así que el panel sigue abierto a cualquier ancho (N12). Lo
+   * hecho y el error se dicen en él, que puede tapar la lista.
    */
-  protected async desdeElRastro(accion: (fila: ErrorDeConciliacion) => Promise<void>): Promise<void> {
-    const fila = this.filaDelRastro();
-    if (!fila) {
+  protected async tomarDesdeElRastro(fila: ErrorDeConciliacion): Promise<void> {
+    const usuario = this.sesion.usuario();
+    if (!usuario || this.trabajando()) {
       return;
     }
-    if (typeof matchMedia === 'function' && matchMedia(PANEL_ENCIMA).matches) {
-      this.cerrarRastro();
-      await new Promise<void>((listo) => afterNextRender(() => listo(), { injector: this.inyector }));
-    }
-    const antes = this.pagina();
-    await accion.call(this, fila);
-    if (this.errorDelRastro() === fila.id && this.pagina() !== antes) {
-      await this.abrirRastro(fila.id);
+    this.trabajando.set(true);
+    this.errorDelPanel.set(null);
+    try {
+      await firstValueFrom(this.erroresApi.asignar(fila.id, usuario.id));
+      await this.ponerAlDia(fila, 'Lo tomó usted: el error queda en investigación.');
+    } catch (error) {
+      this.errorDelPanel.set(diagnosticoDe(error));
+      this.trabajando.set(false);
     }
   }
 
@@ -607,9 +614,24 @@ export class Errores implements OnInit, SalidaConfirmable {
   /** DLG-08: el vale se declara sobrante y se registra con su texto contable (RB-23; AP-225). */
   protected async derivarASobrante(): Promise<void> {
     const ids = [...this.seleccion()];
-    const confirmado = await abrirDialogo<ConfirmarDerivacion, number, boolean>(this.dialogo, ConfirmarDerivacion, 'pequeno', ids.length);
-    if (confirmado) {
-      await this.aplicar(ids, 'DERIVAR_SOBRANTE');
+    let resultado: ResultadoDeAcciones | null = null;
+    const hecho = await confirmar(this.dialogo, {
+      titulo: 'Derivar a sobrante',
+      consecuencia:
+        `${ids.length === 1 ? 'El vale elegido se declara sobrante' : `Los ${ids.length} vales elegidos se declaran sobrantes`}: ` +
+        'no tienen cruce ni cuenta por cobrar en ningún banco. Se registran con su texto contable para la plantilla de otras ' +
+        'cuentas por pagar, y se pueden devolver a errores mientras no se exporten.',
+      accion: 'Derivar',
+      enCurso: 'Derivando…',
+      guardar: async () => {
+        resultado = await conDiagnostico(this.erroresApi.aplicar(ids, 'DERIVAR_SOBRANTE'));
+      },
+    });
+    if (hecho && resultado !== null) {
+      this.trabajando.set(true);
+      this.errorDeFila.set(null);
+      await this.despuesDeAplicar(ids, 'DERIVAR_SOBRANTE', resultado);
+      this.trabajando.set(false);
     }
   }
 
@@ -641,25 +663,22 @@ export class Errores implements OnInit, SalidaConfirmable {
   }
 
   protected async reprocesar(): Promise<void> {
-    const confirmado = await abrirDialogo<ConfirmarReproceso, number, boolean>(
-      this.dialogo,
-      ConfirmarReproceso,
-      'pequeno',
-      this.resumen()?.pendientes ?? 0,
-    );
-    if (!confirmado) {
-      return;
-    }
     const cuantos = this.resumen()?.pendientes ?? 0;
-    this.trabajando.set(true);
     this.falloDelReproceso.set(null);
-    try {
-      const lanzado = await firstValueFrom(this.cortes.reprocesar(this.corte()));
-      this.seguimiento.set({ datos: this.progresoService.seguir(lanzado.corridaId), cuantos });
-    } catch (error) {
-      this.error.set(diagnosticoDe(error));
-      this.trabajando.set(false);
-    }
+    await confirmar(this.dialogo, {
+      titulo: 'Reprocesar los pendientes',
+      consecuencia:
+        `Se volverán a cruzar los ${cuantos} errores pendientes, salvo los rechazos del liquidador, con el último reporte de ` +
+        'cuentas por cobrar cargado. Lo ya conciliado no cambia y la ecuación de control se vuelve a calcular.',
+      nota: 'Si caja registró algo después del último reporte, cárguelo antes en la ingesta.',
+      accion: 'Reprocesar',
+      enCurso: 'Lanzando el reproceso…',
+      guardar: async () => {
+        const lanzado = await conDiagnostico(this.cortes.reprocesar(this.corte()));
+        this.trabajando.set(true);
+        this.seguimiento.set({ datos: this.progresoService.seguir(lanzado.corridaId), cuantos });
+      },
+    });
   }
 
   /** Una acción sobre los errores elegidos: el resultado dice cuáles no se hicieron y por qué (UXC-29). */

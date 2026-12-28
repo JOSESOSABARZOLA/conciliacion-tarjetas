@@ -112,4 +112,45 @@ test.describe('Decidir dentro del panel (M07 y M08)', () => {
     await page.keyboard.press('Escape');
     await expect(numeros.nth(1)).toBeFocused();
   });
+
+  test('CP-RNF070-285 archivos: con el motivo de anular escrito, cerrar, otra fila y cambiar de pantalla avisan antes de perderlo (N12)', async ({ page }) => {
+    const archivos = PANTALLAS.find((una) => una.nombre === 'archivos')!;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await conApiSintetica(page, archivos.api());
+    await page.goto(archivos.ruta);
+    await archivos.antes?.(page);
+    await page.getByRole('button', { name: 'Anular el archivo…' }).click();
+    const paso = page.getByRole('group', { name: 'Anular el archivo' });
+    const motivo = paso.getByRole('textbox');
+    await expect(motivo).toBeFocused();
+    await motivo.fill('Semana equivocada');
+    const salidas = [
+      () => page.getByRole('button', { name: 'Cerrar el detalle del archivo' }).click(),
+      () => page.locator('tbody .abre-detalle').last().click(),
+      () => page.getByRole('link', { name: 'Cortes', exact: true }).click(),
+      () => paso.getByRole('button', { name: 'Cancelar' }).click(),
+    ];
+    for (const salir of salidas) {
+      await salir();
+      await expect(paso).toContainText('Tiene un texto escrito. Si sale, se pierde.');
+      await paso.getByRole('button', { name: 'Seguir escribiendo' }).click();
+      await expect(motivo).toHaveValue('Semana equivocada');
+      await expect(motivo).toBeFocused();
+    }
+    await page.keyboard.press('Escape');
+    await paso.getByRole('button', { name: 'Descartar y salir' }).click();
+    await expect(paso).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Anular el archivo…' })).toBeFocused();
+  });
+
+  test('CP-RNF070-286 «Tomar» desde el rastro no cierra el panel, tampoco cuando va encima (N12)', async ({ page }) => {
+    await abrirErrores(page, 1024);
+    await page.route('**/api/v1/errores/*/rastro', (peticion) => peticion.fulfill({ json: apiDeLosErrores7()['GET /errores/1/rastro'] }));
+    await page.route(/\/api\/v1\/errores\/\d+$/, (peticion) => peticion.fulfill({ json: {} }));
+    await page.locator('tbody tr').filter({ hasText: '771045' }).locator('.abre-detalle').click();
+    const panel = page.locator('conc-panel-lateral aside');
+    await panel.getByRole('button', { name: 'Tomar' }).click();
+    await expect(panel).toContainText('Lo tomó usted: el error queda en investigación.');
+    expect(await panel.evaluate((uno) => uno.contains(document.activeElement))).toBe(true);
+  });
 });

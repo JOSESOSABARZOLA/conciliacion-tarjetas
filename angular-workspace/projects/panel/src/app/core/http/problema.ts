@@ -99,4 +99,3 @@ export function diagnosticoDe(error: unknown): Diagnostico {
     detalles,
   };
 }
-

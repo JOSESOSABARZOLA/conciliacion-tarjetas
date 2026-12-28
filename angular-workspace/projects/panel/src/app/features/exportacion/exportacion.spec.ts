@@ -86,91 +86,142 @@ function ponerFecha(elemento: HTMLElement): void {
   fecha.dispatchEvent(new Event('input'));
 }
 
+const VISTA_EN_ORDEN: VistaPreviaDeExportacion = {
+  validaciones: [{ regla: 'CORRIDA_CUADRA', ok: true, detalle: 'cuadra', lineasInvalidas: [] }],
+  control: { banco: '2000.00', cxc: '1520.30', erroresMasSobrantes: '479.70', diferenciasAceptadas: '0.00', cuadra: true },
+  preview: [{ plantilla: 'CXC', lineas: [{ nroLinea: 1, campos: { Cuenta: '1101', Valor: '100.00' } }] }],
+};
+
+async function abrirGenerar(elemento: HTMLElement, estable: () => Promise<unknown>): Promise<HTMLElement> {
+  boton(elemento, 'Generar un archivo nuevo')?.click();
+  await estable();
+  return document.querySelector('conc-generar-archivo') as HTMLElement;
+}
+
+/** La vista previa espera a que se termine de escribir la fecha. */
+const espera = () => new Promise((listo) => setTimeout(listo, 350));
+
 describe('Exportacion', () => {
-  it('al enviar el formulario pide el archivo de cuentas por cobrar del corte, sin recargar la página', async () => {
+  it('CP-RNF070-282 generar va en una sola ventana: la vista previa se pide al elegir la fecha y, con todo en orden, genera sin otra confirmación (N11)', async () => {
     const { fixture, http, elemento } = await abrir();
-    expect(elemento.textContent).toContain('USD 1.520,30');
-    ponerFecha(elemento);
+    const ventana = await abrirGenerar(elemento, () => fixture.whenStable());
+    const generar = boton(ventana, 'Generar el archivo') as HTMLButtonElement;
+    const motivo = () => ventana.querySelector('#motivo-generar')?.textContent?.trim();
+    expect(ventana.textContent).toContain('USD 1.520,30');
+    // Sin fecha no hay vista previa que pedir
+    http.expectNone('/api/v1/exportaciones/previsualizar');
+    expect(motivo()).toBe('Elija la fecha contable.');
+    expect(generar.getAttribute('aria-disabled')).toBe('true');
+
+    ponerFecha(ventana);
+    await espera();
+    const primera = http.expectOne('/api/v1/exportaciones/previsualizar');
+    expect(primera.request.body).toEqual({ corteId: 7, fechaContable: '2026-12-03', plantillas: ['CXC'], confirmarParcial: false });
+    // La casilla la vuelve a pedir y la anterior se cancela
+    (ventana.querySelector('conc-antes-de-generar input[type="checkbox"]') as HTMLInputElement).click();
+    expect(primera.cancelled).toBe(true);
+    await fixture.whenStable();
+    expect(motivo()).toBe('Preparando la vista previa…');
+    await espera();
+    const segunda = http.expectOne('/api/v1/exportaciones/previsualizar');
+    expect(segunda.request.body.confirmarParcial).toBe(true);
+    segunda.flush(VISTA_EN_ORDEN);
+    await fixture.whenStable();
+    expect(motivo()).toBe('');
+    expect(generar.getAttribute('aria-disabled')).not.toBe('true');
 
     const envio = new Event('submit', { cancelable: true });
-    elemento.querySelector('form')?.dispatchEvent(envio);
-
+    ventana.querySelector('form')?.dispatchEvent(envio);
+    ventana.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
     expect(envio.defaultPrevented).toBe(true);
-    // Generar se confirma con la fecha contable y lo que hay por exportar, con las cifras del servidor (UXS-12)
+    const peticion = http.expectOne('/api/v1/exportaciones');
+    expect(peticion.request.body).toEqual({ corteId: 7, fechaContable: '2026-12-03', plantillas: ['CXC'], confirmarParcial: true });
+    // Si falla, se dice dentro y se conserva lo elegido
+    peticion.flush({ status: 409, quePaso: 'Hay una corrida en curso.' }, { status: 409, statusText: 'Conflict' });
+    await new Promise((listo) => setTimeout(listo, 0));
     await fixture.whenStable();
-    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
-    expect(dialogo.textContent).toContain('03-dic-2026');
-    expect(dialogo.textContent).toContain('14 líneas · USD 1.520,30');
-    expect(dialogo.textContent).toContain('Sin vista previa');
-    boton(dialogo, 'Generar')?.click();
+    expect(ventana.querySelector('conc-diagnostico')?.textContent).toContain('Hay una corrida en curso.');
+    expect((ventana.querySelector('input[placeholder="dd/mm/aaaa"]') as HTMLInputElement).value).toBe('03/12/2026');
+  });
+
+  it('CP-RNF070-283 si la vista previa falla, se dice en la ventana con «Volver a intentar» y no se puede generar (N11)', async () => {
+    const { fixture, http, elemento } = await abrir([], { ...OPCIONES, erroresPendientes: 0 });
+    const ventana = await abrirGenerar(elemento, () => fixture.whenStable());
+    ponerFecha(ventana);
+    await espera();
+    http.expectOne('/api/v1/exportaciones/previsualizar').flush(null, { status: 503, statusText: 'No disponible' });
     await fixture.whenStable();
-    const generar = http.expectOne('/api/v1/exportaciones');
-    expect(generar.request.body).toEqual({
-      corteId: 7,
-      fechaContable: '2026-12-03',
-      plantillas: ['CXC'],
-      confirmarParcial: false,
-    });
+    expect(ventana.querySelector('.vista-previa conc-diagnostico')).not.toBeNull();
+    expect(ventana.querySelector('#motivo-generar')?.textContent).toContain('Sin la vista previa no se puede generar');
+    boton(ventana, 'Volver a intentar')?.click();
+    await new Promise((listo) => setTimeout(listo, 10));
+    http.expectOne('/api/v1/exportaciones/previsualizar').flush(VISTA_EN_ORDEN);
+    await fixture.whenStable();
+    expect(ventana.querySelector('conc-diagnostico')).toBeNull();
+    expect(ventana.querySelector('#motivo-generar')?.textContent?.trim()).toBe('');
   });
 
   it('CP-044-03-2 la vista previa muestra las reglas, el control contable del backend y las líneas del archivo', async () => {
     const { fixture, http, elemento } = await abrir();
-    ponerFecha(elemento);
-    boton(elemento, 'Ver la vista previa')?.click();
-    const vista: VistaPreviaDeExportacion = {
+    const ventana = await abrirGenerar(elemento, () => fixture.whenStable());
+    ponerFecha(ventana);
+    await espera();
+    http.expectOne('/api/v1/exportaciones/previsualizar').flush({
+      ...VISTA_EN_ORDEN,
       validaciones: [
         { regla: 'CORRIDA_CUADRA', ok: true, detalle: 'cuadra', lineasInvalidas: [] },
+        { regla: 'BANCO_LISTO', ok: false, detalle: 'Faltan 2 liquidaciones por decidir', lineasInvalidas: [] },
         { regla: 'ERRORES_ABIERTOS', ok: false, detalle: 'El corte tiene 4 errores abiertos', lineasInvalidas: [] },
       ],
-      control: { banco: '2000.00', cxc: '1520.30', erroresMasSobrantes: '479.70', diferenciasAceptadas: '0.00', cuadra: true },
-      preview: [{ plantilla: 'CXC', lineas: [{ nroLinea: 1, campos: { Cuenta: '1101', Valor: '100.00' } }] }],
-    };
-    const pedida = http.expectOne('/api/v1/exportaciones/previsualizar');
-    expect(pedida.request.body.confirmarParcial).toBe(false);
-    pedida.flush(vista);
+    } satisfies VistaPreviaDeExportacion);
     await fixture.whenStable();
-    http.expectOne('/api/v1/cortes/7/exportacion/opciones').flush(OPCIONES);
-    http.expectOne('/api/v1/exportaciones?corteId=7').flush([]);
-    await fixture.whenStable();
-    fixture.detectChanges();
 
-    const texto = elemento.textContent ?? '';
-    expect(texto).toContain('No cumple: sin errores abiertos, o se exporta solo lo conciliado — El corte tiene 4 errores abiertos');
-    expect(texto).toContain('El corte tiene 4 errores abiertos');
+    const texto = (ventana.textContent ?? '').replace(/\s+/g, ' ');
+    expect(texto).toContain('No cumple: el estado de cuenta está decidido — Faltan 2 liquidaciones por decidir');
+    // Los errores abiertos ya están arriba, con su casilla: no se repiten
+    expect(texto.split('4 errores abiertos')).toHaveLength(3);
     expect(texto).toContain('USD 479,70');
     expect(texto).toContain('Cuadra al centavo');
-    const encabezados = Array.from(elemento.querySelectorAll('th')).map((th) => th.textContent?.trim());
-    expect(encabezados).toEqual(expect.arrayContaining(['Línea', 'Cuenta', 'Valor']));
+    const encabezados = Array.from(ventana.querySelectorAll('th')).map((th) => th.textContent?.trim());
+    expect(encabezados).toEqual(['Línea', 'Cuenta', 'Valor']);
+    // Una regla sin cumplir no deja generar, aunque se marque la casilla
+    (ventana.querySelector('conc-antes-de-generar input[type="checkbox"]') as HTMLInputElement).click();
+    await espera();
+    http.expectOne('/api/v1/exportaciones/previsualizar').flush({
+      ...VISTA_EN_ORDEN,
+      validaciones: [{ regla: 'BANCO_LISTO', ok: false, detalle: 'Faltan 2 liquidaciones por decidir', lineasInvalidas: [] }],
+    } satisfies VistaPreviaDeExportacion);
+    await fixture.whenStable();
+    expect(ventana.querySelector('#motivo-generar')?.textContent).toContain('Hay reglas que no se cumplen');
   });
 
   it('CP-RNF070-251 una regla que el panel no conoce sale con el detalle del servidor; con su código solo si no lo trae (M14)', async () => {
     const { fixture, http, elemento } = await abrir();
-    ponerFecha(elemento);
-    boton(elemento, 'Ver la vista previa')?.click();
+    const ventana = await abrirGenerar(elemento, () => fixture.whenStable());
+    ponerFecha(ventana);
+    await espera();
     const regla = (codigo: string, ok: boolean, detalle: string) => ({ regla: codigo, ok, detalle, lineasInvalidas: [] });
     http.expectOne('/api/v1/exportaciones/previsualizar').flush({
+      ...VISTA_EN_ORDEN,
       validaciones: [
         regla('LINEAS_COMPLETAS', true, 'Cada línea tiene cuenta, valor y documento'),
         regla('REGLA_NUEVA', true, 'Las fechas caen en el periodo'),
         regla('OTRA_REGLA', false, 'Falta la cuenta de la línea 2'),
         regla('SIN_DETALLE', true, ''),
       ],
-      control: { banco: '2000.00', cxc: '1520.30', erroresMasSobrantes: '479.70', diferenciasAceptadas: '0.00', cuadra: true },
       preview: [],
     } satisfies VistaPreviaDeExportacion);
     await fixture.whenStable();
-    http.expectOne('/api/v1/cortes/7/exportacion/opciones').flush(OPCIONES);
-    http.expectOne('/api/v1/exportaciones?corteId=7').flush([]);
-    await fixture.whenStable();
-    fixture.detectChanges();
 
-    const texto = (elemento.textContent ?? '').replace(/\s+/g, ' ');
-    expect(texto).toContain('Cumple: todas las líneas llevan su cuenta, su valor y su documento');
-    expect(texto).toContain('Cumple: Las fechas caen en el periodo');
+    const texto = (ventana.textContent ?? '').replace(/\s+/g, ' ');
+    // Las tres del servidor y «no quedan cruces débiles»
+    expect(texto).toContain('Cumple: 4 reglas');
+    expect(texto).toContain('todas las líneas llevan su cuenta, su valor y su documento');
+    expect(texto).toContain('Las fechas caen en el periodo');
     expect(texto).toContain('No cumple: Falta la cuenta de la línea 2');
     // El detalle hace de nombre: no se repite detrás
     expect(texto.split('Falta la cuenta de la línea 2')).toHaveLength(2);
-    expect(texto).toContain('Cumple: SIN_DETALLE');
+    expect(texto).toContain('SIN_DETALLE');
     expect(texto).not.toMatch(/LINEAS_COMPLETAS|REGLA_NUEVA|OTRA_REGLA/);
   });
 
@@ -227,20 +278,18 @@ describe('Exportacion', () => {
     ]);
   });
 
-  it('CP-RNF070-41 sin líneas por exportar, «Generar» se deshabilita y dice por qué, aunque no queden errores', async () => {
-    const { elemento } = await abrir([], {
+  it('CP-RNF070-41 sin líneas por exportar, «Generar el archivo» no responde y dice por qué, aunque no queden errores', async () => {
+    const { fixture, elemento } = await abrir([], {
       ...OPCIONES,
       plantillas: [{ plantilla: 'CXC', lineas: 0, total: '0.00' }],
       erroresPendientes: 0,
     });
-
-    const generar = Array.from(elemento.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Generar'),
-    ) as HTMLButtonElement;
+    const ventana = await abrirGenerar(elemento, () => fixture.whenStable());
+    const generar = boton(ventana, 'Generar el archivo') as HTMLButtonElement;
     // Deshabilitado sin perder el foco (UXK-12)
     expect(generar.getAttribute('aria-disabled')).toBe('true');
-    const motivo = elemento.querySelector(`#${generar.getAttribute('aria-describedby')}`);
-    expect(motivo?.textContent).toBe('Todo lo conciliado ya está en un archivo generado.');
+    const motivo = ventana.querySelector(`#${generar.getAttribute('aria-describedby')}`);
+    expect(motivo?.textContent?.trim()).toBe('Todo lo conciliado ya está en un archivo generado.');
   });
 
   it('CP-RNF070-104 el auditor consulta sin actuar: ve las validaciones y los archivos, no genera, ni descarga, ni tiene acciones (AP-417)', async () => {
@@ -248,24 +297,26 @@ describe('Exportacion', () => {
 
     expect(elemento.textContent).toContain('Consulta: las acciones sobre el archivo para el ERP las hace quien opera.');
     expect(elemento.querySelector('form')).toBeNull();
-    expect(boton(elemento, 'Generar el archivo')).toBeUndefined();
+    expect(boton(elemento, 'Generar un archivo nuevo')).toBeUndefined();
     expect(elemento.querySelector('a[download]')).toBeNull();
     expect(elemento.querySelector('conc-acciones-de-fila')).toBeNull();
     expect(elemento.textContent).toContain('Antes de generar');
     expect(elemento.textContent).toContain(GENERADA.nombre);
   });
 
-  it('CP-RNF070-130 «Antes de generar» va primero y pone arriba lo que bloquea', async () => {
-    const { elemento } = await abrir();
-    const secciones = Array.from(elemento.querySelectorAll('section.seccion h2')).map((h2) => h2.textContent?.trim());
-    expect(secciones.slice(0, 2)).toEqual(['Antes de generar', 'Generar un archivo nuevo']);
-    const condiciones = Array.from(elemento.querySelectorAll('.condiciones li'));
+  it('CP-RNF070-130 la pantalla muestra primero los archivos con su siguiente paso; en la ventana va arriba lo que hay que decidir (N11)', async () => {
+    const { fixture, elemento } = await abrir([GENERADA]);
+    expect(Array.from(elemento.querySelectorAll('section.seccion h2')).map((h2) => h2.textContent?.trim())).toEqual(['Archivos de este corte']);
+    expect(elemento.querySelector('.siguiente-paso')?.textContent).toContain('marcarlo como entregado');
+    const ventana = await abrirGenerar(elemento, () => fixture.whenStable());
+    const condiciones = Array.from(ventana.querySelectorAll('.condiciones > li'));
     expect(condiciones[0].classList).toContain('no-cumple');
-    expect(condiciones[0].textContent).toContain('4 errores abiertos');
+    expect(condiciones[0].textContent).toContain('Decidir: 4 errores abiertos');
+    expect(condiciones[0].querySelector('mat-checkbox')?.textContent).toContain('Exportar solo lo conciliado');
     expect(condiciones[0].querySelector('a')?.getAttribute('href')).toBe('/cortes/7/errores');
   });
 
-  it('CP-RNF070-131 si una acción sobre un archivo falla, el error se explica junto a él', async () => {
+  it('CP-RNF070-131 si marcar entregado falla, el error se explica en la ventana, que sigue abierta (N12)', async () => {
     const { fixture, http, elemento } = await abrir([GENERADA]);
     boton(elemento.querySelector('.comprobante') as HTMLElement, 'Marcar entregado')?.click();
     await fixture.whenStable();
@@ -278,7 +329,7 @@ describe('Exportacion', () => {
     await new Promise((listo) => setTimeout(listo, 0));
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(elemento.querySelector('.comprobante conc-diagnostico')?.textContent).toContain('El archivo ya no está generado.');
+    expect(document.querySelector('mat-dialog-container conc-diagnostico')?.textContent).toContain('El archivo ya no está generado.');
   });
 
   /** UXQ-09: los caminos de las acciones contables que no tenían prueba. */
@@ -378,13 +429,14 @@ describe('Exportacion', () => {
   });
 
   it('CP-RNF070-256 al generar, la alerta se anuncia y no sale el aviso breve; entregado el archivo, desaparece (N06)', async () => {
-    const { fixture, http, elemento } = await abrir();
+    const { fixture, http, elemento } = await abrir([], { ...OPCIONES, erroresPendientes: 0 });
     expect(elemento.querySelector('.archivos-listos')).toBeNull();
-    ponerFecha(elemento);
-    elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    const ventana = await abrirGenerar(elemento, () => fixture.whenStable());
+    ponerFecha(ventana);
+    await espera();
+    http.expectOne('/api/v1/exportaciones/previsualizar').flush(VISTA_EN_ORDEN);
     await fixture.whenStable();
-    boton(document.querySelector('mat-dialog-container') as HTMLElement, 'Generar')?.click();
-    await fixture.whenStable();
+    ventana.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
     http.expectOne('/api/v1/exportaciones').flush({ archivos: [GENERADA] });
     await new Promise((listo) => setTimeout(listo, 0));
     recargar(http, [GENERADA]);

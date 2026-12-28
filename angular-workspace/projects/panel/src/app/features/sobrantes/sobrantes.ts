@@ -17,8 +17,9 @@ import { OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { Pagina, Sobrante } from '../../core/api/contrato';
+import { Pagina, Sobrante, SobrantesDerivados } from '../../core/api/contrato';
 import { SobrantesApi } from '../../core/api/sobrantes-api';
+import { conDiagnostico } from '../../core/http/con-diagnostico';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
@@ -225,22 +226,27 @@ export class Sobrantes implements OnInit {
       return;
     }
     const varios = elegidos.length !== 1;
-    const respuesta = await confirmar(this.dialogo, {
+    let resultado: SobrantesDerivados | null = null;
+    await confirmar(this.dialogo, {
       titulo: `Derivar ${elegidos.length} ${varios ? 'sobrantes' : 'sobrante'} a otras cuentas por pagar`,
       consecuencia: `${varios ? 'Pasan' : 'Pasa'} a otras cuentas por pagar y se ${varios ? 'exportan' : 'exporta'} con el archivo para el ERP.`,
       accion: 'Derivar',
+      enCurso: 'Derivando…',
+      guardar: async () => {
+        resultado = await conDiagnostico(this.sobrantes.derivar(elegidos.map((sobrante) => sobrante.id)));
+      },
       resumen: elegidos.map((sobrante) => ({
         etiqueta: `Sobrante ${sobrante.id}`,
         valor: `${formatearImporte(sobrante.valor)} · ${formatearFecha(sobrante.fecha)} · ${sobrante.bancoLiquidador}`,
       })),
     });
-    if (!respuesta) {
+    if (resultado === null) {
       return;
     }
     this.trabajando.set(true);
     try {
-      const resultado = await firstValueFrom(this.sobrantes.derivar(elegidos.map((sobrante) => sobrante.id)));
-      const derivados = new Set(resultado.derivados.map((derivado) => derivado.sobranteId));
+      const { derivados: hechos }: SobrantesDerivados = resultado;
+      const derivados = new Set(hechos.map((derivado) => derivado.sobranteId));
       // El contrato solo devuelve los derivados: de los demás no hay motivo, y no se inventa
       this.lote.set({
         hechas: derivados.size,

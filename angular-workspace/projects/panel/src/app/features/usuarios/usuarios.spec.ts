@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { ModoDeAcceso, Usuario } from '../../core/api/contrato';
@@ -31,6 +32,7 @@ async function pantalla(modo: ModoDeAcceso = MODO) {
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),
+      { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
       {
         provide: Sesion,
         useValue: { usuario: signal({ id: 1 }), modo: signal(modo), cargarModo: () => Promise.resolve(modo) },
@@ -86,6 +88,59 @@ describe('Usuarios (SCR-020; DEC-075)', () => {
       activo: true,
       claveTemporal: 'Temporal-Sintetica-1',
     });
+    TestBed.inject(MatDialog).closeAll();
+  });
+
+  it('CP-RNF070-280 desactivar se confirma y, si falla, lo dice dentro; a uno mismo no se le ofrece, ni va en «Editar» (N12)', async () => {
+    const { fixture, control, elemento } = await pantalla();
+    const accion = (nombre: string) => elemento.querySelector<HTMLButtonElement>(`button[aria-label="${nombre}"]`);
+    expect(accion('Desactivar a Administración')).toBeNull();
+    expect(accion('Activar a Leo')).not.toBeNull();
+    accion('Desactivar a Ana')?.click();
+    await fixture.whenStable();
+    const ventana = document.querySelector('conc-confirmacion') as HTMLElement;
+    expect(ventana.textContent).toContain('Ya no podrá entrar al panel');
+    const desactivar = Array.from(ventana.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Desactivar') as HTMLButtonElement;
+    desactivar.click();
+    const primera = control.expectOne('/api/v1/usuarios/2');
+    expect(primera.request.body).toEqual({ activo: false });
+    primera.flush({ status: 409, quePaso: 'No se pudo desactivar.' }, { status: 409, statusText: 'Conflict' });
+    await new Promise((listo) => setTimeout(listo, 0));
+    await fixture.whenStable();
+    expect(ventana.querySelector('conc-diagnostico')?.textContent).toContain('No se pudo desactivar.');
+    desactivar.click();
+    control.expectOne('/api/v1/usuarios/2').flush({ ...LISTA[1], activo: false });
+    await new Promise((listo) => setTimeout(listo, 0));
+    await fixture.whenStable();
+    control.expectOne('/api/v1/usuarios').flush(LISTA);
+    await fixture.whenStable();
+    expect(elemento.textContent).toContain('Ana ya no puede entrar al panel.');
+    TestBed.inject(MatDialog).closeAll();
+  });
+
+  it('CP-RNF070-281 «Editar» sin cambiar nada se cierra sin avisar; con un cambio, avisa (N12)', async () => {
+    const { fixture, elemento } = await pantalla();
+    const editar = async (): Promise<HTMLElement> => {
+      elemento.querySelector<HTMLButtonElement>('button[aria-label="Editar a Ana"]')?.click();
+      await fixture.whenStable();
+      return document.querySelector('conc-dialogo-de-usuario') as HTMLElement;
+    };
+    const cancelar = async (ventana: HTMLElement): Promise<void> => {
+      Array.from(ventana.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Cancelar')?.click();
+      await fixture.whenStable();
+      await new Promise((listo) => setTimeout(listo, 0));
+    };
+    let ventana = await editar();
+    expect(ventana.querySelector('mat-checkbox')).toBeNull();
+    await cancelar(ventana);
+    expect(document.querySelector('conc-dialogo-de-usuario')).toBeNull();
+
+    ventana = await editar();
+    const correo = ventana.querySelector('input[type="email"]') as HTMLInputElement;
+    correo.value = 'otra@sintetico.invalid';
+    correo.dispatchEvent(new Event('input'));
+    await cancelar(ventana);
+    expect(ventana.textContent).toContain('Tiene un texto escrito');
     TestBed.inject(MatDialog).closeAll();
   });
 });

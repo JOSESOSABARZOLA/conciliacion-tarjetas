@@ -87,7 +87,10 @@ const TITULOS: Record<AccionSobreUsuario, string> = {
               }
             </mat-select>
           </mat-form-field>
-          <mat-checkbox formControlName="activo">Activo: puede entrar al panel</mat-checkbox>
+          <!-- Al editar no va: desactivar se confirma aparte, desde la lista (N12) -->
+          @if (datos.accion === 'nuevo') {
+            <mat-checkbox formControlName="activo">Activo: puede entrar al panel</mat-checkbox>
+          }
         }
         @if (pideClave) {
           <mat-form-field appearance="outline" class="campo" hideRequiredMarker>
@@ -190,7 +193,6 @@ export class DialogoDeUsuario {
     if (datos.nombre !== antes.nombre) cambio.nombre = datos.nombre;
     if (datos.email.toLowerCase() !== antes.email) cambio.email = datos.email;
     if (datos.rol !== antes.rol) cambio.rol = datos.rol;
-    if (datos.activo !== antes.activo) cambio.activo = datos.activo;
     return cambio;
   }
 }

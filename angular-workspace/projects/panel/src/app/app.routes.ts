@@ -42,6 +42,7 @@ export const routes: Routes = [
     data: { modulo: 'Insumos', conPanel: true, datos: true },
     title: 'Archivos recibidos',
     canActivate: [conRol(CONSULTAN)],
+    canDeactivate: [confirmarSalida],
     loadComponent: () => import('./features/ingesta/ingesta').then((m) => m.Ingesta),
   },
   // `/cortes` en lugar de `/corridas` (NAV-7, UXD-21; AP-425): la dirección antigua redirige, con sus parámetros

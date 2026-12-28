@@ -59,7 +59,7 @@ let siguienteId = 0;
       <button mat-button type="button" [disabled]="guardando()" [disabledInteractive]="true" (click)="pedirSalida(dejarElPaso)">
         Cancelar
       </button>
-      <button mat-flat-button type="submit" [disabled]="guardando()" [disabledInteractive]="true">
+      <button mat-flat-button type="submit" [class.boton-peligro]="destructiva()" [disabled]="guardando()" [disabledInteractive]="true">
         {{ guardando() ? 'Guardando…' : accion() }}
       </button>
     </div>
@@ -105,6 +105,8 @@ export class PasoDeDecision implements FormularioDelPaso {
   readonly titulo = input.required<string>();
   /** El verbo del botón que decide. */
   readonly accion = input.required<string>();
+  /** Descarta, rechaza o anula: botón de peligro. */
+  readonly destructiva = input(false);
   readonly guardando = input(false);
   /** Lo que respondió el servidor al decidir. Lo escrito se conserva. */
   readonly error = input<Diagnostico | null>(null);

@@ -1,7 +1,13 @@
 <conc-encabezado
   titulo="Archivo para el ERP"
   contexto="El archivo de cuentas por cobrar que se importa en el ERP, con su control contable"
-/>
+>
+  @if (actua()) {
+    <button conc-acciones mat-flat-button type="button" [disabled]="!opciones()" [disabledInteractive]="true" (click)="generar()">
+      Generar un archivo nuevo
+    </button>
+  }
+</conc-encabezado>
 
 <!-- Lo que queda por hacer con los archivos del corte, según el servidor: sigue aquí al volver a entrar (N06) -->
 @if (!soloConsulta) {
@@ -68,8 +74,6 @@
                 <button
                   mat-stroked-button
                   type="button"
-                  [disabled]="enviando()"
-                  [disabledInteractive]="true"
                   [attr.aria-label]="'Anular el archivo ' + archivo.nombre"
                   (click)="anular(archivo)"
                 >
@@ -95,137 +99,16 @@
   </conc-alerta>
 }
 
-<!-- La plantilla de otras cuentas por pagar espera su formato (Q-110). -->
-<conc-alerta class="aviso-de-pantalla" papel="informacion" variante="linea">
-  Solo se genera la plantilla de cuentas por cobrar: la de otras cuentas por pagar espera su formato en Business
-  Central. El modo piloto no está disponible.
-</conc-alerta>
-
-<!-- Primero lo que bloquea; después, generar; después, la vista previa; al final, los archivos (UXS-12) -->
-<section class="seccion" aria-labelledby="titulo-antes">
-  <h2 id="titulo-antes" class="titulo-seccion">Antes de generar</h2>
-  @if (cargado()) {
-    <ul class="condiciones">
-      @for (condicion of condiciones(); track $index) {
-        <li [class]="condicion.clase">
-          <conc-icono [nombre]="condicion.icono" />
-          <span>
-            @if (condicion.etiqueta) {
-              <strong>{{ condicion.etiqueta }}</strong>
-            }
-            {{ condicion.texto }}
-            @if (condicion.enlace; as enlace) {
-              <a [routerLink]="enlace.ruta">{{ enlace.texto }}</a>
-            }
-          </span>
-        </li>
-      }
-    </ul>
-  } @else {
-    <conc-cargando [lineas]="3" texto="Cargando las validaciones" />
-  }
-</section>
-
-@if (actua()) {
-  <section class="seccion" aria-labelledby="titulo-generar">
-    <h2 id="titulo-generar" class="titulo-seccion">Generar un archivo nuevo</h2>
-    @if (opciones(); as datos) {
-      <ul class="por-exportar">
-        @for (plantilla of datos.plantillas; track plantilla.plantilla) {
-          <li>
-            Por exportar en {{ plantilla.plantilla }}:
-            <strong class="numero">{{ plantilla.lineas }}</strong> líneas ·
-            <strong class="importe">{{ plantilla.total | importe }}</strong>
-          </li>
-        }
-      </ul>
-    }
-    <form class="campos" [formGroup]="formulario" (ngSubmit)="generar()">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
-        <mat-label>Fecha contable (obligatorio)</mat-label>
-        <input matInput [matDatepicker]="calendarioFechaContable" formControlName="fechaContable" placeholder="dd/mm/aaaa" />
-        <mat-datepicker-toggle matIconSuffix [for]="calendarioFechaContable" />
-        <mat-datepicker #calendarioFechaContable />
-        @if (fechaContable.touched && fechaContable.invalid) {
-          <mat-error><conc-icono nombre="exclamacion" />Elija la fecha contable: es obligatoria.</mat-error>
-        }
-      </mat-form-field>
-      <mat-checkbox formControlName="confirmarParcial">
-        Exportar solo lo conciliado aunque queden errores abiertos
-      </mat-checkbox>
-      <div class="acciones">
-        <button mat-stroked-button type="button" [disabled]="enviando()" [disabledInteractive]="true" (click)="previsualizar()">
-          {{ haciendo() === 'vista-previa' ? 'Preparando la vista previa…' : 'Ver la vista previa' }}
-        </button>
-        <button
-          mat-flat-button
-          type="submit"
-          [disabled]="enviando() || motivoParaNoGenerar() !== null"
-          [disabledInteractive]="true"
-          [attr.aria-describedby]="motivoParaNoGenerar() ? 'motivo-generar' : null"
-        >
-          {{ haciendo() === 'generar' ? 'Generando…' : 'Generar el archivo' }}
-        </button>
-      </div>
-      @if (motivoParaNoGenerar(); as motivo) {
-        <p id="motivo-generar" class="motivo">{{ motivo }}</p>
-      }
-    </form>
-  </section>
-}
-
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />
 }
 
-@if (vistaPrevia(); as vista) {
-  <section class="seccion" aria-labelledby="titulo-vista-previa">
-    <h2 id="titulo-vista-previa" class="titulo-seccion">Vista previa</h2>
-    <p class="texto-secundario subtitulo">No se guarda nada hasta generar el archivo.</p>
-    <!-- Dentro de la sección, sin otro marco encima (sin tarjetas anidadas; F34, AP-476) -->
-    <conc-control
-      titulo="Control contable"
-      [encabezado]="3"
-      [incrustado]="true"
-      [cifras]="cifrasDelControl()"
-      [cuadra]="vista.control.cuadra"
-      [veredicto]="vista.control.cuadra ? 'Cuadra al centavo' : 'No cuadra'"
-    />
-    @for (plantilla of vista.preview; track plantilla.plantilla) {
-      @if (plantilla.lineas.length > 0) {
-        <div class="caja-tabla">
-          <table class="tabla tabla--financiera">
-            <caption>
-              Primeras {{ plantilla.lineas.length }} líneas de {{ plantilla.plantilla }}, tal como irán al archivo
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col" class="numero">Línea</th>
-                @for (columna of columnas(); track columna) {
-                  <th scope="col">{{ columna }}</th>
-                }
-              </tr>
-            </thead>
-            <tbody>
-              @for (linea of plantilla.lineas; track linea.nroLinea) {
-                <tr>
-                  <td class="numero">{{ linea.nroLinea }}</td>
-                  @for (columna of columnas(); track columna) {
-                    <td class="mono">{{ linea.campos[columna] }}</td>
-                  }
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      }
-    }
-  </section>
-}
-
+<!-- Primero los archivos, cada uno con su siguiente paso; generar va en su ventana (N11) -->
 <section class="seccion" aria-labelledby="titulo-exportaciones">
   <h2 id="titulo-exportaciones" class="titulo-seccion">Archivos de este corte</h2>
-  @if (lista().length === 0) {
+  @if (!cargado()) {
+    <conc-cargando [lineas]="3" texto="Cargando los archivos del corte" />
+  } @else if (lista().length === 0) {
     <conc-estado-vacio mensaje="Este corte todavía no tiene archivo para el ERP" />
   } @else {
     <ul class="comprobantes">
@@ -244,6 +127,8 @@
             <p class="no-cuadra">{{ exportacion.errorDetalle }}</p>
           }
           <dl class="datos">
+            <dt>Siguiente paso</dt>
+            <dd class="siguiente-paso">{{ siguientePaso[exportacion.estado] }}</dd>
             <dt>Fecha contable</dt>
             <dd>{{ exportacion.fechaContable | fecha }}</dd>
             <dt>Líneas</dt>
@@ -278,8 +163,6 @@
                 <button
                   mat-stroked-button
                   type="button"
-                  [disabled]="enviando()"
-                  [disabledInteractive]="true"
                   [attr.aria-label]="principal.texto + ': ' + exportacion.nombre"
                   (click)="principal.ejecutar()"
                 >
@@ -296,13 +179,26 @@
               <conc-diagnostico [diagnostico]="fallo.diagnostico" />
             }
           }
-          @if (errorDelArchivo(); as fallo) {
-            @if (fallo.id === exportacion.id) {
-              <conc-diagnostico [diagnostico]="fallo.diagnostico" />
-            }
-          }
         </li>
       }
     </ul>
   }
 </section>
+
+<!-- Quien no genera desde aquí consulta qué falta; quien genera lo ve en la ventana (AP-417; UXS-12) -->
+@if (!actua()) {
+  <section class="seccion" aria-labelledby="titulo-antes">
+    <h2 id="titulo-antes" class="titulo-seccion">Antes de generar</h2>
+    @if (opciones(); as datos) {
+      <conc-antes-de-generar [corteId]="corte()" [opciones]="datos" />
+    } @else if (!cargado()) {
+      <conc-cargando [lineas]="3" texto="Cargando las validaciones" />
+    }
+  </section>
+}
+
+<!-- La plantilla de otras cuentas por pagar espera su formato (Q-110). -->
+<conc-alerta class="aviso-de-pantalla" papel="informacion" variante="linea">
+  Solo se genera la plantilla de cuentas por cobrar: la de otras cuentas por pagar espera su formato en Business
+  Central. El modo piloto no está disponible.
+</conc-alerta>

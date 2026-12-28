@@ -622,6 +622,7 @@ describe('Errores: el rediseño (UXS-08; incremento 5a)', () => {
     boton(document.querySelector('mat-dialog-container') as HTMLElement, 'Reprocesar').click();
     await estable();
     http.expectOne('/api/v1/cortes/7/reproceso').flush({ corridaId: 20, tipo: 'REPROCESO_ERRORES', alcance: 2 });
+    await new Promise((listo) => setTimeout(listo, 0));
     await estable();
     expect(elemento.querySelector('#titulo-reproceso')?.textContent).toContain('Reprocesando 2 errores');
     http.expectOne('/api/v1/corridas/20/progreso').flush({
@@ -652,7 +653,7 @@ describe('Errores: el rediseño (UXS-08; incremento 5a)', () => {
     expect(boton(aviso, 'Volver a reprocesar')).toBeDefined();
   });
 
-  it('CP-RNF070-215 el rastro lleva al pie «Ver vale» y las acciones de su fila, que hacen lo mismo que en la fila (F15, AP-476)', async () => {
+  it('CP-RNF070-215 el rastro lleva al pie «Ver vale» y las acciones de su fila, que hacen lo mismo que en la fila (F15, AP-476; N12)', async () => {
     const { http, estable, elemento } = await abrir(true);
 
     rastroDe(elemento.querySelectorAll('tbody tr')[0]).click();
@@ -673,7 +674,7 @@ describe('Errores: el rediseño (UXS-08; incremento 5a)', () => {
     );
     await new Promise((listo) => setTimeout(listo, 0));
     await estable();
-    expect(elemento.querySelector('tbody tr.error-de-fila')?.textContent).toContain('Otra persona ya tomó este error.');
+    expect(elemento.querySelector('conc-panel-lateral conc-diagnostico')?.textContent).toContain('Otra persona ya tomó este error.');
   });
 
   it('CP-RNF070-221 con «Conciliar con sus líneas» y «Aceptar la diferencia» a la vez, el pie lleva una sola acción rellena, la última', async () => {

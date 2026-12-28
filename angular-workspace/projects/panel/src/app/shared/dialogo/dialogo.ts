@@ -138,6 +138,8 @@ export class Dialogo {
   protected readonly avisoDeDescartar = signal(false);
   /** Lo que tenía el foco cuando apareció el aviso: allí vuelve al seguir escribiendo. */
   private focoAntesDelAviso: HTMLElement | null = null;
+  /** Lo que traía cada campo al abrir: un formulario ya relleno no avisa si no se cambió nada (N12). */
+  private readonly alAbrir = new WeakMap<HTMLElement, string>();
 
   constructor() {
     const destruido = inject(DestroyRef);
@@ -160,6 +162,7 @@ export class Dialogo {
       .pipe(takeUntilDestroyed(destruido))
       .subscribe(() => this.pedirCierre());
     afterNextRender(() => {
+      this.textos().forEach((campo) => this.alAbrir.set(campo, campo.value.trim()));
       this.enfocarAlAbrir();
       this.vigilarElEnvio(destruido);
     });
@@ -200,9 +203,11 @@ export class Dialogo {
   }
 
   private hayTextoEscrito(): boolean {
-    return Array.from(this.ventana().querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(enElContenido(TEXTOS))).some(
-      (campo) => campo.value.trim() !== '',
-    );
+    return this.textos().some((campo) => campo.value.trim() !== (this.alAbrir.get(campo) ?? ''));
+  }
+
+  private textos(): (HTMLInputElement | HTMLTextAreaElement)[] {
+    return Array.from(this.ventana().querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(enElContenido(TEXTOS)));
   }
 
   /**

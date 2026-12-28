@@ -64,11 +64,14 @@ export const PANTALLAS: { nombre: string; ruta: string; api: () => ApiSintetica;
     ruta: '/cortes/7/erp',
     api: () => apiDeLaExportacion7(),
     antes: async (page) => {
-      // Por debajo de 1024 px no se genera (UXS-12): solo hay vista previa en el escritorio
-      await page.getByRole('region', { name: 'Antes de generar' }).locator('li').first().waitFor();
-      if ((await page.getByLabel('Fecha contable').count()) > 0) {
-        await page.getByLabel('Fecha contable').fill('30/11/2026');
-        await page.getByRole('button', { name: 'Ver la vista previa' }).click();
+      await page.locator('.comprobante').first().waitFor();
+      // Por debajo de 1024 px no se genera (UXS-12): la ventana solo se abre en el escritorio
+      const generar = page.getByRole('button', { name: 'Generar un archivo nuevo' });
+      if ((await generar.count()) > 0) {
+        await generar.click();
+        await page.getByRole('textbox', { name: /Fecha contable/ }).fill('30/11/2026');
+        await page.getByRole('checkbox', { name: 'Exportar solo lo conciliado' }).check();
+        await page.getByRole('region', { name: 'Control contable' }).waitFor();
       }
     },
   },

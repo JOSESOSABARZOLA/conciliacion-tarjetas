@@ -40,12 +40,6 @@
 }
 @if (error(); as diagnostico) {
   <conc-diagnostico [diagnostico]="diagnostico" />
-  @if (bloqueFallido()) {
-    <p class="volver-a-cargar">
-      No se confirmó ninguna liquidación.
-      <button mat-stroked-button type="button" (click)="volverACargar()">Volver a cargar el estado de cuenta</button>
-    </p>
-  }
 }
 
 <!-- Tras cruzar queda un paso: va en la pantalla hasta que se haga, no en el aviso breve (N06) -->
@@ -99,7 +93,7 @@
           type="button"
           [disabled]="trabajando()"
           [disabledInteractive]="true"
-          (click)="revisarElPago(porRevisar()[0])"
+          (click)="revisar(porRevisar()[0])"
         >
           {{ puedeOperar() ? 'Revisar' : 'Ver los créditos' }}
         </button>
@@ -428,13 +422,20 @@
     @if (liquidacionAbierta(); as linea) {
       <conc-detalle-de-la-liquidacion [linea]="linea" [acreditado]="montoAcreditado(linea)" [decidiendo]="paso() !== null" />
     }
-    <!-- Elegir el pago, después del detalle y en el lugar del pie (M07). Con `track`, otra liquidación es otro formulario -->
-    @for (linea of paso() ? [paso()!] : []; track linea.liquidacionId) {
-      <conc-elegir-el-pago #formularioDelPaso [linea]="linea" (cancelar)="cancelarElPaso()" (decidido)="alDecidir($event)" />
+    <!-- La decisión, después del detalle y en el lugar del pie (M07). Con `track`, otra liquidación es otro formulario -->
+    @for (decision of paso() ? [paso()!] : []; track decision) {
+      @if (pasoConMotivo(); as datos) {
+        <conc-paso-con-motivo #formularioDelPaso [datos]="datos" (cancelar)="cancelarElPaso()" (decidido)="alDecidir($event)" />
+      } @else {
+        <conc-elegir-el-pago #formularioDelPaso [linea]="decision.linea" (cancelar)="cancelarElPaso()" (decidido)="alDecidir($event)" />
+      }
     }
-    @if (paso() === null && hecho() && porRevisar()[0]; as siguiente) {
+    @if (errorDelPanel(); as fallo) {
+      <conc-diagnostico [diagnostico]="fallo" />
+    }
+    @if (paso() === null && hecho() && siguientePorDecidir(); as siguiente) {
       <div ngProjectAs="[panel-acciones]" class="acciones">
-        <button mat-flat-button type="button" data-siguiente (click)="revisarElPago(siguiente)">
+        <button mat-flat-button type="button" data-siguiente (click)="revisar(siguiente)">
           Siguiente por decidir: {{ siguiente.numeroLiquidacion ?? siguiente.liquidacionId }}
         </button>
       </div>
@@ -443,11 +444,11 @@
       <!-- Las mismas acciones de su fila, al pie; la principal, al final -->
       <div ngProjectAs="[panel-acciones]" class="acciones">
         @for (accion of acciones.demas; track accion.texto) {
-          <button mat-stroked-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="desdeElPanel(accion)">
+          <button mat-stroked-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" [attr.data-accion]="accion.texto" (click)="accion.ejecutar()">
             {{ accion.texto }}
           </button>
         }
-        <button mat-flat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" data-principal (click)="desdeElPanel(acciones.principal)">
+        <button mat-flat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" [attr.data-accion]="acciones.principal.texto" (click)="acciones.principal.ejecutar()">
           {{ acciones.principal.texto }}
         </button>
       </div>

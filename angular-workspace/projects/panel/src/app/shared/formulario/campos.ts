@@ -1,7 +1,7 @@
 /** Los campos de un formulario, por orden de preferencia para el foco inicial. */
 export const CAMPOS = ['input:not([type="hidden"]):not([disabled])', 'textarea:not([disabled])', 'mat-select', 'select'];
 /** Los campos de texto cuyo contenido no se debe perder al cerrar. */
-export const TEXTOS = ['textarea', 'input:not([type])', 'input[type="text"]', 'input[type="search"]', 'input[type="number"]'];
+export const TEXTOS = ['textarea', 'input:not([type])', 'input[type="text"]', 'input[type="email"]', 'input[type="search"]', 'input[type="number"]'];
 
 /**
  * Los campos no válidos tras enviar. Material no marca `aria-invalid` en un obligatorio vacío (lo dice `aria-required`):
