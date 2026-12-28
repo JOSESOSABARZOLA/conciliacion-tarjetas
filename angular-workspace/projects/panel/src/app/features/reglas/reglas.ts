@@ -6,7 +6,6 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { MatButtonModule } from '@angular/material/button';
 import { ChipsDeFiltro, OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
-import { Icono } from '../../shared/icono/icono';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -20,6 +19,7 @@ import { Banco, DiferenciaDeReglas, ReglasDelLiquidador, VersionDeReglas } from 
 import { ReglasApi } from '../../core/api/reglas-api';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
+import { Alerta } from '../../shared/alerta/alerta';
 
 /** El valor de la ruta para el pack común, que no tiene banco. */
 export const PACK_COMUN = 'comun';
@@ -56,6 +56,7 @@ const TITULO_DEL_ARCHIVO: Record<string, string> = {
 @Component({
   selector: 'conc-reglas',
   imports: [
+    Alerta,
     TarjetaDeDiagnostico,
     EstadoVacio,
     FechaHoraPipe,
@@ -64,7 +65,6 @@ const TITULO_DEL_ARCHIVO: Record<string, string> = {
     MatButtonModule,
     ChipsDeFiltro,
     Encabezado,
-    Icono,
     Cargando,
   ],
   templateUrl: './reglas.html',
@@ -77,7 +77,7 @@ const TITULO_DEL_ARCHIVO: Record<string, string> = {
       margin: var(--conc-espacio-5) 0 var(--conc-espacio-2);
       font-size: var(--conc-tamano-cuerpo);
       line-height: var(--conc-interlinea-cuerpo);
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
     details {
       border-top: 1px solid var(--conc-separador);
@@ -85,10 +85,10 @@ const TITULO_DEL_ARCHIVO: Record<string, string> = {
     }
     summary {
       cursor: pointer;
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
     summary .huella {
-      font-weight: 400;
+      font-weight: var(--conc-peso-normal);
       color: var(--conc-texto-secundario);
     }
     .cambios {

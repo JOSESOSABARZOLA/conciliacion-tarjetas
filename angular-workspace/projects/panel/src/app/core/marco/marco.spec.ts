@@ -93,6 +93,8 @@ describe('Marco (CUI-01)', () => {
     expect(enlaces(elemento)).toContain('Auditoría');
     expect(enlaces(elemento)).not.toContain('Carga de archivos');
 
+    // Los botones de la barra se cargan aparte
+    await vi.waitFor(() => expect(elemento.querySelector('button[aria-label="Salir"]')).not.toBeNull());
     (elemento.querySelector('button[aria-label="Salir"]') as HTMLButtonElement).click();
     expect(cerrar).toHaveBeenCalled();
     await vi.waitFor(() => expect(sessionStorage.getItem('conc.corte-reciente')).toBeNull());

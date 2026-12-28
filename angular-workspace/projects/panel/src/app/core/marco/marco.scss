@@ -53,7 +53,7 @@
 .aplicacion {
   font-size: var(--conc-tamano-leyenda);
   line-height: var(--conc-interlinea-leyenda);
-  font-weight: 600;
+  font-weight: var(--conc-peso-semi);
   color: var(--conc-sobre-marca);
 }
 
@@ -61,9 +61,9 @@
   margin: var(--conc-espacio-5) var(--conc-espacio-3) var(--conc-espacio-1);
   font-size: var(--conc-tamano-leyenda);
   line-height: var(--conc-interlinea-leyenda);
-  font-weight: 600;
+  font-weight: var(--conc-peso-semi);
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--conc-espaciado-etiqueta);
   color: var(--conc-sobre-marca);
 }
 
@@ -85,7 +85,7 @@
   border-radius: var(--conc-radio-control);
   color: var(--conc-sobre-marca);
   text-decoration: none;
-  font-weight: 500;
+  font-weight: var(--conc-peso-dato);
 }
 
 .menu a:hover {
@@ -103,7 +103,7 @@
 .menu a.activo {
   background: var(--conc-sobre-marca);
   color: var(--conc-marca-oscuro);
-  font-weight: 600;
+  font-weight: var(--conc-peso-semi);
   box-shadow: inset var(--conc-acento-ancho) 0 0 var(--conc-marca);
 }
 
@@ -133,7 +133,7 @@
 }
 
 .aplicacion-estrecha {
-  font-weight: 600;
+  font-weight: var(--conc-peso-semi);
 }
 
 .espacio {
@@ -149,7 +149,7 @@
   background: var(--conc-marca-suave);
   color: var(--conc-marca-intenso);
   font-size: var(--conc-tamano-ayuda);
-  font-weight: 700;
+  font-weight: var(--conc-peso-fuerte);
 }
 
 .usuario {
@@ -158,7 +158,7 @@
   line-height: var(--conc-interlinea-ayuda);
 
   .nombre {
-    font-weight: 600;
+    font-weight: var(--conc-peso-semi);
   }
 
   .rol {
@@ -167,8 +167,10 @@
   }
 }
 
-.salir {
-  color: var(--conc-neutro);
+// El sitio de «Salir», para que el nombre no se mueva cuando llega.
+.botones {
+  display: flex;
+  min-width: 40px;
 }
 
 .contenido {
@@ -219,5 +221,5 @@
 .detalle-del-enlace {
   font-size: var(--conc-tamano-leyenda);
   line-height: var(--conc-interlinea-leyenda);
-  font-weight: 400;
+  font-weight: var(--conc-peso-normal);
 }

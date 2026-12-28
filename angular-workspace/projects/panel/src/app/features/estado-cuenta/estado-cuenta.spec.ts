@@ -293,7 +293,11 @@ describe('EstadoCuenta', () => {
     await estable();
     http.expectOne('/api/v1/cortes/7/estado-cuenta').flush(VISTA);
     await estable();
-    expect(document.body.textContent).toContain('2 cruces propuestos por confirmar.');
+    // CP-RNF070-258: queda un paso, así que va en una alerta con su acción y no en el aviso breve (N06)
+    const aviso = elemento.querySelector('conc-alerta .alerta--informacion[role="status"]') as HTMLElement;
+    expect(aviso.textContent).toContain('2 cruces por confirmar');
+    expect(boton(aviso, 'Revisar')).toBeDefined();
+    expect(document.querySelector('mat-snack-bar-container')).toBeNull();
     // El botón se habilita cuando termina de leer otra vez el estado de cuenta
     await estable();
     expect(boton(liquidaciones(elemento)[0], 'Confirmar').disabled).toBe(false);
@@ -590,7 +594,7 @@ describe('EstadoCuenta', () => {
     expect(conOtroMonto.querySelector('h2')?.textContent).toBe('55567890 · Por confirmar');
     expect(texto(conOtroMonto)).toContain('USD +0,01 de más');
     expect(texto(conOtroMonto)).toContain('DOC-SINT-1');
-    expect(texto(conOtroMonto)).toContain('Total del vale2.150,00');
+    expect(texto(conOtroMonto)).toMatch(/Total del vale ?2\.150,00/);
     expect(Array.from(conOtroMonto.querySelectorAll('footer button')).map((uno) => uno.textContent?.trim())).toEqual([
       'No es este pago',
       'Aceptar con diferencia',
@@ -1090,6 +1094,27 @@ describe('EstadoCuenta: el rediseño (UXS-07; incremento 4b)', () => {
     const control = elemento.querySelector('conc-control') as HTMLElement;
     expect(control.classList).toContain('incrustado');
     expect(control.querySelector('.destacada .valor')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('USD −2.065,11 de menos');
+  });
+
+  it('CP-RNF070-258 una sola acción rellena en la pantalla: la que hace avanzar (N03)', async () => {
+    const rellenas = (raiz: HTMLElement) =>
+      Array.from(raiz.querySelectorAll('.mat-mdc-unelevated-button')).map((uno) => uno.textContent?.replace(/\s+/g, ' ').trim());
+    const conDosPorRevisar: EstadoDeCuenta = {
+      ...POR_REVISAR,
+      resumen: { ...VISTA.resumen, bancoListo: true },
+      liquidaciones: [CON_VARIAS, { ...CON_VARIAS, liquidacionId: 999 }],
+    };
+    // Con la etapa lista y créditos por elegir, solo «Ir a conciliar»
+    const lista = await abrir(true, conDosPorRevisar);
+    expect(rellenas(lista.elemento)).toEqual(['Ir a conciliar con las cuentas por cobrar']);
+  });
+
+  it('CP-RNF070-258 al elegir liquidaciones, la rellena es la de la selección (N03)', async () => {
+    const { elemento, estable } = await abrir(true);
+    (elemento.querySelector('tbody .eleccion input') as HTMLInputElement).click();
+    await estable();
+    const rellenas = Array.from(elemento.querySelectorAll('.mat-mdc-unelevated-button')).map((uno) => uno.textContent?.trim());
+    expect(rellenas).toEqual(['Confirmar la elegida']);
   });
 
   it('CP-RNF070-110 si una acción falla, el error se explica junto a su fila y no arriba de la pantalla', async () => {

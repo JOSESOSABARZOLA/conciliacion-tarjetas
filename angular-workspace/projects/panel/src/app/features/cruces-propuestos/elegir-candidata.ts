@@ -113,7 +113,7 @@ export interface DatosDeLaEleccion {
     /* Lo que no coincide, como en la tarjeta del cruce: en palabras, en Peligro y con icono (F6, AP-476) */
     .no-coincide {
       color: var(--conc-peligro);
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
     .no-coincide conc-icono,
     .coincide conc-icono {

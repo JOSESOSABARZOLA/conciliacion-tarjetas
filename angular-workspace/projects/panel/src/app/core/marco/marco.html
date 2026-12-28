@@ -35,7 +35,6 @@
                   [queryParams]="enlace.parametros"
                   [class.activo]="enlace.activo"
                   [attr.aria-current]="enlace.activo ? 'page' : null"
-                  [attr.title]="enlace.sinCorte ? 'Elija primero un corte' : null"
                   (click)="alElegir()"
                 >
                   <conc-icono [nombre]="enlace.icono" />
@@ -77,14 +76,7 @@
         <span class="usuario">
           <span class="nombre">{{ usuario.nombre }}</span><span class="solo-lector"> · </span><span class="rol">{{ nombreDelRol(usuario.rol) }}</span>
         </span>
-        @if (conContrasena()) {
-          <button mat-icon-button type="button" aria-label="Cambiar la contraseña" title="Cambiar la contraseña" (click)="cambiarClave()">
-            <conc-icono nombre="candado" />
-          </button>
-        }
-        <button mat-icon-button type="button" class="salir" aria-label="Salir" title="Salir" (click)="salir()">
-          <conc-icono nombre="salir" />
-        </button>
+        <span class="botones"><ng-container #botones /></span>
       </header>
     }
     <ng-content select="[conc-aviso]" />

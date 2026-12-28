@@ -62,7 +62,7 @@ export const ICONO_DEL_VACIO: Readonly<Record<TipoDeVacio, NombreDeIcono>> = {
       margin: 0;
       font-size: var(--conc-tamano-subtitulo);
       line-height: var(--conc-interlinea-subtitulo);
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
       color: var(--conc-texto);
     }
     .detalle {

@@ -142,10 +142,10 @@
                 @let enviando = preparando() === corte.corteId;
                 <!-- Mientras se envía, «Preparando…» y sin responder a otro clic (F10, AP-476) -->
                 <button
-                  mat-flat-button
+                  mat-stroked-button
                   type="button"
                   [disabled]="motivo !== null || enviando"
-                  [disabledInteractive]="enviando"
+                  [disabledInteractive]="true"
                   [attr.aria-describedby]="motivo ? 'motivo-preparar-' + corte.corteId : null"
                   (click)="preparar(corte)"
                 >

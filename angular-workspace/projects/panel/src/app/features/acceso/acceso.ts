@@ -74,7 +74,7 @@ import { PARAMETRO_VUELTA, SESION_VENCIDA, vueltaSegura } from '../../core/sesio
       margin: 0;
       font-size: var(--conc-tamano-cuerpo);
       line-height: var(--conc-interlinea-cuerpo);
-      font-weight: 500;
+      font-weight: var(--conc-peso-dato);
     }
     .mensaje {
       display: flex;
@@ -90,8 +90,8 @@ import { PARAMETRO_VUELTA, SESION_VENCIDA, vueltaSegura } from '../../core/sesio
     .mensaje .lema {
       font-size: var(--conc-tamano-titulo);
       line-height: var(--conc-interlinea-titulo);
-      font-weight: 700;
-      letter-spacing: -0.02em;
+      font-weight: var(--conc-peso-fuerte);
+      letter-spacing: var(--conc-espaciado-titulo);
     }
     .promesas {
       display: flex;
@@ -128,8 +128,8 @@ import { PARAMETRO_VUELTA, SESION_VENCIDA, vueltaSegura } from '../../core/sesio
       margin: 0;
       font-size: var(--conc-tamano-titulo);
       line-height: var(--conc-interlinea-titulo);
-      font-weight: 700;
-      letter-spacing: -0.015em;
+      font-weight: var(--conc-peso-fuerte);
+      letter-spacing: var(--conc-espaciado-titulo);
     }
     .titulo p {
       margin: 0;

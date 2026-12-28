@@ -81,7 +81,7 @@ export type ResultadoDelBloque = { hecho: ConfirmacionEnBloque } | { error: unkn
     }
     .datos dd {
       margin: 0;
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
     .elegidas {
       max-height: 14rem;

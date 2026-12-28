@@ -43,6 +43,7 @@ import { DescargaArchivoService } from '../../core/descargas/descarga-archivo';
 import { formatearFecha } from '../../shared/formato/formatos';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
+import { Alerta } from '../../shared/alerta/alerta';
 
 /** Qué estados admiten cada acción (EST-07; AP-228). */
 const SE_ENTREGA: EstadoDeExportacion[] = ['GENERADA'];
@@ -95,6 +96,7 @@ const ORDEN_DE_LAS_CONDICIONES: CondicionAntesDeGenerar['clase'][] = ['no-cumple
   // El selector de fecha en dd/mm/aaaa (plan de la iteración 2, 1.4), solo donde se usa.
   providers: [proveerFechas()],
   imports: [
+    Alerta,
     Copiable,
     Control,
     Cargando,
@@ -165,7 +167,13 @@ export class Exportacion implements OnInit {
   protected readonly cargado = signal(false);
   /** El archivo que se descarga y el error de una descarga, junto a su archivo. */
   protected readonly descargando = signal<number | null>(null);
-  protected readonly errorDeDescarga = signal<{ id: number; diagnostico: Diagnostico } | null>(null);
+  protected readonly errorDeDescarga = signal<{ id: number; diagnostico: Diagnostico; enElAviso: boolean } | null>(null);
+  /** Los archivos con un paso pendiente, según el servidor: descargarlos y entregarlos, o anular los rechazados (N06). */
+  protected readonly porEntregar = computed(() => this.lista().filter((archivo) => this.seEntrega(archivo)));
+  protected readonly rechazados = computed(() => this.lista().filter((archivo) => archivo.estado === 'FALLIDA'));
+  /** Se hizo en esta visita: la alerta se anuncia; si ya estaba al entrar, no. */
+  protected readonly recienGenerado = signal(false);
+  protected readonly recienRechazado = signal(false);
   /** El error de una acción sobre un archivo, junto a él. */
   protected readonly errorDelArchivo = signal<{ id: number; diagnostico: Diagnostico } | null>(null);
 
@@ -307,14 +315,14 @@ export class Exportacion implements OnInit {
     return SE_ANULA.includes(exportacion.estado);
   }
 
-  /** La descarga con su nombre; si falla, se explica junto al archivo (UXA-21). */
-  protected async descargar(exportacion: ExportacionDeLaApi): Promise<void> {
+  /** La descarga con su nombre; si falla, se explica donde se pidió: junto al archivo o en su aviso (UXA-21). */
+  protected async descargar(exportacion: ExportacionDeLaApi, enElAviso = false): Promise<void> {
     this.descargando.set(exportacion.id);
     this.errorDeDescarga.set(null);
     try {
       await this.descargas.descargar(this.exportaciones.rutaDelArchivo(exportacion.id), exportacion.nombre);
     } catch (error) {
-      this.errorDeDescarga.set({ id: exportacion.id, diagnostico: diagnosticoDe(error) });
+      this.errorDeDescarga.set({ id: exportacion.id, diagnostico: diagnosticoDe(error), enElAviso });
     } finally {
       this.descargando.set(null);
     }
@@ -368,18 +376,11 @@ export class Exportacion implements OnInit {
     }
     this.haciendo.set('generar');
     await this.hacer(null, async () => {
-      const generada = await firstValueFrom(
+      await firstValueFrom(
         this.exportaciones.generar(this.corte(), aFechaDeLaApi(this.fechaContable.value), this.confirmarParcial.value),
       );
       this.vistaPrevia.set(null);
-      this.avisos.exito(
-        generada.archivos
-          .map(
-            (archivo) =>
-              `${archivo.nombre} generado: ${archivo.totalLineas} líneas por ${formatearImporte(archivo.totalValor)}.`,
-          )
-          .join(' '),
-      );
+      this.recienGenerado.set(true);
     });
     this.haciendo.set(null);
   }
@@ -436,7 +437,7 @@ export class Exportacion implements OnInit {
     if (detalle === null) {
       return;
     }
-    this.avisos.exito(`${exportacion.nombre} rechazado por el ERP. Anúlelo para volver a exportar sus vales.`);
+    this.recienRechazado.set(true);
     await this.despuesDeActuar();
   }
 

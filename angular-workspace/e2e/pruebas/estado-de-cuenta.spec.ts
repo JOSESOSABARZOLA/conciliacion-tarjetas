@@ -118,7 +118,8 @@ test.describe('Estado de cuenta (rediseño, plan §7)', () => {
     await expect(control).toContainText('de menos');
     for (const ancho of [1920, 1440, 1366, 1280, 1100, 1024, 720, 400, 320]) {
       await page.setViewportSize({ width: ancho, height: 900 });
-      const fuera = await control.evaluate((seccion) => {
+      // Con espera: tras cambiar el ancho, el menú y las cuadrículas aún se están recolocando
+      const fuera = () => control.evaluate((seccion) => {
         const derecha = seccion.getBoundingClientRect().right;
         return Array.from(seccion.querySelectorAll('.cifra')).flatMap((cifra) => {
           const limite = Math.min(derecha, cifra.getBoundingClientRect().right) + 0.5;
@@ -127,7 +128,7 @@ test.describe('Estado de cuenta (rediseño, plan §7)', () => {
             .map((parte) => parte.textContent?.trim());
         });
       });
-      expect(fuera, `a ${ancho} px`).toEqual([]);
+      await expect.poll(fuera, { message: `a ${ancho} px` }).toEqual([]);
     }
   });
 

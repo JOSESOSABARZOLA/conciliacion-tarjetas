@@ -357,4 +357,62 @@ describe('Exportacion', () => {
     fixture.detectChanges();
     expect(elemento.querySelector('conc-diagnostico')?.textContent).toContain('El archivo ya no está en el almacén');
   });
+
+  it('CP-RNF070-256 un archivo generado lo dice una alerta con las cifras del servidor y «Descargar», también al volver a entrar (N06)', async () => {
+    const { fixture, elemento } = await abrir([GENERADA]);
+    const aviso = elemento.querySelector('.archivos-listos') as HTMLElement;
+    expect(aviso.querySelector('.titulo')?.textContent).toBe('El archivo está listo: 14 líneas por USD 1.520,30');
+    expect(aviso.textContent).toContain(GENERADA.nombre);
+    // Ya estaba al entrar: no se anuncia
+    expect(aviso.querySelector('.alerta')?.getAttribute('role')).toBe('note');
+
+    // Si la descarga falla, el error va donde se pidió, no abajo junto a su archivo
+    vi.spyOn(TestBed.inject(DescargaArchivoService), 'descargar').mockRejectedValueOnce(
+      new HttpErrorResponse({ status: 404, error: { status: 404, quePaso: 'El archivo ya no está en el almacén' } }),
+    );
+    boton(aviso, 'Descargar')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(elemento.querySelector('.archivos-listos + conc-diagnostico')?.textContent).toContain('El archivo ya no está en el almacén');
+    expect(elemento.querySelector('.comprobante conc-diagnostico')).toBeNull();
+  });
+
+  it('CP-RNF070-256 al generar, la alerta se anuncia y no sale el aviso breve; entregado el archivo, desaparece (N06)', async () => {
+    const { fixture, http, elemento } = await abrir();
+    expect(elemento.querySelector('.archivos-listos')).toBeNull();
+    ponerFecha(elemento);
+    elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    await fixture.whenStable();
+    boton(document.querySelector('mat-dialog-container') as HTMLElement, 'Generar')?.click();
+    await fixture.whenStable();
+    http.expectOne('/api/v1/exportaciones').flush({ archivos: [GENERADA] });
+    await new Promise((listo) => setTimeout(listo, 0));
+    recargar(http, [GENERADA]);
+    await fixture.whenStable();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(elemento.querySelector('.archivos-listos .alerta')?.getAttribute('role')).toBe('status');
+    expect(document.querySelector('mat-snack-bar-container')).toBeNull();
+
+    TestBed.resetTestingModule();
+    const entregado = await abrir([{ ...GENERADA, estado: 'DEPOSITADA' }]);
+    expect(entregado.elemento.querySelector('.archivos-listos')).toBeNull();
+  });
+
+  it('CP-RNF070-257 mientras el ERP tenga rechazado un archivo, una advertencia ofrece anularlo; quien consulta no la ve (N06)', async () => {
+    const rechazada: ExportacionDeLaApi = { ...GENERADA, estado: 'FALLIDA', errorDetalle: 'La cuenta contable no existe' };
+    const { fixture, elemento } = await abrir([rechazada]);
+    const aviso = elemento.querySelector('.archivos-rechazados') as HTMLElement;
+    expect(aviso.querySelector('.alerta')?.classList).toContain('alerta--advertencia');
+    expect(aviso.querySelector('.titulo')?.textContent).toBe('El ERP rechazó el archivo');
+    boton(aviso, 'Anular el archivo…')?.click();
+    await fixture.whenStable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.textContent).toContain('Confirmo que el ERP no importó este archivo');
+    expect(dialogo.textContent).toContain(rechazada.nombre);
+
+    TestBed.resetTestingModule();
+    const auditor = await abrir([rechazada], OPCIONES, false);
+    expect(auditor.elemento.querySelector('.archivos-rechazados')).toBeNull();
+  });
 });

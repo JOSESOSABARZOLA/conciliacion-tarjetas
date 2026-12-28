@@ -7,7 +7,7 @@
 .encabezado {
   margin: 0;
   font: var(--conc-tipo-titulo);
-  letter-spacing: -0.01em;
+  letter-spacing: var(--conc-espaciado-titulo);
   color: var(--conc-texto);
 }
 
@@ -146,7 +146,7 @@ mat-error {
     padding-bottom: var(--conc-relleno-cabecera-vertical);
     font-size: var(--conc-tamano-leyenda);
     line-height: var(--conc-interlinea-leyenda);
-    font-weight: 600;
+    font-weight: var(--conc-peso-semi);
     color: var(--conc-texto-secundario);
     background: var(--conc-cabecera-tabla);
     border-bottom-color: var(--conc-borde);
@@ -168,7 +168,7 @@ mat-error {
 
   tfoot th,
   tfoot td {
-    font-weight: 600;
+    font-weight: var(--conc-peso-semi);
     border-top: 1px solid var(--conc-borde);
     border-bottom: 0;
   }
@@ -342,17 +342,10 @@ mat-error {
   }
 }
 
-// Una regla o un aviso de la pantalla bajo el encabezado, con su icono (rediseño, plan §7).
-.regla {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--conc-espacio-2);
+// Una regla o un aviso de la pantalla bajo el encabezado, en una `conc-alerta` (N06).
+.aviso-de-pantalla {
+  display: block;
   margin: 0 0 var(--conc-espacio-4);
-  color: var(--conc-texto-secundario);
-
-  conc-icono {
-    flex: none;
-  }
 }
 
 // Los filtros de una lista: los campos compactos en fila y sus botones al final (AP-313).
@@ -393,7 +386,7 @@ mat-error {
   dt {
     font-size: var(--conc-tamano-ayuda);
     line-height: var(--conc-interlinea-cuerpo);
-    font-weight: 500;
+    font-weight: var(--conc-peso-dato);
     color: var(--conc-texto-secundario);
   }
 

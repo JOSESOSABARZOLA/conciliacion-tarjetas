@@ -4,7 +4,7 @@ import { Avisos } from '../../core/avisos/avisos';
 import { Copiable } from './copiable';
 
 describe('Copiable (iteración 2, plan 1.14)', () => {
-  it('CP-RNF070-47 se ve el principio, el valor entero queda en el título y para el lector, y el botón lo copia entero', () => {
+  it('CP-RNF070-47 se ve el principio, el valor entero queda para el lector, y el botón lo copia entero', () => {
     const copiados: string[] = [];
     const avisos: string[] = [];
     TestBed.configureTestingModule({
@@ -20,7 +20,7 @@ describe('Copiable (iteración 2, plan 1.14)', () => {
     const elemento = fixture.nativeElement as HTMLElement;
 
     expect(elemento.querySelector('[aria-hidden="true"]')?.textContent).toBe('a1b2c3d4e5f6…');
-    expect(elemento.querySelector('.valor')?.getAttribute('title')).toBe('a1b2c3d4e5f60718293a4b5c6d7e8f90');
+    expect(elemento.querySelector('[title]')).toBeNull();
     expect(elemento.querySelector('.solo-lector')?.textContent).toBe('a1b2c3d4e5f60718293a4b5c6d7e8f90');
     const boton = elemento.querySelector('button') as HTMLButtonElement;
     expect(boton.getAttribute('aria-label')).toBe('Copiar la huella completa');

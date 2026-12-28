@@ -79,7 +79,7 @@ const PARA_EL_LECTOR: Record<Avance, string> = {
       bottom: 0;
       left: calc(var(--conc-espacio-3) - var(--conc-borde-ancho));
       width: calc(2 * var(--conc-borde-ancho));
-      background: var(--conc-borde-control);
+      background: var(--conc-borde);
     }
     .marcador {
       display: grid;

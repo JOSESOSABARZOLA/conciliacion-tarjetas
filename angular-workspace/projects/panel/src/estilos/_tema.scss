@@ -1,5 +1,5 @@
 // Tema estándar de Angular Material (DEC-062), ajustado solo con sus variables y sus `*-overrides()`, nunca con CSS sobre
-// sus clases internas (plan AP-310 §3.1; UX-02 02 §1). Sin fuentes ni iconos de Internet: la tipografía es la del sistema.
+// sus clases internas (plan AP-310 §3.1; UX-02 02 §1). Sin fuentes ni iconos de Internet: la letra la sirve el panel.
 // Colores provisionales del logotipo público del cliente, hasta su guía de estilos (AP-240, Q-61; UXD-14): la paleta la
 // genera `ng generate @angular/material:theme-color` a partir del azul #276CF0 y el azul marino #05243F
 // (_theme-colors.scss, sin editar a mano). Los literales de aquí coinciden con sus tokens (estilos/tokens).
@@ -15,8 +15,8 @@ html {
         tertiary: paleta.$tertiary-palette,
       ),
       typography: (
-        plain-family: (system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif),
-        brand-family: (system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif),
+        plain-family: ('Inter Variable', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif),
+        brand-family: ('Inter Variable', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif),
       ),
       density: 0,
     )
@@ -63,7 +63,7 @@ html {
       text-label-text-color: #1f5bd1,
       // El botón secundario del prototipo: blanco, con borde gris y texto azul marino (AP-313).
       outlined-label-text-color: #05243f,
-      outlined-outline-color: #d5dae1,
+      outlined-outline-color: #7a8594,
       filled-label-text-weight: 600,
       outlined-label-text-weight: 600,
       text-label-text-weight: 600,
@@ -138,6 +138,19 @@ html {
     (
       container-color: #05243f,
       supporting-text-color: #ffffff,
+    )
+  );
+  // Los tooltips, en Tinta marina y en el paso Ayuda (DESIGN.md, Tooltips; N05).
+  @include mat.tooltip-overrides(
+    (
+      container-color: var(--conc-marca-oscuro),
+      container-shape: var(--conc-radio-control),
+      supporting-text-color: var(--conc-sobre-marca),
+      supporting-text-font: var(--conc-fuente),
+      supporting-text-size: var(--conc-tamano-ayuda),
+      supporting-text-line-height: var(--conc-interlinea-ayuda),
+      supporting-text-weight: var(--conc-peso-normal),
+      supporting-text-tracking: 0,
     )
   );
 }

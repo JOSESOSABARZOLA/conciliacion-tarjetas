@@ -3,18 +3,19 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { MatButtonModule } from '@angular/material/button';
 import { Avisos } from '../../core/avisos/avisos';
 import { Icono } from '../icono/icono';
+import { MatTooltip } from '@angular/material/tooltip';
 
 /**
  * Un valor largo que se lee abreviado y se copia entero (plan de la iteración 2, 1.14): una huella o un commit. Se ve
- * el principio, el valor completo queda en `title` y para el lector de pantalla, y el botón lo copia con el `Clipboard`
+ * el principio, el valor completo queda para el lector de pantalla, y el botón lo copia con el `Clipboard`
  * del CDK, que ya viene con Material.
  */
 @Component({
   selector: 'conc-copiable',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ClipboardModule, MatButtonModule, Icono],
+  imports: [MatTooltip, ClipboardModule, MatButtonModule, Icono],
   template: `
-    <span class="valor" [title]="valor()">
+    <span class="valor">
       <span aria-hidden="true">{{ abreviado() }}</span>
       <span class="solo-lector">{{ valor() }}</span>
     </span>
@@ -25,7 +26,7 @@ import { Icono } from '../icono/icono';
       [cdkCopyToClipboard]="valor()"
       (cdkCopyToClipboardCopied)="copiado($event)"
       [attr.aria-label]="'Copiar ' + nombre()"
-      [title]="'Copiar ' + nombre()"
+      [matTooltip]="'Copiar ' + nombre()"
     >
       <conc-icono nombre="copiar" />
     </button>

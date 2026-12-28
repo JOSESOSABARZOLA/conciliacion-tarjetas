@@ -78,7 +78,7 @@
               mat-icon-button
               type="button"
               [attr.aria-label]="'Quitar ' + elegido.name"
-              [title]="'Quitar ' + elegido.name"
+              [matTooltip]="'Quitar ' + elegido.name"
               (click)="quitar(entrada, $index)"
             >
               <conc-icono nombre="cerrar" />

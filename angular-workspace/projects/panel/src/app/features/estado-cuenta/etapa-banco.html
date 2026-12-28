@@ -32,7 +32,7 @@
     }
     <!-- En su grupo de acciones, separado del párrafo como en las otras salidas de la etapa (F21 de la fase 04, AP-476) -->
     <div class="acciones-de-etapa">
-      <a mat-flat-button class="boton-que-parte" [routerLink]="['/cortes', corteId()]">Ir a conciliar con las cuentas por cobrar</a>
+      <a [matButton]="conPrincipal() ? 'filled' : 'outlined'" class="boton-que-parte" [routerLink]="['/cortes', corteId()]">Ir a conciliar con las cuentas por cobrar</a>
     </div>
   } @else if (porDecidir === 0) {
     <p>
@@ -55,7 +55,13 @@
     @if (puedeOperar()) {
       <div class="acciones-de-etapa">
         @if (resumen().porConfirmarExactos > 0) {
-          <button mat-flat-button type="button" [disabled]="trabajando()" (click)="confirmarLasQueCuadran.emit()">
+          <button
+            [matButton]="conPrincipal() ? 'filled' : 'outlined'"
+            type="button"
+            [disabled]="trabajando()"
+            [disabledInteractive]="true"
+            (click)="confirmarLasQueCuadran.emit()"
+          >
             <conc-icono nombre="verificacion" />
             {{
               resumen().porConfirmarExactos === 1

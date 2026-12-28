@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { Dinero, SumasDeLiquidacion } from '../../core/api/contrato';
 import { Importe } from '../../shared/importe/importe';
+import { Ayuda } from '../../shared/ayuda/ayuda';
 
 /**
  * Cómo se llega del total de los vales a lo que debe llegar al banco (AP-286; UXI-07): cada cifra, tal como la manda el
@@ -11,22 +12,37 @@ import { Importe } from '../../shared/importe/importe';
 @Component({
   selector: 'conc-calculo-de-la-liquidacion',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Importe],
+  imports: [Ayuda, Importe],
   host: { '[class]': 'forma()' },
   template: `
     <dl class="calculo">
       @if (digitos()) {
-        <div title="Los 5 últimos dígitos, los que el banco pone en el concepto del crédito">
-          <dt>5 dígitos</dt>
+        <div>
+          <dt>
+            5 dígitos
+            @if (conAyuda()) {
+              <conc-ayuda termino="5 dígitos" texto="Los 5 últimos dígitos, los que el banco pone en el concepto del crédito" />
+            }
+          </dt>
           <dd class="mono">{{ digitos() }}</dd>
         </div>
       }
-      <div title="Sin los vales rechazados ni los anulados">
-        <dt>Vales</dt>
+      <div>
+        <dt>
+          Vales
+          @if (conAyuda()) {
+            <conc-ayuda termino="la cuenta de vales" texto="Los de la liquidación, sin los rechazados ni los anulados" />
+          }
+        </dt>
         <dd class="numero">{{ sumas().vales }}</dd>
       </div>
-      <div title="Comisión + valor a pagar del liquidador">
-        <dt>Total del vale</dt>
+      <div>
+        <dt>
+          Total del vale
+          @if (conAyuda()) {
+            <conc-ayuda termino="el total del vale" texto="La comisión más el valor a pagar del liquidador" />
+          }
+        </dt>
         <dd><conc-importe [valor]="sumas().totalVale" [moneda]="false" /></dd>
       </div>
       <div>
@@ -45,8 +61,13 @@ import { Importe } from '../../shared/importe/importe';
         <dt><span class="operacion">−</span> Retención de renta</dt>
         <dd><conc-importe [valor]="sumas().retencionRenta" [moneda]="false" /></dd>
       </div>
-      <div class="igual" title="Lo que debe llegar al banco">
-        <dt><span class="operacion">=</span> Valor a pagar</dt>
+      <div class="igual">
+        <dt>
+          <span class="operacion">=</span> Valor a pagar
+          @if (conAyuda()) {
+            <conc-ayuda termino="el valor a pagar" texto="Lo que debe llegar al banco" />
+          }
+        </dt>
         <dd><conc-importe [valor]="valorAPagar()" [moneda]="false" /></dd>
       </div>
     </dl>
@@ -117,5 +138,7 @@ export class CalculoDeLaLiquidacion {
   readonly valorAPagar = input.required<Dinero>();
   /** Los 5 últimos dígitos de la liquidación; sin ellos en el total del corte. */
   readonly digitos = input<string | null>(null);
+  /** Con cada término explicado; se quita cuando el cálculo se repite en todas las filas de una tabla. */
+  readonly conAyuda = input(true);
   readonly forma = input<'lista' | 'fila' | 'cuadricula'>('lista');
 }

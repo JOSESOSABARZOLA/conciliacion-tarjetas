@@ -139,7 +139,7 @@ export function mostrarLaSeccion(id: string): void {
       flex: none;
       border-radius: 50%;
       font-size: var(--conc-tamano-ayuda);
-      font-weight: 700;
+      font-weight: var(--conc-peso-fuerte);
       color: var(--conc-neutro);
       background: var(--conc-neutro-contenedor);
     }
@@ -156,7 +156,7 @@ export function mostrarLaSeccion(id: string): void {
     }
     .titulo {
       margin: var(--conc-espacio-1) 0 0;
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
     .paso--bloqueado .titulo {
       color: var(--conc-texto-secundario);
@@ -168,12 +168,12 @@ export function mostrarLaSeccion(id: string): void {
       color: var(--conc-texto-secundario);
     }
     .paso--en-curso .detalle {
-      font-weight: 500;
+      font-weight: var(--conc-peso-dato);
       color: var(--conc-marca-intenso);
     }
     .enlace {
       font-size: var(--conc-tamano-ayuda);
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
   `,
 })

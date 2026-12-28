@@ -33,7 +33,7 @@ type DatosComparados = ComparacionConAx['vale'];
       margin: 0 0 var(--conc-espacio-2);
       font-size: var(--conc-tamano-cuerpo);
       line-height: var(--conc-interlinea-cuerpo);
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
     dl {
       display: grid;
@@ -53,7 +53,7 @@ type DatosComparados = ComparacionConAx['vale'];
       margin: var(--conc-espacio-3) 0 var(--conc-espacio-2);
       font-size: var(--conc-tamano-ayuda);
       line-height: var(--conc-interlinea-ayuda);
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
       color: var(--conc-texto-secundario);
     }
     .cuentas {
@@ -73,7 +73,7 @@ type DatosComparados = ComparacionConAx['vale'];
     }
     .comparacion th[scope='row'] {
       text-align: left;
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
     }
     .comparacion th,
     .comparacion td {
@@ -81,11 +81,11 @@ type DatosComparados = ComparacionConAx['vale'];
     }
     .asiento {
       display: block;
-      font-weight: 400;
+      font-weight: var(--conc-peso-normal);
       color: var(--conc-texto-secundario);
     }
     .no-coincide {
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
       color: var(--conc-peligro);
     }
     ol {
@@ -98,7 +98,7 @@ type DatosComparados = ComparacionConAx['vale'];
       text-align: left;
       font-size: var(--conc-tamano-ayuda);
       line-height: var(--conc-interlinea-ayuda);
-      font-weight: 600;
+      font-weight: var(--conc-peso-semi);
       color: var(--conc-texto-secundario);
     }
   `,
