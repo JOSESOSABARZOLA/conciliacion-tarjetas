@@ -144,9 +144,9 @@ export class Sobrantes implements OnInit {
   protected readonly puedeOperar = computed(() => this.operaPorRol && !this.cerrado());
   protected readonly trabajando = signal(false);
   protected readonly seleccion = signal<ReadonlySet<number>>(new Set());
-  /** Los que se pueden elegir: los registrados de la página. */
+  /** Los que se pueden elegir y devolver: los registrados de la página cuyo corte no está cerrado (F46 del cierre). */
   protected readonly registrados = computed(() =>
-    (this.pagina()?.content ?? []).filter((sobrante) => sobrante.estado === 'REGISTRADO'),
+    (this.pagina()?.content ?? []).filter((sobrante) => this.sePuedeTratar(sobrante)),
   );
 
   constructor() {
@@ -175,6 +175,15 @@ export class Sobrantes implements OnInit {
     await this.verPagina(this.enLaDireccion.pagina, false);
   }
 
+
+  protected sePuedeTratar({ estado, estadoCorte }: Sobrante): boolean {
+    return estado === 'REGISTRADO' && estadoCorte !== 'CERRADO';
+  }
+
+  /** Por qué no se puede: en la lista general hay sobrantes de cortes ya cerrados. */
+  protected motivoDeNoTratar({ estado }: Sobrante): string {
+    return estado === 'REGISTRADO' ? 'Su corte está cerrado.' : 'Solo se elige si está registrado.';
+  }
 
   protected verificacion(sobrante: Sobrante): string {
     const { sinCruce, sinCuentaPorCobrar, sinPropuestaDebil } = sobrante.verificacion;

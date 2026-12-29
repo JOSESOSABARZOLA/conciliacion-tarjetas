@@ -33,7 +33,7 @@ test.describe('Auditoría y acceso (rediseño, plan §7)', () => {
     await expect(page).toHaveURL(/eventos=/);
 
     await page.reload();
-    await expect(page.getByLabel('Eventos (códigos, separados por coma)')).not.toHaveValue('');
+    await expect(page.getByRole('combobox', { name: 'Eventos' })).toContainText('Generó el archivo para el ERP');
     await expect(page.locator('tbody tr').first()).toBeVisible();
   });
 

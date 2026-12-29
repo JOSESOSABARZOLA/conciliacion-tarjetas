@@ -19,6 +19,7 @@ import { firstValueFrom } from 'rxjs';
 import { BancosApi } from '../../core/api/bancos-api';
 import {
   Banco,
+  CausaDelSemaforo,
   EstadoDeCuentaDeLaTarjeta,
   SemaforoContraEstadoDeCuenta,
   Tablero as TableroDeLaApi,
@@ -56,6 +57,14 @@ function deFechaDeLaApi(texto: string | null): Date | null {
   const fecha = new Date(anio, mes - 1, dia);
   return fecha.getFullYear() === anio && fecha.getMonth() === mes - 1 && fecha.getDate() === dia ? fecha : null;
 }
+
+/** Por qué el semáforo de un liquidador no está en verde, junto a su estado (F16 del cierre; AP-536). */
+const CAUSA_DEL_SEMAFORO: Record<CausaDelSemaforo, string> = {
+  CORRIDA_FALLIDA: 'La última corrida falló',
+  NO_CUADRA: 'La última corrida no cuadra',
+  SIN_CORRIDA: 'Aún no tiene una corrida completada',
+  CON_ERRORES: 'Quedan errores abiertos',
+};
 
 const NOMBRE_DEL_PENDIENTE: Record<string, string> = {
   ERRORES: 'Errores por corregir',
@@ -115,6 +124,28 @@ export class Tablero implements OnInit {
       const contexto = corte
         ? `${this.nombreDelBanco(pendiente.bancoId)} · ${nombreDelCorte(corte).toLowerCase()}`
         : this.nombreDelBanco(pendiente.bancoId);
+      if (pendiente.tipo === 'LIQUIDACIONES_POR_DECIDIR') {
+        return {
+          icono: 'interrogacion',
+          tono: 'advertencia',
+          textoDelTono: 'Por decidir',
+          titulo: `${pendiente.cantidad} ${pendiente.cantidad === 1 ? 'liquidación por decidir' : 'liquidaciones por decidir'}`,
+          contexto,
+          importe: null,
+          accion: { texto: 'Ir al estado de cuenta', ruta: ['/cortes', pendiente.corteId, 'estado-cuenta'] },
+        };
+      }
+      if (pendiente.tipo === 'LIQUIDACIONES_SIN_PAGO') {
+        return {
+          icono: 'exclamacion',
+          tono: 'peligro',
+          textoDelTono: 'Falta el pago',
+          titulo: `${pendiente.cantidad} ${pendiente.cantidad === 1 ? 'liquidación sin su pago' : 'liquidaciones sin su pago'}`,
+          contexto,
+          importe: null,
+          accion: { texto: 'Ver qué hacer', ruta: ['/cortes', pendiente.corteId, 'estado-cuenta'] },
+        };
+      }
       if (pendiente.tipo === 'ERRORES') {
         return {
           icono: 'exclamacion',
@@ -148,12 +179,7 @@ export class Tablero implements OnInit {
       };
     }),
   );
-  /** Si algún liquidador tiene una liquidación sin resolver en su estado de cuenta, según los conteos del servidor. */
-  protected readonly conDecisionesDelBanco = computed(() =>
-    (this.tablero()?.tarjetas ?? []).some(
-      ({ estadoCuenta }) => estadoCuenta !== null && (estadoCuenta.semaforo.rojo > 0 || estadoCuenta.semaforo.amarillo > 0),
-    ),
-  );
+  protected readonly causaDelSemaforo = CAUSA_DEL_SEMAFORO;
   protected readonly sinTarjetas = computed(() => this.tablero()?.tarjetas.length === 0);
   /** Si falla, se conservan los últimos datos buenos (SCR-002 §5.7). */
   protected readonly diagnosticoDelFallo = computed<Diagnostico>(() => ({

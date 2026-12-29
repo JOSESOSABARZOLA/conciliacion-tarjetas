@@ -18,8 +18,8 @@ export const RESUMEN_DE_ERRORES_7: ResumenDeErrores = {
       monto: '1041.06',
       accionSugerida: 'Pida a caja el registro que falta, cargue el reporte nuevo y reprocese los pendientes',
       causas: [
-        { causa: 'VALOR_DISTINTO', etiqueta: 'Valor distinto en AX', cantidad: 1 },
-        { causa: 'SIN_REGISTRO_AX', etiqueta: 'Sin registro en AX', cantidad: 2 },
+        { causa: 'VALOR_DISTINTO', etiqueta: 'Valor distinto en el ERP', cantidad: 1 },
+        { causa: 'SIN_REGISTRO_AX', etiqueta: 'Sin registro en el ERP', cantidad: 2 },
       ],
     },
     {
@@ -50,6 +50,8 @@ const error = (
   valorBanco,
   valorAx: null,
   diferencia: null,
+  valorParecido: null,
+  diferenciaParecida: null,
   motivo,
   causa: motivo === 'SIN_REGISTRO' ? 'SIN_REGISTRO_AX' : null,
   diagnostico: { quePaso: 'No hay cuenta por cobrar con esas llaves', porQue, queHacer: 'Pida a caja el registro que falta' },
@@ -62,11 +64,13 @@ const error = (
 
 export const ERRORES_DEL_CORTE_7: Pagina<ErrorDeConciliacion> = {
   content: [
-    error(1, 503, '916583', '192.73', 'SIN_REGISTRO', 'Valor distinto en AX', {
+    error(1, 503, '916583', '192.73', 'SIN_REGISTRO', 'Valor distinto en el ERP', {
       causa: 'VALOR_DISTINTO',
+      valorParecido: '197.23',
+      diferenciaParecida: '-4.50',
       diagnostico: {
-        quePaso: 'AX tiene el mismo lote y vale por 197.23 (asiento AS-SINT-00090). El vale es de 192.73.',
-        porQue: 'Valor distinto en AX',
+        quePaso: 'El ERP tiene el mismo lote y vale por 197.23 (asiento AS-SINT-00090). El vale es de 192.73.',
+        porQue: 'Valor distinto en el ERP',
         queHacer: 'Compare el importe de los dos registros',
       },
     }),
@@ -96,8 +100,8 @@ export const RASTRO_DEL_ERROR_1: RastroDeError = {
     errorId: 1,
     estado: 'ABIERTO',
     motivo: 'SIN_REGISTRO',
-    etiqueta: 'Valor distinto en AX',
-    quePaso: 'AX tiene el mismo lote y vale por 197.23 (asiento AS-SINT-00090). El vale es de 192.73.',
+    etiqueta: 'Valor distinto en el ERP',
+    quePaso: 'El ERP tiene el mismo lote y vale por 197.23 (asiento AS-SINT-00090). El vale es de 192.73.',
     queHacer: 'Compare el importe de los dos registros',
     abiertoAt: '2026-12-01T23:50:31Z',
     corridaId: 13,

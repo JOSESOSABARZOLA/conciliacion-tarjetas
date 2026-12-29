@@ -35,6 +35,8 @@ const ABIERTO: ErrorDeConciliacion = {
   valorBanco: '125.40',
   valorAx: null,
   diferencia: null,
+  valorParecido: null,
+  diferenciaParecida: null,
   motivo: 'SIN_REGISTRO',
   causa: 'SIN_REGISTRO_AX',
   diagnostico: {
@@ -257,8 +259,8 @@ describe('Errores', () => {
   });
 
   it('CP-036-02-6 la tarjeta desglosa las causas, y el rastro de un vale distinto pone el liquidador y el ERP en una tabla con lo que no coincide resaltado (AP-405)', async () => {
-    const quePaso = 'AX tiene el vale y la autorización intercambiados en el asiento AS-SINT-00091: vale 700123, autorización 4512.';
-    const queHacer = 'En AX, en el asiento AS-SINT-00091, ponga vale 4512 y autorización 700123';
+    const quePaso = 'El ERP tiene el vale y la autorización intercambiados en el asiento AS-SINT-00091: vale 700123, autorización 4512.';
+    const queHacer = 'En el ERP, en el asiento AS-SINT-00091, ponga vale 4512 y autorización 700123';
     const { http, estable, elemento } = await abrir(
       false,
       undefined,
@@ -268,8 +270,8 @@ describe('Errores', () => {
           {
             ...RESUMEN.porMotivo[0],
             causas: [
-              { causa: 'VALE_DISTINTO', etiqueta: 'Vale distinto en AX', cantidad: 2 },
-              { causa: 'SIN_REGISTRO_AX', etiqueta: 'Sin registro en AX', cantidad: 6 },
+              { causa: 'VALE_DISTINTO', etiqueta: 'Vale distinto en el ERP', cantidad: 2 },
+              { causa: 'SIN_REGISTRO_AX', etiqueta: 'Sin registro en el ERP', cantidad: 6 },
             ],
           },
         ],
@@ -277,22 +279,22 @@ describe('Errores', () => {
       {
         ...PAGINA,
         content: [
-          { ...ABIERTO, causa: 'VALE_DISTINTO', diagnostico: { quePaso, porQue: 'Vale distinto en AX', queHacer } },
+          { ...ABIERTO, causa: 'VALE_DISTINTO', diagnostico: { quePaso, porQue: 'Vale distinto en el ERP', queHacer } },
         ],
       },
     );
 
     const causas = Array.from(elemento.querySelectorAll('.causas li:not(.nombre-del-motivo)')).map((causa) => causa.textContent?.trim());
-    expect(causas).toEqual(['2 Vale distinto en AX', '6 Sin registro en AX']);
+    expect(causas).toEqual(['2 Vale distinto en el ERP', '6 Sin registro en el ERP']);
     const fila = elemento.querySelector('tbody tr') as HTMLElement;
-    expect(fila.textContent).toContain('Vale distinto en AX');
+    expect(fila.textContent).toContain('Vale distinto en el ERP');
     expect(fila.textContent).toContain(quePaso);
 
     rastroDe(fila).click();
     await estable();
     http.expectOne('/api/v1/errores/5/rastro').flush({
       ...RASTRO,
-      error: { ...RASTRO.error, etiqueta: 'Vale distinto en AX', quePaso, queHacer },
+      error: { ...RASTRO.error, etiqueta: 'Vale distinto en el ERP', quePaso, queHacer },
       comparacion: {
         causa: 'VALE_DISTINTO',
         vale: { lote: '7', voucher: '4512', autorizacion: '700123', fecha: '2026-11-20', valor: '125.40' },
@@ -961,5 +963,20 @@ describe('Errores: con el corte cerrado', () => {
     expect(elemento.querySelector('tbody input')).toBeNull();
     expect(rastroDe(elemento)).not.toBeNull();
     expect(Array.from(elemento.querySelectorAll('tbody .acciones')).every((celda) => celda.textContent?.trim() === 'Ver vale')).toBe(true);
+  });
+
+  it('CP-RNF070-334 la diferencia con un registro parecido del ERP se muestra y se dice que es parecido (F50)', async () => {
+    const { elemento } = await abrir(false, undefined, RESUMEN, {
+      ...PAGINA,
+      content: [
+        { ...ABIERTO, causa: 'VALOR_DISTINTO', valorParecido: '129.90', diferenciaParecida: '-4.50' },
+        { ...ABIERTO, id: 6, causa: null, motivo: 'DIF_VALOR_CENTAVOS', valorAx: '125.30', diferencia: '0.10' },
+      ],
+    });
+    const [parecido, candidata] = Array.from(elemento.querySelectorAll('tbody tr'));
+    expect(parecido.querySelector('.parecido')?.textContent).toBe('parecido');
+    expect(parecido.querySelector('.parecido')?.parentElement?.textContent).toContain('4,50');
+    expect(candidata.querySelector('.parecido')).toBeNull();
+    expect(candidata.textContent).toContain('0,10');
   });
 });

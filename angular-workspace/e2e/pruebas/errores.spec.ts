@@ -25,7 +25,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
 
     const verRastro = page.getByRole('button', { name: '916583: ver el rastro del error' });
     await verRastro.click();
-    const panel = page.getByRole('region', { name: 'Rastro del error Vale 916583 · Valor distinto en AX' });
+    const panel = page.getByRole('region', { name: 'Rastro del error Vale 916583 · Valor distinto en el ERP' });
     await expect(panel).toBeVisible();
     // Al abrirse, el foco va a su botón de cerrar, como en las ventanas (F14, AP-476)
     await expect(panel.getByRole('button', { name: 'Cerrar el rastro' })).toBeFocused();
@@ -43,7 +43,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await page.goto('/errores/7');
 
     await page.getByRole('button', { name: '916583: ver el rastro del error' }).click();
-    const dialogo = page.getByRole('dialog', { name: 'Rastro del error Vale 916583 · Valor distinto en AX' });
+    const dialogo = page.getByRole('dialog', { name: 'Rastro del error Vale 916583 · Valor distinto en el ERP' });
     await expect(dialogo).toBeVisible();
     await expect(dialogo).toHaveAttribute('aria-modal', 'true');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
@@ -74,7 +74,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await page.goto('/cortes/7/errores');
 
     await page.getByRole('button', { name: '916583: ver el rastro del error' }).click();
-    const panel = page.getByRole('region', { name: 'Rastro del error Vale 916583 · Valor distinto en AX' });
+    const panel = page.getByRole('region', { name: 'Rastro del error Vale 916583 · Valor distinto en el ERP' });
     await expect(panel).toBeVisible();
     // El rastro empieza donde termina la lista: están uno al lado del otro, no encima
     const lista = await page.getByRole('region', { name: 'Todos los errores' }).boundingBox();
@@ -114,7 +114,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
 
     // La frase llega como «… vale por 197.23 … El vale es de 192.73.»
     const fila = page.locator('tbody tr').first();
-    await expect(fila).toContainText('AX tiene el mismo lote y vale por USD 197,23 (asiento AS-SINT-00090). El vale es de USD 192,73.');
+    await expect(fila).toContainText('El ERP tiene el mismo lote y vale por USD 197,23 (asiento AS-SINT-00090). El vale es de USD 192,73.');
     const rastro = page.getByRole('region', { name: /^Rastro del error/ });
     await expect(rastro).toContainText('vale por USD 197,23');
     await expect(page.locator('main')).not.toContainText('197.23');
@@ -128,7 +128,7 @@ test.describe('Errores (rediseño, plan §7)', () => {
     await page.goto('/errores/7');
 
     await page.getByRole('button', { name: '916583: ver el rastro del error' }).click();
-    const rastro = page.getByRole('dialog', { name: 'Rastro del error Vale 916583 · Valor distinto en AX' });
+    const rastro = page.getByRole('dialog', { name: 'Rastro del error Vale 916583 · Valor distinto en el ERP' });
     await expect(rastro).toBeVisible();
     const caja = await rastro.boundingBox();
     expect(caja?.y).toBe(0);

@@ -10,8 +10,11 @@
   line-height: var(--conc-interlinea-ayuda);
 }
 
-.decisiones-del-banco {
-  margin: var(--conc-espacio-3) 0 0;
+/* Por qué el semáforo no está en verde, debajo de su estado (F16 del cierre) */
+.causa {
+  display: block;
+  font: var(--conc-tipo-leyenda);
+  color: var(--conc-texto-secundario);
 }
 
 .salud {
