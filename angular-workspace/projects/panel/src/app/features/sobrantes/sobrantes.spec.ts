@@ -67,7 +67,7 @@ describe('Sobrantes', () => {
     await estable();
 
     const filas = elemento.querySelectorAll('tbody tr');
-    expect(filas[0].textContent).toContain('Sin cruce, sin cuenta por cobrar en ningún banco');
+    expect(filas[0].textContent).toContain('Sin cruce, sin cuenta por cobrar en ningún liquidador');
     expect(filas[0].textContent).toContain('SOBRANTE LIQ 000123');
     expect(filas[0].textContent).toContain('Registrado');
     expect(filas[1].textContent).toContain('Anulado (devuelto a errores)');

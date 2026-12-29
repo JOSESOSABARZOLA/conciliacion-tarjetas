@@ -85,7 +85,7 @@ function esperaDeLaPlantilla(estado: EstadoDeLaPlantilla): MotivoDeEspera | null
 
 /**
  * Los reportes del corte por quién los usa (N13 y N14). Los que el rol no puede bajar no salen: el servidor solo da los
- * dos primeros grupos a quien opera. «Rechazados del banco» no va con lo que se envía al liquidador: trae datos de AX.
+ * dos primeros grupos a quien opera. «Vales sin conciliar» no va con lo que se envía al liquidador: trae datos del ERP.
  */
 export function gruposDeReportes(corte: CorteDetalle, opera: boolean, plantilla: EstadoDeLaPlantilla): GrupoDeReportes[] {
   const conciliacion = esperaDeLaConciliacion(corte);
@@ -93,12 +93,12 @@ export function gruposDeReportes(corte: CorteDetalle, opera: boolean, plantilla:
   const deQuienOpera: GrupoDeReportes[] = [
     {
       clave: 'banco',
-      titulo: 'Para el banco',
-      para: 'Lo que se envía al liquidador.',
+      titulo: 'Para el liquidador',
+      para: 'Lo que se le envía.',
       reportes: [
         {
           clave: 'reporte',
-          nombre: 'Reporte para el banco',
+          nombre: 'Reporte para el liquidador',
           trae: 'Sus vales rechazados con la causal, las filas observadas o apartadas, sus archivos rechazados y las liquidaciones cuya acreditación no cuadra o no llegó.',
           espera: null,
         },
@@ -111,8 +111,8 @@ export function gruposDeReportes(corte: CorteDetalle, opera: boolean, plantilla:
       reportes: [
         {
           clave: 'rechazados',
-          nombre: 'Rechazados del banco',
-          trae: 'Cada vale sin conciliar, con su causa y lo parecido que hay en AX.',
+          nombre: 'Vales sin conciliar',
+          trae: 'Cada vale que no se concilió, con su causa y lo parecido que hay en el ERP.',
           espera: conciliacion,
         },
         {

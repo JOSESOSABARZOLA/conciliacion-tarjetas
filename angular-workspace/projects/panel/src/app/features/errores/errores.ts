@@ -87,7 +87,7 @@ const RESULTADO_DE_LA_ACCION: Record<AccionDeError, string> = {
  * recibidos no se corrigen aquí, sino en AX (AP-262, AP-273).
  */
 const NO_DISPONIBLES = [
-  { accion: 'Reclasificar a otro banco', porQue: 'falta definir qué asiento contable implica' },
+  { accion: 'Reclasificar a otro liquidador', porQue: 'falta definir qué asiento contable implica' },
 ];
 
 /**
@@ -619,7 +619,7 @@ export class Errores implements OnInit, SalidaConfirmable {
       titulo: 'Derivar a sobrante',
       consecuencia:
         `${ids.length === 1 ? 'El vale elegido se declara sobrante' : `Los ${ids.length} vales elegidos se declaran sobrantes`}: ` +
-        'no tienen cruce ni cuenta por cobrar en ningún banco. Se registran con su texto contable para la plantilla de otras ' +
+        'no tienen cruce ni cuenta por cobrar en ningún liquidador. Se registran con su texto contable para la plantilla de otras ' +
         'cuentas por pagar, y se pueden devolver a errores mientras no se exporten.',
       accion: 'Derivar',
       enCurso: 'Derivando…',

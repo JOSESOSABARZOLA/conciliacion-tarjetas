@@ -105,9 +105,10 @@ const CATALOGO: Record<DominioDeEstado, Record<string, EstadoLegible>> = {
     POR_CRUZAR: e('Por cruzar', 'informacion', 'reloj'),
     CON_DIFERENCIA: e('Acreditación con otro monto', 'advertencia', 'exclamacion'),
     COLISION: e('Varias acreditaciones posibles', 'advertencia', 'exclamacion'),
-    SIN_ACREDITACION: e('Sin acreditación', 'peligro', 'exclamacion'),
+    // El mismo nombre que su grupo del semáforo (F8 del cierre)
+    SIN_ACREDITACION: e('Falta el pago', 'peligro', 'exclamacion'),
     PENDIENTE_LEGITIMO: {
-      ...e('Pendiente legítimo: se paga el mes siguiente', 'informacion', 'reloj'),
+      ...e('Pendiente legítimo: se paga el mes siguiente', 'neutro', 'reloj'),
       etiquetaCorta: 'Se paga el mes siguiente',
     },
   },

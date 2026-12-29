@@ -192,8 +192,8 @@ describe('Errores', () => {
     (elemento.querySelector('tbody tr mat-checkbox input') as HTMLInputElement).click();
     await estable();
     const pendientes = elemento.querySelector('conc-barra-de-seleccion')?.textContent ?? '';
-    expect(pendientes).toContain('Reclasificar a otro banco');
-    expect(boton(elemento.querySelector('conc-barra-de-seleccion') as HTMLElement, 'Reclasificar a otro banco').disabled).toBe(true);
+    expect(pendientes).toContain('Reclasificar a otro liquidador');
+    expect(boton(elemento.querySelector('conc-barra-de-seleccion') as HTMLElement, 'Reclasificar a otro liquidador').disabled).toBe(true);
     expect(pendientes).not.toContain('Aceptar con ajuste');
     expect(pendientes).not.toContain('Corregir el voucher');
     expect(pendientes).not.toMatch(/Q-\d+/);
@@ -253,7 +253,7 @@ describe('Errores', () => {
     expect(elemento.querySelector('.elegida')).toBeNull();
   });
 
-  it('CP-036-02-6 la tarjeta desglosa las causas, y el rastro de un vale distinto pone el banco y AX en una tabla con lo que no coincide resaltado (AP-405)', async () => {
+  it('CP-036-02-6 la tarjeta desglosa las causas, y el rastro de un vale distinto pone el liquidador y el ERP en una tabla con lo que no coincide resaltado (AP-405)', async () => {
     const quePaso = 'AX tiene el vale y la autorización intercambiados en el asiento AS-SINT-00091: vale 700123, autorización 4512.';
     const queHacer = 'En AX, en el asiento AS-SINT-00091, ponga vale 4512 y autorización 700123';
     const { http, estable, elemento } = await abrir(
@@ -311,9 +311,9 @@ describe('Errores', () => {
     await estable();
 
     const panel = elemento.querySelector('conc-panel-lateral aside') as HTMLElement;
-    expect(panel.querySelector('section h3')?.textContent).toBe('Lo que dice el banco y lo que dice el ERP');
+    expect(panel.querySelector('section h3')?.textContent).toBe('Lo que dice el liquidador y lo que dice el ERP');
     const encabezados = Array.from(panel.querySelectorAll('.comparacion thead th')).map((th) => th.textContent?.trim());
-    expect(encabezados).toEqual(['Dato', 'Banco', 'ERP AS-SINT-00091']);
+    expect(encabezados).toEqual(['Dato', 'Liquidador', 'ERP AS-SINT-00091']);
     const filas = Array.from(panel.querySelectorAll('.comparacion tbody tr'));
     expect(filas.map((dato) => dato.querySelector('th')?.textContent)).toEqual([
       'Lote',
