@@ -14,6 +14,7 @@ import { firstValueFrom } from 'rxjs';
 import { AuditoriaApi, FiltrosDeAuditoria } from '../../core/api/auditoria-api';
 import { BancosApi } from '../../core/api/bancos-api';
 import {
+  AccionDeAuditoria,
   Banco,
   DetalleDeEventoDeAuditoria,
   EventoDeAuditoria,
@@ -40,15 +41,15 @@ import { Alerta } from '../../shared/alerta/alerta';
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * Los filtros y la página en la dirección (UXD-24). Los eventos siguen como códigos separados por coma: el catálogo de
- * acciones no está en el contrato (AP-428, opción a). Lo que no se reconoce se ignora (DEC-014).
+ * Los filtros y la página en la dirección (UXD-24). Los eventos van con su código, separados por coma, y se eligen
+ * por su nombre (F15 del cierre; AP-536). Lo que no se reconoce se ignora (DEC-014).
  */
 const LISTA_EN_LA_DIRECCION = {
   desde: { tipo: 'patron', parametro: 'desde', patron: FECHA },
   hasta: { tipo: 'patron', parametro: 'hasta', patron: FECHA },
   usuario: { tipo: 'patron', parametro: 'usuario', patron: /^\d{1,9}$/ },
   liquidador: { tipo: 'patron', parametro: 'liquidador', patron: /^\d{1,9}$/ },
-  eventos: { tipo: 'patron', parametro: 'eventos', patron: /^[A-Z0-9_]{1,60}(,[A-Z0-9_]{1,60}){0,19}$/ },
+  eventos: { tipo: 'patron', parametro: 'eventos', patron: /^[A-Z0-9_]{1,60}(,[A-Z0-9_]{1,60}){0,59}$/ },
   orden: { tipo: 'opcion', parametro: 'sort', opciones: ['createdAt,desc', 'createdAt,asc'] },
   tamano: { tipo: 'numero', parametro: 'size', opciones: TAMANOS_DE_PAGINA },
   pagina: { tipo: 'pagina', parametro: 'page' },
@@ -71,8 +72,8 @@ function esObjeto(valor: unknown): valor is Record<string, unknown> {
 
 /**
  * SCR-017: la auditoría (HU-059; AP-231). El detalle de un evento se abre en el panel lateral (rediseño, plan §7). Quién hizo qué y cuándo, con el liquidador de la fila auditada, y el detalle
- * de cada evento tal como se guardó. Solo lectura. Los eventos se filtran por su código: el catálogo de acciones aún no
- * está en el contrato.
+ * de cada evento tal como se guardó. Solo lectura. Los eventos se filtran eligiéndolos por su nombre, del
+ * catálogo del servidor.
  */
 @Component({
   selector: 'conc-auditoria',
@@ -157,6 +158,8 @@ export class Auditoria implements OnInit {
 
   protected readonly bancos = signal<Banco[]>([]);
   protected readonly usuarios = signal<UsuarioNombre[]>([]);
+  /** Las acciones que se auditan, con su nombre, para el filtro. */
+  protected readonly acciones = signal<AccionDeAuditoria[]>([]);
   protected readonly pagina = signal<Pagina<EventoDeAuditoria> | null>(null);
   protected readonly detalle = signal<DetalleDeEventoDeAuditoria | null>(null);
   protected readonly error = signal<Diagnostico | null>(null);
@@ -165,7 +168,7 @@ export class Auditoria implements OnInit {
     hasta: new FormControl<Date | null>(null),
     usuarioId: new FormControl<number | null>(null),
     bancoId: new FormControl<number | null>(null),
-    acciones: new FormControl('', { nonNullable: true }),
+    acciones: new FormControl<string[]>([], { nonNullable: true }),
   });
   private readonly aplicados = signal<FiltrosDeAuditoria>(this.leerFiltros());
   /** Los filtros de la última búsqueda, en palabras, para el resumen de `conc-filtros`. */
@@ -176,7 +179,7 @@ export class Auditoria implements OnInit {
       aplicados.hasta ? `Hasta: ${formatearFecha(aplicados.hasta)}` : null,
       aplicados.usuarioId !== null ? `Usuario: ${this.usuarios().find((usuario) => usuario.id === aplicados.usuarioId)?.nombre ?? aplicados.usuarioId}` : null,
       aplicados.bancoId !== null ? `Liquidador: ${this.nombreDelBanco(aplicados.bancoId)}` : null,
-      aplicados.acciones.length > 0 ? `Eventos: ${aplicados.acciones.join(', ')}` : null,
+      aplicados.acciones.length > 0 ? `Eventos: ${aplicados.acciones.map((codigo) => this.nombreDeLaAccion(codigo)).join(', ')}` : null,
     ].filter((texto): texto is string => texto !== null);
   });
 
@@ -207,12 +210,14 @@ export class Auditoria implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      const [bancos, usuarios] = await Promise.all([
+      const [bancos, usuarios, acciones] = await Promise.all([
         firstValueFrom(this.bancosApi.todos()),
         firstValueFrom(this.usuariosApi.nombres()),
+        firstValueFrom(this.api.acciones()),
       ]);
       this.bancos.set(bancos);
       this.usuarios.set(usuarios);
+      this.acciones.set(acciones);
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     }
@@ -223,7 +228,7 @@ export class Auditoria implements OnInit {
       hasta: deFechaDeLaApi(enLaDireccion.hasta),
       usuarioId: enLaDireccion.usuario === null ? null : Number(enLaDireccion.usuario),
       bancoId: enLaDireccion.liquidador === null ? null : Number(enLaDireccion.liquidador),
-      acciones: enLaDireccion.eventos?.split(',').join(', ') ?? '',
+      acciones: enLaDireccion.eventos?.split(',') ?? [],
     });
     this.aplicados.set(this.leerFiltros());
     await this.verPagina(enLaDireccion.pagina, false);
@@ -242,6 +247,10 @@ export class Auditoria implements OnInit {
     }
   }
 
+  private nombreDeLaAccion(codigo: string): string {
+    return this.acciones().find((accion) => accion.codigo === codigo)?.descripcion ?? codigo;
+  }
+
   protected nombreDelBanco(id: number | null): string {
     return this.bancos().find((banco) => banco.id === id)?.nombre ?? '—';
   }
@@ -257,7 +266,7 @@ export class Auditoria implements OnInit {
     return [{ texto: 'Filtrar por este evento', ejecutar: () => void this.filtrarPorEvento(evento) }];
   }
 
-  /** Aplica los filtros: una lista o una fecha, al cambiar; el texto, con Intro o al salir del campo. */
+  /** Aplica los filtros al cambiar uno. */
   protected async buscar(): Promise<void> {
     // Una fecha a medio escribir no es un filtro: el campo dice qué falta
     if (this.filtros.invalid) {
@@ -277,7 +286,7 @@ export class Auditoria implements OnInit {
   protected async filtrarPorEvento(evento: EventoDeAuditoria): Promise<void> {
     const acciones = new Set(this.leerFiltros().acciones);
     acciones.add(evento.accion);
-    this.filtros.controls.acciones.setValue([...acciones].join(', '));
+    this.filtros.controls.acciones.setValue([...acciones]);
     await this.buscar();
   }
 
@@ -342,10 +351,7 @@ export class Auditoria implements OnInit {
       hasta: aFechaDeLaApi(valor.hasta),
       usuarioId: valor.usuarioId,
       bancoId: valor.bancoId,
-      acciones: valor.acciones
-        .split(',')
-        .map((accion) => accion.trim().toUpperCase())
-        .filter((accion) => accion !== ''),
+      acciones: valor.acciones,
     };
   }
 }

@@ -19,6 +19,9 @@ const REGISTRADO: Sobrante = {
   verificacion: { sinCruce: true, sinCuentaPorCobrar: true, sinPropuestaDebil: true },
   estado: 'REGISTRADO',
   numeroDiarioAx: null,
+  transaccionId: 51,
+  corteId: 7,
+  estadoCorte: 'ABIERTO',
 };
 
 const PAGINA: Pagina<Sobrante> = {
@@ -95,6 +98,27 @@ describe('Sobrantes', () => {
     (registrado.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
     await estable();
     expect(registrado.classList).toContain('elegida');
+  });
+
+  it('CP-RNF070-331 el texto contable lleva a su vale, y el de un corte cerrado no se elige ni se devuelve, y dice por qué (F4, F46)', async () => {
+    const { http, estable, elemento } = await abrir();
+    http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush({
+      ...PAGINA,
+      content: [REGISTRADO, { ...REGISTRADO, id: 7, transaccionId: 52, corteId: 6, estadoCorte: 'CERRADO' }, { ...REGISTRADO, id: 6, corteId: null, estadoCorte: null }],
+    });
+    await estable();
+
+    const [abierto, cerrado, sinCorte] = Array.from(elemento.querySelectorAll('tbody tr'));
+    expect(abierto.querySelector('a')?.getAttribute('href')).toBe('/cortes/7/vales/51');
+    expect(abierto.querySelector('a')?.textContent).toContain('Ver vale: SOBRANTE LIQ 000123');
+    expect(boton(abierto, 'Devolver a errores')).toBeDefined();
+    expect(cerrado.querySelector('a')?.getAttribute('href')).toBe('/cortes/6/vales/52');
+    expect(boton(cerrado, 'Devolver a errores')).toBeUndefined();
+    const casilla = cerrado.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    expect(casilla.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(casilla.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Su corte está cerrado.');
+    expect(sinCorte.querySelector('a')).toBeNull();
+    expect(sinCorte.textContent).toContain('SOBRANTE LIQ 000123');
   });
 
   it('CP-039-02-3 devolver a errores pide el motivo y avisa el error nuevo', async () => {

@@ -85,16 +85,27 @@
                   <td>
                     <mat-checkbox
                       [checked]="seleccion().has(sobrante.id)"
-                      [disabled]="sobrante.estado !== 'REGISTRADO'"
+                      [disabled]="!sePuedeTratar(sobrante)"
                       [disabledInteractive]="true"
-                      [aria-describedby]="sobrante.estado === 'REGISTRADO' ? '' : 'motivo-elegir-sobrante-' + sobrante.id"
+                      [aria-describedby]="sePuedeTratar(sobrante) ? '' : 'motivo-elegir-sobrante-' + sobrante.id"
                       (change)="elegir(sobrante, $event.checked)"
                       [aria-label]="'Elegir el sobrante ' + sobrante.id"
                     />
                   </td>
                 }
                 <td class="fecha">{{ sobrante.fecha | fecha }}</td>
-                <td><div class="en-dos-lineas texto-contable">{{ sobrante.textoTransaccion }}</div></td>
+                <td>
+                  <div class="en-dos-lineas texto-contable">
+                    @if (sobrante.corteId === null) {
+                      {{ sobrante.textoTransaccion }}
+                    } @else {
+                      <!-- Lleva a su vale (F4 del cierre): el texto contable dice cuál es -->
+                      <a [routerLink]="['/cortes', sobrante.corteId, 'vales', sobrante.transaccionId]"
+                        ><span class="solo-lector">Ver vale: </span>{{ sobrante.textoTransaccion }}</a
+                      >
+                    }
+                  </div>
+                </td>
                 <td class="numero"><conc-importe [valor]="sobrante.valor" [moneda]="false" /></td>
                 <td><conc-estado dominio="sobrante" [codigo]="sobrante.estado" /></td>
                 <td><div class="en-dos-lineas verificacion">{{ verificacion(sobrante) }}</div></td>
@@ -102,7 +113,7 @@
                 <td class="mono">{{ sobrante.numeroDiarioAx ?? '—' }}</td>
                 @if (puedeOperar()) {
                   <td class="acciones fija-al-final">
-                    @if (sobrante.estado === 'REGISTRADO') {
+                    @if (sePuedeTratar(sobrante)) {
                       <button mat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true"
                         [attr.aria-label]="'Devolver a errores: sobrante ' + sobrante.id"
                         (click)="devolver(sobrante)">
@@ -110,7 +121,7 @@
                       </button>
                     } @else {
                       <!-- Por qué su casilla está deshabilitada, a la vista (F12 del cierre) -->
-                      <span [id]="'motivo-elegir-sobrante-' + sobrante.id" class="motivo">Solo se elige si está registrado.</span>
+                      <span [id]="'motivo-elegir-sobrante-' + sobrante.id" class="motivo">{{ motivoDeNoTratar(sobrante) }}</span>
                     }
                   </td>
                 }

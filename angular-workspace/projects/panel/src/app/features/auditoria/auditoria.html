@@ -56,8 +56,12 @@
         </mat-select>
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="eventos">
-        <mat-label>Eventos (códigos, separados por coma)</mat-label>
-        <input matInput formControlName="acciones" (change)="buscar()" />
+        <mat-label>Eventos</mat-label>
+        <mat-select formControlName="acciones" multiple placeholder="Todos" (selectionChange)="buscar()">
+          @for (accion of acciones(); track accion.codigo) {
+            <mat-option [value]="accion.codigo">{{ accion.descripcion }}</mat-option>
+          }
+        </mat-select>
       </mat-form-field>
     </form>
     </conc-filtros>

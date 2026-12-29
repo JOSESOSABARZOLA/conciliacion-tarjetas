@@ -105,3 +105,11 @@ conc-resultado-de-lote {
   font: var(--conc-tipo-ayuda);
   color: var(--conc-texto-secundario);
 }
+
+/* Debajo de la diferencia con un registro parecido del ERP, que no es una cuenta candidata y sin ensanchar la columna (F50 del
+   cierre) */
+.parecido {
+  display: block;
+  font: var(--conc-tipo-leyenda);
+  color: var(--conc-texto-secundario);
+}

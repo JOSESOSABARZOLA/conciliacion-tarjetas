@@ -210,6 +210,12 @@ export interface ErrorDeConciliacion {
   valorBanco: Dinero | null;
   valorAx: Dinero | null;
   diferencia: Dinero | null;
+  /**
+   * Solo con la causa `VALOR_DISTINTO`: el importe del registro parecido del ERP y su diferencia con el vale. No es una
+   * cuenta candidata: solo informa (0.40.0-borrador; AP-536).
+   */
+  valorParecido: Dinero | null;
+  diferenciaParecida: Dinero | null;
   motivo: string;
   /** Solo en un error sin registro que sigue en la bandeja (AP-405). */
   causa: CausaDeError | null;
@@ -284,9 +290,14 @@ export interface Problema {
 export type Semaforo = 'VERDE' | 'AMARILLO' | 'ROJO';
 
 /** Una tarjeta de GET /dashboard: el corte de un liquidador en la semana consultada. */
+/** Por qué el semáforo no está en verde (0.40.0-borrador; AP-536). */
+export type CausaDelSemaforo = 'CORRIDA_FALLIDA' | 'NO_CUADRA' | 'SIN_CORRIDA' | 'CON_ERRORES';
+
 export interface TarjetaDeBanco {
   bancoId: number;
   semaforo: Semaforo;
+  /** Nula si el semáforo está en verde. */
+  causaSemaforo: CausaDelSemaforo | null;
   estadoCorte: string;
   fechaDesde: string;
   fechaHasta: string;
@@ -318,6 +329,7 @@ export interface EstadoDeCuentaDeLaTarjeta {
 }
 
 export interface TrabajoPendiente {
+  /** `LIQUIDACIONES_POR_DECIDIR`, `LIQUIDACIONES_SIN_PAGO` (0.40.0-borrador), `ERRORES` o `DEBILES`. */
   tipo: string;
   bancoId: number;
   corteId: number;
@@ -482,6 +494,10 @@ export interface Sobrante {
   verificacion: { sinCruce: boolean; sinCuentaPorCobrar: boolean; sinPropuestaDebil: boolean };
   estado: string;
   numeroDiarioAx: string | null;
+  /** Su vale, y el corte de su error de origen con su estado; nulos si no nació de un error (0.40.0-borrador; AP-536). */
+  transaccionId: number;
+  corteId: number | null;
+  estadoCorte: string | null;
 }
 
 /** 200 de POST /sobrantes/derivar. */
@@ -694,6 +710,12 @@ export interface ElementoDelHistorico {
   estado: string;
   resumen: string;
   depuradoAt: string | null;
+}
+
+/** Una acción que se audita, con su nombre (`getAuditoriaAcciones`, OPA-095; 0.40.0-borrador). */
+export interface AccionDeAuditoria {
+  codigo: string;
+  descripcion: string;
 }
 
 /** `EventoDeAuditoria` (SCR-017). */

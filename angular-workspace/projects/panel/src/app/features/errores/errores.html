@@ -273,7 +273,15 @@
                 <td class="mono secundaria">{{ fila.autorizacion ?? '—' }}</td>
                 <td class="numero"><conc-importe [valor]="fila.valorBanco" [moneda]="false" /></td>
                 <td class="numero secundaria"><conc-importe [valor]="fila.valorAx" [moneda]="false" /></td>
-                <td class="numero"><conc-importe [valor]="fila.diferencia" [moneda]="false" modo="diferencia" /></td>
+                <td class="numero">
+                  @if (fila.diferenciaParecida !== null) {
+                    <!-- Contra un registro parecido del ERP, no contra una cuenta candidata: se dice (F50 del cierre) -->
+                    <conc-importe [valor]="fila.diferenciaParecida" [moneda]="false" modo="diferencia" />
+                    <span class="parecido">parecido</span>
+                  } @else {
+                    <conc-importe [valor]="fila.diferencia" [moneda]="false" modo="diferencia" />
+                  }
+                </td>
                 <!-- El motivo y lo que pasó, en una línea; completo, con qué hacer, en el rastro (DESIGN.md, Tablas
                      financieras, regla 7; F5, AP-485) -->
                 <td class="secundaria">

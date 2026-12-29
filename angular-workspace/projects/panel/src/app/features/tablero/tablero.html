@@ -26,12 +26,6 @@
     } @else {
       <conc-lista-de-tareas [tareas]="tareas()" />
     }
-    @if (conDecisionesDelBanco()) {
-      <!-- El servidor no las manda como trabajo pendiente: se remite a donde están (F2 del cierre) -->
-      <p class="decisiones-del-banco">
-        Hay liquidaciones por decidir que no están en esta lista: véalas en «Estado de cuenta», en cada liquidador.
-      </p>
-    }
   </section>
 
   <section class="seccion seccion-salud" aria-labelledby="titulo-salud">
@@ -85,7 +79,12 @@
                   </span>
                   <conc-estado dominio="corte" [codigo]="tarjeta.estadoCorte" />
                 </th>
-                <td role="cell" data-dato="Semáforo"><conc-estado dominio="semaforo" [codigo]="tarjeta.semaforo" /></td>
+                <td role="cell" data-dato="Semáforo">
+                  <conc-estado dominio="semaforo" [codigo]="tarjeta.semaforo" />
+                  @if (tarjeta.causaSemaforo; as causa) {
+                    <span class="causa">{{ causaDelSemaforo[causa] }}</span>
+                  }
+                </td>
                 <td role="cell" data-dato="Cruce" class="cruce">
                   @if (tarjeta.pctCruce === null) {
                     <span class="texto-secundario">Sin corrida completada</span>

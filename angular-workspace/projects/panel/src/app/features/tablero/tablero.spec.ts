@@ -20,6 +20,7 @@ const CON_UN_CORTE: TableroDeLaApi = {
     {
       bancoId: 1,
       semaforo: 'AMARILLO',
+      causaSemaforo: 'CON_ERRORES',
       estadoCorte: 'ABIERTO',
       fechaDesde: '2026-11-25',
       fechaHasta: '2026-12-01',
@@ -138,20 +139,45 @@ describe('Tablero', () => {
     expect(elemento.querySelector('[role="alert"]')?.textContent).toContain('No se pudo actualizar el estado.');
   });
 
-  it('CP-RNF070-311 las liquidaciones por decidir se anuncian aunque no haya otro trabajo, y los conteos llevan a su pestaña (F2, F17)', async () => {
+  it('CP-RNF070-311 las liquidaciones por decidir y sin pago son tareas que llevan a su estado de cuenta, y los conteos llevan a su pestaña (F2, F17)', async () => {
     const { elemento, http, estable } = await abrir();
-    const estadoCuenta = { liquidaciones: 3, conciliadas: 1, semaforo: { verde: 1, amarillo: 1, rojo: 1, gris: 0 } };
     http.expectOne((peticion) => peticion.url === '/api/v1/dashboard').flush({
       ...CON_UN_CORTE,
-      tarjetas: [{ ...CON_UN_CORTE.tarjetas[0], estadoCuenta }],
-      trabajoPendiente: [],
+      trabajoPendiente: [
+        { tipo: 'LIQUIDACIONES_POR_DECIDIR', bancoId: 1, corteId: 7, cantidad: 2 },
+        { tipo: 'LIQUIDACIONES_SIN_PAGO', bancoId: 1, corteId: 7, cantidad: 1 },
+      ],
     });
     await estable();
     http.match(() => true);
-    const pendiente = elemento.querySelector('[aria-labelledby="titulo-pendiente"]') as HTMLElement;
-    expect(pendiente.querySelector('.decisiones-del-banco')?.textContent).toContain('véalas en «Estado de cuenta», en cada liquidador');
+    const tareas = elemento.querySelector('[aria-labelledby="titulo-pendiente"]') as HTMLElement;
+    expect(tareas.textContent).toContain('2 liquidaciones por decidir');
+    expect(tareas.textContent).toContain('1 liquidación sin su pago');
+    expect(tareas.textContent).not.toContain('que no están en esta lista');
+    expect(Array.from(tareas.querySelectorAll('a')).map((enlace) => [enlace.textContent?.trim(), enlace.getAttribute('href')])).toEqual([
+      ['Ir al estado de cuenta', '/cortes/7/estado-cuenta'],
+      ['Ver qué hacer', '/cortes/7/estado-cuenta'],
+    ]);
     const conteos = Array.from(elemento.querySelectorAll('.salud tbody td.numero'));
     expect(conteos.map((conteo) => conteo.querySelector('a')?.getAttribute('href') ?? null)).toEqual(['/cortes/7/errores', null, null]);
     expect(conteos.map((conteo) => conteo.textContent?.trim())).toEqual(['5', '0', '0']);
+  });
+
+  it('CP-RNF070-332 el semáforo dice por qué no está en verde, y en verde no dice nada (F16)', async () => {
+    const { elemento, http, estable } = await abrir();
+    const tarjeta = CON_UN_CORTE.tarjetas[0];
+    http.expectOne((peticion) => peticion.url === '/api/v1/dashboard').flush({
+      ...CON_UN_CORTE,
+      tarjetas: [
+        { ...tarjeta, semaforo: 'ROJO', causaSemaforo: 'CORRIDA_FALLIDA' },
+        { ...tarjeta, bancoId: 2, semaforo: 'ROJO', causaSemaforo: 'NO_CUADRA' },
+        { ...tarjeta, bancoId: 3, causaSemaforo: 'SIN_CORRIDA' },
+        { ...tarjeta, bancoId: 4 },
+        { ...tarjeta, bancoId: 5, semaforo: 'VERDE', causaSemaforo: null },
+      ],
+    });
+    await estable();
+    const causas = Array.from(elemento.querySelectorAll('tbody tr')).map((fila) => fila.querySelector('.causa')?.textContent ?? null);
+    expect(causas).toEqual(['La última corrida falló', 'La última corrida no cuadra', 'Aún no tiene una corrida completada', 'Quedan errores abiertos', null]);
   });
 });

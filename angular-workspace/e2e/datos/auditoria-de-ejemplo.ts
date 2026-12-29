@@ -47,6 +47,9 @@ export function apiDeLaAuditoria() {
     'GET /bancos': BANCOS,
     'GET /usuarios/nombres': USUARIOS,
     'GET /auditoria': EVENTOS,
+    'GET /auditoria/acciones': {
+      acciones: EVENTOS.content.map(({ accion, accionDescripcion }) => ({ codigo: accion, descripcion: accionDescripcion })),
+    },
     'GET /auditoria/31': DETALLE_31,
   };
 }

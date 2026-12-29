@@ -32,6 +32,12 @@ async function abrir() {
     { id: 1, codigo: 'diners', nombre: 'Diners Club', esAdquirente: true, esReceptor: false, marcas: [] },
   ]);
   http.expectOne('/api/v1/usuarios/nombres').flush([{ id: 5, nombre: 'Analista de pruebas' }]);
+  http.expectOne('/api/v1/auditoria/acciones').flush({
+    acciones: [
+      { codigo: 'EXPORT_GENERADA', descripcion: 'Archivo al ERP generado' },
+      { codigo: 'SOBRANTE_DERIVADO', descripcion: 'Sobrante derivado' },
+    ],
+  });
   await fixture.whenStable();
   await fixture.whenStable();
   http.expectOne('/api/v1/auditoria?page=0&size=50&sort=createdAt,desc').flush(pagina([EVENTO]));
@@ -90,6 +96,25 @@ describe('Auditoria', () => {
     expect(http.expectOne('/api/v1/auditoria/export.xlsx?accion=EXPORT_GENERADA').request.responseType).toBe('blob');
     // Los filtros van a la dirección (UXD-24)
     expect(TestBed.inject(Router).url).toContain('eventos=EXPORT_GENERADA');
+  });
+
+  it('CP-RNF070-333 los eventos se eligen por su nombre, y la búsqueda y la dirección llevan su código (F15)', async () => {
+    const { fixture, http, elemento } = await abrir();
+    (elemento.querySelector('mat-select[formcontrolname="acciones"] .mat-mdc-select-trigger, .eventos mat-select') as HTMLElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const opciones = Array.from(document.querySelectorAll('mat-option')) as HTMLElement[];
+    expect(opciones.map((opcion) => opcion.textContent?.trim())).toEqual(['Archivo al ERP generado', 'Sobrante derivado']);
+    opciones[1].click();
+    await fixture.whenStable();
+
+    const busqueda = http.expectOne((peticion) => peticion.url === '/api/v1/auditoria');
+    expect(busqueda.request.params.getAll('accion')).toEqual(['SOBRANTE_DERIVADO']);
+    busqueda.flush(pagina([]));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(TestBed.inject(Router).url).toContain('eventos=SOBRANTE_DERIVADO');
+    expect(elemento.textContent).toContain('Eventos: Sobrante derivado');
   });
 
   it('CP-RNF070-136 el antes y el después van en una tabla con encabezados, con lo que cambió primero (UXS-15)', async () => {

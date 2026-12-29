@@ -37,6 +37,7 @@ export const TABLERO: Tablero = {
     {
       bancoId: 1,
       semaforo: 'AMARILLO',
+      causaSemaforo: 'CON_ERRORES',
       estadoCorte: 'ABIERTO',
       fechaDesde: '2026-11-11',
       fechaHasta: '2026-11-17',
@@ -53,6 +54,7 @@ export const TABLERO: Tablero = {
     {
       bancoId: 2,
       semaforo: 'VERDE',
+      causaSemaforo: null,
       estadoCorte: 'CONCILIADO_BANCO',
       fechaDesde: '2026-11-11',
       fechaHasta: '2026-11-17',
@@ -69,6 +71,7 @@ export const TABLERO: Tablero = {
     {
       bancoId: 3,
       semaforo: 'AMARILLO',
+      causaSemaforo: 'CON_ERRORES',
       estadoCorte: 'ABIERTO',
       fechaDesde: '2026-11-11',
       fechaHasta: '2026-11-17',
@@ -85,6 +88,7 @@ export const TABLERO: Tablero = {
     {
       bancoId: 4,
       semaforo: 'ROJO',
+      causaSemaforo: 'NO_CUADRA',
       estadoCorte: 'ABIERTO',
       fechaDesde: '2026-11-11',
       fechaHasta: '2026-11-17',
@@ -101,6 +105,7 @@ export const TABLERO: Tablero = {
     {
       bancoId: 5,
       semaforo: 'AMARILLO',
+      causaSemaforo: 'SIN_CORRIDA',
       estadoCorte: 'ABIERTO',
       fechaDesde: '2026-11-11',
       fechaHasta: '2026-11-17',
@@ -117,8 +122,11 @@ export const TABLERO: Tablero = {
   ],
   trabajoPendiente: [
     { tipo: 'ERRORES', bancoId: 4, corteId: 10, cantidad: 12 },
+    { tipo: 'LIQUIDACIONES_POR_DECIDIR', bancoId: 1, corteId: 7, cantidad: 1 },
+    { tipo: 'LIQUIDACIONES_SIN_PAGO', bancoId: 1, corteId: 7, cantidad: 1 },
     { tipo: 'ERRORES', bancoId: 1, corteId: 7, cantidad: 4 },
     { tipo: 'DEBILES', bancoId: 1, corteId: 7, cantidad: 2 },
+    { tipo: 'LIQUIDACIONES_POR_DECIDIR', bancoId: 3, corteId: 9, cantidad: 1 },
     { tipo: 'ERRORES', bancoId: 3, corteId: 9, cantidad: 3 },
     { tipo: 'DEBILES', bancoId: 3, corteId: 9, cantidad: 2 },
   ],
