@@ -847,7 +847,7 @@ export class EstadoCuenta implements OnInit, SalidaConfirmable {
         titulo: 'Aceptar con diferencia',
         consecuencia:
           'La liquidación queda conciliada con el banco con esta diferencia. No se registra ningún asiento contable, y la ' +
-          'diferencia sigue en el reporte para el banco.',
+          'diferencia sigue en el reporte para el liquidador.',
         objeto: [
           `Valor a pagar: ${formatearImporte(linea.valorEsperado)}`,
           `Monto acreditado: ${formatearImporte(linea.acreditacion?.monto)}`,

@@ -55,7 +55,7 @@ const CORTE = {
 /** Del estado de cuenta solo se usa si la plantilla ya se puede bajar. */
 const PAGADO = { bancoListo: true, liquidacionesPorDecidir: 0, confirmadas: 2, confirmadasConDiferencia: 0 };
 
-const CON_LA_CONCILIACION = ['Rechazados del banco', 'Funciones AX: con error', 'Funciones AX: procesados', 'Asiento de cobro'];
+const CON_LA_CONCILIACION = ['Vales sin conciliar', 'Funciones AX: con error', 'Funciones AX: procesados', 'Asiento de cobro'];
 
 const turno = () => new Promise((listo) => setTimeout(listo, 0));
 
@@ -110,14 +110,14 @@ async function abrir({ corte = CORTE, resumen = PAGADO as object | null, opera =
 }
 
 describe('Reportes del corte (SCR-015; N13 a N16)', () => {
-  it('CP-RNF070-288 reúne los diez reportes por quién los usa; «Rechazados del banco» no va con lo que se envía al liquidador', async () => {
+  it('CP-RNF070-288 reúne los diez reportes por quién los usa; «Vales sin conciliar» no va con lo que se envía al liquidador', async () => {
     const { elemento, boton } = await abrir();
     expect(elemento.querySelector('h1')?.textContent?.trim()).toBe('Reportes');
     const grupos = Array.from(elemento.querySelectorAll('section'))
       .filter((seccion) => seccion.querySelector('.reportes'))
       .map((seccion) => [seccion.querySelector('h2')?.textContent?.trim(), Array.from(seccion.querySelectorAll('h3')).map((h3) => h3.textContent?.trim())]);
     expect(grupos).toEqual([
-      ['Para el banco', ['Reporte para el banco']],
+      ['Para el liquidador', ['Reporte para el liquidador']],
       ['Para el ERP y contabilidad', [...CON_LA_CONCILIACION, 'Plantilla de apoyo']],
       ['Para el control del corte', ['Libro de cuadre', 'Resumen de la corrida 12', 'Lo conciliado', 'Los errores']],
     ]);
@@ -178,7 +178,7 @@ describe('Reportes del corte (SCR-015; N13 a N16)', () => {
     await estable();
     expect(descargar).not.toHaveBeenCalled();
     // Los que no dependen de la conciliación siguen disponibles; el resumen, el de la última completada
-    expect(espera('Reporte para el banco')).toBeNull();
+    expect(espera('Reporte para el liquidador')).toBeNull();
     expect(espera('Resumen de la corrida 12')).toBeNull();
   });
 

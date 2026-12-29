@@ -54,4 +54,19 @@ test.describe('Correcciones de la revisión de cierre', () => {
     const motivo = page.getByText('Tiene otras candidatas: se confirma de uno en uno.');
     expect((await motivo.boundingBox())!.width).toBeGreaterThan(100);
   });
+
+  test('CP-RNF070-317 el liquidador y el ERP se llaman igual en Reportes, Errores y Estado de cuenta (F8 a F11)', async ({ page }) => {
+    await conApiSintetica(page, apiDelEstadoDeCuenta7());
+    await page.goto('/cortes/7/estado-cuenta');
+    await expect(page.locator('tbody tr').filter({ hasText: '20700846' }).first()).toContainText('Falta el pago');
+
+    await conApiSintetica(page, apiDeLasConsultas());
+    await page.goto('/cortes/7/exportables');
+    await expect(page.getByRole('heading', { name: 'Para el liquidador', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Descargar Vales sin conciliar' })).toBeVisible();
+
+    await conApiSintetica(page, apiDeLosErrores7());
+    await page.goto('/cortes/7/errores?rastro=1');
+    await expect(page.locator('.comparacion').getByRole('columnheader', { name: 'Liquidador' })).toBeVisible();
+  });
 });

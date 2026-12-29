@@ -490,8 +490,8 @@ Explican un término o nombran un botón de solo icono. Nada más.
 - **Banda de contexto** (`conc-banda-de-contexto`, UXC-37; UX-08, incremento 4, con el `h1` de cada pestaña; AP-472): liquidador, periodo, etapa y estado del corte en una sola línea, encima de las pestañas.
 
 ### Reportes del corte
-- **Qué reúne:** todos los Excel del corte, en tres grupos por quién los usa: «Para el banco», «Para el ERP y contabilidad» y «Para el control del corte» (AP-529). La ruta sigue siendo `/exportables`. El archivo para el ERP tiene su propio ciclo y aquí solo se enlaza; el Excel de Vales se queda en Vales, porque sale con sus filtros.
-- **Para el banco** lleva solo lo que se envía al liquidador. Un reporte con datos de AX va en «Para el ERP y contabilidad».
+- **Qué reúne:** todos los Excel del corte, en tres grupos por quién los usa: «Para el liquidador», «Para el ERP y contabilidad» y «Para el control del corte» (AP-529). La ruta sigue siendo `/exportables`. El archivo para el ERP tiene su propio ciclo y aquí solo se enlaza; el Excel de Vales se queda en Vales, porque sale con sus filtros.
+- **Para el liquidador** lleva solo lo que se le envía. Un reporte con datos del ERP va en «Para el ERP y contabilidad».
 - **Cada fila:** nombre, qué trae en una frase, formato y «Descargar». Lo que trae sale del contrato, no se inventa.
 - **Todavía no se puede bajar:** queda a la vista, deshabilitado, con su motivo («Falta decidir 2 cruces») y un enlace a donde se resuelve. El que el rol no puede bajar no se muestra.
 - **Al descargar:** solo ese botón dice «Preparando…» y conserva el foco. El error va en su fila, con «Volver a intentar». Al terminar, un aviso breve; si el servidor lo archiva, el historial se actualiza solo.
@@ -591,7 +591,7 @@ El encabezado va en la Cabecera de tabla, con texto secundario de 12 px en semin
 | Archivo | Recibido, En proceso, Validado (Información) · Procesado (Éxito) · Repetido (Advertencia) · Rechazado, Falló el proceso (Peligro) · Anulado (Neutro) |
 | Corrida | En proceso (Información) · Completada (Éxito) · Falló (Peligro) · Cancelada, Anulada (Neutro) |
 | Corte | Abierto (Información) · Conciliado con el banco (Éxito) · Cerrado (Neutro) |
-| Liquidación frente al banco | Por confirmar, Acreditación con otro monto, Varias acreditaciones posibles (Advertencia) · Sin acreditación (Peligro) · Pendiente legítimo (Neutro) · Conciliada con el banco, Conciliada con diferencia (Éxito) |
+| Liquidación frente al banco | Por confirmar, Acreditación con otro monto, Varias acreditaciones posibles (Advertencia) · Falta el pago (Peligro) · Pendiente legítimo (Neutro) · Conciliada con el banco, Conciliada con diferencia (Éxito) |
 | Vale | Leído, sin cruzar, Pendiente legítimo, Exportado (Información) · Por confirmar, Sobrante (Advertencia) · Con error (Peligro) · Conciliado, Contabilizado (Éxito) · Rechazado por el liquidador, Anulado (Neutro) |
 | Error | Abierto → En investigación → En reproceso → Resuelto: conciliado · Resuelto: sobrante · Descartado |
 | Archivo para el ERP | Generado, Entregado al ERP (Información) · Contabilizado (Éxito) · Rechazado por el ERP (Peligro) · Anulado (Neutro) |

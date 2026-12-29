@@ -33,7 +33,7 @@ describe('EtiquetaDeEstado (CUI-22)', () => {
     // Sin etiqueta corta en el catálogo, la de siempre
     fixture.componentRef.setInput('codigo', 'SIN_ACREDITACION');
     await fixture.whenStable();
-    expect(elemento.textContent?.trim()).toBe('Sin acreditación');
+    expect(elemento.textContent?.trim()).toBe('Falta el pago');
   });
 
   it('el mismo código cambia de significado según el dominio, y un código desconocido se ve tal cual', () => {
@@ -41,5 +41,17 @@ describe('EtiquetaDeEstado (CUI-22)', () => {
     expect(estadoLegible('corrida', 'FALLIDA').etiqueta).toBe('Falló');
     expect(estadoLegible('semaforo', 'ROJO')).toEqual({ etiqueta: 'Requiere atención', rol: 'peligro', icono: 'exclamacion' });
     expect(estadoLegible('archivo', 'NUEVO_ESTADO')).toEqual({ etiqueta: 'NUEVO_ESTADO', rol: 'neutro', icono: 'punto' });
+  });
+
+  it('CP-RNF070-316 el resultado que es el único de su grupo lleva el nombre y el color del grupo (F8)', () => {
+    for (const [resultado, grupo] of [
+      ['SIN_ACREDITACION', 'ROJO'],
+      ['PENDIENTE_LEGITIMO', 'GRIS'],
+    ]) {
+      const fila = estadoLegible('estado-cuenta', resultado);
+      const tarjeta = estadoLegible('semaforo-estado-cuenta', grupo);
+      expect(fila.etiquetaCorta ?? fila.etiqueta).toBe(tarjeta.etiqueta);
+      expect(fila.rol).toBe(tarjeta.rol);
+    }
   });
 });

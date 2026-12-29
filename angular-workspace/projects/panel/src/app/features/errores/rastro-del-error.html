@@ -1,14 +1,14 @@
 @if (rastro().comparacion; as comparacion) {
   <section aria-labelledby="rastro-comparacion">
-    <h3 id="rastro-comparacion">Lo que dice el banco y lo que dice el ERP</h3>
+    <h3 id="rastro-comparacion">Lo que dice el liquidador y lo que dice el ERP</h3>
     <p>{{ rastro().error.quePaso | importesLegibles }}</p>
     <div class="caja-tabla">
       <table class="tabla comparacion">
-        <caption class="solo-lector">El vale del banco y los registros del ERP; lo que no coincide va resaltado</caption>
+        <caption class="solo-lector">El vale del liquidador y los registros del ERP; lo que no coincide va resaltado</caption>
         <thead>
           <tr>
             <th scope="col">Dato</th>
-            <th scope="col">Banco</th>
+            <th scope="col">Liquidador</th>
             @for (cuenta of comparacion.cuentas; track cuenta.partidaId) {
               <th scope="col">ERP <span class="mono asiento">{{ cuenta.asiento ?? 'sin asiento' }}</span></th>
             }

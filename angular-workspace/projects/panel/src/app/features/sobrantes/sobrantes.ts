@@ -182,7 +182,7 @@ export class Sobrantes implements OnInit {
   protected verificacion(sobrante: Sobrante): string {
     const { sinCruce, sinCuentaPorCobrar, sinPropuestaDebil } = sobrante.verificacion;
     if (verificado(sobrante)) {
-      return 'Sin cruce, sin cuenta por cobrar en ningún banco y sin propuesta débil';
+      return 'Sin cruce, sin cuenta por cobrar en ningún liquidador y sin propuesta débil';
     }
     const fallas = [
       sinCruce ? null : 'tiene un cruce',
