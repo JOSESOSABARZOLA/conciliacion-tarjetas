@@ -50,6 +50,7 @@ public class TableroController {
         return new TableroResponse.Tarjeta(
                 tarjeta.bancoId(),
                 tarjeta.semaforo().name(),
+                tarjeta.causaSemaforo().map(Enum::name).orElse(null),
                 tarjeta.estadoCorte(),
                 tarjeta.fechaDesde(),
                 tarjeta.fechaHasta(),

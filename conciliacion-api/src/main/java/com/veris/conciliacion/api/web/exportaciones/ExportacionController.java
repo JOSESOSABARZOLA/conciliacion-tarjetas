@@ -174,8 +174,7 @@ public class ExportacionController {
     /** El modo piloto necesita Business Central (HU-047): aún no está disponible (AP-228). */
     private static void sinPiloto(String modo) {
         if (PILOTO.equals(modo)) {
-            throw ErrorDeLaApi.campoNoValido(
-                    "modo", "el modo piloto aún no está disponible: necesita Business Central");
+            throw ErrorDeLaApi.campoNoValido("modo", "el modo piloto aún no está disponible: necesita el ERP");
         }
     }
 

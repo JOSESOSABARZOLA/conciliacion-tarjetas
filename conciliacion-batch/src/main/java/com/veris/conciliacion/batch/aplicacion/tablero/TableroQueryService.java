@@ -9,12 +9,13 @@ import com.veris.conciliacion.batch.aplicacion.corrida.CorridaQueryService.Ultim
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService.CorteDeBanco;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionQueryService;
+import com.veris.conciliacion.batch.aplicacion.errores.SobranteQueryService;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resultado;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Resumen;
 import com.veris.conciliacion.batch.aplicacion.estadocuenta.EstadoDeCuentaQueryService.Vista;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaQueryService;
-import com.veris.conciliacion.core.control.TerminoDeControl;
+import com.veris.conciliacion.batch.aplicacion.voucher.VoucherQueryService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -32,6 +33,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TableroQueryService {
 
+    /** Liquidaciones que una persona debe decidir frente al estado de cuenta: las de color amarillo (AP-536). */
+    public static final String LIQUIDACIONES_POR_DECIDIR = "LIQUIDACIONES_POR_DECIDIR";
+
+    /** Liquidaciones sin su pago en el estado de cuenta: las de color rojo (AP-536). */
+    public static final String LIQUIDACIONES_SIN_PAGO = "LIQUIDACIONES_SIN_PAGO";
+
     /** Errores por corregir, en la bandeja del corte. */
     public static final String ERRORES = "ERRORES";
 
@@ -44,6 +51,8 @@ public class TableroQueryService {
     private final ErrorConciliacionQueryService errores;
     private final EstadoDeCuentaQueryService estadosDeCuenta;
     private final IngestaQueryService ingesta;
+    private final VoucherQueryService vouchers;
+    private final SobranteQueryService sobrantes;
 
     public TableroQueryService(
             CatalogoQueryService catalogos,
@@ -51,24 +60,31 @@ public class TableroQueryService {
             CorridaQueryService corridas,
             ErrorConciliacionQueryService errores,
             EstadoDeCuentaQueryService estadosDeCuenta,
-            IngestaQueryService ingesta) {
+            IngestaQueryService ingesta,
+            VoucherQueryService vouchers,
+            SobranteQueryService sobrantes) {
         this.catalogos = catalogos;
         this.cortes = cortes;
         this.corridas = corridas;
         this.errores = errores;
         this.estadosDeCuenta = estadosDeCuenta;
         this.ingesta = ingesta;
+        this.vouchers = vouchers;
+        this.sobrantes = sobrantes;
     }
 
     /**
-     * El estado del corte de un liquidador. El porcentaje de cruce y los recuentos salen de su última corrida.
+     * El estado del corte de un liquidador. El porcentaje de cruce sale de su última corrida; los recuentos, de
+     * cómo está el corte ahora (AP-536).
      *
+     * @param causaSemaforo por qué el semáforo no está en verde; vacía si lo está
      * @param estadoCuenta cómo van sus liquidaciones frente al estado de cuenta (AP-286); vacío si no hay ningún estado
      *     de cuenta cargado o el corte no tiene liquidaciones
      */
     public record TarjetaDeBanco(
             long bancoId,
             Semaforo semaforo,
+            Optional<CausaDelSemaforo> causaSemaforo,
             long corteId,
             String estadoCorte,
             LocalDate fechaDesde,
@@ -148,39 +164,49 @@ public class TableroQueryService {
         Optional<ResultadosDeCorrida> resultados =
                 completada.flatMap(corrida -> corridas.detalle(corrida.id())).flatMap(DetalleDeCorrida::resultados);
         long abiertos = errores.abiertosDelCorte(corte.id());
-        Semaforo semaforo = Semaforo.de(
+        Optional<CausaDelSemaforo> causa = CausaDelSemaforo.de(
                 corridas.ultimaDelCorte(corte.id()).map(UltimaDelCorte::estado),
                 completada.map(UltimaCorrida::cuadra),
                 abiertos);
         return new TarjetaDeBanco(
                 corte.bancoId(),
-                semaforo,
+                Semaforo.de(causa),
+                causa,
                 corte.id(),
                 corte.estado(),
                 corte.fechaDesde(),
                 corte.fechaHasta(),
                 resultados.flatMap(CorridaQueryService::pctCruce),
                 abiertos,
-                resultados
-                        .map(r -> r.conteo(TerminoDeControl.PROPUESTAS_DEBILES.clave()))
-                        .orElse(0L),
-                resultados
-                        .map(r -> r.conteo(TerminoDeControl.SOBRANTES.clave()))
-                        .orElse(0L),
+                vouchers.propuestasDebilesDelCorte(corte.id()),
+                sobrantes.sinExportarDelCorte(corte.id()),
                 EstadoDeCuentaDeLaTarjeta.de(hayEstadoDeCuenta, () -> estadosDeCuenta.vista(corte.id())));
     }
 
-    /** Los errores por corregir y los cruces débiles por confirmar de cada tarjeta, en el mismo orden. */
+    /** Lo que queda por hacer en cada tarjeta, en el mismo orden: primero el banco y después los vales (AP-536). */
     private static List<TrabajoPendiente> pendientes(List<TarjetaDeBanco> tarjetas) {
         List<TrabajoPendiente> pendientes = new ArrayList<>();
         for (TarjetaDeBanco tarjeta : tarjetas) {
-            if (tarjeta.errores() > 0) {
-                pendientes.add(new TrabajoPendiente(ERRORES, tarjeta.bancoId(), tarjeta.corteId(), tarjeta.errores()));
-            }
-            if (tarjeta.debiles() > 0) {
-                pendientes.add(new TrabajoPendiente(DEBILES, tarjeta.bancoId(), tarjeta.corteId(), tarjeta.debiles()));
-            }
+            Optional<EstadoDeCuentaDeLaTarjeta> cuenta = tarjeta.estadoCuenta();
+            agregar(
+                    pendientes,
+                    LIQUIDACIONES_POR_DECIDIR,
+                    tarjeta,
+                    cuenta.map(EstadoDeCuentaDeLaTarjeta::amarillo).orElse(0));
+            agregar(
+                    pendientes,
+                    LIQUIDACIONES_SIN_PAGO,
+                    tarjeta,
+                    cuenta.map(EstadoDeCuentaDeLaTarjeta::rojo).orElse(0));
+            agregar(pendientes, ERRORES, tarjeta, tarjeta.errores());
+            agregar(pendientes, DEBILES, tarjeta, tarjeta.debiles());
         }
         return List.copyOf(pendientes);
+    }
+
+    private static void agregar(List<TrabajoPendiente> pendientes, String tipo, TarjetaDeBanco tarjeta, long cantidad) {
+        if (cantidad > 0) {
+            pendientes.add(new TrabajoPendiente(tipo, tarjeta.bancoId(), tarjeta.corteId(), cantidad));
+        }
     }
 }

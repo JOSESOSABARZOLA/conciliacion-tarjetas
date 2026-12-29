@@ -1,10 +1,12 @@
-# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). 0.8.0-borrador: porcentaje y error del avance de la corrida (AP-221), nulos del avance y de las transacciones del corte (D-01). 0.9.0-borrador: aplicados y asignadoA de la bandeja de errores (AP-223), nulos del error (D-01). 0.10.0-borrador: verificacion de los sobrantes y derivados (AP-225). 0.11.0-borrador: conciliación contra el estado de cuenta (AP-226). 0.12.0-borrador: líneas de la vista previa, Exportacion y Exportable (AP-228). 0.13.0-borrador: consulta, OPA-079 y OPA-080 (AP-231). 0.20.0-borrador: el proceso en tres etapas (AP-293). 0.22.0-borrador: detalle del voucher, OPA-086 (AP-302). 0.23.0-borrador: el vale y su cuenta por cobrar lado a lado, OPA-086 (AP-306). 0.24.0-borrador: las otras cuentas por cobrar de un cruce propuesto (AP-312). 0.25.0-borrador: conciliar una partida en varias líneas desde la bandeja (AP-364). 0.26.0-borrador: aceptar una diferencia de valor desde la bandeja (AP-367). 0.27.0-borrador: varios ZIP en una sola corrida (AP-369). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes.
+# Referencia del contrato (DEC-029). Aprobado como transcripción del diseño (AP-052, 28-nov-2026), con PAP-01 (AP-053) y PAP-09 (AP-062) aplicadas. 0.4.0-borrador: cambios 1 a 4 de AP-192 (30-nov-2026). 0.5.0-borrador: pctCruce y numeroDiarioAx, AP-216 y AP-217 (01-dic-2026). 0.6.0-borrador: Archivo admite nulos (D-01) y roles provisionales de anular (AP-219). 0.7.0-borrador: CorridaResumen y montos de la corrida (AP-220), nulos del corte y de la corrida (D-01). 0.8.0-borrador: porcentaje y error del avance de la corrida (AP-221), nulos del avance y de las transacciones del corte (D-01). 0.9.0-borrador: aplicados y asignadoA de la bandeja de errores (AP-223), nulos del error (D-01). 0.10.0-borrador: verificacion de los sobrantes y derivados (AP-225). 0.11.0-borrador: conciliación contra el estado de cuenta (AP-226). 0.12.0-borrador: líneas de la vista previa, Exportacion y Exportable (AP-228). 0.13.0-borrador: consulta, OPA-079 y OPA-080 (AP-231). 0.20.0-borrador: el proceso en tres etapas (AP-293). 0.22.0-borrador: detalle del voucher, OPA-086 (AP-302). 0.23.0-borrador: el vale y su cuenta por cobrar lado a lado, OPA-086 (AP-306). 0.24.0-borrador: las otras cuentas por cobrar de un cruce propuesto (AP-312). 0.25.0-borrador: conciliar una partida en varias líneas desde la bandeja (AP-364). 0.26.0-borrador: aceptar una diferencia de valor desde la bandeja (AP-367). 0.27.0-borrador: varios ZIP en una sola corrida (AP-369). Propuestas PAP-02 a PAP-08, PAP-10, PAP-12 y PAP-13 pendientes. 0.40.0-borrador: datos para el panel en sobrantes, tablero, errores y auditoría (AP-536).
 # Generado a partir de DOC-015 §5.4.3 y SCREEN_API_MAPPING.md §4 (PROMPT 11).
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.39.0-borrador
-  description: '**0.39.0-borrador (AP-514, AP-516, AP-517, 22-dic-2026):** cuentas propias provisionales para preproducción (DEC-075). `postAuthLogin` (OPA-001) existe en todos los perfiles: fuera de `local` pide `password` y responde `401` `CREDENCIALES_NO_VALIDAS` o `CUENTA_BLOQUEADA`; el bloqueo dura `CONCILIACION_ACCESO_BLOQUEO_MINUTOS` (AP-516). `UsuarioActual` suma `cambiarClave`: mientras es `true`, toda la API salvo `getMe`, `getAuthModo`, `postAuthClave` y `postAuthLogout` responde `403` `CLAVE_POR_CAMBIAR`. Nuevas `getAuthModo` (OPA-093), el modo de acceso del ambiente, y `postAuthClave` (OPA-094), cambiar la propia contraseña. `getUsuarios`, `postUsuarios` y `patchUsuariosX` (OPA-070 a OPA-072) se implementan para el administrador, con `claveTemporal`; `Usuario` suma `bloqueado`, `bloqueadoHasta` y `cambiarClave`.
+  version: 0.40.0-borrador
+  description: '**0.40.0-borrador (AP-536, 29-dic-2026):** los datos que el panel no podía mostrar solo. Cada sobrante de `getSobrantes` (OPA-035; SCR-010) suma `transaccionId`, `corteId` y `estadoCorte`. En `getDashboard` (OPA-004; SCR-002), cada tarjeta suma `causaSemaforo`; `trabajoPendiente` suma los tipos `LIQUIDACIONES_POR_DECIDIR` y `LIQUIDACIONES_SIN_PAGO`; y `debiles` y `sobrantes` se cuentan al consultar, no en la última corrida. `Error` suma `valorParecido` y `diferenciaParecida`, solo con la causa `VALOR_DISTINTO` (SCR-008). Nueva `getAuditoriaAcciones` (OPA-095; SCR-017), las acciones con su nombre. Solo suma: ningún campo cambia de tipo ni desaparece.
+
+  **0.39.0-borrador (AP-514, AP-516, AP-517, 22-dic-2026):** cuentas propias provisionales para preproducción (DEC-075). `postAuthLogin` (OPA-001) existe en todos los perfiles: fuera de `local` pide `password` y responde `401` `CREDENCIALES_NO_VALIDAS` o `CUENTA_BLOQUEADA`; el bloqueo dura `CONCILIACION_ACCESO_BLOQUEO_MINUTOS` (AP-516). `UsuarioActual` suma `cambiarClave`: mientras es `true`, toda la API salvo `getMe`, `getAuthModo`, `postAuthClave` y `postAuthLogout` responde `403` `CLAVE_POR_CAMBIAR`. Nuevas `getAuthModo` (OPA-093), el modo de acceso del ambiente, y `postAuthClave` (OPA-094), cambiar la propia contraseña. `getUsuarios`, `postUsuarios` y `patchUsuariosX` (OPA-070 a OPA-072) se implementan para el administrador, con `claveTemporal`; `Usuario` suma `bloqueado`, `bloqueadoHasta` y `cambiarClave`.
 
   **0.38.0-borrador (AP-494, 21-dic-2026):** el asiento con que se registra el cobro de un corte (SCR-006). Nueva `getCortesXAsientoCobroXlsx` (OPA-092), `Asiento_Cobro_<corrida>.xlsx`. Responde `409` en los mismos casos que `getCortesXProcesadosAxXlsx` (OPA-091) y, además, si el corte no tiene pagos confirmados o el pack del liquidador no da las cuentas. Solo suma: nada de lo anterior cambia.
 
@@ -496,6 +498,17 @@ paths:
                           - VERDE
                           - AMARILLO
                           - ROJO
+                        causaSemaforo:
+                          type:
+                          - string
+                          - 'null'
+                          enum:
+                          - CORRIDA_FALLIDA
+                          - NO_CUADRA
+                          - SIN_CORRIDA
+                          - CON_ERRORES
+                          - null
+                          description: 'Por qué el semáforo no está en verde; nula en verde. En rojo: `CORRIDA_FALLIDA`, la última corrida falló, o `NO_CUADRA`, la ecuación de la última completada no cuadra. En amarillo: `SIN_CORRIDA`, aún no hay una completada, o `CON_ERRORES`, quedan errores abiertos. Si se cumplen varias, la primera en este orden (0.40.0-borrador; AP-536)'
                         estadoCorte:
                           type: string
                         fechaDesde:
@@ -529,8 +542,10 @@ paths:
                           type: integer
                         debiles:
                           type: integer
+                          description: Los cruces débiles del corte por confirmar, contados al consultar (0.40.0-borrador; AP-536)
                         sobrantes:
                           type: integer
+                          description: Los sobrantes del corte registrados y sin exportar, contados al consultar (0.40.0-borrador; AP-536)
                         numeroDiarioAx:
                           type:
                           - string
@@ -544,6 +559,7 @@ paths:
                       required:
                       - bancoId
                       - semaforo
+                      - causaSemaforo
                       - estadoCorte
                       - fechaDesde
                       - fechaHasta
@@ -561,6 +577,7 @@ paths:
                       properties:
                         tipo:
                           type: string
+                          description: '`LIQUIDACIONES_POR_DECIDIR`, las que están en amarillo frente al estado de cuenta; `LIQUIDACIONES_SIN_PAGO`, las que están en rojo; `ERRORES`, los errores por corregir; `DEBILES`, los cruces débiles por confirmar. En ese orden dentro de cada corte (0.40.0-borrador; AP-536)'
                         bancoId:
                           type: integer
                           format: int64
@@ -4912,6 +4929,26 @@ paths:
                             - string
                             - 'null'
                             description: Número del documento del ERP en el que se registró el sobrante; nulo mientras no se registre (SCR-010)
+                          transaccionId:
+                            type: integer
+                            format: int64
+                            description: El vale del sobrante (0.40.0-borrador; AP-536)
+                          corteId:
+                            type:
+                            - integer
+                            - 'null'
+                            format: int64
+                            description: El corte del sobrante, el de su error de origen; nulo si no nació de un error (0.40.0-borrador; AP-536)
+                          estadoCorte:
+                            type:
+                            - string
+                            - 'null'
+                            enum:
+                            - ABIERTO
+                            - CONCILIADO_BANCO
+                            - CERRADO
+                            - null
+                            description: El estado de ese corte; nulo si no hay `corteId`. En uno cerrado, el sobrante no se devuelve a errores (0.40.0-borrador; AP-536)
                         required:
                         - id
                         - fecha
@@ -4921,6 +4958,9 @@ paths:
                         - verificacion
                         - estado
                         - numeroDiarioAx
+                        - transaccionId
+                        - corteId
+                        - estadoCorte
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -7681,6 +7721,71 @@ paths:
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
+  /auditoria/acciones:
+    get:
+      operationId: getAuditoriaAcciones
+      tags:
+      - Auditoría
+      summary: Acciones que se auditan, con su nombre
+      x-id: OPA-095
+      x-estado: propuesto
+      x-fuente: AP-536 (docs/06-integrations/PANEL_API_CHANGES_PROPOSAL.md)
+      x-roles: CO, AU, AD
+      x-pantallas: SCR-017
+      x-historias: HU-059
+      description: Las del catálogo, por orden alfabético de su nombre, para elegir el filtro `accion` de `getAuditoria` (0.40.0-borrador; AP-536)
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  acciones:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        codigo:
+                          type: string
+                        descripcion:
+                          type: string
+                      required:
+                      - codigo
+                      - descripcion
+                required:
+                - acciones
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '401':
+          description: 'Sin sesión o sesión vencida: `SESION_REQUERIDA`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        '403':
+          description: 'El rol no tiene permiso: `ROL_SIN_PERMISO`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+        default:
+          description: 'Error inesperado: `500` `ERROR_INTERNO`. Base de datos o almacén sin respuesta: `503` `SERVICIO_NO_DISPONIBLE`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
   /auditoria/{id}:
     get:
       operationId: getAuditoriaX
@@ -10321,6 +10426,16 @@ components:
           - $ref: '#/components/schemas/Dinero'
           - type: 'null'
           description: Valor del liquidador menos valor en el ERP; nula si no hubo candidata (D-01)
+        valorParecido:
+          anyOf:
+          - $ref: '#/components/schemas/Dinero'
+          - type: 'null'
+          description: 'Solo con la causa `VALOR_DISTINTO`: el importe del registro del ERP con el mismo lote y vale, o la suma si hay varios. No es una candidata: solo informa. Si no, nulo (0.40.0-borrador; AP-536)'
+        diferenciaParecida:
+          anyOf:
+          - $ref: '#/components/schemas/Dinero'
+          - type: 'null'
+          description: Valor del liquidador menos `valorParecido`; nula si no lo hay (0.40.0-borrador; AP-536)
         motivo:
           type: string
         causa:
@@ -10377,6 +10492,8 @@ components:
       - valorBanco
       - valorAx
       - diferencia
+      - valorParecido
+      - diferenciaParecida
       - motivo
       - causa
       - diagnostico

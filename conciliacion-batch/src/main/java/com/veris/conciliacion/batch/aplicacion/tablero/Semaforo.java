@@ -13,8 +13,6 @@ public enum Semaforo {
     AMARILLO(1),
     ROJO(2);
 
-    private static final String FALLIDA = "FALLIDA";
-
     private final int urgencia;
 
     Semaforo(int urgencia) {
@@ -26,21 +24,8 @@ public enum Semaforo {
         return urgencia;
     }
 
-    /**
-     * @param ultimaCorrida el estado de la última corrida del corte, si la hay
-     * @param cuadraLaUltimaCompletada si cuadra la ecuación de control de la última corrida completada, si la hay
-     * @param erroresAbiertos los errores del corte que siguen sin resolver
-     */
-    public static Semaforo de(
-            Optional<String> ultimaCorrida, Optional<Boolean> cuadraLaUltimaCompletada, long erroresAbiertos) {
-        boolean fallo = ultimaCorrida.filter(FALLIDA::equals).isPresent();
-        boolean noCuadra = cuadraLaUltimaCompletada.filter(cuadra -> !cuadra).isPresent();
-        if (fallo || noCuadra) {
-            return ROJO;
-        }
-        if (cuadraLaUltimaCompletada.isEmpty() || erroresAbiertos > 0) {
-            return AMARILLO;
-        }
-        return VERDE;
+    /** El color de su causa; verde si no hay ninguna. */
+    public static Semaforo de(Optional<CausaDelSemaforo> causa) {
+        return causa.map(CausaDelSemaforo::semaforo).orElse(VERDE);
     }
 }

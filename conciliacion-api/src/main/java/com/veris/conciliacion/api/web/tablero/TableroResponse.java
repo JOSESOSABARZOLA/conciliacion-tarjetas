@@ -12,6 +12,7 @@ import java.util.List;
 public record TableroResponse(List<Object> alertas, List<Tarjeta> tarjetas, List<Pendiente> trabajoPendiente) {
 
     /**
+     * @param causaSemaforo por qué el semáforo no está en verde (0.40.0-borrador; AP-536); nula si lo está
      * @param valesDesde la fecha del vale más antiguo del corte, tal como consta en el archivo; solo para mostrar
      *     (AP-442). Nula si el corte no tiene vales
      * @param valesHasta la del vale más reciente, igual
@@ -23,6 +24,7 @@ public record TableroResponse(List<Object> alertas, List<Tarjeta> tarjetas, List
     public record Tarjeta(
             long bancoId,
             String semaforo,
+            String causaSemaforo,
             String estadoCorte,
             LocalDate fechaDesde,
             LocalDate fechaHasta,

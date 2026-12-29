@@ -20,7 +20,9 @@ import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioService;
 import java.io.ByteArrayInputStream;
 import java.nio.file.Path;
+import java.text.Collator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.DisplayName;
@@ -127,6 +129,27 @@ class AuditoriaTest {
                 .getContentAsString();
         assertThat(JsonPath.<List<Number>>read(deOtro, "$.content[*].registroId"))
                 .noneMatch(id -> id.longValue() == exportacion);
+    }
+
+    @Test
+    @DisplayName("CP-059-01-7 Las acciones para el filtro son las del catálogo, con su nombre y por orden alfabético;"
+            + " el analista no las ve (AP-536)")
+    void acciones() throws Exception {
+        String cuerpo = mvc.perform(
+                        get("/api/v1/auditoria/acciones").with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        List<String> nombres = JsonPath.read(cuerpo, "$.acciones[*].descripcion");
+        assertThat(nombres)
+                .hasSize(jdbc.queryForObject("SELECT count(*) FROM acciones_auditoria", Integer.class))
+                .isSortedAccordingTo(Collator.getInstance(Locale.of("es")));
+        assertThat(JsonPath.<List<String>>read(cuerpo, "$.acciones[?(@.codigo == 'EXPORT_GENERADA')].descripcion"))
+                .containsExactly("Archivo al ERP generado");
+        mvc.perform(get("/api/v1/auditoria/acciones").with(UsuariosDePrueba.sesion(usuarios, "ANALISTA")))
+                .andExpect(status().isForbidden());
     }
 
     @Test

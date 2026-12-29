@@ -126,6 +126,9 @@ public class SobranteController {
                         sobrante.verificacion().sinCuentaPorCobrar(),
                         sobrante.verificacion().sinPropuestaDebil()),
                 sobrante.estado(),
-                sobrante.documentoErp().orElse(null));
+                sobrante.documentoErp().orElse(null),
+                sobrante.transaccionId(),
+                sobrante.corteId().orElse(null),
+                sobrante.estadoCorte().orElse(null));
     }
 }

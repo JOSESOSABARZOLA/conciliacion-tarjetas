@@ -48,8 +48,18 @@ public class CausaDeErrorQueryService {
      *
      * @param explicacion cómo la lee la analista; vacía si en AX no hay nada parecido y basta con lo que dijo el cruce
      * @param cuentas los ids de las cuentas por cobrar que la explican, hasta {@value #MAXIMO_DE_CUENTAS}
+     * @param parecido el importe del registro del ERP con el mismo lote y vale; solo si la causa es otro importe
      */
-    public record CausaDelError(CausaDeRechazo causa, Optional<Explicacion> explicacion, List<Long> cuentas) {}
+    public record CausaDelError(
+            CausaDeRechazo causa, Optional<Explicacion> explicacion, List<Long> cuentas, Optional<Parecido> parecido) {}
+
+    /**
+     * Un importe parecido, que no es de una cuenta candidata: solo informa (AP-536).
+     *
+     * @param valor el del registro, o la suma si hay varios
+     * @param diferencia el valor del vale menos ese
+     */
+    public record Parecido(Money valor, Money diferencia) {}
 
     public record Explicacion(String etiqueta, String quePaso, String queHacer) {}
 
@@ -132,7 +142,12 @@ public class CausaDeErrorQueryService {
                 intercambiada
                         .map(cuenta -> intercambiados(vale, cuenta))
                         .or(() -> explicacion(clasificado, vale, cuentas)),
-                ids);
+                ids,
+                clasificado.causa() == CausaDeRechazo.VALOR_DISTINTO
+                        ? Optional.of(new Parecido(
+                                clasificado.valorRelacionado(),
+                                clasificado.vale().valor().menos(clasificado.valorRelacionado())))
+                        : Optional.empty());
     }
 
     /** AX tiene el número de vale donde va la autorización, y al revés. */
@@ -145,22 +160,22 @@ public class CausaDeErrorQueryService {
     private static Explicacion intercambiados(RegistroFila vale, RegistroFila cuenta) {
         return new Explicacion(
                 etiqueta(CausaDeRechazo.VALE_DISTINTO),
-                "AX tiene el vale y la autorización intercambiados en " + enElAsiento(cuenta) + ": vale "
+                "El ERP tiene el vale y la autorización intercambiados en " + enElAsiento(cuenta) + ": vale "
                         + cuenta.voucher() + ", autorización " + cuenta.autorizacion()
                         + ". El lote, el valor y la fecha coinciden.",
-                "En AX, en " + enElAsiento(cuenta) + ", ponga vale " + vale.voucher() + " y autorización "
+                "En el ERP, en " + enElAsiento(cuenta) + ", ponga vale " + vale.voucher() + " y autorización "
                         + vale.autorizacion() + Y_REPROCESE);
     }
 
     /** Cómo se llama cada causa en la bandeja. */
     static String etiqueta(CausaDeRechazo causa) {
         return switch (causa) {
-            case VALE_DISTINTO -> "Vale distinto en AX";
-            case VALOR_DISTINTO -> "Valor distinto en AX";
-            case SOLO_FECHA -> "Otra fecha en AX";
-            case COBRO_DIVIDIDO -> "Cobro dividido en AX";
+            case VALE_DISTINTO -> "Vale distinto en el ERP";
+            case VALOR_DISTINTO -> "Valor distinto en el ERP";
+            case SOLO_FECHA -> "Otra fecha en el ERP";
+            case COBRO_DIVIDIDO -> "Cobro dividido en el ERP";
             case AMBIGUO -> "Registros repetidos";
-            case SIN_REGISTRO_AX -> "Sin registro en AX";
+            case SIN_REGISTRO_AX -> "Sin registro en el ERP";
             case RECHAZO_LIQUIDADOR, FORMULA_INCUMPLIDA ->
                 throw new IllegalArgumentException("No es causa de un error sin registro: " + causa);
         };
@@ -172,52 +187,57 @@ public class CausaDeErrorQueryService {
             case VALE_DISTINTO ->
                 Optional.of(new Explicacion(
                         etiqueta(clasificado.causa()),
-                        "AX tiene el mismo lote, valor y fecha, pero con otro número de vale: "
+                        "El ERP tiene el mismo lote, valor y fecha, pero con otro número de vale: "
                                 + unidos(cuentas, RegistroFila::voucher) + " (" + asientos(cuentas) + ").",
-                        "Compare los dos registros. Si son el mismo cobro, ponga en AX el vale " + vale.voucher()
+                        "Compare los dos registros. Si son el mismo cobro, ponga en el ERP el vale " + vale.voucher()
                                 + Y_REPROCESE + ". Si no, pida a caja el registro que falta"));
             case VALOR_DISTINTO ->
                 Optional.of(new Explicacion(
                         etiqueta(clasificado.causa()),
-                        "AX tiene el mismo lote y vale por " + clasificado.valorRelacionado()
+                        "El ERP tiene el mismo lote y vale por " + clasificado.valorRelacionado()
                                 + (cuentas.size() == 1 ? "" : " en " + cuentas.size() + " registros") + " ("
                                 + asientos(cuentas) + "). El vale es de "
                                 + clasificado.vale().valor() + ".",
-                        "Compare el importe de los dos registros. Si el de AX está mal, corríjalo allí" + Y_REPROCESE));
+                        "Compare el importe de los dos registros. Si el del ERP está mal, corríjalo allí"
+                                + Y_REPROCESE));
             case SOLO_FECHA ->
                 Optional.of(new Explicacion(
                         etiqueta(clasificado.causa()),
-                        "AX tiene el mismo lote, vale y valor, pero "
+                        "El ERP tiene el mismo lote, vale y valor, pero "
                                 + diferenciaDeFecha(
                                         vale.fecha(), cuentas.getFirst().fecha()) + " ("
                                 + asientos(cuentas) + ").",
-                        "Compare la fecha y la autorización de los dos registros. Si las de AX están mal, corríjalas"
+                        "Compare la fecha y la autorización de los dos registros. Si las del ERP están mal, corríjalas"
                                 + " allí" + Y_REPROCESE));
             case COBRO_DIVIDIDO ->
                 Optional.of(new Explicacion(
                         etiqueta(clasificado.causa()),
-                        "AX tiene " + cuentas.size() + " registros del mismo lote y vale que juntos suman el valor del"
-                                + " vale (" + asientos(cuentas) + ").",
-                        "Compare sus datos. Si son el mismo cobro, corrija en AX los que no coinciden" + Y_REPROCESE));
+                        "El ERP tiene " + cuentas.size()
+                                + " registros del mismo lote y vale que juntos suman el valor del" + " vale ("
+                                + asientos(cuentas) + ").",
+                        "Compare sus datos. Si son el mismo cobro, corrija en el ERP los que no coinciden"
+                                + Y_REPROCESE));
             case AMBIGUO ->
                 Optional.of(new Explicacion(
                         etiqueta(clasificado.causa()),
                         clasificado.igualesEnElBanco() > 1
                                 ? "El banco envió " + clasificado.igualesEnElBanco()
-                                        + " vales con el mismo lote, vale, valor y fecha. En AX hay " + cuentas.size()
+                                        + " vales con el mismo lote, vale, valor y fecha. En el ERP hay "
+                                        + cuentas.size()
                                         + (cuentas.size() == 1 ? " registro parecido." : " registros parecidos.")
-                                : "AX tiene " + cuentas.size() + " registros con el mismo lote, vale, valor y fecha ("
-                                        + asientos(cuentas) + ").",
-                        "Revise cuál corresponde al vale. Si hay uno de más o falta uno en AX, corríjalo allí"
+                                : "El ERP tiene " + cuentas.size()
+                                        + " registros con el mismo lote, vale, valor y fecha (" + asientos(cuentas)
+                                        + ").",
+                        "Revise cuál corresponde al vale. Si hay uno de más o falta uno en el ERP, corríjalo allí"
                                 + Y_REPROCESE));
             case SIN_REGISTRO_AX ->
                 clasificado.hayUnaIgual()
                         ? Optional.of(new Explicacion(
-                                "Registro igual en AX, sin cruzar",
-                                "AX tiene un registro con el mismo lote, vale, valor y fecha (" + asientos(cuentas)
+                                "Registro igual en el ERP, sin cruzar",
+                                "El ERP tiene un registro con el mismo lote, vale, valor y fecha (" + asientos(cuentas)
                                         + "), pero no quedó cruzado con este vale.",
                                 "Compare la autorización y mire en la historia del rastro si alguien rechazó el cruce."
-                                        + " Si el dato de AX está mal, corríjalo allí" + Y_REPROCESE))
+                                        + " Si el dato del ERP está mal, corríjalo allí" + Y_REPROCESE))
                         : Optional.empty();
             case RECHAZO_LIQUIDADOR, FORMULA_INCUMPLIDA -> Optional.empty();
         };

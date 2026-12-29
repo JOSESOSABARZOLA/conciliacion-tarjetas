@@ -42,30 +42,30 @@ public class ErrorConciliacionQueryService {
      */
     private static final Map<String, String> ACCION_SUGERIDA = Map.of(
             "SIN_REGISTRO",
-            "Pida a caja el registro que falta en AX, cargue el reporte nuevo y reprocese. Si no existe en"
+            "Pida a caja el registro que falta en el ERP, cargue el reporte nuevo y reprocese. Si no existe en"
                     + " ningún banco, derive a sobrante",
             "OTRO_BANCO",
             "Confirme en qué banco se registró; reclasificar a otro banco aún no está disponible",
             "VOUCHER_MAL_DIGITADO",
-            "Compare fecha, valor y autorización con AX. Si el dato está mal, corríjalo en AX, cargue el reporte"
+            "Compare fecha, valor y autorización con el ERP. Si el dato está mal, corríjalo en el ERP, cargue el reporte"
                     + " nuevo y reprocese",
             "COLISION",
-            "Busque en AX las cuentas por cobrar con el lote y el número del vale. Si una está repetida o no"
-                    + " corresponde, corríjala en AX, cargue el reporte nuevo y reprocese. Elegir una desde el"
+            "Busque en el ERP las cuentas por cobrar con el lote y el número del vale. Si una está repetida o no"
+                    + " corresponde, corríjala en el ERP, cargue el reporte nuevo y reprocese. Elegir una desde el"
                     + " panel todavía no está disponible",
             "DIF_VALOR_CENTAVOS",
-            "Compare el importe del vale con el de AX. Si el de AX está mal, corríjalo allí, cargue el reporte"
+            "Compare el importe del vale con el del ERP. Si el del ERP está mal, corríjalo allí, cargue el reporte"
                     + " nuevo y reprocese. Si la diferencia es correcta, acéptela: elija qué importe va al ERP y"
                     + " justifíquelo",
             "PARTIDA_EN_VARIAS_LINEAS",
             "Revise sus líneas en el rastro. Si son el mismo cobro registrado en varias líneas, concílielo con ellas y"
-                    + " justifique la decisión; si no, corríjalas en AX, cargue el reporte nuevo y reprocese",
+                    + " justifique la decisión; si no, corríjalas en el ERP, cargue el reporte nuevo y reprocese",
             "RECHAZO_BANCO",
             "Gestione la recuperación con el liquidador y descarte el error con su justificación",
             "SOBRANTE_CANDIDATO",
             "Agote la búsqueda y, si no hay cuenta por cobrar en ningún banco, derive a sobrante",
             "FORMULA_INCUMPLIDA",
-            "Revise las cifras del vale con el liquidador: el motor no lo cruza con AX ni lo reprocesa. Descarte el"
+            "Revise las cifras del vale con el liquidador: el motor no lo cruza con el ERP ni lo reprocesa. Descarte el"
                     + " error con su justificación cuando sepa qué pasó");
 
     private final ErrorConciliacionRepository errores;

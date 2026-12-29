@@ -4,10 +4,13 @@ import com.veris.conciliacion.batch.persistencia.auditoria.AuditoriaRepository;
 import com.veris.conciliacion.batch.persistencia.auditoria.AuditoriaRepository.DetalleFila;
 import com.veris.conciliacion.batch.persistencia.auditoria.AuditoriaRepository.EventoFila;
 import com.veris.conciliacion.batch.persistencia.auditoria.AuditoriaRepository.Filtros;
+import java.text.Collator;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -70,6 +73,19 @@ public class AuditoriaQueryService {
     @Transactional(readOnly = true)
     public boolean yaRegistrado(String accion, String tabla, long registroId, String clave, String valor) {
         return auditoria.existe(accion, tabla, registroId, clave, valor);
+    }
+
+    /** Una acción que se audita, con su nombre. */
+    public record AccionDeAuditoria(String codigo, String descripcion) {}
+
+    /** Las acciones del catálogo, por el orden alfabético español de su nombre (AP-536). */
+    @Transactional(readOnly = true)
+    public List<AccionDeAuditoria> acciones() {
+        Collator alfabetico = Collator.getInstance(Locale.of("es"));
+        return auditoria.acciones().stream()
+                .map(fila -> new AccionDeAuditoria(fila.codigo(), fila.descripcion()))
+                .sorted(Comparator.comparing(AccionDeAuditoria::descripcion, alfabetico))
+                .toList();
     }
 
     @Transactional(readOnly = true)
