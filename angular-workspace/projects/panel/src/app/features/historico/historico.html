@@ -17,12 +17,12 @@
 
 <section class="seccion" aria-labelledby="titulo-historico">
   <h2 id="titulo-historico" class="solo-lector">Buscar en el histórico</h2>
-  <!-- Los filtros, en la dirección (UXD-24); plegados por debajo de 720 px (UXC-06) -->
+  <!-- Los filtros, en la dirección (UXD-24), se aplican al cambiar (F20 del cierre); plegados por debajo de 720 px (UXC-06) -->
   <conc-filtros etiqueta="Filtros del histórico" [activos]="activos()" (limpiar)="limpiar()">
-  <form class="filtros" [formGroup]="filtros" (ngSubmit)="buscar()">
+  <form class="filtros" [formGroup]="filtros">
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Liquidador</mat-label>
-      <mat-select formControlName="bancoId">
+      <mat-select formControlName="bancoId" (selectionChange)="buscar()">
         <mat-option [value]="null">Todos</mat-option>
         @for (banco of bancos(); track banco.id) {
           <mat-option [value]="banco.id">{{ banco.nombre }}</mat-option>
@@ -31,19 +31,19 @@
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Desde</mat-label>
-      <input matInput [matDatepicker]="calendarioDesde" formControlName="desde" placeholder="dd/mm/aaaa" />
+      <input matInput [matDatepicker]="calendarioDesde" formControlName="desde" placeholder="dd/mm/aaaa" (dateChange)="buscar()" />
       <mat-datepicker-toggle matIconSuffix [for]="calendarioDesde" />
       <mat-datepicker #calendarioDesde />
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Hasta</mat-label>
-      <input matInput [matDatepicker]="calendarioHasta" formControlName="hasta" placeholder="dd/mm/aaaa" />
+      <input matInput [matDatepicker]="calendarioHasta" formControlName="hasta" placeholder="dd/mm/aaaa" (dateChange)="buscar()" />
       <mat-datepicker-toggle matIconSuffix [for]="calendarioHasta" />
       <mat-datepicker #calendarioHasta />
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Tipo</mat-label>
-      <mat-select formControlName="tipo">
+      <mat-select formControlName="tipo" (selectionChange)="buscar()">
         <mat-option value="">Todos los tipos</mat-option>
         @for (tipo of tipos; track tipo[0]) {
           <mat-option [value]="tipo[0]">{{ tipo[1] }}</mat-option>
@@ -53,7 +53,7 @@
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Estado</mat-label>
       <!-- Una lista en lugar de texto libre; cada tipo tiene sus estados (plan de la iteración 2, 1.14). -->
-      <mat-select formControlName="estado">
+      <mat-select formControlName="estado" (selectionChange)="buscar()">
         <mat-option value="">Todos los estados</mat-option>
         @for (estado of estadosDelTipo(); track estado.codigo) {
           <mat-option [value]="estado.codigo">{{ estado.nombre }}</mat-option>
@@ -65,15 +65,8 @@
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Buscar</mat-label>
-      <input matInput formControlName="texto" />
+      <input matInput formControlName="texto" (change)="buscar()" />
     </mat-form-field>
-    <div class="acciones">
-      <button mat-flat-button type="submit">
-        <conc-icono nombre="lupa" />
-        Buscar
-      </button>
-      <button mat-button type="button" (click)="limpiar()">Limpiar filtros</button>
-    </div>
   </form>
   </conc-filtros>
 
@@ -85,9 +78,7 @@
     <conc-diagnostico [diagnostico]="diagnostico" />
   }
 
-  @if (!buscado()) {
-    <conc-estado-vacio mensaje="Elija los filtros y busque" detalle="Sin filtros, «Buscar» trae todo el histórico, del más reciente al más antiguo." />
-  } @else if (pagina(); as resultado) {
+  @if (pagina(); as resultado) {
     <!-- El total del servidor, anunciado al buscar (UXS-14) -->
     <p class="total texto-secundario" role="status">{{ total() }}</p>
     @if (resultado.content.length === 0) {

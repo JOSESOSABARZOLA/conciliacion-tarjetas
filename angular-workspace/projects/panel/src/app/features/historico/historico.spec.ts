@@ -41,10 +41,7 @@ describe('Historico', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const elemento = fixture.nativeElement as HTMLElement;
-    // Antes de buscar, «Elija los filtros y busque» y ninguna petición (UXS-14)
-    expect(elemento.querySelector('conc-estado-vacio')?.textContent).toContain('Elija los filtros y busque');
-    http.expectNone((peticion) => peticion.url === '/api/v1/historico');
-    elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    // Como las demás listas: al abrir se ve lo más reciente, sin pulsar nada (F20 del cierre)
     http.expectOne('/api/v1/historico?page=0&size=50&sort=fecha,desc').flush(pagina([ELEMENTO]));
     await fixture.whenStable();
     fixture.detectChanges();
@@ -63,7 +60,8 @@ describe('Historico', () => {
       filtros: { patchValue(valor: object): void };
     };
     componente.filtros.patchValue({ tipo: 'EXPORTACION', texto: ' 2026-11 ' });
-    elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    // El texto se aplica con Intro o al salir del campo
+    elemento.querySelector('input[formControlName="texto"]')?.dispatchEvent(new Event('change'));
     const busqueda = http.expectOne((peticion) => peticion.url === '/api/v1/historico');
     expect(busqueda.request.params.get('tipo')).toBe('EXPORTACION');
     expect(busqueda.request.params.get('q')).toBe('2026-11');
@@ -96,10 +94,7 @@ describe('Historico', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const elemento = fixture.nativeElement as HTMLElement;
-    // Antes de buscar, «Elija los filtros y busque» y ninguna petición (UXS-14)
-    expect(elemento.querySelector('conc-estado-vacio')?.textContent).toContain('Elija los filtros y busque');
-    http.expectNone((peticion) => peticion.url === '/api/v1/historico');
-    elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    // Como las demás listas: al abrir se ve lo más reciente, sin pulsar nada (F20 del cierre)
     http.expectOne('/api/v1/historico?page=0&size=50&sort=fecha,desc').flush(pagina([ELEMENTO]));
     await fixture.whenStable();
     fixture.detectChanges();
@@ -122,7 +117,8 @@ describe('Historico', () => {
       'Anulado',
     ]);
     expect(elemento.querySelector('mat-hint')).toBeNull();
-    elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    // El texto se aplica con Intro o al salir del campo
+    elemento.querySelector('input[formControlName="texto"]')?.dispatchEvent(new Event('change'));
     const busqueda = http.expectOne((peticion) => peticion.url === '/api/v1/historico');
     expect(busqueda.request.params.get('estado')).toBe('DEPOSITADA');
     busqueda.flush(pagina([]));
@@ -155,5 +151,31 @@ describe('Historico', () => {
     expect(busqueda.request.params.get('q')).toBe('2026-11');
     expect(busqueda.request.params.get('page')).toBe('2');
   });
-});
 
+  it('CP-RNF070-308 si se cambian los filtros deprisa, la respuesta de una búsqueda anterior no pisa la última (F20)', async () => {
+    await TestBed.configureTestingModule({
+      imports: [Historico],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Sesion, useValue: { tieneRol: () => false } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(Historico);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/bancos').flush([]);
+    await fixture.whenStable();
+    const primera = http.expectOne((peticion) => peticion.url === '/api/v1/historico');
+    const pantalla = fixture.componentInstance as unknown as { filtros: { patchValue(valor: object): void }; buscar(): Promise<void> };
+    pantalla.filtros.patchValue({ texto: 'nuevo' });
+    void pantalla.buscar();
+    const segunda = http.expectOne((peticion) => peticion.url === '/api/v1/historico' && peticion.params.get('q') === 'nuevo');
+    segunda.flush(pagina([{ ...ELEMENTO, id: 99 }]));
+    primera.flush(pagina([ELEMENTO]));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('tbody tr')?.textContent).toContain('99');
+  });
+});

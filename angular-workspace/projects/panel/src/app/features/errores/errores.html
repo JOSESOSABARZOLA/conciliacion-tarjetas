@@ -236,7 +236,7 @@
           </thead>
           <tbody>
             @for (fila of resultadoDePagina.content; track fila.id) {
-              <tr [class.elegida]="errorDelRastro() === fila.id" [attr.data-error]="fila.id">
+              <tr [class.elegida]="errorDelRastro() === fila.id || seleccion().has(fila.id)" [attr.data-error]="fila.id">
                 @if (puedeOperar()) {
                   <td>
                     <mat-checkbox
@@ -247,11 +247,6 @@
                       (change)="elegir(fila, $event.checked)"
                       [aria-label]="'Elegir el error del vale ' + (fila.voucher ?? fila.id)"
                     />
-                    @if (fila.accionesDisponibles.length === 0) {
-                      <span [id]="'motivo-elegir-error-' + fila.id" class="solo-lector">
-                        En su estado no admite ninguna acción.
-                      </span>
-                    }
                   </td>
                 }
                 <td>
@@ -264,7 +259,13 @@
                     {{ fila.voucher ?? 'Error ' + fila.id }}
                   </button>
                 </td>
-                <td><conc-estado dominio="error" [codigo]="fila.estado" /></td>
+                <td>
+                  <conc-estado dominio="error" [codigo]="fila.estado" />
+                  @if (puedeOperar() && fila.accionesDisponibles.length === 0) {
+                    <!-- Por qué su casilla está deshabilitada, a la vista (F12 del cierre) -->
+                    <span [id]="'motivo-elegir-error-' + fila.id" class="motivo-de-la-casilla">No admite acciones.</span>
+                  }
+                </td>
                 <td class="mono secundaria">{{ fila.lote ?? '—' }}</td>
                 <td class="mono secundaria">{{ fila.autorizacion ?? '—' }}</td>
                 <td class="numero"><conc-importe [valor]="fila.valorBanco" [moneda]="false" /></td>

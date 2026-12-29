@@ -98,3 +98,10 @@ conc-resultado-de-lote {
   justify-content: flex-end;
   gap: var(--conc-espacio-2);
 }
+
+// Por qué no se elige una fila, bajo su estado (F12 del cierre)
+.motivo-de-la-casilla {
+  display: block;
+  font: var(--conc-tipo-ayuda);
+  color: var(--conc-texto-secundario);
+}

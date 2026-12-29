@@ -50,6 +50,11 @@ const LISTA_EN_LA_DIRECCION = {
   pagina: { tipo: 'pagina', parametro: 'page' },
 } as const satisfies EsquemaDeLista;
 
+/** Si pasó las tres comprobaciones del servidor (VF-28). */
+function verificado({ verificacion }: Sobrante): boolean {
+  return verificacion.sinCruce && verificacion.sinCuentaPorCobrar && verificacion.sinPropuestaDebil;
+}
+
 /**
  * SCR-010: los sobrantes, activos e histórico, con su verificación (VF-28) y su texto contable; derivar los
  * registrados y devolver uno a errores (HU-039, HU-040; AP-225). Exportarlos llega con la exportación.
@@ -78,6 +83,20 @@ const LISTA_EN_LA_DIRECCION = {
   ],
   templateUrl: './sobrantes.html',
   styles: `
+    /* El texto contable más largo cabe en dos líneas y deja la verificación completa a 1440 px (M18): en Leyenda, no en
+       la monoespaciada, que pasaría de dos */
+    td .texto-contable {
+      --conc-ancho-en-dos-lineas: 11.5rem;
+      font: var(--conc-tipo-leyenda);
+    }
+    .motivo {
+      display: block;
+      width: min-content;
+      min-width: 100%;
+      white-space: normal;
+      font: var(--conc-tipo-ayuda);
+      color: var(--conc-texto-secundario);
+    }
     conc-resultado-de-lote {
       display: block;
       margin-bottom: var(--conc-espacio-4);
@@ -162,7 +181,7 @@ export class Sobrantes implements OnInit {
 
   protected verificacion(sobrante: Sobrante): string {
     const { sinCruce, sinCuentaPorCobrar, sinPropuestaDebil } = sobrante.verificacion;
-    if (sinCruce && sinCuentaPorCobrar && sinPropuestaDebil) {
+    if (verificado(sobrante)) {
       return 'Sin cruce, sin cuenta por cobrar en ningún banco y sin propuesta débil';
     }
     const fallas = [
@@ -226,6 +245,8 @@ export class Sobrantes implements OnInit {
       return;
     }
     const varios = elegidos.length !== 1;
+    // Lo que el servidor marcó para revisar se dice antes de derivar, no después (F3 del cierre)
+    const porRevisar = elegidos.filter((sobrante) => !verificado(sobrante));
     let resultado: SobrantesDerivados | null = null;
     await confirmar(this.dialogo, {
       titulo: `Derivar ${elegidos.length} ${varios ? 'sobrantes' : 'sobrante'} a otras cuentas por pagar`,
@@ -237,8 +258,12 @@ export class Sobrantes implements OnInit {
       },
       resumen: elegidos.map((sobrante) => ({
         etiqueta: `Sobrante ${sobrante.id}`,
-        valor: `${formatearImporte(sobrante.valor)} · ${formatearFecha(sobrante.fecha)} · ${sobrante.bancoLiquidador}`,
+        valor: `${formatearImporte(sobrante.valor)} · ${formatearFecha(sobrante.fecha)} · ${sobrante.bancoLiquidador}${verificado(sobrante) ? '' : `. ${this.verificacion(sobrante)}`}`,
       })),
+      nota:
+        porRevisar.length === 0
+          ? undefined
+          : `Revise antes ${porRevisar.length === 1 ? 'el sobrante' : 'los sobrantes'} ${porRevisar.map(({ id }) => id).join(', ')}: quizá no ${porRevisar.length === 1 ? 'sea un sobrante' : 'sean sobrantes'}. Si tiene dudas, cancele y ${porRevisar.length === 1 ? 'quítelo' : 'quítelos'} de la selección.`,
     });
     if (resultado === null) {
       return;

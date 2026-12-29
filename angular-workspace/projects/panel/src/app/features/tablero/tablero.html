@@ -26,6 +26,12 @@
     } @else {
       <conc-lista-de-tareas [tareas]="tareas()" />
     }
+    @if (conDecisionesDelBanco()) {
+      <!-- El servidor no las manda como trabajo pendiente: se remite a donde están (F2 del cierre) -->
+      <p class="decisiones-del-banco">
+        Hay liquidaciones por decidir que no están en esta lista: véalas en la columna «Estado de cuenta».
+      </p>
+    }
   </section>
 
   <section class="seccion seccion-salud" aria-labelledby="titulo-salud">
@@ -88,9 +94,27 @@
                     <span class="barra-cruce" aria-hidden="true"><span [style.width.%]="tarjeta.pctCruce"></span></span>
                   }
                 </td>
-                <td role="cell" data-dato="Errores abiertos" class="numero">{{ tarjeta.errores }}</td>
-                <td role="cell" data-dato="Cruces débiles" class="numero">{{ tarjeta.debiles }}</td>
-                <td role="cell" data-dato="Sobrantes" class="numero">{{ tarjeta.sobrantes }}</td>
+                <td role="cell" data-dato="Errores abiertos" class="numero">
+                  @if (tarjeta.errores > 0) {
+                    <a [routerLink]="['/cortes', tarjeta.corteId, 'errores']" [attr.aria-label]="tarjeta.errores + ': ver los errores de ' + nombreDelBanco(tarjeta.bancoId)">{{ tarjeta.errores }}</a>
+                  } @else {
+                    <span class="texto-secundario">{{ tarjeta.errores }}</span>
+                  }
+                </td>
+                <td role="cell" data-dato="Cruces débiles" class="numero">
+                  @if (tarjeta.debiles > 0) {
+                    <a [routerLink]="['/cortes', tarjeta.corteId, 'cruces']" [attr.aria-label]="tarjeta.debiles + ': ver los cruces de ' + nombreDelBanco(tarjeta.bancoId)">{{ tarjeta.debiles }}</a>
+                  } @else {
+                    <span class="texto-secundario">{{ tarjeta.debiles }}</span>
+                  }
+                </td>
+                <td role="cell" data-dato="Sobrantes" class="numero">
+                  @if (tarjeta.sobrantes > 0) {
+                    <a [routerLink]="['/cortes', tarjeta.corteId, 'sobrantes']" [attr.aria-label]="tarjeta.sobrantes + ': ver los sobrantes de ' + nombreDelBanco(tarjeta.bancoId)">{{ tarjeta.sobrantes }}</a>
+                  } @else {
+                    <span class="texto-secundario">{{ tarjeta.sobrantes }}</span>
+                  }
+                </td>
                 <td role="cell" data-dato="Estado de cuenta" class="estado-de-cuenta">
                   @if (tarjeta.estadoCuenta; as cuenta) {
                     <conc-estado dominio="semaforo-estado-cuenta" [codigo]="peorColor(cuenta)" />

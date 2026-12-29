@@ -48,7 +48,7 @@ test.describe('Sobrantes (rediseño, plan §7)', () => {
   test('CP-RNF070-254 a 1440 px la verificación se lee completa en dos líneas como mucho, sin crecer la fila (M18)', async ({ page }) => {
     const [primero, ...demas] = SOBRANTES_DEL_CORTE_7.content;
     // El texto más largo que arma la pantalla: las tres comprobaciones fallan
-    const elPeor = { ...primero, id: 63, verificacion: { sinCruce: false, sinCuentaPorCobrar: false, sinPropuestaDebil: false } };
+    const elPeor = { ...primero, id: 63, textoTransaccion: 'SOBRANTE LIQ 000123 LOTE 0007 2026-11-25 AUT A1B2C3', verificacion: { sinCruce: false, sinCuentaPorCobrar: false, sinPropuestaDebil: false } };
     await conApiSintetica(page, {
       ...apiDeLosSobrantes(),
       'GET /sobrantes': { ...SOBRANTES_DEL_CORTE_7, content: [primero, ...demas, elPeor], totalElements: 4 },
@@ -57,7 +57,7 @@ test.describe('Sobrantes (rediseño, plan §7)', () => {
     await expect(page.locator('tbody tr')).toHaveCount(4);
     const acciones = await page.locator('thead .fija-al-final').boundingBox();
     for (const fila of await page.locator('tbody tr').all()) {
-      const texto = fila.locator('.en-dos-lineas');
+      const texto = fila.locator('.verificacion');
       const caja = await texto.boundingBox();
       expect(caja && caja.x + caja.width).toBeLessThanOrEqual(acciones!.x);
       expect(caja!.height).toBeLessThanOrEqual(37);

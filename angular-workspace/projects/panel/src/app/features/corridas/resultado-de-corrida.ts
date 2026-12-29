@@ -51,7 +51,7 @@ import { formatearImporte } from '../../shared/formato/formatos';
       border-radius: var(--conc-radio-pequeno);
     }
     .plegable conc-icono {
-      transition: transform 150ms ease;
+      transition: transform var(--conc-duracion-corta) var(--conc-curva);
     }
     .plegable[aria-expanded='true'] conc-icono {
       transform: rotate(90deg);

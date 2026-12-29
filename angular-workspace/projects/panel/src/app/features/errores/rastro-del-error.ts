@@ -7,6 +7,7 @@ import { datoEnPalabras, datosEnPalabras } from '../../shared/formato/datos-del-
 import { formatearFecha, formatearImporte } from '../../shared/formato/formatos';
 import { ImportePipe } from '../../shared/formato/importe-pipe';
 import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
+import { Icono } from '../../shared/icono/icono';
 
 type DatosComparados = ComparacionConAx['vale'];
 
@@ -18,7 +19,7 @@ type DatosComparados = ComparacionConAx['vale'];
 @Component({
   selector: 'conc-rastro-del-error',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ImportesLegiblesPipe, EtiquetaDeEstado, FechaPipe, FechaHoraPipe, ImportePipe],
+  imports: [Icono, ImportesLegiblesPipe, EtiquetaDeEstado, FechaPipe, FechaHoraPipe, ImportePipe],
   templateUrl: './rastro-del-error.html',
   styles: `
     :host {
@@ -83,6 +84,14 @@ type DatosComparados = ComparacionConAx['vale'];
       display: block;
       font-weight: var(--conc-peso-normal);
       color: var(--conc-texto-secundario);
+    }
+    .marca-de-diferencia {
+      display: flex;
+      align-items: center;
+      gap: var(--conc-espacio-1);
+      font: var(--conc-tipo-ayuda);
+      font-weight: var(--conc-peso-semi);
+      white-space: nowrap;
     }
     .no-coincide {
       font-weight: var(--conc-peso-semi);

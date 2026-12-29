@@ -405,14 +405,20 @@ export class EstadoCuenta implements OnInit, SalidaConfirmable {
   });
   /** Se cruzó en esta visita: si quedan cruces por confirmar, lo dice una alerta con «Revisar» (N06). */
   protected readonly recienCruzado = signal(false);
+  /** El corte ya se concilió con las cuentas por cobrar, según el servidor. */
+  protected readonly conciliado = computed(() => this.corteActual?.corte()?.etapas.conciliada === true);
   /**
-   * La única acción rellena de la pantalla, la que hace avanzar (N03): la selección en curso; con la etapa lista, ir a
-   * conciliar; si no, cruzar, confirmar las que cuadran y, por último, elegir el pago de la primera por revisar.
+   * La única acción rellena de la pantalla, la que hace avanzar (N03): la selección en curso; con el corte ya conciliado,
+   * elegir el pago de la primera por revisar, que es lo que falta (F1 del cierre); con la etapa lista, ir a conciliar; si
+   * no, cruzar, confirmar las que cuadran y, por último, elegir el pago.
    */
   protected readonly principal = computed<'elegidas' | 'etapa' | 'cruzar' | 'elegir-el-pago' | null>(() => {
     const vista = this.vista();
     if (this.elegidos().size > 0) {
       return 'elegidas';
+    }
+    if (vista?.resumen.bancoListo && this.conciliado() && this.porRevisar().length > 0) {
+      return 'elegir-el-pago';
     }
     if (vista?.resumen.bancoListo && vista.liquidaciones.length > 0) {
       return 'etapa';

@@ -23,7 +23,7 @@
                 <td class="mono" [class.no-coincide]="!celda.coincide">
                   {{ celda.valor }}
                   @if (!celda.coincide) {
-                    <span class="solo-lector">(no coincide)</span>
+                    <span class="marca-de-diferencia"><conc-icono nombre="alerta" /> No coincide</span>
                   }
                 </td>
               }

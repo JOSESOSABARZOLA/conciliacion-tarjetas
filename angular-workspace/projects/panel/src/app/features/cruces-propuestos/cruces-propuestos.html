@@ -56,7 +56,7 @@
           Elegir todos los que se pueden confirmar juntos
         </mat-checkbox>
         @if (sinOtraCandidata().length === 0) {
-          <span id="motivo-elegir-todos" class="solo-lector">
+          <span id="motivo-elegir-todos" class="motivo">
             En esta página ninguno se confirma junto con otros: cada uno se confirma de uno en uno.
           </span>
         }
@@ -77,9 +77,6 @@
                   (change)="elegir(cruce, $event.checked)"
                   [aria-label]="'Elegir el cruce del vale ' + (cruce.vale.voucher ?? cruce.matchId)"
                 />
-                @if (!seConfirmaEnLote(cruce)) {
-                  <span [id]="'motivo-elegir-' + cruce.matchId" class="solo-lector">{{ motivoParaNoElegir(cruce) }}</span>
-                }
               }
               <!-- Cada cruce es un h2 bajo el h1 de la pantalla, sin saltar de nivel (UXQ-08) -->
               <h2 [id]="'cruce-' + cruce.matchId">
@@ -88,6 +85,10 @@
               </h2>
               <span class="lote-del-cruce">Lote <span class="mono">{{ cruce.vale.lote ?? '—' }}</span></span>
               <conc-estado dominio="cruce" [codigo]="cruce.estado" />
+              @if (puedeOperar() && estado() === 'PROPUESTO' && !seConfirmaEnLote(cruce)) {
+                <!-- Por qué su casilla está deshabilitada, a la vista (F12 del cierre) -->
+                <span [id]="'motivo-elegir-' + cruce.matchId" class="motivo">{{ motivoParaNoElegir(cruce) }}</span>
+              }
             </header>
             <!-- Lo que hay que mirar, con los dos valores en una línea; sin nada distinto, por qué espera (UXI-24; F31,
                  AP-489) -->

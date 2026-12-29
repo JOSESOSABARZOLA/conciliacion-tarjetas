@@ -11,11 +11,9 @@ test.describe('Reportes, histórico y reglas (rediseño, plan §7)', () => {
     await expect(exportables).toHaveCount(2);
     await expect(exportables.first()).toContainText('19');
 
-    // El histórico busca al pulsar «Buscar» o al volver con una búsqueda en la dirección (UXS-14)
+    // El histórico muestra lo más reciente al abrir, como las demás listas (F20 del cierre)
     await page.goto('/historico');
-    await expect(page.getByText('Elija los filtros y busque')).toBeVisible();
-    await page.getByRole('button', { name: 'Buscar', exact: true }).click();
-    await expect(page).toHaveURL(/buscado=si/);
+    await expect(page.getByRole('button', { name: 'Limpiar filtros' })).toHaveCount(0);
     const historico = page.locator('tbody tr');
     await expect(historico).toHaveCount(4);
     await expect(historico.first()).toContainText('Reproceso de errores: 19 vales, cuadra');
@@ -96,7 +94,7 @@ test.describe('Reportes, histórico y reglas (rediseño, plan §7)', () => {
     const campo = page.getByLabel('Buscar', { exact: true });
     for (const texto of ['uno', 'dos']) {
       await campo.fill(texto);
-      await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+      await page.getByLabel('Buscar', { exact: true }).press('Enter');
       await expect(page).toHaveURL(new RegExp(`texto=${texto}`));
     }
 
@@ -121,7 +119,7 @@ test.describe('Reportes, histórico y reglas (rediseño, plan §7)', () => {
     await conApiSintetica(page, apiDeLasConsultas());
     await page.goto('/historico');
     await page.getByLabel('Buscar', { exact: true }).fill('reproceso');
-    await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+    await page.getByLabel('Buscar', { exact: true }).press('Enter');
     await expect(page).toHaveURL(/texto=reproceso/);
 
     await page.reload();
