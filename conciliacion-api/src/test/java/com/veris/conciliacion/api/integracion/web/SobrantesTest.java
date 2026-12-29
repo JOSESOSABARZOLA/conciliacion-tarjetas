@@ -163,7 +163,12 @@ class SobrantesTest {
                 .andExpect(
                         jsonPath("$.content[0].verificacion.sinPropuestaDebil").value(true))
                 .andExpect(jsonPath("$.content[0].textoTransaccion").value(containsString("SOBRANTE")))
-                .andExpect(jsonPath("$.content[0].numeroDiarioAx").isEmpty());
+                .andExpect(jsonPath("$.content[0].numeroDiarioAx").isEmpty())
+                .andExpect(jsonPath("$.content[0].transaccionId")
+                        .value(jdbc.queryForObject(
+                                "SELECT transaccion_id FROM sobrantes WHERE id = ?", Long.class, sobrante)))
+                .andExpect(jsonPath("$.content[0].corteId").value(escenario.corteId()))
+                .andExpect(jsonPath("$.content[0].estadoCorte").value("ABIERTO"));
 
         for (int vez = 0; vez < 2; vez++) {
             mvc.perform(post("/api/v1/sobrantes/derivar")
@@ -187,6 +192,31 @@ class SobrantesTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sobranteIds\":[" + sobrante + "]}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("CP-040-01-4 El sobrante de un corte cerrado lo dice en la lista general, y devolverlo a errores se"
+            + " rechaza (AP-536)")
+    void delCorteCerrado() throws Exception {
+        Escenario escenario = conciliado();
+        long sobrante = sobranteDe(escenario);
+        jdbc.update(
+                "UPDATE cortes SET estado = 'CERRADO', aprobado_por = ?, aprobado_at = now() WHERE id = ?",
+                idDe("CONTADORA"),
+                escenario.corteId());
+
+        String lista = mvc.perform(get("/api/v1/sobrantes")
+                        .param("size", "500")
+                        .with(UsuariosDePrueba.sesion(usuarios, "ANALISTA")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThat(JsonPath.<List<String>>read(lista, "$.content[?(@.id == " + sobrante + ")].estadoCorte"))
+                .containsExactly("CERRADO");
+        mvc.perform(devolver(sobrante, "{\"motivo\":\"Caja encontró el registro\"}"))
+                .andExpect(status().isConflict());
     }
 
     @Test

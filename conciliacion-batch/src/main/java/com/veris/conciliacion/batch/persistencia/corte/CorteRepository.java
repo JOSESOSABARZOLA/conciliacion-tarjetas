@@ -3,7 +3,10 @@ package com.veris.conciliacion.batch.persistencia.corte;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -47,6 +50,17 @@ public class CorteRepository {
                         fila.getObject("fecha_hasta", LocalDate.class),
                         fila.getString("estado")))
                 .optional();
+    }
+
+    /** El estado de cada corte, por su id. */
+    public Map<Long, String> estados(Collection<Long> ids) {
+        Map<Long, String> estados = new HashMap<>();
+        jdbc.sql("SELECT id, estado FROM cortes WHERE id IN (:ids)")
+                .param("ids", ids)
+                .query(fila -> {
+                    estados.put(fila.getLong("id"), fila.getString("estado"));
+                });
+        return estados;
     }
 
     /** Los cortes de un banco, del más reciente al más antiguo. */

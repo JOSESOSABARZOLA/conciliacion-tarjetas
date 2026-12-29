@@ -117,13 +117,13 @@ class CausaDeErroresTest {
         String fila = fila(escenario, vale);
         assertThat((String) JsonPath.read(fila, "$.motivo")).isEqualTo("SIN_REGISTRO");
         assertThat((String) JsonPath.read(fila, "$.causa")).isEqualTo("VALE_DISTINTO");
-        assertThat((String) JsonPath.read(fila, "$.diagnostico.porQue")).isEqualTo("Vale distinto en AX");
+        assertThat((String) JsonPath.read(fila, "$.diagnostico.porQue")).isEqualTo("Vale distinto en el ERP");
         assertThat((String) JsonPath.read(fila, "$.diagnostico.quePaso"))
-                .isEqualTo("AX tiene el vale y la autorización intercambiados en el asiento " + ASIENTO + ": vale "
+                .isEqualTo("El ERP tiene el vale y la autorización intercambiados en el asiento " + ASIENTO + ": vale "
                         + vale.autorizacion() + ", autorización " + vale.voucher()
                         + ". El lote, el valor y la fecha coinciden.");
         assertThat((String) JsonPath.read(fila, "$.diagnostico.queHacer"))
-                .isEqualTo("En AX, en el asiento " + ASIENTO + ", ponga vale " + vale.voucher() + " y autorización "
+                .isEqualTo("En el ERP, en el asiento " + ASIENTO + ", ponga vale " + vale.voucher() + " y autorización "
                         + vale.autorizacion() + ", cargue el reporte nuevo y reprocese");
 
         String otra = fila(escenario, sinCuenta.getLast());
@@ -136,8 +136,8 @@ class CausaDeErroresTest {
                 JsonPath.read(resumen, "$.porMotivo[?(@.motivo == 'SIN_REGISTRO')].causas");
         assertThat(causas.getFirst())
                 .containsExactly(
-                        Map.of("causa", "VALE_DISTINTO", "etiqueta", "Vale distinto en AX", "cantidad", 1),
-                        Map.of("causa", "SIN_REGISTRO_AX", "etiqueta", "Sin registro en AX", "cantidad", 1));
+                        Map.of("causa", "VALE_DISTINTO", "etiqueta", "Vale distinto en el ERP", "cantidad", 1),
+                        Map.of("causa", "SIN_REGISTRO_AX", "etiqueta", "Sin registro en el ERP", "cantidad", 1));
         List<List<Object>> delResto = JsonPath.read(resumen, "$.porMotivo[?(@.motivo != 'SIN_REGISTRO')].causas");
         assertThat(delResto)
                 .isNotEmpty()
@@ -145,7 +145,7 @@ class CausaDeErroresTest {
 
         mvc.perform(get(rastro(vale)).with(UsuariosDePrueba.sesion(usuarios, ANALISTA)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.error.etiqueta").value("Vale distinto en AX"))
+                .andExpect(jsonPath("$.error.etiqueta").value("Vale distinto en el ERP"))
                 .andExpect(jsonPath("$.comparacion.causa").value("VALE_DISTINTO"))
                 .andExpect(jsonPath("$.comparacion.vale.voucher").value(vale.voucher()))
                 .andExpect(jsonPath("$.comparacion.vale.autorizacion").value(vale.autorizacion()))
@@ -186,13 +186,22 @@ class CausaDeErroresTest {
                         sinCuenta.getLast().fecha()));
 
         assertThat((String) JsonPath.read(fila(escenario, vale), "$.diagnostico.quePaso"))
-                .isEqualTo("AX tiene el mismo lote, valor y fecha, pero con otro número de vale: " + vale.voucher()
+                .isEqualTo("El ERP tiene el mismo lote, valor y fecha, pero con otro número de vale: " + vale.voucher()
                         + "9 (asiento " + ASIENTO + ").");
         String otroValor = fila(escenario, sinCuenta.getLast());
         assertThat((String) JsonPath.read(otroValor, "$.causa")).isEqualTo("VALOR_DISTINTO");
-        assertThat((String) JsonPath.read(otroValor, "$.diagnostico.porQue")).isEqualTo("Valor distinto en AX");
+        assertThat((String) JsonPath.read(otroValor, "$.diagnostico.porQue")).isEqualTo("Valor distinto en el ERP");
         assertThat((String) JsonPath.read(otroValor, "$.diagnostico.quePaso"))
                 .contains(sinCuenta.getLast().valor().add(BigDecimal.ONE).toPlainString());
+        assertThat((String) JsonPath.read(otroValor, "$.valorParecido"))
+                .isEqualTo(sinCuenta.getLast().valor().add(BigDecimal.ONE).toPlainString());
+        assertThat((String) JsonPath.read(otroValor, "$.diferenciaParecida")).isEqualTo("-1.00");
+        assertThat((String) JsonPath.read(otroValor, "$.diferencia"))
+                .as("la reservada a una cuenta candidata")
+                .isNull();
+        assertThat((String) JsonPath.read(fila(escenario, vale), "$.valorParecido"))
+                .as("solo con otro importe")
+                .isNull();
         assertThat(causaDelExcel(escenario))
                 .containsEntry(vale.voucher(), "VALE_DISTINTO")
                 .containsEntry(sinCuenta.getLast().voucher(), "VALOR_DISTINTO");
@@ -208,8 +217,8 @@ class CausaDeErroresTest {
         String otraFecha = fila(escenario, vale);
         assertThat((String) JsonPath.read(otraFecha, "$.causa")).isEqualTo("SOLO_FECHA");
         assertThat((String) JsonPath.read(otraFecha, "$.diagnostico.quePaso"))
-                .isEqualTo("AX tiene el mismo lote, vale y valor, pero con fecha de 3 días después (asiento " + ASIENTO
-                        + ").");
+                .isEqualTo("El ERP tiene el mismo lote, vale y valor, pero con fecha de 3 días después (asiento "
+                        + ASIENTO + ").");
 
         long analista = usuarios.asegurar("analista.causas@sintetico.invalid", "Prueba " + ANALISTA, ANALISTA);
         jdbc.update(

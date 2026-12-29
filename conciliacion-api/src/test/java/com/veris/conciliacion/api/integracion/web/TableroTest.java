@@ -2,7 +2,9 @@ package com.veris.conciliacion.api.integracion.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.empty;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -17,6 +19,7 @@ import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioQueryService;
 import com.veris.conciliacion.batch.aplicacion.usuarios.UsuarioService;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -26,6 +29,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -109,19 +113,110 @@ class TableroTest {
                 .containsEntry("fechaDesde", desde.toString())
                 .containsEntry("fechaHasta", corte.get("fecha_hasta").toString())
                 .containsEntry("semaforo", "AMARILLO")
+                .containsEntry("causaSemaforo", "CON_ERRORES")
                 .containsEntry("pctCruce", "73.68")
                 .containsEntry("errores", abiertos)
                 .containsEntry("debiles", 0)
                 .containsEntry("sobrantes", 0);
         assertThat(abiertos).as("la corrida %d deja errores abiertos", corrida).isPositive();
-        List<Map<String, Object>> pendiente =
-                JsonPath.read(cuerpo, "$.trabajoPendiente[?(@.corteId == " + escenario.corteId() + ")]");
+        List<Map<String, Object>> pendiente = JsonPath.read(
+                cuerpo, "$.trabajoPendiente[?(@.corteId == " + escenario.corteId() + " && @.tipo == 'ERRORES')]");
         assertThat(pendiente)
                 .singleElement()
                 .satisfies(trabajo -> assertThat(trabajo)
                         .containsEntry("tipo", "ERRORES")
                         .containsEntry("bancoId", (int) bancoId)
                         .containsEntry("cantidad", abiertos));
+    }
+
+    @Test
+    @DisplayName("CP-050-01-16 Los cruces débiles y los sobrantes del tablero se cuentan al consultar: confirmar un"
+            + " cruce o declarar un sobrante los cambia sin otra corrida (AP-536)")
+    void debilesYSobrantesAlDia() throws Exception {
+        EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.cargarReporteConNovedadesDeCaja(escenario);
+        escenarios.conciliar(escenario);
+        assertThat(tarjeta(escenario)).containsEntry("debiles", 1).containsEntry("sobrantes", 0);
+        assertThat(pendientes(escenario)).containsEntry("DEBILES", 1);
+
+        long match = jdbc.queryForObject(
+                "SELECT m.id FROM matches m JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
+                        + " WHERE t.corte_id = ? AND m.estado = 'PROPUESTO'",
+                Long.class,
+                escenario.corteId());
+        mvc.perform(post("/api/v1/matches/" + match + "/confirmar")
+                        .with(UsuariosDePrueba.sesion(usuarios, "ANALISTA"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk());
+        long error = jdbc.queryForObject(
+                "SELECT min(id) FROM errores_conciliacion WHERE corte_id = ? AND motivo = 'SIN_REGISTRO'",
+                Long.class,
+                escenario.corteId());
+        mvc.perform(post("/api/v1/errores/acciones")
+                        .with(UsuariosDePrueba.sesion(usuarios, "ANALISTA"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"errorIds\":[" + error + "],\"accion\":\"DERIVAR_SOBRANTE\",\"parametros\":{}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aplicados.length()").value(1));
+
+        assertThat(tarjeta(escenario)).containsEntry("debiles", 0).containsEntry("sobrantes", 1);
+        assertThat(pendientes(escenario)).doesNotContainKey("DEBILES");
+    }
+
+    @Test
+    @DisplayName("CP-050-01-17 El trabajo pendiente trae las liquidaciones por decidir y sin pago, con los números de"
+            + " la tarjeta y antes que los errores (AP-536)")
+    void liquidacionesPendientes() throws Exception {
+        EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.prepararElCorte(escenario);
+        escenarios.cargarEstadoDeCuenta(escenario);
+        mvc.perform(post("/api/v1/cortes/" + escenario.corteId() + "/estado-cuenta/cruzar")
+                        .with(UsuariosDePrueba.sesion(usuarios, "ANALISTA"))
+                        .with(csrf()))
+                .andExpect(status().isOk());
+
+        Map<String, Object> semaforo = JsonPath.read(tarjeta(escenario), "$.estadoCuenta.semaforo");
+        int amarillo = (int) semaforo.get("amarillo");
+        int rojo = (int) semaforo.get("rojo");
+        assertThat(amarillo).isPositive();
+        assertThat(rojo).isPositive();
+        assertThat(pendientes(escenario))
+                .containsEntry("LIQUIDACIONES_POR_DECIDIR", amarillo)
+                .containsEntry("LIQUIDACIONES_SIN_PAGO", rojo);
+        assertThat(List.copyOf(pendientes(escenario).keySet()))
+                .startsWith("LIQUIDACIONES_POR_DECIDIR", "LIQUIDACIONES_SIN_PAGO");
+    }
+
+    private String tablero(Escenario escenario) throws Exception {
+        LocalDate desde = jdbc.queryForObject(
+                "SELECT fecha_desde FROM cortes WHERE id = ?", LocalDate.class, escenario.corteId());
+        return mvc.perform(get("/api/v1/dashboard")
+                        .param("semana", desde.toString())
+                        .with(UsuariosDePrueba.sesion(usuarios, "AUDITOR")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+    }
+
+    private Map<String, Object> tarjeta(Escenario escenario) throws Exception {
+        List<Map<String, Object>> tarjetas =
+                JsonPath.read(tablero(escenario), "$.tarjetas[?(@.corteId == " + escenario.corteId() + ")]");
+        return tarjetas.getFirst();
+    }
+
+    /** La cantidad de cada tipo de trabajo pendiente del corte, en el orden en que llega. */
+    private Map<String, Integer> pendientes(Escenario escenario) throws Exception {
+        List<Map<String, Object>> pendientes =
+                JsonPath.read(tablero(escenario), "$.trabajoPendiente[?(@.corteId == " + escenario.corteId() + ")]");
+        Map<String, Integer> porTipo = new LinkedHashMap<>();
+        pendientes.forEach(uno -> porTipo.put((String) uno.get("tipo"), (Integer) uno.get("cantidad")));
+        return porTipo;
     }
 
     @Test

@@ -114,6 +114,16 @@ public class AuditoriaRepository {
                 .single();
     }
 
+    /** Una acción del catálogo, con su nombre. */
+    public record AccionFila(String codigo, String descripcion) {}
+
+    /** El catálogo de acciones, por código. */
+    public List<AccionFila> acciones() {
+        return jdbc.sql("SELECT codigo, descripcion FROM acciones_auditoria ORDER BY codigo")
+                .query((fila, n) -> new AccionFila(fila.getString("codigo"), fila.getString("descripcion")))
+                .list();
+    }
+
     /** Por fecha y hora, y por id para que el orden sea estable. */
     public List<EventoFila> pagina(Filtros filtros, boolean ascendente, long desde, int cuantos) {
         Map<String, Object> parametros = new HashMap<>();

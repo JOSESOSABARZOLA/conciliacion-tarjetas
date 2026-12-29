@@ -466,13 +466,13 @@ public class ErrorConciliacionService {
                 .forEach(candidata -> ids.add(candidata.path("partida_erp_id").asLong()));
         List<LineaDeCobro> lineas = ingesta.lineasDeCobro(ids);
         if (ids.size() < 2 || lineas.size() != ids.size()) {
-            return VariasLineas.no("El error no tiene sus líneas de AX completas: reprocese el corte");
+            return VariasLineas.no("El error no tiene sus líneas del ERP completas: reprocese el corte");
         }
         if (lineas.stream().anyMatch(linea -> !linea.vigente())) {
-            return VariasLineas.no("Se cargó un reporte de AX más reciente: reprocese el corte antes de conciliarlo");
+            return VariasLineas.no("Se cargó un reporte del ERP más reciente: reprocese el corte antes de conciliarlo");
         }
         if (lineas.stream().anyMatch(linea -> !linea.identidadUnica())) {
-            return VariasLineas.no("Una de las líneas está repetida en el reporte de AX: no se suma");
+            return VariasLineas.no("Una de las líneas está repetida en el reporte del ERP: no se suma");
         }
         if (lineas.stream().anyMatch(linea -> linea.valor().compareTo(vale.valor()) == 0)) {
             return VariasLineas.no("Una de las líneas tiene el importe del vale: no es una partida en varias líneas");
@@ -572,10 +572,10 @@ public class ErrorConciliacionService {
         }
         LineaDeCobro linea = lineas.getFirst();
         if (!linea.vigente()) {
-            return Diferencia.no("Se cargó un reporte de AX más reciente: reprocese el corte antes de aceptarla");
+            return Diferencia.no("Se cargó un reporte del ERP más reciente: reprocese el corte antes de aceptarla");
         }
         if (!linea.identidadUnica()) {
-            return Diferencia.no("La cuenta por cobrar está repetida en el reporte de AX");
+            return Diferencia.no("La cuenta por cobrar está repetida en el reporte del ERP");
         }
         if (linea.valor().compareTo(vale.valor()) == 0) {
             return Diferencia.no("El vale y la cuenta por cobrar ya tienen el mismo importe: reprocese el corte");
@@ -682,7 +682,7 @@ public class ErrorConciliacionService {
         // AP-262 y AP-273: los datos recibidos no se corrigen en la solución
         motivos.put(
                 Accion.CORREGIR_VOUCHER,
-                "Los datos recibidos no se corrigen aquí: corrija el dato en AX, cargue el reporte nuevo y reprocese");
+                "Los datos recibidos no se corrigen aquí: corrija el dato en el ERP, cargue el reporte nuevo y reprocese");
         return Map.copyOf(motivos);
     }
 

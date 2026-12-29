@@ -6,6 +6,7 @@ import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService;
 import com.veris.conciliacion.batch.aplicacion.corrida.CorridaService.Reproceso;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.aplicacion.errores.CausaDeErrorQueryService.CausaDelError;
+import com.veris.conciliacion.batch.aplicacion.errores.CausaDeErrorQueryService.Parecido;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionQueryService;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionQueryService.ErrorDeLaBandeja;
 import com.veris.conciliacion.batch.aplicacion.errores.ErrorConciliacionQueryService.PaginaDeErrores;
@@ -187,6 +188,7 @@ public class ErrorController {
 
     /** Un error como lo devuelve la API, también al devolver un sobrante a errores. */
     public static ErrorResponse respuesta(ErrorDeLaBandeja error) {
+        Optional<Parecido> parecido = error.causa().flatMap(CausaDelError::parecido);
         return new ErrorResponse(
                 error.id(),
                 error.transaccionId(),
@@ -196,6 +198,8 @@ public class ErrorController {
                 texto(error.valorBanco()),
                 texto(error.valorErp()),
                 texto(error.diferencia()),
+                parecido.map(uno -> texto(uno.valor())).orElse(null),
+                parecido.map(uno -> texto(uno.diferencia())).orElse(null),
                 error.motivo(),
                 error.causa().map(causa -> causa.causa().name()).orElse(null),
                 diagnostico(error),

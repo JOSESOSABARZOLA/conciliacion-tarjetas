@@ -263,7 +263,7 @@ class FlujoDelPanelTest {
                         .value(
                                 "Hay 2 cuentas por cobrar en AX con el mismo lote, número de vale y autorización que este vale,"
                                         + " y las 2 tienen su importe. El motor no elige entre ellas."))
-                .andExpect(jsonPath("$.content[0].diagnostico.queHacer").value(startsWith("Busque en AX")));
+                .andExpect(jsonPath("$.content[0].diagnostico.queHacer").value(startsWith("Busque en el ERP")));
         mvc.perform(get("/api/v1/cortes/" + corteId + "/errores")
                         .param("motivo", "DIF_VALOR_CENTAVOS")
                         .with(analista))

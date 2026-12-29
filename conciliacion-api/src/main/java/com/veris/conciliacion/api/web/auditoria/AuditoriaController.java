@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 /**
- * La auditoría (SCR-017; HU-059, HU-040): los eventos, su detalle y su Excel (OPA-056 a OPA-058; AP-231). Solo para la
+ * La auditoría (SCR-017; HU-059, HU-040): los eventos, su detalle y su Excel (OPA-056 a OPA-058; AP-231) y las acciones (OPA-095). Solo para la
  * contadora, el auditor y el administrador.
  */
 @RestController
@@ -93,6 +93,14 @@ public class AuditoriaController {
                 detalle.antes().orElse(null),
                 detalle.despues().orElse(null),
                 detalle.contexto());
+    }
+
+    /** Las acciones para elegir en el filtro (OPA-095; AP-536). */
+    @GetMapping("/api/v1/auditoria/acciones")
+    public AccionesDeAuditoriaResponse acciones() {
+        return new AccionesDeAuditoriaResponse(auditoria.acciones().stream()
+                .map(accion -> new AccionesDeAuditoriaResponse.Accion(accion.codigo(), accion.descripcion()))
+                .toList());
     }
 
     @GetMapping("/api/v1/auditoria/export.xlsx")
