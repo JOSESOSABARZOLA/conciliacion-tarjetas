@@ -185,13 +185,8 @@ public final class EscenarioDeConciliacion {
     }
 
     private long cargarEstadoDeCuenta(String nombre, byte[] contenido) {
-        Long receptor = jdbc.queryForObject("SELECT id FROM bancos WHERE codigo = 'pichincha'", Long.class);
-        jdbc.update(
-                "INSERT INTO cuentas_bancarias (banco_id, numero_cuenta, descripcion) VALUES (?, ?, ?)"
-                        + " ON CONFLICT (banco_id, numero_cuenta) DO NOTHING",
-                receptor,
-                "CTA-SINTETICA-0001",
-                "Cuenta sintética de las pruebas");
+        // Sin dar de alta ninguna cuenta: la del banco receptor la registran las semillas, como en una base nueva
+        // (AP-540)
         long estado = recibido(nombre, TipoInsumo.ESTADO_CUENTA, contenido, "pichincha");
         assertThat(ingesta.validar(estado)).isEqualTo(EstadoArchivo.VALIDADO);
         ingesta.cargarEstadoCuenta(estado);

@@ -16,7 +16,10 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -230,6 +233,39 @@ class MigracionesTest {
                     .isTrue();
             assertThatThrownBy(() -> orden.executeQuery("SELECT clave_hash FROM usuarios"))
                     .hasMessageContaining("permission denied");
+        }
+    }
+
+    @Test
+    @DisplayName("AP-540 Una base nueva trae la cuenta del banco receptor de Diners, sin la que se rechaza su estado de"
+            + " cuenta")
+    void cuentaDelReceptorDeDiners() {
+        // La primera es la que toma la aplicación (CatalogoRepository.cuentaPrincipal); otras pruebas dan de alta más
+        assertThat(jdbc.queryForObject("""
+                        SELECT c.numero_cuenta FROM cuentas_bancarias c JOIN bancos b ON b.id = c.banco_id
+                        WHERE b.codigo = 'pichincha' AND c.es_principal AND c.activo ORDER BY c.id LIMIT 1
+                        """, String.class)).isEqualTo("Pichincha – cuenta principal");
+    }
+
+    @Test
+    @DisplayName(
+            "AP-540 Volver a aplicar las semillas no añade otra cuenta a un banco que ya tiene una, aunque sea otra")
+    void semillasSinRepetirLaCuenta() throws SQLException {
+        try (Connection conexion = BaseDeDatosDePrueba.conexionDelDueno()) {
+            conexion.setAutoCommit(false);
+            JdbcTemplate dueno = new JdbcTemplate(new SingleConnectionDataSource(conexion, true));
+            try {
+                dueno.execute("SET LOCAL search_path TO conciliacion");
+                dueno.update("UPDATE cuentas_bancarias SET numero_cuenta = 'CTA-SINTETICA-' || id");
+                Integer antes = dueno.queryForObject("SELECT count(*) FROM cuentas_bancarias", Integer.class);
+
+                ScriptUtils.executeSqlScript(conexion, new ClassPathResource("db/migration/R__catalogos.sql"));
+
+                assertThat(dueno.queryForObject("SELECT count(*) FROM cuentas_bancarias", Integer.class))
+                        .isEqualTo(antes);
+            } finally {
+                conexion.rollback();
+            }
         }
     }
 

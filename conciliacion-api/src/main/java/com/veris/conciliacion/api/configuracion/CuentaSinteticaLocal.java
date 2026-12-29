@@ -11,7 +11,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Solo en el perfil {@code local}: da de alta una cuenta sintética del banco receptor de Diners, para cargar el estado
- * de cuenta sintético (AP-226). No es una cuenta real: la real llega con una migración, con el dato de VERIS.
+ * de cuenta sintético (AP-226). No es una cuenta real. Fuera de {@code local}, la cuenta la registran las semillas
+ * (AP-540).
  */
 @Component
 @Profile("local")
