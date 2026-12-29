@@ -54,6 +54,7 @@ CREATE SCHEMA IF NOT EXISTS conciliacion AUTHORIZATION conciliacion_owner;
 - Las tablas las crea la aplicación al arrancar, con el rol dueño (Flyway). No se crean a mano.
 - La aplicación trabaja con `conciliacion_app`. El rol de lectura no ve las huellas de las contraseñas (V012).
 - No hacen falta extensiones.
+- La cuenta de Banco Pichincha, donde acredita Diners, la registra la aplicación al arrancar con el nombre «Pichincha – cuenta principal». Es una etiqueta: no hace falta el número real (AP-540).
 - El contenedor del backend debe poder llegar al servidor de base de datos.
 
 En el `.env`: `SPRING_DATASOURCE_URL=jdbc:postgresql://<servidor>:<puerto>/conciliacion`, más los usuarios y las claves de los dos roles (§5).

@@ -1,5 +1,5 @@
 -- R__catalogos.sql — semillas repetibles (DEC-013 §2.5): marcas, motivos, acciones de auditoría, el usuario
--- SISTEMA y los 8 bancos. Insertan o actualizan por código: volver a aplicarlas no duplica nada.
+-- SISTEMA, los 8 bancos y la cuenta del receptor de Diners. Insertan o actualizan por código: volver a aplicarlas no duplica nada.
 -- Reversión: volver a la versión anterior de este archivo; Flyway la aplica de nuevo. No borra filas.
 INSERT INTO marcas (codigo, nombre, tipo) VALUES
   ('VISA','Visa','MARCA'), ('MASTERCARD','Mastercard','MARCA'), ('DINERS','Diners','MARCA'),
@@ -83,3 +83,14 @@ INSERT INTO bancos (codigo, nombre, es_adquirente, es_receptor, marcas, registra
 ON CONFLICT (codigo) DO UPDATE SET nombre = EXCLUDED.nombre, es_adquirente = EXCLUDED.es_adquirente,
   es_receptor = EXCLUDED.es_receptor, marcas = EXCLUDED.marcas,
   registra_factura_comision = EXCLUDED.registra_factura_comision;
+
+-- La cuenta del banco receptor de Diners (AP-540). Sin una cuenta registrada, la aplicación rechaza el estado de cuenta.
+-- El número es solo una etiqueta: no se compara con el archivo ni entra en ningún cálculo, así que no se pide ni se
+-- guarda el real. Va aquí y no en una V: los bancos los crea este archivo, que Flyway aplica después de todas las V.
+-- Si el banco ya tiene una cuenta, aunque sea otra, no se añade ni se cambia nada.
+-- Reversión: quitar esta sentencia no borra la cuenta. Solo el líder técnico, y solo si ningún movimiento la usa:
+--   DELETE FROM cuentas_bancarias WHERE numero_cuenta = 'Pichincha – cuenta principal';
+INSERT INTO cuentas_bancarias (banco_id, numero_cuenta, descripcion)
+SELECT b.id, 'Pichincha – cuenta principal', 'Donde acredita Diners. Es una etiqueta, no un número de cuenta'
+FROM bancos b
+WHERE b.codigo = 'pichincha' AND NOT EXISTS (SELECT 1 FROM cuentas_bancarias c WHERE c.banco_id = b.id);
