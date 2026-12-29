@@ -413,7 +413,7 @@ public class ArchivosDeRechazadosService {
      */
     private static String reglaDelCruce(CuentaConciliadaFila conciliada) {
         String como = switch (conciliada.regla()) {
-            case CruceService.REGLA_VARIAS_LINEAS -> "varias líneas de AX que juntas suman el vale";
+            case CruceService.REGLA_VARIAS_LINEAS -> "varias líneas del ERP que juntas suman el vale";
             case CruceService.REGLA_DIFERENCIA_IMPORTE_DEL_VALE, CruceService.REGLA_DIFERENCIA_IMPORTE_DE_AX ->
                 "una persona aceptó la diferencia de valor";
             case CrucePropuestoService.REGLA_DE_LA_ELECCION -> "una persona eligió la cuenta por cobrar";
