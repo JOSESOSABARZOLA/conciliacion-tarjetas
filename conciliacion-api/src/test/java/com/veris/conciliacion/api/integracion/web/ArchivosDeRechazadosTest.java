@@ -444,6 +444,37 @@ class ArchivosDeRechazadosTest {
     }
 
     @Test
+    @DisplayName(
+            "CP-052-01-25 Las líneas de un vale conciliado en varias salen entre las procesadas y lo explican, y el"
+                    + " resumen las cuenta, con el nombre ERP (AP-539)")
+    void procesadasEnVariasLineas() throws Exception {
+        EscenarioDeConciliacion escenarios = escenarios();
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.cargarReporteConUnaEnVariasLineas(escenario);
+        escenarios.conciliar(escenario);
+        long error = jdbc.queryForObject(
+                "SELECT min(id) FROM errores_conciliacion WHERE corte_id = ? AND motivo = 'PARTIDA_EN_VARIAS_LINEAS'",
+                Long.class,
+                escenario.corteId());
+        mvc.perform(post("/api/v1/errores/acciones")
+                        .with(UsuariosDePrueba.sesion(usuarios, ANALISTA))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"errorIds\":[" + error + "],\"accion\":\"CONCILIAR_VARIAS_LINEAS\","
+                                + "\"parametros\":{\"justificacion\":\"Caja lo registró en dos líneas\"}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aplicados[0].errorId").value(error));
+
+        String regla = "Regla partida-en-varias-lineas: varias líneas del ERP que juntas suman el vale";
+        byte[] libro = descargar(escenario, PROCESADOS, "FuncionesAx_Procesados_");
+        assertThat(filas(libro))
+                .extracting(fila -> fila.get(NOVEDAD))
+                .filteredOn(novedad -> novedad.endsWith(regla))
+                .hasSize(2);
+        assertThat(resumen(libro).get(regla).get(1)).isEqualTo("2");
+    }
+
+    @Test
     @DisplayName("CP-052-01-18 El vale con otra fecha en AX cuya propuesta rechaza una persona sale como SOLO_FECHA en"
             + " los dos archivos (AP-402)")
     void rechazadoPorLaFecha() throws Exception {
