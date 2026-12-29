@@ -1,3 +1,5 @@
+import { Provider, signal } from '@angular/core';
+import { CorteActual } from '../corte/corte-actual';
 import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -159,10 +161,11 @@ const CON_VARIAS: LiquidacionContraEstadoDeCuenta = {
 /** La vista con la liquidación de varias acreditaciones y sus créditos posibles (AP-296). */
 const POR_REVISAR: EstadoDeCuenta = { ...VISTA, liquidaciones: [PROPUESTA, CON_VARIAS, CON_OTRO_MONTO] };
 
-async function abrir(opera: boolean, vista: EstadoDeCuenta = VISTA) {
+async function abrir(opera: boolean, vista: EstadoDeCuenta = VISTA, otros: Provider[] = []) {
   await TestBed.configureTestingModule({
     imports: [EstadoCuenta],
     providers: [
+      ...otros,
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -1134,6 +1137,21 @@ describe('EstadoCuenta: el rediseño (UXS-07; incremento 4b)', () => {
     // Con la etapa lista y créditos por elegir, solo «Ir a conciliar»
     const lista = await abrir(true, conDosPorRevisar);
     expect(rellenas(lista.elemento)).toEqual(['Ir a conciliar con las cuentas por cobrar']);
+  });
+
+  it('CP-RNF070-310 con el corte ya conciliado y una por revisar, la principal es «Revisar» y no se manda a conciliar otra vez (F1)', async () => {
+    const corte = signal({ etapas: { conciliada: true } });
+    const { elemento } = await abrir(true, {
+      ...POR_REVISAR,
+      resumen: { ...VISTA.resumen, bancoListo: true, colisiones: 1 },
+      liquidaciones: [CON_VARIAS],
+    }, [{ provide: CorteActual, useValue: { corte, recargar: () => Promise.resolve(null) } }]);
+    const rellenas = Array.from(elemento.querySelectorAll('.mat-mdc-unelevated-button')).map((uno) => uno.textContent?.trim());
+    expect(rellenas).toEqual(['Revisar']);
+    const etapa = elemento.querySelector('conc-etapa-banco') as HTMLElement;
+    expect(etapa.textContent).toContain('El corte ya se concilió con las cuentas por cobrar');
+    expect(etapa.querySelector('h2')?.textContent).toContain('Conciliado · 1 por revisar');
+    expect(etapa.querySelector('a')).toBeNull();
   });
 
   it('CP-RNF070-258 al elegir liquidaciones, la rellena es la de la selección (N03)', async () => {

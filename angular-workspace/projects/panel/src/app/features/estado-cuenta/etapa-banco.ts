@@ -24,6 +24,8 @@ export class EtapaBanco {
   readonly trabajando = input(false);
   /** Si la acción de la etapa es la principal de la pantalla (N03). */
   readonly conPrincipal = input(true);
+  /** Si el corte ya se concilió con las cuentas por cobrar: con alguna por revisar, no se manda a conciliar otra vez. */
+  readonly conciliado = input(false);
   /** Las que no entraron en el último bloque, con su motivo. */
   readonly omitidos = input<ConfirmacionEnBloque['omitidos']>([]);
 

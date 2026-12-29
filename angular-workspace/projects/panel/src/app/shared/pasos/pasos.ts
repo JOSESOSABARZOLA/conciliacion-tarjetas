@@ -150,7 +150,7 @@ export function mostrarLaSeccion(id: string): void {
       min-width: 0;
     }
     .flecha {
-      transition: transform 150ms ease;
+      transition: transform var(--conc-duracion-corta) var(--conc-curva);
     }
     .linea[aria-expanded='true'] .flecha {
       transform: rotate(90deg);

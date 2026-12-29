@@ -45,7 +45,7 @@ import { hasta, PUNTOS_DE_CORTE } from '../medidas/medidas';
       <div class="campos" [id]="idDeLosCampos" [hidden]="estrecha() && !abiertos()">
         <ng-content />
         @if (activos().length > 0) {
-          <button mat-button type="button" class="limpiar" (click)="limpiar.emit()">Limpiar filtros</button>
+          <button mat-button type="button" class="limpiar" (click)="limpiarTodos()">Limpiar filtros</button>
         }
       </div>
       @if (quitables() && activos().length > 0) {
@@ -161,6 +161,20 @@ export class Filtros {
     return `${activos.length === 1 ? '1 filtro activo' : `${activos.length} filtros activos`}: ${activos.join(' · ')}`;
   });
 
+  /** Avisa a la pantalla y deja el foco en el primer filtro: el botón desaparece al no quedar ninguno (DESIGN.md, Filtros). */
+  protected limpiarTodos(): void {
+    this.limpiar.emit();
+    afterNextRender(() => this.enfocarElPrimerFiltro(), { injector: this.inyector });
+  }
+
+  private enfocarElPrimerFiltro(): void {
+    const raiz = this.anfitrion.nativeElement;
+    const destino =
+      raiz.querySelector<HTMLElement>('.plegar') ??
+      raiz.querySelector<HTMLElement>('.campos input, .campos [role="combobox"], .campos button');
+    destino?.focus();
+  }
+
   /**
    * Avisa a la pantalla y, cuando la lista de chips se redibuja, deja el foco en el chip que ocupa su lugar, en el
    * anterior si era el último o, sin chips, en el primer campo: nunca se pierde en la página (2.4.3).
@@ -169,17 +183,13 @@ export class Filtros {
     this.quitar.emit(indice);
     afterNextRender(
       () => {
-        const raiz = this.anfitrion.nativeElement;
-        const chips = Array.from(
-          raiz.querySelectorAll<HTMLElement>('.aplicado'),
-        );
-        const destino =
-          chips[Math.min(indice, chips.length - 1)] ??
-          raiz.querySelector<HTMLElement>('.plegar') ??
-          raiz.querySelector<HTMLElement>(
-            '.campos input, .campos [role="combobox"], .campos button',
-          );
-        destino?.focus();
+        const chips = Array.from(this.anfitrion.nativeElement.querySelectorAll<HTMLElement>('.aplicado'));
+        const destino = chips[Math.min(indice, chips.length - 1)];
+        if (destino) {
+          destino.focus();
+        } else {
+          this.enfocarElPrimerFiltro();
+        }
       },
       { injector: this.inyector },
     );

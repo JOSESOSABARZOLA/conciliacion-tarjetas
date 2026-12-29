@@ -148,6 +148,12 @@ export class Tablero implements OnInit {
       };
     }),
   );
+  /** Si algún liquidador tiene una liquidación sin resolver en su estado de cuenta, según los conteos del servidor. */
+  protected readonly conDecisionesDelBanco = computed(() =>
+    (this.tablero()?.tarjetas ?? []).some(
+      ({ estadoCuenta }) => estadoCuenta !== null && (estadoCuenta.semaforo.rojo > 0 || estadoCuenta.semaforo.amarillo > 0),
+    ),
+  );
   protected readonly sinTarjetas = computed(() => this.tablero()?.tarjetas.length === 0);
   /** Si falla, se conservan los últimos datos buenos (SCR-002 §5.7). */
   protected readonly diagnosticoDelFallo = computed<Diagnostico>(() => ({

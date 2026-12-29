@@ -137,4 +137,21 @@ describe('Tablero', () => {
 
     expect(elemento.querySelector('[role="alert"]')?.textContent).toContain('No se pudo actualizar el estado.');
   });
+
+  it('CP-RNF070-311 las liquidaciones por decidir se anuncian aunque no haya otro trabajo, y los conteos llevan a su pestaña (F2, F17)', async () => {
+    const { elemento, http, estable } = await abrir();
+    const estadoCuenta = { liquidaciones: 3, conciliadas: 1, semaforo: { verde: 1, amarillo: 1, rojo: 1, gris: 0 } };
+    http.expectOne((peticion) => peticion.url === '/api/v1/dashboard').flush({
+      ...CON_UN_CORTE,
+      tarjetas: [{ ...CON_UN_CORTE.tarjetas[0], estadoCuenta }],
+      trabajoPendiente: [],
+    });
+    await estable();
+    http.match(() => true);
+    const pendiente = elemento.querySelector('[aria-labelledby="titulo-pendiente"]') as HTMLElement;
+    expect(pendiente.querySelector('.decisiones-del-banco')?.textContent).toContain('véalas en la columna «Estado de cuenta»');
+    const conteos = Array.from(elemento.querySelectorAll('.salud tbody td.numero'));
+    expect(conteos.map((conteo) => conteo.querySelector('a')?.getAttribute('href') ?? null)).toEqual(['/cortes/7/errores', null, null]);
+    expect(conteos.map((conteo) => conteo.textContent?.trim())).toEqual(['5', '0', '0']);
+  });
 });

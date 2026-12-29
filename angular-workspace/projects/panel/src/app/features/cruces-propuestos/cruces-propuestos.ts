@@ -213,6 +213,10 @@ const LISTA_EN_LA_DIRECCION = {
     .desplegar[aria-expanded='true'] conc-icono {
       transform: rotate(90deg);
     }
+    .motivo {
+      font: var(--conc-tipo-ayuda);
+      color: var(--conc-texto-secundario);
+    }
     .lote-del-cruce {
       font-size: var(--conc-tamano-ayuda);
       color: var(--conc-texto-secundario);

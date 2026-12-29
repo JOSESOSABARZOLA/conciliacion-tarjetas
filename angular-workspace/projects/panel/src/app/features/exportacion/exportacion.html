@@ -43,6 +43,16 @@
                 <conc-icono nombre="descargar" />
                 {{ descargando() === archivo.id ? 'Preparando…' : 'Descargar' }}
               </button>
+              @if (actua()) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [attr.aria-label]="'Marcar entregado ' + archivo.nombre"
+                  (click)="entregar(archivo)"
+                >
+                  Marcar entregado
+                </button>
+              }
             </li>
           }
         </ul>

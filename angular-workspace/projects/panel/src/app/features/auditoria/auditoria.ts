@@ -146,6 +146,7 @@ export class Auditoria implements OnInit {
   private readonly router = inject(Router);
   private readonly descargas = inject(DescargaArchivoService);
   private readonly enLaDireccion = leerLista(this.ruta.snapshot.queryParamMap, LISTA_EN_LA_DIRECCION);
+  private ultimoPedido = 0;
   /** Las filas por página, en la dirección (N10). */
   protected readonly tamanos = TAMANOS_DE_PAGINA;
   private readonly tamano = signal(this.enLaDireccion.tamano);
@@ -256,7 +257,12 @@ export class Auditoria implements OnInit {
     return [{ texto: 'Filtrar por este evento', ejecutar: () => void this.filtrarPorEvento(evento) }];
   }
 
+  /** Aplica los filtros: una lista o una fecha, al cambiar; el texto, con Intro o al salir del campo. */
   protected async buscar(): Promise<void> {
+    // Una fecha a medio escribir no es un filtro: el campo dice qué falta
+    if (this.filtros.invalid) {
+      return;
+    }
     this.aplicados.set(this.leerFiltros());
     this.detalle.set(null);
     await this.verPagina(0);
@@ -314,11 +320,18 @@ export class Auditoria implements OnInit {
         ),
       });
     }
+    // Los filtros se aplican al cambiar: la respuesta de una búsqueda anterior no pisa la última
+    const pedido = ++this.ultimoPedido;
     try {
-      this.pagina.set(await firstValueFrom(this.api.buscar(this.aplicados(), numero, this.tamano(), this.orden())));
-      this.error.set(null);
+      const pagina = await firstValueFrom(this.api.buscar(this.aplicados(), numero, this.tamano(), this.orden()));
+      if (pedido === this.ultimoPedido) {
+        this.pagina.set(pagina);
+        this.error.set(null);
+      }
     } catch (error) {
-      this.error.set(diagnosticoDe(error));
+      if (pedido === this.ultimoPedido) {
+        this.error.set(diagnosticoDe(error));
+      }
     }
   }
 

@@ -140,18 +140,14 @@ export function migasDe(raiz: ActivatedRouteSnapshot, corte?: CorteConocido): Mi
   }
   const corteId = ruta.paramMap.get('corteId');
   const esElCorte = ruta.routeConfig?.path === 'cortes/:corteId' || ruta.data['esElCorte'] === true;
-  const migas: Miga[] = [
-    { texto: 'Resumen', ruta: ['/dashboard'] },
-    { texto: corteId && corte ? corte.liquidador : modulo, ruta: null },
-  ];
-  if (corteId) {
-    // Las fechas de sus vales, no la semana calculada (AP-442)
-    const nombre = corte ? nombreDelCorte(corte) : `Corte ${corteId}`;
-    migas.push({ texto: nombre, ruta: esElCorte ? null : ['/cortes', corteId] });
-    if (esElCorte) {
-      return migas;
-    }
+  const pantalla: Miga = { texto: ruta.title ?? '', ruta: null };
+  if (!corteId) {
+    return [{ texto: 'Resumen', ruta: ['/dashboard'] }, { texto: modulo, ruta: null }, pantalla];
   }
-  migas.push({ texto: ruta.title ?? '', ruta: null });
-  return migas;
+  // Cortes › Liquidador · periodo › Pestaña (DESIGN.md, Migas), con las fechas de sus vales, no la semana calculada (AP-442)
+  const nombre = corte ? `${corte.liquidador} · ${nombreDelCorte(corte).toLowerCase()}` : `Corte ${corteId}`;
+  const cortes: Miga = { texto: 'Cortes', ruta: ['/cortes'] };
+  return esElCorte
+    ? [cortes, { texto: nombre, ruta: null }]
+    : [cortes, { texto: nombre, ruta: ['/cortes', corteId] }, pantalla];
 }

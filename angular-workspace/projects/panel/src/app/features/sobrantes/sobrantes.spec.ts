@@ -74,18 +74,45 @@ describe('Sobrantes', () => {
     expect(boton(filas[1], 'Devolver a errores')).toBeUndefined();
   });
 
-  it('CP-RNF070-141 la casilla de un sobrante que no se puede elegir dice por qué y no se marca (UXV-16)', async () => {
+  it('CP-RNF070-141 la casilla de un sobrante que no se puede elegir dice por qué, a la vista, y la fila elegida se resalta (F12, F13)', async () => {
     const { http, estable, elemento } = await abrir('7');
     http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush(PAGINA);
     await estable();
 
-    const casilla = elemento.querySelectorAll('tbody tr')[1].querySelector('input[type="checkbox"]') as HTMLInputElement;
+    const [registrado, anulado] = Array.from(elemento.querySelectorAll('tbody tr'));
+    const casilla = anulado.querySelector('input[type="checkbox"]') as HTMLInputElement;
     expect(casilla.getAttribute('aria-disabled')).toBe('true');
     const motivo = document.getElementById(casilla.getAttribute('aria-describedby') ?? '');
-    expect(motivo?.textContent?.trim()).toBe('Solo se eligen los sobrantes registrados.');
+    expect(motivo?.textContent).toBe('Solo se elige si está registrado.');
+    expect(motivo?.classList).not.toContain('solo-lector');
     casilla.click();
     await estable();
-    expect(elemento.querySelector('[aria-label^="Acciones sobre"]')).toBeNull();
+    expect(anulado.classList).not.toContain('elegida');
+    expect(registrado.classList).not.toContain('elegida');
+    (registrado.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+    await estable();
+    expect(registrado.classList).toContain('elegida');
+  });
+
+  it('CP-RNF070-309 derivar avisa, antes de confirmar, de los que tienen algo que revisar (F3)', async () => {
+    const { http, estable, elemento } = await abrir('7');
+    const conCandidata: Sobrante = {
+      ...REGISTRADO,
+      id: 11,
+      verificacion: { sinCruce: true, sinCuentaPorCobrar: false, sinPropuestaDebil: true },
+    };
+    http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush({ ...PAGINA, content: [REGISTRADO, conCandidata] });
+    await estable();
+    elemento.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]').forEach((casilla) => casilla.click());
+    await estable();
+    boton(elemento.querySelector('conc-barra-de-seleccion') as HTMLElement, 'Derivar a otras cuentas por pagar').click();
+    await estable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    expect(dialogo.textContent).toContain('Revise antes el sobrante 11');
+    const datos = Array.from(dialogo.querySelectorAll('dd')).map((dato) => dato.textContent);
+    expect(datos[0]).not.toContain('Revisar');
+    expect(datos[1]).toContain('Revisar: hay una cuenta por cobrar candidata');
+    http.expectNone('/api/v1/sobrantes/derivar');
   });
 
   it('CP-039-02-3 devolver a errores pide el motivo y avisa el error nuevo', async () => {

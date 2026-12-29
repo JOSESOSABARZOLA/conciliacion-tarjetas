@@ -57,26 +57,27 @@ function responderElCorte(): void {
 }
 
 describe('Migas (CUI-33)', () => {
-  it('una pantalla de un corte nombra al liquidador y las fechas del corte, y lleva al corte', async () => {
+  it('CP-RNF070-307 una pantalla de un corte dice Cortes, el liquidador con sus fechas y la pestaña, y lleva a la lista y al corte (F14)', async () => {
     await ir('/errores/7');
     responderElCorte();
-    expect(migas()).toEqual(['Resumen', 'Diners Club', 'Corte del 12 al 16-nov-2026', 'Errores del corte']);
+    expect(migas()).toEqual(['Cortes', 'Diners Club · corte del 12 al 16-nov-2026', 'Errores del corte']);
+    expect((fixture.nativeElement as HTMLElement).querySelector('a[href="/cortes"]')?.textContent?.trim()).toBe('Cortes');
     const enlace = (fixture.nativeElement as HTMLElement).querySelector('a[href="/cortes/7"]');
-    expect(enlace?.textContent?.trim()).toBe('Corte del 12 al 16-nov-2026');
+    expect(enlace?.textContent?.trim()).toBe('Diners Club · corte del 12 al 16-nov-2026');
   });
 
   it('en el propio corte, el corte es la última miga', async () => {
     await ir('/cortes/7');
     responderElCorte();
-    expect(migas()).toEqual(['Resumen', 'Diners Club', 'Corte del 12 al 16-nov-2026']);
+    expect(migas()).toEqual(['Cortes', 'Diners Club · corte del 12 al 16-nov-2026']);
   });
 
-  it('mientras llega el corte, o si no llega, se queda el módulo y el número del corte', async () => {
+  it('mientras llega el corte, o si no llega, se queda el número del corte', async () => {
     await ir('/errores/7');
-    expect(migas()).toEqual(['Resumen', 'Conciliación', 'Corte 7', 'Errores del corte']);
+    expect(migas()).toEqual(['Cortes', 'Corte 7', 'Errores del corte']);
     http.expectOne('/api/v1/cortes/7').flush(null, { status: 500, statusText: 'Error' });
     http.expectOne('/api/v1/bancos').flush(BANCOS);
-    expect(migas()).toEqual(['Resumen', 'Conciliación', 'Corte 7', 'Errores del corte']);
+    expect(migas()).toEqual(['Cortes', 'Corte 7', 'Errores del corte']);
   });
 
   it('el mismo corte se pide una sola vez, aunque se cambie de pantalla', async () => {
@@ -84,7 +85,7 @@ describe('Migas (CUI-33)', () => {
     responderElCorte();
     await ir('/cortes/7/estado-cuenta');
     http.expectNone('/api/v1/cortes/7');
-    expect(migas()).toEqual(['Resumen', 'Diners Club', 'Corte del 12 al 16-nov-2026', 'Estado de cuenta']);
+    expect(migas()).toEqual(['Cortes', 'Diners Club · corte del 12 al 16-nov-2026', 'Estado de cuenta']);
   });
 
   it('una pantalla sin corte va directa a su título, sin pedir nada', async () => {

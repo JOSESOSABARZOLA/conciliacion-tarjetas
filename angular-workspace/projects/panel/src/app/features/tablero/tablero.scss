@@ -10,6 +10,10 @@
   line-height: var(--conc-interlinea-ayuda);
 }
 
+.decisiones-del-banco {
+  margin: var(--conc-espacio-3) 0 0;
+}
+
 .salud {
   // Los títulos de las columnas se parten en dos líneas para que la tabla quepa a 1440 px.
   thead th {

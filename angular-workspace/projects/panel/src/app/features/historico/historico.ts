@@ -56,7 +56,7 @@ const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Los filtros y la página en la dirección (UXD-24): «Atrás», recargar o compartir el enlace devuelven la búsqueda.
- * `buscado` distingue la búsqueda sin filtros de la pantalla recién abierta. Lo que no se reconoce se ignora (DEC-014).
+ * Lo que no se reconoce se ignora (DEC-014).
  */
 const LISTA_EN_LA_DIRECCION = {
   liquidador: { tipo: 'patron', parametro: 'liquidador', patron: /^\d{1,9}$/ },
@@ -65,7 +65,6 @@ const LISTA_EN_LA_DIRECCION = {
   tipo: { tipo: 'opcion', parametro: 'tipo', opciones: ['', ...Object.keys(NOMBRE_DEL_TIPO)] },
   estado: { tipo: 'patron', parametro: 'estado', patron: /^[A-Z_]{1,40}$/ },
   texto: { tipo: 'texto', parametro: 'texto', largo: 200 },
-  buscado: { tipo: 'opcion', parametro: 'buscado', opciones: ['', 'si'] },
   orden: { tipo: 'opcion', parametro: 'sort', opciones: ['fecha,desc', 'fecha,asc'] },
   tamano: { tipo: 'numero', parametro: 'size', opciones: TAMANOS_DE_PAGINA },
   pagina: { tipo: 'pagina', parametro: 'page' },
@@ -135,6 +134,7 @@ export class Historico implements OnInit {
   private readonly router = inject(Router);
   private readonly descargas = inject(DescargaArchivoService);
   private readonly enLaDireccion = leerLista(this.ruta.snapshot.queryParamMap, LISTA_EN_LA_DIRECCION);
+  private ultimoPedido = 0;
   /** Las filas por página, en la dirección (N10). */
   protected readonly tamanos = TAMANOS_DE_PAGINA;
   private readonly tamano = signal(this.enLaDireccion.tamano);
@@ -164,8 +164,6 @@ export class Historico implements OnInit {
   protected readonly estadosDelTipo = signal<{ codigo: string; nombre: string }[]>([]);
   /** Los filtros de la última búsqueda: los usa el Excel. */
   private readonly aplicados = signal<FiltrosDelHistorico>(this.filtrosDeLaApi());
-  /** Si ya se buscó: antes, «Elija los filtros y busque» (UXS-14). */
-  protected readonly buscado = signal(false);
   /** Los filtros de la última búsqueda, en palabras, para el resumen de `conc-filtros`. */
   protected readonly activos = computed(() => {
     const aplicados = this.aplicados();
@@ -208,7 +206,7 @@ export class Historico implements OnInit {
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     }
-    // La dirección manda: se ponen sus filtros y, si trae una búsqueda, se repite
+    // La dirección manda: se ponen sus filtros y se busca con ellos
     const enLaDireccion = this.enLaDireccion;
     const tipo = enLaDireccion.tipo as TipoDelHistorico | '';
     this.filtros.patchValue({
@@ -221,15 +219,8 @@ export class Historico implements OnInit {
     if (enLaDireccion.estado && this.estadosDelTipo().some((estado) => estado.codigo === enLaDireccion.estado)) {
       this.filtros.controls.estado.setValue(enLaDireccion.estado);
     }
-    const conBusqueda =
-      enLaDireccion.buscado === 'si' ||
-      [enLaDireccion.liquidador, enLaDireccion.desde, enLaDireccion.hasta, enLaDireccion.estado].some((valor) => valor !== null) ||
-      tipo !== '' ||
-      enLaDireccion.texto !== '';
-    if (conBusqueda) {
-      this.aplicados.set(this.filtrosDeLaApi());
-      await this.verPagina(enLaDireccion.pagina, false);
-    }
+    this.aplicados.set(this.filtrosDeLaApi());
+    await this.verPagina(enLaDireccion.pagina, false);
   }
 
   /** Descarga el Excel de la última búsqueda; si falla, se explica (UXA-21). */
@@ -307,7 +298,12 @@ export class Historico implements OnInit {
     }
   }
 
+  /** Aplica los filtros: una lista o una fecha, al cambiar; el texto, con Intro o al salir del campo. */
   protected async buscar(): Promise<void> {
+    // Una fecha a medio escribir no es un filtro: el campo dice qué falta
+    if (this.filtros.invalid) {
+      return;
+    }
     this.aplicados.set(this.filtrosDeLaApi());
     await this.verPagina(0);
   }
@@ -325,7 +321,6 @@ export class Historico implements OnInit {
           tipo: aplicados.tipo ?? '',
           estado: aplicados.estado || null,
           texto: aplicados.texto ?? '',
-          buscado: 'si',
           orden: this.orden(),
           tamano: this.tamano(),
           pagina,
@@ -357,15 +352,21 @@ export class Historico implements OnInit {
   }
 
   protected async verPagina(numero: number, escribir = true): Promise<void> {
-    this.buscado.set(true);
     if (escribir) {
       this.escribirEnLaDireccion(numero);
     }
+    // Los filtros se aplican al cambiar: la respuesta de una búsqueda anterior no pisa la última
+    const pedido = ++this.ultimoPedido;
     try {
-      this.pagina.set(await firstValueFrom(this.api.buscar(this.aplicados(), numero, this.tamano(), this.orden())));
-      this.error.set(null);
+      const pagina = await firstValueFrom(this.api.buscar(this.aplicados(), numero, this.tamano(), this.orden()));
+      if (pedido === this.ultimoPedido) {
+        this.pagina.set(pagina);
+        this.error.set(null);
+      }
     } catch (error) {
-      this.error.set(diagnosticoDe(error));
+      if (pedido === this.ultimoPedido) {
+        this.error.set(diagnosticoDe(error));
+      }
     }
   }
 }

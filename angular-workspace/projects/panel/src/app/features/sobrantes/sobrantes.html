@@ -52,7 +52,7 @@
       }
     } @else {
       <div class="caja-tabla caja-tabla--larga">
-        <!-- Lo que decide, primero; los textos largos, completos y al final (UXC-34; AP-489) -->
+        <!-- Lo que decide, primero; el texto contable, junto a la fecha: dice de qué vale es (F4 del cierre) -->
         <table class="tabla tabla--financiera" [class.tabla--con-casilla]="puedeOperar()">
           <caption class="solo-lector">Sobrantes ({{ resultado.totalElements }})</caption>
           <thead>
@@ -61,12 +61,13 @@
                 <th scope="col"><span class="solo-lector">Elegir</span></th>
               }
               <th scope="col" conc-ordenable campo="fecha" primero="desc" [orden]="orden()" (ordenar)="ordenar($event)">Fecha</th>
+              <th scope="col">Texto contable</th>
               <th scope="col" class="numero" conc-ordenable campo="valor" primero="desc" [orden]="orden()" (ordenar)="ordenar($event)">Valor (USD)</th>
               <th scope="col">Estado</th>
+              <!-- Antes que el liquidador y el documento: se lee completa a 1440 px sin desplazar la tabla (M18) -->
+              <th scope="col">Verificación</th>
               <th scope="col">Liquidador</th>
               <th scope="col">Documento del ERP</th>
-              <th scope="col">Verificación</th>
-              <th scope="col">Texto contable</th>
               @if (puedeOperar()) {
                 <th scope="col" class="fija-al-final">Acciones</th>
               }
@@ -74,7 +75,7 @@
           </thead>
           <tbody>
             @for (sobrante of resultado.content; track sobrante.id) {
-              <tr [attr.data-sobrante]="sobrante.id">
+              <tr [class.elegida]="seleccion().has(sobrante.id)" [attr.data-sobrante]="sobrante.id">
                 @if (puedeOperar()) {
                   <td>
                     <mat-checkbox
@@ -85,20 +86,15 @@
                       (change)="elegir(sobrante, $event.checked)"
                       [aria-label]="'Elegir el sobrante ' + sobrante.id"
                     />
-                    @if (sobrante.estado !== 'REGISTRADO') {
-                      <span [id]="'motivo-elegir-sobrante-' + sobrante.id" class="solo-lector">
-                        Solo se eligen los sobrantes registrados.
-                      </span>
-                    }
                   </td>
                 }
                 <td class="fecha">{{ sobrante.fecha | fecha }}</td>
+                <td><div class="en-dos-lineas texto-contable">{{ sobrante.textoTransaccion }}</div></td>
                 <td class="numero"><conc-importe [valor]="sobrante.valor" [moneda]="false" /></td>
                 <td><conc-estado dominio="sobrante" [codigo]="sobrante.estado" /></td>
+                <td><div class="en-dos-lineas verificacion">{{ verificacion(sobrante) }}</div></td>
                 <td>{{ sobrante.bancoLiquidador }}</td>
                 <td class="mono">{{ sobrante.numeroDiarioAx ?? '—' }}</td>
-                <td><div class="en-dos-lineas">{{ verificacion(sobrante) }}</div></td>
-                <td class="mono">{{ sobrante.textoTransaccion }}</td>
                 @if (puedeOperar()) {
                   <td class="acciones fija-al-final">
                     @if (sobrante.estado === 'REGISTRADO') {
@@ -107,6 +103,9 @@
                         (click)="devolver(sobrante)">
                         Devolver a errores
                       </button>
+                    } @else {
+                      <!-- Por qué su casilla está deshabilitada, a la vista (F12 del cierre) -->
+                      <span [id]="'motivo-elegir-sobrante-' + sobrante.id" class="motivo">Solo se elige si está registrado.</span>
                     }
                   </td>
                 }

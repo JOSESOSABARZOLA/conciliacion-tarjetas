@@ -22,24 +22,24 @@
 <div class="lista-con-panel" [class.con-panel-abierto]="detalle() !== null">
   <section class="seccion" aria-labelledby="titulo-eventos">
     <h2 id="titulo-eventos" class="solo-lector">Eventos</h2>
-    <!-- Los filtros, en la dirección (UXD-24); plegados por debajo de 720 px (UXC-06) -->
+    <!-- Los filtros, en la dirección (UXD-24), se aplican al cambiar (F20 del cierre); plegados por debajo de 720 px (UXC-06) -->
     <conc-filtros etiqueta="Filtros de la auditoría" [activos]="activos()" (limpiar)="limpiar()">
-    <form class="filtros" [formGroup]="filtros" (ngSubmit)="buscar()">
+    <form class="filtros" [formGroup]="filtros">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Desde</mat-label>
-        <input matInput [matDatepicker]="calendarioDesde" formControlName="desde" placeholder="dd/mm/aaaa" />
+        <input matInput [matDatepicker]="calendarioDesde" formControlName="desde" placeholder="dd/mm/aaaa" (dateChange)="buscar()" />
         <mat-datepicker-toggle matIconSuffix [for]="calendarioDesde" />
         <mat-datepicker #calendarioDesde />
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Hasta</mat-label>
-        <input matInput [matDatepicker]="calendarioHasta" formControlName="hasta" placeholder="dd/mm/aaaa" />
+        <input matInput [matDatepicker]="calendarioHasta" formControlName="hasta" placeholder="dd/mm/aaaa" (dateChange)="buscar()" />
         <mat-datepicker-toggle matIconSuffix [for]="calendarioHasta" />
         <mat-datepicker #calendarioHasta />
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Usuario</mat-label>
-        <mat-select formControlName="usuarioId">
+        <mat-select formControlName="usuarioId" (selectionChange)="buscar()">
           <mat-option [value]="null">Todos</mat-option>
           @for (usuario of usuarios(); track usuario.id) {
             <mat-option [value]="usuario.id">{{ usuario.nombre }}</mat-option>
@@ -48,7 +48,7 @@
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Liquidador</mat-label>
-        <mat-select formControlName="bancoId">
+        <mat-select formControlName="bancoId" (selectionChange)="buscar()">
           <mat-option [value]="null">Todos</mat-option>
           @for (banco of bancos(); track banco.id) {
             <mat-option [value]="banco.id">{{ banco.nombre }}</mat-option>
@@ -57,15 +57,8 @@
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="eventos">
         <mat-label>Eventos (códigos, separados por coma)</mat-label>
-        <input matInput formControlName="acciones" />
+        <input matInput formControlName="acciones" (change)="buscar()" />
       </mat-form-field>
-      <div class="acciones">
-        <button mat-flat-button type="submit">
-          <conc-icono nombre="lupa" />
-          Buscar
-        </button>
-        <button mat-button type="button" (click)="limpiar()">Limpiar filtros</button>
-      </div>
     </form>
     </conc-filtros>
 

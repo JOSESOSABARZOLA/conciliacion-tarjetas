@@ -316,6 +316,14 @@ describe('Exportacion', () => {
     expect(condiciones[0].querySelector('a')?.getAttribute('href')).toBe('/cortes/7/errores');
   });
 
+  it('CP-RNF070-312 el aviso del archivo listo también lo marca como entregado, con su confirmación (F18)', async () => {
+    const { fixture, elemento } = await abrir([GENERADA]);
+    const aviso = elemento.querySelector('.archivos-listos') as HTMLElement;
+    boton(aviso, 'Marcar entregado')?.click();
+    await fixture.whenStable();
+    expect(document.querySelector('mat-dialog-container')?.textContent).toContain('queda entregado al ERP');
+  });
+
   it('CP-RNF070-131 si marcar entregado falla, el error se explica en la ventana, que sigue abierta (N12)', async () => {
     const { fixture, http, elemento } = await abrir([GENERADA]);
     boton(elemento.querySelector('.comprobante') as HTMLElement, 'Marcar entregado')?.click();

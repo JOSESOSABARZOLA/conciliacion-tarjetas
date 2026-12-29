@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { apiDelCorte7EnLaEtapa } from '../datos/corte-de-ejemplo';
 import { apiDelEstadoDeCuenta7, ESTADO_DE_CUENTA_7 } from '../datos/estado-de-cuenta-de-ejemplo';
 import { conApiSintetica } from '../soporte/api-sintetica';
 
@@ -159,7 +160,8 @@ test.describe('Estado de cuenta (rediseño, plan §7)', () => {
   }) => {
     for (const ancho of [1440, 390]) {
       await page.setViewportSize({ width: ancho, height: 900 });
-      await conApiSintetica(page, apiDelEstadoDeCuenta7());
+      // Sin conciliar todavía: ya conciliado y con una por revisar, no se ofrece (F1 del cierre)
+      await conApiSintetica(page, { ...apiDelEstadoDeCuenta7(), 'GET /cortes/7': apiDelCorte7EnLaEtapa(3)['GET /cortes/7'] });
       await page.goto('/cortes/7/estado-cuenta');
       const etapa = page.locator('.etapa-banco');
       const ir = etapa.locator('.acciones-de-etapa').getByRole('link', { name: 'Ir a conciliar con las cuentas por cobrar' });
