@@ -60,7 +60,7 @@ public record ErrorDelVoucher(long voucherId, MotivoDeError motivo, String detal
                 MotivoDeError.FORMULA_INCUMPLIDA,
                 "Las cifras de este vale en el archivo del liquidador no cumplen "
                         + (formulas.size() == 1 ? "la fórmula " : "las fórmulas ") + cuales
-                        + " del pack: suma en lo que paga el banco, pero no entra en el cruce con AX.",
+                        + " del pack: suma en lo que paga el banco, pero no entra en el cruce con el ERP.",
                 List.of());
     }
 
@@ -100,7 +100,7 @@ public record ErrorDelVoucher(long voucherId, MotivoDeError motivo, String detal
 
     /** Qué pasó con un vale sin registro, nivel a nivel (AP-272). */
     private static String detalleSinRegistro(List<NivelDeCruce> niveles) {
-        String inicio = "No hay en el reporte de AX ninguna cuenta por cobrar sin cruzar ";
+        String inicio = "No hay en el reporte del ERP ninguna cuenta por cobrar sin cruzar ";
         if (niveles.isEmpty()) {
             return inicio + "que coincida con este vale.";
         }
@@ -120,11 +120,11 @@ public record ErrorDelVoucher(long voucherId, MotivoDeError motivo, String detal
         String llaves = enPalabras(colision.llaves());
         return switch (colision.causa()) {
             case VARIAS_CANDIDATAS ->
-                "Hay " + candidatas + " cuentas por cobrar en AX con el mismo " + llaves + " que este vale, y "
+                "Hay " + candidatas + " cuentas por cobrar en el ERP con el mismo " + llaves + " que este vale, y "
                         + cuantasConSuImporte(colision.conSuImporte(), candidatas) + ". El motor no elige entre ellas.";
             case REPETIDA_EN_EL_REPORTE -> {
                 long veces = vecesRepetida(colision.candidatos());
-                yield "La cuenta por cobrar de este vale está repetida en el reporte de AX"
+                yield "La cuenta por cobrar de este vale está repetida en el reporte del ERP"
                         + (veces > 1 ? ": aparece " + veces + " veces," : ",")
                         + " con el mismo asiento e importe. El motor no sabe cuál cerrar.";
             }
@@ -134,7 +134,7 @@ public record ErrorDelVoucher(long voucherId, MotivoDeError motivo, String detal
                                 ? "la misma cuenta por cobrar. El motor no la asigna a ninguno."
                                 : "las mismas cuentas por cobrar. El motor no las asigna a ninguno.");
             case SUMAN_EL_IMPORTE ->
-                "Hay " + candidatas + " cuentas por cobrar en AX con el mismo " + llaves + " que este vale. Ninguna"
+                "Hay " + candidatas + " cuentas por cobrar en el ERP con el mismo " + llaves + " que este vale. Ninguna"
                         + " tiene su importe, pero juntas lo suman exactamente: puede ser el mismo cobro registrado en"
                         + " varias líneas. El motor no las concilia: lo decide la analista.";
         };
@@ -179,7 +179,7 @@ public record ErrorDelVoucher(long voucherId, MotivoDeError motivo, String detal
      */
     private static String detalleDeDiferencia(Money diferencia) {
         String cuanto = diferencia.esNegativo() ? diferencia.negado() + " menor" : diferencia + " mayor";
-        return "Su cuenta por cobrar en AX tiene otro importe: el vale es " + cuanto + " (liquidador − ERP: "
+        return "Su cuenta por cobrar en el ERP tiene otro importe: el vale es " + cuanto + " (liquidador − ERP: "
                 + diferencia + ").";
     }
 
