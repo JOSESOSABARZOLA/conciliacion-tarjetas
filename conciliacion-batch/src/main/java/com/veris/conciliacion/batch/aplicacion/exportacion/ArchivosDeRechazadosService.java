@@ -162,7 +162,7 @@ public class ArchivosDeRechazadosService {
                     "Las cifras del vale no cumplen las fórmulas del liquidador: no entra en el cruce",
             CausaDeRechazo.AMBIGUO, "Más de un registro con el mismo lote, vale, valor y fecha",
             CausaDeRechazo.SOLO_FECHA, "El mismo lote, vale y valor, con otra fecha",
-            CausaDeRechazo.COBRO_DIVIDIDO, "Varias líneas de AX que juntas suman el valor del banco",
+            CausaDeRechazo.COBRO_DIVIDIDO, "Varias líneas del ERP que juntas suman el valor del banco",
             CausaDeRechazo.VALOR_DISTINTO, "El mismo lote y vale, con otro valor",
             CausaDeRechazo.VALE_DISTINTO, "El mismo lote, valor y fecha, con otro vale: posible vale mal digitado",
             CausaDeRechazo.SIN_REGISTRO_AX, "Ninguna de las anteriores"));
@@ -530,7 +530,7 @@ public class ArchivosDeRechazadosService {
                         recuento(vales, ValeSinConciliarFila::valor),
                         enEspera),
                 Control.de(
-                        "Cuentas por cobrar de AX",
+                        "Cuentas por cobrar del ERP",
                         repositorio.cuentasDeLaCarga(carga),
                         "conciliadas y pendientes",
                         repositorio.cuentasConciliadas(carga),
@@ -649,34 +649,34 @@ public class ArchivosDeRechazadosService {
                 "El liquidador rechazó el vale. Causal " + Objects.toString(vale.causal(), "sin código") + ": "
                         + ReporteBancoService.descripcionDeLaCausal(vale.causal(), causales);
             case FORMULA_INCUMPLIDA ->
-                "Las cifras del vale no cumplen las fórmulas del liquidador: no entró en el cruce con AX";
+                "Las cifras del vale no cumplen las fórmulas del liquidador: no entró en el cruce con el ERP";
             case AMBIGUO ->
                 clasificado.igualesEnElBanco() > 1
                         ? "El banco envió " + clasificado.igualesEnElBanco()
-                                + " vales con el mismo lote, vale, valor y fecha. En AX hay " + cuentas.size()
+                                + " vales con el mismo lote, vale, valor y fecha. En el ERP hay " + cuentas.size()
                                 + " relacionados"
-                        : "AX tiene " + cuentas.size() + " registros con el mismo lote, vale, valor y fecha";
+                        : "El ERP tiene " + cuentas.size() + " registros con el mismo lote, vale, valor y fecha";
             case SOLO_FECHA ->
-                "AX tiene el mismo lote, vale y valor con otra fecha: " + fechas(cuentas) + ". El banco dice "
+                "El ERP tiene el mismo lote, vale y valor con otra fecha: " + fechas(cuentas) + ". El banco dice "
                         + vale.fecha();
             case COBRO_DIVIDIDO ->
-                "Cobro dividido: AX tiene " + cuentas.size() + " registros del mismo lote y vale que suman "
+                "Cobro dividido: el ERP tiene " + cuentas.size() + " registros del mismo lote y vale que suman "
                         + clasificado.valorRelacionado() + ", el valor del banco";
             case VALOR_DISTINTO ->
-                "AX tiene el mismo lote y vale por " + clasificado.valorRelacionado() + " en " + cuentas.size()
+                "El ERP tiene el mismo lote y vale por " + clasificado.valorRelacionado() + " en " + cuentas.size()
                         + (cuentas.size() == 1 ? " registro" : " registros") + ". El banco dice "
                         + clasificado.vale().valor();
             case VALE_DISTINTO ->
-                "Posible vale mal digitado: AX tiene el mismo lote, valor y fecha con el vale "
+                "Posible vale mal digitado: el ERP tiene el mismo lote, valor y fecha con el vale "
                         + cuentas.stream()
                                 .map(CuentaSinConciliar::voucher)
                                 .distinct()
                                 .collect(Collectors.joining(", "));
             case SIN_REGISTRO_AX ->
                 clasificado.hayUnaIgual()
-                        ? "AX tiene un registro con el mismo lote, vale, valor y fecha, pero el cruce propuesto"
+                        ? "El ERP tiene un registro con el mismo lote, vale, valor y fecha, pero el cruce propuesto"
                                 + " no se confirmó"
-                        : "AX no tiene ningún registro pendiente que corresponda a este vale";
+                        : "El ERP no tiene ningún registro pendiente que corresponda a este vale";
         };
         return explicacion
                 + switch (vale.estado()) {
