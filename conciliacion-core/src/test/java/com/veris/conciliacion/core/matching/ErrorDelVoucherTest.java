@@ -72,13 +72,13 @@ class ErrorDelVoucherTest {
                 .hasValueSatisfying(error -> {
                     assertThat(error.motivo()).isEqualTo(MotivoDeError.DIF_VALOR_CENTAVOS);
                     assertThat(error.detalle())
-                            .isEqualTo("Su cuenta por cobrar en AX tiene otro importe: el vale es 0.01 menor"
+                            .isEqualTo("Su cuenta por cobrar en el ERP tiene otro importe: el vale es 0.01 menor"
                                     + " (liquidador − ERP: -0.01).");
                     assertThat(error.candidatos()).containsExactly(PARTIDA);
                 });
         assertThat(ErrorDelVoucher.de(new DiferenciaDeValor(6, PARTIDA, Money.de("5.00"), "vale-cxc")))
                 .hasValueSatisfying(error -> assertThat(error.detalle())
-                        .isEqualTo("Su cuenta por cobrar en AX tiene otro importe: el vale es 5.00 mayor"
+                        .isEqualTo("Su cuenta por cobrar en el ERP tiene otro importe: el vale es 5.00 mayor"
                                 + " (liquidador − ERP: 5.00)."));
     }
 
@@ -92,18 +92,18 @@ class ErrorDelVoucherTest {
 
         assertThat(ErrorDelVoucher.de(new SinRegistro(2), niveles).orElseThrow().detalle())
                 .isEqualTo(
-                        "No hay en el reporte de AX ninguna cuenta por cobrar sin cruzar con el mismo lote, número de vale y"
+                        "No hay en el reporte del ERP ninguna cuenta por cobrar sin cruzar con el mismo lote, número de vale y"
                                 + " autorización que este vale, ni con el mismo lote, número de vale, valor y fecha.");
         assertThat(ErrorDelVoucher.de(new SinRegistro(2), List.of(niveles.getFirst()))
                         .orElseThrow()
                         .detalle())
                 .isEqualTo(
-                        "No hay en el reporte de AX ninguna cuenta por cobrar sin cruzar con el mismo lote, número de vale y"
+                        "No hay en el reporte del ERP ninguna cuenta por cobrar sin cruzar con el mismo lote, número de vale y"
                                 + " autorización que este vale.");
         assertThat(ErrorDelVoucher.de(new SinRegistro(2)).orElseThrow().detalle())
                 .as("sin los niveles, una frase general")
                 .isEqualTo(
-                        "No hay en el reporte de AX ninguna cuenta por cobrar sin cruzar que coincida con este vale.");
+                        "No hay en el reporte del ERP ninguna cuenta por cobrar sin cruzar que coincida con este vale.");
     }
 
     @Test
@@ -117,7 +117,7 @@ class ErrorDelVoucherTest {
         assertThat(una.candidatos()).isEmpty();
         assertThat(una.detalle())
                 .isEqualTo("Las cifras de este vale en el archivo del liquidador no cumplen la fórmula «total-vale»"
-                        + " del pack: suma en lo que paga el banco, pero no entra en el cruce con AX.")
+                        + " del pack: suma en lo que paga el banco, pero no entra en el cruce con el ERP.")
                 .doesNotContainPattern("[0-9]");
         assertThat(dos.detalle()).contains("no cumplen las fórmulas «total-vale», «otra» del pack");
         assertThatThrownBy(() -> ErrorDelVoucher.formulaIncumplida(9L, List.of()))
@@ -205,10 +205,11 @@ class ErrorDelVoucherTest {
                     assertThat(error.motivo()).isEqualTo(MotivoDeError.PARTIDA_EN_VARIAS_LINEAS);
                     assertThat(error.candidatos()).containsExactly(PARTIDA, OTRA);
                     assertThat(error.detalle())
-                            .isEqualTo("Hay 2 cuentas por cobrar en AX con el mismo lote, número de vale y autorización"
-                                    + " que este vale. Ninguna tiene su importe, pero juntas lo suman exactamente: puede"
-                                    + " ser el mismo cobro registrado en varias líneas. El motor no las concilia: lo"
-                                    + " decide la analista.");
+                            .isEqualTo(
+                                    "Hay 2 cuentas por cobrar en el ERP con el mismo lote, número de vale y autorización"
+                                            + " que este vale. Ninguna tiene su importe, pero juntas lo suman exactamente: puede"
+                                            + " ser el mismo cobro registrado en varias líneas. El motor no las concilia: lo"
+                                            + " decide la analista.");
                 });
         assertThat(ErrorDelVoucher.de(new Colision(
                         3, List.of(PARTIDA, OTRA), "vale-cxc", CausaDeColision.VARIAS_CANDIDATAS, NIVEL_1, 0)))
@@ -229,24 +230,25 @@ class ErrorDelVoucherTest {
     void detalleDeLaColision() {
         assertThat(detalle(CausaDeColision.VARIAS_CANDIDATAS, NIVEL_1, 0, PARTIDA, OTRA))
                 .isEqualTo(
-                        "Hay 2 cuentas por cobrar en AX con el mismo lote, número de vale y autorización que este vale, y"
+                        "Hay 2 cuentas por cobrar en el ERP con el mismo lote, número de vale y autorización que este vale, y"
                                 + " ninguna tiene su importe. El motor no elige entre ellas.");
         assertThat(detalle(CausaDeColision.VARIAS_CANDIDATAS, NIVEL_2, 2, PARTIDA, OTRA))
                 .isEqualTo(
-                        "Hay 2 cuentas por cobrar en AX con el mismo lote, número de vale, valor y fecha que este vale, y"
+                        "Hay 2 cuentas por cobrar en el ERP con el mismo lote, número de vale, valor y fecha que este vale, y"
                                 + " las 2 tienen su importe. El motor no elige entre ellas.");
         assertThat(detalle(CausaDeColision.VARIAS_CANDIDATAS, NIVEL_1, 2, PARTIDA, OTRA, TERCERA))
                 .isEqualTo(
-                        "Hay 3 cuentas por cobrar en AX con el mismo lote, número de vale y autorización que este vale, y"
+                        "Hay 3 cuentas por cobrar en el ERP con el mismo lote, número de vale y autorización que este vale, y"
                                 + " 2 de ellas tienen su importe. El motor no elige entre ellas.");
         assertThat(detalle(CausaDeColision.REPETIDA_EN_EL_REPORTE, NIVEL_1, 2, gemela(20), gemela(21)))
                 .isEqualTo(
-                        "La cuenta por cobrar de este vale está repetida en el reporte de AX: aparece 2 veces, con el"
+                        "La cuenta por cobrar de este vale está repetida en el reporte del ERP: aparece 2 veces, con el"
                                 + " mismo asiento e importe. El motor no sabe cuál cerrar.");
         assertThat(detalle(CausaDeColision.REPETIDA_EN_EL_REPORTE, NIVEL_1, 1, gemela(20)))
                 .as("su gemela pudo quedar fuera del universo")
-                .isEqualTo("La cuenta por cobrar de este vale está repetida en el reporte de AX, con el mismo asiento e"
-                        + " importe. El motor no sabe cuál cerrar.");
+                .isEqualTo(
+                        "La cuenta por cobrar de este vale está repetida en el reporte del ERP, con el mismo asiento e"
+                                + " importe. El motor no sabe cuál cerrar.");
         assertThat(detalle(CausaDeColision.COMPARTIDA_CON_OTRO_VALE, NIVEL_1, 1, PARTIDA))
                 .isEqualTo(
                         "Otro vale del corte tiene el mismo lote, número de vale y autorización, y los dos apuntan a la misma"

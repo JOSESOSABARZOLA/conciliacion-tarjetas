@@ -129,7 +129,7 @@ class CausaDeErroresTest {
         String otra = fila(escenario, sinCuenta.getLast());
         assertThat((String) JsonPath.read(otra, "$.causa")).isEqualTo("SIN_REGISTRO_AX");
         assertThat((String) JsonPath.read(otra, "$.diagnostico.porQue")).isEqualTo("Sin registro contable");
-        assertThat((String) JsonPath.read(otra, "$.diagnostico.quePaso")).startsWith("No hay en el reporte de AX");
+        assertThat((String) JsonPath.read(otra, "$.diagnostico.quePaso")).startsWith("No hay en el reporte del ERP");
 
         String resumen = contenido("/api/v1/cortes/" + escenario.corteId() + "/errores/resumen");
         List<List<Map<String, Object>>> causas =
