@@ -117,7 +117,7 @@
                 }
                 <td class="acciones fija-al-final">
                   @if (ir.ruta) {
-                    <a mat-button [routerLink]="ir.ruta">Abrir</a>
+                    <a mat-button [routerLink]="ir.ruta" [queryParams]="ir.parametros">Abrir</a>
                   }
                   @if (ir.original) {
                     <button

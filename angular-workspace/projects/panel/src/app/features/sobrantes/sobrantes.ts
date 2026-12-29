@@ -1,3 +1,5 @@
+import { Alerta } from '../../shared/alerta/alerta';
+import { CorteActual, corteCerrado } from '../corte/corte-actual';
 import { Cargando } from '../../shared/cargando/cargando';
 import { EstadoVacio, lineaDeFiltros } from '../../shared/estado-vacio/estado-vacio';
 import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
@@ -17,20 +19,17 @@ import { OpcionDeFiltro } from '../../shared/chips-de-filtro/chips-de-filtro';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { Pagina, Sobrante, SobrantesDerivados } from '../../core/api/contrato';
+import { Pagina, Sobrante } from '../../core/api/contrato';
 import { SobrantesApi } from '../../core/api/sobrantes-api';
-import { conDiagnostico } from '../../core/http/con-diagnostico';
 import { diagnosticoDe } from '../../core/http/problema';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { BarraDeSeleccion } from '../../shared/barra-de-seleccion/barra-de-seleccion';
-import { confirmar } from '../../shared/confirmacion/confirmacion';
 import { justificar } from '../../shared/dialogo-con-justificacion/dialogo-con-justificacion';
 import { escribirLista, EsquemaDeLista, leerLista } from '../../shared/estado-de-lista/estado-de-lista';
 import { Filtros } from '../../shared/filtros/filtros';
 import { formatearFecha, formatearImporte } from '../../shared/formato/formatos';
-import { FilaNoHecha, ResultadoDeLote } from '../../shared/resultado-de-lote/resultado-de-lote';
 import { CortesConocidos } from '../../core/marco/cortes-conocidos';
 import { Paginacion, TAMANOS_DE_PAGINA } from '../../shared/paginacion/paginacion';
 import { CabeceraOrdenable } from '../../shared/tablas/cabecera-ordenable';
@@ -56,12 +55,14 @@ function verificado({ verificacion }: Sobrante): boolean {
 }
 
 /**
- * SCR-010: los sobrantes, activos e histórico, con su verificación (VF-28) y su texto contable; derivar los
- * registrados y devolver uno a errores (HU-039, HU-040; AP-225). Exportarlos llega con la exportación.
+ * SCR-010: los sobrantes, activos e histórico, con su verificación (VF-28) y su texto contable; devolver uno a errores
+ * (HU-039, HU-040; AP-225). Derivarlos a otras cuentas por pagar espera el formato de su plantilla (Q-110): el servidor
+ * aún no guarda nada al derivar, así que la acción se ve deshabilitada, con su motivo (F44 del cierre).
  */
 @Component({
   selector: 'conc-sobrantes',
   imports: [
+    Alerta,
     Paginacion,
     TarjetaDeDiagnostico,
     Cargando,
@@ -73,7 +74,6 @@ function verificado({ verificacion }: Sobrante): boolean {
     CabeceraOrdenable,
     BarraDeSeleccion,
     Filtros,
-    ResultadoDeLote,
     MatButtonModule,
     MatCheckboxModule,
     MatFormFieldModule,
@@ -96,10 +96,6 @@ function verificado({ verificacion }: Sobrante): boolean {
       white-space: normal;
       font: var(--conc-tipo-ayuda);
       color: var(--conc-texto-secundario);
-    }
-    conc-resultado-de-lote {
-      display: block;
-      margin-bottom: var(--conc-espacio-4);
     }
   `,
 })
@@ -124,6 +120,8 @@ export class Sobrantes implements OnInit {
 
   protected readonly corte = computed(() => (this.corteId() ? Number(this.corteId()) : null));
   private readonly cortesConocidos = inject(CortesConocidos);
+  /** El corte compartido de su espacio: tras devolver uno, los contadores de las pestañas se actualizan (F51). */
+  private readonly corteActual = inject(CorteActual, { optional: true });
   /** El estado elegido; vacío es «Todos los estados», que la lista muestra (con `null`, `mat-select` quedaría en blanco). */
   protected readonly estado = new FormControl<string>(this.enLaDireccion.estado, { nonNullable: true });
   /** El estado elegido, como señal, para el resumen de los filtros activos. */
@@ -140,11 +138,12 @@ export class Sobrantes implements OnInit {
   ];
   protected readonly pagina = signal<Pagina<Sobrante> | null>(null);
   protected readonly error = signal<Diagnostico | null>(null);
-  protected readonly puedeOperar = signal(false);
+  /** Con el corte cerrado solo se consulta (F46 del cierre). */
+  protected readonly cerrado = corteCerrado();
+  private readonly operaPorRol = this.sesion.tieneRol(OPERAN);
+  protected readonly puedeOperar = computed(() => this.operaPorRol && !this.cerrado());
   protected readonly trabajando = signal(false);
   protected readonly seleccion = signal<ReadonlySet<number>>(new Set());
-  /** El resultado de derivar en lote, sobrante por sobrante (UXC-29). */
-  protected readonly lote = signal<{ hechas: number; elegidas: number; noHechas: FilaNoHecha[] } | null>(null);
   /** Los que se pueden elegir: los registrados de la página. */
   protected readonly registrados = computed(() =>
     (this.pagina()?.content ?? []).filter((sobrante) => sobrante.estado === 'REGISTRADO'),
@@ -153,7 +152,6 @@ export class Sobrantes implements OnInit {
   constructor() {
     this.estado.valueChanges.pipe(takeUntilDestroyed()).subscribe((estado) => {
       this.estadoElegido.set(estado);
-      this.lote.set(null);
       void this.verPagina(0);
     });
   }
@@ -169,7 +167,6 @@ export class Sobrantes implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
-    this.puedeOperar.set(this.sesion.tieneRol(OPERAN));
     const corte = this.corte();
     if (corte !== null) {
       // El corte llega como parámetro de la dirección y no de la ruta: las migas no lo piden, así que lo pide la pantalla
@@ -235,63 +232,6 @@ export class Sobrantes implements OnInit {
     this.seleccion.set(new Set());
   }
 
-  /**
-   * Derivar los elegidos: el diálogo dice cuántos y el valor de cada uno, sin total, porque el panel no suma (UXS-11).
-   * El resultado se muestra sobrante por sobrante (UXC-29).
-   */
-  protected async derivar(): Promise<void> {
-    const elegidos = this.registrados().filter((sobrante) => this.seleccion().has(sobrante.id));
-    if (elegidos.length === 0) {
-      return;
-    }
-    const varios = elegidos.length !== 1;
-    // Lo que el servidor marcó para revisar se dice antes de derivar, no después (F3 del cierre)
-    const porRevisar = elegidos.filter((sobrante) => !verificado(sobrante));
-    let resultado: SobrantesDerivados | null = null;
-    await confirmar(this.dialogo, {
-      titulo: `Derivar ${elegidos.length} ${varios ? 'sobrantes' : 'sobrante'} a otras cuentas por pagar`,
-      consecuencia: `${varios ? 'Pasan' : 'Pasa'} a otras cuentas por pagar y se ${varios ? 'exportan' : 'exporta'} con el archivo para el ERP.`,
-      accion: 'Derivar',
-      enCurso: 'Derivando…',
-      guardar: async () => {
-        resultado = await conDiagnostico(this.sobrantes.derivar(elegidos.map((sobrante) => sobrante.id)));
-      },
-      resumen: elegidos.map((sobrante) => ({
-        etiqueta: `Sobrante ${sobrante.id}`,
-        valor: `${formatearImporte(sobrante.valor)} · ${formatearFecha(sobrante.fecha)} · ${sobrante.bancoLiquidador}${verificado(sobrante) ? '' : `. ${this.verificacion(sobrante)}`}`,
-      })),
-      nota:
-        porRevisar.length === 0
-          ? undefined
-          : `Revise antes ${porRevisar.length === 1 ? 'el sobrante' : 'los sobrantes'} ${porRevisar.map(({ id }) => id).join(', ')}: quizá no ${porRevisar.length === 1 ? 'sea un sobrante' : 'sean sobrantes'}. Si tiene dudas, cancele y ${porRevisar.length === 1 ? 'quítelo' : 'quítelos'} de la selección.`,
-    });
-    if (resultado === null) {
-      return;
-    }
-    this.trabajando.set(true);
-    try {
-      const { derivados: hechos }: SobrantesDerivados = resultado;
-      const derivados = new Set(hechos.map((derivado) => derivado.sobranteId));
-      // El contrato solo devuelve los derivados: de los demás no hay motivo, y no se inventa
-      this.lote.set({
-        hechas: derivados.size,
-        elegidas: elegidos.length,
-        noHechas: elegidos
-          .filter((sobrante) => !derivados.has(sobrante.id))
-          .map((sobrante) => ({
-            objeto: `Sobrante ${sobrante.id} (${formatearImporte(sobrante.valor)})`,
-            motivo: 'La respuesta no lo incluye entre los derivados; revise su estado en la lista',
-          })),
-      });
-      this.error.set(null);
-      await this.verPagina(this.pagina()?.page ?? 0, false);
-    } catch (error) {
-      this.error.set(diagnosticoDe(error));
-    } finally {
-      this.trabajando.set(false);
-    }
-  }
-
   /** Devolver a errores con el diálogo común con justificación (UXC-10): es destructiva y queda quién y por qué. */
   protected async devolver(sobrante: Sobrante): Promise<void> {
     const indice = (this.pagina()?.content ?? []).findIndex((otro) => otro.id === sobrante.id);
@@ -317,6 +257,7 @@ export class Sobrantes implements OnInit {
     }
     this.avisos.exito(`El sobrante volvió a errores como el error ${errorNuevo}.`);
     this.error.set(null);
+    void this.corteActual?.recargar().catch(() => undefined);
     await this.verPagina(this.pagina()?.page ?? 0, false);
     this.enfocarDespues(sobrante.id, indice);
   }

@@ -10,7 +10,7 @@
 </conc-encabezado>
 
 <!-- Lo que queda por hacer con los archivos del corte, según el servidor: sigue aquí al volver a entrar (N06) -->
-@if (!soloConsulta) {
+@if (!soloConsulta && !cerrado()) {
   @if (porEntregar(); as archivos) {
     @if (archivos.length > 0) {
       <conc-alerta
@@ -98,7 +98,9 @@
   }
 }
 
-@if (soloConsulta) {
+@if (cerrado()) {
+  <conc-alerta class="aviso-de-pantalla" papel="informacion" variante="linea">Corte cerrado: solo consulta.</conc-alerta>
+} @else if (soloConsulta) {
   <conc-alerta class="aviso-de-pantalla" papel="informacion" variante="linea">
     Consulta: las acciones sobre el archivo para el ERP las hace quien opera.
   </conc-alerta>
@@ -196,7 +198,7 @@
 </section>
 
 <!-- Quien no genera desde aquí consulta qué falta; quien genera lo ve en la ventana (AP-417; UXS-12) -->
-@if (!actua()) {
+@if (!actua() && !cerrado()) {
   <section class="seccion" aria-labelledby="titulo-antes">
     <h2 id="titulo-antes" class="titulo-seccion">Antes de generar</h2>
     @if (opciones(); as datos) {

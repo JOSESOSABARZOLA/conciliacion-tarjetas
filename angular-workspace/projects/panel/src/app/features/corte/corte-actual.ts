@@ -1,8 +1,17 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { CorteDetalle } from '../../core/api/contrato';
 import { CortesApi } from '../../core/api/cortes-api';
 import { CortesConocidos } from '../../core/marco/cortes-conocidos';
+
+/**
+ * Si el corte de la pantalla está cerrado: entonces solo se consulta, porque el servidor rechaza cambiarlo (F46 del
+ * cierre). Falso mientras no se sabe y fuera del espacio de un corte. Se llama al crear el componente.
+ */
+export function corteCerrado(): Signal<boolean> {
+  const actual = inject(CorteActual, { optional: true });
+  return computed(() => actual?.corte()?.estado === 'CERRADO');
+}
 
 /**
  * El corte abierto, compartido por las pestañas de su espacio (UX-04 02 §4; UXD-25): se pide una vez y una pestaña que

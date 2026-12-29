@@ -14,11 +14,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
+import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { Icono } from '../../shared/icono/icono';
@@ -327,6 +327,7 @@ export class Carga implements OnInit, SalidaConfirmable {
   private readonly destruccion = inject(DestroyRef);
   private readonly inyector = inject(Injector);
   private readonly zonaDelResultado = viewChild.required<ElementRef<HTMLElement>>('zonaDelResultado');
+  private readonly campoDelBanco = viewChild<MatSelect>('campoDelBanco');
   /** La petición de la carga en curso: anularla aborta la subida. */
   private envio: Subscription | null = null;
 
@@ -336,7 +337,8 @@ export class Carga implements OnInit, SalidaConfirmable {
     { valor: 'ESTADO_CUENTA', etiqueta: 'Estado de cuenta', ayuda: 'Del banco receptor' },
   ];
   protected readonly tipo = new FormControl<TipoDeArchivo>('LIQUIDACION', { nonNullable: true });
-  protected readonly banco = new FormControl<number | null>(null);
+  /** Empieza vacío: con uno ya elegido es fácil subir el archivo al que no es (F48 del cierre). */
+  protected readonly banco = new FormControl<number | null>(null, Validators.required);
   /** El formulario reactivo: sin él, el envío sería el nativo del navegador y recargaría la página. */
   protected readonly formulario = new FormGroup({ tipo: this.tipo, banco: this.banco });
   protected readonly bancos = signal<Banco[]>([]);
@@ -366,9 +368,7 @@ export class Carga implements OnInit, SalidaConfirmable {
   async ngOnInit(): Promise<void> {
     void this.leerRecientes();
     try {
-      const bancos = await firstValueFrom(this.bancosApi.todos());
-      this.bancos.set(bancos);
-      this.banco.setValue(bancos.find((banco) => banco.codigo === 'diners')?.id ?? bancos[0]?.id ?? null);
+      this.bancos.set(await firstValueFrom(this.bancosApi.todos()));
     } catch (error) {
       this.error.set(diagnosticoDe(error));
     }
@@ -380,10 +380,9 @@ export class Carga implements OnInit, SalidaConfirmable {
       if (tipo !== 'LIQUIDACION' && this.elegidos().length > 1) {
         this.elegidos.set(this.elegidos().slice(0, 1));
       }
-      const opciones = this.bancosDelTipo();
-      if (!opciones.some((banco) => banco.id === this.banco.value)) {
-        const preferido = tipo === 'ESTADO_CUENTA' ? 'pichincha' : 'diners';
-        this.banco.setValue(opciones.find((banco) => banco.codigo === preferido)?.id ?? opciones[0]?.id ?? null);
+      // El elegido se conserva solo si sirve para el nuevo tipo
+      if (!this.bancosDelTipo().some((banco) => banco.id === this.banco.value)) {
+        this.banco.reset();
       }
     });
   }
@@ -456,8 +455,14 @@ export class Carga implements OnInit, SalidaConfirmable {
    */
   protected cargar(): void {
     const elegidos = this.elegidos();
-    if (elegidos.length === 0) {
-      this.error.set({ quePaso: 'Elija un archivo.', porQue: null, queHacer: null, detalles: [] });
+    // Lo que falta se dice todo a la vez: el liquidador, junto a su campo
+    const sinBanco = this.necesitaBanco() && this.banco.value === null;
+    if (sinBanco) {
+      this.banco.markAsTouched();
+      this.campoDelBanco()?.focus();
+    }
+    this.error.set(elegidos.length === 0 ? { quePaso: 'Elija un archivo.', porQue: null, queHacer: null, detalles: [] } : null);
+    if (sinBanco || elegidos.length === 0) {
       return;
     }
     if (this.cargando()) {

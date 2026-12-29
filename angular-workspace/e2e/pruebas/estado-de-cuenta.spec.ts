@@ -119,6 +119,16 @@ test.describe('Estado de cuenta (rediseño, plan §7)', () => {
     }
   });
 
+  test('CP-RNF070-330 «Falta el pago» dice qué hacer desde su fila y lleva a Carga de archivos (F6 del cierre)', async ({ page }) => {
+    await conApiSintetica(page, apiDelEstadoDeCuenta7());
+    await page.goto('/cortes/7/estado-cuenta?resultado=ROJO');
+    await page.getByRole('button', { name: 'Ver qué hacer: liquidación 20700846' }).click();
+    const panel = page.locator('conc-panel-lateral aside');
+    await expect(panel).toContainText('Falta el pago de esta liquidación');
+    await panel.getByRole('link', { name: 'Ir a Carga de archivos' }).click();
+    await expect(page).toHaveURL(/\/carga$/);
+  });
+
   test('CP-RNF070-252 ninguna cifra del control se sale de su tarjeta, a ningún ancho (M03)', async ({ page }) => {
     await conApiSintetica(page, apiDelEstadoDeCuenta7());
     await page.goto('/cortes/7/estado-cuenta');

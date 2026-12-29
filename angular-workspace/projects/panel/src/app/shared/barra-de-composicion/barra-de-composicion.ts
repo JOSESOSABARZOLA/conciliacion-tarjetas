@@ -47,7 +47,7 @@ export interface SegmentoDeComposicion {
               <span [class]="'muestra segmento--' + segmento.tono" aria-hidden="true"></span>
               <!-- El nombre empieza el nombre accesible del enlace (2.5.3); lo que añade, solo para el lector -->
               @if (segmento.enlace; as enlace) {
-                <a [routerLink]="enlace.ruta" [queryParams]="enlace.parametros"
+                <a class="pulsable" [routerLink]="enlace.ruta" [queryParams]="enlace.parametros"
                   >{{ segmento.texto }}<span class="solo-lector">, {{ enlace.queLleva }}</span></a
                 >
               } @else {

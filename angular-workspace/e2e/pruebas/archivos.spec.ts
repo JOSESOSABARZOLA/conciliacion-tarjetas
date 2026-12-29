@@ -69,6 +69,8 @@ test.describe('Carga y archivos recibidos (rediseño, plan §7)', () => {
       },
     );
     await page.goto('/carga');
+    await page.getByRole('combobox', { name: /Liquidador/ }).click();
+    await page.getByRole('option').first().click();
     await page
       .locator('input[type="file"]')
       .setInputFiles({ name: 'liquidacion-sintetica.zip', mimeType: 'application/zip', buffer: Buffer.alloc(2048, 1) });
@@ -119,6 +121,8 @@ test.describe('Carga y archivos recibidos (rediseño, plan §7)', () => {
       },
     );
     await page.goto('/carga');
+    await page.getByRole('combobox', { name: /Liquidador/ }).click();
+    await page.getByRole('option').first().click();
     await page
       .locator('input[type="file"]')
       .setInputFiles({ name: 'liquidacion-sintetica.zip', mimeType: 'application/zip', buffer: Buffer.alloc(2048, 1) });

@@ -49,7 +49,7 @@ import { escribirLista, EsquemaDeLista, leerLista } from '../../shared/estado-de
 import { formatearImporte, importesLegibles } from '../../shared/formato/formatos';
 import { FilaNoHecha, ResultadoDeLote } from '../../shared/resultado-de-lote/resultado-de-lote';
 import { GrupoDeLista, TarjetasDeGrupo } from '../../shared/tarjetas-de-grupo/tarjetas-de-grupo';
-import { CorteActual } from '../corte/corte-actual';
+import { CorteActual, corteCerrado } from '../corte/corte-actual';
 import { ImportesLegiblesPipe } from '../../shared/formato/importes-legibles-pipe';
 import { Proceso } from '../../shared/proceso/proceso';
 import { Importe } from '../../shared/importe/importe';
@@ -222,7 +222,10 @@ export class Errores implements OnInit, SalidaConfirmable {
    */
   protected readonly cargandoLaLista = signal(false);
   protected readonly errorDeLaLista = signal<Diagnostico | null>(null);
-  protected readonly puedeOperar = signal(false);
+  /** Con el corte cerrado solo se consulta (F46 del cierre). */
+  protected readonly cerrado = corteCerrado();
+  private readonly operaPorRol = this.sesion.tieneRol(OPERAN);
+  protected readonly puedeOperar = computed(() => this.operaPorRol && !this.cerrado());
   protected readonly seleccion = signal<ReadonlySet<number>>(new Set());
   /** El resultado de la última acción, fila por fila (UXC-29). */
   protected readonly lote = signal<{ accion: string; hechas: number; elegidas: number; noHechas: FilaNoHecha[] } | null>(null);
@@ -286,7 +289,6 @@ export class Errores implements OnInit, SalidaConfirmable {
   }
 
   async ngOnInit(): Promise<void> {
-    this.puedeOperar.set(this.sesion.tieneRol(OPERAN));
     this.veElArchivoParaElErp.set(this.sesion.tieneRol([...OPERAN, 'AUDITOR']));
     const rastro = Number(this.rastro());
     this.rastroPorAbrir = Number.isSafeInteger(rastro) && rastro > 0 ? rastro : null;

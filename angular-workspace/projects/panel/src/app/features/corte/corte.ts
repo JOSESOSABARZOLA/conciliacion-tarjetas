@@ -248,9 +248,13 @@ export class Corte implements OnInit {
         listo: sobrantesSinExportar === 0,
         detalle: sobrantesSinExportar === 0 ? 'Ninguno' : `${sobrantesSinExportar} por exportar`,
         ruta: ['/cortes', corteId, 'sobrantes'],
-        accion: 'Exportar los sobrantes',
+        accion: 'Revisar los sobrantes',
         seSabe: alConciliar(sobrantesSinExportar),
-        ayuda: null,
+        // Todavía no hay plantilla con que exportarlos (Q-110): se dice, sin prometer cuándo (F44 del cierre)
+        ayuda:
+          sobrantesSinExportar === 0
+            ? null
+            : 'Aún no se pueden exportar: falta el formato de otras cuentas por pagar en el ERP.',
       },
       {
         texto: 'Exportaciones contabilizadas',

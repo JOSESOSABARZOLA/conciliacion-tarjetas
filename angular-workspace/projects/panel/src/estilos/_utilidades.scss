@@ -1,5 +1,20 @@
 // Utilidades de una sola responsabilidad: cifras, datos monoespaciados, fechas y texto solo para el lector de pantalla.
 
+@use 'puntos-de-corte' as pc;
+
+// Un enlace suelto mide al menos 24 × 24 px en pantalla estrecha, sin cambiar su letra (WCAG 2.5.8; DESIGN.md). El de una
+// frase no la necesita. En un <summary> no cambia el `display`, que le quitaría su flecha.
+.pulsable {
+  @include pc.hasta(pc.$medio) {
+    min-width: var(--conc-espacio-6);
+    padding-block: calc((var(--conc-espacio-6) - 1lh) / 2);
+
+    &:not(summary) {
+      display: inline-block;
+    }
+  }
+}
+
 .texto-secundario {
   color: var(--conc-texto-secundario);
 }

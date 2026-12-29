@@ -1,11 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Provider, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl } from '@angular/forms';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter, Router } from '@angular/router';
 import { Pagina, Sobrante } from '../../core/api/contrato';
 import { Sesion } from '../../core/sesion/sesion';
+import { CorteActual } from '../corte/corte-actual';
 import { Sobrantes } from './sobrantes';
 
 const REGISTRADO: Sobrante = {
@@ -27,10 +29,11 @@ const PAGINA: Pagina<Sobrante> = {
   totalPages: 1,
 };
 
-async function abrir(corteId?: string) {
+async function abrir(corteId?: string, otros: Provider[] = []) {
   await TestBed.configureTestingModule({
     imports: [Sobrantes],
     providers: [
+      ...otros,
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -94,27 +97,6 @@ describe('Sobrantes', () => {
     expect(registrado.classList).toContain('elegida');
   });
 
-  it('CP-RNF070-309 derivar avisa, antes de confirmar, de los que tienen algo que revisar (F3)', async () => {
-    const { http, estable, elemento } = await abrir('7');
-    const conCandidata: Sobrante = {
-      ...REGISTRADO,
-      id: 11,
-      verificacion: { sinCruce: true, sinCuentaPorCobrar: false, sinPropuestaDebil: true },
-    };
-    http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush({ ...PAGINA, content: [REGISTRADO, conCandidata] });
-    await estable();
-    elemento.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]').forEach((casilla) => casilla.click());
-    await estable();
-    boton(elemento.querySelector('conc-barra-de-seleccion') as HTMLElement, 'Derivar a otras cuentas por pagar').click();
-    await estable();
-    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
-    expect(dialogo.textContent).toContain('Revise antes el sobrante 11');
-    const datos = Array.from(dialogo.querySelectorAll('dd')).map((dato) => dato.textContent);
-    expect(datos[0]).not.toContain('Revisar');
-    expect(datos[1]).toContain('Revisar: hay una cuenta por cobrar candidata');
-    http.expectNone('/api/v1/sobrantes/derivar');
-  });
-
   it('CP-039-02-3 devolver a errores pide el motivo y avisa el error nuevo', async () => {
     const { http, estable, elemento } = await abrir();
     http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush(PAGINA);
@@ -166,7 +148,7 @@ describe('Sobrantes', () => {
 describe('Sobrantes: el rediseño (UXS-11; incremento 5c)', () => {
   const OTRO: Sobrante = { ...REGISTRADO, id: 10, valor: '48.00', fecha: '2026-12-02' };
 
-  it('CP-RNF070-125 derivar dice el valor de cada sobrante, sin total, y muestra el resultado del lote', async () => {
+  it('CP-RNF070-319 derivar está deshabilitado y dice por qué: el servidor todavía no guarda nada (F44)', async () => {
     const { http, estable, elemento } = await abrir('7');
     http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush({ ...PAGINA, content: [REGISTRADO, OTRO], totalElements: 2 });
     await estable();
@@ -175,27 +157,46 @@ describe('Sobrantes: el rediseño (UXS-11; incremento 5c)', () => {
     await estable();
     // La barra de la selección, anunciada (UXC-07)
     expect(elemento.querySelector('conc-barra-de-seleccion [role="status"]')?.textContent).toContain('2');
-    boton(elemento.querySelector('conc-barra-de-seleccion') as HTMLElement, 'Derivar a otras cuentas por pagar').click();
+    const derivar = boton(elemento.querySelector('conc-barra-de-seleccion') as HTMLElement, 'Derivar a otras cuentas por pagar');
+    expect(derivar.getAttribute('aria-disabled')).toBe('true');
+    const motivo = elemento.querySelector(`#${derivar.getAttribute('aria-describedby')}`);
+    expect(motivo?.textContent).toContain('Aún no se pueden derivar a otras cuentas por pagar');
+    expect(motivo?.textContent).toContain('su corte no se puede');
+    derivar.click();
     await estable();
-    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
-    expect(dialogo.textContent).toContain('Derivar 2 sobrantes a otras cuentas por pagar');
-    expect(dialogo.textContent).toContain('USD 125,40');
-    expect(dialogo.textContent).toContain('USD 48,00');
-    expect(dialogo.textContent).not.toContain('173,40');
-    expect(dialogo.textContent).not.toMatch(/total/i);
-    boton(dialogo, 'Derivar').click();
-    await estable();
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    http.expectNone('/api/v1/sobrantes/derivar');
+  });
 
-    const peticion = http.expectOne('/api/v1/sobrantes/derivar');
-    expect(peticion.request.body).toEqual({ sobranteIds: [9, 10] });
-    peticion.flush({ derivados: [{ sobranteId: 9, estado: 'EXPORTADO' }] });
-    await new Promise((listo) => setTimeout(listo, 0));
+  it('CP-RNF070-320 al devolver un sobrante se vuelve a pedir el corte, para los contadores de las pestañas (F51)', async () => {
+    const recargar = vi.fn(() => Promise.resolve(null));
+    const { http, estable, elemento } = await abrir('7', [
+      { provide: CorteActual, useValue: { corte: signal({ estado: 'ABIERTO' }), recargar } },
+    ]);
     http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush(PAGINA);
     await estable();
+    boton(elemento.querySelector('tbody tr') as HTMLElement, 'Devolver a errores').click();
+    await estable();
+    const dialogo = document.querySelector('mat-dialog-container') as HTMLElement;
+    const motivo = dialogo.querySelector('textarea') as HTMLTextAreaElement;
+    motivo.value = 'Caja encontró el registro';
+    motivo.dispatchEvent(new Event('input'));
+    expect(recargar).not.toHaveBeenCalled();
+    boton(dialogo, 'Devolver').click();
+    await estable();
+    http.expectOne('/api/v1/sobrantes/9/devolver-a-errores').flush({ id: 44 });
+    await new Promise((listo) => setTimeout(listo, 0));
+    expect(recargar).toHaveBeenCalledTimes(1);
+  });
 
-    const resultado = elemento.querySelector('conc-resultado-de-lote') as HTMLElement;
-    expect(resultado.textContent).toContain('Sobrantes derivados: 1 de 2');
-    expect(resultado.textContent).toContain('Sobrante 10');
+  it('CP-RNF070-321 con el corte cerrado, los sobrantes solo se consultan (F46)', async () => {
+    const { http, estable, elemento } = await abrir('7', [{ provide: CorteActual, useValue: { corte: signal({ estado: 'CERRADO' }) } }]);
+    http.expectOne((otra) => otra.url === '/api/v1/sobrantes').flush(PAGINA);
+    await estable();
+    expect(elemento.textContent).toContain('Corte cerrado: solo consulta.');
+    expect(elemento.querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(elemento.querySelector('tbody button, tbody input')).toBeNull();
+    expect(elemento.querySelector('#motivo-derivar')).toBeNull();
   });
 
   it('CP-RNF070-126 el estado elegido va a la dirección, junto al corte (UXD-24)', async () => {

@@ -306,6 +306,7 @@ mat-error {
 // El identificador que abre el detalle de su fila en el panel lateral (DESIGN.md, Tablas financieras, regla 3; F39,
 // AP-485): el código en la monoespaciada, como un enlace, en la columna fija.
 .abre-detalle {
+  min-width: var(--conc-espacio-6);
   min-height: var(--conc-alto-fila-compacta);
   padding: 0;
   border: 0;

@@ -25,11 +25,14 @@
       <div class="campo-banco">
         <p class="leyenda" id="leyenda-banco"><span class="paso" aria-hidden="true">2</span>{{ nombreDelBanco() }}</p>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-select formControlName="banco" aria-labelledby="leyenda-banco">
+          <mat-select #campoDelBanco formControlName="banco" aria-labelledby="leyenda-banco" [placeholder]="'Elija el ' + nombreDelBanco().toLowerCase()">
             @for (opcion of bancosDelTipo(); track opcion.id) {
               <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
             }
           </mat-select>
+          @if (banco.hasError('required')) {
+            <mat-error><conc-icono nombre="exclamacion" />Elija el {{ nombreDelBanco().toLowerCase() }}: es obligatorio.</mat-error>
+          }
         </mat-form-field>
       </div>
     }

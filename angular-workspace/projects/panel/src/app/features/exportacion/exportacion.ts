@@ -1,3 +1,4 @@
+import { corteCerrado } from '../corte/corte-actual';
 import { AccionDeFila, AccionesDeFila } from '../../shared/acciones-de-fila/acciones-de-fila';
 import { confirmar } from '../../shared/confirmacion/confirmacion';
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
@@ -99,8 +100,10 @@ export class Exportacion implements OnInit {
       .pipe(map((estado) => estado.matches)),
     { initialValue: false },
   );
-  /** Si se puede actuar: quien opera, en un equipo de escritorio. */
-  protected readonly actua = computed(() => !this.soloConsulta && !this.fueraDelEscritorio());
+  /** Con el corte cerrado solo se consulta y se descarga (F46 del cierre). */
+  protected readonly cerrado = corteCerrado();
+  /** Si se puede actuar: quien opera, con el corte sin cerrar y en un equipo de escritorio. */
+  protected readonly actua = computed(() => !this.soloConsulta && !this.cerrado() && !this.fueraDelEscritorio());
 
   /** El corte de la ruta {@code exportacion/:corteId}. */
   readonly corteId = input.required<string>();

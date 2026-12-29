@@ -29,7 +29,7 @@ export interface Miga {
       <!-- En pantalla estrecha, solo «Volver» al nivel anterior (UXC-13; RESPONSIVE_DESIGN §2) -->
       @if (volverA(); as anterior) {
         <nav class="migas" aria-label="Migas de pan">
-          <a class="volver" [routerLink]="anterior.ruta">‹ Volver a {{ anterior.texto }}</a>
+          <a class="volver pulsable" [routerLink]="anterior.ruta">‹ Volver a {{ anterior.texto }}</a>
         </nav>
       }
     } @else if (migas().length > 0) {

@@ -26,7 +26,7 @@
       </p>
     }
     @if (corteId() !== null && actual.estado === 'COMPLETADA') {
-      <a class="ver-en-el-corte" [routerLink]="['/cortes', corteId()]" [queryParams]="{ corrida: actual.id }">Ver en el corte</a>
+      <a class="ver-en-el-corte pulsable" [routerLink]="['/cortes', corteId()]" [queryParams]="{ corrida: actual.id }">Ver en el corte</a>
     }
   </div>
   <div id="detalle-corrida" [hidden]="!desplegada()">

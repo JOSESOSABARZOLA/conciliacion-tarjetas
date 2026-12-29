@@ -29,7 +29,7 @@
     @if (conDecisionesDelBanco()) {
       <!-- El servidor no las manda como trabajo pendiente: se remite a donde están (F2 del cierre) -->
       <p class="decisiones-del-banco">
-        Hay liquidaciones por decidir que no están en esta lista: véalas en la columna «Estado de cuenta».
+        Hay liquidaciones por decidir que no están en esta lista: véalas en «Estado de cuenta», en cada liquidador.
       </p>
     }
   </section>
@@ -74,7 +74,7 @@
             @for (tarjeta of datos.tarjetas; track tarjeta.bancoId) {
               <tr role="row">
                 <th scope="row" role="rowheader" class="liquidador">
-                  <a class="nombre" [routerLink]="['/cortes', tarjeta.corteId]">{{ nombreDelBanco(tarjeta.bancoId) }}</a>
+                  <a class="nombre pulsable" [routerLink]="['/cortes', tarjeta.corteId]">{{ nombreDelBanco(tarjeta.bancoId) }}</a>
                   <!-- Las fechas de sus vales, tal como constan en los archivos; no la semana calculada (AP-442, AP-444) -->
                   <span class="corte">
                     @if (fechasDeLosVales(tarjeta); as rango) {
@@ -96,21 +96,21 @@
                 </td>
                 <td role="cell" data-dato="Errores abiertos" class="numero">
                   @if (tarjeta.errores > 0) {
-                    <a [routerLink]="['/cortes', tarjeta.corteId, 'errores']" [attr.aria-label]="tarjeta.errores + ': ver los errores de ' + nombreDelBanco(tarjeta.bancoId)">{{ tarjeta.errores }}</a>
+                    <a class="pulsable" [routerLink]="['/cortes', tarjeta.corteId, 'errores']" [attr.aria-label]="tarjeta.errores + ': ver los errores de ' + nombreDelBanco(tarjeta.bancoId)">{{ tarjeta.errores }}</a>
                   } @else {
                     <span class="texto-secundario">{{ tarjeta.errores }}</span>
                   }
                 </td>
                 <td role="cell" data-dato="Cruces débiles" class="numero">
                   @if (tarjeta.debiles > 0) {
-                    <a [routerLink]="['/cortes', tarjeta.corteId, 'cruces']" [attr.aria-label]="tarjeta.debiles + ': ver los cruces de ' + nombreDelBanco(tarjeta.bancoId)">{{ tarjeta.debiles }}</a>
+                    <a class="pulsable" [routerLink]="['/cortes', tarjeta.corteId, 'cruces']" [attr.aria-label]="tarjeta.debiles + ': ver los cruces de ' + nombreDelBanco(tarjeta.bancoId)">{{ tarjeta.debiles }}</a>
                   } @else {
                     <span class="texto-secundario">{{ tarjeta.debiles }}</span>
                   }
                 </td>
                 <td role="cell" data-dato="Sobrantes" class="numero">
                   @if (tarjeta.sobrantes > 0) {
-                    <a [routerLink]="['/cortes', tarjeta.corteId, 'sobrantes']" [attr.aria-label]="tarjeta.sobrantes + ': ver los sobrantes de ' + nombreDelBanco(tarjeta.bancoId)">{{ tarjeta.sobrantes }}</a>
+                    <a class="pulsable" [routerLink]="['/cortes', tarjeta.corteId, 'sobrantes']" [attr.aria-label]="tarjeta.sobrantes + ': ver los sobrantes de ' + nombreDelBanco(tarjeta.bancoId)">{{ tarjeta.sobrantes }}</a>
                   } @else {
                     <span class="texto-secundario">{{ tarjeta.sobrantes }}</span>
                   }
@@ -118,7 +118,7 @@
                 <td role="cell" data-dato="Estado de cuenta" class="estado-de-cuenta">
                   @if (tarjeta.estadoCuenta; as cuenta) {
                     <conc-estado dominio="semaforo-estado-cuenta" [codigo]="peorColor(cuenta)" />
-                    <a [routerLink]="['/cortes', tarjeta.corteId, 'estado-cuenta']">
+                    <a class="pulsable" [routerLink]="['/cortes', tarjeta.corteId, 'estado-cuenta']">
                       {{ cuenta.conciliadas }} de {{ cuenta.liquidaciones }}
                       {{ cuenta.liquidaciones === 1 ? 'liquidación conciliada' : 'liquidaciones conciliadas' }}
                     </a>

@@ -2,7 +2,10 @@ import { expect, test } from '@playwright/test';
 import { apiDelCorte7, apiDelCorte7EnLaEtapa } from '../datos/corte-de-ejemplo';
 import { apiDelTablero } from '../datos/semana-de-ejemplo';
 import { apiDeLosUsuarios, USUARIOS } from '../datos/usuarios-de-ejemplo';
+import { apiDeLosErrores7 } from '../datos/errores-de-ejemplo';
+import { apiDeLosSobrantes } from '../datos/sobrantes-de-ejemplo';
 import { conApiSintetica } from '../soporte/api-sintetica';
+import { PANTALLAS } from '../soporte/pantallas';
 
 test.describe('Pantalla estrecha y usuarios (fase 7 de las mejoras del panel)', () => {
   test('CP-RNF070-303 a 390 px las etapas van en una línea que se despliega; desde 720 px, la franja de siempre (M11)', async ({ page }) => {
@@ -79,4 +82,45 @@ test.describe('Pantalla estrecha y usuarios (fase 7 de las mejoras del panel)', 
     await expect(page.getByText('Ana Analista ya no puede entrar al panel.')).toBeVisible();
     expect(sinRespuesta).toEqual([]);
   });
+});
+
+test.describe('Lo que se pulsa mide 24 × 24 px como mínimo a 390 px (A2 del cierre; WCAG 2.5.8)', () => {
+  for (const pantalla of PANTALLAS) {
+    test(`CP-RNF070-328 ${pantalla.nombre}`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await conApiSintetica(page, pantalla.api());
+      await page.goto(pantalla.ruta);
+      await expect(page.locator('h1').first()).toBeVisible();
+      await expect(page.locator('conc-cargando')).toHaveCount(0);
+      const pequenos = await page.evaluate(() =>
+        Array.from(document.querySelectorAll<HTMLElement>('main a, main button, main summary'))
+          .filter((uno) => {
+            const { width, height } = uno.getBoundingClientRect();
+            // El enlace dentro de una frase es la excepción del criterio
+            const enFrase =
+              uno.tagName === 'A' &&
+              Array.from(uno.parentElement!.childNodes).some((nodo) => nodo.nodeType === Node.TEXT_NODE && /\p{L}{2}/u.test(nodo.textContent ?? ''));
+            return uno.checkVisibility() && width > 1 && !enFrase && (width < 23.5 || height < 23.5);
+          })
+          .map((uno) => `${uno.tagName}.${uno.className} «${uno.textContent?.trim().slice(0, 40)}» ${JSON.stringify(uno.getBoundingClientRect())}`),
+      );
+      expect(pequenos).toEqual([]);
+    });
+  }
+});
+
+test.describe('Corte cerrado: solo consulta (F46 del cierre)', () => {
+  for (const [ruta, api] of [
+    ['sobrantes', apiDeLosSobrantes],
+    ['errores', apiDeLosErrores7],
+  ] as const) {
+    test(`CP-RNF070-329 en ${ruta} no quedan casillas ni acciones, con el corte que da el servidor`, async ({ page }) => {
+      await conApiSintetica(page, { ...api(), 'GET /cortes/7': apiDelCorte7EnLaEtapa('cerrado')['GET /cortes/7'] });
+      await page.goto(`/cortes/7/${ruta}`);
+      await expect(page.getByText('Corte cerrado: solo consulta.')).toBeVisible();
+      await expect(page.locator('tbody tr').first()).toBeVisible();
+      await expect(page.getByRole('checkbox')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /Devolver a errores|Reprocesar|Derivar|Descartar/ })).toHaveCount(0);
+    });
+  }
 });

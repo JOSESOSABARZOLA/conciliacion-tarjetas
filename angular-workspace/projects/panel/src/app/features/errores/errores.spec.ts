@@ -1,6 +1,7 @@
+import { CorteActual } from '../corte/corte-actual';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { Provider, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl } from '@angular/forms';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
@@ -130,10 +131,12 @@ async function abrir(
   rastro?: string,
   resumen: ResumenDeErrores = RESUMEN,
   pagina: Pagina<ErrorDeConciliacion> = PAGINA,
+  otros: Provider[] = [],
 ) {
   await TestBed.configureTestingModule({
     imports: [Errores],
     providers: [
+      ...otros,
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -947,5 +950,16 @@ describe('Errores: decidir dentro del rastro (M07 y M08)', () => {
     await estable();
     boton(paso(), 'Descartar y salir').click();
     expect(await salir).toBe(true);
+  });
+});
+
+describe('Errores: con el corte cerrado', () => {
+  it('CP-RNF070-323 los errores solo se consultan: sin casillas ni acciones, con su aviso y su rastro (F46)', async () => {
+    const { elemento } = await abrir(true, undefined, RESUMEN, PAGINA, [{ provide: CorteActual, useValue: { corte: signal({ estado: 'CERRADO', etapas: { conciliada: true } }) } }]);
+    expect(elemento.textContent).toContain('Corte cerrado: solo consulta.');
+    expect(boton(elemento, 'Reprocesar pendientes')).toBeUndefined();
+    expect(elemento.querySelector('tbody input')).toBeNull();
+    expect(rastroDe(elemento)).not.toBeNull();
+    expect(Array.from(elemento.querySelectorAll('tbody .acciones')).every((celda) => celda.textContent?.trim() === 'Ver vale')).toBe(true);
   });
 });

@@ -238,7 +238,7 @@
                   <p class="ayuda en-la-composicion">Su composición está a la vista</p>
                 } @else {
                   <a
-                    class="ver-composicion"
+                    class="ver-composicion pulsable"
                     [routerLink]="[]"
                     [queryParams]="{ corrida: corrida.id === ultimaCompletada()?.id ? null : corrida.id }"
                     queryParamsHandling="merge"
@@ -277,7 +277,7 @@
         @if (paso.seSabe) {
           <span class="detalle">{{ paso.seSabe }}</span>
         } @else if (paso.ruta && !paso.listo) {
-          <a class="detalle" [routerLink]="paso.ruta" [queryParams]="paso.parametros">{{ paso.detalle }}</a>
+          <a class="detalle pulsable" [routerLink]="paso.ruta" [queryParams]="paso.parametros">{{ paso.detalle }}</a>
         } @else {
           <span class="detalle">{{ paso.detalle }}</span>
         }

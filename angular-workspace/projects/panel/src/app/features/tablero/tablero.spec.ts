@@ -149,7 +149,7 @@ describe('Tablero', () => {
     await estable();
     http.match(() => true);
     const pendiente = elemento.querySelector('[aria-labelledby="titulo-pendiente"]') as HTMLElement;
-    expect(pendiente.querySelector('.decisiones-del-banco')?.textContent).toContain('véalas en la columna «Estado de cuenta»');
+    expect(pendiente.querySelector('.decisiones-del-banco')?.textContent).toContain('véalas en «Estado de cuenta», en cada liquidador');
     const conteos = Array.from(elemento.querySelectorAll('.salud tbody td.numero'));
     expect(conteos.map((conteo) => conteo.querySelector('a')?.getAttribute('href') ?? null)).toEqual(['/cortes/7/errores', null, null]);
     expect(conteos.map((conteo) => conteo.textContent?.trim())).toEqual(['5', '0', '0']);

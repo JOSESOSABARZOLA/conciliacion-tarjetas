@@ -1,3 +1,5 @@
+import { CorteActual } from '../corte/corte-actual';
+import { Provider, signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -63,10 +65,11 @@ const CANDIDATAS: CandidataDeCruce[] = [
   },
 ];
 
-async function abrir(opera: boolean, primera: Pagina<CrucePropuesto> = PAGINA) {
+async function abrir(opera: boolean, primera: Pagina<CrucePropuesto> = PAGINA, otros: Provider[] = []) {
   await TestBed.configureTestingModule({
     imports: [CrucesPropuestos],
     providers: [
+      ...otros,
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -528,3 +531,11 @@ describe('CrucesPropuestos: el rediseño (UXS-09; incremento 5b)', () => {
   });
 });
 
+describe('CrucesPropuestos: con el corte cerrado', () => {
+  it('CP-RNF070-324 los cruces solo se consultan: sin casillas, «Confirmar» ni «Rechazar» (F46)', async () => {
+    const { elemento } = await abrir(true, PAGINA, [{ provide: CorteActual, useValue: { corte: signal({ estado: 'CERRADO', etapas: { conciliada: true } }) } }]);
+    expect(elemento.textContent).toContain('Corte cerrado: solo consulta.');
+    expect(elemento.querySelectorAll('.cruce').length).toBeGreaterThan(0);
+    expect(elemento.querySelector('.cruce input, .cruce .acciones')).toBeNull();
+  });
+});

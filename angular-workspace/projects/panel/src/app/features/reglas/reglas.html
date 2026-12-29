@@ -74,7 +74,7 @@
     <h3>Reglas</h3>
     @for (archivo of archivos(); track archivo.ruta) {
       <details>
-        <summary>{{ archivo.titulo }} <span class="huella">({{ archivo.ruta }})</span></summary>
+        <summary class="pulsable">{{ archivo.titulo }} <span class="huella">({{ archivo.ruta }})</span></summary>
         <conc-valor-legible class="contenido-del-archivo" [valor]="archivo.contenido" />
       </details>
     }
