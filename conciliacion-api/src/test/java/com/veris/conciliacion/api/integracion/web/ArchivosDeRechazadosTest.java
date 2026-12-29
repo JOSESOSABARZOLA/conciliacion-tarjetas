@@ -186,6 +186,11 @@ class ArchivosDeRechazadosTest {
         assertThat(porCausa.get("SOLO_FECHA").getFirst()).containsEntry("diferenciaDias", "7");
         assertThat(porCausa.get("VALE_DISTINTO").getFirst().get(NOVEDAD)).startsWith("Posible vale mal digitado");
         assertThat(porCausa.get("RECHAZO_LIQUIDADOR").getFirst().get(NOVEDAD)).contains("PRODUCTO ESPECIAL");
+        assertThat(filas(libro))
+                .extracting(fila -> fila.get(NOVEDAD))
+                .as("las explicaciones nombran el ERP, no AX (AP-538)")
+                .noneMatch(novedad -> novedad.matches(".*\\bAX\\b.*"))
+                .anyMatch(novedad -> novedad.startsWith("El ERP tiene el mismo lote y vale por "));
         try (XSSFWorkbook excel = new XSSFWorkbook(new ByteArrayInputStream(libro))) {
             XSSFSheet hoja = excel.getSheet("Rechazados");
             Row primera = hoja.getRow(1);
@@ -204,6 +209,7 @@ class ArchivosDeRechazadosTest {
                 .isEqualTo(String.valueOf(filas(libro).size()));
         assertThat(resumen.get("SIN_REGISTRO_AX").get(1)).isEqualTo("0");
         assertThat(resumen.get("En espera del banco").get(1)).isEqualTo("0");
+        assertThat(resumen.toString()).doesNotContain("de AX");
         assertThat(controles(resumen)).hasSize(3).allMatch(control -> control.startsWith("Cuadra."));
         assertThat(contar(
                         "SELECT count(*) FROM auditoria WHERE accion = 'EXPORTABLE_DESCARGADO' AND tabla = 'cortes'"
