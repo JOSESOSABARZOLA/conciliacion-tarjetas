@@ -1,3 +1,5 @@
+import { CorteActual } from '../corte/corte-actual';
+import { Provider, signal } from '@angular/core';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -31,10 +33,11 @@ const GENERADA: ExportacionDeLaApi = {
   errorDetalle: null,
 };
 
-async function abrir(lista: ExportacionDeLaApi[] = [], opciones: OpcionesDeExportacion = OPCIONES, opera = true) {
+async function abrir(lista: ExportacionDeLaApi[] = [], opciones: OpcionesDeExportacion = OPCIONES, opera = true, otros: Provider[] = []) {
   await TestBed.configureTestingModule({
     imports: [Exportacion],
     providers: [
+      ...otros,
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -474,5 +477,17 @@ describe('Exportacion', () => {
     TestBed.resetTestingModule();
     const auditor = await abrir([rechazada], OPCIONES, false);
     expect(auditor.elemento.querySelector('.archivos-rechazados')).toBeNull();
+  });
+});
+
+describe('Exportacion: con el corte cerrado', () => {
+  it('CP-RNF070-325 no se genera ni se cambia un archivo, pero se descarga (F46)', async () => {
+    const { elemento } = await abrir([GENERADA], OPCIONES, true, [{ provide: CorteActual, useValue: { corte: signal({ estado: 'CERRADO', etapas: { conciliada: true } }) } }]);
+    expect(elemento.textContent).toContain('Corte cerrado: solo consulta.');
+    expect(boton(elemento, 'Generar un archivo nuevo')).toBeUndefined();
+    expect(boton(elemento, 'Marcar entregado')).toBeUndefined();
+    expect(elemento.querySelector('conc-acciones-de-fila')).toBeNull();
+    expect(elemento.querySelector('.comprobantes')?.textContent).toContain('Descargar');
+    expect(elemento.textContent).not.toContain('Antes de generar');
   });
 });

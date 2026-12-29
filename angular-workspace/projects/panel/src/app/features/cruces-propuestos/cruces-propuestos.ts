@@ -1,3 +1,4 @@
+import { Alerta } from '../../shared/alerta/alerta';
 import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -28,7 +29,7 @@ import { Comparador, FilaDeComparacion } from '../../shared/comparador/comparado
 import { justificar } from '../../shared/dialogo-con-justificacion/dialogo-con-justificacion';
 import { escribirLista, EsquemaDeLista, leerLista } from '../../shared/estado-de-lista/estado-de-lista';
 import { FilaNoHecha, ResultadoDeLote } from '../../shared/resultado-de-lote/resultado-de-lote';
-import { CorteActual } from '../corte/corte-actual';
+import { CorteActual, corteCerrado } from '../corte/corte-actual';
 import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diagnostico';
 import { EtiquetaDeEstado } from '../../shared/estado/etiqueta-de-estado';
 import { EstadoVacio } from '../../shared/estado-vacio/estado-vacio';
@@ -90,6 +91,7 @@ const LISTA_EN_LA_DIRECCION = {
 @Component({
   selector: 'conc-cruces-propuestos',
   imports: [
+    Alerta,
     BarraDeSeleccion,
     Comparador,
     ResultadoDeLote,
@@ -319,7 +321,10 @@ export class CrucesPropuestos implements OnInit {
   protected readonly desplegados = signal<ReadonlySet<number>>(new Set());
   /** El error de una acción sobre un cruce, junto a él. */
   protected readonly errorDelCruce = signal<{ matchId: number; diagnostico: Diagnostico } | null>(null);
-  protected readonly puedeOperar = signal(false);
+  /** Con el corte cerrado solo se consulta (F46 del cierre). */
+  protected readonly cerrado = corteCerrado();
+  private readonly operaPorRol = this.sesion.tieneRol(OPERAN);
+  protected readonly puedeOperar = computed(() => this.operaPorRol && !this.cerrado());
   protected readonly trabajando = signal(false);
 
   /**
@@ -345,7 +350,6 @@ export class CrucesPropuestos implements OnInit {
   protected readonly maximoDeOtras = MAXIMO_DE_OTRAS;
 
   async ngOnInit(): Promise<void> {
-    this.puedeOperar.set(this.sesion.tieneRol(OPERAN));
     await this.verPagina(this.enLaDireccion.pagina, false);
   }
 

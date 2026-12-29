@@ -1235,3 +1235,42 @@ describe('EstadoCuenta: decidir una liquidación dentro de su panel (N12)', () =
     expect(panel.querySelector('[data-siguiente]')?.textContent).toContain('Siguiente por decidir: 55567890');
   });
 });
+
+describe('EstadoCuenta: el pago que falta y el corte cerrado', () => {
+  const SIN_PAGO: LiquidacionContraEstadoDeCuenta = {
+    ...PROPUESTA,
+    acreditacion: null,
+    diferencia: null,
+    cruceBancarioId: null,
+    resultado: 'SIN_ACREDITACION',
+    semaforo: 'ROJO',
+  };
+
+  it('CP-RNF070-326 «Falta el pago» dice qué hacer y lleva a Carga de archivos; quien solo consulta no ve la acción (F6)', async () => {
+    const { elemento, estable } = await abrir(true, { ...VISTA, liquidaciones: [SIN_PAGO] });
+    await verTodas(elemento, estable);
+    const accion = liquidaciones(elemento)[0].querySelector('.acciones button') as HTMLButtonElement;
+    expect(accion.textContent?.trim()).toBe('Ver qué hacer');
+    accion.click();
+    await estable();
+    const aviso = document.querySelector('.falta-el-pago') as HTMLElement;
+    expect(aviso.textContent).toContain('sus vales siguen esperando al banco');
+    expect(aviso.textContent).toContain('Volver a cruzar');
+    expect(aviso.querySelector('a')?.getAttribute('href')).toBe('/carga');
+    TestBed.resetTestingModule();
+
+    const consulta = await abrir(false, { ...VISTA, liquidaciones: [SIN_PAGO] });
+    await verTodas(consulta.elemento, consulta.estable);
+    expect(liquidaciones(consulta.elemento)).toHaveLength(1);
+    expect(consulta.elemento.textContent).not.toContain('Ver qué hacer');
+  });
+
+  it('CP-RNF070-327 con el corte cerrado solo se consulta y se descarga: sin cruzar, decidir ni confirmar (F46)', async () => {
+    const { elemento } = await abrir(true, POR_REVISAR, [{ provide: CorteActual, useValue: { corte: signal({ estado: 'CERRADO', etapas: { conciliada: true } }) } }]);
+    expect(elemento.textContent).toContain('Corte cerrado: solo consulta.');
+    expect(elemento.querySelector('conc-etapa-banco')).toBeNull();
+    expect(elemento.textContent).not.toMatch(/Volver a cruzar|Cruzar con el estado de cuenta/);
+    expect(elemento.querySelector('tbody input, tbody .acciones')).toBeNull();
+    expect(elemento.querySelector('conc-barra-de-descargas')?.textContent).toContain('Libro de cuadre');
+  });
+});

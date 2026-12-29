@@ -18,6 +18,9 @@
     }
   </ng-container>
 </conc-encabezado>
+@if (cerrado()) {
+  <conc-alerta class="aviso-de-pantalla" papel="informacion" variante="linea">Corte cerrado: solo consulta.</conc-alerta>
+}
 <!-- Todo botón deshabilitado dice por qué (plan de la iteración 2, 1.8). -->
 @if (puedeOperar() && resumen()?.pendientes === 0) {
   <p id="motivo-reprocesar" class="motivo-de-la-accion">No hay errores pendientes que reprocesar.</p>

@@ -6,6 +6,9 @@
     <p conc-estados class="contador" role="status">{{ porRevisar() }} por revisar</p>
   }
 </conc-encabezado>
+@if (cerrado()) {
+  <conc-alerta class="aviso-de-pantalla" papel="informacion" variante="linea">Corte cerrado: solo consulta.</conc-alerta>
+}
 <!-- La explicación, plegada: quien entra cada día ya la conoce (UXI-24; F31, AP-489) -->
 <details class="explicacion">
   <summary><conc-icono nombre="siguiente" />Cuándo propone el motor un cruce y qué pasa al confirmarlo</summary>

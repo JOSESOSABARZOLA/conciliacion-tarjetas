@@ -800,7 +800,7 @@ describe('Corte', () => {
         b.textContent?.trim(),
         b.getAttribute('href'),
       ]),
-    ).toEqual([['Exportar los sobrantes', '/cortes/7/sobrantes']]);
+    ).toEqual([['Revisar los sobrantes', '/cortes/7/sobrantes']]);
     TestBed.resetTestingModule();
 
     // Las exportaciones se contabilizan en el archivo para el ERP

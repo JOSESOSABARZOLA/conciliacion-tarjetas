@@ -24,11 +24,14 @@
     }
   </ng-container>
 </conc-encabezado>
+@if (cerrado()) {
+  <conc-alerta class="aviso-de-pantalla" papel="informacion" variante="linea">Corte cerrado: solo consulta.</conc-alerta>
+}
 <!-- Tolerancia cero: AP-277. Los pendientes del corte de fin de mes siguen por confirmar (Q-113). -->
 <conc-alerta class="aviso-de-pantalla" papel="informacion" variante="linea">
   Tolerancia cero: toda diferencia, aunque sea de un centavo, la decide una persona con su justificación.
 </conc-alerta>
-@if (puedeOperar() && faltaParaLaPlantilla(); as falta) {
+@if (operaPorRol && faltaParaLaPlantilla(); as falta) {
   <!-- La plantilla de apoyo lleva la fecha de pago del banco: no sale hasta que se decida (AP-403). -->
   <conc-alerta class="aviso-de-pantalla falta-para-la-plantilla" papel="informacion" variante="linea">
     {{ falta }}
@@ -61,7 +64,8 @@
   @if (datos.liquidaciones.length > 0) {
     <!-- Arriba, el resumen del banco como en el prototipo (AP-313): el control con sus tres cifras y la etapa 2.
          Cuántas liquidaciones hay de cada resultado lo dicen las tarjetas que filtran la lista, y solo ellas (M02). -->
-    <!-- Lo primero, la decisión pendiente (AP-372). -->
+    <!-- Lo primero, la decisión pendiente (AP-372); con el corte cerrado ya no hay ninguna. -->
+    @if (!cerrado()) {
     <conc-etapa-banco
       [resumen]="datos.resumen"
       [corteId]="corte()"
@@ -73,6 +77,7 @@
       (confirmarLasQueCuadran)="confirmarLasQueCuadran()"
       (revisarUnaPorUna)="revisarUnaPorUna()"
     />
+    }
 
     @if (porRevisar().length > 0) {
       <!-- La decisión se toma en el panel de la liquidación, en un solo lugar (M04) -->
@@ -309,6 +314,10 @@
                         {{ acciones.principal.texto }}
                       </button>
                       <conc-acciones-de-fila [acciones]="acciones.demas" [fila]="'la liquidación ' + nombre" [soloMenu]="true" />
+                    } @else if (faltaElPago(linea)) {
+                      <button mat-button type="button" [attr.aria-label]="'Ver qué hacer: liquidación ' + nombre" (click)="verLiquidacion(linea)">
+                        Ver qué hacer
+                      </button>
                     }
                   </td>
                 }
@@ -401,6 +410,14 @@
       <conc-alerta class="hecho" papel="exito" variante="linea" anunciar="estado">{{ mensaje }}</conc-alerta>
     }
     @if (liquidacionAbierta(); as linea) {
+      @if (puedeOperar() && faltaElPago(linea)) {
+        <!-- Qué hacer cuando el banco no acreditó: antes no se decía en ningún sitio (F6 del cierre) -->
+        <conc-alerta class="falta-el-pago" papel="advertencia" titulo="Falta el pago de esta liquidación" [encabezado]="3">
+          El estado de cuenta cargado no trae su pago, y sus vales siguen esperando al banco. Si el banco ya pagó, cargue
+          el estado de cuenta que lo trae y pulse «Volver a cruzar». Si aún no ha pagado, espere al próximo estado de cuenta.
+          <a accion mat-stroked-button routerLink="/carga">Ir a Carga de archivos</a>
+        </conc-alerta>
+      }
       <conc-detalle-de-la-liquidacion [linea]="linea" [acreditado]="montoAcreditado(linea)" [decidiendo]="paso() !== null" />
     }
     <!-- La decisión, después del detalle y en el lugar del pie (M07). Con `track`, otra liquidación es otro formulario -->

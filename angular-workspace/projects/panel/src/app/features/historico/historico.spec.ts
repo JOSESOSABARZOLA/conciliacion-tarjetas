@@ -77,6 +77,33 @@ describe('Historico', () => {
     expect(http.expectOne('/api/v1/historico/export.xlsx?tipo=EXPORTACION&q=2026-11').request.responseType).toBe('blob');
   });
 
+  it('CP-RNF070-322 «Abrir» lleva a ese archivo y a esa corrida, no solo a su lista (F45)', async () => {
+    await TestBed.configureTestingModule({
+      imports: [Historico],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Sesion, useValue: { tieneRol: () => false } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(Historico);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/bancos').flush([]);
+    await fixture.whenStable();
+    http.expectOne('/api/v1/historico?page=0&size=50&sort=fecha,desc').flush(
+      pagina([
+        { ...ELEMENTO, tipo: 'ARCHIVO', id: 31, corteId: null, estado: 'VALIDADO' },
+        { ...ELEMENTO, tipo: 'CORRIDA', id: 15, estado: 'COMPLETADA' },
+      ]),
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const enlaces = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody a'));
+    expect(enlaces.map((enlace) => enlace.getAttribute('href'))).toEqual(['/ingesta?archivo=31', '/cortes/7?corrida=15']);
+  });
+
   it('CP-RNF070-48 el estado se elige de la lista del tipo; sin tipo no se filtra por estado', async () => {
     await TestBed.configureTestingModule({
       imports: [Historico],

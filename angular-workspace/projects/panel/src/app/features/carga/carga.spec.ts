@@ -35,9 +35,11 @@ async function cargaEnviada(respuestaDelDialogo: unknown = null) {
   http.expectOne(recientes).flush(SIN_RECIENTES);
   await fixture.whenStable();
   const componente = fixture.componentInstance as unknown as {
+    banco: FormControl<number | null>;
     elegidos: { set(archivos: File[]): void };
     puedeSalir(): Promise<boolean>;
   };
+  componente.banco.setValue(DINERS.id);
   componente.elegidos.set([new File(['x'.repeat(1000)], 'liquidacion-sintetica.zip')]);
   fixture.detectChanges();
   const elemento = fixture.nativeElement as HTMLElement;
@@ -96,13 +98,45 @@ describe('Carga', () => {
       bancosDelTipo(): Banco[];
     };
 
-    expect(componente.banco.value).toBe(1);
+    // Sin ninguno elegido por la pantalla (F48 del cierre)
+    expect(componente.banco.value).toBeNull();
+    componente.banco.setValue(1);
     componente.tipo.setValue('ESTADO_CUENTA');
     fixture.detectChanges();
 
     expect(componente.bancosDelTipo().map((banco) => banco.codigo)).toEqual(['pichincha']);
-    expect(componente.banco.value).toBe(8);
+    expect(componente.banco.value).toBeNull();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Banco receptor');
+  });
+
+  it('CP-RNF070-318 sin liquidador elegido no se sube nada y se dice junto a su campo; las cuentas por cobrar no lo piden (F48)', async () => {
+    await TestBed.configureTestingModule({
+      imports: [Carga],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(Carga);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/bancos').flush([DINERS]);
+    await fixture.whenStable();
+    const elemento = fixture.nativeElement as HTMLElement;
+    const componente = fixture.componentInstance as unknown as {
+      tipo: FormControl<string>;
+      elegidos: { set(archivos: File[]): void };
+    };
+    const esLaSubida = (p: { url: string; method: string }) => p.url === '/api/v1/archivos' && p.method === 'POST';
+    const enviar = () => {
+      elemento.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+      fixture.detectChanges();
+    };
+    componente.elegidos.set([new File(['x'], 'liquidacion-sintetica.zip')]);
+    enviar();
+    expect(elemento.querySelector('.campo-banco mat-error')?.textContent).toContain('Elija el liquidador: es obligatorio.');
+    http.expectNone(esLaSubida);
+
+    componente.tipo.setValue('PARTIDAS_ABIERTAS_ERP');
+    enviar();
+    expect((http.expectOne(esLaSubida).request.body as FormData).has('bancoId')).toBe(false);
   });
 
   it('CP-RNF070-32 al lado del formulario están las últimas cargas, con su estado en palabras; el reporte del ERP no pide liquidador', async () => {
@@ -159,7 +193,11 @@ describe('Carga', () => {
     await fixture.whenStable();
     const elemento = fixture.nativeElement as HTMLElement;
     expect((elemento.querySelector('input[type="file"]') as HTMLInputElement).multiple).toBe(true);
-    const componente = fixture.componentInstance as unknown as { elegidos: { set(archivos: File[]): void } };
+    const componente = fixture.componentInstance as unknown as {
+      banco: FormControl<number | null>;
+      elegidos: { set(archivos: File[]): void };
+    };
+    componente.banco.setValue(DINERS.id);
     componente.elegidos.set([new File(['uno'], 'semana-1.zip'), new File(['dos'], 'semana-2.zip')]);
     fixture.detectChanges();
     expect(elemento.textContent).toContain('2 archivos: se cargan de uno en uno y van a un solo corte.');

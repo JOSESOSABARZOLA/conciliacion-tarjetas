@@ -73,6 +73,8 @@ const LISTA_EN_LA_DIRECCION = {
 /** Adónde lleva «Abrir» y qué original se descarga, según el tipo. */
 interface Destino {
   ruta: (string | number)[] | null;
+  /** Lo que la pantalla de destino abre al llegar: ese archivo o esa corrida (F45 del cierre). */
+  parametros?: Record<string, number>;
   original: string | null;
   /** El nombre por omisión del original, si el servidor no lo da. */
   nombre: string;
@@ -278,9 +280,19 @@ export class Historico implements OnInit {
   protected destino(elemento: ElementoDelHistorico): Destino {
     switch (elemento.tipo) {
       case 'CORRIDA':
-        return { ruta: elemento.corteId === null ? null : ['/cortes', elemento.corteId], original: null, nombre: '' };
+        return {
+          ruta: elemento.corteId === null ? null : ['/cortes', elemento.corteId],
+          parametros: { corrida: elemento.id },
+          original: null,
+          nombre: '',
+        };
       case 'ARCHIVO':
-        return { ruta: ['/ingesta'], original: this.archivos.contenido(elemento.id), nombre: `archivo-${elemento.id}` };
+        return {
+          ruta: ['/ingesta'],
+          parametros: { archivo: elemento.id },
+          original: this.archivos.contenido(elemento.id),
+          nombre: `archivo-${elemento.id}`,
+        };
       case 'EXPORTACION':
         return {
           ruta: elemento.corteId === null ? null : ['/cortes', elemento.corteId, 'erp'],

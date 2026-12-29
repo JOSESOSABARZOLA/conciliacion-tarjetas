@@ -1,6 +1,6 @@
 <conc-encabezado
   titulo="Sobrantes"
-  contexto="Vales que el liquidador pagó pero que no tienen registro en el ERP. Se derivan a otras cuentas por pagar o vuelven a la bandeja de errores."
+  contexto="Vales que el liquidador pagó pero que no tienen registro en el ERP. Van a otras cuentas por pagar o vuelven a la bandeja de errores."
 >
   @if (corte() !== null) {
     <ng-container conc-acciones>
@@ -8,6 +8,16 @@
     </ng-container>
   }
 </conc-encabezado>
+@if (cerrado()) {
+  <conc-alerta class="aviso-de-pantalla" papel="informacion" variante="linea">Corte cerrado: solo consulta.</conc-alerta>
+}
+@if (puedeOperar() && registrados().length > 0) {
+  <!-- La plantilla de otras cuentas por pagar espera su formato (Q-110; F44 del cierre) -->
+  <conc-alerta id="motivo-derivar" class="aviso-de-pantalla" papel="advertencia" titulo="Aún no se pueden derivar a otras cuentas por pagar" [encabezado]="2">
+    Falta el formato de esa plantilla en el ERP. Mientras tanto, los sobrantes siguen registrados y su corte no se puede
+    cerrar. Si alguno no es un sobrante, devuélvalo a errores.
+  </conc-alerta>
+}
 
 <section class="seccion" aria-labelledby="titulo-sobrantes">
   <h2 id="titulo-sobrantes" class="solo-lector">Lista de sobrantes</h2>
@@ -27,11 +37,6 @@
 
   @if (error(); as diagnostico) {
     <conc-diagnostico [diagnostico]="diagnostico" />
-  }
-
-  @if (lote(); as hecho) {
-    <!-- El resultado de derivar en lote, sobrante por sobrante (UXC-29) -->
-    <conc-resultado-de-lote accion="Sobrantes derivados:" [hechas]="hecho.hechas" [elegidas]="hecho.elegidas" [noHechas]="hecho.noHechas" />
   }
 
   @if (pagina(); as resultado) {
@@ -118,7 +123,7 @@
       @if (puedeOperar()) {
         <!-- La selección y su acción principal, fija abajo y anunciada (UXC-07; UXK-07) -->
         <conc-barra-de-seleccion [cuantos]="seleccion().size" nombre="sobrantes" (quitar)="quitarSeleccion()">
-          <button mat-flat-button type="button" [disabled]="trabajando()" [disabledInteractive]="true" (click)="derivar()">
+          <button mat-flat-button type="button" disabled [disabledInteractive]="true" aria-describedby="motivo-derivar">
             Derivar a otras cuentas por pagar
           </button>
         </conc-barra-de-seleccion>

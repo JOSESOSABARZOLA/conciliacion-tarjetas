@@ -112,7 +112,7 @@
           <tr>
             <th scope="row">
               <!-- Las fechas de sus vales, tal como constan en los archivos; no la semana calculada (AP-442, AP-444) -->
-              <a [routerLink]="destinoDelCorte(corte)" class="periodo">
+              <a [routerLink]="destinoDelCorte(corte)" class="periodo pulsable">
                 @if (fechas(corte); as rango) {
                   <span class="fecha">{{ rango }}</span>
                 } @else {

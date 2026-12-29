@@ -29,7 +29,7 @@ import { Diagnostico, TarjetaDeDiagnostico } from '../../shared/diagnostico/diag
 import { OPERAN } from '../../core/sesion/guardas';
 import { Sesion } from '../../core/sesion/sesion';
 import { OpcionDeFiltro, conLasVaciasAlFinal } from '../../shared/chips-de-filtro/chips-de-filtro';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DescargaArchivoService } from '../../core/descargas/descarga-archivo';
 import { BarraDeDescargas, Descarga } from '../../shared/barra-de-descargas/barra-de-descargas';
 import { CifraDelControl, Control } from '../../shared/control/control';
@@ -44,7 +44,7 @@ import { DatosDelPasoConMotivo, PasoConMotivo } from '../../shared/paso-con-moti
 import { SalidaConfirmable } from '../../core/marco/salida-confirmable';
 import { GrupoDeLista, TarjetasDeGrupo } from '../../shared/tarjetas-de-grupo/tarjetas-de-grupo';
 import { faltaParaLaPlantilla } from './falta-para-la-plantilla';
-import { CorteActual } from '../corte/corte-actual';
+import { CorteActual, corteCerrado } from '../corte/corte-actual';
 import { Encabezado } from '../../shared/encabezado/encabezado';
 import { estadoLegible } from '../../shared/estado/catalogo-de-estados';
 import { CalculoDeLaLiquidacion } from './calculo-de-la-liquidacion';
@@ -83,6 +83,9 @@ const LISTA_EN_LA_DIRECCION = {
 } as const satisfies EsquemaDeLista;
 
 /** Los resultados en que la diferencia es lo que hay que mirar: se destaca, según lo que dice el servidor (UX-03 §1). */
+/** El banco no acreditó: no hay nada que decidir, pero sí qué hacer (F6 del cierre). */
+const faltaElPago = (linea: LiquidacionContraEstadoDeCuenta): boolean => linea.resultado === 'SIN_ACREDITACION';
+
 const CON_DIFERENCIA = new Set(['CON_DIFERENCIA', 'COLISION', 'SIN_ACREDITACION']);
 
 /** Cuántos créditos sin liquidación se muestran de una vez (I2-D9). */
@@ -123,6 +126,7 @@ function sinTildes(texto: string): string {
 @Component({
   selector: 'conc-estado-cuenta',
   imports: [
+    RouterLink,
     Ayuda,
     Alerta,
     AccionesDeFila,
@@ -176,7 +180,11 @@ export class EstadoCuenta implements OnInit, SalidaConfirmable {
   protected readonly corte = computed(() => Number(this.corteId()));
   protected readonly vista = signal<EstadoDeCuentaDeLaApi | null>(null);
   protected readonly error = signal<Diagnostico | null>(null);
-  protected readonly puedeOperar = signal(false);
+  /** Con el corte cerrado solo se consulta (F46 del cierre). */
+  protected readonly cerrado = corteCerrado();
+  /** Según su rol, también con el corte cerrado: las descargas siguen. */
+  protected readonly operaPorRol = this.sesion.tieneRol(OPERAN);
+  protected readonly puedeOperar = computed(() => this.operaPorRol && !this.cerrado());
   protected readonly trabajando = signal(false);
   /**
    * Con las sumas de los vales de todas las liquidaciones, como la tabla dinámica de la analista (AP-286): «Ver el detalle
@@ -327,7 +335,7 @@ export class EstadoCuenta implements OnInit, SalidaConfirmable {
   /** Las descargas de la pantalla, con su nombre y su error explicado (UXA-21; UXC-31). */
   protected readonly descargas = computed<Descarga[]>(() => [
     { clave: 'libro', texto: 'Libro de cuadre', formato: 'Excel' },
-    ...(this.puedeOperar() && this.vista() !== null && this.faltaParaLaPlantilla() === null
+    ...(this.operaPorRol && this.vista() !== null && this.faltaParaLaPlantilla() === null
       ? [{ clave: 'plantilla', texto: 'Plantilla', formato: 'Excel' }]
       : []),
   ]);
@@ -392,6 +400,7 @@ export class EstadoCuenta implements OnInit, SalidaConfirmable {
       this.elegiblesDeLaPagina().some((linea) => this.elegidos().has(linea.cruceBancarioId as number)),
   );
   protected readonly sePuedeElegir = cuadra;
+  protected readonly faltaElPago = faltaElPago;
   /** Lo que dejó el último bloque: las que no entraron, con su motivo. */
   protected readonly omitidos = signal<ConfirmacionEnBloque['omitidos']>([]);
   /** Ya hay cruces: «Cruzar» pasa a ser «Volver a cruzar», salvo que queden liquidaciones por cruzar. */
@@ -435,13 +444,15 @@ export class EstadoCuenta implements OnInit, SalidaConfirmable {
   /** La liquidación que pide la dirección al llegar (M08). */
   private readonly pedida = Number(this.ruta.snapshot.queryParamMap.get('liquidacion'));
   /**
-   * «Acciones» solo si quien mira puede operar y alguna liquidación a la vista tiene algo que decidir: una propuesta o
-   * varias acreditaciones posibles (plan de la iteración 2, 1.11).
+   * «Acciones» solo si quien mira puede operar y alguna liquidación a la vista tiene algo que hacer: una propuesta,
+   * varias acreditaciones posibles (plan de la iteración 2, 1.11) o un pago que falta (F6 del cierre).
    */
   protected readonly columnas = computed(() =>
     columnasConDatos(this.puedeOperar() ? this.lineas() : [], {
       acciones: (linea) =>
-        linea.resultado === 'PROPUESTA' || (linea.resultado === 'COLISION' && linea.creditos !== null),
+        linea.resultado === 'PROPUESTA' ||
+        (linea.resultado === 'COLISION' && linea.creditos !== null) ||
+        faltaElPago(linea),
     }),
   );
   /** La búsqueda en los créditos sin liquidación, por concepto o documento, sobre la lista que ya llegó (I2-D9). */
@@ -479,7 +490,6 @@ export class EstadoCuenta implements OnInit, SalidaConfirmable {
   }
 
   async ngOnInit(): Promise<void> {
-    this.puedeOperar.set(this.sesion.tieneRol(OPERAN));
     await this.cargar();
   }
 

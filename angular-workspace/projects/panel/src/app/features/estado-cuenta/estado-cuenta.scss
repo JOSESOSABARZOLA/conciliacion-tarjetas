@@ -145,7 +145,8 @@ conc-tarjetas-de-grupo {
   font: var(--conc-tipo-dato);
 }
 
-.hecho {
+.hecho,
+.falta-el-pago {
   display: block;
   margin-bottom: var(--conc-espacio-4);
 }
