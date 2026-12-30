@@ -168,10 +168,64 @@ class NormalizerTest {
 
         assertThat(resultado.cuadra()).isFalse();
         assertThat(resultado.descuadres())
-                .anySatisfy(descuadre -> assertThat(descuadre)
-                        .contains("valor_total")
-                        .contains("30.30")
-                        .contains("10.10"));
+                .singleElement()
+                .satisfies(descuadre -> assertThat(descuadre)
+                        .startsWith("Bloque de las líneas 2 a 4: ")
+                        .contains("en «valor total» el total es 30.30 y los vales suman 10.10 (diferencia 20.20)")
+                        .contains("«comisión»")
+                        .contains("«valor a pagar»")
+                        .endsWith(
+                                "Ningún vale del bloque tiene un error a la vista: tiene que revisarlo el liquidador"));
+        assertThat(resultado.porRevisar()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("AP-541 En un bloque que no cuadra se señalan los vales cuyo total no es comisión más valor a pagar")
+    void valesPorRevisar() {
+        List<List<Object>> filas = new ArrayList<>(bloque(LIQUIDACION, vale("4521", "10.10"), vale("4522", "20.20")));
+        filas.get(2).set(columnaDe("valor_total"), new BigDecimal("20.19"));
+        filas.addAll(bloque(OTRA_LIQUIDACION, vale("4600", "5.00")));
+
+        ResultadoNormalizacion resultado = normalizar(filas);
+
+        assertThat(resultado.descuadres())
+                .singleElement()
+                .satisfies(descuadre ->
+                        assertThat(descuadre).contains("(diferencia 0.01)").doesNotContain("Ningún vale"));
+        assertThat(resultado.porRevisar()).singleElement().satisfies(vale -> {
+            assertThat(vale.linea()).isEqualTo(4);
+            assertThat(vale.motivo()).isEqualTo("Sus cifras no cumplen: valor total = comisión + valor a pagar");
+        });
+        assertThat(resultado.registrosLeidos()).isEqualTo(resultado.vouchers().size() + resultado.totalExcluidos());
+    }
+
+    @Test
+    @DisplayName("AP-541 Un vale incoherente en un bloque que cuadra no se señala: va a la bandeja con su fórmula")
+    void incoherenteEnUnBloqueQueCuadra() {
+        Map<String, Object> incoherente = new HashMap<>(vale("4521", "10.10"));
+        incoherente.put("valor_pago", new BigDecimal("1.00"));
+
+        ResultadoNormalizacion resultado = normalizar(bloque(LIQUIDACION, incoherente));
+
+        assertThat(resultado.cuadra()).isTrue();
+        assertThat(resultado.porRevisar()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("AP-541 Un importe ilegible descuadra su bloque y deja su fila observada, con el nombre del campo")
+    void importeIlegible() {
+        List<List<Object>> filas = new ArrayList<>(bloque(LIQUIDACION, vale("4521", "10.10"), vale("4522", "20.20")));
+        filas.get(1).set(columnaDe("valor_total"), "DIEZ");
+
+        ResultadoNormalizacion resultado = normalizar(filas);
+
+        assertThat(resultado.descuadres())
+                .singleElement()
+                .satisfies(descuadre -> assertThat(descuadre).doesNotContain("Ningún vale"));
+        assertThat(resultado.observadas()).singleElement().satisfies(observada -> {
+            assertThat(observada.linea()).isEqualTo(3);
+            assertThat(observada.motivo()).startsWith("valor total: ");
+        });
     }
 
     @Test
@@ -217,8 +271,8 @@ class NormalizerTest {
 
         assertThat(resultado.descuadres())
                 .anySatisfy(descuadre -> assertThat(descuadre)
-                        .contains("valor_total del total es 22.10")
-                        .contains("sin los vales rechazados por el liquidador (1), suma 10.10"));
+                        .contains("en «valor total» el total es 22.10")
+                        .contains("los vales, sin los rechazados por el liquidador (1), suman 10.10"));
     }
 
     @Test
@@ -290,10 +344,10 @@ class NormalizerTest {
         assertThat(resultado.vouchers()).isEmpty();
         assertThat(resultado.observadas()).hasSize(2);
         assertThat(resultado.observadas().get(0).motivo())
-                .contains("fecha_vale")
+                .contains("fecha del vale")
                 .contains("20261340");
         assertThat(resultado.observadas().get(1).motivo())
-                .contains("valor_total")
+                .contains("valor total")
                 .contains("2 decimales");
     }
 
@@ -554,7 +608,8 @@ class NormalizerTest {
                 Map.of(),
                 nombre,
                 hoja,
-                rechazo));
+                rechazo,
+                ExcelDePrueba.packDelLiquidador().formulasAVerificar()));
     }
 
     /** Un bloque completo: inicio, los vales y su total con la suma exacta. */
@@ -717,7 +772,7 @@ class NormalizerTest {
             assertThat(resultado.vouchers()).isEmpty();
             assertThat(resultado.observadas())
                     .singleElement()
-                    .satisfies(anotacion -> assertThat(anotacion.motivo()).contains("valor_total"));
+                    .satisfies(anotacion -> assertThat(anotacion.motivo()).contains("valor total"));
         }
 
         @Test
@@ -815,7 +870,8 @@ class NormalizerTest {
                     parametros,
                     "reporte-sintetico.xls",
                     hoja,
-                    ReglaDeRechazo.NINGUNO));
+                    ReglaDeRechazo.NINGUNO,
+                    List.of()));
         }
 
         private static Map<String, Valor> parametrosDelPack() {
@@ -937,7 +993,8 @@ class NormalizerTest {
                     Map.of(),
                     "estado-sintetico.xlsx",
                     hoja,
-                    ReglaDeRechazo.NINGUNO));
+                    ReglaDeRechazo.NINGUNO,
+                    List.of()));
         }
 
         /** Un movimiento con todas sus celdas de texto, como en el estado de cuenta real (AP-260). */

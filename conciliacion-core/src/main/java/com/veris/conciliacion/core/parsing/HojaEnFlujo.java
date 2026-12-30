@@ -44,6 +44,7 @@ final class HojaEnFlujo extends DefaultHandler {
 
     private List<String> cabecera = List.of();
     private final List<HojaLeida.Fila> datos = new ArrayList<>();
+    private final CeldasNoAdmitidas noAdmitidas = new CeldasNoAdmitidas();
 
     private int fila;
     private boolean filaQueSeLee;
@@ -79,8 +80,13 @@ final class HojaEnFlujo extends DefaultHandler {
         this.alLeerLaCabecera = alLeerLaCabecera;
     }
 
-    /** Lo leído, con las filas en el orden de la hoja. */
+    /**
+     * Lo leído, con las filas en el orden de la hoja.
+     *
+     * @throws LecturaNoValida si alguna celda de datos tiene una fórmula o un error
+     */
     HojaLeida leida() {
+        noAdmitidas.comprobar();
         datos.sort(Comparator.comparingInt(HojaLeida.Fila::linea));
         return new HojaLeida(cabecera, datos);
     }
@@ -154,18 +160,31 @@ final class HojaEnFlujo extends DefaultHandler {
     }
 
     private void terminarCelda() {
-        String donde = esLaCabecera() ? "la cabecera" : "la fila " + fila;
-        if (conFormula) {
-            throw LibroExcel.formula(donde, columna);
-        }
-        String texto = texto(donde);
+        String texto = conFormula ? formula() : texto();
         while (celdas.size() < columna) {
             celdas.add("");
         }
         celdas.add(texto);
     }
 
-    private String texto(String donde) {
+    /** Una fórmula de la cabecera rechaza el archivo en el acto; una de datos se anota y se sigue leyendo (AP-541). */
+    private String formula() {
+        if (esLaCabecera()) {
+            throw LibroExcel.formula(LibroExcel.CABECERA, columna);
+        }
+        noAdmitidas.formula(fila, columna);
+        return "";
+    }
+
+    private String conError() {
+        if (esLaCabecera()) {
+            throw LibroExcel.celdaConError(LibroExcel.CABECERA, columna);
+        }
+        noAdmitidas.conError(fila, columna);
+        return "";
+    }
+
+    private String texto() {
         String crudo = contenido.toString();
         if (tipo == null || "n".equals(tipo)) {
             return crudo.isEmpty() ? "" : numeroOFecha(crudo);
@@ -175,7 +194,7 @@ final class HojaEnFlujo extends DefaultHandler {
                 crudo.isEmpty() ? "" : textos.getItemAt(Integer.parseInt(crudo)).getString();
             case "inlineStr", "str" -> crudo;
             case "b" -> Boolean.toString("1".equals(crudo));
-            default -> throw LibroExcel.celdaConError(donde, columna);
+            default -> conError();
         };
     }
 

@@ -23,6 +23,8 @@ import java.util.Optional;
  *     total del banco de la ecuación de control (AP-191, decisión 6)
  * @param avisos lo que conviene saber de una fila sin que cambie el sitio donde acaba: por ejemplo, una fecha de pago
  *     del registro de inicio que no es una fecha (AP-285). No cuentan en {@link #registrosLeidos()}
+ * @param porRevisar los vales leídos de un bloque que no cuadra cuyas cifras no cumplen las fórmulas del pack: por dónde
+ *     empezar a buscar la diferencia (AP-541). También son vouchers: no cuentan en {@link #registrosLeidos()}
  */
 public record ResultadoNormalizacion(
         int registrosLeidos,
@@ -33,7 +35,8 @@ public record ResultadoNormalizacion(
         List<Anotacion> observadas,
         List<String> descuadres,
         Optional<TotalDeclarado> declarado,
-        List<Anotacion> avisos) {
+        List<Anotacion> avisos,
+        List<Anotacion> porRevisar) {
 
     /** Una fila que no llega a voucher, con su motivo y sin su contenido. */
     public record Anotacion(int linea, String motivo) {}
@@ -118,6 +121,7 @@ public record ResultadoNormalizacion(
         observadas = List.copyOf(observadas);
         descuadres = List.copyOf(descuadres);
         avisos = List.copyOf(avisos);
+        porRevisar = List.copyOf(porRevisar);
     }
 
     public boolean cuadra() {

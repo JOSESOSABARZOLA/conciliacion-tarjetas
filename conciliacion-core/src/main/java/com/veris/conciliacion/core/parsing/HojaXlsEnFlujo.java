@@ -63,6 +63,7 @@ final class HojaXlsEnFlujo implements HSSFListener {
     private boolean cabeceraEntregada;
     private List<String> cabecera = List.of();
     private final TreeMap<Integer, List<String>> filas = new TreeMap<>();
+    private final CeldasNoAdmitidas noAdmitidas = new CeldasNoAdmitidas();
 
     /** @param alLeerLaCabecera recibe la cabecera en cuanto se lee; si lanza {@link LecturaNoValida}, la lectura se detiene */
     HojaXlsEnFlujo(ArchivoDelLayout archivo, int filasMaximas, Consumer<List<String>> alLeerLaCabecera) {
@@ -71,11 +72,16 @@ final class HojaXlsEnFlujo implements HSSFListener {
         this.alLeerLaCabecera = alLeerLaCabecera;
     }
 
-    /** Lo leído, con las filas en el orden de la hoja. */
+    /**
+     * Lo leído, con las filas en el orden de la hoja.
+     *
+     * @throws LecturaNoValida si no tiene la hoja del layout, o alguna celda de datos tiene una fórmula o un error
+     */
     HojaLeida leida() {
         if (!hojaLeida) {
             throw new LecturaNoValida("No es un Excel 97-2003 que se pueda leer: no tiene la hoja que pide el layout");
         }
+        noAdmitidas.comprobar();
         List<HojaLeida.Fila> datos = new ArrayList<>();
         filas.forEach((indice, celdas) -> {
             if (indice + 1 >= archivo.filaInicioDatos() && celdas.stream().anyMatch(celda -> !celda.isEmpty())) {
@@ -149,12 +155,12 @@ final class HojaXlsEnFlujo implements HSSFListener {
                         () -> textos.getString(texto.getSSTIndex()).getString());
             case LabelRecord texto -> celda(texto.getRow(), texto.getColumn(), texto::getValue);
             case BoolErrRecord valor ->
-                celda(valor.getRow(), valor.getColumn(), () -> {
-                    if (valor.isError()) {
-                        throw LibroExcel.celdaConError(donde(valor.getRow()), valor.getColumn());
-                    }
-                    return Boolean.toString(valor.getBooleanValue());
-                });
+                celda(
+                        valor.getRow(),
+                        valor.getColumn(),
+                        () -> valor.isError()
+                                ? conError(valor.getRow(), valor.getColumn())
+                                : Boolean.toString(valor.getBooleanValue()));
             case BlankRecord vacia -> celda(vacia.getRow(), vacia.getColumn(), () -> "");
             case MulBlankRecord vacias -> {
                 for (int i = 0; i < vacias.getNumColumns(); i++) {
@@ -162,9 +168,7 @@ final class HojaXlsEnFlujo implements HSSFListener {
                 }
             }
             case FormulaRecord formula ->
-                celda(formula.getRow(), formula.getColumn(), () -> {
-                    throw LibroExcel.formula(donde(formula.getRow()), formula.getColumn());
-                });
+                celda(formula.getRow(), formula.getColumn(), () -> formula(formula.getRow(), formula.getColumn()));
             default -> {
                 // los demás registros de la hoja no llevan datos
             }
@@ -212,8 +216,21 @@ final class HojaXlsEnFlujo implements HSSFListener {
         alLeerLaCabecera.accept(cabecera);
     }
 
-    private String donde(int fila) {
-        return esLaCabecera(fila) ? "la cabecera" : "la fila " + (fila + 1);
+    /** Una fórmula de la cabecera rechaza el archivo en el acto; una de datos se anota y se sigue leyendo (AP-541). */
+    private String formula(int fila, int columna) {
+        if (esLaCabecera(fila)) {
+            throw LibroExcel.formula(LibroExcel.CABECERA, columna);
+        }
+        noAdmitidas.formula(fila + 1, columna);
+        return "";
+    }
+
+    private String conError(int fila, int columna) {
+        if (esLaCabecera(fila)) {
+            throw LibroExcel.celdaConError(LibroExcel.CABECERA, columna);
+        }
+        noAdmitidas.conError(fila + 1, columna);
+        return "";
     }
 
     /**

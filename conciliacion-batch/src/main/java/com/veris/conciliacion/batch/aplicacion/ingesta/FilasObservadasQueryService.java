@@ -34,6 +34,10 @@ public class FilasObservadasQueryService {
     public static final String APARTADA = "APARTADA";
     /** Dónde guardan los metadatos del archivo los avisos de su lectura (AP-285). */
     static final String AVISOS = "avisos";
+    /** Dónde guardan los metadatos los vales que hay que revisar en un bloque que no cuadra (AP-541). */
+    static final String POR_REVISAR = "por_revisar";
+    /** El pack con que se leyó un archivo rechazado, que no queda sellado con él (AP-541). */
+    static final String PACK_DE_LECTURA = "pack_de_lectura";
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Map<String, RolLayout> ROL_DEL_TIPO = Map.of(
@@ -110,6 +114,7 @@ public class FilasObservadasQueryService {
         agregar(filas, registros.path("observadas"), OBSERVADA);
         agregar(filas, registros.path("apartados"), APARTADA);
         agregar(filas, registros.path(AVISOS), OBSERVADA);
+        agregar(filas, registros.path(POR_REVISAR), OBSERVADA);
         filas.sort(Comparator.comparingInt(FilaObservada::fila));
         return filas;
     }
@@ -129,14 +134,24 @@ public class FilasObservadasQueryService {
                 : packs.comun().filter(comun -> comun.bankPackId() == bankPackId);
     }
 
+    /** El pack que lo selló o, si se rechazó, el que se usó para leerlo; nulo si no se llegó a leer con ninguno. */
+    private static Long packDeLectura(ArchivoIngestado archivo) {
+        if (archivo.getBankPackId() != null || archivo.getMetadatos() == null) {
+            return archivo.getBankPackId();
+        }
+        JsonNode pack = JSON.readTree(archivo.getMetadatos()).path(PACK_DE_LECTURA);
+        return pack.isNumber() ? pack.asLong() : null;
+    }
+
     /** El contenido de las filas, leído del original; si ya no se puede leer, ninguno. */
     private Map<Integer, Map<String, String>> contenido(ArchivoIngestado archivo, Set<Integer> lineas) {
         RolLayout rol = ROL_DEL_TIPO.get(archivo.getTipo());
-        if (lineas.isEmpty() || rol == null || archivo.getBankPackId() == null || archivo.getRutaAlmacen() == null) {
+        Long packId = packDeLectura(archivo);
+        if (lineas.isEmpty() || rol == null || packId == null || archivo.getRutaAlmacen() == null) {
             return Map.of();
         }
         try {
-            return pack(rol, archivo.getBankPackId())
+            return pack(rol, packId)
                     .map(pack ->
                             lectura.filas(archivo.getRutaAlmacen(), archivo.getNombreOriginal(), rol, pack, lineas))
                     .orElse(Map.of());

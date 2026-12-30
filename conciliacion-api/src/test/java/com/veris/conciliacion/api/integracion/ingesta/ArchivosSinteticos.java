@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -69,6 +70,18 @@ public final class ArchivosSinteticos {
     /** Un Excel de liquidación que se puede leer con su layout: el primero de una entrega nueva. */
     static byte[] liquidacion() {
         return entregaDeLiquidacion().values().iterator().next();
+    }
+
+    /** Una liquidación sintética con cambios: cada cambio recibe la hoja, con la cabecera en la fila 0, y la modifica. */
+    static byte[] liquidacion(Consumer<Sheet> cambio) {
+        try (HSSFWorkbook libro = new HSSFWorkbook(new ByteArrayInputStream(liquidacion()));
+                ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
+            cambio.accept(libro.getSheetAt(0));
+            libro.write(salida);
+            return salida.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** Un reporte de BC sintético de una entrega nueva, que se lee con el layout del pack común (AP-190). */

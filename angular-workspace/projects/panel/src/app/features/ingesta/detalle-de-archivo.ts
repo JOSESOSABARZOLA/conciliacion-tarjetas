@@ -85,6 +85,9 @@ export class DetalleDeArchivo {
   /** Las filas que la lectura dejó observadas o apartadas, tal como llegaron (OPA-082; AP-276). */
   protected readonly filas = signal<FilasObservadas | null>(null);
 
+  /** Un archivo rechazado enseña qué filas revisar; uno aceptado, las que dejó fuera (AP-541). */
+  protected readonly rechazado = computed(() => this.datos().archivo.estado === 'RECHAZADO');
+
   constructor() {
     // Cada archivo que se abre en el panel trae sus filas observadas, y empieza sin motivo ni error
     effect(() => {

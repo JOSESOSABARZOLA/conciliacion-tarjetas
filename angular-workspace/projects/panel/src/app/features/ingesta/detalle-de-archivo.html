@@ -33,9 +33,13 @@
 
 @if (filas(); as observadas) {
   <section aria-labelledby="titulo-filas-observadas">
-    <h3 id="titulo-filas-observadas">Filas observadas o apartadas</h3>
+    <h3 id="titulo-filas-observadas">{{ rechazado() ? 'Filas para revisar' : 'Filas observadas o apartadas' }}</h3>
     @if (observadas.total === 0) {
-      <p>Ninguna: la lectura no dejó ninguna fila observada ni apartada.</p>
+      @if (rechazado()) {
+        <p>El sistema no puede señalar ninguna fila. Lea por qué se rechazó y pida el archivo corregido a quien lo emitió.</p>
+      } @else {
+        <p>Ninguna: la lectura no dejó ninguna fila observada ni apartada.</p>
+      }
     } @else {
       @if (observadas.total > observadas.filas.length) {
         <p>Se muestran {{ observadas.filas.length }} de {{ observadas.total }}.</p>
@@ -60,7 +64,7 @@
                 <td class="numero">{{ fila.fila }}</td>
                 <td>{{ tipo(fila.tipo) }}</td>
                 <td>{{ fila.motivo }}</td>
-                <td>{{ contenido(fila) }}</td>
+                <td>{{ contenido(fila) || '—' }}</td>
               </tr>
             }
           </tbody>
