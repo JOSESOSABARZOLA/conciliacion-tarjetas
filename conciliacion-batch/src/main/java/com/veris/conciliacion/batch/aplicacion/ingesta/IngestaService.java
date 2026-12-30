@@ -393,7 +393,7 @@ public class IngestaService {
      */
     private EstadoArchivo validarLiquidacion(ArchivoIngestado archivo, PackDesplegado pack) {
         return switch (leerLiquidacion(archivo, pack)) {
-            case LiquidacionNoValida noValida -> rechazar(archivo, noValida.motivo());
+            case LecturaRechazada noValida -> rechazar(archivo, pack, noValida, "vouchers");
             case LiquidacionLeida leida -> {
                 Asignacion asignacion;
                 try {
@@ -435,7 +435,7 @@ public class IngestaService {
         }
         Long anterior = archivo.getBankPackId();
         return switch (leerLiquidacion(archivo, pack)) {
-            case LiquidacionNoValida noValida -> Optional.of(noValida.motivo());
+            case LecturaRechazada noValida -> Optional.of(noValida.motivo());
             case LiquidacionLeida leida -> {
                 Asignacion asignacion;
                 try {
@@ -481,35 +481,57 @@ public class IngestaService {
     }
 
     /** Lo que dejó leer una liquidación con el layout de un pack: lista para aceptar, o el motivo para no hacerlo. */
-    private sealed interface LecturaDeLiquidacion permits LiquidacionLeida, LiquidacionNoValida {}
+    private sealed interface LecturaDeLiquidacion permits LiquidacionLeida, LecturaRechazada {}
 
     private record LiquidacionLeida(ResultadoNormalizacion resultado, SemanaDeCorte semana)
             implements LecturaDeLiquidacion {}
 
-    private record LiquidacionNoValida(String motivo) implements LecturaDeLiquidacion {}
+    /**
+     * @param resultado lo que se pudo leer, para guardar sus filas observadas; vacío si no se llegó a leer
+     * @param filas las filas que señala el lector, si no se llegó a leer (AP-541)
+     */
+    private record LecturaRechazada(
+            String motivo, Optional<ResultadoNormalizacion> resultado, List<ResultadoNormalizacion.Anotacion> filas)
+            implements LecturaDeLiquidacion {
+
+        LecturaRechazada(String motivo) {
+            this(motivo, Optional.empty(), List.of());
+        }
+
+        LecturaRechazada(String motivo, ResultadoNormalizacion resultado) {
+            this(motivo, Optional.of(resultado), List.of());
+        }
+
+        LecturaRechazada(LecturaNoValida causa) {
+            this(causa.getMessage(), Optional.empty(), causa.filas());
+        }
+    }
 
     private LecturaDeLiquidacion leerLiquidacion(ArchivoIngestado archivo, PackDesplegado pack) {
         Optional<String> deshabilitado = motivoDeshabilitado(pack, archivo.getNombreOriginal());
         if (deshabilitado.isPresent()) {
-            return new LiquidacionNoValida(MOTIVO_DESHABILITADO + " (AP-253): " + deshabilitado.get());
+            return new LecturaRechazada(MOTIVO_DESHABILITADO + " (AP-253): " + deshabilitado.get());
         }
         ResultadoNormalizacion resultado;
         try {
             resultado = lectura.liquidacion(archivo.getRutaAlmacen(), archivo.getNombreOriginal(), pack);
         } catch (LecturaNoValida e) {
-            return new LiquidacionNoValida(e.getMessage());
+            return new LecturaRechazada(e);
         }
         if (!resultado.cuadra()) {
-            return new LiquidacionNoValida("El total de un bloque no cuadra con su detalle (AP-188 b): "
-                    + String.join("; ", resultado.descuadres()));
+            return new LecturaRechazada(
+                    "El total de un bloque no cuadra con su detalle (AP-188 b): "
+                            + String.join(". ", resultado.descuadres()),
+                    resultado);
         }
         Optional<LocalDate> fecha = resultado.fechaMasReciente(FECHA_DEL_VALE);
         if (fecha.isEmpty()) {
-            return new LiquidacionNoValida("El archivo no trae ningún vale con una fecha que se pueda normalizar");
+            return new LecturaRechazada(
+                    "El archivo no trae ningún vale con una fecha que se pueda normalizar", resultado);
         }
         Optional<DayOfWeek> dia = pack.pack().diaDeCorte();
         if (dia.isEmpty()) {
-            return new LiquidacionNoValida("El pack del banco no declara su día de corte (calendario.corte.dia)");
+            return new LecturaRechazada("El pack del banco no declara su día de corte (calendario.corte.dia)");
         }
         return new LiquidacionLeida(resultado, SemanaDeCorte.que(fecha.get(), dia.get()));
     }
@@ -598,6 +620,12 @@ public class IngestaService {
         resultado
                 .observadas()
                 .forEach(o -> observadas.addObject().put("linea", o.linea()).put("motivo", o.motivo()));
+        if (!resultado.porRevisar().isEmpty()) {
+            ArrayNode porRevisar = registros.putArray(FilasObservadasQueryService.POR_REVISAR);
+            resultado
+                    .porRevisar()
+                    .forEach(r -> porRevisar.addObject().put("linea", r.linea()).put("motivo", r.motivo()));
+        }
         if (!resultado.avisos().isEmpty()) {
             ArrayNode avisos = registros.putArray(FilasObservadasQueryService.AVISOS);
             resultado
@@ -665,13 +693,17 @@ public class IngestaService {
         try {
             resultado = lectura.reporteErp(archivo.getRutaAlmacen(), archivo.getNombreOriginal(), comun);
         } catch (LecturaNoValida e) {
-            return rechazar(archivo, e.getMessage());
+            return rechazar(archivo, comun, new LecturaRechazada(e), "partidas");
         }
         if (resultado.vouchers().isEmpty()) {
             return rechazar(
                     archivo,
-                    "El reporte no trae ninguna partida que se pueda cargar: " + resultado.totalExcluidos()
-                            + " excluidas y " + resultado.observadas().size() + " observadas, en sus metadatos");
+                    comun,
+                    new LecturaRechazada(
+                            "El reporte no trae ninguna partida que se pueda cargar: " + resultado.totalExcluidos()
+                                    + " excluidas y " + resultado.observadas().size() + " observadas",
+                            resultado),
+                    "partidas");
         }
         ObjectNode metadatos = JSON.createObjectNode();
         anotarRegistros(metadatos, resultado, "partidas");
@@ -692,13 +724,17 @@ public class IngestaService {
         try {
             resultado = lectura.estadoDeCuenta(archivo.getRutaAlmacen(), archivo.getNombreOriginal(), comun);
         } catch (LecturaNoValida e) {
-            return rechazar(archivo, e.getMessage());
+            return rechazar(archivo, comun, new LecturaRechazada(e), "movimientos");
         }
         if (resultado.vouchers().isEmpty()) {
             return rechazar(
                     archivo,
-                    "El estado de cuenta no trae ningún movimiento que se pueda cargar: "
-                            + resultado.observadas().size() + " observados, en sus metadatos");
+                    comun,
+                    new LecturaRechazada(
+                            "El estado de cuenta no trae ningún movimiento que se pueda cargar: "
+                                    + resultado.observadas().size() + " observados",
+                            resultado),
+                    "movimientos");
         }
         ObjectNode metadatos = JSON.createObjectNode();
         anotarRegistros(metadatos, resultado, "movimientos");
@@ -992,6 +1028,29 @@ public class IngestaService {
                 archivo.getTipo(),
                 pack.bankPackId());
         return EstadoArchivo.VALIDADO;
+    }
+
+    /**
+     * Rechaza un archivo y guarda qué filas hay que revisar, con línea y motivo y sin su contenido (BDD-39; AP-541), y el
+     * pack con que se leyó, para poder mostrar las filas. No lo sella: un archivo rechazado no lo usa ninguna corrida.
+     */
+    private EstadoArchivo rechazar(
+            ArchivoIngestado archivo, PackDesplegado pack, LecturaRechazada noValida, String utiles) {
+        ObjectNode metadatos = archivo.getMetadatos() == null
+                ? JSON.createObjectNode()
+                : (ObjectNode) JSON.readTree(archivo.getMetadatos());
+        noValida.resultado().ifPresent(resultado -> anotarRegistros(metadatos, resultado, utiles));
+        if (!noValida.filas().isEmpty()) {
+            ArrayNode observadas =
+                    metadatos.putObject(IngestaQueryService.REGISTROS).putArray("observadas");
+            noValida.filas()
+                    .forEach(f -> observadas.addObject().put("linea", f.linea()).put("motivo", f.motivo()));
+        }
+        if (metadatos.has(IngestaQueryService.REGISTROS)) {
+            metadatos.put(FilasObservadasQueryService.PACK_DE_LECTURA, pack.bankPackId());
+            archivo.anotarMetadatos(metadatos.toString());
+        }
+        return rechazar(archivo, noValida.motivo());
     }
 
     private EstadoArchivo rechazar(ArchivoIngestado archivo, String motivo) {

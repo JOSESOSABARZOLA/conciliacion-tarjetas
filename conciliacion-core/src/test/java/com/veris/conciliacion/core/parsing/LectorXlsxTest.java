@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.veris.conciliacion.core.pack.LayoutDelPack.ArchivoDelLayout;
+import com.veris.conciliacion.core.parsing.ResultadoNormalizacion.Anotacion;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -225,6 +226,27 @@ class LectorXlsxTest {
         assertThatThrownBy(() -> LectorXlsx.leer(new ByteArrayInputStream(libro), CON_CABECERA, 10, LIMITES))
                 .isInstanceOf(LecturaNoValida.class)
                 .hasMessage("Hay una fórmula en la fila 3, columna 1: no se admiten (SEC-052)");
+    }
+
+    @Test
+    @DisplayName("AP-541 Con varias fórmulas y celdas con error se dicen todas, por fila, y no solo la primera")
+    void variasCeldasNoAdmitidas() throws IOException {
+        byte[] libro = libro(hoja -> {
+            fila(hoja, 0, "a", "b");
+            Row datos = hoja.createRow(1);
+            datos.createCell(0).setCellFormula("1+1");
+            datos.createCell(1).setCellErrorValue(FormulaError.DIV0.getCode());
+            hoja.createRow(3).createCell(1).setCellFormula("1+1");
+        });
+
+        assertThatThrownBy(() -> LectorXlsx.leer(new ByteArrayInputStream(libro), CON_CABECERA, 10, LIMITES))
+                .isInstanceOfSatisfying(LecturaNoValida.class, motivo -> {
+                    assertThat(motivo).hasMessageStartingWith("Hay 3 celdas").hasMessageContaining("la fila 2");
+                    assertThat(motivo.filas())
+                            .containsExactly(
+                                    new Anotacion(2, "Fórmula en la columna 1; Celda con error en la columna 2"),
+                                    new Anotacion(4, "Fórmula en la columna 2"));
+                });
     }
 
     @Test

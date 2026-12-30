@@ -84,6 +84,27 @@ class HojaXlsEnFlujoTest {
     }
 
     @Test
+    @DisplayName("AP-541 Con varias fórmulas y celdas con error, el .xls también las dice todas, y cuenta las que pasan"
+            + " de las 500 que guarda")
+    void variasCeldasNoAdmitidas() {
+        byte[] libro = libroVariado(hoja -> {
+            hoja.getRow(150).createCell(12).setCellErrorValue(FormulaError.DIV0.getCode());
+            for (int columna = 20; columna < 220; columna++) {
+                hoja.getRow(200).createCell(columna).setCellFormula("1+1");
+                hoja.getRow(201).createCell(columna).setCellFormula("1+1");
+                hoja.getRow(202).createCell(columna).setCellFormula("1+1");
+            }
+        });
+
+        assertThatThrownBy(() -> leer(libro, CON_TITULO)).isInstanceOfSatisfying(LecturaNoValida.class, motivo -> {
+            assertThat(motivo).hasMessageStartingWith("Hay 601 celdas");
+            assertThat(motivo.filas())
+                    .extracting(ResultadoNormalizacion.Anotacion::linea)
+                    .containsExactly(151, 201, 202, 203);
+        });
+    }
+
+    @Test
     @DisplayName("CP-015-03-10 Los registros que escribe Excel y no POI se leen: números compactos (RK), varios números"
             + " seguidos (MulRK) y varias celdas vacías seguidas (MulBlank)")
     void registrosQueEscribeExcel() {

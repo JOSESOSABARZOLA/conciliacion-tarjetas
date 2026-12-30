@@ -10,6 +10,7 @@ import com.veris.conciliacion.api.sinteticos.GeneradorDeSinteticos;
 import com.veris.conciliacion.batch.almacen.AlmacenArchivosVolumen;
 import com.veris.conciliacion.batch.aplicacion.ingesta.EntradaArchivo;
 import com.veris.conciliacion.batch.aplicacion.ingesta.EstadoArchivo;
+import com.veris.conciliacion.batch.aplicacion.ingesta.FilasObservadasQueryService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.IngestaService;
 import com.veris.conciliacion.batch.aplicacion.ingesta.OrigenArchivo;
 import com.veris.conciliacion.batch.aplicacion.ingesta.ResultadoRecepcion;
@@ -39,8 +40,10 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.FormulaError;
 import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -103,6 +106,9 @@ class IngestaServiceTest {
 
     @Autowired
     private BankPackQueryService packs;
+
+    @Autowired
+    private FilasObservadasQueryService filasObservadas;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -569,7 +575,71 @@ class IngestaServiceTest {
                 .containsEntry("LIQUIDADOS_DC.XLS", "RECHAZADO")
                 .containsEntry("LIQUIDADOS_ID.XLS", "VALIDADO")
                 .containsEntry("LIQUIDADOS_IDMC.XLS", "RECHAZADO");
-        assertThat(motivos.get("LIQUIDADOS_DC.XLS")).contains("no cuadra").contains("valor_total");
+        assertThat(motivos.get("LIQUIDADOS_DC.XLS")).contains("no cuadra").contains("«valor total»");
+    }
+
+    @Test
+    @DisplayName(
+            "CP-016-03-3 Un vale con un importe que no es un número descuadra su bloque: el archivo se rechaza y la"
+                    + " fila queda guardada con su motivo (AP-541)")
+    void rechazadoConFilaIlegible() {
+        long id = recibido(liquidacion(
+                "ARCHIVO_A.XLS",
+                ArchivosSinteticos.liquidacion(hoja -> primerVale(hoja)
+                        .getCell(ArchivosSinteticos.columna(hoja, "EUT7VL"))
+                        .setCellValue("DIEZ"))));
+
+        assertThat(ingesta.validar(id)).isEqualTo(EstadoArchivo.RECHAZADO);
+
+        assertThat(fila(id).get("error_detalle").toString())
+                .contains("no cuadra")
+                .contains("diferencia");
+        assertThat(filasGuardadas(id))
+                .singleElement()
+                .satisfies(motivo -> assertThat(motivo).contains("valor total"));
+        FilasObservadasQueryService.FilasObservadas filas =
+                filasObservadas.deArchivo(id).orElseThrow();
+        assertThat(filas.total()).isOne();
+        assertThat(filas.filas().getFirst().contenido())
+                .as("la fila tal como llegó, leída del original aunque el archivo se rechazara, y sin datos personales")
+                .contains(new FilasObservadasQueryService.Columna("EUT7VL", "DIEZ"))
+                .extracting(FilasObservadasQueryService.Columna::columna)
+                .doesNotContain("EUFKXT");
+    }
+
+    @Test
+    @DisplayName("CP-SEC052-4 Un archivo con varias fórmulas se rechaza y las guarda todas, con su fila (AP-541)")
+    void rechazadoConVariasFormulas() {
+        long id = recibido(liquidacion("ARCHIVO_A.XLS", ArchivosSinteticos.liquidacion(hoja -> {
+            hoja.getRow(2).createCell(1).setCellFormula("1+1");
+            hoja.getRow(3).createCell(1).setCellFormula("1+1");
+        })));
+
+        assertThat(ingesta.validar(id)).isEqualTo(EstadoArchivo.RECHAZADO);
+
+        assertThat(fila(id).get("error_detalle").toString()).contains("Hay 2 celdas");
+        assertThat(filasGuardadas(id))
+                .hasSize(2)
+                .allSatisfy(motivo -> assertThat(motivo).contains("órmula"));
+    }
+
+    private static Row primerVale(Sheet hoja) {
+        int tipo = ArchivosSinteticos.columna(hoja, "EUN5NU");
+        for (int i = 1; i <= hoja.getLastRowNum(); i++) {
+            if ("2".equals(new DataFormatter().formatCellValue(hoja.getRow(i).getCell(tipo)))) {
+                return hoja.getRow(i);
+            }
+        }
+        throw new AssertionError("El archivo sintético no trae ningún vale");
+    }
+
+    /** Los motivos de las filas observadas de un archivo, en su orden. */
+    private List<String> filasGuardadas(long id) {
+        return jdbc.queryForList(
+                "SELECT o->>'motivo' FROM archivos_ingestados a,"
+                        + " jsonb_array_elements(a.metadatos->'registros'->'observadas') o WHERE a.id = ?",
+                String.class,
+                id);
     }
 
     private long recibido(EntradaArchivo entrada) {

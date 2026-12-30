@@ -90,5 +90,34 @@ describe('DetalleDeArchivo', () => {
     expect(tabla.textContent).toContain('EUN5NU: 2; Columna 33: DATO-SUELTO');
   });
 
+  it('AP-541 un archivo rechazado muestra las filas para revisar; una fila que no se puede volver a leer lleva una raya', async () => {
+    const { fixture, elemento } = await abrir(false, { ...ENTREGA, estado: 'RECHAZADO', errorDetalle: 'Hay 2 celdas con una fórmula' });
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/v1/archivos/5/filas-observadas')
+      .flush({
+        archivoId: 5,
+        nombre: 'entrega.zip',
+        estado: 'RECHAZADO',
+        motivoDelRechazo: 'Hay 2 celdas con una fórmula',
+        total: 1,
+        filas: [{ fila: 7, tipo: 'OBSERVADA', motivo: 'Fórmula en la columna 2; Fórmula en la columna 4', contenido: [] }],
+      });
+    await fixture.whenStable();
+    fixture.detectChanges();
 
+    expect(elemento.querySelector('#titulo-filas-observadas')?.textContent).toBe('Filas para revisar');
+    const celdas = [...elemento.querySelectorAll('section tbody td')].map((celda) => celda.textContent?.trim());
+    expect(celdas).toEqual(['7', 'Observada', 'Fórmula en la columna 2; Fórmula en la columna 4', '—']);
+  });
+
+  it('AP-541 un archivo rechazado sin filas que señalar dice qué hacer', async () => {
+    const { fixture, elemento } = await abrir(false, { ...ENTREGA, estado: 'RECHAZADO', errorDetalle: 'El Excel está cifrado' });
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/v1/archivos/5/filas-observadas')
+      .flush({ archivoId: 5, nombre: 'entrega.zip', estado: 'RECHAZADO', motivoDelRechazo: 'El Excel está cifrado', total: 0, filas: [] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('section')?.textContent).toContain('pida el archivo corregido');
+  });
 });

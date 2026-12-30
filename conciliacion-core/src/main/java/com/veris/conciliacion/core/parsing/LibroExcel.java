@@ -7,10 +7,13 @@ import java.time.LocalDateTime;
  * Las reglas de lectura de un Excel que no dependen de su formato (DEC-014, SEC-052): qué hoja se lee, cómo se escribe
  * una fecha y los mensajes de rechazo. Las comparten {@link HojaXlsEnFlujo} (Excel 97-2003) y {@link HojaEnFlujo}
  * (Excel 2007+), que leen la hoja en flujo, sin cargar el libro entero (AP-261, AP-389). Una fórmula o una celda con
- * error rechaza el archivo, y también pasar el máximo de filas. Un número se toma tal como lo muestra Excel: nunca pasa
+ * error rechaza el archivo ({@link CeldasNoAdmitidas}), y también pasar el máximo de filas. Un número se toma tal como lo muestra Excel: nunca pasa
  * por una variable de coma flotante del código (AP-188; R-09).
  */
 final class LibroExcel {
+
+    /** Dónde está una celda de la cabecera, en un motivo. */
+    static final String CABECERA = "la cabecera";
 
     private LibroExcel() {}
 

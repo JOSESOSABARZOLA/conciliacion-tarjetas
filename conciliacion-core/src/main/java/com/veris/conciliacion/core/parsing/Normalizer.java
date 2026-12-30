@@ -1,6 +1,8 @@
 package com.veris.conciliacion.core.parsing;
 
+import com.veris.conciliacion.core.calculation.Formula;
 import com.veris.conciliacion.core.calculation.ReglaDeRechazo;
+import com.veris.conciliacion.core.calculation.VerificacionDeFormulas;
 import com.veris.conciliacion.core.canonical.CamposCanonicos;
 import com.veris.conciliacion.core.canonical.Money;
 import com.veris.conciliacion.core.expresiones.Contexto;
@@ -39,6 +41,7 @@ import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * El parser declarativo (DOC-013 §3.1.3): aplica un layout a una hoja ya leída y da sus vouchers en campos canónicos,
@@ -56,6 +59,7 @@ public final class Normalizer {
      *
      * @param rechazo la condición de rechazo del pack: los vales que la cumplen no están en el total de su bloque si el
      *     cuadre lo dice (AP-409)
+     * @param formulas las que el pack verifica en cada vale: si un bloque no cuadra, dicen qué vales revisar (AP-541)
      */
     public record Entrada(
             LayoutDelPack layout,
@@ -64,7 +68,8 @@ public final class Normalizer {
             Map<String, Valor> parametros,
             String nombreArchivo,
             HojaLeida hoja,
-            ReglaDeRechazo rechazo) {}
+            ReglaDeRechazo rechazo,
+            List<Formula> formulas) {}
 
     static final String CAMPO_MARCA = "marca";
     static final String CAMPO_LIQUIDACION = "numero_liquidacion";
@@ -109,6 +114,7 @@ public final class Normalizer {
                         .filter(campo -> campo.destino().equals(destino))
                         .findFirst());
         Acumulado acumulado = new Acumulado(layout.cuadre(), campoFechaPago, entrada.campos());
+        VerificacionDeFormulas formulas = new VerificacionDeFormulas(evaluador, entrada.formulas(), tipos);
         for (HojaLeida.Fila fila : entrada.hoja().filas()) {
             Map<String, String> textos = textosPorDestino(layout, posiciones, fila);
             acumulado.seguirBloques(fila.linea(), textos);
@@ -126,7 +132,7 @@ public final class Normalizer {
                         fila.linea(),
                         "Tipo de registro '" + acumulado.tipoDe(textos) + "' desconocido: se aparta (CA-016-04)"));
             } else {
-                detalle(fila, textos, entrada, derivados, marcaDelArchivo, posiciones, acumulado);
+                detalle(fila, textos, entrada, derivados, marcaDelArchivo, posiciones, formulas, acumulado);
             }
         }
         acumulado.cerrar();
@@ -166,6 +172,7 @@ public final class Normalizer {
             Map<String, Expresion> derivados,
             Optional<String> marcaDelArchivo,
             Map<String, Integer> posiciones,
+            VerificacionDeFormulas formulas,
             Acumulado acumulado) {
         Map<String, Valor> campos = new LinkedHashMap<>();
         Map<String, String> originales = new TreeMap<>();
@@ -179,11 +186,11 @@ public final class Normalizer {
             try {
                 Valor valor = convertir(campo, texto, entrada.campos(), entrada.llavesDeCruce(), originales);
                 if (valor == Valor.Nulo.VALOR && campo.obligatorio()) {
-                    motivos.add(campo.destino() + " es obligatorio y viene vacío");
+                    motivos.add(NombresDeCampos.de(campo.destino()) + " es obligatorio y viene vacío");
                 }
                 campos.put(campo.destino(), valor);
             } catch (IllegalArgumentException | DateTimeException e) {
-                motivos.add(campo.destino() + ": " + e.getMessage());
+                motivos.add(NombresDeCampos.de(campo.destino()) + ": " + e.getMessage());
             }
         }
         if (!campos.containsKey(CAMPO_MARCA) || campos.get(CAMPO_MARCA) == Valor.Nulo.VALOR) {
@@ -199,13 +206,30 @@ public final class Normalizer {
         columnaSinTitulo(entrada, fila)
                 .ifPresent(columna ->
                         motivos.add("Hay datos en la columna " + columna + ", que no tiene título en la cabecera"));
-        acumulado.sumarAlBloque(campos, entrada.rechazo());
+        boolean suma = acumulado.sumarAlBloque(campos, entrada.rechazo());
         if (!motivos.isEmpty()) {
+            acumulado.ilegibleEnElBloque();
             acumulado.observar(new Anotacion(fila.linea(), String.join("; ", motivos)));
             return;
         }
+        if (suma) {
+            incoherencia(formulas.incumplidas(campos), entrada.formulas())
+                    .ifPresent(motivo -> acumulado.incoherenteEnElBloque(new Anotacion(fila.linea(), motivo)));
+        }
         Map<String, String> raw = raw(entrada.layout(), entrada.hoja(), fila);
         acumulado.agregar(new VoucherNormalizado(fila.linea(), campos, raw, originales, huella(raw)));
+    }
+
+    /** Qué fórmulas del pack no cumple un vale, con palabras; vacío si las cumple todas. */
+    private static Optional<String> incoherencia(List<String> incumplidas, List<Formula> formulas) {
+        if (incumplidas.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of("Sus cifras no cumplen: "
+                + formulas.stream()
+                        .filter(formula -> incumplidas.contains(formula.id()))
+                        .map(formula -> NombresDeCampos.enLaFormula(formula.expresion()))
+                        .collect(Collectors.joining("; ")));
     }
 
     /** El valor canónico de un campo; anota el original si una transformación lo cambió. */
@@ -501,6 +525,9 @@ public final class Normalizer {
         private final Map<String, Money> declarados = new LinkedHashMap<>();
         private final Map<String, Money> rechazados = new LinkedHashMap<>();
         private Map<String, Money> sumasDelBloque;
+        private final List<Anotacion> porRevisar = new ArrayList<>();
+        private final List<Anotacion> incoherentesDelBloque = new ArrayList<>();
+        private boolean conIlegiblesElBloque;
         private int rechazadosDelBloque;
         private int lineaDelBloque;
         private Optional<LocalDate> fechaPagoDelBloque = Optional.empty();
@@ -537,6 +564,8 @@ public final class Normalizer {
                 sumasDelBloque = new LinkedHashMap<>();
                 cuadre.get().importes().forEach(importe -> sumasDelBloque.put(importe, Money.CERO));
                 rechazadosDelBloque = 0;
+                incoherentesDelBloque.clear();
+                conIlegiblesElBloque = false;
                 lineaDelBloque = linea;
                 fechaPagoDelBloque = fechaDePago(linea, textos);
             } else if (tipo.equals(cuadre.get().tipoTotal())) {
@@ -576,38 +605,62 @@ public final class Normalizer {
                 descuadres.add("El total de la línea " + linea + " no tiene registro de inicio");
                 return;
             }
+            List<String> diferencias = new ArrayList<>();
             for (Map.Entry<String, Money> suma : sumasDelBloque.entrySet()) {
                 String declarado = textos.getOrDefault(suma.getKey(), "").strip();
+                String campo = "«" + NombresDeCampos.de(suma.getKey()) + "»";
                 try {
                     Money total = Money.de(declarado);
                     declarados.merge(suma.getKey(), total, Money::mas);
                     if (total.compareTo(suma.getValue()) != 0) {
-                        descuadres.add("Bloque de la línea " + lineaDelBloque + ": " + suma.getKey() + " del total es "
-                                + total + " y el detalle" + aparteDeLosRechazados() + " suma " + suma.getValue());
+                        diferencias.add("en " + campo + " el total es " + total + " y los vales"
+                                + aparteDeLosRechazados() + " suman " + suma.getValue() + " (diferencia "
+                                + total.menos(suma.getValue()) + ")");
                     }
                 } catch (IllegalArgumentException e) {
-                    descuadres.add("Bloque de la línea " + lineaDelBloque + ": el total de " + suma.getKey()
-                            + " no es un importe");
+                    diferencias.add("el total de " + campo + " no es un importe");
                 }
             }
+            if (!diferencias.isEmpty()) {
+                porRevisar.addAll(incoherentesDelBloque);
+                descuadres.add("Bloque de las líneas " + lineaDelBloque + " a " + linea + ": "
+                        + String.join("; ", diferencias) + sinFilasQueSenalar());
+            }
             sumasDelBloque = null;
+        }
+
+        /** Si ningún vale se ve mal por separado, lo dice: no se puede saber cuál es (AP-541). */
+        private String sinFilasQueSenalar() {
+            return incoherentesDelBloque.isEmpty() && !conIlegiblesElBloque
+                    ? ". Ningún vale del bloque tiene un error a la vista: tiene que revisarlo el liquidador"
+                    : "";
         }
 
         private String aparteDeLosRechazados() {
             return rechazadosDelBloque == 0
                     ? ""
-                    : ", sin los vales rechazados por el liquidador (" + rechazadosDelBloque + "),";
+                    : ", sin los rechazados por el liquidador (" + rechazadosDelBloque + "),";
+        }
+
+        void ilegibleEnElBloque() {
+            conIlegiblesElBloque = true;
+        }
+
+        void incoherenteEnElBloque(Anotacion vale) {
+            incoherentesDelBloque.add(vale);
         }
 
         /**
          * Suma un vale a su bloque. Uno que rechazó el liquidador va aparte si el total del bloque no lo suma (AP-409).
+         *
+         * @return si suma en el total de un bloque
          */
-        void sumarAlBloque(Map<String, Valor> campos, ReglaDeRechazo rechazo) {
+        boolean sumarAlBloque(Map<String, Valor> campos, ReglaDeRechazo rechazo) {
             if (sumasDelBloque == null) {
                 if (cuadre.isPresent()) {
                     descuadres.add("Hay registros de detalle fuera de un bloque");
                 }
-                return;
+                return false;
             }
             boolean aparte = cuadre.get().sinRechazados() && rechazo.esRechazo(campos);
             if (aparte) {
@@ -619,6 +672,7 @@ public final class Normalizer {
                     sumas.merge(importe, Money.exacto(numero.valor()), Money::mas);
                 }
             }
+            return !aparte;
         }
 
         void cerrar() {
@@ -671,7 +725,8 @@ public final class Normalizer {
                     List.copyOf(new LinkedHashSet<>(descuadres)),
                     cuadre.map(
                             c -> new ResultadoNormalizacion.TotalDeclarado(registrosDeDetalle, declarados, rechazados)),
-                    avisos);
+                    avisos,
+                    porRevisar);
         }
 
         private List<LiquidacionNormalizada> liquidaciones() {

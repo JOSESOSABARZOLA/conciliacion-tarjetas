@@ -124,8 +124,15 @@ public class LecturaDeExcel {
         // La cabecera se comprueba en cuanto se lee: un archivo con otra cabecera se rechaza sin leer sus filas
         // (AP-341)
         HojaLeida hoja = hoja(ruta, layout, cabecera -> Normalizer.comprobarCabecera(layout, cabecera));
-        return normalizer.normalizar(
-                new Normalizer.Entrada(layout, campos, llaves, parametros, nombre, hoja, reglaDeRechazo(pack, campos)));
+        return normalizer.normalizar(new Normalizer.Entrada(
+                layout,
+                campos,
+                llaves,
+                parametros,
+                nombre,
+                hoja,
+                reglaDeRechazo(pack, campos),
+                pack.pack().formulasAVerificar()));
     }
 
     /** La condición con que el pack dice que el liquidador rechazó un vale: la misma que al registrarlo. */
