@@ -12,7 +12,7 @@ import {
   CruceConfirmado,
   CrucePropuesto,
   CuentaPorCobrarDelRastro,
-  EstadoDeCrucePropuesto,
+  FiltroDeCruces,
   Pagina,
   ResultadoDeConfirmarCruces,
 } from '../../core/api/contrato';
@@ -83,7 +83,7 @@ function quienYCuando(confirmado: CruceConfirmado): string {
  */
 /** El estado y la página en la dirección (UXD-24); lo que no se reconoce se ignora (DEC-014). */
 const LISTA_EN_LA_DIRECCION = {
-  estado: { tipo: 'opcion', parametro: 'estado', opciones: ['PROPUESTO', 'CONFIRMADO', 'RECHAZADO'] },
+  estado: { tipo: 'opcion', parametro: 'estado', opciones: ['PROPUESTO', 'OBSERVADO', 'CONFIRMADO', 'RECHAZADO'] },
   tamano: { tipo: 'numero', parametro: 'size', opciones: TAMANOS_DE_PAGINA },
   pagina: { tipo: 'pagina', parametro: 'page' },
 } as const satisfies EsquemaDeLista;
@@ -285,8 +285,9 @@ export class CrucesPropuestos implements OnInit {
   /** El corte de la ruta {@code cortes/:corteId/cruces-propuestos}. */
   readonly corteId = input.required<string>();
 
-  protected readonly estados: { valor: EstadoDeCrucePropuesto; nombre: string }[] = [
+  protected readonly estados: { valor: FiltroDeCruces; nombre: string }[] = [
     { valor: 'PROPUESTO', nombre: 'Por confirmar' },
+    { valor: 'OBSERVADO', nombre: 'Conciliados con observación' },
     { valor: 'CONFIRMADO', nombre: 'Confirmados' },
     { valor: 'RECHAZADO', nombre: 'Rechazados' },
   ];
@@ -307,10 +308,10 @@ export class CrucesPropuestos implements OnInit {
       };
     }),
   );
-  protected readonly estado = signal<EstadoDeCrucePropuesto>(this.enLaDireccion.estado as EstadoDeCrucePropuesto);
+  protected readonly estado = signal<FiltroDeCruces>(this.enLaDireccion.estado as FiltroDeCruces);
   protected readonly pagina = signal<Pagina<CrucePropuesto> | null>(null);
   /** El total de cada estado según el servidor. */
-  private readonly conteos = signal<Partial<Record<EstadoDeCrucePropuesto, number>>>({});
+  private readonly conteos = signal<Partial<Record<FiltroDeCruces, number>>>({});
   /** Los propuestos del corte, sea cual sea la vista: el contador «N por revisar» del encabezado. */
   protected readonly porRevisar = computed(() => this.conteos().PROPUESTO ?? null);
   protected readonly seleccion = signal<ReadonlySet<number>>(new Set());
@@ -347,6 +348,11 @@ export class CrucesPropuestos implements OnInit {
     }
     return 'Cruzó solo por importe: se confirma de uno en uno.';
   }
+
+  /** Lo que concilió el motor no se dice «Confirmado por una persona» (AP-542). */
+  protected codigoDelEstado(cruce: CrucePropuesto): string {
+    return cruce.observacion ? 'CONFIRMADO_POR_EL_MOTOR' : cruce.estado;
+  }
   protected readonly maximoDeOtras = MAXIMO_DE_OTRAS;
 
   async ngOnInit(): Promise<void> {
@@ -377,7 +383,8 @@ export class CrucesPropuestos implements OnInit {
       return 'Coinciden el lote, el número de vale, la autorización y el valor, pero ' + queFecha(cruce);
     }
     if (cruce.noCoinciden.length > 0) {
-      return 'En el ERP tiene ' + cruce.noCoinciden.map((dato) => DATOS[dato] ?? dato).join(' y ');
+      const tiene = 'En el ERP tiene ' + cruce.noCoinciden.map((dato) => DATOS[dato] ?? dato).join(' y ');
+      return cruce.otrasDelLoteYVoucher.length > 0 ? tiene + ', y hay otra cuenta por cobrar con el mismo lote y número de vale' : tiene;
     }
     return 'El vale no trae autorización';
   }
@@ -399,7 +406,7 @@ export class CrucesPropuestos implements OnInit {
     }
   }
 
-  protected async verEstado(estado: EstadoDeCrucePropuesto): Promise<void> {
+  protected async verEstado(estado: FiltroDeCruces): Promise<void> {
     this.estado.set(estado);
     this.lote.set(null);
     await this.verPagina(0);

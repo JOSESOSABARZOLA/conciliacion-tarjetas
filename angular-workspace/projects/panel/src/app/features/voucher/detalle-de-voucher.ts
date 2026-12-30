@@ -268,7 +268,7 @@ export class DetalleDeVoucher implements OnInit {
   }
 
   protected tipo(cruce: CruceDelVale): string {
-    return TIPOS[cruce.tipo] ?? cruce.tipo;
+    return cruce.observacion ? 'Lo cruzó el motor, con otra autorización' : (TIPOS[cruce.tipo] ?? cruce.tipo);
   }
 
   protected dato(campo: string | null): string {

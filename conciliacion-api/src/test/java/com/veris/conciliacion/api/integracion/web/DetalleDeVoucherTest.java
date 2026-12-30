@@ -1,6 +1,7 @@
 package com.veris.conciliacion.api.integracion.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -167,7 +168,10 @@ class DetalleDeVoucherTest {
     @DisplayName("CP-051-01-6 Un cruce propuesto que confirma una persona muestra su regla, quién lo confirmó y cuándo,"
             + " y en la historia la propuesta de la corrida y la confirmación")
     void cruceConfirmadoPorUnaPersona() throws Exception {
-        Escenario escenario = conNovedades();
+        EscenarioDeConciliacion escenarios = escenarios();
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.cargarReporteConOtraFecha(escenario, 1);
+        escenarios.conciliar(escenario);
         Map<String, Object> propuesto = jdbc.queryForMap(
                 "SELECT m.id, m.transaccion_id, m.corrida_id FROM matches m"
                         + " JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
@@ -180,7 +184,7 @@ class DetalleDeVoucherTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cruce.tipo").value("DEBIL"))
                 .andExpect(jsonPath("$.cruce.estado").value("PROPUESTO"))
-                .andExpect(jsonPath("$.cruce.regla").value("vale-cxc-por-fecha"))
+                .andExpect(jsonPath("$.cruce.regla").value("vale-cxc"))
                 .andExpect(jsonPath("$.cruce.confirmadoPor").isEmpty());
         mvc.perform(post("/api/v1/matches/" + match + "/confirmar")
                         .with(csrf())
@@ -195,6 +199,7 @@ class DetalleDeVoucherTest {
                 .andExpect(jsonPath("$.cruce.estado").value("CONFIRMADO"))
                 .andExpect(jsonPath("$.cruce.confirmadoPor").value("Prueba " + ANALISTA))
                 .andExpect(jsonPath("$.cruce.confirmadoAt").isString())
+                .andExpect(jsonPath("$.cruce.observacion").isEmpty())
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
@@ -212,8 +217,8 @@ class DetalleDeVoucherTest {
             + " coinciden con la cuenta por cobrar, comparados normalizados")
     void llavesYLoQueNoCoincide() throws Exception {
         Escenario escenario = conNovedades();
-        Map<String, Object> exacto = cruceDel(escenario, "EXACTO");
-        Map<String, Object> debil = cruceDel(escenario, "DEBIL");
+        Map<String, Object> exacto = cruceDel(escenario, "vale-cxc");
+        Map<String, Object> segundo = cruceDel(escenario, "vale-cxc-por-fecha");
 
         String deExacto = mvc.perform(get(detalle(((Number) exacto.get("transaccion_id")).longValue()))
                         .with(UsuariosDePrueba.sesion(usuarios, AUDITOR)))
@@ -229,24 +234,27 @@ class DetalleDeVoucherTest {
                 .doesNotContain("lote", "voucher", "autorizacion")
                 .containsExactlyElementsOf(distintos(exacto));
 
-        String deDebil = mvc.perform(get(detalle(((Number) debil.get("transaccion_id")).longValue()))
+        String delSegundo = mvc.perform(get(detalle(((Number) segundo.get("transaccion_id")).longValue()))
                         .with(UsuariosDePrueba.sesion(usuarios, ANALISTA)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cruce.regla").value("vale-cxc-por-fecha"))
+                .andExpect(jsonPath("$.cruce.estado").value("CONFIRMADO"))
+                .andExpect(jsonPath("$.cruce.confirmadoPor").isEmpty())
+                .andExpect(jsonPath("$.cruce.observacion").value(startsWith("La autorización no coincide (")))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        assertThat(JsonPath.<List<String>>read(deDebil, "$.cruce.llaves"))
+        assertThat(JsonPath.<List<String>>read(delSegundo, "$.cruce.llaves"))
                 .as("el total del vale es el valor y su fecha, la fecha")
                 .containsExactly("lote", "voucher", "valor", "fecha");
-        assertThat(JsonPath.<List<String>>read(deDebil, "$.cruce.noCoinciden"))
-                .as("el nivel débil cruza lo que el exacto no pudo: la autorización no coincide")
+        assertThat(JsonPath.<List<String>>read(delSegundo, "$.cruce.noCoinciden"))
+                .as("el segundo nivel cruza lo que el primero no pudo: la autorización no coincide")
                 .contains("autorizacion")
-                .containsExactlyElementsOf(distintos(debil));
+                .containsExactlyElementsOf(distintos(segundo));
     }
 
-    /** El primer cruce vivo de ese tipo en el corte, con lo que la base dice que difiere, por separado del servicio. */
-    private Map<String, Object> cruceDel(Escenario escenario, String tipo) {
+    /** El primer cruce vivo de esa regla en el corte, con lo que la base dice que difiere, por separado del servicio. */
+    private Map<String, Object> cruceDel(Escenario escenario, String regla) {
         return jdbc.queryForMap(
                 "SELECT m.transaccion_id,"
                         + " t.lote IS DISTINCT FROM p.lote AS lote,"
@@ -256,10 +264,10 @@ class DetalleDeVoucherTest {
                         + " t.valor_bruto <> p.valor AS valor"
                         + " FROM matches m JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
                         + " JOIN partidas_abiertas_erp p ON p.id = m.partida_erp_id"
-                        + " WHERE t.corte_id = ? AND m.tipo = ? AND m.estado IN ('PROPUESTO', 'CONFIRMADO')"
+                        + " WHERE t.corte_id = ? AND m.regla_aplicada = ? AND m.estado IN ('PROPUESTO', 'CONFIRMADO')"
                         + " ORDER BY m.id LIMIT 1",
                 escenario.corteId(),
-                tipo);
+                regla);
     }
 
     private static List<String> distintos(Map<String, Object> cruce) {
@@ -302,7 +310,7 @@ class DetalleDeVoucherTest {
         return new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
     }
 
-    /** Una entrega conciliada con el reporte de las novedades de caja: cruces exactos y uno propuesto. */
+    /** Una entrega conciliada con el reporte de las novedades de caja: cruces de los dos niveles. */
     private Escenario conNovedades() throws Exception {
         EscenarioDeConciliacion escenarios = escenarios();
         Escenario escenario = escenarios.preparar(salida);

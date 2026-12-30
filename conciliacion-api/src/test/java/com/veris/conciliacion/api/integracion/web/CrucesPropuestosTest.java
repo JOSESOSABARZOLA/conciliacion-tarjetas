@@ -2,7 +2,6 @@ package com.veris.conciliacion.api.integracion.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -47,8 +46,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 /**
  * Los cruces propuestos de un corte de punta a punta (SCR-009; HU-020; OPA-030 a OPA-034; AP-264) sobre PostgreSQL 18.7
- * real. El reporte de las novedades de caja trae la cuenta por cobrar de un vale con otra autorización: el segundo nivel
- * lo propone. Datos sintéticos, pendientes de validar con real.
+ * real. El reporte trae la cuenta por cobrar de un vale con otra fecha: el motor la propone (AP-402). Datos sintéticos, pendientes de validar con real.
  */
 @Tag("integracion")
 @SpringBootTest(
@@ -104,22 +102,22 @@ class CrucesPropuestosTest {
             "CP-020-02-2 El corte muestra su cruce propuesto, con el vale, su cuenta por cobrar y lo que no coincide;"
                     + " quien solo consulta también lo ve")
     void lista() throws Exception {
-        Escenario escenario = conNovedades();
+        Escenario escenario = conOtraFecha();
 
         mvc.perform(get(propuestos(escenario)).with(UsuariosDePrueba.sesion(usuarios, AUDITOR)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].estado").value("PROPUESTO"))
-                .andExpect(jsonPath("$.content[0].regla").value("vale-cxc-por-fecha"))
+                .andExpect(jsonPath("$.content[0].regla").value("vale-cxc"))
                 .andExpect(jsonPath("$.content[0].noCoinciden.length()").value(1))
-                .andExpect(jsonPath("$.content[0].noCoinciden[0]").value("autorizacion"))
+                .andExpect(jsonPath("$.content[0].noCoinciden[0]").value("fecha"))
                 .andExpect(jsonPath("$.content[0].candidatasAlternas").value(0))
                 .andExpect(jsonPath("$.content[0].porImporte").value(false))
                 .andExpect(jsonPath("$.content[0].otrasDelLoteYVoucher").isArray())
                 .andExpect(jsonPath("$.content[0].vale.liquidacion").isString())
                 .andExpect(jsonPath("$.content[0].vale.valor").isString())
                 .andExpect(jsonPath("$.content[0].cuentaPorCobrar.asiento").isString())
-                .andExpect(jsonPath("$.content[0].cuentaPorCobrar.autorizacion").value(endsWith("7")));
+                .andExpect(jsonPath("$.content[0].observacion").isEmpty());
         mvc.perform(get(propuestos(escenario))
                         .param("estado", "CONFIRMADO")
                         .with(UsuariosDePrueba.sesion(usuarios, AUDITOR)))
@@ -138,7 +136,7 @@ class CrucesPropuestosTest {
     @DisplayName("CP-020-02-3 Al confirmar quedan quién y cuándo y el vale pasa a conciliado; confirmarlo otra vez no"
             + " tiene efecto y avisa (CP-020-04-1); quien solo consulta no puede")
     void confirmar() throws Exception {
-        Escenario escenario = conNovedades();
+        Escenario escenario = conOtraFecha();
         long match = propuesto(escenario);
         long vale = jdbc.queryForObject("SELECT transaccion_id FROM matches WHERE id = ?", Long.class, match);
 
@@ -187,7 +185,7 @@ class CrucesPropuestosTest {
             "CP-020-04-2 Dos personas confirman a la vez la misma propuesta: una sola tiene efecto y la otra recibe"
                     + " el aviso")
     void dosConfirmacionesALaVez() throws Exception {
-        Escenario escenario = conNovedades();
+        Escenario escenario = conOtraFecha();
         long match = propuesto(escenario);
         long una = usuarios.asegurar("una.pruebas@sintetico.invalid", "Prueba Una", ANALISTA);
         long otra = usuarios.asegurar("otra.pruebas@sintetico.invalid", "Prueba Otra", "CONTADORA");
@@ -223,7 +221,7 @@ class CrucesPropuestosTest {
             "CP-020-02-4 Al rechazar quedan quién, cuándo y por qué; el vale vuelve a la bandeja con el motivo OTRO y"
                     + " el reproceso no vuelve a proponer ese par")
     void rechazar() throws Exception {
-        Escenario escenario = conNovedades();
+        Escenario escenario = conOtraFecha();
         long match = propuesto(escenario);
         long vale = jdbc.queryForObject("SELECT transaccion_id FROM matches WHERE id = ?", Long.class, match);
 
@@ -343,7 +341,7 @@ class CrucesPropuestosTest {
     @DisplayName(
             "CP-020-02-5 En bloque, cada propuesta se confirma por su cuenta y la que no existe sale con su motivo")
     void confirmarEnBloque() throws Exception {
-        Escenario escenario = conNovedades();
+        Escenario escenario = conOtraFecha();
         long match = propuesto(escenario);
 
         mvc.perform(post("/api/v1/matches/confirmar-lote")
@@ -475,13 +473,55 @@ class CrucesPropuestosTest {
         return new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
     }
 
-    /** Una entrega conciliada con el reporte de las novedades de caja: deja un cruce propuesto. */
-    private Escenario conNovedades() throws Exception {
+    /** Una entrega conciliada con el reporte que trae un vale con otra fecha: deja un cruce propuesto (AP-402). */
+    private Escenario conOtraFecha() throws Exception {
+        EscenarioDeConciliacion escenarios = escenarios();
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.cargarReporteConOtraFecha(escenario, 1);
+        escenarios.conciliar(escenario);
+        return escenario;
+    }
+
+    @Test
+    @DisplayName("CP-020-01-4 Lo que el motor concilió con otra autorización se ve aparte, con el motivo y las dos"
+            + " autorizaciones; ni espera a una persona ni se confunde con lo que alguien confirmó (AP-542)")
+    void conciliadosConObservacion() throws Exception {
         EscenarioDeConciliacion escenarios = escenarios();
         Escenario escenario = escenarios.preparar(salida);
         escenarios.cargarReporteConNovedadesDeCaja(escenario);
         escenarios.conciliar(escenario);
-        return escenario;
+        Map<String, Object> cruce = jdbc.queryForMap(
+                "SELECT m.id, t.id AS vale, t.autorizacion AS del_vale,"
+                        + " coalesce(p.valores_originales->>'autorizacion', p.autorizacion) AS del_erp"
+                        + " FROM matches m JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
+                        + " JOIN partidas_abiertas_erp p ON p.id = m.partida_erp_id"
+                        + " WHERE t.corte_id = ? AND m.regla_aplicada = 'vale-cxc-por-fecha'",
+                escenario.corteId());
+
+        mvc.perform(get(propuestos(escenario))
+                        .param("estado", "OBSERVADO")
+                        .with(UsuariosDePrueba.sesion(usuarios, AUDITOR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].matchId").value(cruce.get("id")))
+                .andExpect(jsonPath("$.content[0].estado").value("CONFIRMADO"))
+                .andExpect(jsonPath("$.content[0].noCoinciden.length()").value(1))
+                .andExpect(jsonPath("$.content[0].noCoinciden[0]").value("autorizacion"))
+                .andExpect(jsonPath("$.content[0].observacion")
+                        .value("La autorización no coincide (" + cruce.get("del_vale") + " en el vale, "
+                                + cruce.get("del_erp") + " en el ERP). Lote, voucher, valor y fecha sí coinciden."));
+        assertThat(estadoDelVale(((Number) cruce.get("vale")).longValue())).isEqualTo("CONCILIADA");
+        for (String otro : List.of("PROPUESTO", "CONFIRMADO", "RECHAZADO")) {
+            mvc.perform(get(propuestos(escenario))
+                            .param("estado", otro)
+                            .with(UsuariosDePrueba.sesion(usuarios, AUDITOR)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.totalElements").value(0));
+        }
+        mvc.perform(rechazar(((Number) cruce.get("id")).longValue(), "{\"motivo\":\"No es\"}")
+                        .with(UsuariosDePrueba.sesion(usuarios, ANALISTA)))
+                .andExpect(status().isConflict());
     }
 
     @Test

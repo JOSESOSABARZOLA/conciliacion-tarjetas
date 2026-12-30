@@ -1,6 +1,7 @@
 package com.veris.conciliacion.batch.aplicacion.voucher;
 
 import com.veris.conciliacion.batch.aplicacion.cruce.DatosDelCruce;
+import com.veris.conciliacion.batch.aplicacion.cruce.ObservacionDelCruce;
 import com.veris.conciliacion.batch.aplicacion.errores.RastroDeErrorQueryService;
 import com.veris.conciliacion.batch.aplicacion.errores.RastroDeErrorQueryService.Archivo;
 import com.veris.conciliacion.batch.aplicacion.errores.RastroDeErrorQueryService.ErrorDelVale;
@@ -94,6 +95,7 @@ public class DetalleDeVoucherQueryService {
      * @param llaves los datos que exigía su regla, en el orden del pack ({@link DatosDelCruce}); vacío en un cruce
      *     manual o si la regla ya no está en el pack del vale
      * @param noCoinciden los datos del vale que no coinciden con los de la cuenta por cobrar, comparados normalizados
+     * @param observacion por qué se mira un cruce que el motor concilió solo ({@link ObservacionDelCruce})
      */
     public record Cruce(
             long matchId,
@@ -106,7 +108,8 @@ public class DetalleDeVoucherQueryService {
             Optional<String> confirmadoPor,
             Optional<OffsetDateTime> confirmadoAt,
             List<String> llaves,
-            List<String> noCoinciden) {
+            List<String> noCoinciden,
+            Optional<String> observacion) {
 
         public Cruce {
             llaves = List.copyOf(llaves);
@@ -223,6 +226,10 @@ public class DetalleDeVoucherQueryService {
 
     private Cruce cruce(CruceFila fila, ValeFila vale) {
         var partida = fila.partida();
+        List<String> noCoinciden = new DatosDelCruce(
+                        vale.lote(), vale.voucher(), vale.autorizacion(), vale.fecha(), vale.valor())
+                .noCoincidenCon(new DatosDelCruce(
+                        partida.lote(), partida.voucher(), partida.autorizacion(), partida.fecha(), partida.valor()));
         return new Cruce(
                 fila.id(),
                 fila.tipo(),
@@ -242,13 +249,9 @@ public class DetalleDeVoucherQueryService {
                 Optional.ofNullable(fila.confirmadoPor()),
                 Optional.ofNullable(fila.confirmadoAt()),
                 llaves(fila, vale.bankPackId()),
-                new DatosDelCruce(vale.lote(), vale.voucher(), vale.autorizacion(), vale.fecha(), vale.valor())
-                        .noCoincidenCon(new DatosDelCruce(
-                                partida.lote(),
-                                partida.voucher(),
-                                partida.autorizacion(),
-                                partida.fecha(),
-                                partida.valor())));
+                noCoinciden,
+                ObservacionDelCruce.de(
+                        fila.tipo(), fila.estado(), noCoinciden, vale.autorizacion(), partida.autorizacionOriginal()));
     }
 
     /**

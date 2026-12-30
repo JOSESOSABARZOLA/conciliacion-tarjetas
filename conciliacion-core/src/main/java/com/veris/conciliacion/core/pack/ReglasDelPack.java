@@ -55,14 +55,16 @@ final class ReglasDelPack {
         return CONSTANTE.matcher(fuente).matches() ? ClaseFuente.CONSTANTE : ClaseFuente.EXPRESION;
     }
 
+    /** Las listas de campos canónicos de un nivel de cruce: sus llaves y lo que exige además para conciliar (AP-542). */
+    private static final List<String> CAMPOS_DEL_NIVEL = List.of("llaves", "unica_por", "con_dato");
+
     /** Los campos que comparan los niveles de cruce del pack: sus llaves y, si tienen margen de fecha, la del vale. */
     static Set<String> llavesDeCruce(PackLeido pack) {
         Set<String> llaves = new TreeSet<>();
         JsonNode niveles = pack.arbol(TipoArchivo.MATCHING).path("matching").path("niveles");
         for (int i = 0; i < niveles.size(); i++) {
-            JsonNode lista = niveles.get(i).path("llaves");
-            for (int j = 0; j < lista.size(); j++) {
-                llaves.add(Recorrido.texto(lista.get(j)));
+            for (String lista : CAMPOS_DEL_NIVEL) {
+                niveles.get(i).path(lista).forEach(campo -> llaves.add(Recorrido.texto(campo)));
             }
             if (niveles.get(i).path("tolerancias").has("fecha_dias")) {
                 llaves.add(NivelDeCruce.FECHA_DEL_VALE);
@@ -266,14 +268,16 @@ final class ReglasDelPack {
         pack.unico(TipoArchivo.MATCHING).ifPresent(matching -> {
             JsonNode niveles = matching.getValue().path("matching").path("niveles");
             for (int i = 0; i < niveles.size(); i++) {
-                JsonNode llaves = niveles.get(i).path("llaves");
-                for (int j = 0; j < llaves.size(); j++) {
-                    canonico(
-                            Recorrido.texto(llaves.get(j)),
-                            matching.getKey(),
-                            NIVELES + i + "/llaves/" + j,
-                            campos,
-                            hallazgos);
+                for (String lista : CAMPOS_DEL_NIVEL) {
+                    JsonNode delNivel = niveles.get(i).path(lista);
+                    for (int j = 0; j < delNivel.size(); j++) {
+                        canonico(
+                                Recorrido.texto(delNivel.get(j)),
+                                matching.getKey(),
+                                NIVELES + i + "/" + lista + "/" + j,
+                                campos,
+                                hallazgos);
+                    }
                 }
                 if (niveles.get(i).path("tolerancias").has("fecha_dias")) {
                     canonico(

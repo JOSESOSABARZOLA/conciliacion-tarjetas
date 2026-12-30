@@ -33,6 +33,9 @@ import java.util.Set;
  * <p>Un nivel con margen de fecha solo concilia si la fecha del vale y la de la cuenta por cobrar no se separan más que
  * ese margen. Fuera de él, o sin una de las dos fechas, la propone: coinciden sus llaves y su valor, así que tampoco es
  * un error (AP-402).
+ *
+ * <p>Un nivel que exige una sola cuenta por cobrar con unos campos tampoco concilia si otra los comparte, ni si falta un
+ * dato que exige: la propone (AP-542).
  */
 public final class CruceEnCascada {
 
@@ -56,7 +59,9 @@ public final class CruceEnCascada {
         List<VoucherACruzar> pendientes = vales;
         List<PartidaCandidata> libres = universo;
         for (NivelDeCruce nivel : niveles) {
-            Map<LlaveDeCruce, List<PartidaCandidata>> partidasPorLlave = partidasPorLlave(libres, nivel);
+            Map<LlaveDeCruce, List<PartidaCandidata>> partidasPorLlave = partidasPorLlave(libres, nivel.llaves());
+            Map<LlaveDeCruce, List<PartidaCandidata>> partidasParecidas =
+                    nivel.unicaPor().isEmpty() ? Map.of() : partidasPorLlave(libres, nivel.unicaPor());
             Map<Long, List<PartidaCandidata>> candidatasDelVale = new HashMap<>();
             Map<Long, Integer> valesDeLaPartida = new HashMap<>();
             for (VoucherACruzar vale : pendientes) {
@@ -71,7 +76,12 @@ public final class CruceEnCascada {
                 if (candidatas.isEmpty()) {
                     sinCandidatas.add(vale);
                 } else {
-                    resultados.add(resolver(vale, nivel, candidatas, valesDeLaPartida));
+                    ResultadoDeCruce resultado = resolver(vale, nivel, candidatas, valesDeLaPartida);
+                    resultados.add(
+                            resultado instanceof Conciliado conciliado
+                                            && hayDuda(vale, conciliado.partida(), nivel, partidasParecidas, rechazadas)
+                                    ? Propuesto.porDuda(vale.id(), conciliado.partida(), nivel.id())
+                                    : resultado);
                     candidatas.forEach(partida -> reservadas.add(partida.id()));
                 }
             }
@@ -86,10 +96,10 @@ public final class CruceEnCascada {
     }
 
     private static Map<LlaveDeCruce, List<PartidaCandidata>> partidasPorLlave(
-            List<PartidaCandidata> libres, NivelDeCruce nivel) {
+            List<PartidaCandidata> libres, List<String> campos) {
         Map<LlaveDeCruce, List<PartidaCandidata>> partidasPorLlave = new HashMap<>();
         for (PartidaCandidata partida : libres) {
-            LlaveDeCruce llave = LlaveDeCruce.de(partida.llaves(), nivel);
+            LlaveDeCruce llave = LlaveDeCruce.de(partida.llaves(), campos);
             if (llave.completa()) {
                 partidasPorLlave
                         .computeIfAbsent(llave, sinPartidas -> new ArrayList<>())
@@ -97,6 +107,36 @@ public final class CruceEnCascada {
             }
         }
         return partidasPorLlave;
+    }
+
+    /** Si falta en el vale o en la cuenta por cobrar un dato que el nivel exige, o si otra se le parece (AP-542). */
+    private static boolean hayDuda(
+            VoucherACruzar vale,
+            PartidaCandidata suya,
+            NivelDeCruce nivel,
+            Map<LlaveDeCruce, List<PartidaCandidata>> partidasParecidas,
+            Map<Long, Set<String>> rechazadas) {
+        return !LlaveDeCruce.de(vale.llaves(), nivel.conDato()).completa()
+                || !LlaveDeCruce.de(suya.llaves(), nivel.conDato()).completa()
+                || hayOtraParecida(vale, suya, nivel, partidasParecidas, rechazadas);
+    }
+
+    /**
+     * Si otra cuenta por cobrar libre comparte con el vale los campos por los que el nivel exige que sea única, sin contar
+     * las que una persona le rechazó: entonces no se sabe cuál es la suya y decide una persona (AP-542; RB-27).
+     */
+    private static boolean hayOtraParecida(
+            VoucherACruzar vale,
+            PartidaCandidata suya,
+            NivelDeCruce nivel,
+            Map<LlaveDeCruce, List<PartidaCandidata>> partidasParecidas,
+            Map<Long, Set<String>> rechazadas) {
+        if (nivel.unicaPor().isEmpty()) {
+            return false;
+        }
+        Set<String> descartadas = rechazadas.getOrDefault(vale.id(), Set.of());
+        return partidasParecidas.getOrDefault(LlaveDeCruce.de(vale.llaves(), nivel.unicaPor()), List.of()).stream()
+                .anyMatch(partida -> partida.id() != suya.id() && !descartadas.contains(partida.identidadHash()));
     }
 
     /** Las cuentas por cobrar libres con la llave del vale en el nivel, en orden de id y sin las que se le rechazaron. */

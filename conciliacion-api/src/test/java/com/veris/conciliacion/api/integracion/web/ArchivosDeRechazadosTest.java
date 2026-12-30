@@ -360,13 +360,34 @@ class ArchivosDeRechazadosTest {
     }
 
     @Test
+    @DisplayName("CP-052-01-40 Una cuenta por cobrar que el motor concilió con otra autorización sale entre las"
+            + " procesadas y lo dice, aparte de las de igualdad exacta (AP-542)")
+    void procesadaConOtraAutorizacion() throws Exception {
+        EscenarioDeConciliacion escenarios = escenarios();
+        Escenario escenario = escenarios.preparar(salida);
+        escenarios.cargarReporteConNovedadesDeCaja(escenario);
+        escenarios.conciliar(escenario);
+        String como = "Regla vale-cxc-por-fecha: la autorización no coincide; el lote, el voucher, el valor y la fecha"
+                + " sí coinciden";
+
+        byte[] libro = descargar(escenario, PROCESADOS, "FuncionesAx_Procesados_");
+        assertThat(filas(libro))
+                .extracting(fila -> fila.get(NOVEDAD))
+                .filteredOn(novedad -> novedad.endsWith(como))
+                .hasSize(1);
+        Map<String, List<String>> resumen = resumen(libro);
+        assertThat(resumen.get(como).get(1)).isEqualTo("1");
+        assertThat(controles(resumen)).singleElement().asString().startsWith("Cuadra.");
+    }
+
+    @Test
     @DisplayName(
             "CP-052-01-14 Con un cruce propuesto por decidir no hay archivos; al rechazarlo, su vale sale entre los"
                     + " rechazados con el asiento que se descartó")
     void despuesDeDecidirLosPropuestos() throws Exception {
         EscenarioDeConciliacion escenarios = escenarios();
         Escenario escenario = escenarios.preparar(salida);
-        escenarios.cargarReporteConNovedadesDeCaja(escenario);
+        escenarios.cargarReporteConNovedadesDeCajaYOtraCandidata(escenario);
         escenarios.conciliar(escenario);
         Map<String, Object> propuesto = jdbc.queryForMap(
                 "SELECT m.id, t.lote, t.voucher FROM matches m JOIN transacciones_canonicas t ON t.id = m.transaccion_id"

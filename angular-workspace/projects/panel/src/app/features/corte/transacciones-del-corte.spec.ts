@@ -71,6 +71,7 @@ const DETALLE_501: DetalleDeVoucher = {
     confirmadoAt: null,
     llaves: ['lote', 'voucher'],
     noCoinciden: ['fecha'],
+    observacion: null,
   },
   calculos: [],
   error: null,

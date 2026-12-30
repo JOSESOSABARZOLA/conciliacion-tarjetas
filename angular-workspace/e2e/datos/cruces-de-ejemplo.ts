@@ -46,6 +46,7 @@ const CRUCE_DE_LA_AUTORIZACION: CrucePropuesto = {
       cruzadaConOtroVale: false,
     },
   ],
+  observacion: null,
 };
 
 export const CRUCES_DEL_CORTE_7: Pagina<CrucePropuesto> = {

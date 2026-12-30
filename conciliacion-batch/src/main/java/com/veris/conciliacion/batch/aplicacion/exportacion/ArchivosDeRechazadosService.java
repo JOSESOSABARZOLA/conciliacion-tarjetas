@@ -14,6 +14,7 @@ import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService;
 import com.veris.conciliacion.batch.aplicacion.corte.CorteQueryService.CorteDeBanco;
 import com.veris.conciliacion.batch.aplicacion.cruce.CrucePropuestoService;
 import com.veris.conciliacion.batch.aplicacion.cruce.CruceService;
+import com.veris.conciliacion.batch.aplicacion.cruce.ObservacionDelCruce;
 import com.veris.conciliacion.batch.aplicacion.exportacion.ExportacionNoValida.Motivo;
 import com.veris.conciliacion.batch.aplicacion.ingesta.TextosDelReporteQueryService;
 import com.veris.conciliacion.batch.aplicacion.parametros.BankPackQueryService;
@@ -419,7 +420,8 @@ public class ArchivosDeRechazadosService {
             case CrucePropuestoService.REGLA_DE_LA_ELECCION -> "una persona eligió la cuenta por cobrar";
             default ->
                 switch (conciliada.tipo()) {
-                    case "EXACTO" -> "igualdad exacta";
+                    case "EXACTO" ->
+                        conciliada.otraAutorizacion() ? ObservacionDelCruce.SIN_NUMEROS : "igualdad exacta";
                     case "DEBIL" -> "cruce propuesto que confirmó una persona";
                     default -> "cruce hecho por una persona";
                 };

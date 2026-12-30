@@ -89,8 +89,7 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
     public List<NivelDeCruce> nivelesDeCruce() {
         List<NivelDeCruce> niveles = new ArrayList<>();
         for (JsonNode nivel : archivos().path(MATCHING).path("matching").path("niveles")) {
-            List<String> llaves = new ArrayList<>();
-            nivel.path("llaves").forEach(llave -> llaves.add(Recorrido.texto(llave)));
+            List<String> llaves = textos(nivel.path("llaves"));
             boolean debil = NIVEL_DEBIL.equals(Recorrido.texto(nivel.path("tipo")));
             niveles.add(new NivelDeCruce(
                     Recorrido.texto(nivel.path("id")),
@@ -98,9 +97,17 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
                     llaves,
                     debil || nivel.path("requiere_validacion_manual").asBoolean(false),
                     nivel.path("varias_lineas").asBoolean(false),
-                    margenDeFecha(nivel)));
+                    margenDeFecha(nivel),
+                    textos(nivel.path("unica_por")),
+                    textos(nivel.path("con_dato"))));
         }
         return List.copyOf(niveles);
+    }
+
+    private static List<String> textos(JsonNode lista) {
+        List<String> textos = new ArrayList<>();
+        lista.forEach(texto -> textos.add(Recorrido.texto(texto)));
+        return textos;
     }
 
     /** Los días de {@code tolerancias.fecha_dias}; vacío si el nivel no mira la fecha (AP-402). */
@@ -110,8 +117,8 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
     }
 
     /**
-     * Los campos que el cruce compara en todos sus niveles, en su orden y sin repetir: las llaves y, en un nivel con
-     * margen de fecha, la fecha del vale.
+     * Los campos que el cruce compara en todos sus niveles, en su orden y sin repetir: las llaves; en un nivel con
+     * margen de fecha, la fecha del vale, y los campos que exige además para conciliar.
      */
     public List<String> llavesDeCruce() {
         Set<String> llaves = new LinkedHashSet<>();
@@ -120,6 +127,8 @@ public record BankPack(BankPackRef ref, AmbitoPack ambito, ModoPack modo, String
             if (nivel.margenDeFecha().isPresent()) {
                 llaves.add(NivelDeCruce.FECHA_DEL_VALE);
             }
+            llaves.addAll(nivel.unicaPor());
+            llaves.addAll(nivel.conDato());
         });
         return List.copyOf(llaves);
     }

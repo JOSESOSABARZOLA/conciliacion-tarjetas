@@ -55,7 +55,8 @@ public record DetalleDeVoucherResponse(
             String confirmadoPor,
             OffsetDateTime confirmadoAt,
             List<String> llaves,
-            List<String> noCoinciden) {}
+            List<String> noCoinciden,
+            String observacion) {}
 
     public record CalculoDelVale(
             String concepto,
@@ -129,7 +130,8 @@ public record DetalleDeVoucherResponse(
                 cruce.confirmadoPor().orElse(null),
                 cruce.confirmadoAt().orElse(null),
                 cruce.llaves(),
-                cruce.noCoinciden());
+                cruce.noCoinciden(),
+                cruce.observacion().orElse(null));
     }
 
     private static CalculoDelVale calculo(Calculo calculo) {

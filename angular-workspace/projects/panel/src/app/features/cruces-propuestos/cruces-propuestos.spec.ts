@@ -38,6 +38,7 @@ const SIN_OTRA: CrucePropuesto = {
   candidatasAlternas: 0,
   porImporte: false,
   otrasDelLoteYVoucher: [],
+  observacion: null,
 };
 
 const CON_OTRA: CrucePropuesto = {
@@ -421,7 +422,7 @@ describe('CrucesPropuestos', () => {
   it('CP-RNF070-124 los estados son tarjetas de grupo con el total del servidor de cada uno', async () => {
     const { elemento } = await abrir(true);
     const tarjetas = Array.from(elemento.querySelectorAll('conc-tarjetas-de-grupo button'));
-    expect(tarjetas.map((tarjeta) => tarjeta.querySelector('.cantidad')?.textContent?.trim())).toEqual(['2', '0', '0']);
+    expect(tarjetas.map((tarjeta) => tarjeta.querySelector('.cantidad')?.textContent?.trim())).toEqual(['2', '0', '0', '0']);
     expect(tarjetas[0].getAttribute('aria-pressed')).toBe('true');
     expect(tarjetas[0].classList).toContain('pide-accion');
   });
@@ -440,6 +441,28 @@ describe('CrucesPropuestos', () => {
 
     expect(elemento.querySelector('[role="status"]')?.textContent?.trim()).toBe('2 por revisar');
     expect(casilla(elemento)).toBeNull();
+  });
+
+  it('CP-020-02-15 «Conciliados con observación» muestra el motivo, que lo concilió el motor y ninguna acción (AP-542)', async () => {
+    const { http, estable, elemento } = await abrir(true);
+    const motivo = 'La autorización no coincide (998811 en el vale, 9988117 en el ERP). Lote, voucher, valor y fecha sí coinciden.';
+
+    boton(elemento, 'Conciliados con observación').click();
+    await estable();
+    http
+      .expectOne('/api/v1/cortes/7/matches-debiles?estado=OBSERVADO&page=0&size=50')
+      .flush({ ...PAGINA, content: [{ ...SIN_OTRA, estado: 'CONFIRMADO', observacion: motivo }], totalElements: 1 });
+    await estable();
+
+    const cruce = elemento.querySelector('.cruce') as HTMLElement;
+    expect(cruce.querySelector('.distinto')?.textContent?.trim()).toBe(motivo);
+    expect(cruce.textContent).toContain('Confirmado por el motor');
+    expect(cruce.textContent).not.toContain('por una persona');
+    expect(cruce.querySelector('.acciones, input')).toBeNull();
+    expect(elemento.textContent).toContain('entran en el archivo para el ERP');
+    await desplegarTodos(elemento, estable);
+    expect(cruce.querySelector('.por-que')).toBeNull();
+    expect(cruce.querySelector('conc-comparador tbody tr.no-coincide th')?.textContent?.trim()).toBe('Autorización');
   });
 
   it('CP-020-02-11 se elige qué cruces confirmar y solo esos se envían', async () => {

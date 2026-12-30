@@ -683,6 +683,8 @@ class BankPackLoaderTest {
                         + " varias_lineas: true }\n"
                         + "    - { id: con-fecha, tipo: exacto, llaves: [lote], requiere_validacion_manual: false,"
                         + " tolerancias: { fecha_dias: 2 } }\n"
+                        + "    - { id: sin-duda, tipo: exacto, llaves: [lote, valor_total],"
+                        + " requiere_validacion_manual: false, unica_por: [lote], con_dato: [autorizacion] }\n"
                         + "  catalogo_motivos_error:");
 
         BankPack banco = cargador.cargar(comunConFechaDelVale(), List.of(pack), COMMIT)
@@ -694,7 +696,16 @@ class BankPackLoaderTest {
                         new NivelDeCruce("exacto", false, List.of("lote", "voucher", "autorizacion"), false),
                         new NivelDeCruce("por-valor", true, List.of("lote", "voucher", "valor_total"), true),
                         new NivelDeCruce("revisado", false, List.of("valor_pago"), true, true),
-                        new NivelDeCruce("con-fecha", false, List.of("lote"), false, false, OptionalInt.of(2)));
+                        new NivelDeCruce("con-fecha", false, List.of("lote"), false, false, OptionalInt.of(2)),
+                        new NivelDeCruce(
+                                "sin-duda",
+                                false,
+                                List.of("lote", "valor_total"),
+                                false,
+                                false,
+                                OptionalInt.empty(),
+                                List.of("lote"),
+                                List.of("autorizacion")));
         assertThat(banco.llavesDeCruce())
                 .as("el nivel con margen compara la fecha del vale, aunque no sea su llave (AP-402)")
                 .containsExactly("lote", "voucher", "autorizacion", "valor_total", "valor_pago", "fecha_vale");

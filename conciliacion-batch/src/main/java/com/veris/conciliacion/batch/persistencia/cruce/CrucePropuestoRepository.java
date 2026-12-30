@@ -40,6 +40,9 @@ public class CrucePropuestoRepository {
             %1$s.identidad_hash AS partida_identidad
             """;
 
+    /** Los que el motor concilió solo aunque la autorización no es la misma, para observarlos (AP-542). */
+    public static final String OBSERVADO = "OBSERVADO";
+
     /**
      * Qué cruces son de un estado: los propuestos; o los que confirmó o rechazó una persona. Sin las líneas de una
      * partida en varias líneas, que se concilian en la bandeja de errores (AP-364).
@@ -48,6 +51,11 @@ public class CrucePropuestoRepository {
             t.corte_id = :corte AND m.estado = :estado
             AND (m.estado <> 'CONFIRMADO' OR m.confirmado_por IS NOT NULL)
             AND NOT m.varias_lineas
+            """;
+
+    private static final String OBSERVADOS = """
+            t.corte_id = :corte AND m.estado = 'CONFIRMADO' AND m.tipo = 'EXACTO' AND m.confirmado_por IS NULL
+            AND t.autorizacion IS DISTINCT FROM p.autorizacion AND t.fecha_transaccion = p.fecha
             """;
 
     private final JdbcClient jdbc;
@@ -112,24 +120,30 @@ public class CrucePropuestoRepository {
             long matchId, PartidaFila partida, String lote, String voucher, boolean cruzadaConOtroVale) {}
 
     public long contar(long corteId, String estado) {
-        return jdbc.sql(
-                        "SELECT count(*) FROM matches m JOIN transacciones_canonicas t ON t.id = m.transaccion_id WHERE "
-                                + DEL_ESTADO)
-                .param("corte", corteId)
-                .param("estado", estado)
+        return conSuFiltro(
+                        "SELECT count(*) FROM matches m JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
+                                + " JOIN partidas_abiertas_erp p ON p.id = m.partida_erp_id WHERE ",
+                        "",
+                        corteId,
+                        estado)
                 .query(Long.class)
                 .single();
     }
 
     /** Los cruces de un corte en un estado, en orden de id. */
     public List<CruceFila> pagina(long corteId, String estado, int tamano, long desde) {
-        return jdbc.sql(cruces() + " WHERE " + DEL_ESTADO + " ORDER BY m.id LIMIT :tamano OFFSET :desde")
-                .param("corte", corteId)
-                .param("estado", estado)
+        return conSuFiltro(cruces() + " WHERE ", " ORDER BY m.id LIMIT :tamano OFFSET :desde", corteId, estado)
                 .param("tamano", tamano)
                 .param("desde", desde)
                 .query(CrucePropuestoRepository::cruce)
                 .list();
+    }
+
+    private JdbcClient.StatementSpec conSuFiltro(String antes, String despues, long corteId, String estado) {
+        if (OBSERVADO.equals(estado)) {
+            return jdbc.sql(antes + OBSERVADOS + despues).param("corte", corteId);
+        }
+        return jdbc.sql(antes + DEL_ESTADO + despues).param("corte", corteId).param("estado", estado);
     }
 
     public Optional<CruceFila> porId(long matchId) {

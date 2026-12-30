@@ -224,7 +224,7 @@ class ExportacionServiceTest {
     @DisplayName("CP-020-01-1 Un vale con una propuesta sin confirmar no entra en el archivo, y las opciones lo avisan")
     void propuestaSinConfirmar() throws IOException {
         Escenario escenario = escenarios().preparar(salida);
-        escenarios().cargarReporteConNovedadesDeCaja(escenario);
+        escenarios().cargarReporteConOtraFecha(escenario, 1);
         escenarios().conciliar(escenario);
         long propuesto = jdbc.queryForObject(
                 "SELECT id FROM transacciones_canonicas WHERE corte_id = ? AND estado = 'PROPUESTA_DEBIL'",
@@ -235,7 +235,7 @@ class ExportacionServiceTest {
                 .isOne();
         ArchivoGenerado archivo = generar(escenario);
 
-        assertThat(archivo.totalLineas()).isEqualTo(CONCILIADOS - 2);
+        assertThat(archivo.totalLineas()).isEqualTo(CONCILIADOS - 1);
         assertThat(contar(
                         "SELECT count(*) FROM exportacion_detalle WHERE exportacion_id = ? AND transaccion_id = ?",
                         archivo.id(),
@@ -244,6 +244,31 @@ class ExportacionServiceTest {
         assertThat(jdbc.queryForObject(
                         "SELECT estado FROM transacciones_canonicas WHERE id = ?", String.class, propuesto))
                 .isEqualTo("PROPUESTA_DEBIL");
+    }
+
+    @Test
+    @DisplayName("CP-020-01-5 Un vale conciliado con otra autorización entra en el archivo sin que nadie lo confirme"
+            + " (AP-542)")
+    void otraAutorizacionEntraEnElArchivo() throws IOException {
+        Escenario escenario = escenarios().preparar(salida);
+        escenarios().cargarReporteConNovedadesDeCaja(escenario);
+        escenarios().conciliar(escenario);
+        long vale = jdbc.queryForObject(
+                "SELECT t.id FROM matches m JOIN transacciones_canonicas t ON t.id = m.transaccion_id"
+                        + " WHERE t.corte_id = ? AND m.regla_aplicada = 'vale-cxc-por-fecha'",
+                Long.class,
+                escenario.corteId());
+
+        assertThat(exportaciones.opciones(escenario.corteId()).debilesPendientes())
+                .isZero();
+        ArchivoGenerado archivo = generar(escenario);
+
+        assertThat(archivo.totalLineas()).isEqualTo(CONCILIADOS - 1);
+        assertThat(contar(
+                        "SELECT count(*) FROM exportacion_detalle WHERE exportacion_id = ? AND transaccion_id = ?",
+                        archivo.id(),
+                        vale))
+                .isOne();
     }
 
     @Test
