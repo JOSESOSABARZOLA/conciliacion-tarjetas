@@ -58,8 +58,8 @@ import org.springframework.test.web.servlet.MvcResult;
 
 /**
  * Las filas observadas de un archivo y el reporte para el liquidador (SCR-003, SCR-006; OPA-082, OPA-083; AP-276),
- * de punta a punta sobre PostgreSQL 18.7 real. La entrega sintética lleva un dato en una columna sin título en una
- * fila de detalle de DC, que queda observada sin descuadrar su bloque (AP-263). Datos sintéticos.
+ * de punta a punta sobre PostgreSQL 18.7 real. La entrega sintética lleva en DC una
+ * fila de un tipo de registro desconocido, que queda apartada sin descuadrar ningún bloque (CA-016-04). Datos sintéticos.
  */
 @Tag("integracion")
 @SpringBootTest(
@@ -111,8 +111,9 @@ class ReporteBancoTest {
     private JdbcTemplate jdbc;
 
     @Test
-    @DisplayName("CP-015-03-4 Las filas observadas de un archivo traen su línea, su motivo y su contenido tal como"
-            + " llegó, leído del original; las de AX, sin las columnas con datos personales (PM-08)")
+    @DisplayName(
+            "CP-015-03-4 Las filas observadas o apartadas de un archivo traen su línea, su motivo y su contenido tal como"
+                    + " llegó, leído del original; las de AX, sin las columnas con datos personales (PM-08)")
     void filasObservadas() throws Exception {
         Preparado preparado = preparar();
 
@@ -123,12 +124,12 @@ class ReporteBancoTest {
                 .andExpect(jsonPath("$.estado").isString())
                 .andExpect(jsonPath("$.motivoDelRechazo").isEmpty())
                 .andExpect(jsonPath("$.total").value(1))
-                .andExpect(jsonPath("$.filas[0].fila").value(preparado.lineaObservada()))
-                .andExpect(jsonPath("$.filas[0].tipo").value("OBSERVADA"))
+                .andExpect(jsonPath("$.filas[0].fila").value(preparado.lineaApartada()))
+                .andExpect(jsonPath("$.filas[0].tipo").value("APARTADA"))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        assertThat(JsonPath.<String>read(filas, "$.filas[0].motivo")).contains("no tiene título");
+        assertThat(JsonPath.<String>read(filas, "$.filas[0].motivo")).contains("Tipo de registro '4'");
         assertThat(JsonPath.<List<String>>read(filas, "$.filas[0].contenido[*].valor"))
                 .as("la fila tal como llegó, con el dato fuera de la cabecera")
                 .contains(DATO_SUELTO);
@@ -239,7 +240,7 @@ class ReporteBancoTest {
                 .containsExactly("1", "PRODUCTO ESPECIAL");
         assertThat(hojas.get("Filas con observaciones")).hasSize(2);
         assertThat(hojas.get("Filas con observaciones").get(1))
-                .contains(DC, String.valueOf(preparado.lineaObservada()), "Observada");
+                .contains(DC, String.valueOf(preparado.lineaApartada()), "Apartada");
         assertThat(hojas.get("Archivos rechazados"))
                 .as("el roto, recibido al día siguiente del cierre; no el deshabilitado ni el de fuera de la semana")
                 .hasSize(2);
@@ -268,10 +269,10 @@ class ReporteBancoTest {
                 .andExpect(status().isNotFound());
     }
 
-    private record Preparado(Escenario escenario, long dc, int lineaObservada) {}
+    private record Preparado(Escenario escenario, long dc, int lineaApartada) {}
 
     /**
-     * La entrega sintética con un dato fuera de la cabecera en una fila de detalle de DC, conciliada con su reporte y con
+     * La entrega sintética con una fila de un tipo desconocido en DC, que queda apartada, conciliada con su reporte y con
      * el estado de cuenta sintético.
      */
     private Preparado preparar() throws IOException {
@@ -281,7 +282,7 @@ class ReporteBancoTest {
         Map<String, byte[]> exceles =
                 new LinkedHashMap<>(GeneradorDeSinteticos.excelesDeLaEntrega(packs, fechaCorte, semilla));
         int[] linea = new int[1];
-        exceles.put(DC, conDatoSuelto(exceles.get(DC), linea));
+        exceles.put(DC, conFilaDesconocida(exceles.get(DC), linea));
         EscenarioDeConciliacion escenarios = escenarios();
         long zip = escenarios.recibirEntrega(zip(exceles));
         long reporte = escenarios.cargarReporte(
@@ -298,36 +299,22 @@ class ReporteBancoTest {
     }
 
     /**
-     * Pone un dato en la columna siguiente a la cabecera de la primera fila de detalle (tipo 2) que el liquidador no
-     * rechazó: el vale rechazado tiene que seguir en el reporte.
+     * Añade al final una fila de un tipo de registro desconocido, con un dato fuera de la cabecera: queda apartada y el
+     * archivo se acepta. Un vale que no se puede leer, en cambio, lo rechaza (AP-541).
      */
-    private static byte[] conDatoSuelto(byte[] libro, int[] linea) throws IOException {
+    private static byte[] conFilaDesconocida(byte[] libro, int[] linea) throws IOException {
         try (Workbook excel = new HSSFWorkbook(new ByteArrayInputStream(libro));
                 ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
             Sheet hoja = excel.getSheetAt(0);
             Row cabecera = hoja.getRow(0);
-            int tipo = -1;
-            int causal = -1;
+            Row fila = hoja.createRow(hoja.getLastRowNum() + 1);
             for (Cell celda : cabecera) {
                 if ("EUN5NU".equals(celda.getStringCellValue())) {
-                    tipo = celda.getColumnIndex();
-                } else if ("EUUCVL".equals(celda.getStringCellValue())) {
-                    causal = celda.getColumnIndex();
+                    fila.createCell(celda.getColumnIndex()).setCellValue(4);
                 }
             }
-            DataFormatter formato = new DataFormatter();
-            for (int numero = 1; numero <= hoja.getLastRowNum(); numero++) {
-                Row fila = hoja.getRow(numero);
-                if (fila != null
-                        && "2"
-                                .equals(formato.formatCellValue(fila.getCell(tipo))
-                                        .trim())
-                        && sinCausal(formato.formatCellValue(fila.getCell(causal)))) {
-                    fila.createCell(cabecera.getLastCellNum()).setCellValue(DATO_SUELTO);
-                    linea[0] = numero + 1;
-                    break;
-                }
-            }
+            fila.createCell(cabecera.getLastCellNum()).setCellValue(DATO_SUELTO);
+            linea[0] = fila.getRowNum() + 1;
             excel.write(salida);
             return salida.toByteArray();
         }
@@ -362,10 +349,6 @@ class ReporteBancoTest {
             excel.write(salida);
             return salida.toByteArray();
         }
-    }
-
-    private static boolean sinCausal(String causal) {
-        return causal.isBlank() || causal.trim().matches("0+([.,]0+)?");
     }
 
     /** El reporte sintético de la entrega con una partida sin lote: queda observada. */

@@ -74,7 +74,12 @@ public final class ArchivosSinteticos {
 
     /** Una liquidación sintética con cambios: cada cambio recibe la hoja, con la cabecera en la fila 0, y la modifica. */
     static byte[] liquidacion(Consumer<Sheet> cambio) {
-        try (HSSFWorkbook libro = new HSSFWorkbook(new ByteArrayInputStream(liquidacion()));
+        return conCambio(liquidacion(), cambio);
+    }
+
+    /** Un Excel 97-2003 con un cambio en su primera hoja. */
+    static byte[] conCambio(byte[] excel, Consumer<Sheet> cambio) {
+        try (HSSFWorkbook libro = new HSSFWorkbook(new ByteArrayInputStream(excel));
                 ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
             cambio.accept(libro.getSheetAt(0));
             libro.write(salida);

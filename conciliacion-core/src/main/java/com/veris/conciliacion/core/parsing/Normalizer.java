@@ -186,7 +186,7 @@ public final class Normalizer {
             try {
                 Valor valor = convertir(campo, texto, entrada.campos(), entrada.llavesDeCruce(), originales);
                 if (valor == Valor.Nulo.VALOR && campo.obligatorio()) {
-                    motivos.add(NombresDeCampos.de(campo.destino()) + " es obligatorio y viene vacío");
+                    motivos.add("El campo " + NombresDeCampos.de(campo.destino()) + " es obligatorio y viene vacío");
                 }
                 campos.put(campo.destino(), valor);
             } catch (IllegalArgumentException | DateTimeException e) {

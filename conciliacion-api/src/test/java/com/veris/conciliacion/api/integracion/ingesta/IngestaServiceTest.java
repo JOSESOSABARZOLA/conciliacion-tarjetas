@@ -623,6 +623,58 @@ class IngestaServiceTest {
                 .allSatisfy(motivo -> assertThat(motivo).contains("órmula"));
     }
 
+    @Test
+    @DisplayName("AP-541 Un vale con la fecha ilegible, o sin fecha, rechaza la liquidación y dice en qué fila está")
+    void valesSinFecha() {
+        int[] linea = new int[1];
+        long ilegible = recibido(liquidacion("ARCHIVO_A.XLS", ArchivosSinteticos.liquidacion(hoja -> {
+            Row vale = primerVale(hoja);
+            linea[0] = vale.getRowNum() + 1;
+            vale.getCell(ArchivosSinteticos.columna(hoja, "EUOENU")).setCellValue(20261340);
+        })));
+        long vacia = recibido(liquidacion(
+                "ARCHIVO_B.XLS",
+                ArchivosSinteticos.liquidacion(hoja -> primerVale(hoja)
+                        .getCell(ArchivosSinteticos.columna(hoja, "EUOENU"))
+                        .setBlank())));
+
+        assertThat(ingesta.validar(ilegible)).isEqualTo(EstadoArchivo.RECHAZADO);
+        assertThat(ingesta.validar(vacia)).isEqualTo(EstadoArchivo.RECHAZADO);
+
+        assertThat(fila(ilegible).get("error_detalle").toString())
+                .startsWith("Hay un vale que no se puede leer, en la fila " + linea[0] + ": fecha del vale");
+        assertThat(fila(vacia).get("error_detalle").toString()).contains("fecha del vale es obligatorio y viene vacío");
+        assertThat(filasGuardadas(vacia)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("AP-541 En un ZIP, el Excel con un vale que no se puede leer se rechaza y los demás se aceptan")
+    void zipConUnValeSinLeer() {
+        Map<String, byte[]> entrega = new LinkedHashMap<>(ArchivosSinteticos.entregaDeLiquidacion());
+        String malo = entrega.keySet().iterator().next();
+        entrega.computeIfPresent(
+                malo,
+                (nombre, excel) -> ArchivosSinteticos.conCambio(
+                        excel,
+                        hoja -> primerVale(hoja)
+                                .getCell(ArchivosSinteticos.columna(hoja, "EUOENU"))
+                                .setBlank()));
+        long zip = recibido(liquidacion("entrega.zip", ArchivosSinteticos.zip(entrega)));
+
+        assertThat(ingesta.validar(zip)).isEqualTo(EstadoArchivo.VALIDADO);
+
+        Map<String, String> estados = new LinkedHashMap<>();
+        jdbc.query(
+                "SELECT nombre_original, estado FROM archivos_ingestados WHERE archivo_padre_id = ?",
+                fila -> {
+                    estados.put(fila.getString("nombre_original"), fila.getString("estado"));
+                },
+                zip);
+        assertThat(estados).hasSizeGreaterThan(1).containsEntry(malo, "RECHAZADO");
+        estados.remove(malo);
+        assertThat(estados.values()).containsOnly("VALIDADO");
+    }
+
     private static Row primerVale(Sheet hoja) {
         int tipo = ArchivosSinteticos.columna(hoja, "EUN5NU");
         for (int i = 1; i <= hoja.getLastRowNum(); i++) {

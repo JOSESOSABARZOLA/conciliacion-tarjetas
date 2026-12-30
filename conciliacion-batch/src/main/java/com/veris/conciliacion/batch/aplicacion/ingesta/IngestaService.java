@@ -389,7 +389,7 @@ public class IngestaService {
 
     /**
      * Una liquidación se lee con el layout de su pack. Se rechaza si no se puede leer con él (CA-015-03) o si un bloque
-     * no cuadra (AP-188 b); si no, se le asegura el corte de la semana de su vale más reciente (AP-188).
+     * no cuadra (AP-188 b) o tiene un vale que no se puede leer (AP-541); si no, se le asegura el corte de la semana de su vale más reciente (AP-188).
      */
     private EstadoArchivo validarLiquidacion(ArchivoIngestado archivo, PackDesplegado pack) {
         return switch (leerLiquidacion(archivo, pack)) {
@@ -524,6 +524,9 @@ public class IngestaService {
                             + String.join(". ", resultado.descuadres()),
                     resultado);
         }
+        if (!resultado.observadas().isEmpty()) {
+            return new LecturaRechazada(valesSinLeer(resultado.observadas()), resultado);
+        }
         Optional<LocalDate> fecha = resultado.fechaMasReciente(FECHA_DEL_VALE);
         if (fecha.isEmpty()) {
             return new LecturaRechazada(
@@ -534,6 +537,18 @@ public class IngestaService {
             return new LecturaRechazada("El pack del banco no declara su día de corte (calendario.corte.dia)");
         }
         return new LiquidacionLeida(resultado, SemanaDeCorte.que(fecha.get(), dia.get()));
+    }
+
+    /**
+     * Una liquidación con un vale que no se puede leer se rechaza entera (AP-541): el vale no llegaría a la bandeja y la
+     * ecuación de control de su corrida no cuadraría, así que el corte se quedaría sin archivo para el ERP (CA-024-02).
+     */
+    private static String valesSinLeer(List<ResultadoNormalizacion.Anotacion> observadas) {
+        ResultadoNormalizacion.Anotacion primera = observadas.getFirst();
+        String cuantos = observadas.size() == 1
+                ? "Hay un vale que no se puede leer, en la fila "
+                : "Hay " + observadas.size() + " vales que no se pueden leer. El primero, en la fila ";
+        return cuantos + primera.linea() + ": " + primera.motivo();
     }
 
     /**

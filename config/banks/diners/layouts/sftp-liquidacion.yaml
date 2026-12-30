@@ -41,8 +41,8 @@ campos:
   - { origen: EUN5NU, destino: tipo_registro,      tipo: string,  obligatorio: true }   # 1 cabecera, 2 y 5 detalle, 3 total
   - { origen: EUNUVA, destino: voucher,            tipo: string }                       # confirmado
   - { origen: EUPHXT, destino: ignorar,            tipo: string }                       # tarjeta enmascarada: solo en raw
-  - { origen: EUOENU, destino: fecha_vale,         tipo: fecha,   formato_origen: "AAAAMMDD",
-      transformaciones: [{ tipo: numero_a_fecha, parametros: { formato: "AAAAMMDD" } }] }   # confirmado
+  - { origen: EUOENU, destino: fecha_vale,         tipo: fecha,   obligatorio: true, formato_origen: "AAAAMMDD",
+      transformaciones: [{ tipo: numero_a_fecha, parametros: { formato: "AAAAMMDD" } }] }   # confirmado; obligatoria, un vale sin fecha rechaza el archivo (AP-541)
   - { origen: EUN8NU, destino: ignorar,            tipo: string }                       # plan: corriente o diferido
   - { origen: EUN9NU, destino: ignorar,            tipo: string }                       # número de cuotas
   - { origen: EUT7VL, destino: valor_total,        tipo: decimal, obligatorio: true }   # total del vale, confirmado
