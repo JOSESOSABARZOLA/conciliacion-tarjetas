@@ -55,6 +55,7 @@ const DETALLE: Detalle = {
     confirmadoAt: '2026-12-06T15:00:00Z',
     llaves: ['lote', 'voucher', 'valor', 'fecha'],
     noCoinciden: ['autorizacion'],
+    observacion: null,
   },
   calculos: [
     {
@@ -255,6 +256,22 @@ describe('DetalleDeVoucher (SCR-007)', () => {
     deUnaPersona.http.expectOne('/api/v1/transacciones/501').flush(DETALLE);
     await deUnaPersona.estable();
     expect(seccion(deUnaPersona.elemento, 'El vale frente a su cuenta por cobrar').textContent).toContain('Confirmado por una persona');
+  });
+
+  it('CP-051-01-20 lo que el motor concilió con otra autorización dice el motivo y no pide decidir (AP-542)', async () => {
+    const { http, estable, elemento } = await abrir();
+    const motivo = 'La autorización no coincide (998811 en el vale, 9988117 en el ERP). Lote, voucher, valor y fecha sí coinciden.';
+    http.expectOne('/api/v1/transacciones/501').flush({
+      ...DETALLE,
+      cruce: { ...DETALLE.cruce!, tipo: 'EXACTO', estado: 'CONFIRMADO', confirmadoPor: null, confirmadoAt: null, observacion: motivo },
+    });
+    await estable();
+
+    const cruce = seccion(elemento, 'El vale frente a su cuenta por cobrar');
+    expect(cruce.querySelector('[role="note"]')?.textContent).toContain(motivo);
+    expect(cruce.textContent).toContain('Lo cruzó el motor, con otra autorización');
+    expect(cruce.textContent).toContain('Confirmado por el motor');
+    expect(cruce.textContent).not.toContain('Ir a cruces por confirmar');
   });
 
   it('CP-051-01-16 un cruce por confirmar dice por qué y lleva a «Cruces por confirmar» del corte; uno confirmado, no', async () => {

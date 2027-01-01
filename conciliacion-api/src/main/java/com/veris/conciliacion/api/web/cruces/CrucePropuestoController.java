@@ -74,7 +74,7 @@ public class CrucePropuestoController {
         }
         String pedido = estado == null ? PROPUESTO : estado;
         if (!CrucePropuestoQueryService.ESTADOS.contains(pedido)) {
-            throw ErrorDeLaApi.campoNoValido("estado", "es PROPUESTO, CONFIRMADO o RECHAZADO");
+            throw ErrorDeLaApi.campoNoValido("estado", "es PROPUESTO, CONFIRMADO, RECHAZADO u OBSERVADO");
         }
         if (cortes.porId(corteId).isEmpty()) {
             throw ErrorDeLaApi.noEncontrado("No existe el corte " + corteId);
@@ -162,7 +162,8 @@ public class CrucePropuestoController {
                 cruce.porImporte(),
                 cruce.otrasDelLoteYVoucher().stream()
                         .map(CrucePropuestoController::otra)
-                        .toList());
+                        .toList(),
+                cruce.observacion().orElse(null));
     }
 
     private static CuentaPorCobrarDelRastro otra(OtraCuentaPorCobrar otra) {

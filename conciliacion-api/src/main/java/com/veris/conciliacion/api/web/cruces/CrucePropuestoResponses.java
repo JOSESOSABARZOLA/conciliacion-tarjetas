@@ -41,7 +41,8 @@ public final class CrucePropuestoResponses {
             List<String> noCoinciden,
             int candidatasAlternas,
             boolean porImporte,
-            List<CuentaPorCobrarDelRastro> otrasDelLoteYVoucher) {}
+            List<CuentaPorCobrarDelRastro> otrasDelLoteYVoucher,
+            String observacion) {}
 
     /** {@code CandidataDeCruce}. */
     public record CandidataResponse(

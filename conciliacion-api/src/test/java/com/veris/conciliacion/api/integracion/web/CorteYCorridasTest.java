@@ -202,7 +202,7 @@ class CorteYCorridasTest {
     void loQueFaltaEstaAlDia() throws Exception {
         EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
         Escenario escenario = escenarios.preparar(salida);
-        escenarios.cargarReporteConNovedadesDeCaja(escenario);
+        escenarios.cargarReporteConOtraFecha(escenario, 1);
         escenarios.conciliar(escenario);
         long debiles = contarVales(escenario, "PROPUESTA_DEBIL");
         assertThat(debiles).as("el escenario deja cruces débiles por confirmar").isPositive();

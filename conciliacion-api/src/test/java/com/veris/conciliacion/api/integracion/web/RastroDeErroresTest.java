@@ -110,7 +110,7 @@ class RastroDeErroresTest {
                 .andExpect(jsonPath("$.busqueda.reporteAx.nombre").value("reporte-bc.xlsx"))
                 .andExpect(jsonPath("$.busqueda.niveles[0].nivel").value("vale-cxc"))
                 .andExpect(jsonPath("$.busqueda.niveles[0].conConfirmacion").value(false))
-                .andExpect(jsonPath("$.busqueda.niveles[1].conConfirmacion").value(true))
+                .andExpect(jsonPath("$.busqueda.niveles[1].conConfirmacion").value(false))
                 .andExpect(jsonPath("$.candidatas.length()").value(2))
                 .andExpect(jsonPath("$.candidatas[0].asiento").isString())
                 .andExpect(jsonPath("$.candidatas[0].noCoinciden.length()").value(0))

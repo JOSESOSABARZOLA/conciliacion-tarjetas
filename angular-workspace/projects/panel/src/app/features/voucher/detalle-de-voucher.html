@@ -83,6 +83,9 @@
           <a mat-stroked-button [routerLink]="['/cortes', corte(), 'cruces']">Ir a cruces por confirmar</a>
         </div>
       }
+      @if (cruce.observacion) {
+        <p class="por-confirmar" role="note">{{ cruce.observacion }} El motor lo concilió.</p>
+      }
       <dl>
         <dt>Cómo se cruzó</dt>
         <dd>{{ tipo(cruce) }}</dd>

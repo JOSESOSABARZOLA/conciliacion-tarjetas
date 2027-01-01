@@ -86,6 +86,7 @@ public class ArchivosDeRechazadosRepository {
      * Una cuenta por cobrar con un cruce confirmado con un vale del corte.
      *
      * @param cargaId la carga de la que es la línea que se cruzó: puede ser anterior a la de la última corrida
+     * @param otraAutorizacion si la autorización del vale no es la de la cuenta por cobrar (AP-542)
      */
     public record CuentaConciliadaFila(
             CuentaPorCobrarFila cuenta,
@@ -96,7 +97,8 @@ public class ArchivosDeRechazadosRepository {
             BigDecimal valorDelVale,
             String liquidacion5d,
             String tipo,
-            String regla) {}
+            String regla,
+            boolean otraAutorizacion) {}
 
     private static final String COLUMNAS_DE_LA_CUENTA = """
             p.id, p.nro_linea, p.lote, p.voucher, p.asiento_erp, p.perfil_contable,
@@ -221,7 +223,8 @@ public class ArchivosDeRechazadosRepository {
     public List<CuentaConciliadaFila> cuentasConciliadasDelCorte(long corteId) {
         return jdbc.sql("SELECT " + COLUMNAS_DE_LA_CUENTA + """
                                , p.archivo_id, t.id AS vale_id, t.lote AS lote_vale, t.voucher AS voucher_vale,
-                               t.valor_bruto, l.numero_liquidacion_5d, m.tipo, m.regla_aplicada
+                               t.valor_bruto, l.numero_liquidacion_5d, m.tipo, m.regla_aplicada,
+                               t.autorizacion IS DISTINCT FROM p.autorizacion AS otra_autorizacion
                         FROM matches m
                         JOIN transacciones_canonicas t ON t.id = m.transaccion_id
                         JOIN partidas_abiertas_erp p ON p.id = m.partida_erp_id
@@ -239,7 +242,8 @@ public class ArchivosDeRechazadosRepository {
                         fila.getBigDecimal("valor_bruto"),
                         fila.getString("numero_liquidacion_5d"),
                         fila.getString("tipo"),
-                        fila.getString("regla_aplicada")))
+                        fila.getString("regla_aplicada"),
+                        fila.getBoolean("otra_autorizacion")))
                 .list();
     }
 

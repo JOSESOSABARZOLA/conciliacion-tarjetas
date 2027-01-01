@@ -19,11 +19,16 @@ public record LlaveDeCruce(List<String> valores) {
 
     /** La llave de un registro en un nivel: sus valores de las llaves de ese nivel, en su orden. */
     public static LlaveDeCruce de(Map<String, String> valores, NivelDeCruce nivel) {
-        List<String> delNivel = new ArrayList<>();
-        for (String campo : nivel.llaves()) {
-            delNivel.add(valores.get(campo));
+        return de(valores, nivel.llaves());
+    }
+
+    /** La llave de un registro con unos campos: sus valores, en ese orden. */
+    static LlaveDeCruce de(Map<String, String> valores, List<String> campos) {
+        List<String> delRegistro = new ArrayList<>();
+        for (String campo : campos) {
+            delRegistro.add(valores.get(campo));
         }
-        return new LlaveDeCruce(delNivel);
+        return new LlaveDeCruce(delRegistro);
     }
 
     /** Si trae todas las llaves: una llave vacía no busca, porque coincidiría con cualquier otra vacía. */

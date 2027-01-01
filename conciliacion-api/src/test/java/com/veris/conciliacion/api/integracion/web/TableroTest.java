@@ -135,7 +135,7 @@ class TableroTest {
     void debilesYSobrantesAlDia() throws Exception {
         EscenarioDeConciliacion escenarios = new EscenarioDeConciliacion(ingesta, corridas, usuariosConsulta, jdbc);
         Escenario escenario = escenarios.preparar(salida);
-        escenarios.cargarReporteConNovedadesDeCaja(escenario);
+        escenarios.cargarReporteConOtraFecha(escenario, 1);
         escenarios.conciliar(escenario);
         assertThat(tarjeta(escenario)).containsEntry("debiles", 1).containsEntry("sobrantes", 0);
         assertThat(pendientes(escenario)).containsEntry("DEBILES", 1);

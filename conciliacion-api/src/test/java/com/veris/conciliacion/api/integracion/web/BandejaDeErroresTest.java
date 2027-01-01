@@ -276,9 +276,9 @@ class BandejaDeErroresTest {
     }
 
     @Test
-    @DisplayName("CP-038-01-2 En el reproceso, lo que caja registró con otra autorización se propone por el segundo"
-            + " nivel: el error sale de la bandeja y el vale espera a una persona")
-    void reprocesoConPropuestas() throws Exception {
+    @DisplayName("CP-038-01-2 En el reproceso, lo que caja registró con otra autorización se concilia por el"
+            + " segundo nivel y el error sale de la bandeja (AP-542)")
+    void reprocesoConOtraAutorizacion() throws Exception {
         EscenarioDeConciliacion escenarios = escenarios();
         Escenario escenario = escenarios.preparar(salida);
         escenarios.conciliar(escenario);
@@ -311,27 +311,28 @@ class BandejaDeErroresTest {
                         reproceso))
                 .containsEntry("estado", "COMPLETADA")
                 .containsEntry("cuadra", true)
-                .containsEntry("debiles", 2);
+                .containsEntry("debiles", 0);
         String vales =
                 String.join(",", sinRegistro.stream().map(String::valueOf).toList());
         assertThat(jdbc.queryForList(
                         "SELECT DISTINCT estado FROM transacciones_canonicas WHERE id IN (" + vales + ")",
                         String.class))
-                .containsExactly("PROPUESTA_DEBIL");
+                .containsExactly("CONCILIADA");
         assertThat(jdbc.queryForList(
                         "SELECT DISTINCT tipo || '/' || estado || '/' || regla_aplicada FROM matches"
                                 + " WHERE corrida_id = ? AND transaccion_id IN (" + vales + ")",
                         String.class,
                         reproceso))
-                .as("ninguno de nivel débil queda conciliado sin confirmación (CA-019-02)")
-                .containsExactly("DEBIL/PROPUESTO/vale-cxc-por-fecha");
+                .as("queda la regla con que se cruzó (CA-019-02)")
+                .containsExactly("EXACTO/CONFIRMADO/vale-cxc-por-fecha");
         assertThat(jdbc.queryForList(
                         "SELECT DISTINCT estado FROM errores_conciliacion WHERE transaccion_id IN (" + vales + ")",
                         String.class))
                 .containsExactly("RESUELTO_MATCH");
         assertThat(cruces(escenario))
-                .as("lo conciliado no cambia y las propuestas no cuentan como conciliadas")
-                .containsExactlyInAnyOrderElementsOf(conciliados);
+                .as("lo que ya estaba conciliado no cambia")
+                .hasSize(conciliados.size() + 2)
+                .containsAll(conciliados);
     }
 
     @Test

@@ -781,6 +781,12 @@ export interface DiferenciaDeReglas {
 /** El estado de un cruce propuesto (contrato 0.14.0-borrador, AP-264). */
 export type EstadoDeCrucePropuesto = 'PROPUESTO' | 'CONFIRMADO' | 'RECHAZADO';
 
+/**
+ * Por lo que se piden los cruces: un estado, u `OBSERVADO`, los que el motor concilió solo aunque la autorización no
+ * coincide (contrato 0.42.0-borrador, AP-542).
+ */
+export type FiltroDeCruces = EstadoDeCrucePropuesto | 'OBSERVADO';
+
 /** `ValeDelCruce`: el vale del liquidador, como llegó en su archivo. */
 export interface ValeDelCruce {
   transaccionId: number;
@@ -818,6 +824,8 @@ export interface CrucePropuesto {
   porImporte: boolean;
   /** Las otras cuentas por cobrar de la carga con el lote y el voucher del vale, sin la del cruce; hasta 10 (AP-312). */
   otrasDelLoteYVoucher: CuentaPorCobrarDelRastro[];
+  /** Por qué se mira un cruce que el motor concilió solo; nulo en los demás (AP-542). */
+  observacion: string | null;
 }
 
 /** `CandidataDeCruce`: una cuenta por cobrar que se puede cruzar con el vale de una propuesta. */
@@ -935,6 +943,8 @@ export interface CruceDelVale {
   llaves: string[];
   /** Los datos del vale que no coinciden con los de la cuenta por cobrar, comparados normalizados (AP-306). */
   noCoinciden: string[];
+  /** Por qué se mira un cruce que el motor concilió solo; nulo en los demás (AP-542). */
+  observacion: string | null;
 }
 
 /** `CalculoDelVale`: un cálculo vigente; la tasa es nula si el valor viene en el archivo. */

@@ -44,6 +44,8 @@
               },
               "requiere_validacion_manual": { "type": "boolean" },
               "varias_lineas": { "type": "boolean" },
+              "unica_por": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/campo" } },
+              "con_dato": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/campo" } },
               "ambito": { "$ref": "#/$defs/texto" },
               "nota": { "$ref": "#/$defs/texto" }
             }

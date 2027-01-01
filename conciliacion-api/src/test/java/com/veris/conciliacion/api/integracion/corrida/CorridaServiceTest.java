@@ -66,9 +66,9 @@ class CorridaServiceTest {
     private static final Map<String, Integer> ESTADOS_ESPERADOS =
             Map.of("CONCILIADA", 14, "NO_CUADRADA", 4, "RECHAZADA", 1);
 
-    /** Con el reporte de las novedades de caja: un vale propuesto por el segundo nivel y otro en colisión (AP-261). */
+    /** Con el reporte de las novedades de caja: un vale con otra autorización, conciliado (AP-542), y otro en colisión. */
     private static final Map<String, Integer> ESTADOS_CON_NOVEDADES =
-            Map.of("CONCILIADA", 12, "PROPUESTA_DEBIL", 1, "NO_CUADRADA", 5, "RECHAZADA", 1);
+            Map.of("CONCILIADA", 13, "NO_CUADRADA", 5, "RECHAZADA", 1);
 
     private static final Map<String, Integer> MOTIVOS_ESPERADOS =
             Map.of("SIN_REGISTRO", 2, "COLISION", 1, "DIF_VALOR_CENTAVOS", 1, "RECHAZO_BANCO", 1);
@@ -488,8 +488,8 @@ class CorridaServiceTest {
     }
 
     @Test
-    @DisplayName("CP-019-02-7 Un vale con otra autorización en caja se propone por el segundo nivel y no queda"
-            + " conciliado sin confirmación; la ecuación lo cuenta aparte y cuadra (CP-020-01-1)")
+    @DisplayName("CP-019-02-7 Un vale con otra autorización en caja se concilia solo por el segundo nivel, que queda"
+            + " registrado; la ecuación lo cuenta entre los conciliados y cuadra (AP-542)")
     void segundoNivel() throws IOException {
         Escenario escenario = escenario();
         escenarios().cargarReporteConNovedadesDeCaja(escenario);
@@ -499,22 +499,17 @@ class CorridaServiceTest {
         assertThat(estado(corrida)).isEqualTo("COMPLETADA");
         assertThat(estadosDeLosVales(escenario)).isEqualTo(ESTADOS_CON_NOVEDADES);
         assertThat(contar(
-                        "SELECT count(*) FROM matches WHERE corrida_id = ? AND tipo = 'DEBIL' AND estado = 'PROPUESTO'"
-                                + " AND regla_aplicada = 'vale-cxc-por-fecha' AND confirmado_por IS NULL",
+                        "SELECT count(*) FROM matches WHERE corrida_id = ? AND tipo = 'EXACTO'"
+                                + " AND estado = 'CONFIRMADO' AND regla_aplicada = 'vale-cxc-por-fecha'"
+                                + " AND confirmado_por IS NULL",
                         corrida))
-                .as("el cruce guarda su nivel y espera a una persona (CA-019-02)")
+                .as("el cruce guarda su nivel y que no lo confirmó una persona (CA-019-02)")
                 .isOne();
         assertThat(contar(
                         "SELECT count(*) FROM matches WHERE corrida_id = ? AND tipo = 'EXACTO'"
                                 + " AND estado = 'CONFIRMADO' AND regla_aplicada = 'vale-cxc'",
                         corrida))
                 .isEqualTo(12);
-        assertThat(contar(
-                        "SELECT count(*) FROM errores_conciliacion e JOIN transacciones_canonicas t"
-                                + " ON t.id = e.transaccion_id WHERE e.corrida_id = ? AND t.estado = 'PROPUESTA_DEBIL'",
-                        corrida))
-                .as("una propuesta no es un error: no va a la bandeja de errores")
-                .isZero();
         assertThat(contar(
                         "SELECT count(*) - count(DISTINCT identidad_hash) FROM matches WHERE corrida_id = ?", corrida))
                 .as("ninguna cuenta por cobrar con dos vales, entre los dos niveles (CA-019-03)")
@@ -530,9 +525,33 @@ class CorridaServiceTest {
         assertThat(resultados)
                 .containsEntry("cuadra_conteo", true)
                 .containsEntry("cuadra_monto", true)
-                .containsEntry("conciliadas", 12)
-                .containsEntry("debiles", 1)
+                .containsEntry("conciliadas", 13)
+                .containsEntry("debiles", 0)
                 .containsEntry("errores", 5);
+    }
+
+    @Test
+    @DisplayName("CP-020-01-3 Con otra autorización y otra cuenta por cobrar de su lote y su voucher, el vale no se"
+            + " concilia solo: queda propuesto, débil, para una persona (AP-542)")
+    void segundoNivelConDuda() throws IOException {
+        Escenario escenario = escenario();
+        escenarios().cargarReporteConNovedadesDeCajaYOtraCandidata(escenario);
+
+        long corrida = conciliar(escenario);
+
+        assertThat(estadosDeLosVales(escenario))
+                .isEqualTo(Map.of("CONCILIADA", 12, "PROPUESTA_DEBIL", 1, "NO_CUADRADA", 5, "RECHAZADA", 1));
+        assertThat(contar(
+                        "SELECT count(*) FROM matches WHERE corrida_id = ? AND tipo = 'DEBIL' AND estado = 'PROPUESTO'"
+                                + " AND regla_aplicada = 'vale-cxc-por-fecha' AND confirmado_por IS NULL",
+                        corrida))
+                .isOne();
+        assertThat(contar(
+                        "SELECT count(*) FROM errores_conciliacion e JOIN transacciones_canonicas t"
+                                + " ON t.id = e.transaccion_id WHERE e.corrida_id = ? AND t.estado = 'PROPUESTA_DEBIL'",
+                        corrida))
+                .as("una propuesta no es un error: no va a la bandeja de errores")
+                .isZero();
     }
 
     @Test
@@ -737,7 +756,8 @@ class CorridaServiceTest {
     }
 
     @Test
-    @DisplayName("RNF-050 Repetir los pasos de una corrida con propuestas no duplica ni cambia nada (CP-019-02-8)")
+    @DisplayName(
+            "RNF-050 Repetir los pasos de una corrida con cruces de los dos niveles no duplica ni cambia nada (CP-019-02-8)")
     void pasosRepetiblesConPropuestas() throws IOException {
         Escenario escenario = escenario();
         escenarios().cargarReporteConNovedadesDeCaja(escenario);

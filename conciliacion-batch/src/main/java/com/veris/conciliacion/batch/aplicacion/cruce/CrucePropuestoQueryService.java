@@ -27,8 +27,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CrucePropuestoQueryService {
 
-    /** Los estados por los que se puede consultar. */
-    public static final Set<String> ESTADOS = Set.of("PROPUESTO", "CONFIRMADO", "RECHAZADO");
+    /**
+     * Los estados por los que se puede consultar. {@code OBSERVADO} no es un estado del cruce: son los que el motor
+     * concilió solo aunque la autorización no coincide (AP-542).
+     */
+    public static final Set<String> ESTADOS =
+            Set.of("PROPUESTO", "CONFIRMADO", "RECHAZADO", CrucePropuestoRepository.OBSERVADO);
 
     private static final String AUTORIZACION = "autorizacion";
     private static final String FECHA = "fecha";
@@ -87,6 +91,7 @@ public class CrucePropuestoQueryService {
      * @param candidatasAlternas cuántas otras cuentas por cobrar se pueden elegir en su lugar
      * @param porImporte si se propone por ser la única con el importe del vale en una regla que concilia sola (AP-266)
      * @param otrasDelLoteYVoucher las otras cuentas por cobrar del reporte con el lote y el voucher del vale (AP-312)
+     * @param observacion por qué se mira un cruce que el motor concilió solo ({@link ObservacionDelCruce})
      */
     public record CrucePropuesto(
             long matchId,
@@ -97,7 +102,8 @@ public class CrucePropuestoQueryService {
             List<String> noCoinciden,
             int candidatasAlternas,
             boolean porImporte,
-            List<OtraCuentaPorCobrar> otrasDelLoteYVoucher) {}
+            List<OtraCuentaPorCobrar> otrasDelLoteYVoucher,
+            Optional<String> observacion) {}
 
     /**
      * Una cuenta por cobrar que se puede cruzar con el vale de un cruce.
@@ -152,7 +158,8 @@ public class CrucePropuestoQueryService {
     /**
      * Si el cruce se propuso por ser la única candidata con el importe del vale: se guardó como débil con una regla que
      * no lo es (CruceService). Si la regla mira la fecha y no es la misma, pudo proponerse por eso (AP-402): entonces es
-     * por el importe solo si hay otra cuenta por cobrar libre con las llaves de la regla. Si el pack con que se cruzó ya
+     * por el importe solo si hay otra cuenta por cobrar libre con las llaves de la regla. Una regla que ya exige el
+     * importe nunca propone por él (AP-542). Si el pack con que se cruzó ya
      * no está desplegado, no se sabe y se dice que no.
      */
     private boolean porImporte(CruceFila fila, List<OtraCuentaPorCobrar> otras) {
@@ -161,6 +168,7 @@ public class CrucePropuestoQueryService {
                         .flatMap(desplegado -> desplegado.pack().nivelesDeCruce().stream())
                         .filter(nivel -> nivel.id().equals(fila.regla()))
                         .anyMatch(nivel -> !nivel.debil()
+                                && !nivel.llaves().contains(NivelDeCruce.VALOR_DEL_VALE)
                                 && (!fueraDelMargen(fila, nivel)
                                         || otras.stream().anyMatch(otra -> esOtraCandidata(otra, nivel))));
     }
@@ -184,6 +192,7 @@ public class CrucePropuestoQueryService {
         ValeFila vale = fila.vale();
         List<OtraCuentaPorCobrar> lasOtras =
                 otras.stream().map(otra -> otra(vale, otra)).toList();
+        List<String> noCoinciden = noCoinciden(vale, fila.partida());
         return new CrucePropuesto(
                 fila.id(),
                 fila.estado(),
@@ -199,10 +208,16 @@ public class CrucePropuestoQueryService {
                         vale.fecha(),
                         Money.exacto(vale.valor())),
                 cuentaPorCobrar(fila.partida()),
-                noCoinciden(vale, fila.partida()),
+                noCoinciden,
                 fila.candidatasAlternas(),
                 porImporte(fila, lasOtras),
-                lasOtras);
+                lasOtras,
+                ObservacionDelCruce.de(
+                        fila.tipo(),
+                        fila.estado(),
+                        noCoinciden,
+                        vale.autorizacion(),
+                        fila.partida().autorizacion()));
     }
 
     private static OtraCuentaPorCobrar otra(ValeFila vale, OtraFila otra) {

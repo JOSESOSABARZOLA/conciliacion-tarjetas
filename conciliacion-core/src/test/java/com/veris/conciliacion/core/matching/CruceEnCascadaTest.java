@@ -581,6 +581,113 @@ class CruceEnCascadaTest {
                 .containsExactly(Propuesto.porFecha(1, suya, "vale-cxc"));
     }
 
+    /** El segundo nivel de Diners desde AP-542: concilia solo, si no hay duda. */
+    private static final NivelDeCruce OTRA_AUTORIZACION = new NivelDeCruce(
+            "vale-cxc-por-fecha",
+            false,
+            List.of("lote", "voucher", "valor_total", "fecha_vale"),
+            false,
+            false,
+            OptionalInt.empty(),
+            List.of("lote", "voucher"),
+            List.of("autorizacion"));
+
+    private static final List<NivelDeCruce> NIVELES_DE_DINERS = List.of(EXACTO, OTRA_AUTORIZACION);
+
+    @Test
+    @DisplayName("CP-019-02-14 Con otra autorización y el mismo lote, voucher, valor y fecha, el vale concilia solo y"
+            + " guarda su nivel (AP-542)")
+    void otraAutorizacionConcilia() {
+        VoucherACruzar vale = vale(1, "50.10", "1003", "93", "700111");
+        PartidaCandidata suya = partida(10, "50.10", "1003", "93", "700222");
+        PartidaCandidata ajena = partida(11, "50.10", "1003", "94", "700111");
+
+        assertThat(cruzar(List.of(vale), List.of(ajena, suya), NIVELES_DE_DINERS))
+                .containsExactly(new Conciliado(1, suya, "vale-cxc-por-fecha"));
+    }
+
+    @Test
+    @DisplayName("CP-019-02-10 Con otra autorización y además otro valor u otra fecha, no concilia ni se propone"
+            + " (AP-542)")
+    void otraAutorizacionYOtroDato() {
+        VoucherACruzar vale = vale(1, "50.10", "1003", "93", "700111");
+
+        assertThat(cruzar(List.of(vale), List.of(partida(10, "50.09", "1003", "93", "700222")), NIVELES_DE_DINERS))
+                .containsExactly(new SinRegistro(1));
+        assertThat(cruzar(
+                        List.of(vale),
+                        List.of(partidaDel(10, "50.10", "2026-11-18", "1003", "93", "700222")),
+                        NIVELES_DE_DINERS))
+                .containsExactly(new SinRegistro(1));
+    }
+
+    @Test
+    @DisplayName("CP-019-02-11 Con otra autorización, si otra cuenta por cobrar libre tiene su lote y su voucher, la"
+            + " propone a una persona; la que se le rechazó no cuenta (AP-542)")
+    void otraAutorizacionConOtraParecida() {
+        VoucherACruzar vale = vale(1, "50.10", "1003", "93", "700111");
+        PartidaCandidata suya = partida(10, "50.10", "1003", "93", "700222");
+        PartidaCandidata otroValor = partida(11, "25.00", "1003", "93", "555555");
+        PartidaCandidata otraFecha = partidaDel(12, "50.10", "2026-11-18", "1003", "93", "555555");
+
+        for (PartidaCandidata otra : List.of(otroValor, otraFecha)) {
+            assertThat(cruzar(List.of(vale), List.of(suya, otra), NIVELES_DE_DINERS))
+                    .containsExactly(Propuesto.porDuda(1, suya, "vale-cxc-por-fecha"));
+            assertThat(CruceEnCascada.cruzar(
+                            List.of(vale),
+                            List.of(suya, otra),
+                            NIVELES_DE_DINERS,
+                            Map.of(1L, Set.of(otra.identidadHash()))))
+                    .containsExactly(new Conciliado(1, suya, "vale-cxc-por-fecha"));
+        }
+        assertThat(Propuesto.porDuda(1, suya, "vale-cxc-por-fecha").porExcepcion())
+                .as("se guarda débil: la base exige que la confirme una persona")
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("CP-019-02-12 La cuenta por cobrar que ya es de otro vale en el primer nivel no crea la duda (AP-542)")
+    void laDeOtroValeNoCuenta() {
+        VoucherACruzar exacto = vale(1, "25.00", "1003", "93", "555555");
+        VoucherACruzar otraAutorizacion = vale(2, "50.10", "1003", "93", "700111");
+        PartidaCandidata delExacto = partida(10, "25.00", "1003", "93", "555555");
+        PartidaCandidata suya = partida(11, "50.10", "1003", "93", "700222");
+
+        assertThat(cruzar(List.of(exacto, otraAutorizacion), List.of(delExacto, suya), NIVELES_DE_DINERS))
+                .containsExactly(
+                        new Conciliado(1, delExacto, "vale-cxc"), new Conciliado(2, suya, "vale-cxc-por-fecha"));
+    }
+
+    @Test
+    @DisplayName("CP-019-02-13 Si el vale o la cuenta por cobrar no traen autorización, se propone a una persona"
+            + " (AP-542)")
+    void sinAutorizacionSePropone() {
+        PartidaCandidata suya = partida(10, "50.10", "1003", "93", "700222");
+        PartidaCandidata sinDato = partida(11, "50.10", "1003", "93", " ");
+
+        assertThat(cruzar(List.of(vale(1, "50.10", "1003", "93", null)), List.of(suya), NIVELES_DE_DINERS))
+                .containsExactly(Propuesto.porDuda(1, suya, "vale-cxc-por-fecha"));
+        assertThat(cruzar(List.of(vale(1, "50.10", "1003", "93", "700111")), List.of(sinDato), NIVELES_DE_DINERS))
+                .containsExactly(Propuesto.porDuda(1, sinDato, "vale-cxc-por-fecha"));
+    }
+
+    @Test
+    @DisplayName("CP-021-01-24 Con otra autorización, dos iguales, una repetida o una de dos vales siguen en colisión"
+            + " (AP-542)")
+    void otraAutorizacionEnColision() {
+        VoucherACruzar vale = vale(1, "50.10", "1003", "93", "700111");
+        VoucherACruzar otroVale = vale(2, "50.10", "1003", "93", "111111");
+        PartidaCandidata una = partida(10, "50.10", "1003", "93", "700222");
+        PartidaCandidata otra = partida(11, "50.10", "1003", "93", "700333");
+
+        assertThat(cruzar(List.of(vale), List.of(una, otra), NIVELES_DE_DINERS)).allMatch(Colision.class::isInstance);
+        assertThat(cruzar(List.of(vale), List.of(repetida(10, "50.10", "1003", "93", "700222")), NIVELES_DE_DINERS))
+                .allMatch(Colision.class::isInstance);
+        assertThat(cruzar(List.of(vale, otroVale), List.of(una), NIVELES_DE_DINERS))
+                .hasSize(2)
+                .allMatch(Colision.class::isInstance);
+    }
+
     private static NivelDeCruce exactoConMargen(int dias) {
         return new NivelDeCruce(
                 "vale-cxc", false, List.of("lote", "voucher", "autorizacion"), false, true, OptionalInt.of(dias));

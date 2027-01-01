@@ -103,7 +103,7 @@ public final class EscenarioDeConciliacion {
                         Path.of(ConfiguracionDePrueba.RUTA_PACKS), escenario.fechaCorte(), escenario.semilla()));
     }
 
-    /** Lo mismo, pero caja digitó otra autorización: esos vales solo cruzan por el segundo nivel (AP-261). */
+    /** Lo mismo, pero caja digitó otra autorización: esos vales solo cruzan por el segundo nivel (AP-542). */
     public long cargarReporteConElRegistroDeCajaYOtraAutorizacion(Escenario escenario) {
         return cargarReporte(
                 "reporte-bc-con-registro-y-otra-autorizacion.xlsx",

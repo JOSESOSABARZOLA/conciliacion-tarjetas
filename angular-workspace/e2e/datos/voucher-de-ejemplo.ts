@@ -52,6 +52,7 @@ export const VOUCHER_501: DetalleDeVoucher = {
     confirmadoAt: null,
     llaves: ['lote', 'voucher', 'autorizacion'],
     noCoinciden: [],
+    observacion: null,
   },
   calculos: [
     { concepto: 'COMISION', base: '377.70', tasa: '4.5000', valor: '17.00', regla: 'comision-sintetica', corridaId: 13, packVersion: '0.20.0' },

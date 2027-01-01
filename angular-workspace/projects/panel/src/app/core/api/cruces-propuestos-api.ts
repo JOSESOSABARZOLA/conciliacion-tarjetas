@@ -5,7 +5,7 @@ import {
   CandidataDeCruce,
   CruceConfirmado,
   CrucePropuesto,
-  EstadoDeCrucePropuesto,
+  FiltroDeCruces,
   Pagina,
   ResultadoDeConfirmarCruces,
 } from './contrato';
@@ -16,7 +16,7 @@ import { API } from './ruta';
 export class CrucesPropuestosApi {
   private readonly http = inject(HttpClient);
 
-  delCorte(corteId: number, estado: EstadoDeCrucePropuesto, pagina: number, tamano: number): Observable<Pagina<CrucePropuesto>> {
+  delCorte(corteId: number, estado: FiltroDeCruces, pagina: number, tamano: number): Observable<Pagina<CrucePropuesto>> {
     const params = new HttpParams().set('estado', estado).set('page', pagina).set('size', tamano);
     return this.http.get<Pagina<CrucePropuesto>>(`${API}/cortes/${corteId}/matches-debiles`, { params });
   }

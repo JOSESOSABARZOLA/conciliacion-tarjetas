@@ -3,8 +3,10 @@
 openapi: 3.1.0
 info:
   title: API del panel de Conciliación de Tarjetas
-  version: 0.41.0-borrador
-  description: '**0.41.0-borrador (AP-541, 30-dic-2026):** `getArchivosXFilasObservadas` (OPA-082; SCR-003, SCR-004) también trae las filas que hay que revisar de un archivo rechazado. Solo cambian descripciones: ningún campo ni operación nuevos.
+  version: 0.42.0-borrador
+  description: '**0.42.0-borrador (AP-542, 30-dic-2026):** los cruces que el motor concilió solo aunque la autorización no coincide (SCR-007, SCR-009). `getCortesXMatchesDebiles` (OPA-030) admite `estado=OBSERVADO` para verlos, y `CrucePropuesto` y `CruceDelVale` suman `observacion`, el motivo; es nula en los demás. Solo suma: nada de lo anterior cambia.
+
+    **0.41.0-borrador (AP-541, 30-dic-2026):** `getArchivosXFilasObservadas` (OPA-082; SCR-003, SCR-004) también trae las filas que hay que revisar de un archivo rechazado. Solo cambian descripciones: ningún campo ni operación nuevos.
 
     **0.40.0-borrador (AP-536, 29-dic-2026):** los datos que el panel no podía mostrar solo. Cada sobrante de `getSobrantes` (OPA-035; SCR-010) suma `transaccionId`, `corteId` y `estadoCorte`. En `getDashboard` (OPA-004; SCR-002), cada tarjeta suma `causaSemaforo`; `trabajoPendiente` suma los tipos `LIQUIDACIONES_POR_DECIDIR` y `LIQUIDACIONES_SIN_PAGO`; y `debiles` y `sobrantes` se cuentan al consultar, no en la última corrida. `Error` suma `valorParecido` y `diferenciaParecida`, solo con la causa `VALOR_DISTINTO` (SCR-008). Nueva `getAuditoriaAcciones` (OPA-095; SCR-017), las acciones con su nombre. Solo suma: ningún campo cambia de tipo ni desaparece.
 
@@ -4322,7 +4324,7 @@ paths:
       x-pantallas: SCR-009
       x-historias: HU-020, HU-021
       x-ajustes-aprobados: PAP-01 (AP-053)
-      description: 'Los cruces entre un vale y una cuenta por cobrar que un nivel con confirmación dejó propuestos (RB-26; AP-261), con lo que coincide y lo que no. Sin `estado` devuelve los que esperan a una persona (`PROPUESTO`); con `estado`, los `CONFIRMADO` o `RECHAZADO`. El cruce con el estado de cuenta no está aquí: tiene sus operaciones (OPA-075 a OPA-078)'
+      description: 'Los cruces entre un vale y una cuenta por cobrar que un nivel con confirmación dejó propuestos (RB-26; AP-261), con lo que coincide y lo que no. Sin `estado` devuelve los que esperan a una persona (`PROPUESTO`); con `estado`, los `CONFIRMADO` o `RECHAZADO` por una persona, o los `OBSERVADO`: los que el motor concilió solo aunque la autorización no coincide, con su `observacion` (AP-542). El cruce con el estado de cuenta no está aquí: tiene sus operaciones (OPA-075 a OPA-078)'
       parameters:
       - name: id
         in: path
@@ -4335,6 +4337,11 @@ paths:
         required: false
         schema:
           type: string
+          enum:
+          - PROPUESTO
+          - OBSERVADO
+          - CONFIRMADO
+          - RECHAZADO
       - name: page
         in: query
         required: false
@@ -9377,7 +9384,7 @@ components:
       additionalProperties: false
     CrucePropuesto:
       type: object
-      description: Un cruce entre un vale y una cuenta por cobrar que espera a una persona, o que una persona ya resolvió (AP-264)
+      description: Un cruce entre un vale y una cuenta por cobrar que espera a una persona, que una persona ya resolvió (AP-264) o que el motor concilió con una observación (AP-542)
       properties:
         matchId:
           type: integer
@@ -9412,6 +9419,11 @@ components:
           description: 'Las otras cuentas por cobrar de la carga del reporte de la corrida con el lote y el voucher del vale, sin la del cruce, en orden de id; hasta 10 (AP-312). Cada una con lo que no coincide con el vale, comparado normalizado como en el rastro de un error, y si ya está cruzada con otro vale'
           items:
             $ref: '#/components/schemas/CuentaPorCobrarDelRastro'
+        observacion:
+          type:
+          - string
+          - 'null'
+          description: 'Por qué se mira un cruce que el motor concilió solo: la autorización no coincide y los demás datos sí, con las dos autorizaciones (AP-542). Nula en los demás'
       required:
       - matchId
       - estado
@@ -9422,6 +9434,7 @@ components:
       - candidatasAlternas
       - porImporte
       - otrasDelLoteYVoucher
+      - observacion
     ValeDelCruce:
       type: object
       description: El vale del liquidador, como llegó en su archivo
@@ -10006,6 +10019,11 @@ components:
           description: 'Los datos del vale que no coinciden con los de la cuenta por cobrar, comparados normalizados, en este orden: `lote`, `voucher`, `autorizacion`, `fecha` y `valor` (AP-306). La cuenta por cobrar se muestra como está en el ERP, así que un dato que coincide puede verse distinto'
           items:
             type: string
+        observacion:
+          type:
+          - string
+          - 'null'
+          description: 'Por qué se mira un cruce que el motor concilió solo: la autorización no coincide y los demás datos sí, con las dos autorizaciones (AP-542). Nula en los demás'
       required:
       - matchId
       - tipo
@@ -10018,6 +10036,7 @@ components:
       - confirmadoAt
       - llaves
       - noCoinciden
+      - observacion
     CalculoDelVale:
       type: object
       properties:
